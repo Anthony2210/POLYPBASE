@@ -242,32 +242,24 @@ def _zone_day_statistics(zone, day):
     """Aggregate each assigned probe's daily mean with equal probe weight."""
     start, end = local_day_bounds(day)
     assignments = list(
-        Probe.objects.filter(
-            organization_id=zone.organization_id,
-            location_assignments__thermal_zone_id=zone.pk,
-            location_assignments__valid_from__lt=end,
+        ProbeLocationAssignment.objects.filter(
+            thermal_zone_id=zone.pk,
+            probe__organization_id=zone.organization_id,
+            valid_from__lt=end,
         )
-        .filter(
-            Q(location_assignments__valid_to__isnull=True)
-            | Q(location_assignments__valid_to__gt=start)
-        )
-        .values(
-            "id",
-            "location_assignments__id",
-            "location_assignments__valid_from",
-            "location_assignments__valid_to",
-        )
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=start))
+        .values("probe_id", "id", "valid_from", "valid_to")
     )
     probe_totals = defaultdict(lambda: [Decimal(0), 0])
     minimum = maximum = None
     measurement_count = 0
     for item in assignments:
-        interval_start = max(start, item["location_assignments__valid_from"])
-        interval_end = min(end, item["location_assignments__valid_to"] or end)
+        interval_start = max(start, item["valid_from"])
+        interval_end = min(end, item["valid_to"] or end)
         if interval_start >= interval_end:
             continue
         minutes = TemperatureMeasurement.objects.filter(
-            probe_id=item["id"],
+            probe_id=item["probe_id"],
             measured_at__gte=interval_start,
             measured_at__lt=interval_end,
         ).aggregate(
@@ -282,8 +274,8 @@ def _zone_day_statistics(zone, day):
         from .probe_readings import overlapping_probe_buckets
 
         assigned_buckets = overlapping_probe_buckets(start, end).filter(
-            probe_id=item["id"],
-            location_assignment_id=item["location_assignments__id"],
+            probe_id=item["probe_id"],
+            location_assignment_id=item["id"],
         )
         bucket_rows = list(
             assigned_buckets.values_list(
@@ -295,7 +287,7 @@ def _zone_day_statistics(zone, day):
             )
         )
         source_locations = set(
-            ProbeLocationAssignment.objects.filter(probe_id=item["id"])
+            ProbeLocationAssignment.objects.filter(probe_id=item["probe_id"])
             .values_list("thermal_zone_id", flat=True)
             .distinct()
         )
@@ -304,7 +296,7 @@ def _zone_day_statistics(zone, day):
             legacy_buckets = (
                 overlapping_probe_buckets(start, end)
                 .filter(
-                    probe_id=item["id"],
+                    probe_id=item["probe_id"],
                     location_assignment__isnull=True,
                 )
                 .exclude(period_start__in=existing_periods)
@@ -325,8 +317,8 @@ def _zone_day_statistics(zone, day):
             total += Decimal(bucket_sum)
             count += bucket_count
         if count:
-            probe_totals[item["id"]][0] += total
-            probe_totals[item["id"]][1] += count
+            probe_totals[item["probe_id"]][0] += total
+            probe_totals[item["probe_id"]][1] += count
             minimum = low if minimum is None else min(minimum, low)
             maximum = high if maximum is None else max(maximum, high)
             measurement_count += count

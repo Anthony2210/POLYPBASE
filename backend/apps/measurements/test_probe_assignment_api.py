@@ -122,7 +122,7 @@ class ProbeAssignmentAPITests(TestCase):
         )
         TemperatureMeasurement.objects.create(
             probe=self.probe,
-            measured_at=start + timedelta(hours=2),
+            measured_at=start + timedelta(days=1, hours=2),
             temperature_c=Decimal("12.00"),
         )
         source_assignment = ProbeLocationAssignment.objects.create(
@@ -137,7 +137,7 @@ class ProbeAssignmentAPITests(TestCase):
             ),
             valid_from=start - timedelta(days=1),
         )
-        bucket_start = start + timedelta(days=1)
+        bucket_start = start + timedelta(days=2)
         for period_start, assignment in (
             (bucket_start, None),
             (bucket_start + timedelta(hours=1), source_assignment),
@@ -192,19 +192,17 @@ class ProbeAssignmentAPITests(TestCase):
                 period_start=history_start - timedelta(minutes=5),
             ).exists()
         )
-        self.assertEqual(
-            DailyTemperature.objects.get(
-                thermal_zone=self.zone, date=start.date()
-            ).average_temperature_c,
-            Decimal("8.00"),
+        raw_day = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=(start + timedelta(days=1)).date()
         )
-        self.assertTrue(
-            DailyTemperature.objects.filter(
-                thermal_zone=self.zone,
-                date=bucket_start.date(),
-                computed_from_probes=True,
-            ).exists()
+        self.assertEqual(raw_day.average_temperature_c, Decimal("12.00"))
+        self.assertEqual(raw_day.measurement_count, 1)
+        bucket_day = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=bucket_start.date()
         )
+        self.assertTrue(bucket_day.computed_from_probes)
+        self.assertEqual(bucket_day.measurement_count, 4)
+        self.assertEqual(bucket_day.average_temperature_c, Decimal("14.00"))
         self.assertTrue(
             AuditLog.objects.filter(
                 metadata__event="probe_location_assignment_created"

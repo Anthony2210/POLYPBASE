@@ -365,6 +365,104 @@ class ProbeConstraintTests(ProbeFixtureMixin, TestCase):
 
 
 class CollectionTests(ProbeFixtureMixin, TestCase):
+    def shared_probe_assignments(self, code):
+        other_zone = ThermalZone.objects.create(
+            organization=self.organization, name=f"{code} other"
+        )
+        probe = Probe.objects.create(
+            organization=self.organization,
+            thermal_zone=self.zone,
+            code=code,
+        )
+        day_start = paris(2026, 10, 28)
+        boundary = paris(2026, 10, 28, 12)
+        first = ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=self.zone,
+            valid_from=day_start,
+            valid_to=boundary,
+        )
+        second = ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=other_zone,
+            valid_from=boundary,
+        )
+        return probe, first, second, other_zone
+
+    def test_daily_recompute_scopes_raw_rows_to_each_shared_assignment(self):
+        probe, _, _, other_zone = self.shared_probe_assignments("shared-raw")
+        for hour in (1, 3, 5, 7, 9):
+            TemperatureMeasurement.objects.create(
+                probe=probe,
+                measured_at=paris(2026, 10, 28, hour),
+                temperature_c=Decimal("8.00"),
+            )
+        for hour in (13, 16, 19):
+            TemperatureMeasurement.objects.create(
+                probe=probe,
+                measured_at=paris(2026, 10, 28, hour),
+                temperature_c=Decimal("10.00"),
+            )
+
+        recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+        recompute_daily_temperature(
+            other_zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+
+        first_daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
+        second_daily = DailyTemperature.objects.get(
+            thermal_zone=other_zone, date=date(2026, 10, 28)
+        )
+        self.assertEqual(first_daily.average_temperature_c, Decimal("8.00"))
+        self.assertEqual(first_daily.measurement_count, 5)
+        self.assertEqual(second_daily.average_temperature_c, Decimal("10.00"))
+        self.assertEqual(second_daily.measurement_count, 3)
+
+    def test_daily_recompute_scopes_condensed_rows_to_each_shared_assignment(self):
+        probe, first, second, other_zone = self.shared_probe_assignments(
+            "shared-buckets"
+        )
+        for assignment, hour, value, count in (
+            (first, 10, Decimal("8.00"), 5),
+            (second, 13, Decimal("10.00"), 3),
+        ):
+            period_start = paris(2026, 10, 28, hour)
+            ProbeTemperatureBucket.objects.create(
+                probe=probe,
+                location_assignment=assignment,
+                period_start=period_start,
+                period_minutes=15,
+                last_measured_at=period_start + timedelta(minutes=14),
+                last_temperature_c=value,
+                min_temperature_c=value,
+                average_temperature_c=value,
+                max_temperature_c=value,
+                measurement_count=count,
+                temperature_sum_c=value * count,
+            )
+
+        recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+        recompute_daily_temperature(
+            other_zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+
+        first_daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
+        second_daily = DailyTemperature.objects.get(
+            thermal_zone=other_zone, date=date(2026, 10, 28)
+        )
+        self.assertEqual(first_daily.average_temperature_c, Decimal("8.00"))
+        self.assertEqual(first_daily.measurement_count, 5)
+        self.assertEqual(second_daily.average_temperature_c, Decimal("10.00"))
+        self.assertEqual(second_daily.measurement_count, 3)
+
     def test_daily_recompute_includes_legacy_buckets_once(self):
         period = paris(2026, 10, 28, 10)
         for probe, assignment, total in (
