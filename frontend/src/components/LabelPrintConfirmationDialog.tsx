@@ -105,10 +105,7 @@ export default function LabelPrintConfirmationDialog({
           {mode === 'question' ? (
             <>
               {error ? (
-                <p
-                  className={`inline-error ${styles.error}`}
-                  role="alert"
-                >
+                <p className={`inline-error ${styles.error}`} role="alert">
                   {error}
                 </p>
               ) : null}
@@ -154,10 +151,7 @@ export default function LabelPrintConfirmationDialog({
               </label>
               <div className={styles.list}>
                 {visibleLabels.map((label) => (
-                  <label
-                    className={styles.row}
-                    key={label.id}
-                  >
+                  <label className={styles.row} key={label.id}>
                     <input
                       type="checkbox"
                       checked={selectedIds.has(label.id)}
@@ -183,10 +177,7 @@ export default function LabelPrintConfirmationDialog({
                 {!visibleLabels.length ? <p>{copy.noMatches}</p> : null}
               </div>
               {error ? (
-                <p
-                  className={`inline-error ${styles.error}`}
-                  role="alert"
-                >
+                <p className={`inline-error ${styles.error}`} role="alert">
                   {error}
                 </p>
               ) : null}

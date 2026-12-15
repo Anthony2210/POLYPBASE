@@ -188,10 +188,14 @@ describe('QrLabelModal', () => {
     expect(document.activeElement).toBe(buttons[0]);
 
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog', {
-      name: 'Les étiquettes sont-elles bien imprimées ?',
-    })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Étiquette QR code' })).toBeTruthy();
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Les étiquettes sont-elles bien imprimées ?',
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('dialog', { name: 'Étiquette QR code' }),
+    ).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
   });
 

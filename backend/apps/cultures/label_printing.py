@@ -53,14 +53,14 @@ def box_label_strain_names(boxes):
             ),
             None,
         )
-        language = (state.label_language if state else None) or current_box_label_language()
+        language = (
+            state.label_language if state else None
+        ) or current_box_label_language()
         groups.setdefault(language, []).append(box)
 
     names_by_box = {}
     for language, language_boxes in groups.items():
-        names_by_strain = box_strain_display_names(
-            language_boxes, language=language
-        )
+        names_by_strain = box_strain_display_names(language_boxes, language=language)
         names_by_box.update(
             {box.pk: names_by_strain.get(box.strain_id) for box in language_boxes}
         )

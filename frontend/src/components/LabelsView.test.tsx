@@ -352,7 +352,9 @@ describe('LabelsView print confirmation', () => {
       within(exceptions).getByRole('checkbox', { name: /ATL-AAU-1\.001/ }),
     );
     await userEvent.click(
-      within(exceptions).getByRole('button', { name: 'Confirmer la sélection' }),
+      within(exceptions).getByRole('button', {
+        name: 'Confirmer la sélection',
+      }),
     );
 
     expect(apiPost).not.toHaveBeenCalled();
