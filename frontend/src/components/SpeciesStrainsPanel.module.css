@@ -21,12 +21,21 @@
     gap: var(--space-2) var(--space-3);
   }
 
-  .species-strain-heading > button {
+  .species-strain-heading > button,
+  .actions {
     margin-inline-start: auto;
   }
 
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
   .species-strain-heading > button:focus-visible,
-  .noBoxRow > button:focus-visible {
+  .noBoxRow > button:focus-visible,
+  .actions > button:focus-visible {
     outline: var(--space-half) solid var(--color-primary-hover);
     outline-offset: var(--space-half);
   }

@@ -1122,14 +1122,13 @@ test('a strain shows its recorded biological provenance only when the server pro
     nodeText(h.strainHeading('CAN-FRA-2')),
     /speciesStrainNoProvenance/,
   );
-  // Viewing never offers a strain edition action: no write contract exists for it.
+  // Admins get one explicit strain-edit button per owned strain, never inline inputs.
   assert.equal(
     h.view.nodes.filter(
       (node) =>
-        node.type === 'button' &&
-        /Modifier|taxonomyEdit|speciesStrainEdit/.test(nodeText(node)),
+        node.type === 'button' && /speciesStrainEdit/.test(nodeText(node)),
     ).length,
-    0,
+    2,
   );
   assert.equal(h.view.nodes.filter((node) => node.type === 'input').length, 0);
 });

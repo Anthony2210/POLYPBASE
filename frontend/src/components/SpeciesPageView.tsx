@@ -42,6 +42,7 @@ export default function SpeciesPageView({
   onOpenZone,
   onCreateBox,
   onAddStrain,
+  onEditStrain,
   onEditSpecies,
   t,
 }: {
@@ -70,11 +71,13 @@ export default function SpeciesPageView({
   onOpenZone: (zoneId: number) => void;
   onCreateBox?: (strainId: number) => void;
   onAddStrain?: () => void;
+  onEditStrain?: (strain: SpeciesStrain) => void;
   onEditSpecies?: () => void;
   t: Translator;
 }) {
   const canAddBox = capabilities.can_add_box === true;
   const canAddStrain = capabilities.can_add_strain === true;
+  const canEditStrain = capabilities.can_edit_strain === true;
   const canEditSpecies =
     capabilities.can_edit_species === true ||
     capabilities.can_use_worms === true;
@@ -173,6 +176,7 @@ export default function SpeciesPageView({
         onOpenBox={onOpenBox}
         onOpenZone={onOpenZone}
         onCreateBox={canAddBox ? onCreateBox : undefined}
+        onEditStrain={canEditStrain ? onEditStrain : undefined}
         t={t}
       />
     </section>

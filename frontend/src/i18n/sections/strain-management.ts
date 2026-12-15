@@ -50,6 +50,31 @@ export const strainManagement = {
     en: 'Strain created. Assigned code: {code}',
     ja: '系統を登録しました。割り当てられたコード：{code}',
   },
+  speciesStrainEdit: {
+    fr: 'Modifier la souche',
+    en: 'Edit strain',
+    ja: '系統を編集',
+  },
+  speciesStrainEditError: {
+    fr: 'La souche n’a pas pu être modifiée.',
+    en: 'The strain could not be updated.',
+    ja: '系統を更新できませんでした。',
+  },
+  speciesStrainEditInvalidDate: {
+    fr: 'Indiquez une date valide.',
+    en: 'Enter a valid date.',
+    ja: '有効な日付を入力してください。',
+  },
+  speciesStrainEditNotFound: {
+    fr: 'Cette souche n’est plus disponible dans cette structure.',
+    en: 'This strain is no longer available in this institution.',
+    ja: 'この系統はこの機関では利用できなくなりました。',
+  },
+  speciesStrainEditStale: {
+    fr: 'Cette souche a été modifiée ailleurs. Rechargez la page avant de réessayer.',
+    en: 'This strain was updated elsewhere. Reload the page before trying again.',
+    ja: 'この系統は他の場所で更新されました。ページを再読み込みしてからもう一度お試しください。',
+  },
   speciesStrainLatitude: {
     fr: 'Latitude GPS',
     en: 'GPS latitude',

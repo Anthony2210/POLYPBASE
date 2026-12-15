@@ -33,6 +33,7 @@ export default function SpeciesStrainsPanel({
   onOpenBox,
   onOpenZone,
   onCreateBox,
+  onEditStrain,
   t,
 }: {
   strains: readonly SpeciesStrain[];
@@ -47,6 +48,7 @@ export default function SpeciesStrainsPanel({
   onOpenBox: (boxId: number, code: string) => void;
   onOpenZone: (zoneId: number) => void;
   onCreateBox?: (strainId: number) => void;
+  onEditStrain?: (strain: SpeciesStrain) => void;
   t: Translator;
 }) {
   const sortedStrains = useMemo(() => sortSpeciesStrains(strains), [strains]);
@@ -106,6 +108,7 @@ export default function SpeciesStrainsPanel({
               onOpenBox={onOpenBox}
               onOpenZone={onOpenZone}
               onCreateBox={onCreateBox}
+              onEditStrain={onEditStrain}
               t={t}
             />
           ))}
@@ -127,14 +130,28 @@ export default function SpeciesStrainsPanel({
                   <h3 className={styles.noBoxCode}>{strain.code}</h3>
                   <StrainMetadata strain={strain} language={language} t={t} />
                 </div>
-                {strain.is_box_usable && onCreateBox ? (
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={() => onCreateBox(strain.id)}
-                  >
-                    {t('createBoxNew')}
-                  </button>
+                {(strain.is_owned && onEditStrain) ||
+                (strain.is_box_usable && onCreateBox) ? (
+                  <div className={styles.actions}>
+                    {strain.is_owned && onEditStrain ? (
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => onEditStrain(strain)}
+                      >
+                        {t('speciesStrainEdit')}
+                      </button>
+                    ) : null}
+                    {strain.is_box_usable && onCreateBox ? (
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => onCreateBox(strain.id)}
+                      >
+                        {t('createBoxNew')}
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
               </li>
             ))}
@@ -240,6 +257,7 @@ function StrainItem({
   onOpenBox,
   onOpenZone,
   onCreateBox,
+  onEditStrain,
   t,
 }: {
   key?: number;
@@ -254,12 +272,14 @@ function StrainItem({
   onOpenBox: (boxId: number, code: string) => void;
   onOpenZone: (zoneId: number) => void;
   onCreateBox?: (strainId: number) => void;
+  onEditStrain?: (strain: SpeciesStrain) => void;
   t: Translator;
 }) {
   const [areAllBoxesShown, setAreAllBoxesShown] = useState(false);
   const name = recordedStrainName(strain, language);
   const origin = strain.origin;
   const description = strain.translations?.[language]?.description;
+  const notes = strain.notes?.trim() || '';
   const bodyId = `species-strain-${strain.id}`;
   const shownBoxes =
     boxes && !areAllBoxesShown ? boxes.slice(0, BOX_PAGE_SIZE) : boxes;
@@ -274,17 +294,31 @@ function StrainItem({
             </h2>
             <StrainMetadata strain={strain} language={language} t={t} />
           </div>
-          {strain.is_box_usable && onCreateBox ? (
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() => onCreateBox(strain.id)}
-            >
-              {t('createBoxNew')}
-            </button>
+          {(strain.is_owned && onEditStrain) ||
+          (strain.is_box_usable && onCreateBox) ? (
+            <div className={styles.actions}>
+              {strain.is_owned && onEditStrain ? (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => onEditStrain(strain)}
+                >
+                  {t('speciesStrainEdit')}
+                </button>
+              ) : null}
+              {strain.is_box_usable && onCreateBox ? (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => onCreateBox(strain.id)}
+                >
+                  {t('createBoxNew')}
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
-        {name || description || origin ? (
+        {name || description || origin || notes ? (
           <dl className="species-strain-facts">
             {name ? (
               <div>
@@ -334,6 +368,12 @@ function StrainItem({
                   </div>
                 ) : null}
               </>
+            ) : null}
+            {notes ? (
+              <div>
+                <dt>{t('auditMetaNotes')}</dt>
+                <dd>{notes}</dd>
+              </div>
             ) : null}
           </dl>
         ) : null}
