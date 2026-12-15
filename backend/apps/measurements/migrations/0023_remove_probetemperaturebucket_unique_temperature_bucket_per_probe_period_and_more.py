@@ -66,6 +66,23 @@ def remove_assignment_bucket_index(apps, schema_editor):
     _remove_bucket_index(apps, schema_editor, assigned=True)
 
 
+def refuse_reverse_with_slices(apps, schema_editor):
+    bucket = apps.get_model("measurements", "ProbeTemperatureBucket")
+    if (
+        bucket.objects.using(schema_editor.connection.alias)
+        .filter(location_assignment__isnull=False)
+        .exists()
+    ):
+        raise RuntimeError(
+            "Migration 0023 cannot be reversed while assignment-attributed "
+            "temperature buckets exist; removing their attribution would lose history."
+        )
+
+
+def noop(apps, schema_editor):
+    pass
+
+
 class Migration(migrations.Migration):
     atomic = False
 
@@ -117,4 +134,5 @@ class Migration(migrations.Migration):
                 ),
             ],
         ),
+        migrations.RunPython(noop, refuse_reverse_with_slices),
     ]
