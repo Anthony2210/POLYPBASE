@@ -24,6 +24,11 @@
     font-size: var(--font-size-ui-080);
     overflow-wrap: anywhere;
   }
+
+  .species {
+    --box-species-ink: var(--color-ink);
+    color: var(--color-ink);
+  }
 }
 
 @layer responsive {

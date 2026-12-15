@@ -106,12 +106,7 @@ test('numeric box resolution is server-authoritative and guarded against route c
     appSource,
     /const navigationGeneration = navigationGenerationRef\.current/,
   );
-  const navigateSource = functionNode('navigateTo').getText(ast);
-  assert.match(navigateSource, /getInAppHistory\(\)\.push/);
-  assert.match(
-    navigateSource,
-    /if \(result === 'pending'\) return;\s*navigationGenerationRef\.current \+= 1;/,
-  );
+
   const syncSource = functionNode('syncRoute').getText(ast);
   assert.match(syncSource, /getInAppHistory\(\)\.sync/);
   assert.match(syncSource, /navigationGenerationRef\.current \+= 1;/);

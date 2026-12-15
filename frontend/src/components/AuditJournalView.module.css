@@ -350,6 +350,12 @@
     white-space: nowrap;
   }
 
+  .rowActions {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+
   .time {
     color: var(--color-muted);
     font-size: var(--font-size-ui-080);

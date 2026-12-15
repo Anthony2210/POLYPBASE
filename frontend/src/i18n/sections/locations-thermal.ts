@@ -114,6 +114,21 @@ export const locationsThermal = {
     en: 'via historical import',
     ja: '過去データのインポート：',
   },
+  temperatureLevelNormal: {
+    fr: 'Normal',
+    en: 'Normal',
+    ja: '正常',
+  },
+  temperatureLevelOut: {
+    fr: 'Hors limite',
+    en: 'Out of range',
+    ja: '範囲外',
+  },
+  temperatureLevelWatch: {
+    fr: 'À surveiller',
+    en: 'Watch',
+    ja: '要注意',
+  },
   temperatureMultipleSources: {
     fr: 'Plusieurs sources :',
     en: 'Multiple sources:',

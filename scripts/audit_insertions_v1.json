@@ -508,6 +508,12 @@
         {"scope": "LinkReplacementTests.test_each_audit_failure_rolls_back_deactivation_creation_and_audits.fail_audit", "operation": "create", "fingerprint": "f17f0e251853ca5008db2c50978b3e3d9e0bb769109307f7a03fab52768f1fc0", "count": 1}
       ]
     },
+    "backend/apps/organizations/temperature_thresholds.py": {
+      "reason": "Write the catalogue-validated institution temperature thresholds audit row in the same locked transaction as the change.",
+      "sites": [
+        {"scope": "update_temperature_thresholds", "operation": "create", "fingerprint": "bffab0dc6352aeb437f4a047b7acae9e05d750475df4d817f49746eb5c11bcad", "count": 1}
+      ]
+    },
     "backend/apps/sharing/services.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [

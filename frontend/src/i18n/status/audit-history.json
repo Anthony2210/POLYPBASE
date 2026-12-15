@@ -1067,6 +1067,20 @@
       "source_sha256": "5d5bc45034a21580a0375628303269f4112ab4f74a7c48c5fe255b2ee8cb7d96"
     }
   },
+  "auditActionInstitutionTemperatureThresholdsUpdatedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4a44627825fc972ab7a0078b39488cb3e287abf73eeb7403afae4bf17d5105f4"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4a44627825fc972ab7a0078b39488cb3e287abf73eeb7403afae4bf17d5105f4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "861c379a5e23dbf2d0b619428b94b4596a4b3d70251deeb13e0a37dc67770350"
+      }
+    },
   "auditActionLegacyGenericText": {
     "fr": {
       "status": "ai",

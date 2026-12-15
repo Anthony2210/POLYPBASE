@@ -116,6 +116,8 @@ A sensitive action must check the following, in this logical order:
 
 Creating an Organization and writing its required audit entry share a transaction; the same applies to an update and its required audit entry. An audit failure rolls back the corresponding mutation. A no-op update preserves the existing behavior: no UPDATE audit entry. This guarantee does not change deletion behavior and does not implicitly extend to every audit write in the application.
 
+The institution temperature thresholds follow the same rule: every active member of the selected institution reads them, only its administrators replace them through `PUT /api/institution/settings/`, and the change and its `institution_temperature_thresholds_updated` audit row share a transaction with the institution row locked. An unchanged submission writes nothing.
+
 For other compound writes, determine whether the data and its `AuditLog` must share a transaction. Do not generalize a convention from another view without inspecting the service in question.
 
 ## Expected tests

@@ -463,6 +463,7 @@ const sectionLinks = [
   ['Locations', '/administration/laboratory'],
   ['Sending and receiving', '/administration/transfers'],
   ['History', '/administration/history'],
+  ['Institution settings', '/administration/settings'],
 ];
 
 test('desktop administrators can open Administration in primary navigation', async (t) => {
@@ -811,6 +812,7 @@ for (const device of ['tablet', 'phone']) {
       '/administration',
       '/administration/species/12?source=bookmark#catalogue',
       '/administration/species-strains/historical/7/',
+      '/administration/settings',
       '/administration/unknown',
     ]) {
       const app = navigationFixture(path, { device });

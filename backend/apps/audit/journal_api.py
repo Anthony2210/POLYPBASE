@@ -15,16 +15,19 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 
+from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import (
     get_active_admin_organization_ids,
     get_required_active_organization_from_request,
     user_is_org_admin,
 )
 
+from apps.measurements.services import get_measurement_editability
+
 from .catalogue import load_manifest
 from .models import AuditJournalProjection
 from .proof_links import project_dna_proof_link
-from .services import parse_audit_pagination
+from .services import parse_audit_pagination, resolve_audit_measurements
 from .journal_projection import (
     ACTIONS,
     GENERIC_ACTION,
@@ -278,6 +281,31 @@ def _safe_comparison(value):
     }
 
 
+def _editable_measurement(log, measurements_by_id, *, user):
+    if log.action not in {"entry", "update"}:
+        return None
+    metadata = log.metadata if isinstance(log.metadata, dict) else {}
+    measurement_id = metadata.get("measurement_id")
+    if type(measurement_id) is not int or measurement_id <= 0:
+        return None
+    measurement = measurements_by_id.get(measurement_id)
+    if measurement is None:
+        return None
+    editability = get_measurement_editability(
+        user=user,
+        measurement=measurement,
+        # The caller has already authorized this user as an active institution admin.
+        role=OrganizationMembership.Role.ADMIN,
+    )
+    if not editability["can_edit"]:
+        return None
+    return {
+        "id": measurement.id,
+        "box_id": measurement.box_id,
+        "box_code": measurement.box.global_code,
+    }
+
+
 def _row_projection(
     projection,
     *,
@@ -285,6 +313,7 @@ def _row_projection(
     organization_id,
     canonical_boxes,
     canonical_boxes_by_code,
+    editable_measurement=None,
 ):
     log = projection.audit
     action = ACTIONS.get(projection.action_code)
@@ -357,7 +386,7 @@ def _row_projection(
     if action and action["correction"]:
         comparison = _safe_comparison(projection.comparison)
 
-    return {
+    result = {
         "created_at": log.created_at.isoformat(),
         "person": person,
         "action_code": code,
@@ -370,6 +399,9 @@ def _row_projection(
         "comparison": comparison,
         "proof_link": proof,
     }
+    if editable_measurement is not None:
+        result["editable_measurement"] = editable_measurement
+    return result
 
 
 def _journal_response(request, *, organization_id, journal, actor=None):
@@ -451,6 +483,25 @@ def _journal_response(request, *, organization_id, journal, actor=None):
         _box_code_fact_values(page),
         organization_id=organization_id,
     )
+    editable_measurements_by_audit_id = {}
+    if journal == "admin":
+        page_logs = [
+            projection.audit
+            for projection in page
+            if projection.audit.action in {"entry", "update"}
+        ]
+        measurements_by_id = resolve_audit_measurements(
+            page_logs,
+            organization_id=organization_id,
+        )
+        for projection in page:
+            editable = _editable_measurement(
+                projection.audit,
+                measurements_by_id,
+                user=request.user,
+            )
+            if editable is not None:
+                editable_measurements_by_audit_id[projection.audit_id] = editable
     results = [
         _row_projection(
             projection,
@@ -458,6 +509,9 @@ def _journal_response(request, *, organization_id, journal, actor=None):
             organization_id=organization_id,
             canonical_boxes=canonical_boxes,
             canonical_boxes_by_code=canonical_boxes_by_code,
+            editable_measurement=editable_measurements_by_audit_id.get(
+                projection.audit_id
+            ),
         )
         for projection in page
     ]

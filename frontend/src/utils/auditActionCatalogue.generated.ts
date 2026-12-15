@@ -989,6 +989,21 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "institution_temperature_thresholds_updated",
+      "group": "environment",
+      "order": 14,
+      "sentence_key": "auditActionInstitutionTemperatureThresholdsUpdatedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "password_reset",
       "group": "accounts",
       "order": 1,

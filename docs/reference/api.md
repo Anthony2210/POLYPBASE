@@ -103,6 +103,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/exports/measurements/preview/` | `GET` | `apps.exports.views.WeeklyMeasurementPreviewAPIView` |
 | `/api/exports/options/` | `GET` | `apps.exports.views.MeasurementExportOptionsAPIView` |
 | `/api/health/` | `GET` | `apps.cultures.api_views.HealthAPIView` |
+| `/api/institution/settings/` | `GET`, `PUT` | `apps.organizations.api_views.InstitutionSettingsAPIView` |
 | `/api/measurement-import/apply/` | `POST` | `apps.measurements.import_api.MeasurementImportApplyAPIView` |
 | `/api/measurement-import/inspect/` | `POST` | `apps.measurements.import_api.MeasurementImportInspectAPIView` |
 | `/api/measurement-import/preview/` | `POST` | `apps.measurements.import_api.MeasurementImportPreviewAPIView` |

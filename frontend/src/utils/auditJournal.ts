@@ -1,5 +1,5 @@
 import type { TranslationKey, Translator } from '../i18n';
-import type { PlannedWeekday } from '../types';
+import type { MeasurementCorrectionHandle, PlannedWeekday } from '../types';
 import { auditActionCatalogue } from './auditActionCatalogue.generated';
 import { formatWeekdayName } from './weekday';
 
@@ -49,6 +49,7 @@ export type JournalEntry = {
   location: string | null;
   comparison: JournalComparison | null;
   proof_link: JournalProofLink | null;
+  editable_measurement?: MeasurementCorrectionHandle | null;
 };
 
 export type JournalTypeOption = {
@@ -162,6 +163,8 @@ const FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
   strain_code: 'auditObjectStrain',
   temperature_c: 'auditMetaMeasuredTemperature',
   temperature_consigne: 'commonTargetTemperature',
+  temperature_out_threshold_c: 'institutionSettingsOutThresholdLabel',
+  temperature_watch_threshold_c: 'institutionSettingsWatchThresholdLabel',
   volume_litres: 'auditMetaVolumeLiters',
   week_count: 'auditMetaWeekCount',
 };

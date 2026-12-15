@@ -133,6 +133,7 @@ Administration section pages show the active institution beside the page title, 
 | Locations | `/administration/laboratory` |
 | Sending and receiving | `/administration/transfers` |
 | History | `/administration/history` |
+| Institution settings | `/administration/settings` |
 
 `/administration` opens Team. Canonical and legacy paths and their guards are unchanged: legacy `/administration/species-strains` URLs still redirect to the Species catalogue, and the retired `/administration/reference-data` and `/administration/institutions` URLs still return to Pilotage (`/`). This is a navigation-only change; authorization remains with Django.
 
