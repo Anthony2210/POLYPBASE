@@ -461,15 +461,30 @@ describe('AuditJournalView', () => {
       );
     });
 
-    // Period custom validation
-    const periodSelect = screen.getByLabelText('Période');
+    // Period custom validation inside the shared FilterBar region
+    const filterRegion = screen.getByRole('region', {
+      name: tFr('overviewFilters'),
+    });
+    expect(
+      within(filterRegion).getByText(tFr('overviewRefineList')),
+    ).toBeTruthy();
+    expect(filterRegion.textContent).toContain('1/1 affichées');
+    expect(
+      within(filterRegion).getByRole('button', {
+        name: tFr('overviewResetFilters'),
+      }),
+    ).toBeTruthy();
+
+    const periodSelect = within(filterRegion).getByLabelText('Période');
     fireEvent.change(periodSelect, { target: { value: 'custom' } });
-    const fromInput = screen.getByLabelText('Du');
-    const toInput = screen.getByLabelText('Au');
+    const fromInput = within(filterRegion).getByLabelText('Du');
+    const toInput = within(filterRegion).getByLabelText('Au');
     fireEvent.change(fromInput, { target: { value: '2026-12-10' } });
     fireEvent.change(toInput, { target: { value: '2026-12-05' } });
     expect(
-      screen.getByText(tFr('auditJournalCustomRangeInvalidMessage')),
+      within(filterRegion).getByText(
+        tFr('auditJournalCustomRangeInvalidMessage'),
+      ),
     ).toBeTruthy();
 
     fireEvent.change(toInput, { target: { value: '2026-12-14' } });

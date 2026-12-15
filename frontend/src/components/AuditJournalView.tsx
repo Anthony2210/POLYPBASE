@@ -50,6 +50,7 @@ import {
 import { followEntityLink } from '../utils/entityLink';
 import { fillTemplate } from '../utils/template';
 import { getErrorMessage } from '../utils/errors';
+import FilterBar from './FilterBar';
 import { RowActionMenu } from './RowActionMenu';
 import styles from './AuditJournalView.module.css';
 import { EmptyState } from './states/EmptyState';
@@ -509,7 +510,7 @@ function TypeFilterDropdown({
                 <div className={styles.popoverSection}>
                   <div className={styles.typeGroupList}>
                     {groupedTypes.map(([groupCode, options]) => (
-                      <div key={groupCode}>
+                      <div className={styles.typeGroup} key={groupCode}>
                         <h4 className={styles.typeGroupTitle}>
                           {getJournalGroupLabel(groupCode, t)}
                         </h4>
@@ -527,14 +528,15 @@ function TypeFilterDropdown({
                                 .join(' ')}
                               aria-disabled={disabled || undefined}
                             >
-                              <span className={styles.typeOptionMain}>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={disabled}
-                                  onChange={() => onToggleType(option.code)}
-                                />
-                                <span>{getJournalTypeLabel(option, t)}</span>
+                              <input
+                                type="checkbox"
+                                className={styles.typeCheckbox}
+                                checked={checked}
+                                disabled={disabled}
+                                onChange={() => onToggleType(option.code)}
+                              />
+                              <span className={styles.typeOptionLabel}>
+                                {getJournalTypeLabel(option, t)}
                               </span>
                               <span className={styles.typeOptionCount}>
                                 {option.count}
@@ -829,7 +831,29 @@ export default function AuditJournalView({
 
   return (
     <div className={styles.root}>
-      <div className={styles.filterBar}>
+      <FilterBar
+        ariaLabel={t('overviewFilters')}
+        title={t('overviewRefineList')}
+        shown={
+          hasLoadedOnce && !(error && !hasLoadedOnce)
+            ? entries.length
+            : undefined
+        }
+        total={
+          hasLoadedOnce && !(error && !hasLoadedOnce) ? totalCount : undefined
+        }
+        showingLabel={t('overviewShowing')}
+        onReset={filtersActive ? handleResetFilters : undefined}
+        resetLabel={t('overviewResetFilters')}
+        fieldsClassName={styles.filterFields}
+        footer={
+          customRangeInvalid ? (
+            <p className={styles.customRangeError} role="alert">
+              {t('auditJournalCustomRangeInvalidMessage')}
+            </p>
+          ) : undefined
+        }
+      >
         <div className={`${styles.filterGroup} ${styles.searchSlot}`}>
           <label className={styles.filterLabel} htmlFor={searchInputId}>
             {t('auditJournalSearchLabel')}
@@ -936,60 +960,45 @@ export default function AuditJournalView({
           </select>
         </div>
 
-        {filtersActive ? (
-          <button
-            type="button"
-            className={`secondary-button ${styles.resetButton}`}
-            onClick={handleResetFilters}
-          >
-            {t('overviewResetFilters')}
-          </button>
+        {filters.period === 'custom' ? (
+          <>
+            <div className={`${styles.filterGroup} ${styles.dateSlot}`}>
+              <label className={styles.filterLabel} htmlFor={fromDateId}>
+                {t('probeRangeStart')}
+              </label>
+              <input
+                id={fromDateId}
+                type="date"
+                className={styles.dateInput}
+                value={filters.from}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    from: event.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className={`${styles.filterGroup} ${styles.dateSlot}`}>
+              <label className={styles.filterLabel} htmlFor={toDateId}>
+                {t('probeRangeEnd')}
+              </label>
+              <input
+                id={toDateId}
+                type="date"
+                className={styles.dateInput}
+                value={filters.to}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    to: event.target.value,
+                  }))
+                }
+              />
+            </div>
+          </>
         ) : null}
-      </div>
-
-      {filters.period === 'custom' ? (
-        <div className={styles.customRangeRow}>
-          <div className={styles.filterGroup}>
-            <label className={styles.filterLabel} htmlFor={fromDateId}>
-              {t('probeRangeStart')}
-            </label>
-            <input
-              id={fromDateId}
-              type="date"
-              className={styles.dateInput}
-              value={filters.from}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  from: event.target.value,
-                }))
-              }
-            />
-          </div>
-          <div className={styles.filterGroup}>
-            <label className={styles.filterLabel} htmlFor={toDateId}>
-              {t('probeRangeEnd')}
-            </label>
-            <input
-              id={toDateId}
-              type="date"
-              className={styles.dateInput}
-              value={filters.to}
-              onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
-                  to: event.target.value,
-                }))
-              }
-            />
-          </div>
-          {customRangeInvalid ? (
-            <p className={styles.customRangeError} role="alert">
-              {t('auditJournalCustomRangeInvalidMessage')}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      </FilterBar>
 
       {hasLoadedOnce &&
       !isInitialLoading &&

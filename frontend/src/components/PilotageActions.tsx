@@ -13,6 +13,7 @@ import {
   formatJournalCompactTime,
   formatJournalDateTime,
   formatJournalDayHeading,
+  formatJournalPlainSentence,
   getBrowserTimeZone,
   getJournalEntryKey,
   type JournalEntry,
@@ -118,7 +119,10 @@ function ActionRows({
               </span>
               {formatJournalCompactTime(entry.created_at, timeZone, locale)}
             </time>
-            <span className={styles.summary}>
+            <span
+              className={styles.summary}
+              title={formatJournalPlainSentence(entry, t)}
+            >
               <JournalSentence
                 entry={entry}
                 onOpenBoxByCode={onOpenBoxByCode}

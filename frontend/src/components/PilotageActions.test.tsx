@@ -69,6 +69,10 @@ it('renders projected personal journal sentences, box link, formerly code, omits
   expect(row.textContent).toContain(`Relevé saisi pour ${code}-1`);
   expect(row.textContent).toContain('(anciennement OLD-AAU-001)');
   expect(row.querySelector('em')).toBeNull();
+  const summary = row.querySelector(`.${styles.summary}`);
+  expect(summary?.getAttribute('title')).toBe(
+    `Relevé saisi pour ${code}-1 (anciennement OLD-AAU-001)`,
+  );
 
   const boxLink = within(row).getByRole('link', { name: `${code}-1` });
   expect(boxLink.getAttribute('href')).toBe(`/boxes/${code}-1`);

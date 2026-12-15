@@ -506,6 +506,26 @@ export function splitActionConnector(text: string): {
   return { action: text, connector: '' };
 }
 
+export function formatJournalPlainSentence(
+  entry: JournalEntry,
+  t: Translator,
+): string {
+  const { tokens, hasBoxToken } = splitJournalSentence(entry, t);
+  const box = entry.box;
+  const boxText = box
+    ? box.formerly
+      ? `${box.code} ${t('auditJournalFormerly').replace('{code}', box.formerly)}`
+      : box.code
+    : '';
+  let result = tokens
+    .map((token) => (token.kind === 'box' ? boxText : token.text))
+    .join('');
+  if (box && !hasBoxToken) {
+    result = result ? `${result} ${boxText}` : boxText;
+  }
+  return result.trim();
+}
+
 export function shouldOmitJournalFieldLabel(
   actionCode: string,
   field: string,
