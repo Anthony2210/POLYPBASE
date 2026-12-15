@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ApiError, ApiResourceCancelledError } from '../api/client';
 import type { Translator } from '../i18n';
 import type { OverviewBox, PlannedWeekday } from '../types';
+import type { OverviewPlanningWrite } from '../utils/overviewPlanningWrites';
 
 import OverviewWeekdayPicker from './OverviewWeekdayPicker';
 import styles from './OverviewWeekdayBadge.module.css';
@@ -14,29 +15,26 @@ export type SaveOverviewWeekday = (
 export default function OverviewWeekdayBadge({
   box,
   save,
-  disabled,
+  pending,
   t,
 }: {
   box: OverviewBox;
   save: SaveOverviewWeekday;
-  disabled: boolean;
+  pending?: OverviewPlanningWrite;
   t: Translator;
 }) {
-  const [pending, setPending] = useState<{ day: PlannedWeekday | null } | null>(
-    null,
-  );
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
+  const weekday = pending ? pending.target : box.planned_weekday;
 
-  async function apply(weekday: PlannedWeekday | null) {
-    if (disabled || inFlight.current || box.planned_weekday === weekday) return;
+  async function apply(next: PlannedWeekday | null) {
+    if (pending?.saving || inFlight.current || weekday === next) return;
     inFlight.current = true;
-    setPending({ day: weekday });
     setError(null);
     setSaved(false);
     try {
-      await save(box.id, weekday);
+      await save(box.id, next);
       setSaved(true);
     } catch (requestError) {
       if (!(requestError instanceof ApiResourceCancelledError)) {
@@ -48,15 +46,14 @@ export default function OverviewWeekdayBadge({
       }
     } finally {
       inFlight.current = false;
-      setPending(null);
     }
   }
   return (
-    <div className={styles.picker} aria-busy={pending !== null}>
+    <div className={styles.picker} aria-busy={pending?.saving ?? false}>
       <OverviewWeekdayPicker
         boxCode={box.global_code}
-        weekday={pending ? pending.day : box.planned_weekday}
-        disabled={disabled || pending !== null}
+        weekday={weekday}
+        disabled={pending?.saving ?? false}
         onChange={(day) => void apply(day)}
         t={t}
       />

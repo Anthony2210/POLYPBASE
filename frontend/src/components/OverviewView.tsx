@@ -41,6 +41,7 @@ import OverviewFilterBar, {
 } from './OverviewFilterBar';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
 import type { SaveOverviewWeekday } from './OverviewWeekdayBadge';
+import type { OverviewPlanningWrites } from '../utils/overviewPlanningWrites';
 import { formatWeekdayName } from '../utils/weekday';
 import { memberSpeciesPath } from '../utils/memberSpecies';
 import {
@@ -75,6 +76,7 @@ export default function OverviewView({
   onSelectBox,
   onOpenZone,
   onQuickSavePlanning,
+  planningWrites = {},
   institutionName = '',
   onOpenSpecies,
   awaitingPlanningRefresh = false,
@@ -93,6 +95,7 @@ export default function OverviewView({
   onSelectBox: (id: number) => void;
   onOpenZone: (zoneId: number) => void;
   onQuickSavePlanning?: SaveOverviewWeekday;
+  planningWrites?: OverviewPlanningWrites;
   institutionName?: string;
   onOpenSpecies: (speciesId: number) => void;
   awaitingPlanningRefresh?: boolean;
@@ -523,7 +526,7 @@ export default function OverviewView({
           <OverviewPlanningPage
             boxes={overview.results}
             save={onQuickSavePlanning}
-            awaitingRefresh={awaitingPlanningRefresh}
+            planningWrites={planningWrites}
             onOpen={onSelectBox}
             speciesLabel={renderSpecies}
             t={t}

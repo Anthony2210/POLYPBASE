@@ -16,6 +16,7 @@ import OverviewFilterBar, {
   type OverviewSortOrder,
 } from './OverviewFilterBar';
 import type { OverviewGrouping } from './overviewPlanning';
+import type { OverviewPlanningWrites } from '../utils/overviewPlanningWrites';
 import styles from './OverviewPlanningEditor.module.css';
 
 export function OverviewBoxLink({
@@ -90,14 +91,14 @@ const zoneKey = (box: OverviewBox) => String(box.thermal_zone?.id ?? 'none');
 export default function OverviewPlanningPage({
   boxes,
   save,
-  awaitingRefresh,
+  planningWrites,
   onOpen,
   speciesLabel,
   t,
 }: {
   boxes: readonly OverviewBox[];
   save: SaveOverviewWeekday;
-  awaitingRefresh: boolean;
+  planningWrites: OverviewPlanningWrites;
   onOpen: (id: number) => void;
   speciesLabel: (box: OverviewBox) => ReactNode;
   t: Translator;
@@ -218,7 +219,7 @@ export default function OverviewPlanningPage({
                 <OverviewWeekdayBadge
                   box={box}
                   save={save}
-                  disabled={awaitingRefresh}
+                  pending={planningWrites[box.id]}
                   t={t}
                 />
               </li>

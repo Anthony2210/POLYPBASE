@@ -42,6 +42,12 @@ import {
 } from './utils/memberSpecies';
 import type { DnaValidationMutation, EditableMeasurement } from './types';
 import { decodeOverviewPageResponse } from './api/overview';
+import {
+  mergeOverviewPlanning,
+  settleOverviewPlanningWrites,
+  type OverviewPlanningPayload,
+  type OverviewPlanningWrites,
+} from './utils/overviewPlanningWrites';
 import BoxPage from './components/BoxPage';
 
 // A measurement handed over by the history so the box sheet can open with it
@@ -91,7 +97,6 @@ import type {
   LabelBoxItem,
   Organization,
   OverviewResponse,
-  OverviewBox,
   OverviewChartBatchResponse,
   OverviewPageResponse,
   PaginatedResponse,
@@ -249,6 +254,9 @@ type AppData = {
 
 const OVERVIEW_PATH =
   '/api/overview/active-boxes/?months=3&history=full&planning_only=1&projection=page';
+const OVERVIEW_PLANNING_PATH = '/api/overview/active-boxes/?planning_only=1';
+// One planning refresh per burst of weekday saves, after the last save settles.
+const OVERVIEW_PLANNING_REFRESH_DELAY_MS = 250;
 const OVERVIEW_CHART_BATCH_PATH =
   '/api/overview/active-boxes/?months=3&history=full&temperature_format=shared&projection=charts&chart_batch=1';
 
@@ -409,14 +417,36 @@ export default function App() {
   const [refreshRecovery, setRefreshRecovery] =
     useState<MutationRefreshRecovery | null>(null);
   const [isRecoveringRefresh, setIsRecoveringRefresh] = useState(false);
-  const [overviewPlanningWrite, setOverviewPlanningWrite] = useState<
-    number | null
-  >(null);
+  const [overviewPlanningWrites, setOverviewPlanningWritesState] =
+    useState<OverviewPlanningWrites>({});
+  const overviewPlanningWritesRef = useRef<OverviewPlanningWrites>({});
+  const overviewPlanningRequestRef = useRef(new Map<number, number>());
+  const overviewPlanningSequenceRef = useRef(0);
+  const overviewPlanningRefreshRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh-recovery flags are scoped to the organization; any other change must not discard an in-flight recovery.
+  function setOverviewPlanningWrites(
+    update: (current: OverviewPlanningWrites) => OverviewPlanningWrites,
+  ) {
+    const next = update(overviewPlanningWritesRef.current);
+    overviewPlanningWritesRef.current = next;
+    setOverviewPlanningWritesState(next);
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Planning writes and their refresh are scoped to the organization; any other change must not discard them.
   useEffect(() => {
     setRefreshRecovery(null);
     setIsRecoveringRefresh(false);
+    overviewPlanningRequestRef.current.clear();
+    overviewPlanningWritesRef.current = {};
+    setOverviewPlanningWritesState({});
+    return () => {
+      if (overviewPlanningRefreshRef.current != null) {
+        clearTimeout(overviewPlanningRefreshRef.current);
+        overviewPlanningRefreshRef.current = null;
+      }
+    };
   }, [activeOrganizationId]);
 
   const activeTab = route.tab;
@@ -2432,68 +2462,112 @@ export default function App() {
     });
   }
 
+  function scheduleOverviewPlanningRefresh() {
+    if (overviewPlanningRefreshRef.current != null) {
+      clearTimeout(overviewPlanningRefreshRef.current);
+    }
+    overviewPlanningRefreshRef.current = setTimeout(() => {
+      overviewPlanningRefreshRef.current = null;
+      void refreshOverviewPlanning();
+    }, OVERVIEW_PLANNING_REFRESH_DELAY_MS);
+  }
+
+  async function refreshOverviewPlanning() {
+    // One refresh per burst, and never while a row is still saving: rows must
+    // not regroup until every pending save has settled.
+    if (
+      Object.values(overviewPlanningWritesRef.current).some(
+        (write) => write.saving,
+      )
+    ) {
+      scheduleOverviewPlanningRefresh();
+      return;
+    }
+    const { apiGet, assertCurrent, setData } =
+      getOperationRequests(operationGeneration);
+    const requestedAt = new Map(overviewPlanningRequestRef.current);
+    try {
+      await refreshAfterMutation(async () => {
+        const update = await apiGet<OverviewPlanningPayload>(
+          OVERVIEW_PLANNING_PATH,
+          true,
+        );
+        setData((current) => {
+          if (!current.overview) return current;
+          return {
+            ...current,
+            overview: mergeOverviewPlanning(
+              current.overview,
+              update,
+              overviewPlanningWritesRef.current,
+              requestedAt,
+              overviewPlanningRequestRef.current,
+            ),
+          };
+        });
+        setOverviewPlanningWrites((current) =>
+          settleOverviewPlanningWrites(
+            current,
+            requestedAt,
+            overviewPlanningRequestRef.current,
+          ),
+        );
+      }, assertCurrent);
+    } catch (requestError) {
+      // A cancelled or superseded refresh is obsolete; nothing to recover.
+      if (
+        !(requestError instanceof ApiResourceCancelledError) &&
+        !(requestError instanceof BoxDetailSupersededError)
+      )
+        throw requestError;
+    }
+  }
+
   async function updateOverviewPlanning(
     boxId: number,
     plannedWeekday: PlannedWeekday | null,
   ) {
-    const { apiPatch, apiGet, assertCurrent, setData } =
+    const { apiPatch, assertCurrent, setData } =
       getOperationRequests(operationGeneration);
-    const previousOverview = data.overview;
-    assertCurrent();
-    setOverviewPlanningWrite(operationGeneration);
+    const requestId = overviewPlanningSequenceRef.current + 1;
+    overviewPlanningSequenceRef.current = requestId;
+    overviewPlanningRequestRef.current.set(boxId, requestId);
+    setOverviewPlanningWrites((current) => ({
+      ...current,
+      [boxId]: { target: plannedWeekday, saving: true },
+    }));
     try {
-      const update = await apiPatch<{
-        planning: OverviewResponse['planning'];
-        results: Pick<
-          OverviewBox,
-          | 'id'
-          | 'planned_weekday'
-          | 'weekly_status'
-          | 'recorded_current_week'
-          | 'missed_weeks'
-        >[];
-      }>(`/api/boxes/${boxId}/planned-weekday/?return=planning`, {
-        planned_weekday: plannedWeekday,
-      });
+      // Keep the write minimal; the coalesced refresh reloads planning once for
+      // the whole burst instead of once per click.
+      await apiPatch<void>(
+        `/api/boxes/${boxId}/planned-weekday/?return=minimal`,
+        { planned_weekday: plannedWeekday },
+      );
       assertCurrent();
+      if (overviewPlanningRequestRef.current.get(boxId) !== requestId) return;
       invalidateBoxDetail(boxId, operationGeneration);
       setData((current) => {
         const boxDetails = { ...current.boxDetails };
         delete boxDetails[boxId];
         return { ...current, boxDetails };
       });
-
-      await refreshAfterMutation(async () => {
-        const byId = new Map(
-          (update.results ?? []).map((box) => [box.id, box]),
-        );
-        const overview =
-          previousOverview &&
-          update.planning &&
-          previousOverview.results.length === byId.size &&
-          previousOverview.results.every((box) => byId.has(box.id))
-            ? {
-                ...previousOverview,
-                planning: update.planning,
-                results: previousOverview.results.map((box) => ({
-                  ...box,
-                  ...byId.get(box.id),
-                })),
-              }
-            : decodeOverviewPageResponse(
-                await apiGet<OverviewPageResponse>(OVERVIEW_PATH, true),
-              );
-        // Another mutation can invalidate the Overview while this read is pending.
-        setData((current) =>
-          current.overview === previousOverview
-            ? { ...current, overview }
-            : current,
-        );
-      }, assertCurrent);
-    } finally {
-      setOverviewPlanningWrite((current) =>
-        current === operationGeneration ? null : current,
+      setOverviewPlanningWrites((current) =>
+        current[boxId]
+          ? { ...current, [boxId]: { ...current[boxId], saving: false } }
+          : current,
       );
+      scheduleOverviewPlanningRefresh();
+    } catch (requestError) {
+      if (overviewPlanningRequestRef.current.get(boxId) === requestId) {
+        overviewPlanningRequestRef.current.delete(boxId);
+        setOverviewPlanningWrites((current) => {
+          if (!current[boxId]) return current;
+          const next = { ...current };
+          delete next[boxId];
+          return next;
+        });
+      }
+      throw requestError;
     }
   }
 
@@ -3613,10 +3687,8 @@ export default function App() {
                         ? updateOverviewPlanning
                         : undefined
                     }
-                    awaitingPlanningRefresh={
-                      refreshRecovery != null ||
-                      overviewPlanningWrite === operationGeneration
-                    }
+                    planningWrites={overviewPlanningWrites}
+                    awaitingPlanningRefresh={refreshRecovery != null}
                     overview={data.overview}
                     isLoading={isLoading || isOverviewLoading}
                     language={language}
