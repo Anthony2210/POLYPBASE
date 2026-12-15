@@ -40,13 +40,14 @@ import {
   memberSpeciesStrainBoxesPath,
   parseMemberSpeciesPath,
 } from './utils/memberSpecies';
-import type { DnaValidationMutation, EditableMeasurement } from './types';
+
+import type {
+  DnaValidationMutation,
+  MeasurementCorrectionHandle,
+} from './types';
 import { decodeOverviewPageResponse } from './api/overview';
 import BoxPage from './components/BoxPage';
 
-// A measurement handed over by the history so the box sheet can open with it
-// already filled in.
-type HistoryMeasurementPrefill = EditableMeasurement;
 import { useConfirmAction } from './components/ConfirmActionModal';
 import {
   PageError,
@@ -359,10 +360,10 @@ export default function App() {
   const [speciesBoxStrainId, setSpeciesBoxStrainId] = useState<number | null>(
     null,
   );
-  // Values carried over when the history sends the user to correct a
-  // measurement; consumed once by the box sheet, then cleared.
+  // Record reference carried from Administration History to select the
+  // measurement in its box sheet; consumed once, then cleared.
   const [measurementPrefill, setMeasurementPrefill] =
-    useState<HistoryMeasurementPrefill | null>(null);
+    useState<MeasurementCorrectionHandle | null>(null);
   const [activeOrganizationId, setActiveOrganizationId] = useState<
     number | null
   >(() => getStoredActiveOrganizationId());
@@ -1813,6 +1814,15 @@ export default function App() {
     recentBoxLimit,
   ]);
 
+  function editMeasurementFromHistory(
+    measurement: MeasurementCorrectionHandle,
+  ) {
+    setMeasurementPrefill(measurement);
+    openBox(measurement.box_id, measurement.box_code, () =>
+      setMeasurementPrefill(null),
+    );
+  }
+
   function openBoxByCode(code: string) {
     const knownBox = data.boxes.find((box) => box.global_code === code);
     if (knownBox) {
@@ -1825,7 +1835,11 @@ export default function App() {
     );
   }
 
-  function openBox(boxId: number, _fallbackCode?: string) {
+  function openBox(
+    boxId: number,
+    _fallbackCode?: string,
+    onFailure?: () => void,
+  ) {
     const organizationGeneration = organizationRequestGenerationRef.current;
     const requestGeneration = ++openBoxRequestGenerationRef.current;
     // Cached codes can belong to a retired identity. Resolve before selecting action targets.
@@ -1866,6 +1880,7 @@ export default function App() {
           )
         )
           return;
+        onFailure?.();
         const applicationError = await getApplicationError(requestError);
         if (
           isDetailCurrent() &&
@@ -3787,6 +3802,7 @@ export default function App() {
                     onDeactivateBox={deactivateBox}
                     onQualifyBox={qualifyBox}
                     onReactivateBox={reactivateBox}
+                    onEditMeasurement={editMeasurementFromHistory}
                     onOpenBoxByCode={openBoxByCode}
                     onCreateBoxForStrain={
                       canCreateBox ? setAdminBoxStrainId : undefined

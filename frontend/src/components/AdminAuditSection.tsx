@@ -1,12 +1,15 @@
 import type { Translator } from '../i18n';
+import type { MeasurementCorrectionHandle } from '../types';
 import AuditJournalView from './AuditJournalView';
 
 export default function AdminAuditSection({
   activeOrganizationId,
+  onEditMeasurement,
   onOpenBoxByCode,
   t,
 }: {
   activeOrganizationId: number;
+  onEditMeasurement: (measurement: MeasurementCorrectionHandle) => void;
   onOpenBoxByCode: (code: string) => void;
   t: Translator;
 }) {
@@ -22,6 +25,7 @@ export default function AdminAuditSection({
       <AuditJournalView
         activeOrganizationId={activeOrganizationId}
         mode="admin"
+        onEditMeasurement={onEditMeasurement}
         onOpenBoxByCode={onOpenBoxByCode}
         t={t}
       />

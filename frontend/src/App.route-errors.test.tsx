@@ -85,13 +85,8 @@ function setupDefaultApi(
         next_planned_day: null,
       });
     }
-    if (path.startsWith('/api/profile/actions/')) {
-      return Promise.resolve({
-        results: [],
-        count: 0,
-        next: null,
-        previous: null,
-      });
+    if (path.startsWith('/api/profile/journal/')) {
+      return Promise.resolve({ results: [], timezone: 'UTC' });
     }
     return Promise.resolve({});
   });
@@ -100,6 +95,7 @@ function setupDefaultApi(
 describe('App route-level error and session expiry recovery', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/');
+
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: vi.fn().mockImplementation((query: string) => ({
