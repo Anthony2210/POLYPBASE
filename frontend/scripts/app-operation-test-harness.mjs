@@ -362,6 +362,7 @@ export function appHarness() {
       exportOptions: {},
     },
     recovery: null,
+    planningWrites: {},
   };
   const context = {
     URL,
@@ -398,6 +399,19 @@ export function appHarness() {
       state.recovery =
         typeof update === 'function' ? update(state.recovery) : update;
     },
+    setOverviewPlanningWritesState(value) {
+      state.planningWrites = value;
+    },
+    overviewPlanningWritesRef: { current: {} },
+    overviewPlanningRequestRef: { current: new Map() },
+    overviewPlanningSequenceRef: { current: 0 },
+    overviewPlanningNeedsRefreshRef: { current: false },
+    overviewPlanningRefreshRef: { current: null },
+    OVERVIEW_PLANNING_PATH: '/api/overview/active-boxes/?planning_only=1',
+    OVERVIEW_PLANNING_REFRESH_DELAY_MS: 20,
+    OVERVIEW_PLANNING_SAVED_MS: 1500,
+    setTimeout,
+    clearTimeout,
     isMeasurementWeekConflict(error) {
       return error?.data?.code === 'measurement_week_conflict';
     },

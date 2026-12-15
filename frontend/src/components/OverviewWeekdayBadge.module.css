@@ -4,4 +4,22 @@
     min-inline-size: 0;
     gap: var(--space-1);
   }
+
+  .controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--space-4);
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .status {
+    display: grid;
+    place-items: center;
+    color: var(--color-ink-soft);
+  }
+
+  .status svg {
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+  }
 }

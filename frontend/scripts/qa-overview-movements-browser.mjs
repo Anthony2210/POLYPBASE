@@ -306,6 +306,7 @@ async function openOverview(
     storedOrganizationId = null,
     planningGate,
     plannedWeekday = null,
+    beforeWeekdayPatch,
     chartBatchGate,
     expiredPlanningDate = null,
     waitForChart = true,
@@ -329,6 +330,7 @@ async function openOverview(
   const unexpected = [],
     errors = [],
     overviewRequests = [],
+    planningRefreshes = [],
     chartBatchRequests = [],
     detailRequests = [],
     weekdayPatches = [];
@@ -490,10 +492,10 @@ async function openOverview(
       const boxId = Number(weekdayPatch[1]);
       const payload = request.postDataJSON();
       weekdayPatches.push({ boxId, payload });
+      assert.equal(url.searchParams.get('return'), 'minimal');
+      await beforeWeekdayPatch?.(boxId, payload.planned_weekday);
       plannedDays.set(boxId, payload.planned_weekday);
-      assert.equal(url.searchParams.get('return'), 'planning');
-      const { planning, results } = overviewSnapshot(orgId);
-      return json(compactPlanning(planning, results));
+      return route.fulfill({ status: 204 });
     }
     if (request.method() !== 'GET') return reject();
     if (path === '/api/auth/session/') return json({ demo_mode: true });
@@ -526,6 +528,11 @@ async function openOverview(
       if (path === '/api/overview/active-boxes/') {
         const planningOnly = url.searchParams.get('planning_only') === '1';
         const chartBatch = url.searchParams.get('chart_batch') === '1';
+        if (url.search === '?planning_only=1') {
+          planningRefreshes.push(orgId);
+          const { planning, results } = overviewSnapshot(orgId);
+          return json(compactPlanning(planning, results));
+        }
         if (
           url.searchParams.get('months') !== '3' ||
           url.searchParams.get('history') !== 'full'
@@ -724,6 +731,7 @@ async function openOverview(
     page,
     card,
     overviewRequests,
+    planningRefreshes,
     chartBatchRequests,
     chartBatchStarted,
     detailRequests,
@@ -1091,6 +1099,112 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
   assert.equal(weekdayPatches.length, 3);
   assert.equal(overviewRequests.length, requestsBefore);
   await verifyPlanningPdf(page);
+});
+
+test('Overview keeps weekday controls and species ink steady during queued saves', async (t) => {
+  const firstWrite = Promise.withResolvers();
+  const latestWrite = Promise.withResolvers();
+  const { page, weekdayPatches, planningRefreshes } = await openOverview(t, {
+    admin: true,
+    weekly: true,
+    beforeWeekdayPatch: (boxId, day) => {
+      if (boxId === 901)
+        return day === 1 ? firstWrite.promise : latestWrite.promise;
+    },
+  });
+  await page.getByRole('button', { name: 'Edit planning' }).click();
+  const first = page.getByRole('group', { name: 'Record day: QA-ALPHA-901' });
+  const second = page.getByRole('group', { name: 'Record day: QA-ALPHA-903' });
+  await first.waitFor();
+  const groupOf = (picker) =>
+    picker.evaluate(
+      (node) =>
+        node.closest('li').closest('section').querySelector('h2').textContent,
+    );
+  const originalGroup = await groupOf(first);
+  const species = page.locator('li .box-species-name');
+  const speciesPresentation = () =>
+    species.evaluateAll((links) =>
+      links.map((link) => {
+        const layers = [];
+        for (let node = link; node; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (style.opacity !== '1' || style.filter !== 'none')
+            layers.push([style.opacity, style.filter]);
+        }
+        return {
+          color: getComputedStyle(link).color,
+          ink: getComputedStyle(link.parentElement).color,
+          layers,
+        };
+      }),
+    );
+  const assertUndimmed = async () => {
+    assert.equal(
+      await page
+        .locator('fieldset[aria-label^="Record day:"]:disabled')
+        .count(),
+      0,
+    );
+    assert.ok(
+      await page
+        .locator('fieldset[aria-label^="Record day:"] button')
+        .evaluateAll((buttons) =>
+          buttons.every((button) => getComputedStyle(button).opacity === '1'),
+        ),
+    );
+    const names = await speciesPresentation();
+    assert.equal(names.length, 4);
+    for (const { color, ink, layers } of names) {
+      assert.equal(color, ink);
+      assert.deepEqual(layers, []);
+    }
+    return names.map(({ color }) => color);
+  };
+  // Ignore the route's initial entrance, not any opacity changes during saves.
+  await page.waitForFunction(() => {
+    const workspace = document.querySelector('.workspace-page');
+    return workspace && getComputedStyle(workspace).opacity === '1';
+  });
+  const inkBefore = await assertUndimmed();
+  await first.getByRole('button', { name: 'Monday' }).click();
+  await first.getByRole('button', { name: 'Tuesday' }).click();
+  await first.getByRole('button', { name: 'Wednesday' }).click();
+  await second.getByRole('button', { name: 'Thursday' }).click();
+  await first
+    .getByRole('button', { name: 'Wednesday', pressed: true })
+    .waitFor();
+  const firstStatus = first.locator('..').getByRole('status');
+  await firstStatus.getByText('Saving...').waitFor({ state: 'attached' });
+  assert.deepEqual(await assertUndimmed(), inkBefore);
+  assert.equal(await groupOf(first), originalGroup);
+  assert.equal(planningRefreshes.length, 0);
+  await screenshot(page, 'weekday-saving');
+  assert.deepEqual(
+    weekdayPatches
+      .filter(({ boxId }) => boxId === 901)
+      .map(({ payload }) => payload.planned_weekday),
+    [1],
+  );
+  const latestStarted = page.waitForRequest(
+    (request) =>
+      request.method() === 'PATCH' &&
+      request.postDataJSON()?.planned_weekday === 3,
+  );
+  firstWrite.resolve();
+  await latestStarted;
+  assert.equal(await groupOf(first), originalGroup);
+  assert.equal(planningRefreshes.length, 0);
+  latestWrite.resolve();
+  await firstStatus.getByText('Day saved.').waitFor({ state: 'attached' });
+  await page.getByRole('heading', { name: 'Wednesday', exact: true }).waitFor();
+  assert.equal(await groupOf(first), 'Wednesday');
+  assert.equal(await groupOf(second), 'Thursday');
+  assert.deepEqual(await assertUndimmed(), inkBefore);
+  assert.equal(planningRefreshes.length, 1);
+  await screenshot(page, 'weekday-saved');
+  await firstStatus.getByText('Day saved.').waitFor({ state: 'detached' });
+  assert.deepEqual(await assertUndimmed(), inkBefore);
 });
 
 function cardSpeciesLinks(page) {

@@ -1,68 +1,65 @@
-import { useRef, useState } from 'react';
-import { ApiError, ApiResourceCancelledError } from '../api/client';
+import { Check, Clock } from 'lucide-react';
 import type { Translator } from '../i18n';
 import type { OverviewBox, PlannedWeekday } from '../types';
-
+import type { OverviewPlanningWrite } from '../utils/overviewPlanningWrites';
 import OverviewWeekdayPicker from './OverviewWeekdayPicker';
 import styles from './OverviewWeekdayBadge.module.css';
 
 export type SaveOverviewWeekday = (
   boxId: number,
   weekday: PlannedWeekday | null,
-) => Promise<void>;
+) => void;
 
 export default function OverviewWeekdayBadge({
   box,
   save,
-  disabled,
+  pending,
   t,
 }: {
   box: OverviewBox;
   save: SaveOverviewWeekday;
-  disabled: boolean;
+  pending?: OverviewPlanningWrite;
   t: Translator;
 }) {
-  const [pending, setPending] = useState<{ day: PlannedWeekday | null } | null>(
-    null,
-  );
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const inFlight = useRef(false);
-
-  async function apply(weekday: PlannedWeekday | null) {
-    if (disabled || inFlight.current || box.planned_weekday === weekday) return;
-    inFlight.current = true;
-    setPending({ day: weekday });
-    setError(null);
-    setSaved(false);
-    try {
-      await save(box.id, weekday);
-      setSaved(true);
-    } catch (requestError) {
-      if (!(requestError instanceof ApiResourceCancelledError)) {
-        setError(
-          requestError instanceof ApiError && requestError.status === 403
-            ? t('plannedWeekdayForbidden')
-            : t('overviewPlanningSaveError'),
-        );
-      }
-    } finally {
-      inFlight.current = false;
-      setPending(null);
-    }
-  }
+  const weekday =
+    pending?.target === undefined ? box.planned_weekday : pending.target;
+  const feedback = pending?.feedback;
+  const saved = feedback === 'saved';
+  const error =
+    feedback === 'forbidden'
+      ? t('plannedWeekdayForbidden')
+      : feedback === 'error'
+        ? t('overviewPlanningSaveError')
+        : null;
+  const status = pending?.saving
+    ? t('saving')
+    : saved
+      ? t('overviewPlanningQuickSaved')
+      : '';
   return (
-    <div className={styles.picker} aria-busy={pending !== null}>
-      <OverviewWeekdayPicker
-        boxCode={box.global_code}
-        weekday={pending ? pending.day : box.planned_weekday}
-        disabled={disabled || pending !== null}
-        onChange={(day) => void apply(day)}
-        t={t}
-      />
-      <span className="sr-only" role="status">
-        {saved && t('overviewPlanningQuickSaved')}
-      </span>
+    <div className={styles.picker}>
+      <div className={styles.controls}>
+        <OverviewWeekdayPicker
+          boxCode={box.global_code}
+          weekday={weekday}
+          onChange={(day) => {
+            if (day !== weekday) save(box.id, day);
+          }}
+          t={t}
+        />
+        <span
+          className={styles.status}
+          role="status"
+          title={status || undefined}
+        >
+          {pending?.saving ? (
+            <Clock aria-hidden="true" />
+          ) : saved ? (
+            <Check aria-hidden="true" />
+          ) : null}
+          <span className="sr-only">{status}</span>
+        </span>
+      </div>
       {error && (
         <small className="inline-error" role="alert">
           {error}

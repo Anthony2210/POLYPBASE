@@ -41,6 +41,7 @@ import OverviewFilterBar, {
 } from './OverviewFilterBar';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
 import type { SaveOverviewWeekday } from './OverviewWeekdayBadge';
+import type { OverviewPlanningWrites } from '../utils/overviewPlanningWrites';
 import { formatWeekdayName } from '../utils/weekday';
 import { memberSpeciesPath } from '../utils/memberSpecies';
 import {
@@ -75,9 +76,9 @@ export default function OverviewView({
   onSelectBox,
   onOpenZone,
   onQuickSavePlanning,
+  planningWrites = {},
   institutionName = '',
   onOpenSpecies,
-  awaitingPlanningRefresh = false,
   defaultGrouping = 'weekday',
   t,
 }: {
@@ -94,9 +95,9 @@ export default function OverviewView({
   onSelectBox: (id: number) => void;
   onOpenZone: (zoneId: number) => void;
   onQuickSavePlanning?: SaveOverviewWeekday;
+  planningWrites?: OverviewPlanningWrites;
   institutionName?: string;
   onOpenSpecies: (speciesId: number) => void;
-  awaitingPlanningRefresh?: boolean;
   defaultGrouping?: OverviewGrouping;
   t: Translator;
 }) {
@@ -501,7 +502,6 @@ export default function OverviewView({
         type="button"
         className="overview-edit-action button-icon-label"
         aria-pressed={isEditingPlanning}
-        disabled={awaitingPlanningRefresh}
         onClick={() => setIsEditingPlanning(!isEditingPlanning)}
       >
         <CalendarDays aria-hidden="true" />
@@ -528,7 +528,7 @@ export default function OverviewView({
           <OverviewPlanningPage
             boxes={overview.results}
             save={onQuickSavePlanning}
-            awaitingRefresh={awaitingPlanningRefresh}
+            planningWrites={planningWrites}
             defaultGrouping={defaultGrouping}
             onOpen={onSelectBox}
             speciesLabel={renderSpecies}

@@ -4,6 +4,26 @@ import { formatWeekdayName, PLANNED_WEEKDAYS } from '../utils/weekday';
 import SegmentedControl from './SegmentedControl';
 
 const NO_DAY = 'none';
+const optionsByTranslator = new WeakMap<
+  Translator,
+  ReturnType<typeof weekdayOptions>
+>();
+
+function weekdayOptions(t: Translator) {
+  const locale = getLanguageLocale(t.language);
+  return [
+    ...PLANNED_WEEKDAYS.map((day) => ({
+      value: String(day),
+      label: formatWeekdayName(day, locale, 'narrow'),
+      ariaLabel: formatWeekdayName(day, locale),
+    })),
+    {
+      value: NO_DAY,
+      label: t('plannedWeekdayValueNone'),
+      ariaLabel: t('noPlannedWeekday'),
+    },
+  ];
+}
 
 export default function OverviewWeekdayPicker({
   boxCode,
@@ -18,19 +38,13 @@ export default function OverviewWeekdayPicker({
   onChange: (day: PlannedWeekday | null) => void;
   t: Translator;
 }) {
-  const locale = getLanguageLocale(t.language);
-  const options = [
-    ...PLANNED_WEEKDAYS.map((day) => ({
-      value: String(day),
-      label: formatWeekdayName(day, locale, 'narrow'),
-      ariaLabel: formatWeekdayName(day, locale),
-    })),
-    {
-      value: NO_DAY,
-      label: t('plannedWeekdayValueNone'),
-      ariaLabel: t('noPlannedWeekday'),
-    },
-  ];
+  // Every row uses the same translated labels. Avoid rebuilding Intl formatters
+  // for every picker when one row changes.
+  let options = optionsByTranslator.get(t);
+  if (!options) {
+    options = weekdayOptions(t);
+    optionsByTranslator.set(t, options);
+  }
   return (
     <SegmentedControl
       compact

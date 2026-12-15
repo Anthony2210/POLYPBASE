@@ -81,7 +81,7 @@ describe('OverviewPlanningPage defaultGrouping', () => {
       <OverviewPlanningPage
         boxes={boxes}
         save={vi.fn().mockResolvedValue(undefined)}
-        awaitingRefresh={false}
+        planningWrites={{}}
         defaultGrouping="location"
         onOpen={vi.fn()}
         speciesLabel={(box) => box.species_name}
