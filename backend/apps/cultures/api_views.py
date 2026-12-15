@@ -94,6 +94,7 @@ from .historical_location_transitions import (
 from .location_history_diagnostics import _read_only_snapshot
 from .models import (
     Box,
+    BoxLabelPrintState,
     BoxLineage,
     BoxLocation,
     BoxMovement,
@@ -1550,6 +1551,15 @@ class BoxListAPIView(generics.ListAPIView):
                     organization_id__in=organization_ids, merged_into__isnull=True
                 )
                 .select_related("strain__species", "thermal_zone")
+                .prefetch_related(
+                    Prefetch(
+                        "label_print_states",
+                        queryset=BoxLabelPrintState.objects.filter(
+                            organization_id__in=organization_ids
+                        ),
+                        to_attr="_label_print_states",
+                    )
+                )
                 .only(
                     "global_code",
                     "local_code",

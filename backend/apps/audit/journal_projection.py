@@ -127,6 +127,7 @@ def _classification(log):
         "box_dna_validation_updated": "box_dna_validation_updated",
         "box_dna_validation_revoked": "box_dna_validation_revoked",
         "box_planned_weekday_updated": "box_planned_weekday_updated",
+        "box_labels_printed": "box_labels_printed",
         "box_movement_correction": "box_movement_corrected",
         "institution_temperature_thresholds_updated": (
             "institution_temperature_thresholds_updated"
@@ -347,7 +348,7 @@ def _taxonomy_code(action, kind, description):
 
 DETAIL_FIELDS = {
     "measurements": {"date", "polypes", "ephyrules", "salinite_psu", "note", "notes"},
-    "boxes": {"statut", "status", "volume_litres", "planned_weekday"},
+    "boxes": {"statut", "status", "volume_litres", "planned_weekday", "box_count"},
     "environment": {
         "date",
         "temperature_c",

@@ -25,6 +25,7 @@ from apps.cultures.box_donation_api import (
     BoxDonationPreflightAPIView,
 )
 from apps.cultures.history_api import BoxHistoryAPIView
+from apps.cultures.label_printing_api import BoxLabelPrintConfirmationAPIView
 from apps.cultures.dna_validation_api import (
     BoxDnaValidationAPIView,
     BoxDnaValidationRevokeAPIView,
@@ -271,6 +272,11 @@ urlpatterns = [
         name="api_shared_box_detail",
     ),
     path("boxes/", BoxListAPIView.as_view(), name="api_box_list"),
+    path(
+        "boxes/labels/printed/",
+        BoxLabelPrintConfirmationAPIView.as_view(),
+        name="api_box_labels_printed",
+    ),
     path(
         "boxes/automatic/",
         AutomaticBoxCreateAPIView.as_view(),

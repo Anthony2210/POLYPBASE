@@ -209,6 +209,8 @@ class BoxStrainNameTests(TestCase):
                         if row["thermal_zone"]
                         else None
                     ),
+                    "to_print": True,
+                    "to_print_reason": "new_box",
                 }
                 for row in full
             ],
@@ -249,7 +251,7 @@ class BoxStrainNameTests(TestCase):
             membership.save(update_fields=["role"])
             for size in (1, len(boxes)):
                 with self.subTest(role=role, size=size):
-                    with self.assertNumQueries(4):
+                    with self.assertNumQueries(5):
                         response = self.get(
                             "api_box_list", client=client, view="labels", limit=size
                         )
