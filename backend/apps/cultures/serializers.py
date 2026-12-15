@@ -28,7 +28,11 @@ from apps.cultures.models import (
     SubcultureEvent,
     ThermalZone,
 )
-from apps.measurements.models import BiologicalMeasurement, Probe, SalinityMeasurement
+from apps.measurements.models import (
+    BiologicalMeasurement,
+    Probe,
+    SalinityMeasurement,
+)
 
 # Keep the existing public import path without limiting other serializer exports.
 from apps.measurements.serializers import (
@@ -1413,9 +1417,10 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
         ]
 
     def get_probe_monitoring(self, obj):
-        probes = _prefetched_list(obj, "probes")
-        if probes is None:
+        assignments = getattr(obj, "active_probe_assignments", None)
+        if assignments is None:
             return zone_probe_monitoring(obj)
+        probes = [assignment.probe for assignment in assignments]
         collected = [
             probe
             for probe in probes
@@ -1439,14 +1444,10 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
         return probe_monitoring_status(bool(collected), last_reading_at)
 
     def get_thermal_control(self, obj):
-        probes = _prefetched_list(obj, "probes")
-        if probes is None:
+        assignments = getattr(obj, "active_probe_assignments", None)
+        if assignments is None:
             return zone_thermal_control(obj)
-        active = [
-            probe
-            for probe in probes
-            if probe.is_active and probe.organization_id == obj.organization_id
-        ]
+        active = [assignment.probe for assignment in assignments]
         if not all(hasattr(probe, "latest_raw") for probe in active):
             return zone_thermal_control(obj)
         return zone_thermal_control(obj, probes=active)
