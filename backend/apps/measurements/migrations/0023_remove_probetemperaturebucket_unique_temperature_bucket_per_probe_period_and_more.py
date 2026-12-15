@@ -4,31 +4,76 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 
-def attribute_existing_buckets(apps, schema_editor):
-    Assignment = apps.get_model("measurements", "ProbeLocationAssignment")
-    Bucket = apps.get_model("measurements", "ProbeTemperatureBucket")
-    alias = schema_editor.connection.alias
-    for assignment in Assignment.objects.using(alias).order_by("pk").iterator():
-        rows = Bucket.objects.using(alias).filter(
-            probe_id=assignment.probe_id,
-            location_assignment_id__isnull=True,
-            period_start__gte=assignment.valid_from,
+def _bucket_constraint(*, assigned):
+    if assigned:
+        return models.UniqueConstraint(
+            condition=models.Q(location_assignment__isnull=False),
+            fields=("probe", "period_start", "location_assignment"),
+            name="unique_bucket_assignment_period",
         )
-        if assignment.valid_to is not None:
-            rows = rows.filter(period_start__lt=assignment.valid_to)
-        rows.update(location_assignment_id=assignment.pk)
+    return models.UniqueConstraint(
+        condition=models.Q(location_assignment__isnull=True),
+        fields=("probe", "period_start"),
+        name="unique_bucket_unassigned_period",
+    )
+
+
+def _add_bucket_index(apps, schema_editor, *, assigned):
+    if schema_editor.connection.vendor == "postgresql":
+        if assigned:
+            schema_editor.execute(
+                "CREATE UNIQUE INDEX CONCURRENTLY "
+                '"unique_bucket_assignment_period" '
+                'ON "measurements_probetemperaturebucket" '
+                '("probe_id", "period_start", "location_assignment_id") '
+                'WHERE "location_assignment_id" IS NOT NULL'
+            )
+        else:
+            schema_editor.execute(
+                "CREATE UNIQUE INDEX CONCURRENTLY "
+                '"unique_bucket_unassigned_period" '
+                'ON "measurements_probetemperaturebucket" '
+                '("probe_id", "period_start") '
+                'WHERE "location_assignment_id" IS NULL'
+            )
+    else:
+        bucket = apps.get_model("measurements", "ProbeTemperatureBucket")
+        schema_editor.add_constraint(bucket, _bucket_constraint(assigned=assigned))
+
+
+def _remove_bucket_index(apps, schema_editor, *, assigned):
+    constraint = _bucket_constraint(assigned=assigned)
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute(f'DROP INDEX CONCURRENTLY "{constraint.name}"')
+    else:
+        bucket = apps.get_model("measurements", "ProbeTemperatureBucket")
+        schema_editor.remove_constraint(bucket, constraint)
+
+
+def add_unassigned_bucket_index(apps, schema_editor):
+    _add_bucket_index(apps, schema_editor, assigned=False)
+
+
+def remove_unassigned_bucket_index(apps, schema_editor):
+    _remove_bucket_index(apps, schema_editor, assigned=False)
+
+
+def add_assignment_bucket_index(apps, schema_editor):
+    _add_bucket_index(apps, schema_editor, assigned=True)
+
+
+def remove_assignment_bucket_index(apps, schema_editor):
+    _remove_bucket_index(apps, schema_editor, assigned=True)
 
 
 class Migration(migrations.Migration):
+    atomic = False
+
     dependencies = [
         ("measurements", "0022_probe_location_assignment_backfill"),
     ]
 
     operations = [
-        migrations.RemoveConstraint(
-            model_name="probetemperaturebucket",
-            name="unique_temperature_bucket_per_probe_period",
-        ),
         migrations.AddField(
             model_name="probetemperaturebucket",
             name="location_assignment",
@@ -40,21 +85,36 @@ class Migration(migrations.Migration):
                 to="measurements.probelocationassignment",
             ),
         ),
-        migrations.RunPython(attribute_existing_buckets, migrations.RunPython.noop),
-        migrations.AddConstraint(
-            model_name="probetemperaturebucket",
-            constraint=models.UniqueConstraint(
-                condition=models.Q(("location_assignment__isnull", True)),
-                fields=("probe", "period_start"),
-                name="unique_bucket_unassigned_period",
-            ),
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunPython(
+                    add_unassigned_bucket_index,
+                    remove_unassigned_bucket_index,
+                ),
+            ],
+            state_operations=[
+                migrations.AddConstraint(
+                    model_name="probetemperaturebucket",
+                    constraint=_bucket_constraint(assigned=False),
+                ),
+            ],
         ),
-        migrations.AddConstraint(
+        migrations.RemoveConstraint(
             model_name="probetemperaturebucket",
-            constraint=models.UniqueConstraint(
-                condition=models.Q(("location_assignment__isnull", False)),
-                fields=("probe", "period_start", "location_assignment"),
-                name="unique_bucket_assignment_period",
-            ),
+            name="unique_temperature_bucket_per_probe_period",
+        ),
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunPython(
+                    add_assignment_bucket_index,
+                    remove_assignment_bucket_index,
+                ),
+            ],
+            state_operations=[
+                migrations.AddConstraint(
+                    model_name="probetemperaturebucket",
+                    constraint=_bucket_constraint(assigned=True),
+                ),
+            ],
         ),
     ]
