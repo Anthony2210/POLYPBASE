@@ -85,6 +85,17 @@ def noop(apps, schema_editor):
 
 def add_assignment_foreign_key(apps, schema_editor):
     bucket = apps.get_model("measurements", "ProbeTemperatureBucket")
+    field = models.ForeignKey(
+        blank=True,
+        null=True,
+        on_delete=django.db.models.deletion.PROTECT,
+        related_name="temperature_buckets",
+        to=apps.get_model("measurements", "ProbeLocationAssignment"),
+        db_constraint=schema_editor.connection.vendor != "postgresql",
+    )
+    field.set_attributes_from_name("location_assignment")
+    field.model = bucket
+    schema_editor.add_field(bucket, field)
     if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute(
             'ALTER TABLE "measurements_probetemperaturebucket" '
@@ -93,17 +104,6 @@ def add_assignment_foreign_key(apps, schema_editor):
             'REFERENCES "measurements_probelocationassignment" ("id") '
             "NOT VALID"
         )
-        return
-    field = models.ForeignKey(
-        blank=True,
-        null=True,
-        on_delete=django.db.models.deletion.PROTECT,
-        related_name="temperature_buckets",
-        to=apps.get_model("measurements", "ProbeLocationAssignment"),
-    )
-    field.set_attributes_from_name("location_assignment")
-    field.model = bucket
-    schema_editor.add_field(bucket, field)
 
 
 def remove_assignment_foreign_key(apps, schema_editor):
