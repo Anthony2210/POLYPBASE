@@ -1,14 +1,10 @@
 """QR code helpers for boxes.
 
-A box QR code simply encodes a stable public URL:
-
-    {PUBLIC_BASE_URL}/bac/<id>/
-
-When a biologist scans it, the phone browser opens that URL, which redirects
-to the box detail page. The QR target is intentionally a short, permanent
-alias decoupled from the internal page route, so printed labels never break
-even if the detail URL changes later.
+A box QR code encodes a stable public URL with the permanent Global ID,
+falling back to the numeric primary key only for boxes without a Global ID.
+The scan entry is independent of the detail route so printed labels keep working.
 """
+
 from __future__ import annotations
 
 import io
@@ -25,13 +21,19 @@ from .models import Box, IdentificationTag
 def _canonical_box(box: Box) -> Box:
     if box.merged_into_id is None:
         return box
-    return resolve_box_identity(Box.objects.filter(organization_id=box.organization_id), box.pk)
+    return resolve_box_identity(
+        Box.objects.filter(organization_id=box.organization_id), box.pk
+    )
 
 
-def box_scan_url(box: Box) -> str:
-    """Return a direct canonical URL for newly generated box QR codes."""
+def box_scan_url(box: Box, *, public_base_url: str | None = None) -> str:
+    """Return the canonical scan entry, preserving numeric links for legacy boxes."""
     box = _canonical_box(box)
-    return f"{settings.PUBLIC_BASE_URL}/bac/{box.id}/"
+    if box.global_identity_id is not None:
+        path = reverse("scan_boite_global", args=[box.global_identity_id])
+    else:
+        path = reverse("scan_boite", args=[box.id])
+    return f"{(public_base_url or settings.PUBLIC_BASE_URL).rstrip('/')}{path}"
 
 
 def box_qr_image_url(box: Box) -> str:

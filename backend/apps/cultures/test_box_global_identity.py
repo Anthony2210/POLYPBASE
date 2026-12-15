@@ -39,7 +39,7 @@ from .models import (
     SubcultureAllocation,
     ThermalZone,
 )
-from .qr import box_scan_url
+from .qr import box_scan_url, render_qr_svg
 from .services import create_subculture
 
 Reason = BoxGlobalIdentity.AllocationReason
@@ -400,15 +400,73 @@ class BoxGlobalIdentityTests(TestCase):
             reverse("api_box_list"), {"q": box.global_code}, **self.headers()
         ).json()
         self.assertEqual([row["id"] for row in searched["results"]], [box.pk])
-        # Printed QR codes and their numeric handoff are unchanged.
         self.assertEqual(reverse("scan_boite", args=[box.pk]), f"/bac/{box.pk}/")
-        self.assertTrue(box_scan_url(box).endswith(f"/bac/{box.pk}/"))
-        self.assertNotIn(str(identity.global_id), box_scan_url(box))
+        self.assertEqual(
+            box_scan_url(box), f"{settings.PUBLIC_BASE_URL}/bac/{identity.global_id}/"
+        )
+        self.assertEqual(detail.json()["scan_url"], box_scan_url(box))
+        self.assertTrue(box_scan_url(legacy).endswith(f"/bac/{legacy.pk}/"))
         scan = self.client.post(
             reverse("api_box_scan", args=[box.pk]), **self.headers()
         )
         self.assertEqual(scan.status_code, 201)
         self.assertEqual(scan.json(), {"id": box.pk, "global_code": box.global_code})
+
+    def test_global_qr_uses_the_same_link_and_resolves_in_the_active_institution(self):
+        OrganizationMembership.objects.create(
+            organization=self.other_org, user=self.user, role="lab_technician"
+        )
+        identity = BoxGlobalIdentity.objects.create(
+            allocation_reason=Reason.AUTOMATIC_CREATION
+        )
+        origin = self.plain_box("GID-LAB-1.050", identity=identity)
+        scan_path = f"/bac/{identity.global_id}/"
+        scan_api = f"/api/boxes/global/{identity.global_id}/scan/"
+        handoff = self.client.get(scan_path)
+        self.assertRedirects(
+            handoff,
+            f"/?scan_global_box={identity.global_id}",
+            fetch_redirect_response=False,
+        )
+        foreign = self.client.post(scan_api, **self.headers(self.other_org))
+        unknown = self.client.post(
+            f"/api/boxes/global/{uuid.uuid4()}/scan/", **self.headers()
+        )
+        self.assertEqual((foreign.status_code, unknown.status_code), (404, 404))
+        self.assertEqual(foreign.json(), unknown.json())
+        self.assertFalse(AuditLog.objects.filter(action=AuditLog.Action.SCAN).exists())
+
+        recipient = self.plain_box(
+            "GID-OTH-1.051",
+            organization=self.other_org,
+            strain=self.other_strain,
+            identity=identity,
+        )
+        self.assertEqual(box_scan_url(origin), box_scan_url(recipient))
+        for box in (origin, recipient):
+            with self.subTest(organization=box.organization_id):
+                result = self.client.post(scan_api, **self.headers(box.organization))
+                self.assertEqual(result.status_code, 201)
+                self.assertEqual(
+                    result.json(), {"id": box.pk, "global_code": box.global_code}
+                )
+                audit = AuditLog.objects.get(
+                    action=AuditLog.Action.SCAN, organization=box.organization
+                )
+                self.assertEqual(audit.metadata["box_id"], box.pk)
+                svg = self.client.get(
+                    reverse("qr_boite", args=[box.pk]),
+                    {"public_base_url": "https://labels.example.test"},
+                    **self.headers(box.organization),
+                )
+                self.assertEqual(svg.status_code, 200)
+                self.assertEqual(
+                    svg.content,
+                    render_qr_svg(f"https://labels.example.test{scan_path}"),
+                )
+
+        self.client.logout()
+        self.assertIn(scan_path, self.client.get(scan_path)["Location"])
 
     def test_global_id_is_not_writable_through_box_mutations(self):
         identity = BoxGlobalIdentity.objects.create(

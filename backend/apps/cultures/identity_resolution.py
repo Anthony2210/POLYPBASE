@@ -64,6 +64,13 @@ def resolve_box_identity(queryset, pk):
     return get_object_or_404(queryset, pk=targets[pk])
 
 
+def resolve_box_global_id(queryset, global_id):
+    """Find the unmerged representation in the caller's authorized queryset."""
+    return get_object_or_404(
+        queryset, global_identity_id=global_id, merged_into__isnull=True
+    )
+
+
 def _resolve_box_local_id_targets(queryset, codes):
     """Map exact current/previous/registered Local IDs to authorized terminal IDs.
 
