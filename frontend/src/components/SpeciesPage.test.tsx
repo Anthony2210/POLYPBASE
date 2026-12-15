@@ -702,6 +702,57 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
     ).toBeNull();
   });
 
+  it('reports a reference WoRMS cannot find, with nothing to apply', async () => {
+    const { apiPost } = await client();
+    apiPost.mockClear();
+    await openCheck({
+      institution_species_id: 3,
+      revision: 4,
+      status: 'not_found',
+      current: proposal.current,
+    });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Vérifier sur WoRMS',
+    });
+    expect(
+      await screen.findByText(
+        'WoRMS ne trouve pas la référence 135199. Le nom enregistré n’a pas été modifié.',
+      ),
+    ).toBeTruthy();
+    expect(dialog.querySelector('dl')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Mettre à jour le nom' }),
+    ).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('reports a record without an accepted name, with nothing to apply', async () => {
+    const { apiPost } = await client();
+    apiPost.mockClear();
+    await openCheck({
+      institution_species_id: 3,
+      revision: 4,
+      status: 'no_accepted_name',
+      worms_status: 'nomen dubium',
+      current: proposal.current,
+    });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Vérifier sur WoRMS',
+    });
+    expect(
+      await screen.findByText(
+        'WoRMS n’indique pas de nom accepté pour cette référence. Le nom enregistré n’a pas été modifié.',
+      ),
+    ).toBeTruthy();
+    expect(dialog.querySelector('dl')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Mettre à jour le nom' }),
+    ).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
   it('offers a retry when WoRMS is unavailable', async () => {
     const { ApiError, apiGet } = await client();
     renderPage({ detail: makeDetail({ capabilities: admin }) });
