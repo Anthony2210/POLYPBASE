@@ -27,7 +27,11 @@ from . import worms
 from .institution_species import resolve_institution_species_codes
 from .models import InstitutionSpecies, OrganizationSpeciesCode, Species, Strain
 from .species_codes import allocate_species_code, lock_species_code_allocation
-from .species_names import SCIENTIFIC_NAME_PATTERN, ScientificNameKey, normalize_scientific_name
+from .species_names import (
+    SCIENTIFIC_NAME_PATTERN,
+    ScientificNameKey,
+    normalize_scientific_name,
+)
 
 MAX_NAME_LENGTH = 150
 MAX_APHIA_ID = 2147483647
@@ -72,12 +76,17 @@ class WormsReferenceUnavailable(Exception):
 
 # Input validation -----------------------------------------------------------
 
+
 def _clean_name(value, errors):
     if not isinstance(value, str):
         errors["scientific_name"] = ["invalid_name"]
         return None
     name = normalize_scientific_name(value)
-    if not name or len(name) > MAX_NAME_LENGTH or not SCIENTIFIC_NAME_PATTERN.fullmatch(name):
+    if (
+        not name
+        or len(name) > MAX_NAME_LENGTH
+        or not SCIENTIFIC_NAME_PATTERN.fullmatch(name)
+    ):
         errors["scientific_name"] = ["invalid_name"]
         return None
     return name
@@ -87,7 +96,11 @@ def _clean_aphia_id(value, errors):
     # bool is an int subclass and is never an identifier; 0 is not a valid AphiaID.
     if value is None:
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_APHIA_ID:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or not 1 <= value <= MAX_APHIA_ID
+    ):
         errors["worms_aphia_id"] = ["invalid_aphia_id"]
         return None
     return value
@@ -133,11 +146,15 @@ def clean_edit(data):
 
 # Authorization and scoped reads ---------------------------------------------
 
+
 def require_institution_admin(user, organization):
     if user is None or not user.is_authenticated or not user.is_active:
         raise PermissionDenied()
-    if (not isinstance(organization, Organization) or organization.pk is None
-            or not user_can_administer_organization(user, organization)):
+    if (
+        not isinstance(organization, Organization)
+        or organization.pk is None
+        or not user_can_administer_organization(user, organization)
+    ):
         raise PermissionDenied()
 
 
@@ -153,25 +170,46 @@ def historical_species_ids(organization):
     Evidence: an institution code assignment, an owned Strain, or a Box of this
     institution. Unowned Strains are not thereby assigned to the institution.
     """
-    ids = set(OrganizationSpeciesCode.objects.filter(organization=organization).values_list("species_id", flat=True))
-    ids.update(Strain.objects.filter(organization=organization).values_list("species_id", flat=True))
-    ids.update(Box.objects.filter(organization=organization).values_list("strain__species_id", flat=True))
+    ids = set(
+        OrganizationSpeciesCode.objects.filter(organization=organization).values_list(
+            "species_id", flat=True
+        )
+    )
+    ids.update(
+        Strain.objects.filter(organization=organization).values_list(
+            "species_id", flat=True
+        )
+    )
+    ids.update(
+        Box.objects.filter(organization=organization).values_list(
+            "strain__species_id", flat=True
+        )
+    )
     ids.discard(None)
     return ids
 
 
 def _has_history(organization, species):
     return (
-        OrganizationSpeciesCode.objects.filter(organization=organization, species=species).exists()
+        OrganizationSpeciesCode.objects.filter(
+            organization=organization, species=species
+        ).exists()
         or Strain.objects.filter(organization=organization, species=species).exists()
-        or Box.objects.filter(organization=organization, strain__species=species).exists()
+        or Box.objects.filter(
+            organization=organization, strain__species=species
+        ).exists()
     )
 
 
 def _own_code(organization, species_id):
-    return OrganizationSpeciesCode.objects.filter(
-        organization=organization, species_id=species_id,
-    ).values_list("code", flat=True).first()
+    return (
+        OrganizationSpeciesCode.objects.filter(
+            organization=organization,
+            species_id=species_id,
+        )
+        .values_list("code", flat=True)
+        .first()
+    )
 
 
 def _existing_profile_conflict(profile):
@@ -184,14 +222,22 @@ def _existing_profile_conflict(profile):
     )
 
 
-def _audit(*, organization, user, action, object_type, object_id, description, metadata):
+def _audit(
+    *, organization, user, action, object_type, object_id, description, metadata
+):
     AuditLog.objects.create(
-        organization=organization, user=user, action=action, object_type=object_type,
-        object_id=str(object_id), description=description, metadata=metadata,
+        organization=organization,
+        user=user,
+        action=action,
+        object_type=object_type,
+        object_id=str(object_id),
+        description=description,
+        metadata=metadata,
     )
 
 
 # WoRMS ----------------------------------------------------------------------
+
 
 def _verify_reference(aphia_id, scientific_name):
     """Confirm the final name/AphiaID pair with WoRMS. Must run outside DB locks."""
@@ -205,6 +251,7 @@ def _verify_reference(aphia_id, scientific_name):
 
 # Registration ---------------------------------------------------------------
 
+
 def _resolve_shared_reference(organization, name, aphia_id):
     """Return (shared Species, created) for a genuinely new local registration.
 
@@ -217,7 +264,11 @@ def _resolve_shared_reference(organization, name, aphia_id):
     for _attempt in range(2):
         shared = _name_matches(Species.objects.all(), name).order_by("pk").first()
         if shared is not None:
-            profile = InstitutionSpecies.objects.for_organization(organization).filter(species=shared).first()
+            profile = (
+                InstitutionSpecies.objects.for_organization(organization)
+                .filter(species=shared)
+                .first()
+            )
             if profile is not None:
                 raise _existing_profile_conflict(profile)
             if _has_history(organization, shared):
@@ -229,7 +280,9 @@ def _resolve_shared_reference(organization, name, aphia_id):
                 )
             if aphia_id is not None and shared.worms_aphia_id not in (None, aphia_id):
                 # Same name, different taxon record (e.g. a homonym): never merged.
-                raise InstitutionSpeciesConflict("shared_reference_conflict", species_id=shared.pk)
+                raise InstitutionSpeciesConflict(
+                    "shared_reference_conflict", species_id=shared.pk
+                )
             return shared, False
         try:
             with transaction.atomic():
@@ -274,33 +327,51 @@ def register_institution_species(*, user, organization, data):
         try:
             with transaction.atomic():
                 profile = InstitutionSpecies.objects.create(
-                    organization=locked, species=shared, scientific_name=name, worms_aphia_id=aphia_id,
+                    organization=locked,
+                    species=shared,
+                    scientific_name=name,
+                    worms_aphia_id=aphia_id,
                 )
         except IntegrityError:
-            current = (_name_matches(profiles, name).first()
-                       or profiles.filter(species=shared).first())
+            current = (
+                _name_matches(profiles, name).first()
+                or profiles.filter(species=shared).first()
+            )
             if current is None:
                 raise
             raise _existing_profile_conflict(current) from None
 
-        assignment, code_created = allocate_species_code(organization=locked, species=shared)
+        assignment, code_created = allocate_species_code(
+            organization=locked, species=shared
+        )
         if not code_created:
             # An assignment appeared for a reference without history: never reuse silently.
             raise InstitutionSpeciesConflict(
-                "historical_adoption_required", species_id=shared.pk,
-                shared_scientific_name=shared.scientific_name, species_code=assignment.code,
+                "historical_adoption_required",
+                species_id=shared.pk,
+                shared_scientific_name=shared.scientific_name,
+                species_code=assignment.code,
             )
 
         if shared_created:
             _audit(
-                organization=locked, user=user, action=AuditLog.Action.CREATION,
-                object_type="species", object_id=shared.pk,
+                organization=locked,
+                user=user,
+                action=AuditLog.Action.CREATION,
+                object_type="species",
+                object_id=shared.pk,
                 description=f"Species reference created: {shared.scientific_name}",
-                metadata={"source": "institution_species_registration", "scientific_name": shared.scientific_name},
+                metadata={
+                    "source": "institution_species_registration",
+                    "scientific_name": shared.scientific_name,
+                },
             )
         _audit(
-            organization=locked, user=user, action=AuditLog.Action.CREATION,
-            object_type="institution_species", object_id=profile.pk,
+            organization=locked,
+            user=user,
+            action=AuditLog.Action.CREATION,
+            object_type="institution_species",
+            object_id=profile.pk,
             description=f"Institution species registered: {profile.scientific_name}",
             metadata={
                 "species_id": shared.pk,
@@ -313,10 +384,17 @@ def register_institution_species(*, user, organization, data):
             },
         )
         _audit(
-            organization=locked, user=user, action=AuditLog.Action.CREATION,
-            object_type="organization_species_code", object_id=assignment.pk,
+            organization=locked,
+            user=user,
+            action=AuditLog.Action.CREATION,
+            object_type="organization_species_code",
+            object_id=assignment.pk,
             description=f"Species code generated for species {shared.pk}",
-            metadata={"species_id": shared.pk, "code": assignment.code, "institution_species_id": profile.pk},
+            metadata={
+                "species_id": shared.pk,
+                "code": assignment.code,
+                "institution_species_id": profile.pk,
+            },
         )
     return profile, assignment.code
 
@@ -360,7 +438,11 @@ def lock_managed_species(*, user, organization, species_id):
     require_institution_admin(user, locked)
     if species is None:
         raise InstitutionSpeciesNotFound()
-    profile = InstitutionSpecies.objects.for_organization(locked).filter(species=species).first()
+    profile = (
+        InstitutionSpecies.objects.for_organization(locked)
+        .filter(species=species)
+        .first()
+    )
     if profile is None and not _has_history(locked, species):
         raise InstitutionSpeciesNotFound()
     return locked, species, profile
@@ -368,23 +450,29 @@ def lock_managed_species(*, user, organization, species_id):
 
 def _check_local_identity_free(organization, species, name, aphia_id):
     """Refuse a name or AphiaID already used by this institution for another Species."""
-    profiles = InstitutionSpecies.objects.for_organization(organization).exclude(species=species)
+    profiles = InstitutionSpecies.objects.for_organization(organization).exclude(
+        species=species
+    )
     clash = _name_matches(profiles, name).first()
     if clash is not None:
         raise InstitutionSpeciesConflict(
             "institution_species_name_exists",
-            institution_species_id=clash.pk, scientific_name=clash.scientific_name,
+            institution_species_id=clash.pk,
+            scientific_name=clash.scientific_name,
         )
     if aphia_id is not None:
         clash = profiles.filter(worms_aphia_id=aphia_id).first()
         if clash is not None:
             raise InstitutionSpeciesConflict(
                 "institution_aphia_id_exists",
-                institution_species_id=clash.pk, scientific_name=clash.scientific_name,
+                institution_species_id=clash.pk,
+                scientific_name=clash.scientific_name,
             )
 
 
-def associate_existing_species(*, organization, species, scientific_name, worms_aphia_id):
+def associate_existing_species(
+    *, organization, species, scientific_name, worms_aphia_id
+):
     """Create the missing profile of a locked, managed Species. No audit here.
 
     Never modifies the shared reference. A concurrent association surfaces as
@@ -394,11 +482,17 @@ def associate_existing_species(*, organization, species, scientific_name, worms_
     try:
         with transaction.atomic():
             return InstitutionSpecies.objects.create(
-                organization=organization, species=species,
-                scientific_name=scientific_name, worms_aphia_id=worms_aphia_id,
+                organization=organization,
+                species=species,
+                scientific_name=scientific_name,
+                worms_aphia_id=worms_aphia_id,
             )
     except IntegrityError:
-        current = InstitutionSpecies.objects.for_organization(organization).filter(species=species).first()
+        current = (
+            InstitutionSpecies.objects.for_organization(organization)
+            .filter(species=species)
+            .first()
+        )
         if current is not None:
             raise _stale(current.revision, institution_species_id=current.pk) from None
         raise InstitutionSpeciesConflict("institution_species_name_exists") from None
@@ -406,13 +500,20 @@ def associate_existing_species(*, organization, species, scientific_name, worms_
 
 def audit_association(*, user, organization, profile, source, **extra):
     _audit(
-        organization=organization, user=user, action=AuditLog.Action.CREATION,
-        object_type="institution_species", object_id=profile.pk,
+        organization=organization,
+        user=user,
+        action=AuditLog.Action.CREATION,
+        object_type="institution_species",
+        object_id=profile.pk,
         description=f"Institution species information enabled: {profile.scientific_name}",
         metadata={
-            "source": source, "species_id": profile.species_id,
-            "scientific_name": profile.scientific_name, "worms_aphia_id": profile.worms_aphia_id,
-            "revision": profile.revision, "shared_reference_created": False, **extra,
+            "source": source,
+            "species_id": profile.species_id,
+            "scientific_name": profile.scientific_name,
+            "worms_aphia_id": profile.worms_aphia_id,
+            "revision": profile.revision,
+            "shared_reference_created": False,
+            **extra,
         },
     )
 
@@ -425,7 +526,9 @@ def register_recorded_species_code(*, organization, species):
     single AAA proven by current institution-scoped evidence; missing,
     contradictory or colliding evidence is refused and nothing is generated.
     """
-    existing = OrganizationSpeciesCode.objects.filter(organization=organization, species=species).first()
+    existing = OrganizationSpeciesCode.objects.filter(
+        organization=organization, species=species
+    ).first()
     if existing is not None:
         return existing, False
     codes, issues = resolve_institution_species_codes(organization, [species.pk])
@@ -435,23 +538,34 @@ def register_recorded_species_code(*, organization, species):
     if recorded_code is None:
         raise InstitutionSpeciesConflict("species_code_missing")
     # Fails with historical_code_conflict rather than substituting a code.
-    return allocate_species_code(organization=organization, species=species, recorded_code=recorded_code)
+    return allocate_species_code(
+        organization=organization, species=species, recorded_code=recorded_code
+    )
 
 
 def audit_recorded_code(*, user, organization, assignment, source, **extra):
     _audit(
-        organization=organization, user=user, action=AuditLog.Action.CREATION,
-        object_type="organization_species_code", object_id=assignment.pk,
+        organization=organization,
+        user=user,
+        action=AuditLog.Action.CREATION,
+        object_type="organization_species_code",
+        object_id=assignment.pk,
         description=f"Species code assigned for species {assignment.species_id}",
         metadata={
-            "source": source, "species_id": assignment.species_id,
-            "code": assignment.code, "recorded_code_preserved": True, **extra,
+            "source": source,
+            "species_id": assignment.species_id,
+            "code": assignment.code,
+            "recorded_code_preserved": True,
+            **extra,
         },
     )
 
 
 def _is_unchanged_from_shared(species, name, aphia_id):
-    return normalize_scientific_name(species.scientific_name) == name and aphia_id == species.worms_aphia_id
+    return (
+        normalize_scientific_name(species.scientific_name) == name
+        and aphia_id == species.worms_aphia_id
+    )
 
 
 def edit_existing_species(*, user, organization, species_id, data):
@@ -482,27 +596,46 @@ def edit_existing_species(*, user, organization, species_id, data):
     # Short pre-pass in its own transaction, holding no gate: report not-found,
     # stale or unchanged intents before any WoRMS call. Rechecked under locks.
     with transaction.atomic():
-        if check(*lock_managed_species(user=user, organization=organization, species_id=species_id)):
+        if check(
+            *lock_managed_species(
+                user=user, organization=organization, species_id=species_id
+            )
+        ):
             return None, False
     if aphia_id is not None:
         _verify_reference(aphia_id, name)
 
     with species_action_transaction():
-        locked, species, profile = lock_managed_species(user=user, organization=organization, species_id=species_id)
+        locked, species, profile = lock_managed_species(
+            user=user, organization=organization, species_id=species_id
+        )
         if check(locked, species, profile):
             return None, False
         # A historical reference still shown here under its shared name keeps it.
-        profiled = InstitutionSpecies.objects.for_organization(locked).values("species_id")
-        for shared in _name_matches(Species.objects.exclude(pk=species.pk), name).exclude(pk__in=profiled):
+        profiled = InstitutionSpecies.objects.for_organization(locked).values(
+            "species_id"
+        )
+        for shared in _name_matches(
+            Species.objects.exclude(pk=species.pk), name
+        ).exclude(pk__in=profiled):
             if _has_history(locked, shared):
                 raise InstitutionSpeciesConflict(
-                    "historical_name_collision", species_id=shared.pk,
+                    "historical_name_collision",
+                    species_id=shared.pk,
                     species_code=_own_code(locked, shared.pk),
                 )
         profile = associate_existing_species(
-            organization=locked, species=species, scientific_name=name, worms_aphia_id=aphia_id,
+            organization=locked,
+            species=species,
+            scientific_name=name,
+            worms_aphia_id=aphia_id,
         )
-        audit_association(user=user, organization=locked, profile=profile, source=EDIT_ASSOCIATION_SOURCE)
+        audit_association(
+            user=user,
+            organization=locked,
+            profile=profile,
+            source=EDIT_ASSOCIATION_SOURCE,
+        )
         changes = {
             field: {"before": before, "after": after}
             for field, before, after in (
@@ -512,8 +645,11 @@ def edit_existing_species(*, user, organization, species_id, data):
             if before != after
         }
         _audit(
-            organization=locked, user=user, action=AuditLog.Action.UPDATE,
-            object_type="institution_species", object_id=profile.pk,
+            organization=locked,
+            user=user,
+            action=AuditLog.Action.UPDATE,
+            object_type="institution_species",
+            object_id=profile.pk,
             description=f"Institution species information updated: {profile.scientific_name}",
             metadata={
                 "species_id": species.pk,
@@ -527,8 +663,11 @@ def edit_existing_species(*, user, organization, species_id, data):
 
 # Modification ---------------------------------------------------------------
 
+
 def _stale(profile_revision, **details):
-    return InstitutionSpeciesConflict("stale_revision", current_revision=profile_revision, **details)
+    return InstitutionSpeciesConflict(
+        "stale_revision", current_revision=profile_revision, **details
+    )
 
 
 def check_profile_identity_free(organization, profile, name, aphia_id):
@@ -543,21 +682,26 @@ def check_profile_identity_free(organization, profile, name, aphia_id):
     if clash is not None:
         raise InstitutionSpeciesConflict(
             "institution_species_name_exists",
-            institution_species_id=clash.pk, scientific_name=clash.scientific_name,
+            institution_species_id=clash.pk,
+            scientific_name=clash.scientific_name,
         )
     if aphia_id is not None:
         clash = others.filter(worms_aphia_id=aphia_id).first()
         if clash is not None:
             raise InstitutionSpeciesConflict(
                 "institution_aphia_id_exists",
-                institution_species_id=clash.pk, scientific_name=clash.scientific_name,
+                institution_species_id=clash.pk,
+                scientific_name=clash.scientific_name,
             )
     # A historical reference still shown here under its shared name keeps it.
     profiled = profiles.values("species_id")
-    for shared in _name_matches(Species.objects.exclude(pk=profile.species_id), name).exclude(pk__in=profiled):
+    for shared in _name_matches(
+        Species.objects.exclude(pk=profile.species_id), name
+    ).exclude(pk__in=profiled):
         if _has_history(organization, shared):
             raise InstitutionSpeciesConflict(
-                "historical_name_collision", species_id=shared.pk,
+                "historical_name_collision",
+                species_id=shared.pk,
                 species_code=_own_code(organization, shared.pk),
             )
 
@@ -572,7 +716,9 @@ def update_institution_species(*, user, organization, pk, data):
     """
     require_institution_admin(user, organization)
     expected_revision, name, aphia_id = clean_edit(data)
-    current = InstitutionSpecies.objects.for_organization(organization).filter(pk=pk).first()
+    current = (
+        InstitutionSpecies.objects.for_organization(organization).filter(pk=pk).first()
+    )
     if current is None:
         raise InstitutionSpeciesNotFound()
     if current.revision != expected_revision:
@@ -583,7 +729,9 @@ def update_institution_species(*, user, organization, pk, data):
         _verify_reference(aphia_id, name)
 
     with transaction.atomic():
-        locked_organization = Organization.objects.select_for_update().get(pk=organization.pk)
+        locked_organization = Organization.objects.select_for_update().get(
+            pk=organization.pk
+        )
         require_institution_admin(user, locked_organization)
         profiles = InstitutionSpecies.objects.for_organization(locked_organization)
         before = profiles.select_for_update().filter(pk=pk).first()
@@ -595,11 +743,16 @@ def update_institution_species(*, user, organization, pk, data):
         try:
             with transaction.atomic():
                 updated = InstitutionSpecies.objects.compare_and_swap(
-                    organization=locked_organization, pk=pk, expected_revision=expected_revision,
-                    scientific_name=name, worms_aphia_id=aphia_id,
+                    organization=locked_organization,
+                    pk=pk,
+                    expected_revision=expected_revision,
+                    scientific_name=name,
+                    worms_aphia_id=aphia_id,
                 )
         except IntegrityError:
-            raise InstitutionSpeciesConflict("institution_species_name_exists") from None
+            raise InstitutionSpeciesConflict(
+                "institution_species_name_exists"
+            ) from None
         if updated != 1:
             latest = profiles.filter(pk=pk).values_list("revision", flat=True).first()
             if latest is None:
@@ -612,8 +765,11 @@ def update_institution_species(*, user, organization, pk, data):
             if getattr(before, field) != getattr(after, field)
         }
         _audit(
-            organization=locked_organization, user=user, action=AuditLog.Action.UPDATE,
-            object_type="institution_species", object_id=after.pk,
+            organization=locked_organization,
+            user=user,
+            action=AuditLog.Action.UPDATE,
+            object_type="institution_species",
+            object_id=after.pk,
             description=f"Institution species information updated: {after.scientific_name}",
             metadata={
                 "species_id": after.species_id,
