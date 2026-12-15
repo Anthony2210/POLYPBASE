@@ -175,9 +175,6 @@
       "background": ["#bfe7ef"],
       "font-size": ["15px", "2.25rem"]
     },
-    "src/styles/components/audit-timeline.css": {
-      "border-radius": ["2px"]
-    },
     "src/styles/components/biological-trend-chart.css": {
       "--chart-axis-size": ["0.64rem", "0.6rem", "0.75rem"],
       "--chart-date-size": ["0.58rem", "0.6rem", "0.75rem"],
