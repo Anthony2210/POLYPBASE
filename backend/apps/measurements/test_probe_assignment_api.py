@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from threading import Barrier, Thread
 from unittest import skipUnless
@@ -110,9 +110,16 @@ class ProbeAssignmentAPITests(TestCase):
     def test_first_assignment_uses_location_evidence_fills_raw_and_buckets_and_audits(
         self,
     ):
-        start = timezone.now() - timedelta(days=3)
+        # Anchor the reference to a fixed local hour so the derived days never
+        # depend on the wall-clock time the suite happens to run at.
+        local_zone = ZoneInfo(settings.TIME_ZONE)
+        start = datetime.combine(
+            timezone.now().astimezone(local_zone).date() - timedelta(days=3),
+            time(hour=12),
+            tzinfo=local_zone,
+        )
         history_start = datetime.combine(
-            start.date(), datetime.min.time(), tzinfo=ZoneInfo(settings.TIME_ZONE)
+            start.date(), datetime.min.time(), tzinfo=local_zone
         )
         DailyTemperature.objects.create(
             thermal_zone=self.zone,
@@ -166,9 +173,7 @@ class ProbeAssignmentAPITests(TestCase):
         assignment = ProbeLocationAssignment.objects.get(pk=response.data["id"])
         self.assertEqual(
             assignment.valid_from,
-            datetime.combine(
-                start.date(), datetime.min.time(), tzinfo=ZoneInfo(settings.TIME_ZONE)
-            ),
+            datetime.combine(start.date(), datetime.min.time(), tzinfo=local_zone),
         )
         self.assertEqual(
             ProbeTemperatureBucket.objects.filter(
