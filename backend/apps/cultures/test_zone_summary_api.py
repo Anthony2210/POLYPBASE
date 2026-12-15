@@ -13,6 +13,7 @@ from apps.measurements.models import (
     BiologicalMeasurement,
     DailyTemperature,
     Probe,
+    ProbeLocationAssignment,
     ProbeTemperatureBucket,
     SalinityMeasurement,
     TemperatureMeasurement,
@@ -21,6 +22,8 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .models import Box, ThermalZone
+from .serializers import ThermalZoneSerializer
+from .api_views import thermal_zone_summary_queryset
 
 
 NOW = datetime(2026, 11, 25, 12, tzinfo=datetime_timezone.utc)
@@ -83,6 +86,11 @@ class ThermalZoneSummaryApiTests(TestCase):
                 external_serial=f"logger-{index}",
                 external_channel=number,
             )
+            ProbeLocationAssignment.objects.create(
+                probe=probe,
+                thermal_zone=zone,
+                valid_from=NOW - timedelta(days=1),
+            )
             if populated:
                 TemperatureMeasurement.objects.create(
                     probe=probe, measured_at=NOW, temperature_c=0
@@ -108,10 +116,44 @@ class ThermalZoneSummaryApiTests(TestCase):
         for start, end in ((0, 2), (2, 29), (29, 50)):
             for index in range(start, end):
                 self.create_zone(index, populated=index == 0 or 2 <= index <= 13)
-            with self.subTest(zone_count=end), self.assertNumQueries(11):
+            with self.subTest(zone_count=end), self.assertNumQueries(13):
                 response = self.zones()
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(len(response.json()["results"]), end)
+
+    @patch("django.utils.timezone.now", return_value=NOW)
+    def test_detail_summary_uses_active_assignments_at_fixed_query_cost(self, _now):
+        zone = self.create_zone(0, populated=False)
+        assigned_probe = zone.probe_assignments.first().probe
+        elsewhere = ThermalZone.objects.create(
+            organization=self.organization, name="Physical location"
+        )
+        assigned_probe.thermal_zone = elsewhere
+        assigned_probe.save(update_fields=["thermal_zone"])
+        for assignment in zone.probe_assignments.all():
+            TemperatureMeasurement.objects.create(
+                probe=assignment.probe, measured_at=NOW, temperature_c=0
+            )
+        unassigned_probe = Probe.objects.create(
+            organization=self.organization,
+            thermal_zone=zone,
+            code="unassigned",
+            probe_type=Probe.ProbeType.IMINILIDE,
+            external_serial="unassigned",
+            external_channel=10,
+        )
+        TemperatureMeasurement.objects.create(
+            probe=unassigned_probe, measured_at=NOW, temperature_c=99
+        )
+
+        with self.assertNumQueries(10):
+            detail = thermal_zone_summary_queryset(
+                ThermalZone.objects.filter(pk=zone.pk)
+            ).get()
+            payload = ThermalZoneSerializer(detail).data
+        self.assertEqual(payload["thermal_control"]["temperature_c"], 0)
+        self.assertEqual(payload["thermal_control"]["eligible_probe_count"], 3)
+        self.assertEqual(payload["probe_monitoring"]["last_reading_at"], NOW)
 
     def test_occupancy_projection_preserves_status_and_scope_at_constant_cost(self):
         zone = self.create_zone(0, populated=False)

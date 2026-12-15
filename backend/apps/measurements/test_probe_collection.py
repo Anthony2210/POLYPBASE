@@ -30,6 +30,7 @@ from .iminilide import (
 from .models import (
     DailyTemperature,
     Probe,
+    ProbeLocationAssignment,
     ProbeTemperatureBucket,
     TemperatureMeasurement,
 )
@@ -328,6 +329,13 @@ class ProbeFixtureMixin:
             external_serial="1162040825",
             external_channel=11,
         )
+        assignment_start = datetime(2026, 1, 1, tzinfo=UTC)
+        for probe in (self.left, self.right):
+            ProbeLocationAssignment.objects.create(
+                probe=probe,
+                thermal_zone=self.zone,
+                valid_from=assignment_start,
+            )
 
 
 NOW = datetime(2026, 10, 29, 1, 0, tzinfo=UTC)  # 02:00 in Paris
@@ -357,6 +365,134 @@ class ProbeConstraintTests(ProbeFixtureMixin, TestCase):
 
 
 class CollectionTests(ProbeFixtureMixin, TestCase):
+    def shared_probe_assignments(self, code):
+        other_zone = ThermalZone.objects.create(
+            organization=self.organization, name=f"{code} other"
+        )
+        probe = Probe.objects.create(
+            organization=self.organization,
+            thermal_zone=self.zone,
+            code=code,
+        )
+        day_start = paris(2026, 10, 28)
+        boundary = paris(2026, 10, 28, 12)
+        first = ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=self.zone,
+            valid_from=day_start,
+            valid_to=boundary,
+        )
+        second = ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=other_zone,
+            valid_from=boundary,
+        )
+        return probe, first, second, other_zone
+
+    def test_daily_recompute_scopes_raw_rows_to_each_shared_assignment(self):
+        probe, _, _, other_zone = self.shared_probe_assignments("shared-raw")
+        for hour in (1, 3, 5, 7, 9):
+            TemperatureMeasurement.objects.create(
+                probe=probe,
+                measured_at=paris(2026, 10, 28, hour),
+                temperature_c=Decimal("8.00"),
+            )
+        for hour in (13, 16, 19):
+            TemperatureMeasurement.objects.create(
+                probe=probe,
+                measured_at=paris(2026, 10, 28, hour),
+                temperature_c=Decimal("10.00"),
+            )
+
+        recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+        recompute_daily_temperature(
+            other_zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+
+        first_daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
+        second_daily = DailyTemperature.objects.get(
+            thermal_zone=other_zone, date=date(2026, 10, 28)
+        )
+        self.assertEqual(first_daily.average_temperature_c, Decimal("8.00"))
+        self.assertEqual(first_daily.measurement_count, 5)
+        self.assertEqual(second_daily.average_temperature_c, Decimal("10.00"))
+        self.assertEqual(second_daily.measurement_count, 3)
+
+    def test_daily_recompute_scopes_condensed_rows_to_each_shared_assignment(self):
+        probe, first, second, other_zone = self.shared_probe_assignments(
+            "shared-buckets"
+        )
+        for assignment, hour, value, count in (
+            (first, 10, Decimal("8.00"), 5),
+            (second, 13, Decimal("10.00"), 3),
+        ):
+            period_start = paris(2026, 10, 28, hour)
+            ProbeTemperatureBucket.objects.create(
+                probe=probe,
+                location_assignment=assignment,
+                period_start=period_start,
+                period_minutes=15,
+                last_measured_at=period_start + timedelta(minutes=14),
+                last_temperature_c=value,
+                min_temperature_c=value,
+                average_temperature_c=value,
+                max_temperature_c=value,
+                measurement_count=count,
+                temperature_sum_c=value * count,
+            )
+
+        recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+        recompute_daily_temperature(
+            other_zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+
+        first_daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
+        second_daily = DailyTemperature.objects.get(
+            thermal_zone=other_zone, date=date(2026, 10, 28)
+        )
+        self.assertEqual(first_daily.average_temperature_c, Decimal("8.00"))
+        self.assertEqual(first_daily.measurement_count, 5)
+        self.assertEqual(second_daily.average_temperature_c, Decimal("10.00"))
+        self.assertEqual(second_daily.measurement_count, 3)
+
+    def test_daily_recompute_includes_legacy_buckets_once(self):
+        period = paris(2026, 10, 28, 10)
+        for probe, assignment, total in (
+            (self.left, None, Decimal("40.00")),
+            (self.left, self.left.location_assignments.get(), Decimal("40.00")),
+            (self.right, self.right.location_assignments.get(), Decimal("80.00")),
+        ):
+            ProbeTemperatureBucket.objects.create(
+                probe=probe,
+                location_assignment=assignment,
+                period_start=period,
+                period_minutes=15,
+                last_measured_at=period + timedelta(minutes=14),
+                last_temperature_c=Decimal("20.00"),
+                min_temperature_c=Decimal("5.00"),
+                average_temperature_c=total / Decimal("4"),
+                max_temperature_c=Decimal("25.00"),
+                measurement_count=4,
+                temperature_sum_c=total,
+            )
+        result = recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+        daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
+        self.assertEqual(result, "updated")
+        self.assertEqual(daily.measurement_count, 8)
+        self.assertEqual(daily.average_temperature_c, Decimal("15.00"))
+
     def payloads(self):
         return {
             12: [["2026/10/28 10:00:00", 25.0], ["2026/10/28 10:01:00", 26.0]],
@@ -378,6 +514,33 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
         self.assertEqual(daily.average_temperature_c, Decimal("18.50"))
         self.assertEqual(daily.min_temperature_c, Decimal("0.00"))
         self.assertEqual(daily.max_temperature_c, Decimal("26.00"))
+
+    def test_daily_mean_weights_each_probe_equally_with_uneven_reading_counts(self):
+        TemperatureMeasurement.objects.create(
+            probe=self.left,
+            measured_at=paris(2026, 10, 28, 10, 0),
+            temperature_c=Decimal("10.00"),
+        )
+        TemperatureMeasurement.objects.create(
+            probe=self.left,
+            measured_at=paris(2026, 10, 28, 10, 1),
+            temperature_c=Decimal("10.00"),
+        )
+        TemperatureMeasurement.objects.create(
+            probe=self.right,
+            measured_at=paris(2026, 10, 28, 10, 0),
+            temperature_c=Decimal("20.00"),
+        )
+
+        recompute_daily_temperature(
+            self.zone.pk, date(2026, 10, 28), organization_id=self.organization.pk
+        )
+        daily = DailyTemperature.objects.get(
+            thermal_zone=self.zone, date=date(2026, 10, 28)
+        )
+
+        self.assertEqual(daily.average_temperature_c, Decimal("15.00"))
+        self.assertEqual(daily.measurement_count, 3)
 
     def test_running_twice_does_not_duplicate_readings(self):
         collect_iminilide(client=FakeClient(self.payloads()), now=NOW)
@@ -667,6 +830,21 @@ class ProbeApiTests(ProbeFixtureMixin, TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertFalse(AuditLog.objects.filter(object_type="thermal_zone").exists())
 
+    def test_shared_probe_blocks_manual_entry_at_each_assigned_location(self):
+        now = datetime.now(tz=UTC)
+        other_zone = ThermalZone.objects.create(
+            organization=self.organization, name="Shared sensor location"
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=self.left,
+            thermal_zone=other_zone,
+            valid_from=now - timedelta(days=1),
+        )
+        self.add_minutes(self.left, now - timedelta(minutes=5), [Decimal("25.0")])
+
+        self.assertFalse(zone_probe_monitoring(self.zone)["manual_entry_available"])
+        self.assertFalse(zone_probe_monitoring(other_zone)["manual_entry_available"])
+
     def test_stale_probes_offer_manual_entry_again(self):
         now = datetime.now(tz=UTC)
         self.add_minutes(self.left, now - timedelta(hours=7), [Decimal("25.0")])
@@ -785,6 +963,11 @@ class LinkCommandTests(TestCase):
         self.zone = ThermalZone.objects.create(
             organization=self.organization, name="Etuve 25"
         )
+        DailyTemperature.objects.create(
+            thermal_zone=self.zone,
+            date=date(2000, 1, 1),
+            average_temperature_c=Decimal("20.00"),
+        )
 
     def link(self, **options):
         defaults = {
@@ -808,7 +991,12 @@ class LinkCommandTests(TestCase):
         self.assertEqual(assignment.thermal_zone_id, self.zone.pk)
         self.assertFalse(assignment.inferred)
         self.assertIsNone(assignment.created_by_id)
-        self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 2)
+        self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 3)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                metadata__event="probe_location_assignment_created"
+            ).exists()
+        )
 
     def test_refuses_unknown_zone_and_bad_channel(self):
         with self.assertRaises(CommandError):

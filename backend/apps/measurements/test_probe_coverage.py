@@ -14,7 +14,12 @@ from apps.accounts.models import OrganizationMembership
 from apps.cultures.models import ThermalZone
 from apps.organizations.models import Organization
 
-from .models import Probe, ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    Probe,
+    ProbeLocationAssignment,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 from .probe_readings import (
     overlapping_probe_buckets,
     probe_series,
@@ -430,7 +435,7 @@ class ProbeReadPathCostTests(CoverageFixtureMixin, TestCase):
         }
 
     def add_probe(self, channel):
-        return Probe.objects.create(
+        probe = Probe.objects.create(
             organization=self.organization,
             thermal_zone=self.zone,
             code=f"EXTRA {channel}",
@@ -438,6 +443,12 @@ class ProbeReadPathCostTests(CoverageFixtureMixin, TestCase):
             external_serial="1162040825",
             external_channel=channel,
         )
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=self.zone,
+            valid_from=BASE - timedelta(days=1),
+        )
+        return probe
 
     def read(self):
         response = self.client.get(self.url, self.params, **self.headers)
@@ -468,11 +479,11 @@ class ProbeReadPathCostTests(CoverageFixtureMixin, TestCase):
 
     def test_query_count_does_not_grow_with_probes(self):
         self.raw(0, "1.00")
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(8):
             self.assertEqual(len(self.read()["probes"]), 2)
         for channel in range(20, 28):
             self.add_probe(channel)
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(8):
             self.assertEqual(len(self.read()["probes"]), 10)
 
     def test_monitoring_uses_latest_active_reading_outside_the_chart_window(self):

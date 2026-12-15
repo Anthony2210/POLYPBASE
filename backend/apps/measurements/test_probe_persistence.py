@@ -12,15 +12,24 @@ from django.test import TestCase, TransactionTestCase
 from apps.cultures.models import ThermalZone
 from apps.organizations.models import Organization
 
-from .models import DailyTemperature, Probe, ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    DailyTemperature,
+    Probe,
+    ProbeLocationAssignment,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 from .probe_collection import condense_probe_readings, recompute_daily_temperature
 
 
 START = datetime(2026, 10, 1, 10, tzinfo=timezone.utc)
 NOW = START + timedelta(days=30)
 AGGREGATE_FIELDS = (
-    "min_temperature_c", "average_temperature_c", "max_temperature_c",
-    "measurement_count", "temperature_sum_c",
+    "min_temperature_c",
+    "average_temperature_c",
+    "max_temperature_c",
+    "measurement_count",
+    "temperature_sum_c",
 )
 
 
@@ -28,24 +37,44 @@ class ProbePersistenceTests(TestCase):
     def setUp(self):
         self.organization = Organization.objects.create(name="Persistence lab")
         self.zone = ThermalZone.objects.create(
-            organization=self.organization, name="Persistence zone", target_temperature_c=25,
+            organization=self.organization,
+            name="Persistence zone",
+            target_temperature_c=25,
         )
         self.probe = Probe.objects.create(
-            organization=self.organization, thermal_zone=self.zone, code="Persistence probe",
-            probe_type=Probe.ProbeType.IMINILIDE, external_serial="persistence", external_channel=1,
+            organization=self.organization,
+            thermal_zone=self.zone,
+            code="Persistence probe",
+            probe_type=Probe.ProbeType.IMINILIDE,
+            external_serial="persistence",
+            external_channel=1,
+        )
+        self.assignment = ProbeLocationAssignment.objects.create(
+            probe=self.probe,
+            thermal_zone=self.zone,
+            valid_from=START - timedelta(days=1),
         )
 
     def reading(self, minute, value):
         return TemperatureMeasurement.objects.create(
-            probe=self.probe, measured_at=START + timedelta(minutes=minute), temperature_c=Decimal(value),
+            probe=self.probe,
+            measured_at=START + timedelta(minutes=minute),
+            temperature_c=Decimal(value),
         )
 
     def bucket(self, minute, value):
         return ProbeTemperatureBucket.objects.create(
-            probe=self.probe, period_start=START, period_minutes=15,
-            last_measured_at=START + timedelta(minutes=minute), last_temperature_c=value,
-            min_temperature_c=10, average_temperature_c=20, max_temperature_c=30,
-            measurement_count=2, temperature_sum_c=40,
+            probe=self.probe,
+            location_assignment=self.assignment,
+            period_start=START,
+            period_minutes=15,
+            last_measured_at=START + timedelta(minutes=minute),
+            last_temperature_c=value,
+            min_temperature_c=10,
+            average_temperature_c=20,
+            max_temperature_c=30,
+            measurement_count=2,
+            temperature_sum_c=40,
         )
 
     def condense(self):
@@ -76,7 +105,9 @@ class ProbePersistenceTests(TestCase):
         for interval in (None, -60, 0, 1, 120, 601, 901):
             with self.subTest(interval=interval):
                 with self.assertRaises(IntegrityError), transaction.atomic():
-                    Probe.objects.filter(pk=self.probe.pk).update(sampling_interval_seconds=interval)
+                    Probe.objects.filter(pk=self.probe.pk).update(
+                        sampling_interval_seconds=interval
+                    )
         self.probe.refresh_from_db()
         self.assertEqual(self.probe.sampling_interval_seconds, 60)
 
@@ -92,12 +123,16 @@ class ProbePersistenceTests(TestCase):
                 self.assertEqual(bucket.last_measured_at, START + timedelta(minutes=12))
                 self.assertEqual(bucket.last_temperature_c, Decimal(latest))
                 self.assertEqual(bucket.measurement_count, 3)
-                self.assertEqual(bucket.temperature_sum_c, Decimal("30") + Decimal(latest))
+                self.assertEqual(
+                    bucket.temperature_sum_c, Decimal("30") + Decimal(latest)
+                )
                 self.assertEqual(bucket.min_temperature_c, Decimal("-10"))
                 self.assertEqual(bucket.max_temperature_c, Decimal("40"))
                 self.assertEqual(result.buckets_created, 1)
                 self.assertEqual(result.readings_condensed, 3)
-                self.assertFalse(TemperatureMeasurement.objects.filter(probe=self.probe).exists())
+                self.assertFalse(
+                    TemperatureMeasurement.objects.filter(probe=self.probe).exists()
+                )
                 bucket.delete()
 
     def test_last_values_are_kept_separately_for_each_period(self):
@@ -106,11 +141,16 @@ class ProbePersistenceTests(TestCase):
         self.reading(20, "11.25")
         self.condense()
         self.assertEqual(
-            list(ProbeTemperatureBucket.objects.filter(probe=self.probe).values_list(
-                "last_measured_at", "last_temperature_c",
-            )),
-            [(START + timedelta(minutes=14), Decimal("0")),
-             (START + timedelta(minutes=20), Decimal("11.25"))],
+            list(
+                ProbeTemperatureBucket.objects.filter(probe=self.probe).values_list(
+                    "last_measured_at",
+                    "last_temperature_c",
+                )
+            ),
+            [
+                (START + timedelta(minutes=14), Decimal("0")),
+                (START + timedelta(minutes=20), Decimal("11.25")),
+            ],
         )
 
     def test_merges_choose_latest_timestamp_and_do_not_guess_tied_values(self):
@@ -133,14 +173,25 @@ class ProbePersistenceTests(TestCase):
                 self.reading(new_minute, new_value)
                 result = self.condense()
                 bucket.refresh_from_db()
-                self.assertEqual(bucket.last_measured_at, START + timedelta(minutes=max(old_minute, new_minute)))
+                self.assertEqual(
+                    bucket.last_measured_at,
+                    START + timedelta(minutes=max(old_minute, new_minute)),
+                )
                 self.assertEqual(bucket.last_temperature_c, expected)
                 self.assertEqual(bucket.measurement_count, 3)
-                self.assertEqual(bucket.temperature_sum_c, Decimal("40") + Decimal(new_value))
-                self.assertEqual(bucket.min_temperature_c, min(Decimal("10"), Decimal(new_value)))
-                self.assertEqual(bucket.max_temperature_c, max(Decimal("30"), Decimal(new_value)))
+                self.assertEqual(
+                    bucket.temperature_sum_c, Decimal("40") + Decimal(new_value)
+                )
+                self.assertEqual(
+                    bucket.min_temperature_c, min(Decimal("10"), Decimal(new_value))
+                )
+                self.assertEqual(
+                    bucket.max_temperature_c, max(Decimal("30"), Decimal(new_value))
+                )
                 self.assertEqual(result.buckets_merged, 1)
-                self.assertFalse(TemperatureMeasurement.objects.filter(probe=self.probe).exists())
+                self.assertFalse(
+                    TemperatureMeasurement.objects.filter(probe=self.probe).exists()
+                )
                 bucket.delete()
 
     def test_equal_timestamp_conflict_stays_unknown_until_a_later_reading(self):
@@ -163,7 +214,9 @@ class ProbePersistenceTests(TestCase):
         bucket.refresh_from_db()
         self.assertIsNone(bucket.last_temperature_c)
         self.assertEqual(bucket.last_measured_at, START + timedelta(minutes=10))
-        self.assertEqual(tuple(getattr(bucket, name) for name in AGGREGATE_FIELDS), before)
+        self.assertEqual(
+            tuple(getattr(bucket, name) for name in AGGREGATE_FIELDS), before
+        )
         self.assertEqual(result.readings_condensed, 0)
 
     def test_daily_aggregates_and_repeat_condensation_are_unchanged(self):
@@ -171,16 +224,29 @@ class ProbePersistenceTests(TestCase):
             self.reading(minute, value)
         day = START.date()
         daily_fields = AGGREGATE_FIELDS[:-1]
-        recompute_daily_temperature(self.zone.pk, day, organization_id=self.organization.pk)
-        before = DailyTemperature.objects.values(*daily_fields).get(thermal_zone=self.zone, date=day)
+        recompute_daily_temperature(
+            self.zone.pk, day, organization_id=self.organization.pk
+        )
+        before = DailyTemperature.objects.values(*daily_fields).get(
+            thermal_zone=self.zone, date=day
+        )
         self.condense()
-        recompute_daily_temperature(self.zone.pk, day, organization_id=self.organization.pk)
-        after = DailyTemperature.objects.values(*daily_fields).get(thermal_zone=self.zone, date=day)
+        recompute_daily_temperature(
+            self.zone.pk, day, organization_id=self.organization.pk
+        )
+        after = DailyTemperature.objects.values(*daily_fields).get(
+            thermal_zone=self.zone, date=day
+        )
         self.assertEqual(after, before)
-        persisted = list(ProbeTemperatureBucket.objects.filter(probe=self.probe).values())
+        persisted = list(
+            ProbeTemperatureBucket.objects.filter(probe=self.probe).values()
+        )
         result = self.condense()
         self.assertEqual(result.readings_condensed, 0)
-        self.assertEqual(list(ProbeTemperatureBucket.objects.filter(probe=self.probe).values()), persisted)
+        self.assertEqual(
+            list(ProbeTemperatureBucket.objects.filter(probe=self.probe).values()),
+            persisted,
+        )
 
 
 class ProbePersistenceMigrationTests(TransactionTestCase):
@@ -204,16 +270,22 @@ class ProbePersistenceMigrationTests(TransactionTestCase):
         # Only bypass TRUNCATE guards for cleanup in the opt-in disposable DB.
         self._assert_disposable_postgres()
         with connection.cursor() as cursor:
-            cursor.execute("SELECT c.relname, t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND (t.tgtype & 32) <> 0")
+            cursor.execute(
+                "SELECT c.relname, t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND (t.tgtype & 32) <> 0"
+            )
             triggers = cursor.fetchall()
             quote = connection.ops.quote_name
             try:
                 for table, trigger in triggers:
-                    cursor.execute(f"ALTER TABLE {quote(table)} DISABLE TRIGGER {quote(trigger)}")
+                    cursor.execute(
+                        f"ALTER TABLE {quote(table)} DISABLE TRIGGER {quote(trigger)}"
+                    )
                 super()._fixture_teardown()
             finally:
                 for table, trigger in triggers:
-                    cursor.execute(f"ALTER TABLE {quote(table)} ENABLE TRIGGER {quote(trigger)}")
+                    cursor.execute(
+                        f"ALTER TABLE {quote(table)} ENABLE TRIGGER {quote(trigger)}"
+                    )
 
     def test_additive_migration_preserves_history_without_inventing_last_value(self):
         previous = [("measurements", "0015_iminilide_probe_collection")]
@@ -223,27 +295,47 @@ class ProbePersistenceMigrationTests(TransactionTestCase):
         try:
             executor.migrate(previous)
             old_apps = executor.loader.project_state(previous).apps
-            organization = old_apps.get_model("organizations", "Organization").objects.create(name="Migration lab")
+            organization = old_apps.get_model(
+                "organizations", "Organization"
+            ).objects.create(name="Migration lab")
             zone = old_apps.get_model("cultures", "ThermalZone").objects.create(
-                organization_id=organization.pk, name="Migration zone", target_temperature_c=25,
+                organization_id=organization.pk,
+                name="Migration zone",
+                target_temperature_c=25,
             )
             probe = old_apps.get_model("measurements", "Probe").objects.create(
-                organization_id=organization.pk, thermal_zone_id=zone.pk, code="Historical probe",
+                organization_id=organization.pk,
+                thermal_zone_id=zone.pk,
+                code="Historical probe",
             )
-            old_bucket = old_apps.get_model("measurements", "ProbeTemperatureBucket").objects.create(
-                probe_id=probe.pk, period_start=START, period_minutes=15, last_measured_at=START,
-                min_temperature_c=0, average_temperature_c=0, max_temperature_c=0,
-                measurement_count=1, temperature_sum_c=0,
+            old_bucket = old_apps.get_model(
+                "measurements", "ProbeTemperatureBucket"
+            ).objects.create(
+                probe_id=probe.pk,
+                period_start=START,
+                period_minutes=15,
+                last_measured_at=START,
+                min_temperature_c=0,
+                average_temperature_c=0,
+                max_temperature_c=0,
+                measurement_count=1,
+                temperature_sum_c=0,
             )
             before = {name: getattr(old_bucket, name) for name in AGGREGATE_FIELDS}
             executor = MigrationExecutor(connection)
             executor.migrate(target)
             new_apps = executor.loader.project_state(target).apps
-            new_probe = new_apps.get_model("measurements", "Probe").objects.get(pk=probe.pk)
-            new_bucket = new_apps.get_model("measurements", "ProbeTemperatureBucket").objects.get(pk=old_bucket.pk)
+            new_probe = new_apps.get_model("measurements", "Probe").objects.get(
+                pk=probe.pk
+            )
+            new_bucket = new_apps.get_model(
+                "measurements", "ProbeTemperatureBucket"
+            ).objects.get(pk=old_bucket.pk)
             self.assertEqual(new_probe.sampling_interval_seconds, 60)
             self.assertIsNone(new_bucket.last_temperature_c)
             self.assertEqual(new_bucket.last_measured_at, START)
-            self.assertEqual({name: getattr(new_bucket, name) for name in AGGREGATE_FIELDS}, before)
+            self.assertEqual(
+                {name: getattr(new_bucket, name) for name in AGGREGATE_FIELDS}, before
+            )
         finally:
             MigrationExecutor(connection).migrate(latest)

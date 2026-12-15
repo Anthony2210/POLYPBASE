@@ -466,6 +466,12 @@
         {"scope": "_audit", "operation": "create", "fingerprint": "e805db05f7e8717eddf698de314fdeb04ea3b5114d3083395ef08abf57f13de5", "count": 1}
       ]
     },
+    "backend/apps/measurements/probe_assignments.py": {
+      "reason": "Write assignment audit events in the same transaction as assignment history fills.",
+      "sites": [
+        {"scope": "_audit", "operation": "create", "fingerprint": "3943bf38910d90b8a36d39d10b290a6d62b4f8eaf5c3fdcb24fc5eb289df8c54", "count": 1}
+      ]
+    },
     "backend/apps/measurements/services.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [

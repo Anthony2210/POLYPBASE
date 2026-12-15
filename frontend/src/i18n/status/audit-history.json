@@ -5494,5 +5494,15 @@
       "source_sha256": "61d6dc916967e50c800c7f5d83d5ac1f0ab5c5d9fc77b4d7ebe02861d7a2a13d",
       "reviewer": "japanese-reviewer"
     }
+  },
+  "auditActionProbeLocationAssignmentCreatedText": {
+    "fr": { "status": "ai", "source_sha256": "f45af40b99dc2790dff121dde0f1441dd59f214e8533a709ebb32118ab31f50d" },
+    "en": { "status": "ai", "source_sha256": "f45af40b99dc2790dff121dde0f1441dd59f214e8533a709ebb32118ab31f50d" },
+    "ja": { "status": "ai", "source_sha256": "d8fad8bad0aa27a838bb2f515bc74296fd7e276857b3beed371a7c066d392a79" }
+  },
+  "auditActionProbeLocationAssignmentEndedText": {
+    "fr": { "status": "ai", "source_sha256": "9c05878339041c105db5b5700c5fa6290ad62747988e9e01289f2ce98b9c79ee" },
+    "en": { "status": "ai", "source_sha256": "9c05878339041c105db5b5700c5fa6290ad62747988e9e01289f2ce98b9c79ee" },
+    "ja": { "status": "ai", "source_sha256": "bc5e0abb0c94706c911e0a675454315d4847c4e735c105868d829220f688aa1f" }
   }
 }

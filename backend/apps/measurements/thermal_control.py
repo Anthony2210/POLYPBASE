@@ -12,6 +12,7 @@ from django.db.models import (
     Max,
     Min,
     OuterRef,
+    Q,
     Subquery,
     Value,
     When,
@@ -20,7 +21,12 @@ from django.db.models.functions import Cast, JSONObject
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from .models import Probe, ProbeTemperatureBucket, TemperatureMeasurement
+from .models import (
+    Probe,
+    ProbeLocationAssignment,
+    ProbeTemperatureBucket,
+    TemperatureMeasurement,
+)
 
 
 def with_latest_probe_observations(probes):
@@ -78,8 +84,8 @@ def with_latest_probe_observations(probes):
         )
     )
     return probes.annotate(
-        latest_raw=Case(When(is_active=True, then=Subquery(raw[:1]))),
-        latest_bucket=Case(When(is_active=True, then=Subquery(bucket[:1]))),
+        latest_raw=Subquery(raw[:1]),
+        latest_bucket=Subquery(bucket[:1]),
     )
 
 
@@ -98,14 +104,28 @@ def _observation_temperature(observation):
     return Decimal(value) if value is not None else None
 
 
-def thermal_control_probes(zone):
-    return with_latest_probe_observations(
-        Probe.objects.filter(
+def thermal_control_probes(zone, *, now=None):
+    now = now or timezone.now()
+    assignment_start = (
+        ProbeLocationAssignment.objects.filter(
+            probe_id=OuterRef("pk"),
             thermal_zone_id=zone.pk,
+            valid_from__lte=now,
+        )
+        .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+        .order_by()
+        .values("valid_from")[:1]
+    )
+    probes = (
+        Probe.objects.filter(
             organization_id=zone.organization_id,
             is_active=True,
-        ).order_by()
-    ).only("sampling_interval_seconds")
+        )
+        .annotate(assignment_valid_from=Subquery(assignment_start))
+        .filter(assignment_valid_from__isnull=False)
+        .order_by()
+    )
+    return with_latest_probe_observations(probes).only("sampling_interval_seconds")
 
 
 def zone_thermal_control(zone, *, now=None, probes=None):
@@ -132,7 +152,7 @@ def zone_thermal_control(zone, *, now=None, probes=None):
     }
     total = Decimal(0)
     if probes is None:
-        probes = thermal_control_probes(zone)
+        probes = thermal_control_probes(zone, now=now)
     for probe in probes:
         summary["eligible_probe_count"] += 1
         interval = probe.sampling_interval_seconds
@@ -141,6 +161,12 @@ def zone_thermal_control(zone, *, now=None, probes=None):
             continue
         raw_at = probe_observation_time(probe.latest_raw)
         bucket_at = probe_observation_time(probe.latest_bucket)
+        assignment_valid_from = getattr(probe, "assignment_valid_from", None)
+        if assignment_valid_from is not None:
+            if raw_at is not None and raw_at < assignment_valid_from:
+                raw_at = None
+            if bucket_at is not None and bucket_at < assignment_valid_from:
+                bucket_at = None
         if raw_at is None and bucket_at is None:
             summary["no_reading_probe_count"] += 1
             continue

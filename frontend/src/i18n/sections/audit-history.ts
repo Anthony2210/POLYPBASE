@@ -510,6 +510,16 @@ export const auditHistory = {
     ja: 'プローブ{probe}の関連付けを変更しました',
   },
 
+  auditActionProbeLocationAssignmentCreatedText: {
+    fr: 'Sonde {probe} affectée à {location}',
+    en: 'Probe {probe} assigned to {location}',
+    ja: 'プローブ{probe}を{location}に割り当てました',
+  },
+  auditActionProbeLocationAssignmentEndedText: {
+    fr: 'Affectation de la sonde {probe} à {location} terminée',
+    en: 'Assignment of probe {probe} to {location} ended',
+    ja: 'プローブ{probe}の{location}への割り当てを終えました',
+  },
   auditActionProbeReplacedText: {
     fr: 'Sonde {probe} remplacée',
     en: 'Probe {probe} replaced',

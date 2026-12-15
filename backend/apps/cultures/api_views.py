@@ -51,6 +51,7 @@ from apps.measurements.models import (
     BiologicalMeasurement,
     DailyTemperature,
     Probe,
+    ProbeLocationAssignment,
     SalinityMeasurement,
 )
 from apps.measurements.probe_linking import create_initial_probe_assignment
@@ -450,6 +451,7 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
 def thermal_zone_summary_queryset(queryset):
     """Attach only the latest readings needed by the zone summary serializer."""
 
+    now = timezone.now()
     # Explicit lookups avoid Django re-traversing the original reverse one-to-one
     # after the nested prefetch has already stored it under a different attribute.
     state_prefetches = [
@@ -484,11 +486,27 @@ def thermal_zone_summary_queryset(queryset):
         ),
         Prefetch(
             "probes",
-            queryset=with_latest_probe_observations(
-                Probe.objects.filter(
-                    organization_id=F("thermal_zone__organization_id")
-                ),
+            queryset=Probe.objects.filter(
+                organization_id=F("thermal_zone__organization_id")
             ),
+        ),
+        Prefetch(
+            "probe_assignments",
+            queryset=ProbeLocationAssignment.objects.filter(
+                probe__organization_id=F("thermal_zone__organization_id"),
+                probe__is_active=True,
+                valid_from__lte=now,
+            )
+            .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+            .prefetch_related(
+                Prefetch(
+                    "probe",
+                    queryset=with_latest_probe_observations(
+                        Probe.objects.filter(is_active=True)
+                    ),
+                )
+            ),
+            to_attr="active_probe_assignments",
         ),
     )
 

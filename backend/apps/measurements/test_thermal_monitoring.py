@@ -17,6 +17,7 @@ from apps.organizations.models import Organization
 from .models import (
     DailyTemperature,
     Probe,
+    ProbeLocationAssignment,
     ProbeTemperatureBucket,
     TemperatureMeasurement,
 )
@@ -57,7 +58,13 @@ class ThermalMonitoringTests(TestCase):
             "code": f"probe-{Probe.objects.count()}",
         }
         values.update(kwargs)
-        return Probe.objects.create(**values)
+        probe = Probe.objects.create(**values)
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=probe.thermal_zone,
+            valid_from=NOW - timedelta(days=30),
+        )
+        return probe
 
     def raw(self, probe, value, age=0):
         return TemperatureMeasurement.objects.create(
@@ -408,7 +415,13 @@ class ThermalMonitoringBatchTests(TestCase):
             "code": f"batch-probe-{Probe.objects.count()}",
         }
         values.update(kwargs)
-        return Probe.objects.create(**values)
+        probe = Probe.objects.create(**values)
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=zone,
+            valid_from=NOW - timedelta(days=30),
+        )
+        return probe
 
     def raw(self, probe, value, age=0):
         return TemperatureMeasurement.objects.create(
@@ -524,6 +537,26 @@ class ThermalMonitoringBatchTests(TestCase):
         self.assertIsNone(empty["rounded_deviation_c"])
         self.assertIsNone(empty["deviation_level"])
         self.assertEqual(empty["series"], [])
+
+    def test_shared_probe_uses_each_location_assignment_interval(self):
+        probe = self.probe(self.zone_normal)
+        ProbeLocationAssignment.objects.create(
+            probe=probe,
+            thermal_zone=self.zone_watch,
+            valid_from=NOW - timedelta(seconds=30),
+        )
+        self.raw(probe, "12.0", 60)
+        self.raw(probe, "14.0", 10)
+
+        payload = self.run_batch([self.zone_normal, self.zone_watch])
+
+        self.assertEqual(
+            payload["zones"][str(self.zone_normal.pk)]["mean_temperature_c"], 13.0
+        )
+        self.assertEqual(
+            payload["zones"][str(self.zone_watch.pk)]["mean_temperature_c"], 14.0
+        )
+        self.assertEqual(len(payload["zones"][str(self.zone_watch.pk)]["series"]), 1)
 
     def test_batch_query_count_is_constant_across_zone_count(self):
         for zone in (self.zone_normal, self.zone_watch, self.zone_out, self.zone_zero):
