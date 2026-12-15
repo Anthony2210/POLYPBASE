@@ -428,4 +428,57 @@ describe('AuditJournalView', () => {
     });
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it('debounces search input so a burst of keystrokes triggers one request with the final value', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(apiGet).mockResolvedValue(makeResponse());
+
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode="admin"
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+
+      // Flush initial mount request
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
+
+      const searchInput = screen.getByLabelText(tFr('auditJournalSearchLabel'));
+
+      // Rapid burst of keystrokes within the 250 ms debounce window
+      fireEvent.change(searchInput, { target: { value: 'A' } });
+      await act(async () => {
+        vi.advanceTimersByTime(80);
+      });
+      fireEvent.change(searchInput, { target: { value: 'Au' } });
+      await act(async () => {
+        vi.advanceTimersByTime(80);
+      });
+      fireEvent.change(searchInput, { target: { value: 'Aur' } });
+      await act(async () => {
+        vi.advanceTimersByTime(80);
+      });
+      fireEvent.change(searchInput, { target: { value: 'Aurelia' } });
+
+      // Nothing fired yet before debounce settles
+      expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
+
+      // Advance past debounce delay: exactly one request with the final value
+      await act(async () => {
+        vi.advanceTimersByTime(250);
+        await Promise.resolve();
+      });
+      expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(apiGet).mock.calls[1][0]).toContain('search=Aurelia');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

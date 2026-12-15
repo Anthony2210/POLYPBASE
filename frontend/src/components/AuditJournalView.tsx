@@ -574,9 +574,37 @@ export default function AuditJournalView({
     return () => window.clearTimeout(timer);
   }, [filters.search]);
 
+  const typesKey = filters.types.join(',');
   const effectiveFilters = useMemo<JournalFilters>(
-    () => ({ ...filters, search: debouncedSearch }),
-    [filters, debouncedSearch],
+    () => ({
+      search: debouncedSearch,
+      types: typesKey ? typesKey.split(',') : [],
+      person: filters.person,
+      shortcut: filters.shortcut,
+      period: filters.period,
+      from: filters.from,
+      to: filters.to,
+    }),
+    [
+      debouncedSearch,
+      filters.from,
+      filters.period,
+      filters.person,
+      filters.shortcut,
+      filters.to,
+      typesKey,
+    ],
+  );
+
+  const requestQuery = useMemo(
+    () =>
+      buildJournalQuery({
+        mode,
+        filters: effectiveFilters,
+        timeZone: displayTimeZone,
+        limit: JOURNAL_PAGE_LIMIT,
+      }),
+    [displayTimeZone, effectiveFilters, mode],
   );
 
   const customRangeInvalid =
@@ -606,14 +634,7 @@ export default function AuditJournalView({
     setError(null);
     setLoadMoreError(null);
 
-    const query = buildJournalQuery({
-      mode,
-      filters: effectiveFilters,
-      timeZone: displayTimeZone,
-      limit: JOURNAL_PAGE_LIMIT,
-    });
-
-    void apiGet<JournalResponse>(`${endpoint}?${query}`, {
+    void apiGet<JournalResponse>(`${endpoint}?${requestQuery}`, {
       cache: 'no-store',
       signal: controller.signal,
     })
@@ -662,9 +683,9 @@ export default function AuditJournalView({
     activeOrganizationId,
     customRangeIncomplete,
     displayTimeZone,
-    effectiveFilters,
     endpoint,
     mode,
+    requestQuery,
     retryToken,
   ]);
 
