@@ -381,9 +381,7 @@ def collect_iminilide(*, client=None, serial=None, now=None, stdout=None):
         probe_result.invalid_rows = parsed.invalid_rows
         probe_result.created = created
         probe_result.skipped_existing = existing
-        outcomes.update(
-            ((probe.thermal_zone_id, day), outcome) for day, outcome in days.items()
-        )
+        outcomes.update(days)
 
     for outcome in outcomes.values():
         if outcome == "updated":
