@@ -196,12 +196,14 @@ test('overview planning saves stay per-row and coalesce one refresh', async () =
     1: { target: 1, saving: true },
     2: { target: 3, saving: true },
   });
-  h.requests[0].resolve(undefined);
   h.requests[1].resolve(undefined);
-  await Promise.all([first, second]);
+  await second;
+  assert.equal(h.state.planningWrites[1].saving, true);
+  h.requests[0].resolve(undefined);
+  await first;
   assert.deepEqual(plain(h.state.planningWrites), {
-    1: { target: 1, saving: false },
-    2: { target: 3, saving: false },
+    1: { target: 1, saving: false, feedback: 'saved' },
+    2: { target: 3, saving: false, feedback: 'saved' },
   });
   await settle();
   const gets = h.requests.filter((request) => request.method === 'apiGet');
@@ -214,7 +216,10 @@ test('overview planning saves stay per-row and coalesce one refresh', async () =
   await tick();
   assert.equal(h.state.data.overview.results[0].planned_weekday, 1);
   assert.equal(h.state.data.overview.results[1].planned_weekday, 3);
-  assert.deepEqual(plain(h.state.planningWrites), {});
+  assert.deepEqual(plain(h.state.planningWrites), {
+    1: { saving: false, feedback: 'saved' },
+    2: { saving: false, feedback: 'saved' },
+  });
 });
 
 test('a stale refresh does not overwrite a row whose save is still pending', async () => {
@@ -250,18 +255,66 @@ test('a stale refresh does not overwrite a row whose save is still pending', asy
   assert.deepEqual(plain(h.state.planningWrites[1]), {
     target: 3,
     saving: false,
+    feedback: 'saved',
   });
 });
 
-test('a failed overview planning save removes only that row override', async () => {
+test('only the final queued choice is sent, and a late older read cannot undo it', async () => {
+  const h = appHarness();
+  installOverviewPlanning(h);
+  h.state.data = { ...h.state.data, overview: planningOverview() };
+  const earlier = h.context.updateOverviewPlanning(1, 1);
+  h.requests[0].resolve();
+  await earlier;
+  await settle();
+  const oldRead = h.requests[1];
+  const worker = h.context.updateOverviewPlanning(1, 2);
+  await h.context.updateOverviewPlanning(1, 4);
+  await h.context.updateOverviewPlanning(1, null);
+  assert.equal(h.requests.length, 3);
+  assert.equal(h.state.planningWrites[1].target, null);
+  h.requests[2].resolve();
+  await tick();
+  assert.deepEqual(plain(h.requests[3].payload), { planned_weekday: null });
+  assert.deepEqual(plain(h.state.planningWrites[1]), {
+    target: null,
+    saving: true,
+  });
+  h.requests[3].resolve();
+  await worker;
+  await settle();
+  h.requests[4].resolve({
+    planning: planningOverview().planning,
+    results: [planningResult(1, null), planningResult(2, 2)],
+  });
+  await tick();
+  oldRead.resolve({
+    planning: planningOverview().planning,
+    results: [planningResult(1, 1), planningResult(2, 2)],
+  });
+  await tick();
+  assert.equal(h.state.data.overview.results[0].planned_weekday, null);
+  assert.equal(h.state.planningWrites[1].feedback, 'saved');
+});
+
+test('a failed queued save returns that row to its last acknowledged day', async () => {
   const h = appHarness();
   installOverviewPlanning(h);
   h.state.data = { ...h.state.data, overview: planningOverview() };
   const first = h.context.updateOverviewPlanning(1, 1);
   const second = h.context.updateOverviewPlanning(2, 3);
-  h.requests[0].reject(new h.context.ApiError(403, 'Forbidden'));
-  await assert.rejects(first);
-  assert.equal(h.state.planningWrites[1], undefined);
+  await h.context.updateOverviewPlanning(1, 5);
+  h.requests[0].resolve();
+  await tick();
+  const denial = new h.context.ApiError('Forbidden');
+  denial.status = 403;
+  h.requests[2].reject(denial);
+  await first;
+  assert.deepEqual(plain(h.state.planningWrites[1]), {
+    target: 1,
+    saving: false,
+    feedback: 'forbidden',
+  });
   assert.deepEqual(plain(h.state.planningWrites[2]), {
     target: 3,
     saving: true,

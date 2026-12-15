@@ -2,8 +2,9 @@ import type { OverviewBox, OverviewResponse, PlannedWeekday } from '../types';
 
 /** One row's optimistic weekday while its save is in flight or awaiting refresh. */
 export type OverviewPlanningWrite = {
-  target: PlannedWeekday | null;
+  target?: PlannedWeekday | null;
   saving: boolean;
+  feedback?: 'saved' | 'forbidden' | 'error';
 };
 
 export type OverviewPlanningWrites = Record<number, OverviewPlanningWrite>;
@@ -62,6 +63,8 @@ export function settleOverviewPlanningWrites(
     const boxId = Number(id);
     if (write.saving || latest.get(boxId) !== requestedAt.get(boxId)) {
       next[boxId] = write;
+    } else if (write.feedback) {
+      next[boxId] = { saving: false, feedback: write.feedback };
     }
   }
   return next;

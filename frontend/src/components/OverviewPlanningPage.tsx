@@ -214,7 +214,7 @@ export default function OverviewPlanningPage({
                   onOpenBox={onOpen}
                   t={t}
                 />
-                <span>{speciesLabel(box)}</span>
+                <span className={styles.species}>{speciesLabel(box)}</span>
                 <span>{box.thermal_zone?.name ?? t('noZone')}</span>
                 <OverviewWeekdayBadge
                   box={box}

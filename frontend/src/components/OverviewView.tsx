@@ -79,7 +79,7 @@ export default function OverviewView({
   planningWrites = {},
   institutionName = '',
   onOpenSpecies,
-  awaitingPlanningRefresh = false,
+
   t,
 }: {
   loadHistory: (boxId: number) => Promise<BoxDetail>;
@@ -98,7 +98,7 @@ export default function OverviewView({
   planningWrites?: OverviewPlanningWrites;
   institutionName?: string;
   onOpenSpecies: (speciesId: number) => void;
-  awaitingPlanningRefresh?: boolean;
+
   t: Translator;
 }) {
   const [speciesFilter, setSpeciesFilter] = useState('');
@@ -499,7 +499,6 @@ export default function OverviewView({
         type="button"
         className="overview-edit-action button-icon-label"
         aria-pressed={isEditingPlanning}
-        disabled={awaitingPlanningRefresh}
         onClick={() => setIsEditingPlanning(!isEditingPlanning)}
       >
         <CalendarDays aria-hidden="true" />

@@ -405,9 +405,11 @@ export function appHarness() {
     overviewPlanningWritesRef: { current: {} },
     overviewPlanningRequestRef: { current: new Map() },
     overviewPlanningSequenceRef: { current: 0 },
+    overviewPlanningNeedsRefreshRef: { current: false },
     overviewPlanningRefreshRef: { current: null },
     OVERVIEW_PLANNING_PATH: '/api/overview/active-boxes/?planning_only=1',
     OVERVIEW_PLANNING_REFRESH_DELAY_MS: 20,
+    OVERVIEW_PLANNING_SAVED_MS: 1500,
     setTimeout,
     clearTimeout,
     isMeasurementWeekConflict(error) {

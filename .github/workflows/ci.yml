@@ -305,6 +305,8 @@ jobs:
           name: overview-planning-demo
           path: |
             ${{ runner.temp }}/overview-demo/planning-desktop.png
+            ${{ runner.temp }}/overview-demo/weekday-saving.png
+            ${{ runner.temp }}/overview-demo/weekday-saved.png
             ${{ runner.temp }}/overview-demo/planning-tablet.png
             ${{ runner.temp }}/overview-demo/overview-loading-820.png
             ${{ runner.temp }}/overview-demo/overview-compact-820.png
