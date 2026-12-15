@@ -106,8 +106,10 @@ class Box1902HarnessTests(SimpleTestCase):
             "0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more",
         )
         global_identity_link = ("cultures", "0029_link_global_box_identities")
+        cultures_leaf = ("cultures", "0030_boxlabelprintstate_boxlabelprintjob")
         self.assertIn(later, loader.graph.leaf_nodes())
-        self.assertIn(global_identity_link, loader.graph.leaf_nodes())
+        self.assertIn(cultures_leaf, loader.graph.leaf_nodes())
+        self.assertIn(global_identity_link, loader.graph.forwards_plan(cultures_leaf))
         # Reproduce why replacing only the exact 0018 leaf no longer works.
         old_targets = [
             harness.PREVIOUS if node == harness.MIGRATION else node
@@ -119,7 +121,7 @@ class Box1902HarnessTests(SimpleTestCase):
         self.assertIn(harness.MIGRATION, old_plan)
         targets, plan = self.baseline_plan(loader)
         self.assertNotIn(later, plan)
-        self.assertIn(global_identity_link, targets)
+        self.assertIn(cultures_leaf, targets)
         self.assertIn(("cultures", "0028_global_box_identity_link"), plan)
         self.assertIn(global_identity_link, plan)
         self.assertIn(("cultures", "0027_box_planned_weekday_change"), plan)
