@@ -533,11 +533,18 @@ test('the modal preview keeps the canonical landscape geometry', () => {
   assert.equal(modal['--label-preview-species-font-size'], '6.023cqw');
 });
 
-test('QR payload and scan routing semantics are unchanged', () => {
+test('labels keep fetching the protected SVG and advertise the permanent scan URL', () => {
   assert.equal(
     exports.getBoxQrImageUrl({ id: 17, qr_image_url: '/boites/17/qr.svg' }),
     '/boites/17/qr.svg?public_base_url=https%3A%2F%2Fpolypbase.test',
   );
+  const globalId = 'c0ffee00-1234-4567-89ab-0123456789ab';
+  for (const id of [17, 81]) {
+    assert.equal(
+      exports.getBoxScanUrl({ id, global_id: globalId }),
+      `${origin}/bac/${globalId}/`,
+    );
+  }
   assert.equal(exports.getBoxScanUrl({ id: 17 }), `${origin}/bac/17/`);
   assert.match(
     printDocument(),

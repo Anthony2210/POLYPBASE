@@ -307,6 +307,20 @@ test('Local ID resolution waits for the active institution and bootstrap', () =>
   }
 });
 
+test('a numeric page link falls back to the scoped numeric detail API', async () => {
+  const h = harness('/boxes/42');
+  h.render();
+  h.requests[0].reject(new ApiError(404, 'Not found'));
+  await tick();
+  assert.equal(h.requests[1].url, '/api/boxes/42/');
+  assert.equal(h.requests[1].organizationId, 1);
+  h.requests[1].resolve({ id: 42, global_code: 'LEGACY-42' });
+  await tick();
+  h.derive();
+  assert.equal(h.context.selectedBoxId, 42);
+  assert.equal(h.browser.path, '/boxes/LEGACY-42');
+});
+
 test('Local ID failures use the application error without changing the route', async () => {
   for (const status of [403, 500]) {
     const h = harness('/boxes/AUR-42');

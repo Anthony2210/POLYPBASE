@@ -251,7 +251,7 @@ _WRITERS = (
     ),
     _case(
         "qr-scan",
-        _app("cultures/api_views", 2077),
+        _app("cultures/api_views", 2121),
         "scan",
         "box",
         _BOX,
