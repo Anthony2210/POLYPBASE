@@ -256,13 +256,22 @@ class OverviewTodayTests(OverviewPlanningTestBase):
     ):
         from decimal import Decimal
 
-        from apps.measurements.models import Probe, TemperatureMeasurement
+        from apps.measurements.models import (
+            Probe,
+            ProbeLocationAssignment,
+            TemperatureMeasurement,
+        )
 
         UserPreference.objects.create(user=self.viewer)
         self.zone.target_temperature_c = Decimal("20.0")
         self.zone.save(update_fields=["target_temperature_c"])
         probe1 = Probe.objects.create(
             organization=self.org, thermal_zone=self.zone, code="today-p1"
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=probe1,
+            thermal_zone=self.zone,
+            valid_from=self.now - timedelta(days=1),
         )
         TemperatureMeasurement.objects.create(
             probe=probe1,
@@ -308,6 +317,11 @@ class OverviewTodayTests(OverviewPlanningTestBase):
                 organization=self.org,
                 thermal_zone=extra_zone,
                 code=f"today-p{idx}",
+            )
+            ProbeLocationAssignment.objects.create(
+                probe=extra_probe,
+                thermal_zone=extra_zone,
+                valid_from=self.now - timedelta(days=1),
             )
             TemperatureMeasurement.objects.create(
                 probe=extra_probe,
