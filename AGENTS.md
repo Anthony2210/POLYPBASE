@@ -44,6 +44,7 @@
 - Reviews are read-only by default: inspect invariants, diffs, and tests, then classify findings before making requested corrections.
 - Do not commit, push, or deploy unless explicitly asked. Review the final diff before committing.
 - Use [Conventional Commit headlines](docs/CONVENTIONS.md#commits-and-pull-requests) for commits and PR titles. Keep PRs small and non-stacked against `main`; follow the [PR template](.github/pull_request_template.md) and use a merge commit when authorized to merge.
+- Every PR that changes a screen attaches before/after screenshots to the PR, for desktop, tablet, and phone when the screen exists on them. Use synthetic demo data only: no real aquarium data, names, or e-mail addresses, and never commit screenshots to the repository. Attach them with `gh pr create --draft --attach '<file>#<alt text>'` (repeat `--attach` per file), or `gh pr edit <number> --attach '<file>#<alt text>'` for an existing PR.
 
 ## Validation and production
 

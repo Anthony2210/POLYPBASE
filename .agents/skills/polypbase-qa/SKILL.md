@@ -79,8 +79,13 @@ For user-facing behavior:
    when the request explicitly concerns phone behavior.
 5. Inspect console errors, failed requests, overflow, clipped text, focus, keyboard,
    touch, loading, empty, error, success, and disabled states as applicable.
-6. For UI PRs, attach 1–3 before/after screenshots using demo-only data; never
-   commit the images. Stop temporary servers and remove local QA artifacts.
+6. For UI PRs, attach before/after screenshots for desktop, tablet, and phone
+   when the screen exists on each, using synthetic demo data only: no real
+   aquarium data, names, or e-mail addresses. Never commit the images; attach
+   them with `gh pr create --draft --attach '<file>#<alt text>'` (repeat
+   `--attach` per file) or, for an existing PR,
+   `gh pr edit <number> --attach '<file>#<alt text>'`. Stop temporary servers
+   and remove local QA artifacts.
 
 ## Finish
 
