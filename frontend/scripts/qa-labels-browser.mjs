@@ -27,6 +27,7 @@ const species = {
 const qrSvg =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><path d="M4 4h7v7H4z M18 4h7v7h-7z M4 18h7v7H4z M14 14h3v3h-3z M21 21h4v4h-4z"/></svg>';
 const today = '2026-11-27';
+const globalId = 'c0ffee00-1234-4567-89ab-0123456789ab';
 const demoMovement = {
   id: 'movement:1',
   kind: 'ordinary',
@@ -206,7 +207,7 @@ function boxDetail(box) {
     biological_timeline: [],
     temperature_history: [],
     can_create_measurement: false,
-    scan_url: `/bac/${box.id}/`,
+    scan_url: `/bac/${box.global_id ?? box.id}/`,
     qr_image_url: `/boites/${box.id}/qr.svg`,
   };
 }
@@ -221,6 +222,7 @@ async function demoPage(
     boxes = catalogue,
     historyEvents = [],
     historyGate,
+    permanentBox,
   } = {},
 ) {
   const context = await browser.newContext({
@@ -261,6 +263,7 @@ async function demoPage(
     };
     if (url.origin !== origin) return reject();
     const detailFixtures = [
+      ...(permanentBox ? [permanentBox] : []),
       named,
       secondNamed,
       longName,
@@ -274,6 +277,18 @@ async function demoPage(
     ) {
       return request.headers()['x-organization-id'] === String(organization.id)
         ? route.fulfill({ status: 204 })
+        : reject();
+    }
+    if (permanentBox && path === `/api/boxes/global/${globalId}/scan/`) {
+      return request.method() === 'POST' &&
+        request.headers()['x-organization-id'] === String(organization.id)
+        ? route.fulfill({
+            status: 201,
+            json: {
+              id: permanentBox.id,
+              global_code: permanentBox.global_code,
+            },
+          })
         : reject();
     }
     if (request.method() !== 'GET') return reject();
@@ -301,8 +316,25 @@ async function demoPage(
     if (path.startsWith('/api/') || path.startsWith('/boites/')) {
       if (request.headers()['x-organization-id'] !== String(organization.id))
         return reject();
+      if (permanentBox && path === `/api/boxes/global/${globalId}/`)
+        return json({
+          id: permanentBox.id,
+          global_id: globalId,
+          global_code: permanentBox.global_code,
+        });
       if (path === '/api/dashboard/')
         return json({ stats: {}, latest_entries: [], recent_accesses: [] });
+      if (
+        permanentBox &&
+        path === '/api/overview/active-boxes/' &&
+        url.searchParams.get('today_only') === '1'
+      )
+        return json({ results: [] });
+      if (permanentBox && path === '/api/profile/journal/')
+        return json({
+          results: [],
+          timezone: url.searchParams.get('timezone'),
+        });
       if (path === '/api/thermal-zones/')
         return json({ count: 0, next: null, previous: null, results: [] });
       if (path === '/api/exports/options/') {
@@ -414,6 +446,44 @@ async function openPicker(t, options) {
   const search = demo.page.locator('.labels-page').getByRole('searchbox');
   await search.waitFor();
   return { ...demo, search };
+}
+
+for (const [width, height] of [
+  [1440, 1000],
+  [820, 600],
+  [390, 844],
+]) {
+  test(`box links remain permanent after a scan or reload at ${width}px`, async (t) => {
+    const permanentBox = { ...named, global_id: globalId };
+    const { page } = await demoPage(t, {
+      width,
+      height,
+      hasTouch: width < 1000,
+      permanentBox,
+    });
+    const pageUrl = `${origin}/boxes/global/${globalId}`;
+    for (const entry of [
+      `/boxes/${named.global_code}`,
+      `/?scan_global_box=${globalId}`,
+    ]) {
+      await page.goto(`${origin}${entry}`);
+      await page.waitForURL(pageUrl);
+      await page
+        .getByRole('heading', { name: named.global_code, exact: true })
+        .waitFor();
+    }
+    await page.reload();
+    await page
+      .getByRole('heading', { name: named.global_code, exact: true })
+      .waitFor();
+    assert.equal(page.url(), pageUrl);
+    if (width > 760) {
+      assert.equal(
+        await page.locator('.box-hero-qr').getAttribute('title'),
+        `${origin}/bac/${globalId}/`,
+      );
+    }
+  });
 }
 
 test('Labels includes all 201 active boxes across three pages, regardless of measurement', async (t) => {

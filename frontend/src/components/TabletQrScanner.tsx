@@ -1,9 +1,14 @@
 import type { IScannerControls } from '@zxing/browser';
 import { useEffect, useRef, useState } from 'react';
 
+import { apiGet } from '../api/client';
 import type { BoxItem } from '../types';
 import { triggerHaptic } from '../utils/haptics';
-import { getBoxCodeFromQrValue, getBoxIdFromQrValue } from '../utils/qrScanner';
+import {
+  getBoxCodeFromQrValue,
+  getBoxIdFromQrValue,
+  getGlobalBoxIdFromQrValue,
+} from '../utils/qrScanner';
 
 export type TabletQrScannerLabels = {
   found: string;
@@ -94,27 +99,29 @@ export default function TabletQrScanner({
               return;
 
             const scannedValue = result.getText();
-            const scannedBoxId = getBoxIdFromQrValue(
-              scannedValue,
-              boxesRef.current,
-            );
+            const globalId = getGlobalBoxIdFromQrValue(scannedValue);
+            const scannedBoxId =
+              globalId == null
+                ? getBoxIdFromQrValue(scannedValue, boxesRef.current)
+                : null;
             if (scannedBoxId != null) {
               selectScannedBox(scannedBoxId);
               return;
             }
 
-            // Not among the loaded boxes: look the code up once per distinct value.
+            // Always resolve a permanent ID on the server in the active institution.
             const resolveBoxCode = onResolveBoxCodeRef.current;
-            const scannedCode = getBoxCodeFromQrValue(scannedValue);
-            if (
-              !resolveBoxCode ||
-              !scannedCode ||
-              unknownCodes.has(scannedCode)
-            )
-              return;
+            const scannedCode = globalId ?? getBoxCodeFromQrValue(scannedValue);
+            if (!scannedCode || unknownCodes.has(scannedCode)) return;
+            const lookup = globalId
+              ? apiGet<{ id: number }>(`/api/boxes/global/${globalId}/`).then(
+                  (box) => box.id,
+                )
+              : resolveBoxCode?.(scannedCode);
+            if (!lookup) return;
 
             isResolvingCode = true;
-            void resolveBoxCode(scannedCode)
+            void lookup
               .then((resolvedBoxId) => {
                 if (resolvedBoxId == null) {
                   unknownCodes.add(scannedCode);
