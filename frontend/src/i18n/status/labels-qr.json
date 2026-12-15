@@ -80,6 +80,20 @@
       "source_sha256": "b45a6f974f7519b68ca32f6f5df8e30dfb7f64a0e72eb85fbf1692a44c12f76a"
     }
   },
+  "qrLabelAllUpToDate": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c1932d5289c9d741c7368a10c0071f7bab3e6fb942012d1317f06b5aedf30cbc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c1932d5289c9d741c7368a10c0071f7bab3e6fb942012d1317f06b5aedf30cbc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bd2a2903286059186cc8a73886d83d96cac439b5a34e497fbfbb6568d3c07155"
+    }
+  },
   "qrLabelAddToSelection": {
     "fr": {
       "status": "validated",
@@ -382,11 +396,11 @@
   "qrLabelPrintConfirmationQuestion": {
     "fr": {
       "status": "ai",
-      "source_sha256": "f03e805efa4c1cc8fbfb477ff512bd44ea5d6084e64e2a2199c7a5caca8fe724"
+      "source_sha256": "df2aa208c67b46f34921c95a6ba8ee0268bdf165ce0f60e47eb6ca3bbe15158e"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "f03e805efa4c1cc8fbfb477ff512bd44ea5d6084e64e2a2199c7a5caca8fe724"
+      "source_sha256": "df2aa208c67b46f34921c95a6ba8ee0268bdf165ce0f60e47eb6ca3bbe15158e"
     },
     "ja": {
       "status": "ai",

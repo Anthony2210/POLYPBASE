@@ -23,7 +23,7 @@ export default function ExpandCollapseAll({
     <fieldset className={styles.root} aria-label={label}>
       <button
         type="button"
-        className={styles.button}
+        className="secondary-button"
         disabled={disabled || allExpanded}
         onClick={onExpandAll}
       >
@@ -31,7 +31,7 @@ export default function ExpandCollapseAll({
       </button>
       <button
         type="button"
-        className={styles.button}
+        className="secondary-button"
         disabled={disabled || !anyExpanded}
         onClick={onCollapseAll}
       >

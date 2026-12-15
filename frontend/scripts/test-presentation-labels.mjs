@@ -110,6 +110,7 @@ const expectedKeys = {
     'noZone',
     'qrLabelAddResults',
     'qrLabelAddResultsCompact',
+    'qrLabelAllUpToDate',
     'qrLabelClearSelection',
     'qrLabelCollapseAll',
     'qrLabelExpandAll',

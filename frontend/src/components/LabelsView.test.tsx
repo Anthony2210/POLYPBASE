@@ -72,6 +72,7 @@ function renderLabelsView({
 } = {}) {
   const t = createTranslator('fr');
   const onAddQrLabel = vi.fn<(label: QrLabelItem) => void>();
+  const onRemoveQrLabel = vi.fn<(labelId: number) => void>();
   const view = render(
     <LabelsView
       boxes={boxes}
@@ -80,7 +81,7 @@ function renderLabelsView({
       language="fr"
       onAddQrLabel={onAddQrLabel}
       onClearQrLabelSelection={() => {}}
-      onRemoveQrLabel={() => {}}
+      onRemoveQrLabel={onRemoveQrLabel}
       onOpenBox={() => {}}
       onRefreshLabels={onRefreshLabels}
       profile={{
@@ -102,6 +103,7 @@ function renderLabelsView({
   return {
     view,
     onAddQrLabel,
+    onRemoveQrLabel,
     onRefreshLabels,
     toolbar: view.container.querySelector('.profile-label-toolbar'),
   };
@@ -228,6 +230,14 @@ describe('LabelsView toolbar', () => {
     ).toBeInstanceOf(HTMLElement);
   });
 
+  it('shows a positive empty state when all labels are up to date', async () => {
+    renderLabelsView({ boxes: [makeBox(1)] });
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'À imprimer (0)' }),
+    );
+    expect(screen.getByText('Toutes les étiquettes sont à jour.')).toBeTruthy();
+  });
+
   it('filters boxes awaiting print with a count and localized reasons', async () => {
     renderLabelsView({
       boxes: [
@@ -257,14 +267,14 @@ describe('LabelsView print confirmation', () => {
       makeBox(1, { to_print: true, to_print_reason: 'new_box' }),
       makeBox(2, { to_print: true, to_print_reason: 'code_changed' }),
     ];
-    const { onRefreshLabels } = renderLabelsView({
+    const { onRefreshLabels, onRemoveQrLabel } = renderLabelsView({
       boxes,
       qrLabelSelection: boxes.map((box) => buildQrLabelItem(box)),
     });
 
     await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Les étiquettes sont-elles bien imprimées ?',
+      name: /Les étiquettes sont-elles bien imprimées/,
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Oui' }));
 
@@ -278,6 +288,7 @@ describe('LabelsView print confirmation', () => {
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(onRefreshLabels).toHaveBeenCalledTimes(1);
+    expect(onRemoveQrLabel.mock.calls.map(([id]) => id)).toEqual([1, 2]);
     expect(
       screen.getByRole('checkbox', { name: 'À imprimer (0)' }),
     ).toBeInstanceOf(HTMLInputElement);
@@ -295,8 +306,11 @@ describe('LabelsView print confirmation', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
     const question = await screen.findByRole('dialog', {
-      name: 'Les étiquettes sont-elles bien imprimées ?',
+      name: /Les étiquettes sont-elles bien imprimées/,
     });
+    expect(
+      within(question).getByRole('button', { name: 'Oui, sauf…' }),
+    ).toBeTruthy();
     await userEvent.click(
       within(question).getByRole('button', { name: 'Oui, sauf…' }),
     );
@@ -336,11 +350,16 @@ describe('LabelsView print confirmation', () => {
 
   it('does not send a request when every exception label is unchecked', async () => {
     vi.mocked(apiPost).mockClear();
-    renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
+    renderLabelsView({
+      qrLabelSelection: [
+        buildQrLabelItem(makeBox(1)),
+        buildQrLabelItem(makeBox(2)),
+      ],
+    });
 
     await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
     const question = await screen.findByRole('dialog', {
-      name: 'Les étiquettes sont-elles bien imprimées ?',
+      name: /Les étiquettes sont-elles bien imprimées/,
     });
     await userEvent.click(
       within(question).getByRole('button', { name: 'Oui, sauf…' }),
@@ -352,6 +371,9 @@ describe('LabelsView print confirmation', () => {
       within(exceptions).getByRole('checkbox', { name: /ATL-AAU-1\.001/ }),
     );
     await userEvent.click(
+      within(exceptions).getByRole('checkbox', { name: /ATL-AAU-1\.002/ }),
+    );
+    await userEvent.click(
       within(exceptions).getByRole('button', {
         name: 'Confirmer la sélection',
       }),
@@ -361,13 +383,26 @@ describe('LabelsView print confirmation', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('offers only yes and no for exactly one label', async () => {
+    renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
+    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    const dialog = await screen.findByRole('dialog', {
+      name: /Les étiquettes sont-elles bien imprimées/,
+    });
+    expect(within(dialog).getByRole('button', { name: 'Oui' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Non' })).toBeTruthy();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Oui, sauf…' }),
+    ).toBeNull();
+  });
+
   it('does not send a request when the user answers no', async () => {
     vi.mocked(apiPost).mockClear();
     renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
 
     await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Les étiquettes sont-elles bien imprimées ?',
+      name: /Les étiquettes sont-elles bien imprimées/,
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Non' }));
 
@@ -397,7 +432,7 @@ describe('LabelsView print confirmation', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Les étiquettes sont-elles bien imprimées ?',
+      name: /Les étiquettes sont-elles bien imprimées/,
     });
     const yes = within(dialog).getByRole('button', { name: 'Oui' });
     await userEvent.click(yes);

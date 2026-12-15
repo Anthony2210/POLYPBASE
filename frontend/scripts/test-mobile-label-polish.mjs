@@ -148,6 +148,11 @@ const labelsImports = (hooks, api) => ({
   '../utils/qrLabels': api,
   '../api/client': client,
   './LabelPrintConfirmationDialog': { default: () => null },
+  './states/EmptyState': {
+    EmptyState: ({ title, className }) =>
+      React.createElement('p', { className }, title),
+  },
+
   './BoxTrackingPreview': {
     default: ({ code }) =>
       React.createElement('a', { href: `/boxes/${code}` }, code),

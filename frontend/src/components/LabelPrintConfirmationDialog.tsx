@@ -119,14 +119,16 @@ export default function LabelPrintConfirmationDialog({
                 >
                   {copy.confirmAll}
                 </button>
-                <button
-                  className="confirm-action-cancel"
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => setMode('exceptions')}
-                >
-                  {copy.confirmExceptions}
-                </button>
+                {labels.length >= 2 ? (
+                  <button
+                    className="confirm-action-cancel"
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setMode('exceptions')}
+                  >
+                    {copy.confirmExceptions}
+                  </button>
+                ) : null}
                 <button
                   className="confirm-action-cancel"
                   type="button"

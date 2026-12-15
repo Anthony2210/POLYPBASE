@@ -14,6 +14,7 @@ import {
   type QrLabelPreparationLabels,
   type QrLabelPreparationResult,
 } from '../utils/qrLabels';
+import { EmptyState } from './states/EmptyState';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import LabelPrintConfirmationDialog from './LabelPrintConfirmationDialog';
 
@@ -27,6 +28,7 @@ type LabelsViewLabels = QrLabelPreparationLabels & {
   noZone: string;
   qrLabelAddResults: (count: number) => string;
   qrLabelAddResultsCompact: (count: number) => string;
+  qrLabelAllUpToDate: string;
   qrLabelClearSelection: string;
   qrLabelCollapseAll: string;
   qrLabelExpandAll: string;
@@ -257,6 +259,10 @@ export default function LabelsView({
     setIsConfirmingPrinted(true);
     setPrintConfirmationError(false);
     try {
+      if (!uniqueBoxIds.length) {
+        closePrintConfirmation();
+        return true;
+      }
       await apiPost<{ count: number; idempotent: boolean }>(
         '/api/boxes/labels/printed/',
         {
@@ -267,6 +273,10 @@ export default function LabelsView({
       setLocallyPrintedBoxIds(
         (current) => new Set([...current, ...uniqueBoxIds]),
       );
+      for (const boxId of uniqueBoxIds) onRemoveQrLabel(boxId);
+      setPendingPrintLabels(null);
+      setPrintConfirmationError(false);
+      printRequestRef.current = null;
       onRefreshLabels();
       return true;
     } catch {
@@ -326,7 +336,6 @@ export default function LabelsView({
                 <span>{labels.qrLabelToPrintFilter(toPrintCount)}</span>
               </label>
             </div>
-
             <div className="label-toolbar-actions">
               <button
                 className="secondary-button label-add-results"
@@ -593,11 +602,17 @@ export default function LabelsView({
               );
             })}
             {!labelBoxes.length ? (
-              <p className="label-empty-state">
-                {eligibleLabelBoxes.length
-                  ? labels.qrLabelNoMatches
-                  : labels.qrLabelNoEligibleBoxes}
-              </p>
+              <EmptyState
+                compact
+                className={`labels-empty${toPrintOnly && toPrintCount === 0 ? ' is-up-to-date' : ''}`}
+                title={
+                  toPrintOnly && toPrintCount === 0
+                    ? labels.qrLabelAllUpToDate
+                    : eligibleLabelBoxes.length
+                      ? labels.qrLabelNoMatches
+                      : labels.qrLabelNoEligibleBoxes
+                }
+              />
             ) : null}
           </div>
         </section>

@@ -102,6 +102,7 @@ export function getLabelsViewLabels(t: Translator) {
       }),
     qrLabelAddResultsCompact: (count: number) =>
       t('qrLabelAddResultsCompact').replace('{count}', String(count)),
+    qrLabelAllUpToDate: t('qrLabelAllUpToDate'),
     qrLabelClearSelection: t('qrLabelClearSelection'),
     qrLabelCollapseAll: t('qrLabelCollapseAll'),
     qrLabelExpandAll: t('qrLabelExpandAll'),

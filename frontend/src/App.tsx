@@ -1499,14 +1499,13 @@ export default function App() {
     activeOrganizationId != null &&
     data.profile &&
     routeCollectionKind
-      ? `${operationGeneration}:${activeOrganizationId}:${routeCollectionKind}:${routeCollectionKind === 'labels' ? language : ''}:${routeCollectionAttempt}`
+      ? `${operationGeneration}:${activeOrganizationId}:${routeCollectionKind}:${routeCollectionKind === 'labels' ? language : ''}`
       : null;
   const currentRouteCollection =
     routeCollection?.key === routeCollectionKey ? routeCollection.value : null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: The key identifies the scope, language (for labels) and retry; box changes invalidate both projections.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The key encodes collection scope; attempts and known-box revisions trigger a background refresh without invalidating the visible collection.
   useEffect(() => {
-    setRouteCollection(null);
     if (!routeCollectionKey) return;
     let current = true;
     const generation = organizationRequestGenerationRef.current;
@@ -1534,7 +1533,7 @@ export default function App() {
     return () => {
       current = false;
     };
-  }, [routeCollectionKey, data.boxes]);
+  }, [routeCollectionAttempt, routeCollectionKey, data.boxes]);
 
   const isBoxCollectionReady = boxCollection.status === 'ready';
   const hasSearch = search.trim() !== '';

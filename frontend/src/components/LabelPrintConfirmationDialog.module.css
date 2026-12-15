@@ -34,8 +34,9 @@
   }
 
   .row input {
-    width: var(--control-height-base);
-    height: var(--control-height-base);
+    width: 18px;
+    min-height: 18px;
+    height: 18px;
     margin: 0;
     accent-color: var(--color-primary);
   }

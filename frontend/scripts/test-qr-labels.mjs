@@ -147,6 +147,11 @@ function renderLabelsSelection(selected, total) {
     },
     './BoxTrackingPreview': ({ code }) =>
       React.createElement('a', { href: `/boxes/${code}` }, code),
+
+    './states/EmptyState': {
+      EmptyState: ({ title, className }) =>
+        React.createElement('p', { className }, title),
+    },
     './ExpandCollapseAll': ({
       label,
       expandLabel,
@@ -192,6 +197,7 @@ function renderLabelsSelection(selected, total) {
     qrLabelAddResults: (count) =>
       count === 1 ? `Ajouter ${count} résultat` : `Ajouter ${count} résultats`,
     qrLabelAddResultsCompact: (count) => `Ajouter ${count}`,
+    qrLabelAllUpToDate: 'Toutes les étiquettes sont à jour.',
     qrLabelClearSelection: 'Vider la liste',
     qrLabelCollapseAll: 'Tout replier',
     qrLabelExpandAll: 'Tout déplier',
@@ -200,7 +206,7 @@ function renderLabelsSelection(selected, total) {
     qrLabelNoResultsToAdd: 'Aucun résultat à ajouter',
     qrLabelToPrintFilter: (count) => `À imprimer (${count})`,
     qrLabelReasonCodeChanged: 'Code changé',
-    qrLabelReasonNewBox: 'Nouvelle boîte',
+    qrLabelReasonNeverPrinted: 'Jamais imprimée',
     qrLabelReasonSpeciesChanged: 'Espèce changée',
     qrLabelReasonStrainNameChanged: 'Nom de souche changé',
     labelPrintConfirmation: () => ({

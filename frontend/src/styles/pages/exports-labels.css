@@ -718,11 +718,17 @@
   width: 100%;
   min-height: var(--control-height);
 }
-.label-empty-state {
+.label-empty-state,
+.labels-empty {
   margin: 0;
   padding: var(--space-5);
   color: var(--color-muted);
   text-align: center;
+}
+
+.labels-empty.is-up-to-date {
+  color: var(--color-success);
+  font-weight: var(--font-weight-semibold);
 }
 
 .label-to-print-filter {

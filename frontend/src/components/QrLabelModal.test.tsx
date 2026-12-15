@@ -147,8 +147,11 @@ describe('QrLabelModal', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Imprimer' }));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Les étiquettes sont-elles bien imprimées ?',
+      name: /Les étiquettes sont-elles bien imprimées/,
     });
+    expect(
+      within(confirmation).queryByRole('button', { name: 'Oui, sauf…' }),
+    ).toBeNull();
     await userEvent.click(
       within(confirmation).getByRole('button', { name: 'Oui' }),
     );
@@ -180,7 +183,7 @@ describe('QrLabelModal', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Imprimer' }));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Les étiquettes sont-elles bien imprimées ?',
+      name: /Les étiquettes sont-elles bien imprimées/,
     });
     const buttons = within(confirmation).getAllByRole('button');
     buttons[buttons.length - 1].focus();
@@ -190,7 +193,7 @@ describe('QrLabelModal', () => {
     await user.keyboard('{Escape}');
     expect(
       screen.queryByRole('dialog', {
-        name: 'Les étiquettes sont-elles bien imprimées ?',
+        name: /Les étiquettes sont-elles bien imprimées/,
       }),
     ).toBeNull();
     expect(
@@ -212,7 +215,7 @@ describe('QrLabelModal', () => {
 
       expect(
         screen.queryByRole('dialog', {
-          name: 'Les étiquettes sont-elles bien imprimées ?',
+          name: /Les étiquettes sont-elles bien imprimées/,
         }),
       ).toBeNull();
     },

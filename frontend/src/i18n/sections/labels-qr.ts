@@ -29,6 +29,11 @@ export const labelsQr = {
     en: 'Add to selection',
     ja: '選択に追加',
   },
+  qrLabelAllUpToDate: {
+    fr: 'Toutes les étiquettes sont à jour.',
+    en: 'All labels are up to date.',
+    ja: 'すべてのラベルは最新です。',
+  },
   qrLabelAlreadySelected: {
     fr: 'Déjà dans la sélection',
     en: 'Already selected',
@@ -121,7 +126,7 @@ export const labelsQr = {
     ja: '検索に一致するラベルはありません。',
   },
   qrLabelPrintConfirmationQuestion: {
-    fr: 'Les étiquettes sont-elles bien imprimées ?',
+    fr: 'Les étiquettes sont-elles bien imprimées ?',
     en: 'Were the labels printed successfully?',
     ja: 'ラベルは正しく印刷されましたか？',
   },

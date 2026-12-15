@@ -823,6 +823,12 @@ function componentHarness(file, api) {
     './BoxTrackingPreview': () => null,
     './ExpandCollapseAll': () => null,
     './PageLoader': () => null,
+    './states/EmptyState': {
+      EmptyState: ({ title, className }) => ({
+        type: 'p',
+        props: { title, className },
+      }),
+    },
   };
   const exports = {};
   vm.runInNewContext(code, {

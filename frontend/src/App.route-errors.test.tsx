@@ -4,11 +4,22 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import App from './App';
 import { ApiError } from './api/client';
+import { printQrLabels } from './utils/qrLabels';
+
+vi.mock('./utils/qrLabels', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./utils/qrLabels')>();
+  return {
+    ...actual,
+    printQrLabels: vi.fn(async () => ({ status: 'prepared' as const })),
+  };
+});
 
 const apiMocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
@@ -61,6 +72,19 @@ const demoProfile = {
 
 const demoDashboard = {
   recent_accesses: [],
+};
+
+const demoLabelBox = {
+  id: 17,
+  global_code: 'ATL-AAU-1.001',
+  local_code: 'AAU-1.001',
+  status: 'active',
+  organization: { id: 1 },
+  species: { id: 1, scientific_name: 'Aurelia aurita' },
+  strain: { code: 'AAU-ATL-1', name: 'Demo strain' },
+  thermal_zone: null,
+  to_print: true,
+  to_print_reason: 'new_box',
 };
 
 function setupDefaultApi(
@@ -117,6 +141,51 @@ describe('App route-level error and session expiry recovery', () => {
   afterEach(() => {
     vi.clearAllMocks();
     window.history.replaceState(null, '', '/');
+  });
+
+  it('keeps Labels mounted and the confirmation closed while refreshed labels load', async () => {
+    window.history.replaceState(null, '', '/labels');
+    let labelFetches = 0;
+    let finishRefresh: ((value: unknown) => void) | null = null;
+    setupDefaultApi({
+      '/api/boxes/?view=labels': () => {
+        labelFetches += 1;
+        if (labelFetches === 1)
+          return Promise.resolve({ results: [demoLabelBox], next: null });
+        return new Promise((resolve) => {
+          finishRefresh = resolve;
+        });
+      },
+    });
+
+    render(<App />);
+    await screen.findByRole('checkbox', { name: 'À imprimer (1)' });
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: 'À imprimer (1)' }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ajouter 1 résultat' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Imprimer 1' }));
+    const confirmation = await screen.findByRole('dialog', {
+      name: /Les étiquettes sont-elles bien imprimées/,
+    });
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: 'Oui' }),
+    );
+
+    await waitFor(() => expect(labelFetches).toBe(2));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('.page-loader-labels')).toBeNull();
+    expect(
+      screen.getByRole('checkbox', { name: 'À imprimer (0)' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Toutes les étiquettes sont à jour.')).toBeTruthy();
+    expect(printQrLabels).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finishRefresh?.({ results: [], next: null });
+    });
   });
 
   it('shows PageError inside the page with working main menu and clears it on navigation', async () => {

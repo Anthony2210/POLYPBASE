@@ -16,7 +16,7 @@ New QR codes point to `/bac/<uuid>/`; existing `/bac/<numeric id>/` labels still
 
 ## Labels
 
-`App.tsx` fetches every page of `/api/boxes/?view=labels` for the Labels route and refreshes it after the user confirms a print. The list and the `À imprimer` count are based on that complete response, not the partial known-box cache. Only active boxes can be newly selected; a selected inactive box remains printable while it is in scope. The filter count drops immediately after confirmation and the refreshed server response remains authoritative.
+`App.tsx` fetches every page of `/api/boxes/?view=labels` for the Labels route and refreshes it in the background after the user confirms a print. A refresh attempt does not replace the current page with a loader. The list and the `À imprimer` count are based on that complete response, not the partial known-box cache. Only active boxes can be newly selected; a selected inactive box remains printable while it is in scope. Confirmed labels leave the selection immediately, the filter count drops immediately after confirmation, and the refreshed server response remains authoritative.
 
 After `printQrLabels` reports successful preparation, Labels opens the existing confirmation dialog. `Oui` confirms the whole print job; `Oui, sauf…` presents the job's labels checked by default with search, and submits only those left checked; `Non` makes no request. Failed or cancelled preparation does not open the confirmation dialog. On each box row, the translated reason comes from the label-list response. Print confirmation is institution-scoped and authorized by Django; the browser's selected IDs are never treated as permission evidence.
 
