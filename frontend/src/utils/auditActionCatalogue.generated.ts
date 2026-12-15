@@ -928,7 +928,7 @@ export const auditActionCatalogue = {
     {
       "code": "probe_location_assignment_created",
       "group": "environment",
-      "order": 14,
+      "order": 15,
       "sentence_key": "auditActionProbeLocationAssignmentCreatedText",
       "fact_schema_version": 1,
       "facts": {
@@ -952,7 +952,7 @@ export const auditActionCatalogue = {
     {
       "code": "probe_location_assignment_ended",
       "group": "environment",
-      "order": 15,
+      "order": 16,
       "sentence_key": "auditActionProbeLocationAssignmentEndedText",
       "fact_schema_version": 1,
       "facts": {
