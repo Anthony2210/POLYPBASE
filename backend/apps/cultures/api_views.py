@@ -56,6 +56,7 @@ from apps.measurements.models import (
 from apps.measurements.probe_linking import create_initial_probe_assignment
 from apps.measurements.probe_readings import zone_probe_monitoring
 from apps.measurements.thermal_control import with_latest_probe_observations
+from apps.measurements.thermal_monitoring import zones_thermal_monitoring_batch
 from apps.measurements.services import (
     MeasurementNotFound,
     MeasurementWeekConflict,
@@ -72,6 +73,7 @@ from apps.measurements.services import (
     correct_biological_measurement,
     create_biological_measurement,
 )
+from apps.organizations.models import Organization
 from apps.organizations.serializers import OrganizationSummarySerializer
 
 from .location_deletion import (
@@ -759,21 +761,32 @@ def _overview_next_planned_day(*, today, organization_ids):
     }
 
 
-def _overview_today_payload(*, today, active_boxes, organization_ids):
+def _overview_today_payload(
+    *,
+    today,
+    active_boxes,
+    organization_ids,
+    organization=None,
+    include_thermal_monitoring=False,
+):
+    only_fields = [
+        "local_code",
+        "global_code",
+        "organization_id",
+        "thermal_zone__name",
+        "thermal_zone__organization_id",
+    ]
+    if include_thermal_monitoring:
+        only_fields.append("thermal_zone__target_temperature_c")
     boxes = (
-        active_boxes.select_related("thermal_zone")
-        .only(
-            "local_code",
-            "global_code",
-            "organization_id",
-            "thermal_zone__name",
-            "thermal_zone__organization_id",
-        )
-        .order_by("pk")
+        active_boxes.select_related("thermal_zone").only(*only_fields).order_by("pk")
     )
     results = []
+    visible_zones = []
     for box in boxes:
         zone = visible_zone(box.thermal_zone, box.organization_id)
+        if zone is not None:
+            visible_zones.append(zone)
         results.append(
             {
                 "id": box.pk,
@@ -788,11 +801,18 @@ def _overview_today_payload(*, today, active_boxes, organization_ids):
         if not results
         else None
     )
-    return {
+    payload = {
         "reference_date": today.isoformat(),
         "results": results,
         "next_planned_day": next_planned_day,
     }
+    if include_thermal_monitoring:
+        payload["thermal_monitoring"] = (
+            zones_thermal_monitoring_batch(visible_zones, organization)
+            if organization is not None
+            else None
+        )
+    return payload
 
 
 class OverviewActiveBoxesAPIView(APIView):
@@ -837,13 +857,31 @@ class OverviewActiveBoxesAPIView(APIView):
                 organization_ids, reference_date, server_tz, today_only=today_only
             )
         if today_only:
-            return Response(
-                _overview_today_payload(
-                    today=reference_date,
-                    active_boxes=active_boxes,
-                    organization_ids=organization_ids,
-                )
+            include_thermal_monitoring = (
+                request.query_params.get("include_thermal_monitoring") == "1"
             )
+            organization = (
+                Organization.objects.only(
+                    "id",
+                    "temperature_watch_threshold_c",
+                    "temperature_out_threshold_c",
+                )
+                .filter(pk=organization_ids[0])
+                .first()
+                if include_thermal_monitoring and organization_ids
+                else None
+            )
+            payload = _overview_today_payload(
+                today=reference_date,
+                active_boxes=active_boxes,
+                organization_ids=organization_ids,
+                organization=organization,
+                include_thermal_monitoring=include_thermal_monitoring,
+            )
+            headers = (
+                {"Cache-Control": "no-store"} if include_thermal_monitoring else None
+            )
+            return Response(payload, headers=headers)
         if request.query_params.get("planning_only") == "1":
             include_page_metadata = request.query_params.get("projection") == "page"
             planning_payload = _overview_planning_payload(
