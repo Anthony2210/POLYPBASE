@@ -34,7 +34,11 @@ from .institution_species_services import (
     check_profile_identity_free,
     require_institution_admin,
 )
-from .models import InstitutionSpecies, InstitutionSpeciesPreviousName, OrganizationSpeciesCode
+from .models import (
+    InstitutionSpecies,
+    InstitutionSpeciesPreviousName,
+    OrganizationSpeciesCode,
+)
 from .species_code_change import plan_species_code_change
 from .species_codes import SpeciesCodeError, _is_safe, candidate_codes
 from .species_names import normalize_scientific_name
@@ -50,7 +54,9 @@ NO_ACCEPTED_NAME = "no_accepted_name"
 
 
 def _scoped_profile(organization, pk):
-    profile = InstitutionSpecies.objects.for_organization(organization).filter(pk=pk).first()
+    profile = (
+        InstitutionSpecies.objects.for_organization(organization).filter(pk=pk).first()
+    )
     if profile is None:
         raise InstitutionSpeciesNotFound()
     return profile
@@ -88,7 +94,11 @@ def check_worms_name(*, user, organization, pk):
         "scientific_name": profile.scientific_name,
         "worms_aphia_id": profile.worms_aphia_id,
     }
-    result = {"institution_species_id": profile.pk, "revision": profile.revision, "current": current}
+    result = {
+        "institution_species_id": profile.pk,
+        "revision": profile.revision,
+        "current": current,
+    }
     record = _fetch(profile.worms_aphia_id)
     if record is None:
         return {**result, "status": NOT_FOUND}
@@ -169,19 +179,29 @@ def apply_worms_name(*, user, organization, pk, data):
         if before is None:
             raise InstitutionSpeciesNotFound()
         # The WoRMS answer was for this exact state; anything else is stale.
-        if before.revision != expected_revision or before.worms_aphia_id != stored_aphia_id:
+        if (
+            before.revision != expected_revision
+            or before.worms_aphia_id != stored_aphia_id
+        ):
             raise _stale(before.revision)
         check_profile_identity_free(locked, before, name, aphia_id)
         try:
             with transaction.atomic():
                 updated = InstitutionSpecies.objects.compare_and_swap(
-                    organization=locked, pk=pk, expected_revision=expected_revision,
-                    scientific_name=name, worms_aphia_id=aphia_id,
+                    organization=locked,
+                    pk=pk,
+                    expected_revision=expected_revision,
+                    scientific_name=name,
+                    worms_aphia_id=aphia_id,
                 )
         except IntegrityError:
-            raise InstitutionSpeciesConflict("institution_species_name_exists") from None
+            raise InstitutionSpeciesConflict(
+                "institution_species_name_exists"
+            ) from None
         if updated != 1:
-            raise _stale(profiles.filter(pk=pk).values_list("revision", flat=True).first())
+            raise _stale(
+                profiles.filter(pk=pk).values_list("revision", flat=True).first()
+            )
         after = profiles.get(pk=pk)
         previous = InstitutionSpeciesPreviousName.objects.create(
             institution_species=after,
@@ -198,8 +218,11 @@ def apply_worms_name(*, user, organization, pk, data):
             facts={"species": species_fact} if species_fact else {},
         )
         _audit(
-            organization=locked, user=user, action=AuditLog.Action.UPDATE,
-            object_type="institution_species", object_id=after.pk,
+            organization=locked,
+            user=user,
+            action=AuditLog.Action.UPDATE,
+            object_type="institution_species",
+            object_id=after.pk,
             description=f"{AUDIT_DESCRIPTION_PREFIX}{after.scientific_name}",
             metadata={
                 "event": envelope["code"],
@@ -209,7 +232,10 @@ def apply_worms_name(*, user, organization, pk, data):
                 "previous_name_id": previous.pk,
                 "revision": {"before": before.revision, "after": after.revision},
                 "changes": {
-                    field: {"before": getattr(before, field), "after": getattr(after, field)}
+                    field: {
+                        "before": getattr(before, field),
+                        "after": getattr(after, field),
+                    }
                     for field in ("scientific_name", "worms_aphia_id")
                     if getattr(before, field) != getattr(after, field)
                 },
@@ -227,7 +253,8 @@ def code_change_suggestion(*, user, organization, profile):
     feasibility. The Admin decides; nothing is reserved.
     """
     assignment = OrganizationSpeciesCode.objects.filter(
-        organization=organization, species_id=profile.species_id,
+        organization=organization,
+        species_id=profile.species_id,
     ).first()
     if assignment is None:
         return None
@@ -238,12 +265,17 @@ def code_change_suggestion(*, user, organization, profile):
     if assignment.code in candidates:
         return None
     species = profile.species
-    proposed = next((code for code in candidates if _is_safe(code, organization, species)), None)
+    proposed = next(
+        (code for code in candidates if _is_safe(code, organization, species)), None
+    )
     if proposed is None:
         return None
     try:
         plan = plan_species_code_change(
-            user=user, organization=organization, profile_pk=profile.pk, proposed_code=proposed,
+            user=user,
+            organization=organization,
+            profile_pk=profile.pk,
+            proposed_code=proposed,
         )
     except (InstitutionSpeciesInvalid, InstitutionSpeciesNotFound):
         return None

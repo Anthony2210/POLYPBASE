@@ -212,7 +212,9 @@ class InstitutionSpeciesListCreateAPIView(APIView):
     def get(self, request):
         organization, profiles = _authorized(request)
         profiles = list(
-            profiles.order_by("scientific_name", "pk").prefetch_related("previous_names")
+            profiles.order_by("scientific_name", "pk").prefetch_related(
+                "previous_names"
+            )
         )
         profiled = {profile.species_id for profile in profiles}
         historical = sorted(historical_species_ids(organization) - profiled)
@@ -586,14 +588,19 @@ class InstitutionSpeciesWormsApplyAPIView(APIView):
 
         def apply():
             profile, previous = apply_worms_name(
-                user=request.user, organization=organization, pk=pk, data=request.data,
+                user=request.user,
+                organization=organization,
+                pk=pk,
+                data=request.data,
             )
             return Response(
                 {
                     **_profile_response(organization, profile),
                     "previous_name": previous_name_payload(previous),
                     "code_change_suggestion": code_change_suggestion(
-                        user=request.user, organization=organization, profile=profile,
+                        user=request.user,
+                        organization=organization,
+                        profile=profile,
                     ),
                 }
             )
