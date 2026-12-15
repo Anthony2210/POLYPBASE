@@ -389,7 +389,7 @@ class BoxLabelSerializer(serializers.ModelSerializer):
             ),
             None,
         )
-        strain_name = self.context["box_strain_names"].get(box.strain_id)
+        strain_name = self.context["box_label_strain_names"].get(box.pk)
         return box_label_to_print_reason(box, strain_name, state)
 
     def get_to_print(self, box):

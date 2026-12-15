@@ -53,6 +53,12 @@ class BoxLabelPrintingTests(TestCase):
         StrainTranslation.objects.create(
             strain=cls.strain, language_code="fr", name="Souche de test"
         )
+        StrainTranslation.objects.create(
+            strain=cls.strain, language_code="en", name="Test strain"
+        )
+        StrainTranslation.objects.create(
+            strain=cls.strain, language_code="ja", name="テスト株"
+        )
         cls.box = Box.objects.create(
             organization=cls.organization,
             strain=cls.strain,
@@ -77,19 +83,21 @@ class BoxLabelPrintingTests(TestCase):
         self.client = APIClient()
         self.client.force_authenticate(self.user)
 
-    def label_list(self, organization=None):
+    def label_list(self, organization=None, *, language="fr"):
         return self.client.get(
             reverse("api_box_list"),
             {"view": "labels"},
             HTTP_X_ORGANIZATION_ID=str((organization or self.organization).pk),
+            HTTP_ACCEPT_LANGUAGE=language,
         )
 
-    def confirm(self, box_ids, *, request_id=None, organization=None):
+    def confirm(self, box_ids, *, request_id=None, organization=None, language="fr"):
         return self.client.post(
             reverse("api_box_labels_printed"),
             {"request_id": str(request_id or uuid4()), "box_ids": box_ids},
             format="json",
             HTTP_X_ORGANIZATION_ID=str((organization or self.organization).pk),
+            HTTP_ACCEPT_LANGUAGE=language,
         )
 
     def confirm_box(self, box=None, *, request_id=None):
@@ -134,8 +142,28 @@ class BoxLabelPrintingTests(TestCase):
         )
         self.assertEqual(self.label_reason(), (True, "strain_name_changed"))
 
-    def label_reason(self):
-        response = self.label_list()
+    def test_strain_fingerprint_uses_the_language_of_the_printed_label(self):
+        self.confirm([self.box.pk], language="fr")
+        self.assertEqual(self.label_reason(language="en"), (False, None))
+        self.assertEqual(self.label_reason(language="ja"), (False, None))
+
+        StrainTranslation.objects.filter(strain=self.strain, language_code="fr").update(
+            name="Souche renommée"
+        )
+        self.assertEqual(
+            self.label_reason(language="ja"), (True, "strain_name_changed")
+        )
+
+        StrainTranslation.objects.filter(strain=self.strain, language_code="fr").update(
+            name="Souche de test"
+        )
+        StrainTranslation.objects.filter(strain=self.strain, language_code="en").update(
+            name="Renamed strain"
+        )
+        self.assertEqual(self.label_reason(language="ja"), (False, None))
+
+    def label_reason(self, *, language="fr"):
+        response = self.label_list(language=language)
         self.assertEqual(response.status_code, 200)
         row = next(
             row for row in response.json()["results"] if row["id"] == self.box.pk

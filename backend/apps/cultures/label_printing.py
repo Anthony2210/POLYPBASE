@@ -2,9 +2,11 @@
 
 import hashlib
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.utils import timezone
+from django.utils.translation import get_language
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit.models import AuditLog
@@ -33,6 +35,36 @@ def box_label_fingerprint(box, strain_name):
         key: hashlib.sha256(value.encode("utf-8")).hexdigest()
         for key, value in values.items()
     }
+
+
+def current_box_label_language():
+    return (get_language() or settings.LANGUAGE_CODE).split("-")[0]
+
+
+def box_label_strain_names(boxes):
+    """Resolve each box name in its recorded print language, or current language."""
+    groups = {}
+    for box in boxes:
+        state = next(
+            (
+                item
+                for item in getattr(box, "_label_print_states", ())
+                if item.organization_id == box.organization_id
+            ),
+            None,
+        )
+        language = (state.label_language if state else None) or current_box_label_language()
+        groups.setdefault(language, []).append(box)
+
+    names_by_box = {}
+    for language, language_boxes in groups.items():
+        names_by_strain = box_strain_display_names(
+            language_boxes, language=language
+        )
+        names_by_box.update(
+            {box.pk: names_by_strain.get(box.strain_id) for box in language_boxes}
+        )
+    return names_by_box
 
 
 def box_label_to_print_reason(box, strain_name, state=None):
@@ -110,7 +142,8 @@ def confirm_box_labels_printed(*, organization, actor, request_id, box_ids):
         if len(boxes) != len(ordered_ids):
             raise Http404("One or more boxes are not available in this institution.")
 
-        names_by_strain = box_strain_display_names(boxes)
+        label_language = current_box_label_language()
+        names_by_strain = box_strain_display_names(boxes, language=label_language)
         printed_at = timezone.now()
         for box in boxes:
             BoxLabelPrintState.objects.update_or_create(
@@ -119,6 +152,7 @@ def confirm_box_labels_printed(*, organization, actor, request_id, box_ids):
                 defaults={
                     "printed_at": printed_at,
                     "printed_by": actor,
+                    "label_language": label_language,
                     "fingerprint": box_label_fingerprint(
                         box, names_by_strain.get(box.strain_id)
                     ),

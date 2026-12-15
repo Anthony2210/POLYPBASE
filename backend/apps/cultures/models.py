@@ -492,6 +492,7 @@ class BoxLabelPrintState(models.Model):
         related_name="confirmed_box_label_prints",
     )
     fingerprint = models.JSONField()
+    label_language = models.CharField(max_length=10, null=True, blank=True)
 
     class Meta:
         constraints = [
