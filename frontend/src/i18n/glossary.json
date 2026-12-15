@@ -429,7 +429,7 @@
           "status": "validated",
           "source_sha256": "fb1e6fa55327160ed84ef7986791adb62976e5ec010cf9b3fcd5009fef19f048",
           "text_sha256": "7c6a6d4cefd224d9b581beddd1c8fc4d6d4ff7b490feef3beb22a194a8525d97",
-          "evidence": "manageDeactivate"
+          "evidence": "boxLifecycleDeactivateTitle"
         }
       }
     },
