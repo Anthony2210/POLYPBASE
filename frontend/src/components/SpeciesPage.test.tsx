@@ -675,8 +675,7 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
     await user.click(closes[closes.length - 1]);
     await waitFor(() =>
       expect(
-        apiGet.mock.calls.filter(([path]) => path === '/api/species/7/')
-          .length,
+        apiGet.mock.calls.filter(([path]) => path === '/api/species/7/').length,
       ).toBe(reads + 1),
     );
   });
