@@ -1,10 +1,14 @@
 """Server-side session ownership and revocation for the database session backend."""
 
+from uuid import UUID
+
 from django.contrib.auth import HASH_SESSION_KEY, SESSION_KEY
 from django.contrib.sessions.models import Session
 from django.db.models import Q
 from django.utils import timezone
-from django.utils.crypto import constant_time_compare
+from django.utils.crypto import constant_time_compare, salted_hmac
+
+from .session_metadata import ACTIVITY, SIGN_IN, session_time
 
 
 def owns_session(data, user):
@@ -34,6 +38,47 @@ def account_sessions(user):
             yield session, data
 
 
+def public_session_id(key):
+    # Stable across legacy metadata enrollment, but never a session credential.
+    digest = salted_hmac(
+        "accounts.profile-session-id", key, algorithm="sha256"
+    ).digest()
+    return UUID(bytes=digest[:16], version=4)
+
+
+def list_sessions(user, current_key):
+    rows = []
+    for session, data in account_sessions(user):
+        if not valid_session(data, user):
+            continue
+        metadata = getattr(session, "accountsession", None)
+        rows.append(
+            {
+                "id": public_session_id(session.pk),
+                "device": metadata.device if metadata else "unknown",
+                "browser": metadata.browser if metadata else None,
+                "os": metadata.os if metadata else None,
+                "signed_in_at": metadata.signed_in_at
+                if metadata
+                else session_time(data.get(SIGN_IN)),
+                "last_activity_at": metadata.last_activity_at
+                if metadata
+                else session_time(data.get(ACTIVITY)),
+                "current": session.pk == current_key,
+            }
+        )
+    return sorted(
+        rows,
+        key=lambda row: (
+            row["current"],
+            row["last_activity_at"].timestamp()
+            if row["last_activity_at"]
+            else float("-inf"),
+        ),
+        reverse=True,
+    )
+
+
 def delete_sessions(keys):
     """Lock session rows first, in stable order, before cascading metadata deletes."""
     sessions = Session.objects.filter(pk__in=keys)
@@ -42,6 +87,17 @@ def delete_sessions(keys):
     )
     deleted, _counts = Session.objects.filter(pk__in=locked).delete()
     return bool(deleted)
+
+
+def revoke_session(user, current_key, target_id):
+    for session, data in account_sessions(user):
+        if (
+            session.pk != current_key
+            and public_session_id(session.pk) == target_id
+            and valid_session(data, user)
+        ):
+            return delete_sessions([session.pk])
+    return False
 
 
 def revoke_other_sessions(user, current_key):

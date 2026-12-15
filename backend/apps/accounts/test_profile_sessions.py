@@ -1,0 +1,127 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+
+class ProfileSessionsTests(TestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.user = users.create_user("profile", "profile@example.org", "test-password")
+        self.foreign = users.create_user(
+            "foreign", "foreign@example.org", "foreign-password"
+        )
+        self.client.force_login(self.user)
+        self.other_session = Client()
+        self.other_session.force_login(self.user)
+        self.foreign_session = Client()
+        self.foreign_session.force_login(self.foreign)
+        self.list_url = reverse("api_profile_sessions")
+        self.bulk_url = reverse("api_profile_sessions_close_others")
+
+    def list(self, client=None):
+        response = (self.client if client is None else client).get(self.list_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        return response.json()
+
+    def close(self, session_id, password="test-password"):
+        return self.client.post(
+            reverse("api_profile_session_close", args=[session_id]),
+            {"password": password},
+        )
+
+    def test_scoped_list_returns_only_safe_active_session_details(self):
+        expired = Client()
+        expired.force_login(self.user)
+        Session.objects.filter(pk=expired.session.session_key).update(
+            expire_date=timezone.now() - timedelta(seconds=1)
+        )
+        self.other_session.get(
+            reverse("api_profile"), HTTP_USER_AGENT="Android Chrome/123 source-sentinel"
+        )
+        rows = self.list()
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(rows[0]["current"])
+        self.assertFalse(rows[1]["current"])
+        self.assertEqual(rows[1]["device"], "tablet")
+        self.assertEqual(rows[1]["browser"], "Chrome")
+        self.assertEqual(rows[1]["os"], "Android")
+        self.assertEqual(
+            set(rows[1]),
+            {
+                "id",
+                "device",
+                "browser",
+                "os",
+                "signed_in_at",
+                "last_activity_at",
+                "current",
+            },
+        )
+        self.assertTrue(rows[1]["signed_in_at"])
+        self.assertTrue(rows[1]["last_activity_at"])
+        self.assertNotIn(self.other_session.session.session_key, repr(rows))
+        self.assertNotIn("source-sentinel", repr(rows))
+
+    def test_can_close_legacy_session_but_not_current_or_foreign_session(self):
+        current, legacy = self.list()
+        foreign = self.list(self.foreign_session)[0]
+        self.assertEqual(self.close(current["id"]).status_code, 404)
+        self.assertEqual(self.close(foreign["id"]).status_code, 404)
+        # Enrollment between listing and confirming does not change the identifier.
+        self.other_session.get(reverse("api_profile"))
+        self.assertEqual(self.close(legacy["id"]).status_code, 204)
+        self.assertEqual(self.close(legacy["id"]).status_code, 404)
+        self.assertEqual(
+            self.other_session.get(reverse("api_profile")).status_code, 403
+        )
+        self.assertEqual(
+            self.foreign_session.get(reverse("api_profile")).status_code, 200
+        )
+        self.assertEqual([row["id"] for row in self.list()], [current["id"]])
+
+    def test_bulk_close_preserves_the_requesting_session_and_other_accounts(self):
+        third = Client()
+        third.force_login(self.user)
+        third.get(reverse("api_profile"))
+        self.assertEqual(
+            self.client.post(self.bulk_url, {"password": "wrong"}).status_code, 400
+        )
+        self.assertEqual(len(self.list()), 3)
+        self.assertEqual(
+            self.client.post(self.bulk_url, {"password": "test-password"}).status_code,
+            204,
+        )
+        for client in (self.other_session, third):
+            self.assertEqual(client.get(reverse("api_profile")).status_code, 403)
+        self.assertEqual(len(self.list()), 1)
+        self.assertEqual(
+            self.foreign_session.get(reverse("api_profile")).status_code, 200
+        )
+
+    @override_settings(AUTH_LOGIN_CLIENT_MAX_FAILURES=2, AUTH_LOGIN_IP_MAX_FAILURES=10)
+    def test_failed_confirmation_and_login_share_the_failure_budget(self):
+        target = self.list()[1]
+        self.assertEqual(self.close(target["id"], "wrong").status_code, 400)
+        response = Client().post(
+            reverse("api_session_login"),
+            {"email": self.user.email, "password": "wrong"},
+        )
+        self.assertEqual(response.status_code, 429)
+        blocked = self.close(target["id"])
+        self.assertEqual(blocked.status_code, 429)
+        self.assertGreater(int(blocked["Retry-After"]), 0)
+        self.assertEqual(len(self.list()), 2)
+
+    def test_authentication_and_csrf_are_required(self):
+        client = Client(enforce_csrf_checks=True)
+        self.assertEqual(client.get(self.list_url).status_code, 403)
+        client.force_login(self.user)
+        self.assertEqual(
+            client.post(self.bulk_url, {"password": "test-password"}).status_code, 403
+        )
+        self.assertEqual(len(self.list()), 3)

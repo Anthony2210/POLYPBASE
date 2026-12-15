@@ -116,6 +116,9 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/profile/actions/` | `GET` | `apps.accounts.api_views.PersonalAuditLogListAPIView` |
 | `/api/profile/journal/` | `GET` | `apps.audit.journal_api.PersonalAuditJournalAPIView` |
 | `/api/profile/password-link/` | `POST` | `apps.accounts.api_views.ProfilePasswordLinkAPIView` |
+| `/api/profile/sessions/` | `GET` | `apps.accounts.session_api.ProfileSessionListAPIView` |
+| `/api/profile/sessions/<uuid:session_id>/close/` | `POST` | `apps.accounts.session_api.ProfileSessionCloseAPIView` |
+| `/api/profile/sessions/close-others/` | `POST` | `apps.accounts.session_api.ProfileSessionCloseAPIView` |
 | `/api/shared-boxes/` | `GET` | `apps.sharing.api_views.SharedBoxListAPIView` |
 | `/api/shared-boxes/<uuid:public_id>/` | `GET` | `apps.sharing.api_views.SharedBoxDetailAPIView` |
 | `/api/shared-boxes/invitations/accept/` | `POST` | `apps.sharing.api_views.SharedBoxInvitationAcceptAPIView` |

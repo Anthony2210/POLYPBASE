@@ -299,6 +299,36 @@ def release_and_clear_events(scope, identifier):
     throttle.save()
 
 
+def reserve_password_attempt(client_ip, email):
+    """Share sign-in admission with authenticated password confirmation."""
+    retry = reserve_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
+    if retry or not email:
+        return retry
+    retry = reserve_event(
+        LOGIN_CLIENT_ACCOUNT_SCOPE, f"{client_ip}|{email}", login_client_policy()
+    )
+    if retry:
+        release_event(LOGIN_IP_SCOPE, client_ip)
+    return retry
+
+
+def finish_password_attempt(client_ip, email, *, success):
+    """Consume only failures; don't clear other accounts' shared IP failures."""
+    pair = f"{client_ip}|{email}" if email else None
+    if success:
+        release_event(LOGIN_IP_SCOPE, client_ip)
+        if pair is not None:
+            release_and_clear_events(LOGIN_CLIENT_ACCOUNT_SCOPE, pair)
+        return 0
+
+    retry = commit_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
+    if pair is not None:
+        retry = max(
+            retry, commit_event(LOGIN_CLIENT_ACCOUNT_SCOPE, pair, login_client_policy())
+        )
+    return retry
+
+
 def _hash_identifier(scope, identifier):
     normalized = str(identifier or "").strip().casefold()
     message = f"{scope}:{normalized}".encode()

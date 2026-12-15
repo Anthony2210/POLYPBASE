@@ -82,20 +82,14 @@ from .serializers import (
 )
 from .session_control import owns_session, revoke_other_sessions, valid_session
 from .throttling import (
-    LOGIN_CLIENT_ACCOUNT_SCOPE,
-    LOGIN_IP_SCOPE,
     PASSWORD_RESET_ACCOUNT_SCOPE,
     PASSWORD_RESET_IP_SCOPE,
     admit_event,
-    commit_event,
+    finish_password_attempt,
     get_client_ip,
-    login_client_policy,
-    login_ip_policy,
     password_reset_account_policy,
     password_reset_ip_policy,
-    release_and_clear_events,
-    release_event,
-    reserve_event,
+    reserve_password_attempt,
 )
 from .tokens import (
     INVITATION_TOKEN_PREFIX,
@@ -206,18 +200,6 @@ def _service_unavailable():
     return response
 
 
-def _client_account_identifier(client_ip, email):
-    """Throttle key of one (client, submitted address) pair.
-
-    SECURITY: the key uses the submitted identifier for known and unknown
-    addresses alike, so both get an identical response sequence, and guessing
-    is bounded per source. The account alone is never a throttle key, so
-    failures from one client cannot lock the account for the real user on
-    another client.
-    """
-    return f"{client_ip}|{email}"
-
-
 def _record_failed_login(*, account, email, client_ip):
     """Audit and log every failed sign-in; the password is never recorded."""
     logger.warning(
@@ -261,27 +243,9 @@ class SessionLoginAPIView(APIView):
         password = str(request.data.get("password", ""))
         client_ip = get_client_ip(request)
 
-        # Atomic admission with a temporary reservation: a blocked key, or a
-        # key whose budget (committed failures + in-flight reservations) is
-        # exhausted, is refused before any password work and never reaches
-        # the per-identifier scope, so a blocked IP cannot create identifier
-        # rows. An admitted request holds one in-flight reservation that only
-        # a failed password converts into a committed failure — a successful
-        # login releases it, so successes never consume the shared-IP budget
-        # and never reset other users' accumulated failures.
-        retry_seconds = reserve_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
+        retry_seconds = reserve_password_attempt(client_ip, email)
         if retry_seconds:
             return _too_many_attempts(retry_seconds)
-        client_account = _client_account_identifier(client_ip, email) if email else None
-        if client_account is not None:
-            retry_seconds = reserve_event(
-                LOGIN_CLIENT_ACCOUNT_SCOPE,
-                client_account,
-                login_client_policy(),
-            )
-            if retry_seconds:
-                release_event(LOGIN_IP_SCOPE, client_ip)
-                return _too_many_attempts(retry_seconds)
 
         user_model = get_user_model()
         matching_accounts = (
@@ -301,16 +265,7 @@ class SessionLoginAPIView(APIView):
 
         if user is None or not user.is_active:
             _record_failed_login(account=account, email=email, client_ip=client_ip)
-            retry_seconds = commit_event(LOGIN_IP_SCOPE, client_ip, login_ip_policy())
-            if client_account is not None:
-                retry_seconds = max(
-                    retry_seconds,
-                    commit_event(
-                        LOGIN_CLIENT_ACCOUNT_SCOPE,
-                        client_account,
-                        login_client_policy(),
-                    ),
-                )
+            retry_seconds = finish_password_attempt(client_ip, email, success=False)
             if retry_seconds:
                 return _too_many_attempts(retry_seconds)
             return Response(
@@ -318,13 +273,7 @@ class SessionLoginAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Success: release the shared-IP reservation and, for this client's
-        # own (client, identifier) key, release only this request's
-        # reservation while resetting the key's committed failures; other
-        # in-flight reservations on the same key are never touched.
-        release_event(LOGIN_IP_SCOPE, client_ip)
-        if client_account is not None:
-            release_and_clear_events(LOGIN_CLIENT_ACCOUNT_SCOPE, client_account)
+        finish_password_attempt(client_ip, email, success=True)
         login(request, user)
         preference, _created = UserPreference.objects.get_or_create(user=user)
         request.session["interface_language"] = preference.interface_language
