@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Translator } from '../i18n';
+import FilterBar from './FilterBar';
 import type { OverviewGrouping } from './overviewPlanning';
-import PolypbaseIcon from './PolypbaseIcon';
 
 export type OverviewSortOrder = 'oldest' | 'newest';
 
@@ -21,32 +21,24 @@ export default function OverviewFilterBar({
   t: Translator;
 }) {
   return (
-    <section
+    <FilterBar
+      ariaLabel={t('overviewFilters')}
+      title={t('overviewRefineList')}
+      shown={shown}
+      total={total}
+      showingLabel={t('overviewShowing')}
+      onReset={onReset}
+      resetLabel={t('overviewResetFilters')}
       className={
         includeLocation
           ? 'overview-filters overview-filters-priority overview-filters-with-location'
           : 'overview-filters overview-filters-priority'
       }
-      aria-label={t('overviewFilters')}
+      headerClassName="overview-filters-header"
+      fieldsClassName="overview-filter-fields"
     >
-      <header className="overview-filters-header">
-        <div>
-          <strong>{t('overviewRefineList')}</strong>
-          <span>
-            <b>{shown}</b>/{total} {t('overviewShowing')}
-          </span>
-        </div>
-        {onReset && (
-          <button type="button" onClick={onReset}>
-            <span className="button-icon-label">
-              <PolypbaseIcon name="reset-filter" size={15} />
-              {t('overviewResetFilters')}
-            </span>
-          </button>
-        )}
-      </header>
-      <div className="overview-filter-fields">{children}</div>
-    </section>
+      {children}
+    </FilterBar>
   );
 }
 

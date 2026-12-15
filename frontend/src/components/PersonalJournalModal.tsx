@@ -1,4 +1,3 @@
-import { X } from 'lucide-react';
 import { useId, useRef } from 'react';
 
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
@@ -6,15 +5,18 @@ import type { Translator } from '../i18n';
 import AuditJournalView from './AuditJournalView';
 import ModalPortal from './ModalPortal';
 import styles from './PersonalJournalModal.module.css';
+import PolypbaseIcon from './PolypbaseIcon';
 
 export default function PersonalJournalModal({
   activeOrganizationId,
+  organizationName = null,
   isOpen,
   onClose,
   onOpenBoxByCode,
   t,
 }: {
   activeOrganizationId: number | null;
+  organizationName?: string | null;
   isOpen: boolean;
   onClose: () => void;
   onOpenBoxByCode: (code: string) => void;
@@ -35,29 +37,43 @@ export default function PersonalJournalModal({
     onOpenBoxByCode(code);
   }
 
+  const title = organizationName
+    ? t('auditJournalPersonalTitleAtOrganization').replace(
+        '{organization}',
+        organizationName,
+      )
+    : t('auditJournalPersonalTitle');
+
   return (
     <ModalPortal>
-      <div className={`${styles.backdrop} modal-backdrop`}>
-        <div
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop closes the modal when clicked directly. */}
+      <div
+        className="modal-backdrop"
+        role="presentation"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
+        <section
           ref={dialogRef}
           tabIndex={-1}
-          className={styles.dialog}
+          className={`history-modal ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
+          onMouseDown={(event) => event.stopPropagation()}
         >
-          <header className={styles.header}>
-            <h2 className={styles.title} id={titleId}>
-              {t('auditJournalTitle')}
-            </h2>
+          <header className="modal-heading">
+            <h2 id={titleId}>{title}</h2>
             <button
               ref={closeButtonRef}
               type="button"
-              className={styles.closeButton}
+              className={`modal-close-button ${styles.closeButton}`}
+              aria-label={t('close')}
+              title={t('close')}
               onClick={onClose}
             >
-              <X size={18} aria-hidden="true" />
-              <span>{t('close')}</span>
+              <PolypbaseIcon name="close" size={18} aria-hidden="true" />
             </button>
           </header>
           <div className={styles.body}>
@@ -68,7 +84,7 @@ export default function PersonalJournalModal({
               t={t}
             />
           </div>
-        </div>
+        </section>
       </div>
     </ModalPortal>
   );

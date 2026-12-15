@@ -1,6 +1,7 @@
 import type { TranslationKey, Translator } from '../i18n';
 import type { MeasurementCorrectionHandle, PlannedWeekday } from '../types';
 import { auditActionCatalogue } from './auditActionCatalogue.generated';
+import { getDecimalSeparator } from './temperatureThresholds';
 import { formatWeekdayName } from './weekday';
 
 export type JournalScalar = string | number | boolean | null;
@@ -183,6 +184,17 @@ const STATUS_VALUE_KEYS: Record<string, TranslationKey> = {
 };
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DECIMAL_NUMBER_PATTERN = /^-?\d+\.\d+$/;
+
+const IMPLICIT_DETAIL_FIELDS_BY_ACTION: Record<string, ReadonlySet<string>> = {
+  box_planned_weekday_updated: new Set(['planned_weekday']),
+  manual_salinity_corrected: new Set(['salinite_psu']),
+  manual_salinity_recorded: new Set(['salinite_psu']),
+  manual_temperature_recorded: new Set(['temperature_c']),
+};
+
+const ACTION_CONNECTOR_PATTERN =
+  /^(.*?)(\s+(?:pour|for|de|à|of|to|from)\s+|\s*:\s*)$/i;
 
 export function getBrowserTimeZone(): string {
   try {
@@ -330,25 +342,113 @@ export function getJournalDayKey(isoDate: string, timeZone: string): string {
   }
 }
 
+function getPreviousDayKey(dayKey: string): string {
+  const [year, month, day] = dayKey.split('-').map(Number);
+  if (!year || !month || !day) return '';
+  const previous = new Date(Date.UTC(year, month - 1, day - 1));
+  return previous.toISOString().slice(0, 10);
+}
+
+function capitalizeFirst(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
 export function formatJournalDayHeading(
   isoDate: string,
   timeZone: string,
   locale: string,
+  t?: Translator,
+  now: Date = new Date(),
 ): string {
   const parsed = new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
+  const todayKey = getJournalDayKey(now.toISOString(), timeZone);
+  const yesterdayKey = getPreviousDayKey(todayKey);
+  const entryKey = getJournalDayKey(isoDate, timeZone);
+  const includeYear =
+    todayKey !== 'unknown' &&
+    entryKey !== 'unknown' &&
+    entryKey.slice(0, 4) !== todayKey.slice(0, 4);
   try {
     const formatted = new Intl.DateTimeFormat(locale, {
       timeZone,
       weekday: 'long',
       day: 'numeric',
       month: 'long',
-      year: 'numeric',
+      ...(includeYear ? { year: 'numeric' } : {}),
     }).format(parsed);
-    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    if (t && entryKey === todayKey) {
+      return t('auditJournalDayToday').replace('{date}', formatted);
+    }
+    if (t && entryKey === yesterdayKey) {
+      return t('auditJournalDayYesterday').replace('{date}', formatted);
+    }
+    return capitalizeFirst(formatted);
   } catch {
     return isoDate.slice(0, 10);
   }
+}
+
+export function formatJournalCompactTime(
+  isoDate: string,
+  timeZone: string,
+  locale: string,
+  now: Date = new Date(),
+): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return '--:--';
+  const todayKey = getJournalDayKey(now.toISOString(), timeZone);
+  const entryKey = getJournalDayKey(isoDate, timeZone);
+  if (entryKey === todayKey) {
+    return formatJournalTime(isoDate, timeZone, locale);
+  }
+  try {
+    const weekday = new Intl.DateTimeFormat(locale, {
+      timeZone,
+      weekday: 'short',
+    }).format(parsed);
+    return capitalizeFirst(weekday);
+  } catch {
+    return formatJournalTime(isoDate, timeZone, locale);
+  }
+}
+
+export function splitActionConnector(text: string): {
+  action: string;
+  connector: string;
+} {
+  const match = ACTION_CONNECTOR_PATTERN.exec(text);
+  if (match && match[1].trim().length > 0) {
+    return { action: match[1], connector: match[2] };
+  }
+  return { action: text, connector: '' };
+}
+
+export function formatJournalPlainSentence(
+  entry: JournalEntry,
+  t: Translator,
+): string {
+  const { tokens, hasBoxToken } = splitJournalSentence(entry, t);
+  const box = entry.box;
+  const boxText = box
+    ? box.formerly
+      ? `${box.code} ${t('auditJournalFormerly').replace('{code}', box.formerly)}`
+      : box.code
+    : '';
+  let result = tokens
+    .map((token) => (token.kind === 'box' ? boxText : token.text))
+    .join('');
+  if (box && !hasBoxToken) {
+    result = result ? `${result} ${boxText}` : boxText;
+  }
+  return result.trim();
+}
+
+export function shouldOmitJournalFieldLabel(
+  actionCode: string,
+  field: string,
+): boolean {
+  return IMPLICIT_DETAIL_FIELDS_BY_ACTION[actionCode]?.has(field) ?? false;
 }
 
 export function formatJournalTime(
@@ -391,6 +491,8 @@ export function groupJournalEntriesByDay(
   entries: JournalEntry[],
   timeZone: string,
   locale: string,
+  t?: Translator,
+  now?: Date,
 ): JournalDayGroup[] {
   const groups = new Map<string, JournalDayGroup>();
   for (const entry of entries) {
@@ -402,7 +504,13 @@ export function groupJournalEntriesByDay(
     } else {
       groups.set(key, {
         key,
-        label: formatJournalDayHeading(entry.created_at, timeZone, locale),
+        label: formatJournalDayHeading(
+          entry.created_at,
+          timeZone,
+          locale,
+          t,
+          now,
+        ),
         count: 1,
         entries: [entry],
       });
@@ -483,8 +591,14 @@ export function formatJournalScalar(
     }
   }
   if (typeof value === 'number') {
-    const text = String(value);
-    if (field === 'temperature_c' || field === 'temperature_consigne') {
+    const separator = getDecimalSeparator(locale);
+    const text = String(value).replace('.', separator);
+    if (
+      field === 'temperature_c' ||
+      field === 'temperature_consigne' ||
+      field === 'temperature_watch_threshold_c' ||
+      field === 'temperature_out_threshold_c'
+    ) {
       return `${text} °C`;
     }
     if (field === 'salinite_psu') {
@@ -496,6 +610,10 @@ export function formatJournalScalar(
     return text;
   }
   const normalized = value.trim();
+  if (DECIMAL_NUMBER_PATTERN.test(normalized)) {
+    const separator = getDecimalSeparator(locale);
+    return normalized.replace('.', separator);
+  }
   const statusKey = STATUS_VALUE_KEYS[normalized.toLowerCase()];
   if (
     statusKey &&

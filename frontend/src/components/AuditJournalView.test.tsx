@@ -40,6 +40,7 @@ function PersonalJournalModalHarness() {
       </button>
       <PersonalJournalModal
         activeOrganizationId={4}
+        organizationName="Aquarium de Paris"
         isOpen={open}
         onClose={() => setOpen(false)}
         onOpenBoxByCode={vi.fn()}
@@ -460,15 +461,30 @@ describe('AuditJournalView', () => {
       );
     });
 
-    // Period custom validation
-    const periodSelect = screen.getByLabelText('Période');
+    // Period custom validation inside the shared FilterBar region
+    const filterRegion = screen.getByRole('region', {
+      name: tFr('overviewFilters'),
+    });
+    expect(
+      within(filterRegion).getByText(tFr('overviewRefineList')),
+    ).toBeTruthy();
+    expect(filterRegion.textContent).toContain('1/1 affichées');
+    expect(
+      within(filterRegion).getByRole('button', {
+        name: tFr('overviewResetFilters'),
+      }),
+    ).toBeTruthy();
+
+    const periodSelect = within(filterRegion).getByLabelText('Période');
     fireEvent.change(periodSelect, { target: { value: 'custom' } });
-    const fromInput = screen.getByLabelText('Du');
-    const toInput = screen.getByLabelText('Au');
+    const fromInput = within(filterRegion).getByLabelText('Date de début');
+    const toInput = within(filterRegion).getByLabelText('Date de fin');
     fireEvent.change(fromInput, { target: { value: '2026-12-10' } });
     fireEvent.change(toInput, { target: { value: '2026-12-05' } });
     expect(
-      screen.getByText(tFr('auditJournalCustomRangeInvalidMessage')),
+      within(filterRegion).getByText(
+        tFr('auditJournalCustomRangeInvalidMessage'),
+      ),
     ).toBeTruthy();
 
     fireEvent.change(toInput, { target: { value: '2026-12-14' } });
@@ -560,6 +576,7 @@ describe('AuditJournalView', () => {
     render(
       <PersonalJournalModal
         activeOrganizationId={4}
+        organizationName="Aquarium de Paris"
         isOpen
         onClose={onClose}
         onOpenBoxByCode={onOpenBoxByCode}
@@ -574,7 +591,11 @@ describe('AuditJournalView', () => {
       );
     });
     expect(screen.queryByLabelText('Personne')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Journal' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', {
+        name: 'Mon journal d’activité à Aquarium de Paris',
+      }),
+    ).toBeTruthy();
 
     const boxLink = await screen.findByRole('link', { name: 'JRN-AAA-1.001' });
     fireEvent.click(boxLink);
@@ -650,7 +671,9 @@ describe('AuditJournalView', () => {
 
     fireEvent.click(trigger);
 
-    const dialog = screen.getByRole('dialog', { name: 'Journal' });
+    const dialog = screen.getByRole('dialog', {
+      name: 'Mon journal d’activité à Aquarium de Paris',
+    });
     const closeButton = within(dialog).getByRole('button', { name: 'Fermer' });
     expect(document.activeElement).toBe(closeButton);
 
@@ -669,7 +692,11 @@ describe('AuditJournalView', () => {
 
     // Escape closes the modal and restores focus to the Journal trigger
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Journal' })).toBeNull();
+    expect(
+      screen.queryByRole('dialog', {
+        name: 'Mon journal d’activité à Aquarium de Paris',
+      }),
+    ).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
@@ -724,5 +751,228 @@ describe('AuditJournalView', () => {
     const panel = comparisonHeading.parentElement as HTMLElement;
     expect(panel.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
     expect(panel.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
+  });
+
+  it('renders relative day headings, omits the summary sentence, uses the pre-PR177 row layout and slash-separated facts, and omits repeated field label for planned weekday changes', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-14T15:00:00+01:00'));
+      vi.mocked(apiGet).mockResolvedValueOnce(
+        makeResponse({
+          total_count: 462,
+          results: [
+            makeEntry({
+              created_at: '2026-12-14T13:15:00+01:00',
+              action_code: 'box_planned_weekday_updated',
+              group: 'boxes',
+              sentence_key: 'auditActionBoxPlannedWeekdayUpdatedText',
+              details: { planned_weekday: { before: null, after: 4 } },
+              location: null,
+            }),
+            makeEntry({
+              created_at: '2026-12-13T10:00:00+01:00',
+              details: { polypes: 12, ephyrules: 3, salinite_psu: 15 },
+              location: null,
+            }),
+            makeEntry({
+              created_at: '2026-12-11T09:00:00+01:00',
+            }),
+          ],
+        }),
+      );
+
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode="admin"
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      // Summary sentence is removed; FilterBar keeps the N/M count
+      expect(
+        screen.queryByText(/actions sur les 7 derniers jours/i),
+      ).toBeNull();
+      expect(
+        screen.getByRole('region', { name: tFr('overviewFilters') })
+          .textContent,
+      ).toContain('3/462');
+
+      // Reset button is always rendered and disabled when no filter is active
+      const resetButton = screen.getByRole('button', {
+        name: tFr('overviewResetFilters'),
+      }) as HTMLButtonElement;
+      expect(resetButton.disabled).toBe(true);
+
+      const headings = screen.getAllByRole('heading', { level: 3 });
+      expect(headings).toHaveLength(3);
+      expect(headings[0].textContent).toContain(
+        'Aujourd’hui, lundi 14 décembre',
+      );
+      expect(headings[1].textContent).toContain('Hier, dimanche 13 décembre');
+      expect(headings[2].textContent).toContain('Vendredi 11 décembre');
+
+      const rows = screen.getAllByRole('listitem');
+      expect(rows[0].classList.contains('admin-audit-entry')).toBe(true);
+      expect(
+        rows[0].querySelector('strong.admin-audit-author')?.textContent,
+      ).toBe('Mina Member');
+      const detailsLine = rows[0].querySelector('p:not(.admin-audit-summary)');
+      expect(detailsLine?.textContent).toContain('aucun jour');
+      expect(detailsLine?.textContent).toContain('jeudi');
+      expect(detailsLine?.textContent).not.toContain('Jour de relevé');
+
+      // Slash-separated detail facts matching pre-PR177 AdminAuditSection
+      expect(rows[1].textContent).toContain('Polypes 12');
+      expect(rows[1].textContent).toContain('/Éphyrules 3');
+      expect(rows[1].textContent).toContain('/Salinité (PSU) 15 PSU');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves focus into the Type popover on open, cycles Tab inside it, and returns focus to trigger on Escape', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(makeResponse());
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    await screen.findByRole('listitem');
+
+    const trigger = screen.getByRole('button', { name: tFr('auditMetaType') });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const popover = screen.getByRole('dialog', { name: tFr('auditMetaType') });
+    const focusables = Array.from(
+      popover.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled)',
+      ),
+    );
+    expect(focusables.length).toBeGreaterThan(1);
+    expect(document.activeElement).toBe(focusables[0]);
+
+    // Shift+Tab from first wraps to last
+    fireEvent.keyDown(popover, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(focusables[focusables.length - 1]);
+
+    // Tab from last wraps to first
+    fireEvent.keyDown(popover, { key: 'Tab' });
+    expect(document.activeElement).toBe(focusables[0]);
+
+    // Escape closes popover and restores focus to trigger
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(
+      screen.queryByRole('dialog', { name: tFr('auditMetaType') }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('resets loading/refreshing state when switching to an incomplete custom period while a request is pending', async () => {
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(makeResponse())
+      .mockImplementationOnce(() => new Promise<JournalResponse>(() => {}));
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    await screen.findByRole('listitem');
+
+    // Trigger a pending request (switch to 30d)
+    const periodSelect = screen.getByLabelText(
+      tFr('auditJournalFilterPeriod'),
+    ) as HTMLSelectElement;
+    fireEvent.change(periodSelect, { target: { value: '30d' } });
+    await waitFor(() => {
+      expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
+    });
+
+    // Switch to custom with empty dates before the 30d request resolves
+    fireEvent.change(periodSelect, { target: { value: 'custom' } });
+    await waitFor(() => {
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    });
+  });
+
+  it('uses the 3-column personal row layout without author or white card wrapper, and formats French decimals with commas', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            action_code: 'institution_temperature_thresholds_updated',
+            group: 'environment',
+            sentence_key:
+              'auditActionInstitutionTemperatureThresholdsUpdatedText',
+            facts: {},
+            box: null,
+            location: null,
+            details: {
+              temperature_watch_threshold_c: { before: '1.5', after: '1.9' },
+              temperature_out_threshold_c: 0.5,
+            },
+          }),
+        ],
+      }),
+    );
+
+    const { container } = render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="personal"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const row = await screen.findByRole('listitem');
+    expect(container.querySelector('.admin-audit-page-body')).toBeNull();
+    expect(
+      row.querySelector('article.admin-audit-row.is-personal'),
+    ).toBeTruthy();
+    expect(row.querySelector('.admin-audit-author')).toBeNull();
+    expect(row.textContent).toContain('1,5');
+    expect(row.textContent).toContain('1,9');
+    expect(row.textContent).toContain('0,5 °C');
+  });
+
+  it('wraps Administration > History rows inside the white .admin-audit-page-body card', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(makeResponse());
+
+    const { container } = render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    await screen.findByRole('listitem');
+    const card = container.querySelector('.admin-audit-page-body');
+    expect(card).toBeTruthy();
+    expect(card?.querySelector('.admin-audit-stream')).toBeTruthy();
   });
 });

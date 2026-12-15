@@ -582,7 +582,7 @@ it('shows the recent actions panel with clickable box codes and personal journal
   expect(onOpenBoxByCode).toHaveBeenCalledExactlyOnceWith('TUB-NOR-1.001');
 
   const journalButton = panel.getByRole('button', {
-    name: en('auditJournalTitle'),
+    name: en('pilotageActionsSeeAll'),
   });
   await user.click(journalButton);
   expect(onOpenPersonalJournal).toHaveBeenCalledExactlyOnceWith();

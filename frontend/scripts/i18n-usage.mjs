@@ -60,7 +60,6 @@ export const usageExceptions = Object.freeze({
       'auditLinkedActionsEmpty',
       'auditLinkedActionsTitle',
       'auditViewLinkedActions',
-      'pilotageActionsSeeAll',
     ].map((key) => [
       key,
       'History screens migration: Administration History and Home My actions now use the projected journal API and full-screen Journal. Retain validated translations pending a dead-key batch.',

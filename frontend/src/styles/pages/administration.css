@@ -307,8 +307,11 @@ button.account-overview-card {
   grid-template-columns: 56px minmax(120px, 160px) minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--space-3);
-  min-height: 72px;
   padding: var(--space-3) var(--space-2);
+}
+
+.admin-audit-row.is-personal {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
 }
 
 .admin-audit-time {
@@ -404,6 +407,10 @@ button.account-overview-card {
   }
   .admin-audit-row {
     grid-template-columns: 52px minmax(100px, 130px) minmax(0, 1fr) auto;
+  }
+
+  .admin-audit-row.is-personal {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
   }
 }
 

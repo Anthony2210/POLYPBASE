@@ -121,8 +121,8 @@ release or deployment date.
   action rows when available and fit
   as many additional whole rows as the matching card height allows, without
   inner scrolling. On tablet, show up to five rows. **View all** opens the
-  paginated personal actions section at `/profile#profile-actions`, replacing
-  the v2 full-screen Journal dialog.
+  personal journal dialog (`PersonalJournalModal`), showing the signed-in
+  user's full activity log in the active institution.
 
 ## Ordinary box creation
 

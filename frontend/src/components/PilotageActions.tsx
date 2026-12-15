@@ -10,9 +10,10 @@ import {
 import { apiGet } from '../api/client';
 import { getLanguageLocale, type Translator } from '../i18n';
 import {
+  formatJournalCompactTime,
   formatJournalDateTime,
   formatJournalDayHeading,
-  formatJournalTime,
+  formatJournalPlainSentence,
   getBrowserTimeZone,
   getJournalEntryKey,
   type JournalEntry,
@@ -113,11 +114,15 @@ function ActionRows({
                   entry.created_at,
                   timeZone,
                   locale,
+                  t,
                 )}{' '}
               </span>
-              {formatJournalTime(entry.created_at, timeZone, locale)}
+              {formatJournalCompactTime(entry.created_at, timeZone, locale)}
             </time>
-            <span className={styles.summary}>
+            <span
+              className={styles.summary}
+              title={formatJournalPlainSentence(entry, t)}
+            >
               <JournalSentence
                 entry={entry}
                 onOpenBoxByCode={onOpenBoxByCode}
@@ -227,10 +232,10 @@ export default function PilotageActions({
         <h2 id={headingId}>{t('pilotageActionsHeading')}</h2>
         <button
           type="button"
-          className={styles.journalButton}
+          className={`entity-link ${styles.journalButton}`}
           onClick={() => onOpenPersonalJournal()}
         >
-          {t('auditJournalTitle')}
+          {t('pilotageActionsSeeAll')}
         </button>
       </header>
       <ScopedActions

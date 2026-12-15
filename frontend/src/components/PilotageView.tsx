@@ -115,6 +115,14 @@ export default function PilotageView({
     useState(0);
   const [isPersonalJournalOpen, setIsPersonalJournalOpen] = useState(false);
   const canCreateBox = userCanCreateBoxes(profile);
+  const activeOrganizationName =
+    activeOrganizationId == null
+      ? null
+      : profile?.active_organization?.id === activeOrganizationId
+        ? profile.active_organization.name
+        : (profile?.organizations?.find(
+            (organization) => organization.id === activeOrganizationId,
+          )?.name ?? null);
   const emptyMessage = t(
     statusFilter === 'all' ? 'searchNoResults' : 'searchNoFilteredResults',
   );
@@ -359,6 +367,7 @@ export default function PilotageView({
 
         <PersonalJournalModal
           activeOrganizationId={activeOrganizationId}
+          organizationName={activeOrganizationName}
           isOpen={isPersonalJournalOpen}
           onClose={() => setIsPersonalJournalOpen(false)}
           onOpenBoxByCode={onOpenBoxByCode}

@@ -977,6 +977,16 @@ export const auditHistory = {
     en: 'The end date must be on or after the start date.',
     ja: '終了日は開始日以降にしてください。',
   },
+  auditJournalDateFrom: {
+    fr: 'Date de début',
+    en: 'Start date',
+    ja: '開始日',
+  },
+  auditJournalDateTo: {
+    fr: 'Date de fin',
+    en: 'End date',
+    ja: '終了日',
+  },
   auditJournalDayCountMany: {
     fr: '{count} actions',
     en: '{count} actions',
@@ -986,6 +996,16 @@ export const auditHistory = {
     fr: '1 action',
     en: '1 action',
     ja: '1件',
+  },
+  auditJournalDayToday: {
+    fr: 'Aujourd’hui, {date}',
+    en: 'Today, {date}',
+    ja: '今日（{date}）',
+  },
+  auditJournalDayYesterday: {
+    fr: 'Hier, {date}',
+    en: 'Yesterday, {date}',
+    ja: '昨日（{date}）',
   },
   auditJournalErrorTitle: {
     fr: 'Impossible de charger le journal.',
@@ -1036,6 +1056,16 @@ export const auditHistory = {
     fr: 'Boîte, ancien code, espèce, emplacement ou note',
     en: 'Box, former code, species, location, or note',
     ja: '容器、旧コード、種、設置場所、メモ',
+  },
+  auditJournalPersonalTitle: {
+    fr: 'Mon journal d’activité',
+    en: 'My activity log',
+    ja: '操作履歴',
+  },
+  auditJournalPersonalTitleAtOrganization: {
+    fr: 'Mon journal d’activité à {organization}',
+    en: 'My activity log at {organization}',
+    ja: '{organization}の操作履歴',
   },
   auditJournalRefreshing: {
     fr: 'Actualisation du journal',

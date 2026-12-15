@@ -90,6 +90,7 @@ and domain transitions on the backend.
 
 ## UI and CSS
 
+New UI reuses existing classes, tokens and components; a new visual style needs an approved mockup.
 Use existing components and semantic color, spacing, and typography tokens.
 Reuse translated input placeholders and shared loading placeholders such as
 [`SkeletonRows`](../frontend/src/components/SkeletonRows.tsx). A placeholder does
