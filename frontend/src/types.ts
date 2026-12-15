@@ -1099,15 +1099,10 @@ export type AuditContext = {
   };
 };
 
-export type EditableMeasurement = {
+export type MeasurementCorrectionHandle = {
   id: number;
   box_id: number;
   box_code: string;
-  measured_on: string;
-  polyp_count: number;
-  ephyrae_count: number;
-  salinity_psu: string;
-  notes: string;
 };
 
 export type PersonalActionResource = {

@@ -21,6 +21,7 @@ import type {
   BoxInventoryBatchResult,
   BoxItem,
   BoxQualifyPayload,
+  MeasurementCorrectionHandle,
   MembershipRole,
   NewMemberPayload,
   ResponsableRelinquishResponse,
@@ -81,7 +82,7 @@ import { userCanAccessAdministration } from '../utils/profilePermissions';
 import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
 import sectionNavStyles from './AdminSectionNav.module.css';
 
-export type { EditableMeasurement } from '../types';
+export type { MeasurementCorrectionHandle } from '../types';
 
 const ADMIN_SECTIONS = [
   { key: 'accounts', label: 'adminTabUsers' },
@@ -940,6 +941,7 @@ export default function AdminView({
   onDeactivateBox,
   onQualifyBox,
   onReactivateBox,
+  onEditMeasurement,
   speciesTarget,
   speciesBoxTableVersion,
   onOpenSpecies,
@@ -998,6 +1000,7 @@ export default function AdminView({
     boxId: number,
     payload: BoxActivatePayload,
   ) => Promise<void>;
+  onEditMeasurement: (measurement: MeasurementCorrectionHandle) => void;
   t: Translator;
   zones: ThermalZone[];
 }) {
@@ -1103,6 +1106,7 @@ export default function AdminView({
             <AdminAuditSection
               activeOrganizationId={activeOrganizationId}
               key={activeOrganizationId}
+              onEditMeasurement={onEditMeasurement}
               onOpenBoxByCode={onOpenBoxByCode}
               t={t}
             />
