@@ -1,9 +1,81 @@
+import itertools
 import re
+from datetime import timedelta
 
 from django.conf import settings
-from django.utils import translation
+from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone, translation
 
-from .models import UserPreference
+from .models import AccountSession, UserPreference
+from .session_metadata import ACTIVITY, SIGN_IN, classify_device, session_time
+
+
+class AccountSessionMiddleware(SessionMiddleware):
+    """Record activity alongside Django's existing database session save."""
+
+    activity_interval = timedelta(minutes=5)
+    _activity_updates = itertools.count(1)
+
+    def process_response(self, request, response):
+        session = request.session
+        if response.status_code >= 400 or not session.modified:
+            return super().process_response(request, response)
+
+        user_id = session.get(SESSION_KEY)
+        if user_id is None:
+            return super().process_response(request, response)
+
+        now = timezone.now()
+        cutoff = now - self.activity_interval
+        last_activity = session_time(session.get(ACTIVITY))
+        if (
+            last_activity is not None
+            and last_activity > cutoff
+            and session.session_key == request.COOKIES.get(settings.SESSION_COOKIE_NAME)
+        ):
+            return super().process_response(request, response)
+
+        session[ACTIVITY] = now.isoformat()
+        with transaction.atomic():
+            # Saving first obtains the session-row lock and handles a concurrent
+            # deletion the same way as stock Django: never recreate that key.
+            response = super().process_response(request, response)
+            tracked, created = AccountSession.objects.get_or_create(
+                session_id=session.session_key,
+                user_id=user_id,
+                defaults=self._initial_metadata(request, now),
+            )
+            if not created:
+                AccountSession.objects.filter(
+                    pk=tracked.pk, last_activity_at__lte=cutoff
+                ).update(last_activity_at=now)
+        if next(self._activity_updates) % 100 == 0:
+            self._prune_inactive_metadata(now)
+        return response
+
+    @staticmethod
+    def _prune_inactive_metadata(now):
+        # Django expires the underlying credentials independently of this table.
+        # The outer join also catches sessions removed by an older worker.
+        stale = AccountSession.objects.filter(
+            Q(session__expire_date__isnull=True) | Q(session__expire_date__lte=now)
+        )
+        ids = list(stale.order_by("pk").values_list("pk", flat=True)[:100])
+        stale.filter(pk__in=ids).delete()
+
+    @staticmethod
+    def _initial_metadata(request, now):
+        device, browser, os = classify_device(request.META.get("HTTP_USER_AGENT", ""))
+        return {
+            "device": device,
+            "browser": browser,
+            "os": os,
+            "signed_in_at": session_time(request.session.get(SIGN_IN)),
+            "last_activity_at": now,
+        }
 
 
 class UserInterfaceLanguageMiddleware:

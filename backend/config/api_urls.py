@@ -12,9 +12,14 @@ from apps.accounts.api_views import (
     PersonalAuditLogListAPIView,
     PasswordResetConfirmAPIView,
     PasswordResetRequestAPIView,
+    ProfilePasswordLinkAPIView,
     SessionLoginAPIView,
     SessionLogoutAPIView,
     UserProfileAPIView,
+)
+from apps.accounts.session_api import (
+    ProfileSessionCloseAPIView,
+    ProfileSessionListAPIView,
 )
 from apps.cultures.box_donation_api import (
     BoxDonationCancelAPIView,
@@ -189,6 +194,26 @@ urlpatterns = [
     ),
     path("auth/session/", SessionLoginAPIView.as_view(), name="api_session_login"),
     path("auth/logout/", SessionLogoutAPIView.as_view(), name="api_session_logout"),
+    path(
+        "profile/password-link/",
+        ProfilePasswordLinkAPIView.as_view(),
+        name="api_profile_password_link",
+    ),
+    path(
+        "profile/sessions/",
+        ProfileSessionListAPIView.as_view(),
+        name="api_profile_sessions",
+    ),
+    path(
+        "profile/sessions/<uuid:session_id>/close/",
+        ProfileSessionCloseAPIView.as_view(),
+        name="api_profile_session_close",
+    ),
+    path(
+        "profile/sessions/close-others/",
+        ProfileSessionCloseAPIView.as_view(),
+        name="api_profile_sessions_close_others",
+    ),
     path(
         "auth/password-reset/",
         PasswordResetRequestAPIView.as_view(),

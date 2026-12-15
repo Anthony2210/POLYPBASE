@@ -44,6 +44,11 @@ export const profilePreferences = {
     en: 'Tablet',
     ja: 'タブレット',
   },
+  profileDeviceUnknown: {
+    fr: 'Appareil inconnu',
+    en: 'Unknown device',
+    ja: '不明な端末',
+  },
   profileFullAccess: {
     fr: 'Accès complet',
     en: 'Full access',
@@ -74,6 +79,41 @@ export const profilePreferences = {
     en: 'Default overview grouping',
     ja: '一覧の既定のグループ分け',
   },
+  profilePasswordLinkAction: {
+    fr: 'Recevoir le lien par e-mail',
+    en: 'Send me the link by email',
+    ja: 'リンクをメールで受け取る',
+  },
+  profilePasswordLinkEmailText: {
+    fr: 'Le lien sera envoyé à {email}.',
+    en: 'The link will be sent to {email}.',
+    ja: 'リンクは {email} に送信されます。',
+  },
+  profilePasswordLinkError: {
+    fr: 'Impossible d’envoyer le lien pour le moment. Réessayez plus tard.',
+    en: 'The link could not be sent. Try again later.',
+    ja: 'リンクを送信できませんでした。時間をおいてもう一度お試しください。',
+  },
+  profilePasswordLinkHelp: {
+    fr: 'Le lien est à usage unique et expire rapidement. Les autres sessions seront fermées après le changement de mot de passe.',
+    en: 'The link can only be used once and expires soon. Changing your password closes your other sessions.',
+    ja: 'リンクは一度だけ使用でき、有効期限は短時間です。パスワードを変更すると、他のセッションは終了します。',
+  },
+  profilePasswordLinkSentMessage: {
+    fr: 'Lien envoyé. Pensez à vérifier vos courriers indésirables.',
+    en: 'Link sent. Remember to check your spam folder.',
+    ja: 'リンクを送信しました。迷惑メールフォルダーもご確認ください。',
+  },
+  profilePasswordNoEmailText: {
+    fr: 'Aucune adresse e-mail n’est renseignée pour ce compte.',
+    en: 'This account has no email address.',
+    ja: 'このアカウントにはメールアドレスが登録されていません。',
+  },
+  profilePasswordTitle: {
+    fr: 'Changer le mot de passe',
+    en: 'Change password',
+    ja: 'パスワードの変更',
+  },
   profilePreferences: {
     fr: 'Préférences',
     en: 'Preferences',
@@ -88,6 +128,81 @@ export const profilePreferences = {
     fr: 'Sécurité',
     en: 'Security',
     ja: 'セキュリティ',
+  },
+  profileSecurityThrottledError: {
+    fr: 'Trop de tentatives. Réessayez plus tard.',
+    en: 'Too many attempts. Try again later.',
+    ja: '試行回数が上限に達しました。時間をおいてもう一度お試しください。',
+  },
+  profileSessionCloseAction: {
+    fr: 'Fermer la session',
+    en: 'Close session',
+    ja: 'セッションを終了',
+  },
+  profileSessionCloseTitle: {
+    fr: 'Fermer la session « {device} » ?',
+    en: 'Close the session on “{device}”?',
+    ja: '「{device}」のセッションを終了しますか？',
+  },
+  profileSessionCurrent: {
+    fr: 'Cet appareil',
+    en: 'This device',
+    ja: 'この端末',
+  },
+  profileSessionLastActivity: {
+    fr: 'Dernière activité',
+    en: 'Last activity',
+    ja: '最終利用日時',
+  },
+  profileSessionPasswordError: {
+    fr: 'Mot de passe incorrect.',
+    en: 'Incorrect password.',
+    ja: 'パスワードが違います。',
+  },
+  profileSessionPasswordRequired: {
+    fr: 'Saisissez votre mot de passe.',
+    en: 'Enter your password.',
+    ja: 'パスワードを入力してください。',
+  },
+  profileSessionSignedIn: {
+    fr: 'Connecté depuis',
+    en: 'Signed in since',
+    ja: 'ログイン日時',
+  },
+  profileSessionStaleError: {
+    fr: 'Cette session ne peut plus être fermée.',
+    en: 'This session can no longer be closed.',
+    ja: 'このセッションは終了できなくなりました。',
+  },
+  profileSessionsClosedMessage: {
+    fr: 'Liste des sessions mise à jour.',
+    en: 'Session list updated.',
+    ja: 'セッション一覧を更新しました。',
+  },
+  profileSessionsCloseOthersAction: {
+    fr: 'Fermer toutes les autres',
+    en: 'Close all other sessions',
+    ja: '他のセッションをすべて終了',
+  },
+  profileSessionsCloseOthersTitle: {
+    fr: 'Fermer toutes les autres sessions ?',
+    en: 'Close all other sessions?',
+    ja: '他のセッションをすべて終了しますか？',
+  },
+  profileSessionsEmpty: {
+    fr: 'Aucune session à afficher.',
+    en: 'No sessions to display.',
+    ja: '表示するセッションはありません。',
+  },
+  profileSessionsLoadError: {
+    fr: 'Impossible de charger les sessions.',
+    en: 'Could not load sessions.',
+    ja: 'セッションを読み込めませんでした。',
+  },
+  profileSessionsTitle: {
+    fr: 'Sessions actives',
+    en: 'Active sessions',
+    ja: '有効なセッション',
   },
   profileTitle: {
     fr: 'Mon profil',

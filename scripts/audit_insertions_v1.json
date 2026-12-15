@@ -7,9 +7,13 @@
         {"scope": "InstitutionResponsableRelinquishAPIView.post", "operation": "create", "fingerprint": "8e14b3394eef182580c3122908b48941db08026b7d225113b7bb4bc36dcb10cf", "count": 1},
         {"scope": "OrganizationInvitationResendAPIView.post", "operation": "create", "fingerprint": "f53a17bc78f4af4646405168361f6ec96ef248a8f4aed65153fd48bb8263d143", "count": 1},
         {"scope": "OrganizationMemberListCreateAPIView.post", "operation": "create", "fingerprint": "4a529e9cd4a47004d86225443d99945b2408cc6b9a6ad5a08debc16e638037f1", "count": 1},
-        {"scope": "OrganizationMembershipDetailAPIView.patch", "operation": "create", "fingerprint": "d5b1f4658340d8290fd36c0599933304546b87cb5b3984cb47e7b142c655ff94", "count": 1},
-        {"scope": "PasswordResetConfirmAPIView.post", "operation": "create", "fingerprint": "5fa68117c722a4678cecbba924fd494d217ce662b4cff3e0679e334bceb28f49", "count": 1},
-        {"scope": "_record_failed_login", "operation": "create", "fingerprint": "42486a95df1279e4875f467e37a0538655e473074e8c8fe4f4a5c5bc7e53c1b2", "count": 1}
+        {"scope": "OrganizationMembershipDetailAPIView.patch", "operation": "create", "fingerprint": "d5b1f4658340d8290fd36c0599933304546b87cb5b3984cb47e7b142c655ff94", "count": 1}
+      ]
+    },
+    "backend/apps/accounts/auth_failures.py": {
+      "reason": "Keep the shared legacy failed-sign-in audit writer consistent across sign-in and password re-check paths.",
+      "sites": [
+        {"scope": "record_failed_login", "operation": "create", "fingerprint": "42486a95df1279e4875f467e37a0538655e473074e8c8fe4f4a5c5bc7e53c1b2", "count": 1}
       ]
     },
     "backend/apps/accounts/management/commands/set_institution_responsable.py": {
@@ -506,6 +510,12 @@
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
         {"scope": "LinkReplacementTests.test_each_audit_failure_rolls_back_deactivation_creation_and_audits.fail_audit", "operation": "create", "fingerprint": "f17f0e251853ca5008db2c50978b3e3d9e0bb769109307f7a03fab52768f1fc0", "count": 1}
+      ]
+    },
+    "backend/apps/audit/writer.py": {
+      "reason": "Write catalogue-validated account security events with no credential or device facts.",
+      "sites": [
+        {"scope": "write_account_security_action", "operation": "create", "fingerprint": "26f337855f18d01ad2bf1eace04dac3b22f910de5324d0ecee272e352b5078a0", "count": 1}
       ]
     },
     "backend/apps/organizations/temperature_thresholds.py": {

@@ -34,14 +34,18 @@ class ResendAuthorizationUsesLockedStateTests(InvitationTestCase):
             return real_lock(actor, organization, role=role)
 
         self.login(self.admin)
-        with patch.object(api_views, "_lock_invitation_organization", promote_then_lock):
+        with patch.object(
+            api_views, "_lock_invitation_organization", promote_then_lock
+        ):
             response = self.resend(membership.id)
 
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["code"], "responsable_required")
         self.assertFalse(AccountInvitation.objects.exists())
         self.assertEqual(mail.outbox, [])
-        self.assertFalse(AuditLog.objects.filter(description="Member invitation resent").exists())
+        self.assertFalse(
+            AuditLog.objects.filter(description="Member invitation resent").exists()
+        )
 
     def test_admin_loses_admin_role_before_resend(self):
         membership = self.make_legacy_invitation()
@@ -75,7 +79,9 @@ class ConfirmationRevalidatesUnderLockTests(InvitationTestCase):
         membership.user.refresh_from_db()
         self.assertFalse(membership.user.has_usable_password())
         self.assertFalse(
-            AuditLog.objects.filter(description="Password reset from the login page").exists()
+            AuditLog.objects.filter(
+                metadata__catalogue_action__code="password_reset"
+            ).exists()
         )
 
     def test_link_used_by_a_concurrent_confirmation_is_refused(self):
@@ -128,13 +134,19 @@ class ConfirmationRevalidatesUnderLockTests(InvitationTestCase):
 
         reset = self.client.post(
             reverse("api_password_reset_confirm"),
-            data={"uid": uid, "token": default_token_generator.make_token(user), "password": PASSWORD},
+            data={
+                "uid": uid,
+                "token": default_token_generator.make_token(user),
+                "password": PASSWORD,
+            },
             content_type="application/json",
         )
 
         self.assertEqual(reset.status_code, 204)
         # The invitation link is spent too: the password hash it covers changed.
-        self.assertEqual(self.confirm(uid, invitation_token, ISSUED_AT).status_code, 400)
+        self.assertEqual(
+            self.confirm(uid, invitation_token, ISSUED_AT).status_code, 400
+        )
         self.login(self.admin)
         self.assertEqual(self.invitations().json()["invitations"], [])
 
@@ -174,17 +186,27 @@ class TokenBindingTests(InvitationTestCase):
         second_token = invitation_token_generator.make_token(second)
 
         self.assertNotEqual(first_token.split("-")[-1], second_token.split("-")[-1])
-        self.assertTrue(invitation_token_generator.check_token(first, first_token, now=ISSUED_AT))
-        self.assertFalse(invitation_token_generator.check_token(second, first_token, now=ISSUED_AT))
-        self.assertFalse(invitation_token_generator.check_token(first, second_token, now=ISSUED_AT))
+        self.assertTrue(
+            invitation_token_generator.check_token(first, first_token, now=ISSUED_AT)
+        )
+        self.assertFalse(
+            invitation_token_generator.check_token(second, first_token, now=ISSUED_AT)
+        )
+        self.assertFalse(
+            invitation_token_generator.check_token(first, second_token, now=ISSUED_AT)
+        )
 
     def test_digest_of_one_invitation_cannot_be_relabelled_for_another(self):
         user, first, second = self._two_invitations_for_one_user()
         digest = invitation_token_generator.make_token(first).split("-")[-1]
-        relabelled = f"{int_to_base36(second.pk)}-{int_to_base36(second.generation)}-{digest}"
+        relabelled = (
+            f"{int_to_base36(second.pk)}-{int_to_base36(second.generation)}-{digest}"
+        )
         uid = urlsafe_base64_encode(force_bytes(user.pk))
 
-        response = self.confirm(uid, f"{INVITATION_TOKEN_PREFIX}{relabelled}", ISSUED_AT)
+        response = self.confirm(
+            uid, f"{INVITATION_TOKEN_PREFIX}{relabelled}", ISSUED_AT
+        )
 
         self.assertEqual(response.status_code, 400)
 
@@ -194,7 +216,9 @@ class TokenBindingTests(InvitationTestCase):
         foreign = Organization.objects.create(name="Foreign")
         first.membership.organization_id = foreign.pk
 
-        self.assertFalse(invitation_token_generator.check_token(first, token, now=ISSUED_AT))
+        self.assertFalse(
+            invitation_token_generator.check_token(first, token, now=ISSUED_AT)
+        )
 
     def test_token_of_one_user_does_not_work_with_another_uid(self):
         self.login(self.admin)
@@ -219,17 +243,23 @@ class ResendResponseAfterCommitTests(InvitationTestCase):
         def deliver_then_invitee_accepts(user, invitation):
             real_deliver(user, invitation)
             # From here on the membership is no longer a pending invitation.
-            get_user_model().objects.filter(pk=user.pk).update(password="md5$x$accepted")
+            get_user_model().objects.filter(pk=user.pk).update(
+                password="md5$x$accepted"
+            )
 
         self.login(self.admin)
-        with patch.object(api_views, "_deliver_invitation_email", deliver_then_invitee_accepts):
+        with patch.object(
+            api_views, "_deliver_invitation_email", deliver_then_invitee_accepts
+        ):
             response = self.resend(membership.id)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["invitation"]["id"], membership.id)
         self.assertEqual(response.json()["invitation"]["status"], "pending")
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(AccountInvitation.objects.get(membership=membership).generation, 1)
+        self.assertEqual(
+            AccountInvitation.objects.get(membership=membership).generation, 1
+        )
 
 
 class HiddenInvitationTests(InvitationTestCase):
@@ -239,7 +269,9 @@ class HiddenInvitationTests(InvitationTestCase):
         self.login(self.admin)
 
         listed = [item["id"] for item in self.invitations().json()["invitations"]]
-        members = self.client.get(self.members_url, **self._header(self.paris)).json()["members"]
+        members = self.client.get(self.members_url, **self._header(self.paris)).json()[
+            "members"
+        ]
 
         self.assertEqual(listed, [visible.id])
         self.assertNotIn(hidden.user.email, {member["email"] for member in members})
@@ -290,14 +322,20 @@ class LegacyClassificationTests(InvitationTestCase):
             action=AuditLog.Action.CREATION,
             object_type="account",
             description="Member access created",
-            metadata={"user_id": membership.user_id, "membership_id": membership.id + 999},
+            metadata={
+                "user_id": membership.user_id,
+                "membership_id": membership.id + 999,
+            },
         )
         AuditLog.objects.create(
             organization=self.paris,
             action=AuditLog.Action.CREATION,
             object_type="account",
             description="Member access created",
-            metadata={"user_id": membership.user_id + 999, "membership_id": membership.id},
+            metadata={
+                "user_id": membership.user_id + 999,
+                "membership_id": membership.id,
+            },
         )
         self.login(self.admin)
 
@@ -318,7 +356,9 @@ class LegacyClassificationTests(InvitationTestCase):
 
     def test_account_that_already_logged_in_is_not_a_legacy_invitation(self):
         membership = self.make_legacy_invitation("logged-in")
-        get_user_model().objects.filter(pk=membership.user_id).update(last_login=ISSUED_AT)
+        get_user_model().objects.filter(pk=membership.user_id).update(
+            last_login=ISSUED_AT
+        )
         self.login(self.admin)
 
         self.assertNotIn(membership.user.email, self.listed())
@@ -378,6 +418,8 @@ class ResendStateTests(InvitationTestCase):
 
         self.assertEqual(self.resend(membership.id, moment=expires_at).status_code, 409)
         self.assertEqual(
-            self.resend(membership.id, moment=expires_at + timedelta(seconds=1)).status_code,
+            self.resend(
+                membership.id, moment=expires_at + timedelta(seconds=1)
+            ).status_code,
             200,
         )

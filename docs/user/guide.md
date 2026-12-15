@@ -57,11 +57,23 @@ In **New box**, the DNA evidence link is optional. Enter an HTTP or HTTPS URL.
 Polypbase does not verify the contents of the evidence or pass it on to the
 species, strain, or child boxes.
 
+## Secure your account
+
+Open **Profile > Security** to request a password change link at the address
+shown. Check your spam folder if the message does not arrive. The link can be
+used once and normally expires after an hour. Changing the password signs out
+the other devices using your account.
+
+Under **Active sessions**, look for **This device** to identify the session you
+are using. To sign out another device, select **Close** next to it, or use
+**Close all other sessions**. Enter your account password to confirm. The
+closed devices will have to sign in again. Device names are approximate; older
+sessions may not show every detail.
+
 ## Administration on desktop
 
 On desktop, choose **Administration** in the main navigation. It appears only
-if you can administer the active institution. The shortcut is no longer in
-**Profile**; everything else in Profile is unchanged.
+if you can administer the active institution.
 
 Administration opens on **Team**. The active institution is shown beside the
 page title. The links below appear in this order: **Team**, **Inventory**, **Species**,

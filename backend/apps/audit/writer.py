@@ -1,4 +1,4 @@
-"""Preparation boundary for future catalogue-backed audit writers."""
+"""Preparation and writing boundaries for catalogue-backed audit events."""
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -9,6 +9,15 @@ from apps.measurements.models import Probe
 from apps.taxonomy.models import InstitutionSpecies, Species, Strain
 
 from .catalogue import _ResolvedLabel, _safe_text, validate_action_facts
+from .models import AuditLog
+
+
+ACCOUNT_SECURITY_DESCRIPTIONS = {
+    "password_link_requested": "Password change link requested from Profile",
+    "password_reset": "Password changed using an emailed link",
+    "account_session_closed": "Account session closed from Profile",
+    "other_account_sessions_closed": "Other account sessions closed from Profile",
+}
 
 
 def _loaded_text(instance, field):
@@ -79,3 +88,22 @@ def prepare_audit_action(code, *, action, object_type, facts):
         "fact_schema_version": version,
         "facts": validated,
     }
+
+
+def write_account_security_action(code, *, actor):
+    """Record an account-only event without request, credential or device details.
+
+    Call inside the same transaction for password changes and session revocations.
+    Profile link requests attest to queue acceptance, not email delivery.
+    """
+    description = ACCOUNT_SECURITY_DESCRIPTIONS[code]
+    envelope = prepare_audit_action(
+        code, action=AuditLog.Action.UPDATE, object_type="account", facts={}
+    )
+    return AuditLog.objects.create(
+        user=actor,
+        action=AuditLog.Action.UPDATE,
+        object_type="account",
+        description=description,
+        metadata={"catalogue_action": envelope},
+    )
