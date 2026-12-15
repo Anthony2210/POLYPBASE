@@ -32,7 +32,6 @@ from apps.measurements.models import (
     DailyTemperature,
     HistoricalTemperatureEvidence,
     HistoricalTemperatureReading,
-    Probe,
     ProbeLocationAssignment,
     ProbeTemperatureBucket,
     TemperatureMeasurement,

@@ -865,6 +865,11 @@ class LinkCommandTests(TestCase):
         self.zone = ThermalZone.objects.create(
             organization=self.organization, name="Etuve 25"
         )
+        DailyTemperature.objects.create(
+            thermal_zone=self.zone,
+            date=date(2000, 1, 1),
+            average_temperature_c=Decimal("20.00"),
+        )
 
     def link(self, **options):
         defaults = {
@@ -888,7 +893,12 @@ class LinkCommandTests(TestCase):
         self.assertEqual(assignment.thermal_zone_id, self.zone.pk)
         self.assertFalse(assignment.inferred)
         self.assertIsNone(assignment.created_by_id)
-        self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 2)
+        self.assertEqual(AuditLog.objects.filter(object_type="probe").count(), 3)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                metadata__event="probe_location_assignment_created"
+            ).exists()
+        )
 
     def test_refuses_unknown_zone_and_bad_channel(self):
         with self.assertRaises(CommandError):
