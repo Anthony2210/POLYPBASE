@@ -40,7 +40,7 @@ import {
   memberSpeciesStrainBoxesPath,
   parseMemberSpeciesPath,
 } from './utils/memberSpecies';
-import { openMeasurementCorrection } from './utils/measurementCorrection';
+
 import type {
   DnaValidationMutation,
   MeasurementCorrectionHandle,
@@ -1817,7 +1817,10 @@ export default function App() {
   function editMeasurementFromHistory(
     measurement: MeasurementCorrectionHandle,
   ) {
-    openMeasurementCorrection(measurement, setMeasurementPrefill, openBox);
+    setMeasurementPrefill(measurement);
+    openBox(measurement.box_id, measurement.box_code, () =>
+      setMeasurementPrefill(null),
+    );
   }
 
   function openBoxByCode(code: string) {
