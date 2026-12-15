@@ -59,8 +59,13 @@ class ProfileSessionsTests(TestCase):
             rows = list_sessions(self.user, self.client.session.session_key)
 
         self.assertEqual(len(rows), 2)
-        self.assertEqual(len(queries), 5)
-        session_query = queries[-1]["sql"]
+        real_queries = [
+            query
+            for query in queries
+            if not query["sql"].lstrip().upper().startswith(("SAVEPOINT", "RELEASE"))
+        ]
+        self.assertEqual(len(real_queries), 2)
+        session_query = real_queries[-1]["sql"]
         self.assertIn("accounts_accountsession", session_query)
         self.assertIn('accounts_accountsession"."user_id', session_query)
         self.assertNotIn("IS NULL", session_query)
@@ -158,7 +163,11 @@ class ProfileSessionsTests(TestCase):
         self.assert_security_audit("other_account_sessions_closed")
 
     def assert_security_audit(self, code):
-        audit = AuditLog.objects.get(user=self.user, object_type="account")
+        audit = AuditLog.objects.get(
+            user=self.user,
+            object_type="account",
+            metadata__catalogue_action__code=code,
+        )
         self.assertIsNone(audit.organization_id)
         self.assertEqual(audit.object_id, "")
         self.assertEqual(
@@ -226,6 +235,20 @@ class ProfileSessionsTests(TestCase):
         self.assertFalse(
             AuditLog.objects.filter(user=self.user, object_type="account").exists()
         )
+
+    def test_failed_password_confirmation_is_audited_and_logged_like_a_sign_in(self):
+        target = self.list()[1]
+        with self.assertLogs("apps.accounts.api_views", level="WARNING") as logs:
+            response = self.close(target["id"], "wrong-password")
+
+        self.assertEqual(response.status_code, 400)
+        failure = AuditLog.objects.get(user=self.user, action=AuditLog.Action.LOGIN)
+        self.assertEqual(failure.object_type, "account")
+        self.assertEqual(failure.object_id, self.user.get_username())
+        self.assertEqual(failure.description, "Failed login attempt")
+        self.assertEqual(failure.metadata, {"client_ip": "127.0.0.1"})
+        self.assertTrue(any("Failed login attempt" in line for line in logs.output))
+        self.assertNotIn("wrong-password", "\n".join(logs.output))
 
     @override_settings(AUTH_LOGIN_CLIENT_MAX_FAILURES=2, AUTH_LOGIN_IP_MAX_FAILURES=10)
     def test_failed_confirmation_and_login_share_the_failure_budget(self):

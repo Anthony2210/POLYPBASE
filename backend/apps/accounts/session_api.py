@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 
 from apps.audit.writer import write_account_security_action
 
+from .auth_failures import record_failed_login
 from .auth_responses import normalize_email, too_many_attempts
 from .session_control import (
     has_live_session,
@@ -54,6 +55,8 @@ class ProfileSessionCloseAPIView(APIView):
         verified = check_password(
             confirmation.validated_data["password"], user.password
         )
+        if not verified:
+            record_failed_login(account=user, email=email, client_ip=client_ip)
         retry_seconds = finish_password_attempt(client_ip, email, success=verified)
         if retry_seconds:
             return too_many_attempts(retry_seconds)

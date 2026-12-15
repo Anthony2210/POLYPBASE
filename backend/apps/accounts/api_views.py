@@ -65,6 +65,7 @@ from apps.audit.zone_projection import project_audit_zone_visibility
 from apps.organizations.models import Organization
 
 from . import invitations
+from .auth_failures import record_failed_login as _record_failed_login
 from .auth_responses import canonical_email, normalize_email, too_many_attempts
 from .identity import serialize_user_identity
 from .invitations import (
@@ -146,26 +147,6 @@ def _service_unavailable():
     )
     response["Retry-After"] = "60"
     return response
-
-
-def _record_failed_login(*, account, email, client_ip):
-    """Audit and log every failed sign-in; the password is never recorded."""
-    logger.warning(
-        "Failed login attempt",
-        extra={
-            "email": email,
-            "client_ip": client_ip,
-            "account_id": account.pk if account is not None else None,
-        },
-    )
-    AuditLog.objects.create(
-        user=account,
-        action=AuditLog.Action.LOGIN,
-        object_type="account",
-        object_id=account.get_username() if account is not None else "",
-        description="Failed login attempt",
-        metadata={"client_ip": client_ip},
-    )
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")

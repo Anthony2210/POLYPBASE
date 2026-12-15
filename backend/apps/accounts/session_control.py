@@ -33,6 +33,11 @@ def has_live_session(user, key):
 
 def _enroll_legacy_sessions(user):
     """Import pre-metadata sessions once, without retaining credentials or UA."""
+    if AccountSessionInventory.objects.filter(
+        user=user, legacy_sessions_scanned_at__isnull=False
+    ).exists():
+        return
+
     with transaction.atomic():
         inventory, _created = AccountSessionInventory.objects.get_or_create(user=user)
         inventory = AccountSessionInventory.objects.select_for_update().get(
@@ -67,7 +72,11 @@ def _enroll_legacy_sessions(user):
 
 
 def account_sessions(user):
-    """Yield this user's tracked live sessions after one-time legacy enrollment."""
+    """Yield this user's tracked live sessions after one-time legacy enrollment.
+
+    A session created by an old worker after the scan can be missed until its
+    next request reaches a worker that records session metadata.
+    """
     _enroll_legacy_sessions(user)
     candidates = Session.objects.filter(
         accountsession__user=user, expire_date__gt=timezone.now()
