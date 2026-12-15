@@ -266,7 +266,7 @@ export const adminInventory = {
   },
   boxInventoryStatusPending: {
     fr: 'À vérifier',
-    en: 'Pending',
+    en: 'Needs review',
     ja: '確認待ち',
   },
   boxInventorySuggestionAgeValue: {

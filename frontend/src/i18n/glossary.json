@@ -523,10 +523,9 @@
           "text_sha256": "07297fa94a997d0f807bd37c61993a8821ca406b5e4498e4f0759e50ab154dd4"
         },
         "ja": {
-          "status": "validated",
+          "status": "ai",
           "source_sha256": "07297fa94a997d0f807bd37c61993a8821ca406b5e4498e4f0759e50ab154dd4",
-          "text_sha256": "ae6611afebb1aa76eda2b0fc1fbd7b344410134b79f07a33fa610836d6d499bf",
-          "evidence": "boxInventoryStatusPending"
+          "text_sha256": "ae6611afebb1aa76eda2b0fc1fbd7b344410134b79f07a33fa610836d6d499bf"
         }
       }
     },

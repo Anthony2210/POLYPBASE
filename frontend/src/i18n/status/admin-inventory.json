@@ -891,14 +891,12 @@
       "reviewer": "french-reviewer"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "03a088312dad261f9ef92a40f432f13718cc40d40bdc6ea56900b7f22b847cf9",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "03a088312dad261f9ef92a40f432f13718cc40d40bdc6ea56900b7f22b847cf9"
     },
     "ja": {
-      "status": "validated",
-      "source_sha256": "331551b0de4157c9abc7b72b61b96a2a928fd6db3cdf029c1fc44b08ad633aa6",
-      "reviewer": "japanese-reviewer"
+      "status": "ai",
+      "source_sha256": "07297fa94a997d0f807bd37c61993a8821ca406b5e4498e4f0759e50ab154dd4"
     }
   },
   "boxInventorySuggestionAgeValue": {

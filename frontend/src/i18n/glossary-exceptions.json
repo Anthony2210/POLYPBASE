@@ -14,5 +14,29 @@
     "form": "Needs review",
     "text_sha256": "07297fa94a997d0f807bd37c61993a8821ca406b5e4498e4f0759e50ab154dd4",
     "reason": "This existing audit label is shared by box status and historical temperature status."
+  },
+  {
+    "key": "weeklyMeasurementReadOnly",
+    "language": "en",
+    "term": "read-only-role",
+    "form": "read-only",
+    "text_sha256": "6aac5dc69f520ee8f237f0f72426679063a0fed5625ad923b4129953dd75481a",
+    "reason": "This describes an individual historical measurement record, not an account role."
+  },
+  {
+    "key": "speciesDetailActionsUnavailable",
+    "language": "en",
+    "term": "read-only-role",
+    "form": "read-only",
+    "text_sha256": "7ccfc58ba9b765786cbf76750c234147f1756fd8c8ac09dd9586949a1e1e33c1",
+    "reason": "This describes a historical species reference, not an account role."
+  },
+  {
+    "key": "shareErrorDelivery",
+    "language": "en",
+    "term": "deactivate",
+    "form": "disabled",
+    "text_sha256": "2f9f31f2ad238536edfef32bb4999d13cfda941e401e20001233fb56a66828f9",
+    "reason": "This describes server-side invitation delivery availability, not access deactivation or box tracking."
   }
 ]

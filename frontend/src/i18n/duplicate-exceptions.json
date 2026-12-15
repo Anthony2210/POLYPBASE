@@ -243,9 +243,10 @@
     {
       "keys": [
         "auditValuePendingReview",
-        "boxInventoryReviewMarker"
+        "boxInventoryReviewMarker",
+        "boxInventoryStatusPending"
       ],
-      "reason": "The audit pending-review value and box inventory review marker share the approved lifecycle label in distinct contexts."
+      "reason": "Box status, its inventory marker, and the shared audit value use the same approved label in distinct contexts."
     }
   ]
 }
