@@ -184,12 +184,12 @@ export const auditHistory = {
   },
   auditActionBoxReaderShareCreatedFallbackText: {
     fr: 'Partage de boîte en lecture seule créé',
-    en: 'Read-only box share created',
+    en: 'Box share created in read-only mode',
     ja: '容器の閲覧専用共有を作成しました',
   },
   auditActionBoxReaderShareCreatedText: {
     fr: 'Partage en lecture seule créé pour {boxCode}',
-    en: 'Read-only share created for {boxCode}',
+    en: 'Share for {boxCode} created in read-only mode',
     ja: '{boxCode}の閲覧専用共有を作成しました',
   },
   auditActionBoxReaderShareInvitationAcceptedFallbackText: {

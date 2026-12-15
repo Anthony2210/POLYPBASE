@@ -589,7 +589,7 @@
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "f3e5f4261c7a58ca2a5c77640aee144608dec29784e770589794fcc41f591da0"
+      "source_sha256": "92eb572a75df5541274f05ec7629d7b01f64afd687d3319d3535ddd5abe4949a"
     }
   },
   "auditActionBoxReaderShareCreatedText": {
@@ -603,7 +603,7 @@
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "0af43f20f9df878303c639716fc1ce870edcf62747d70df8667313ab1f789823"
+      "source_sha256": "0b3f61ef0ba65d06638c882c8c573495d6aed6c50ca59243c75bbf92baba85ec"
     }
   },
   "auditActionBoxReaderShareInvitationAcceptedFallbackText": {

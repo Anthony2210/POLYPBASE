@@ -291,7 +291,7 @@ export const adminAccounts = {
   },
   manageViewerAccounts: {
     fr: 'Lecteurs',
-    en: 'Viewers',
-    ja: '閲覧者',
+    en: 'Read-only mode',
+    ja: '閲覧専用',
   },
 };
