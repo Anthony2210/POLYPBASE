@@ -3,7 +3,13 @@ import re
 import uuid
 
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import (
+    HASH_SESSION_KEY,
+    authenticate,
+    get_user_model,
+    login,
+    logout,
+)
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -74,6 +80,7 @@ from .serializers import (
     UserProfileSerializer,
     available_interface_languages,
 )
+from .session_control import owns_session, revoke_other_sessions, valid_session
 from .throttling import (
     LOGIN_CLIENT_ACCOUNT_SCOPE,
     LOGIN_IP_SCOPE,
@@ -354,7 +361,10 @@ class PasswordResetRequestAPIView(APIView):
         return Response({"detail": "CSRF cookie set."})
 
     def post(self, request):
-        email = normalize_email(request.data.get("email"))
+        return self._request_link(request, normalize_email(request.data.get("email")))
+
+    @staticmethod
+    def _request_link(request, email, *, account_id=None):
         client_ip = get_client_ip(request)
 
         # Atomic admission and counter update, honoured before the email
@@ -384,10 +394,28 @@ class PasswordResetRequestAPIView(APIView):
             # status, headers, timing — is identical for known and unknown
             # addresses. A saturated queue or a failed submission answers 503
             # uniformly; it never silently drops a request behind a normal 204.
-            if not queue_password_reset_email(email):
+            accepted = (
+                queue_password_reset_email(email)
+                if account_id is None
+                else queue_password_reset_email(email, account_id=account_id)
+            )
+            if not accepted:
                 return _service_unavailable()
+        elif account_id is not None:
+            # The signed-in user already knows their account email. Don't claim
+            # to have queued a link when delivery is disabled or it is missing.
+            return _service_unavailable()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProfilePasswordLinkAPIView(APIView):
+    """Request a reset link for the authenticated account's own address."""
+
+    def post(self, request):
+        return PasswordResetRequestAPIView._request_link(
+            request, normalize_email(request.user.email), account_id=request.user.pk
+        )
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -426,8 +454,24 @@ class PasswordResetConfirmAPIView(APIView):
             if user is None:
                 # Superseded by a resend, accepted or reset meanwhile.
                 return self._invalid_link()
+            if not token.startswith(INVITATION_TOKEN_PREFIX):
+                current = request.session
+                keep_current = valid_session(current, user)
+                revoke_other_sessions(
+                    user, current.session_key if keep_current else None
+                )
+                if not keep_current and owns_session(current, user):
+                    current.flush()
+            else:
+                keep_current = False
+
             user.set_password(password)
             user.save(update_fields=["password"])
+            if keep_current:
+                # Preserve only an already-authenticated session for this account.
+                # Consuming an emailed link alone never signs a browser in.
+                current.cycle_key()
+                current[HASH_SESSION_KEY] = user.get_session_auth_hash()
 
             # Saving the new password changes the hash the token is derived from, so
             # the link stops working here: it can only be used once.

@@ -114,7 +114,12 @@ class PasswordResetDeliveryTests(TestCase):
         # measured requests do the same INSERT-or-not work on it.
         self.post_reset("warmup@example.org")
 
-        with patch("apps.accounts.api_views.queue_password_reset_email") as queue:
+        # The periodic sweep is account-independent but can add queries to
+        # either measured request depending on the order of the test suite.
+        with (
+            patch("apps.accounts.api_views.queue_password_reset_email") as queue,
+            patch("apps.accounts.throttling._admission_counter", itertools.count(1)),
+        ):
             with CaptureQueriesContext(connection) as known:
                 known_response = self.post_reset("bio@example.org")
             with CaptureQueriesContext(connection) as unknown:

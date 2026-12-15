@@ -12,6 +12,7 @@ from apps.accounts.api_views import (
     PersonalAuditLogListAPIView,
     PasswordResetConfirmAPIView,
     PasswordResetRequestAPIView,
+    ProfilePasswordLinkAPIView,
     SessionLoginAPIView,
     SessionLogoutAPIView,
     UserProfileAPIView,
@@ -183,6 +184,11 @@ urlpatterns = [
     ),
     path("auth/session/", SessionLoginAPIView.as_view(), name="api_session_login"),
     path("auth/logout/", SessionLogoutAPIView.as_view(), name="api_session_logout"),
+    path(
+        "profile/password-link/",
+        ProfilePasswordLinkAPIView.as_view(),
+        name="api_profile_password_link",
+    ),
     path(
         "auth/password-reset/",
         PasswordResetRequestAPIView.as_view(),
