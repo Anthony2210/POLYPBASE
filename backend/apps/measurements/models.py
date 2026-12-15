@@ -714,6 +714,7 @@ class ProbeTemperatureBucket(models.Model):
         related_name="temperature_buckets",
         null=True,
         blank=True,
+        db_index=False,
     )
     period_start = models.DateTimeField()
     period_minutes = models.PositiveSmallIntegerField()
@@ -736,6 +737,10 @@ class ProbeTemperatureBucket(models.Model):
             models.Index(
                 fields=["probe", "last_measured_at"],
                 name="bucket_probe_last_measured_idx",
+            ),
+            models.Index(
+                fields=["location_assignment"],
+                name="probe_bucket_assignment_idx",
             ),
         ]
         constraints = [

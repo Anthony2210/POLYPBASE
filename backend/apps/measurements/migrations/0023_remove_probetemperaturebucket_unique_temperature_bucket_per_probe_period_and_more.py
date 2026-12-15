@@ -4,6 +4,31 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 
+def _bucket_assignment_index():
+    return models.Index(
+        fields=["location_assignment"],
+        name="probe_bucket_assignment_idx",
+    )
+
+
+def add_assignment_index(apps, schema_editor):
+    concurrent = (
+        " CONCURRENTLY" if schema_editor.connection.vendor == "postgresql" else ""
+    )
+    table = schema_editor.quote_name("measurements_probetemperaturebucket")
+    column = schema_editor.quote_name("location_assignment_id")
+    index = schema_editor.quote_name("probe_bucket_assignment_idx")
+    schema_editor.execute(f"CREATE INDEX{concurrent} {index} ON {table} ({column})")
+
+
+def remove_assignment_index(apps, schema_editor):
+    concurrent = (
+        " CONCURRENTLY" if schema_editor.connection.vendor == "postgresql" else ""
+    )
+    index = schema_editor.quote_name("probe_bucket_assignment_idx")
+    schema_editor.execute(f"DROP INDEX{concurrent} {index}")
+
+
 def _bucket_constraint(*, assigned):
     if assigned:
         return models.UniqueConstraint(
@@ -92,6 +117,7 @@ def add_assignment_foreign_key(apps, schema_editor):
         related_name="temperature_buckets",
         to=apps.get_model("measurements", "ProbeLocationAssignment"),
         db_constraint=schema_editor.connection.vendor != "postgresql",
+        db_index=False,
     )
     field.set_attributes_from_name("location_assignment")
     field.model = bucket
@@ -124,6 +150,7 @@ def remove_assignment_foreign_key(apps, schema_editor):
         on_delete=django.db.models.deletion.PROTECT,
         related_name="temperature_buckets",
         to=apps.get_model("measurements", "ProbeLocationAssignment"),
+        db_index=False,
     )
     field.set_attributes_from_name("location_assignment")
     bucket.add_to_class("location_assignment", field)
@@ -152,6 +179,7 @@ class Migration(migrations.Migration):
                     add_assignment_foreign_key,
                     remove_assignment_foreign_key,
                 ),
+                migrations.RunPython(add_assignment_index, remove_assignment_index),
                 migrations.RunPython(validate_assignment_foreign_key, noop),
             ],
             state_operations=[
@@ -164,7 +192,12 @@ class Migration(migrations.Migration):
                         on_delete=django.db.models.deletion.PROTECT,
                         related_name="temperature_buckets",
                         to="measurements.probelocationassignment",
+                        db_index=False,
                     ),
+                ),
+                migrations.AddIndex(
+                    model_name="probetemperaturebucket",
+                    index=_bucket_assignment_index(),
                 ),
             ],
         ),
