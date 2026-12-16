@@ -121,10 +121,10 @@ export function readStoredCreationIntent(
         volume_liters: record!.volume_liters as string | null | undefined,
         notes: record!.notes as string | undefined,
         initial_polyp_count: record!.initial_polyp_count as number,
-        ...(typeof record!.initial_polyp_count_estimated === 'boolean'
+        ...(typeof record?.initial_polyp_count_estimated === 'boolean'
           ? {
               initial_polyp_count_estimated:
-                record!.initial_polyp_count_estimated,
+                record.initial_polyp_count_estimated,
             }
           : {}),
         ...(typeof record!.dna_evidence_url === 'string'
