@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { apiGet } = vi.hoisted(() => ({ apiGet: vi.fn() }));
 
@@ -47,7 +47,12 @@ function renderSection(onUpdateZone = vi.fn().mockResolvedValue(undefined)) {
         zones={[zone, { ...zone, id: 12, name: 'Warm room', block }]}
         onCreateZone={vi.fn()}
         onUpdateZone={onUpdateZone}
-        onLoadZoneDeletion={vi.fn()}
+        onLoadZoneDeletion={vi.fn().mockResolvedValue({
+          status: 'ready',
+          deletable: false,
+          reasons: [],
+          box_count: 0,
+        })}
         onDeleteZone={vi.fn()}
         onOpenZone={vi.fn()}
         onCreateLocationBlock={vi.fn()}
@@ -64,6 +69,14 @@ function renderSection(onUpdateZone = vi.fn().mockResolvedValue(undefined)) {
 import { renderWithLocale } from '../test/renderWithLocale';
 
 describe('LabConfigurationAdminSection location blocks', () => {
+  beforeAll(() => {
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  });
+
   beforeEach(() => {
     apiGet.mockReset().mockResolvedValue({
       results: [block, { id: 4, name: 'alpha' }],
@@ -112,24 +125,19 @@ describe('LabConfigurationAdminSection location blocks', () => {
     const blockTitle = within(blockGroup).getByRole('heading', {
       name: 'North rack (1)',
     });
-    const edit = within(blockGroup).getByRole('button', {
-      name: 'Edit North rack',
-    });
-    const remove = within(blockGroup).getByRole('button', {
-      name: 'Delete North rack',
+    const actions = within(blockGroup).getByRole('button', {
+      name: `${t('boxInventoryActions')} North rack`,
     });
     const choose = within(blockGroup).getByRole('button', {
       name: t('adminLabChooseLocations'),
     });
     expect(
-      blockTitle.compareDocumentPosition(edit) &
+      blockTitle.compareDocumentPosition(actions) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      edit.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      remove.compareDocumentPosition(choose) & Node.DOCUMENT_POSITION_FOLLOWING,
+      actions.compareDocumentPosition(choose) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(choose.querySelectorAll('svg')).toHaveLength(0);
     const empty = within(screen.getByRole('region', { name: 'alpha (0)' }));
@@ -148,17 +156,42 @@ describe('LabConfigurationAdminSection location blocks', () => {
     ).toBeNull();
   });
 
-  it('keeps block assignment out of the inline location editor', async () => {
+  it('opens location edit and delete actions from each row menu', async () => {
     const user = userEvent.setup();
     renderSection();
     await user.click(
-      await screen.findByRole('button', { name: 'Edit Warm room' }),
+      await screen.findByRole('button', {
+        name: `${t('boxInventoryActions')} Warm room`,
+      }),
     );
+    await user.click(
+      screen.getByRole('menuitem', { name: t('adminLabEditLocation') }),
+    );
+    const coldRoomActions = screen.getByRole('button', {
+      name: `${t('boxInventoryActions')} Cold room`,
+    });
+    await user.click(coldRoomActions);
+    expect(
+      (
+        screen.getByRole('menuitem', {
+          name: t('adminLabEditLocation'),
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    await user.keyboard('{Escape}');
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(
       within(screen.getByRole('row', { name: /Warm room/ })).queryByText(
         t('adminLabNoBlock'),
       ),
     ).toBeNull();
+
+    await user.click(coldRoomActions);
+    await user.click(
+      screen.getByRole('menuitem', { name: t('adminLabDeleteLocation') }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: /Cold room/ }),
+    ).toBeTruthy();
   });
 });

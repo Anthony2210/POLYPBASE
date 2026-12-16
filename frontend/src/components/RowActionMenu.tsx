@@ -21,7 +21,9 @@ export interface RowActionMenuProps<TAction extends string> {
   actions: RowActionMenuItem<TAction>[];
   onAction: (action: TAction) => void;
   ariaLabel: string;
-  triggerRef?: MutableRefObject<HTMLButtonElement | null>;
+  triggerRef?:
+    | MutableRefObject<HTMLButtonElement | null>
+    | ((node: HTMLButtonElement | null) => void);
   /** Vertical dots by default; horizontal next to a row of buttons. */
   orientation?: 'vertical' | 'horizontal';
 }
@@ -55,7 +57,8 @@ export function RowActionMenu<TAction extends string>({
         className="row-action-menu-trigger"
         ref={(node) => {
           anchorRef.current = node;
-          if (triggerRef) triggerRef.current = node;
+          if (typeof triggerRef === 'function') triggerRef(node);
+          else if (triggerRef) triggerRef.current = node;
         }}
         type="button"
         disabled={disabled}

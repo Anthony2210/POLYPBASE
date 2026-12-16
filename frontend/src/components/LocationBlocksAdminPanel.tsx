@@ -9,6 +9,7 @@ import Checkbox from './Checkbox';
 import { useConfirmAction } from './ConfirmActionModal';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
+import { RowActionMenu } from './RowActionMenu';
 import { LoadingState } from './states/LoadingBlock';
 import styles from './LocationBlocksAdminPanel.module.css';
 
@@ -210,36 +211,22 @@ export default function LocationBlocksAdminPanel({
                       ({members.length})
                     </small>
                   </h3>
-                  <span className="lab-location-actions">
-                    <button
-                      className="icon-button lab-location-action"
-                      type="button"
-                      aria-haspopup="dialog"
-                      disabled={busy}
-                      aria-label={t('adminLabEditTitle').replace(
-                        '{zone}',
-                        block.name,
-                      )}
-                      title={t('adminLabEditLocation')}
-                      onClick={() => openEdit(block)}
-                    >
-                      <PolypbaseIcon name="edit" size={16} />
-                    </button>
-                    <button
-                      className="icon-button lab-location-action"
-                      type="button"
-                      aria-haspopup="dialog"
-                      disabled={busy}
-                      aria-label={t('adminLabDeleteTitle').replace(
-                        '{zone}',
-                        block.name,
-                      )}
-                      title={t('adminLabDeleteLocation')}
-                      onClick={() => void removeBlock(block)}
-                    >
-                      <PolypbaseIcon name="delete" size={16} />
-                    </button>
-                  </span>
+                  <RowActionMenu
+                    disabled={busy}
+                    ariaLabel={`${t('boxInventoryActions')} ${block.name}`}
+                    actions={[
+                      { action: 'rename', label: t('adminLabEditBlock') },
+                      {
+                        action: 'delete',
+                        label: t('adminLabDeleteLocation'),
+                        danger: true,
+                      },
+                    ]}
+                    onAction={(action) => {
+                      if (action === 'rename') openEdit(block);
+                      else void removeBlock(block);
+                    }}
+                  />
                 </div>
                 <button
                   className="label-list-ghost-button"

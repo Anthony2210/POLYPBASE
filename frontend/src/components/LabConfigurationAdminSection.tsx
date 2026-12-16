@@ -45,6 +45,7 @@ import {
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import LocationBlocksAdminPanel from './LocationBlocksAdminPanel';
+import { RowActionMenu } from './RowActionMenu';
 
 async function readLocationBlocks(signal: AbortSignal) {
   const results: LocationBlock[] = [];
@@ -141,7 +142,7 @@ export default function LabConfigurationAdminSection({
   const feedbackTimerRef = useRef<number | null>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const editButtonsRef = useRef(new Map<number, HTMLButtonElement>());
-  // Row whose pencil gets focus back once its inline editor closes.
+  // Row whose action-menu trigger gets focus back once its inline editor closes.
   const returnFocusZoneIdRef = useRef<number | null>(null);
 
   // The list is already scoped to the active institution by the API; the
@@ -387,38 +388,31 @@ export default function LabConfigurationAdminSection({
                       </td>
                       <td className="member-action-cell">
                         <span className="lab-location-actions">
-                          {/* One row is edited at a time: other pencils wait for it to close. */}
-                          <button
-                            ref={(node) => {
+                          <RowActionMenu
+                            ariaLabel={`${t('boxInventoryActions')} ${zone.name}`}
+                            triggerRef={(node) => {
                               if (node)
                                 editButtonsRef.current.set(zone.id, node);
                               else editButtonsRef.current.delete(zone.id);
                             }}
-                            className="icon-button lab-location-action"
-                            type="button"
-                            aria-label={t('adminLabEditTitle').replace(
-                              '{zone}',
-                              zone.name,
-                            )}
-                            title={t('adminLabEditLocation')}
-                            disabled={editingZone !== null}
-                            onClick={() => setEditingZoneId(zone.id)}
-                          >
-                            <PolypbaseIcon name="edit" size={16} />
-                          </button>
-                          <button
-                            className="icon-button lab-location-action"
-                            type="button"
-                            aria-label={t('adminLabDeleteTitle').replace(
-                              '{zone}',
-                              zone.name,
-                            )}
-                            title={t('adminLabDeleteLocation')}
-                            aria-haspopup="dialog"
-                            onClick={() => setDeletingZoneId(zone.id)}
-                          >
-                            <PolypbaseIcon name="delete" size={16} />
-                          </button>
+                            actions={[
+                              {
+                                action: 'rename',
+                                label: t('adminLabEditLocation'),
+                                disabled: editingZone !== null,
+                              },
+                              {
+                                action: 'delete',
+                                label: t('adminLabDeleteLocation'),
+                                danger: true,
+                              },
+                            ]}
+                            onAction={(action) => {
+                              if (action === 'rename')
+                                setEditingZoneId(zone.id);
+                              else setDeletingZoneId(zone.id);
+                            }}
+                          />
                         </span>
                       </td>
                     </tr>

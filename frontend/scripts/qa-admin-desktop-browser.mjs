@@ -691,26 +691,18 @@ for (const width of [1440, 1024]) {
                 name: 'ArmoireScypho (1)',
                 ...exact,
               });
-              const edit = group.getByRole('button', {
-                name: 'Modifier ArmoireScypho',
-              });
-              const remove = group.getByRole('button', {
-                name: 'Supprimer ArmoireScypho',
+              const actions = group.getByRole('button', {
+                name: 'Actions ArmoireScypho',
               });
               const titleBox = await title.boundingBox();
-              const editBox = await edit.boundingBox();
-              const removeBox = await remove.boundingBox();
+              const actionsBox = await actions.boundingBox();
               assert.ok(
-                headerBox &&
-                  tableBox &&
-                  chooseBox &&
-                  titleBox &&
-                  editBox &&
-                  removeBox,
+                headerBox && tableBox && chooseBox && titleBox && actionsBox,
               );
               assert.ok(chooseBox.x > headerBox.x + headerBox.width / 2);
-              assert.ok(titleBox.x < editBox.x && editBox.x < removeBox.x);
-              assert.ok(removeBox.x < chooseBox.x);
+              assert.ok(titleBox.x < actionsBox.x);
+              assert.ok(actionsBox.x < chooseBox.x);
+              assert.equal(await actions.locator('svg').count(), 1);
               const noBlockGroup = panel.getByRole('region', {
                 name: 'Sans bloc (1)',
                 ...exact,
@@ -786,10 +778,11 @@ for (const width of [1440, 1024]) {
                   fullPage: true,
                 });
               }
-              const trash = group.getByRole('button', {
-                name: 'Supprimer ArmoireScypho',
+              await actions.click();
+              const menu = page.getByRole('menu', {
+                name: 'Actions ArmoireScypho',
               });
-              await trash.click();
+              await menu.getByRole('menuitem', { name: 'Supprimer' }).click();
               const confirmation = page.getByRole('dialog', {
                 name: 'Supprimer ArmoireScypho',
               });
@@ -807,7 +800,7 @@ for (const width of [1440, 1024]) {
               await page.keyboard.press('Escape');
               await confirmation.waitFor({ state: 'hidden' });
               assert.equal(
-                await trash.evaluate(
+                await actions.evaluate(
                   (button) => button === document.activeElement,
                 ),
                 true,
