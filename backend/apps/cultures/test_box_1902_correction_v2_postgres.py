@@ -381,13 +381,21 @@ class Box1902CorrectionV2PostgreSQLTests(
     @classmethod
     def create_reading(cls, biology, week, reading_id):
         with transaction.atomic():
-            reading = HistoricalTemperatureReading.objects.create(
-                pk=reading_id,
-                biological_measurement=biology,
+            reading = HistoricalTemperatureReading(
+                biological_measurement_id=biology.pk,
                 iso_year=2025,
                 iso_week=week,
                 temperature_c="0.0000" if week % 2 else "15.12345678901234567890",
             )
+            fields = [
+                field
+                for field in reading._meta.local_concrete_fields
+                if not field.primary_key
+            ]
+            returned = HistoricalTemperatureReading._base_manager._insert(
+                [reading], fields, returning_fields=[reading._meta.pk]
+            )
+            reading.pk = returned[0][0]
             HistoricalTemperatureEvidence.objects.create(
                 reading=reading,
                 source_file="Suivi_2025.xlsx",
