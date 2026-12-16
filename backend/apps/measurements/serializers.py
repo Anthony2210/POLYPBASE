@@ -43,7 +43,12 @@ class BiologicalMeasurementCreateSerializer(serializers.ModelSerializer):
             ("polyp_count", "polyp_count_estimated"),
             ("ephyrae_count", "ephyrae_count_estimated"),
         ):
-            count = attrs.get(count_field, getattr(self.instance, count_field, None))
+            count = attrs.get(
+                count_field,
+                getattr(
+                    self.instance, count_field, 0 if self.instance is None else None
+                ),
+            )
             estimated = attrs.get(
                 estimated_field, getattr(self.instance, estimated_field, False)
             )
