@@ -25,6 +25,7 @@ class UserPreferenceSerializer(serializers.ModelSerializer):
         fields = [
             "interface_language",
             "overview_grouping",
+            "locations_grouping",
             "box_search_filter_desktop",
             "box_search_filter_tablet",
             "box_search_filter_phone",
@@ -82,6 +83,7 @@ class UserProfileSerializer(serializers.Serializer):
     password_reset_timeout_seconds = serializers.IntegerField(read_only=True)
     interface_language = serializers.CharField()
     overview_grouping = serializers.CharField()
+    locations_grouping = serializers.CharField()
     box_search_filter_desktop = serializers.CharField()
     box_search_filter_tablet = serializers.CharField()
     box_search_filter_phone = serializers.CharField()

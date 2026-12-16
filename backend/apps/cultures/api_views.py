@@ -47,6 +47,7 @@ from apps.accounts.permissions import (
     user_can_write_lab_data,
 )
 from apps.audit.models import AuditLog
+from apps.audit.writer import prepare_audit_action
 from apps.measurements.models import (
     BiologicalMeasurement,
     DailyTemperature,
@@ -99,6 +100,7 @@ from .models import (
     BoxLineage,
     BoxLocation,
     BoxMovement,
+    LocationBlock,
     ThermalZone,
 )
 from .serializers import (
@@ -131,6 +133,8 @@ from .serializers import (
     SubcultureCreateSerializer,
     SubcultureEventSerializer,
     THERMAL_ZONE_DUPLICATE_NAME_MESSAGE,
+    LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE,
+    LocationBlockSerializer,
     ThermalZoneCreateSerializer,
     ThermalZoneMovementEventSerializer,
     ThermalZoneMovementHistoryQuerySerializer,
@@ -2990,6 +2994,138 @@ def _save_thermal_zone(serializer, **kwargs):
         raise DRFValidationError({"name": [THERMAL_ZONE_DUPLICATE_NAME_MESSAGE]})
 
 
+def _save_location_block(serializer, **kwargs):
+    instance = serializer.instance
+    organization = kwargs.get("organization") or getattr(instance, "organization", None)
+    name = serializer.validated_data.get("name", getattr(instance, "name", None))
+    try:
+        with transaction.atomic():
+            return serializer.save(**kwargs)
+    except IntegrityError:
+        duplicates = LocationBlock.objects.filter(
+            organization=organization, name__iexact=name
+        )
+        if instance is not None:
+            duplicates = duplicates.exclude(pk=instance.pk)
+        if not duplicates.exists():
+            raise
+        raise DRFValidationError({"name": [LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE]})
+
+
+def _record_location_block_audit(*, code, action, object_type, organization, actor, object_id, description):
+    envelope = prepare_audit_action(
+        code, action=action, object_type=object_type, facts={}
+    )
+    return AuditLog.objects.create(
+        organization=organization,
+        user=actor,
+        action=action,
+        object_type=object_type,
+        object_id=str(object_id),
+        description=description,
+        metadata={"catalogue_action": envelope},
+    )
+
+
+class LocationBlockListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = LocationBlockSerializer
+
+    def get_queryset(self):
+        organization = get_active_organization_from_request(self.request)
+        return (
+            LocationBlock.objects.filter(organization=organization)
+            if organization is not None
+            else LocationBlock.objects.none()
+        ).order_by("display_order", "name", "id")
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        organization = get_required_active_organization_from_request(self.request)
+        if organization.id not in get_active_admin_organization_ids(self.request):
+            raise PermissionDenied("Only institution administrators can manage blocks.")
+        block = _save_location_block(serializer, organization=organization)
+        _record_location_block_audit(
+            code="location_block_created",
+            action=AuditLog.Action.CREATION,
+            object_type="location_block",
+            organization=organization,
+            actor=self.request.user,
+            object_id=block.pk,
+            description=f"Location block created: {block.name}",
+        )
+
+
+class LocationBlockDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = LocationBlockSerializer
+    queryset = LocationBlock.objects.all()
+
+    def get_queryset(self):
+        organization = get_active_organization_from_request(self.request)
+        queryset = (
+            LocationBlock.objects.filter(organization=organization)
+            if organization
+            else LocationBlock.objects.none()
+        )
+        if self.request.method in ("PUT", "PATCH", "DELETE"):
+            queryset = queryset.select_for_update()
+        return queryset
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+    def perform_update(self, serializer):
+        block = serializer.instance
+        if block.organization_id not in get_active_admin_organization_ids(self.request):
+            raise PermissionDenied("Only institution administrators can manage blocks.")
+        block = _save_location_block(serializer)
+        _record_location_block_audit(
+            code="location_block_updated",
+            action=AuditLog.Action.UPDATE,
+            object_type="location_block",
+            organization=block.organization,
+            actor=self.request.user,
+            object_id=block.pk,
+            description=f"Location block updated: {block.name}",
+        )
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        block = self.get_object()
+        if block.organization_id not in get_active_admin_organization_ids(request):
+            raise PermissionDenied("Only institution administrators can manage blocks.")
+        zones = list(
+            ThermalZone.objects.select_for_update()
+            .filter(block=block, organization_id=block.organization_id)
+            .order_by("pk")
+        )
+        for zone in zones:
+            zone.block = None
+            zone.save(update_fields=["block"])
+            _record_location_block_audit(
+                code="thermal_zone_block_cleared",
+                action=AuditLog.Action.UPDATE,
+                object_type="thermal_zone",
+                organization=block.organization,
+                actor=request.user,
+                object_id=zone.pk,
+                description=f"Location block cleared: {zone.name}",
+            )
+        block_name = block.name
+        block_id = block.pk
+        block.delete()
+        _record_location_block_audit(
+            code="location_block_deleted",
+            action=AuditLog.Action.DELETION,
+            object_type="location_block",
+            organization=block.organization,
+            actor=request.user,
+            object_id=block_id,
+            description=f"Location block deleted: {block_name}",
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class ThermalZoneListCreateAPIView(generics.ListCreateAPIView):
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -3003,9 +3139,9 @@ class ThermalZoneListCreateAPIView(generics.ListCreateAPIView):
             if self.active_organization is not None
             else ThermalZone.objects.none()
         )
-        return thermal_zone_summary_queryset(queryset).order_by(
-            "organization__name", "name"
-        )
+        return thermal_zone_summary_queryset(
+            queryset.select_related("block")
+        ).order_by("organization__name", "name")
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -3057,9 +3193,28 @@ class ThermalZoneDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
         zone = serializer.instance
         if zone.organization_id not in get_active_admin_organization_ids(self.request):
             raise PermissionDenied("Ce compte ne peut pas modifier cette zone.")
+        previous_block_id = zone.block_id
         before_values = _thermal_zone_audit_values(zone)
         zone = _save_thermal_zone(serializer, organization=zone.organization)
         after_values = _thermal_zone_audit_values(zone)
+        if previous_block_id != zone.block_id:
+            _record_location_block_audit(
+                code=(
+                    "thermal_zone_block_assigned"
+                    if zone.block_id is not None
+                    else "thermal_zone_block_cleared"
+                ),
+                action=AuditLog.Action.UPDATE,
+                object_type="thermal_zone",
+                organization=zone.organization,
+                actor=self.request.user,
+                object_id=zone.pk,
+                description=(
+                    f"Location block changed: {zone.name}"
+                    if zone.block_id is not None
+                    else f"Location block cleared: {zone.name}"
+                ),
+            )
         AuditLog.objects.create(
             organization=zone.organization,
             user=self.request.user,

@@ -26,6 +26,7 @@ from apps.cultures.models import (
     BoxMovement,
     BoxTransfer,
     IdentificationTag,
+    LocationBlock,
     SubcultureEvent,
     ThermalZone,
 )
@@ -1360,8 +1361,40 @@ class SalinityMeasurementSerializer(serializers.ModelSerializer):
         return permissions[obj.thermal_zone.organization_id]
 
 
+LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE = (
+    "A block with this name already exists in this institution."
+)
+
+
+class LocationBlockSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LocationBlock
+        fields = ["id", "name", "display_order"]
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Block name is required.")
+        organization = (
+            self.instance.organization
+            if self.instance is not None
+            else get_active_organization_from_request(self.context.get("request"))
+        )
+        matches = LocationBlock.objects.filter(
+            organization=organization, name__iexact=value
+        )
+        if self.instance is not None:
+            matches = matches.exclude(pk=self.instance.pk)
+        if matches.exists():
+            raise serializers.ValidationError(
+                LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE
+            )
+        return value
+
+
 class ThermalZoneSerializer(serializers.ModelSerializer):
     organization = OrganizationSummarySerializer(read_only=True)
+    block = LocationBlockSerializer(read_only=True)
     box_count = serializers.SerializerMethodField()
     latest_temperature = serializers.SerializerMethodField()
     latest_salinity = serializers.SerializerMethodField()
@@ -1393,6 +1426,7 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
             "name",
             "zone_type",
             "organization",
+            "block",
             "target_temperature_c",
             "capacity",
             "salinity_psu",
@@ -1494,6 +1528,10 @@ THERMAL_ZONE_DUPLICATE_NAME_MESSAGE = "Une zone porte déjà ce nom dans cette s
 class ThermalZoneCreateSerializer(serializers.ModelSerializer):
     """Write serializer used by organization admins to create a thermal zone."""
 
+    block = LocationBlockSerializer(read_only=True)
+    block_id = serializers.PrimaryKeyRelatedField(
+        source="block", queryset=LocationBlock.objects.none(), required=False, allow_null=True
+    )
     organization = serializers.PrimaryKeyRelatedField(
         queryset=Organization.objects.filter(is_active=True)
     )
@@ -1501,16 +1539,22 @@ class ThermalZoneCreateSerializer(serializers.ModelSerializer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         organization_field = self.fields["organization"]
-        if self.instance is not None:
-            organization_field.read_only = True
-            return
-
         request = self.context.get("request")
         active_organization = (
             get_active_organization_from_request(request)
             if request is not None
             else None
         )
+        block_field = self.fields["block_id"]
+        block_field.queryset = (
+            LocationBlock.objects.filter(organization_id=active_organization.pk)
+            if active_organization is not None
+            else LocationBlock.objects.none()
+        )
+        if self.instance is not None:
+            organization_field.read_only = True
+            return
+
         organization_field.queryset = (
             Organization.objects.filter(pk=active_organization.pk, is_active=True)
             if active_organization is not None
@@ -1527,6 +1571,8 @@ class ThermalZoneCreateSerializer(serializers.ModelSerializer):
             "target_temperature_c",
             "capacity",
             "salinity_psu",
+            "block",
+            "block_id",
         ]
         # The generic unique-together validator would answer before validate()
         # with a non-field message; validate() reports the duplicate on "name",

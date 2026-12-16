@@ -80,6 +80,29 @@ class BoxDnaValidation(models.Model):
         raise ValidationError(_("DNA validations must be revoked, not deleted."))
 
 
+class LocationBlock(models.Model):
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.CASCADE,
+        related_name="location_blocks",
+    )
+    name = models.CharField(max_length=120)
+    display_order = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["display_order", "name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                models.functions.Lower("name"),
+                "organization",
+                name="unique_location_block_name_ci_per_org",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.organization})"
+
+
 class ThermalZone(models.Model):
     class ZoneType(models.TextChoices):
         CABINET = "cabinet", _("Armoire")
@@ -90,6 +113,13 @@ class ThermalZone(models.Model):
     organization = models.ForeignKey(
         "organizations.Organization",
         on_delete=models.CASCADE,
+        related_name="thermal_zones",
+    )
+    block = models.ForeignKey(
+        LocationBlock,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="thermal_zones",
     )
     name = models.CharField(max_length=120)

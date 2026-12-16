@@ -84,6 +84,8 @@ from apps.cultures.api_views import (
     HealthAPIView,
     OverviewActiveBoxesAPIView,
     ProbeCreateAPIView,
+    LocationBlockDetailAPIView,
+    LocationBlockListCreateAPIView,
     ThermalZoneDeletionAPIView,
     ThermalZoneDetailAPIView,
     ThermalZoneListCreateAPIView,
@@ -446,6 +448,16 @@ urlpatterns = [
         "boxes/<int:box_id>/lineage/",
         BoxLineageGraphAPIView.as_view(),
         name="api_box_lineage",
+    ),
+    path(
+        "location-blocks/",
+        LocationBlockListCreateAPIView.as_view(),
+        name="api_location_block_list",
+    ),
+    path(
+        "location-blocks/<int:pk>/",
+        LocationBlockDetailAPIView.as_view(),
+        name="api_location_block_detail",
     ),
     path(
         "thermal-zones/",

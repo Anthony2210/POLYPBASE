@@ -60,6 +60,7 @@ class ProfilePreferencesAPITests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["interface_language"], "fr")
         self.assertEqual(response.data["overview_grouping"], "weekday")
+        self.assertEqual(response.data["locations_grouping"], "temperature")
         self.assertEqual(response.data["box_search_filter_desktop"], "active")
         self.assertEqual(response.data["box_search_filter_tablet"], "active")
         self.assertEqual(response.data["box_search_filter_phone"], "active")
@@ -72,6 +73,7 @@ class ProfilePreferencesAPITests(APITestCase):
             "/api/profile/",
             {
                 "overview_grouping": "location",
+                "locations_grouping": "block",
                 "box_search_filter_desktop": "all",
                 "box_search_filter_phone": "inactive",
                 "default_organization_id": self.org_b.id,
@@ -80,6 +82,7 @@ class ProfilePreferencesAPITests(APITestCase):
         )
         self.assertEqual(first.status_code, 200)
         self.assertEqual(first.data["overview_grouping"], "location")
+        self.assertEqual(first.data["locations_grouping"], "block")
         self.assertEqual(first.data["box_search_filter_desktop"], "all")
         self.assertEqual(first.data["box_search_filter_tablet"], "active")
         self.assertEqual(first.data["box_search_filter_phone"], "inactive")
@@ -92,6 +95,7 @@ class ProfilePreferencesAPITests(APITestCase):
         )
         self.assertEqual(second.status_code, 200)
         self.assertEqual(second.data["overview_grouping"], "location")
+        self.assertEqual(second.data["locations_grouping"], "block")
         self.assertEqual(second.data["box_search_filter_desktop"], "all")
         self.assertEqual(second.data["box_search_filter_tablet"], "all")
         self.assertEqual(second.data["box_search_filter_phone"], "inactive")
@@ -110,6 +114,7 @@ class ProfilePreferencesAPITests(APITestCase):
 
         for payload in [
             {"overview_grouping": "invalid"},
+            {"locations_grouping": "name"},
             {"box_search_filter_desktop": "pending"},
             {"box_search_filter_tablet": "archived"},
             {"box_search_filter_phone": ""},
