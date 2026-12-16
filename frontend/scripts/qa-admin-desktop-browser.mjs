@@ -39,8 +39,6 @@ const sections = [
     id: 'admin-environment',
     heading: 'Emplacements',
     action: 'Ajouter un emplacement',
-    actionHasIcon: true,
-    actionUsesGhost: true,
   },
   {
     path: 'transfers',
@@ -636,17 +634,17 @@ for (const width of [1440, 1024]) {
                 ...exact,
               });
               const toolbar = panel.locator('.admin-section-toolbar');
-              assert.equal(await addLocation.locator('svg').count(), 1);
-              assert.equal(await addBlock.locator('svg').count(), 1);
+              assert.equal(await addLocation.locator('svg').count(), 0);
+              assert.equal(await addBlock.locator('svg').count(), 0);
               assert.equal(
                 await addLocation.evaluate((button) =>
-                  button.classList.contains('label-list-ghost-button'),
+                  button.classList.contains('secondary-button'),
                 ),
                 true,
               );
               assert.equal(
                 await addBlock.evaluate((button) =>
-                  button.classList.contains('label-list-ghost-button'),
+                  button.classList.contains('secondary-button'),
                 ),
                 true,
               );
@@ -654,8 +652,15 @@ for (const width of [1440, 1024]) {
               const addLocationBox = await addLocation.boundingBox();
               const addBlockBox = await addBlock.boundingBox();
               assert.ok(toolbarBox && addLocationBox && addBlockBox);
-              assert.ok(addLocationBox.x > toolbarBox.x + toolbarBox.width / 2);
               assert.ok(addBlockBox.x > addLocationBox.x);
+              assert.ok(
+                Math.abs(
+                  addBlockBox.x +
+                    addBlockBox.width -
+                    (toolbarBox.x + toolbarBox.width),
+                ) < 1,
+                'add buttons stay right-aligned in the toolbar',
+              );
               const group = panel.getByRole('region', {
                 name: 'ArmoireScypho (1)',
                 ...exact,
@@ -683,10 +688,6 @@ for (const width of [1440, 1024]) {
               const headerBox = await groupHeader.boundingBox();
               const tableBox = await table.boundingBox();
               const beforeDialog = tableBox;
-              const choose = group.getByRole('button', {
-                name: 'Choisir les emplacements',
-              });
-              const chooseBox = await choose.boundingBox();
               const title = group.getByRole('heading', {
                 name: 'ArmoireScypho (1)',
                 ...exact,
@@ -696,13 +697,18 @@ for (const width of [1440, 1024]) {
               });
               const titleBox = await title.boundingBox();
               const actionsBox = await actions.boundingBox();
-              assert.ok(
-                headerBox && tableBox && chooseBox && titleBox && actionsBox,
-              );
-              assert.ok(chooseBox.x > headerBox.x + headerBox.width / 2);
+              assert.ok(headerBox && tableBox && titleBox && actionsBox);
               assert.ok(titleBox.x < actionsBox.x);
-              assert.ok(actionsBox.x < chooseBox.x);
               assert.equal(await actions.locator('svg').count(), 1);
+              await actions.click();
+              const blockMenu = page.getByRole('menu', {
+                name: 'Actions ArmoireScypho',
+              });
+              const choose = blockMenu.getByRole('menuitem', {
+                name: 'Choisir les emplacements',
+                ...exact,
+              });
+              const trigger = actions;
               const noBlockGroup = panel.getByRole('region', {
                 name: 'Sans bloc (1)',
                 ...exact,
@@ -714,20 +720,7 @@ for (const width of [1440, 1024]) {
                 (element) => getComputedStyle(element).rowGap,
               );
               assert.equal(blockGap, noBlockGap);
-              assert.equal(
-                await choose.evaluate((button) =>
-                  button.classList.contains('label-list-ghost-button'),
-                ),
-                true,
-              );
-              assert.equal(await choose.locator('svg').count(), 0);
-              const trigger = choose;
-              assert.equal(
-                await trigger.textContent(),
-                'Choisir les emplacements',
-              );
-              assert.equal(await trigger.locator('svg').count(), 0);
-              await trigger.click();
+              await choose.click();
               const dialog = page.getByRole('dialog', {
                 name: 'Choisir les emplacements',
               });
@@ -779,10 +772,12 @@ for (const width of [1440, 1024]) {
                 });
               }
               await actions.click();
-              const menu = page.getByRole('menu', {
+              const deleteMenu = page.getByRole('menu', {
                 name: 'Actions ArmoireScypho',
               });
-              await menu.getByRole('menuitem', { name: 'Supprimer' }).click();
+              await deleteMenu
+                .getByRole('menuitem', { name: 'Supprimer' })
+                .click();
               const confirmation = page.getByRole('dialog', {
                 name: 'Supprimer ArmoireScypho',
               });

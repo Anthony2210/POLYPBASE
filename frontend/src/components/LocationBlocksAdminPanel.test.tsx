@@ -50,8 +50,8 @@ describe('LocationBlocksAdminPanel', () => {
     const addBlock = screen.getByRole('button', {
       name: label('adminLabAddBlock'),
     });
-    expect(addBlock.classList.contains('label-list-ghost-button')).toBe(true);
-    expect(addBlock.querySelectorAll('svg')).toHaveLength(1);
+    expect(addBlock.classList.contains('secondary-button')).toBe(true);
+    expect(addBlock.querySelectorAll('svg')).toHaveLength(0);
     await user.click(addBlock);
     await user.type(
       screen.getByLabelText(label('adminLabBlockName')),
@@ -113,14 +113,15 @@ describe('LocationBlocksAdminPanel', () => {
   it('opens membership selection for a block', async () => {
     const user = userEvent.setup();
     const { onLocationsChanged } = renderPanel();
-    const chooseLocations = screen.getByRole('button', {
-      name: label('adminLabChooseLocations'),
+    const actions = screen.getByRole('button', {
+      name: `${label('boxInventoryActions')} North rack`,
     });
-    expect(chooseLocations.classList.contains('label-list-ghost-button')).toBe(
-      true,
+    await user.click(actions);
+    await user.click(
+      within(screen.getByRole('menu')).getByRole('menuitem', {
+        name: label('adminLabChooseLocations'),
+      }),
     );
-    expect(chooseLocations.querySelectorAll('svg')).toHaveLength(0);
-    await user.click(chooseLocations);
     await user.click(screen.getByRole('button', { name: label('cancel') }));
     expect(onLocationsChanged).not.toHaveBeenCalled();
   });

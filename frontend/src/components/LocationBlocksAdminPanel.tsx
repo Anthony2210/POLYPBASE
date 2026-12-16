@@ -162,13 +162,12 @@ export default function LocationBlocksAdminPanel({
       <div className="admin-section-toolbar">
         {addLocation}
         <button
-          className="label-list-ghost-button button-icon-label"
+          className="secondary-button"
           type="button"
           aria-haspopup="dialog"
           disabled={busy || loadStatus !== 'ready'}
           onClick={openCreate}
         >
-          <PolypbaseIcon name="plus" size={16} />
           {t('adminLabAddBlock')}
         </button>
       </div>
@@ -215,6 +214,10 @@ export default function LocationBlocksAdminPanel({
                     disabled={busy}
                     ariaLabel={`${t('boxInventoryActions')} ${block.name}`}
                     actions={[
+                      {
+                        action: 'chooseLocations',
+                        label: t('adminLabChooseLocations'),
+                      },
                       { action: 'rename', label: t('adminLabEditBlock') },
                       {
                         action: 'delete',
@@ -223,20 +226,12 @@ export default function LocationBlocksAdminPanel({
                       },
                     ]}
                     onAction={(action) => {
-                      if (action === 'rename') openEdit(block);
+                      if (action === 'chooseLocations') openMembership(block);
+                      else if (action === 'rename') openEdit(block);
                       else void removeBlock(block);
                     }}
                   />
                 </div>
-                <button
-                  className="label-list-ghost-button"
-                  type="button"
-                  aria-haspopup="dialog"
-                  disabled={busy}
-                  onClick={() => openMembership(block)}
-                >
-                  {t('adminLabChooseLocations')}
-                </button>
               </header>
               {renderLocations(members)}
             </section>

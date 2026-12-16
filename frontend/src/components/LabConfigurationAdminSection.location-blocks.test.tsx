@@ -87,10 +87,18 @@ describe('LabConfigurationAdminSection location blocks', () => {
   it('assigns a selected location through the block membership dialog', async () => {
     const user = userEvent.setup();
     const { onSetLocationBlockLocations } = renderSection();
+    const group = within(
+      await screen.findByRole('region', { name: 'North rack (1)' }),
+    );
     await user.click(
-      within(
-        await screen.findByRole('region', { name: 'North rack (1)' }),
-      ).getByRole('button', { name: t('adminLabChooseLocations') }),
+      group.getByRole('button', {
+        name: `${t('boxInventoryActions')} North rack`,
+      }),
+    );
+    await user.click(
+      within(screen.getByRole('menu')).getByRole('menuitem', {
+        name: t('adminLabChooseLocations'),
+      }),
     );
     const dialog = within(screen.getByRole('dialog'));
     expect(
@@ -107,6 +115,7 @@ describe('LabConfigurationAdminSection location blocks', () => {
   });
 
   it('renders ordered groups, empty blocks and unassigned locations without a block column', async () => {
+    const user = userEvent.setup();
     renderSection();
     const groups = await screen.findAllByRole('heading', { level: 3 });
     expect(groups.map((heading) => heading.textContent)).toEqual([
@@ -117,10 +126,8 @@ describe('LabConfigurationAdminSection location blocks', () => {
     const addLocation = screen.getByRole('button', {
       name: t('adminLabAddLocation'),
     });
-    expect(addLocation.classList.contains('label-list-ghost-button')).toBe(
-      true,
-    );
-    expect(addLocation.querySelectorAll('svg')).toHaveLength(1);
+    expect(addLocation.classList.contains('secondary-button')).toBe(true);
+    expect(addLocation.querySelectorAll('svg')).toHaveLength(0);
     const blockGroup = screen.getByRole('region', { name: 'North rack (1)' });
     const blockTitle = within(blockGroup).getByRole('heading', {
       name: 'North rack (1)',
@@ -128,18 +135,18 @@ describe('LabConfigurationAdminSection location blocks', () => {
     const actions = within(blockGroup).getByRole('button', {
       name: `${t('boxInventoryActions')} North rack`,
     });
-    const choose = within(blockGroup).getByRole('button', {
-      name: t('adminLabChooseLocations'),
-    });
+
     expect(
       blockTitle.compareDocumentPosition(actions) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    await user.click(actions);
     expect(
-      actions.compareDocumentPosition(choose) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      within(screen.getByRole('menu')).getByRole('menuitem', {
+        name: t('adminLabChooseLocations'),
+      }),
     ).toBeTruthy();
-    expect(choose.querySelectorAll('svg')).toHaveLength(0);
+    await user.keyboard('{Escape}');
     const empty = within(screen.getByRole('region', { name: 'alpha (0)' }));
     expect(
       within(empty.getByRole('table')).getByText(t('adminLabNoLocations')),
@@ -149,7 +156,9 @@ describe('LabConfigurationAdminSection location blocks', () => {
     );
     expect(unassigned.getByRole('link', { name: 'Cold room' })).toBeTruthy();
     expect(
-      unassigned.queryByRole('button', { name: t('adminLabChooseLocations') }),
+      unassigned.queryByRole('button', {
+        name: `${t('boxInventoryActions')} No block`,
+      }),
     ).toBeNull();
     expect(
       screen.queryByRole('columnheader', { name: 'Location block' }),
