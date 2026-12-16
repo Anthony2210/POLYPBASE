@@ -44,12 +44,16 @@ export type JournalEntry = {
   action_code: string;
   group: string;
   sentence_key: string;
+  /** True when an older row lacks a fact the sentence needs: show the action label. */
+  sentence_facts_missing?: boolean;
   facts: Record<string, JournalScalar>;
   details: Record<string, JournalDetailValue>;
   box: JournalBox | null;
   location: string | null;
   comparison: JournalComparison | null;
   proof_link: JournalProofLink | null;
+  /** Sanitised stored description, sent only for rows with no catalogue action. */
+  recorded_text?: string | null;
   editable_measurement?: MeasurementCorrectionHandle | null;
 };
 
@@ -147,6 +151,7 @@ const FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
   ephyrules: 'auditMetaEphyrae',
   global_code: 'auditMetaGlobalCode',
   is_responsable: 'auditMetaResponsableStatus',
+  location: 'auditMetaLocation',
   measured_on: 'auditMetaDate',
   measurement_count: 'auditMetaMeasurementCount',
   note: 'auditMetaNote',
@@ -154,8 +159,10 @@ const FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
   nouvelle_zone: 'auditMetaNewZone',
   parent_polyp_count_after: 'auditNew',
   parent_polyp_count_before: 'auditPrevious',
+  person: 'auditObjectUser',
   planned_weekday: 'plannedWeekdayLabel',
   polypes: 'auditMetaPolyps',
+  probe: 'auditObjectProbe',
   role: 'commonMembershipRole',
   salinite_psu: 'commonSalinityPsu',
   species_name: 'auditObjectSpecies',
@@ -523,7 +530,12 @@ export function splitJournalSentence(
   entry: JournalEntry,
   t: Translator,
 ): { tokens: JournalSentenceToken[]; hasBoxToken: boolean } {
-  const template = translateSafe(entry.sentence_key, t);
+  const template = entry.sentence_facts_missing
+    ? getJournalTypeLabel(
+        { code: entry.action_code, sentence_key: entry.sentence_key },
+        t,
+      )
+    : translateSafe(entry.sentence_key, t);
   const tokens: JournalSentenceToken[] = [];
   let hasBoxToken = false;
   const placeholderRegex = /\{([a-zA-Z0-9_]+)\}/g;

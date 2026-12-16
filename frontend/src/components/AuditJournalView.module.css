@@ -322,6 +322,19 @@
     overflow-wrap: anywhere;
   }
 
+  .recordedText {
+    max-inline-size: 100%;
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-078);
+    line-height: var(--line-height-body-relaxed);
+    overflow-wrap: anywhere;
+  }
+
+  .recordedTextValue {
+    color: var(--color-ink);
+  }
+
   .inlineItem {
     display: inline-flex;
     flex-wrap: wrap;
