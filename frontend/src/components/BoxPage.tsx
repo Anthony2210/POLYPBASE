@@ -37,6 +37,7 @@ import MovementCorrectionEditor, {
 import { correctableHistoryMovements } from '../utils/boxMovementCorrection';
 import StepperButton from './StepperButton';
 import type { RowActionMenuItem } from './RowActionMenu';
+import Checkbox from './Checkbox';
 import MeasurementSaveButton from './MeasurementSaveButton';
 import MoveBoxModal from './MoveBoxModal';
 import PageLoader from './PageLoader';
@@ -1080,7 +1081,7 @@ export default function BoxPage({
                             ...current,
                             polypCount: event.target.value,
                             polypCountEstimated: event.target.value.trim()
-                              ? (current.polypCountEstimated ?? false)
+                              ? current.polypCountEstimated
                               : null,
                           }))
                         }
@@ -1100,30 +1101,17 @@ export default function BoxPage({
                         <PolypbaseIcon name="plus" size={18} />
                       </StepperButton>
                     </div>
-                    <label className="measurement-estimate-field">
-                      <input
-                        type="checkbox"
-                        aria-checked={
-                          form.polypCountEstimated === null
-                            ? 'mixed'
-                            : form.polypCountEstimated
-                        }
-                        ref={(input) => {
-                          if (input)
-                            input.indeterminate =
-                              form.polypCountEstimated === null;
-                        }}
-                        checked={form.polypCountEstimated === true}
-                        disabled={!form.polypCount.trim()}
-                        onChange={(event) =>
-                          setForm((current) => ({
-                            ...current,
-                            polypCountEstimated: event.target.checked,
-                          }))
-                        }
-                      />
-                      <span>{t('measurementEstimation')}</span>
-                    </label>
+                    <Checkbox
+                      label={t('measurementEstimation')}
+                      checked={form.polypCountEstimated === true}
+                      disabled={!form.polypCount.trim()}
+                      onChange={(checked) =>
+                        setForm((current) => ({
+                          ...current,
+                          polypCountEstimated: checked,
+                        }))
+                      }
+                    />
                     <QuickCountButtons
                       values={[50, 100]}
                       onAdd={(value) =>
@@ -1171,7 +1159,7 @@ export default function BoxPage({
                             ...current,
                             ephyraeCount: event.target.value,
                             ephyraeCountEstimated: event.target.value.trim()
-                              ? (current.ephyraeCountEstimated ?? false)
+                              ? current.ephyraeCountEstimated
                               : null,
                           }))
                         }
@@ -1191,30 +1179,17 @@ export default function BoxPage({
                         <PolypbaseIcon name="plus" size={18} />
                       </StepperButton>
                     </div>
-                    <label className="measurement-estimate-field">
-                      <input
-                        type="checkbox"
-                        aria-checked={
-                          form.ephyraeCountEstimated === null
-                            ? 'mixed'
-                            : form.ephyraeCountEstimated
-                        }
-                        ref={(input) => {
-                          if (input)
-                            input.indeterminate =
-                              form.ephyraeCountEstimated === null;
-                        }}
-                        checked={form.ephyraeCountEstimated === true}
-                        disabled={!form.ephyraeCount.trim()}
-                        onChange={(event) =>
-                          setForm((current) => ({
-                            ...current,
-                            ephyraeCountEstimated: event.target.checked,
-                          }))
-                        }
-                      />
-                      <span>{t('measurementEstimation')}</span>
-                    </label>
+                    <Checkbox
+                      label={t('measurementEstimation')}
+                      checked={form.ephyraeCountEstimated === true}
+                      disabled={!form.ephyraeCount.trim()}
+                      onChange={(checked) =>
+                        setForm((current) => ({
+                          ...current,
+                          ephyraeCountEstimated: checked,
+                        }))
+                      }
+                    />
                     <QuickCountButtons
                       values={[10, 25]}
                       onAdd={(value) =>

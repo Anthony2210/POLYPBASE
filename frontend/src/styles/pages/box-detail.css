@@ -228,19 +228,6 @@
   gap: var(--space-2);
 }
 
-.measurement-estimate-field {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--touch-target);
-  color: var(--color-ink-soft);
-  font-size: var(--font-size-ui-082);
-}
-
-.measurement-estimate-field input {
-  accent-color: var(--color-primary);
-}
-
 .measurement-field-label {
   color: var(--color-ink-soft);
   font-size: var(--font-size-ui-082);

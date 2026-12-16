@@ -986,18 +986,25 @@ describe('BoxPage measurement form', () => {
     ) as HTMLInputElement;
     fireEvent.change(polyps, { target: { value: '0' } });
     fireEvent.change(ephyrae, { target: { value: '0' } });
-    for (const checkbox of screen.getAllByLabelText(
+    const estimationCheckboxes = screen.getAllByLabelText(
       t('measurementEstimation'),
-    )) {
+    );
+    for (const checkbox of estimationCheckboxes) {
       expect((checkbox as HTMLInputElement).disabled).toBe(false);
     }
+    fireEvent.click(estimationCheckboxes[0]);
     const form = container.querySelector<HTMLFormElement>('form.fake-form');
     expect(form).not.toBeNull();
     fireEvent.submit(form as HTMLFormElement);
     await waitFor(() =>
       expect(onCreateMeasurement).toHaveBeenCalledWith(
         17,
-        expect.objectContaining({ polyp_count: 0, ephyrae_count: 0 }),
+        expect.objectContaining({
+          polyp_count: 0,
+          ephyrae_count: 0,
+          polyp_count_estimated: true,
+          ephyrae_count_estimated: false,
+        }),
       ),
     );
   });

@@ -30,6 +30,7 @@ import {
   todayLocalIsoDate,
 } from '../utils/boxCreationRecovery';
 import { getErrorMessage } from '../utils/errors';
+import Checkbox from './Checkbox';
 import CreatedBoxIdentifier from './CreatedBoxIdentifier';
 import { isDnaEvidenceUrl } from './DnaEvidenceLink';
 import ModalPortal from './ModalPortal';
@@ -912,17 +913,12 @@ export default function CreateBoxPanel({
               onBlur={() => setIsInitialPolypsTouched(true)}
               onChange={(event) => setInitialPolyps(event.target.value)}
             />
-            <label className="measurement-estimate-field">
-              <input
-                type="checkbox"
-                checked={initialPolypsEstimated}
-                disabled={!initialPolyps.trim()}
-                onChange={(event) =>
-                  setInitialPolypsEstimated(event.target.checked)
-                }
-              />
-              <span>{t('measurementEstimation')}</span>
-            </label>
+            <Checkbox
+              label={t('measurementEstimation')}
+              checked={initialPolypsEstimated}
+              disabled={!initialPolyps.trim()}
+              onChange={setInitialPolypsEstimated}
+            />
             {isInitialPolypsTouched && initialPolypCount === null ? (
               <small
                 id="create-box-initial-polyps-error"
