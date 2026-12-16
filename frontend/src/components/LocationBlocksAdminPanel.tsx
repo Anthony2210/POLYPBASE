@@ -1,17 +1,20 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 
-import type { LocationBlock } from '../types/admin';
+import useMutationDialog from '../hooks/useMutationDialog';
+import { getLanguageLocale, type Translator } from '../i18n';
+import type { ThermalZone } from '../types';
+import type { LocationBlock, LocationBlockPayload } from '../types/admin';
 import { getErrorMessage } from '../utils/errors';
-import type { Translator } from '../i18n';
+import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import { LoadingState } from './states/LoadingBlock';
 import styles from './LocationBlocksAdminPanel.module.css';
 
-type LocationBlockPayload = Pick<LocationBlock, 'name' | 'display_order'>;
-type LocationBlockDraft = { name: string; display_order: string };
-
 type Props = {
   blocks: LocationBlock[];
+  addLocation: ReactNode;
+  renderLocations: (locations: ThermalZone[]) => ReactNode;
+  locations: ThermalZone[];
   loadStatus: 'loading' | 'error' | 'ready';
   loadError: string | null;
   onRetry: () => void;
@@ -21,342 +24,392 @@ type Props = {
     payload: Partial<LocationBlockPayload>,
   ) => Promise<LocationBlock>;
   onDelete: (blockId: number) => Promise<void>;
+  onLocationsChanged: (blockId: number, locationIds: number[]) => Promise<void>;
   t: Translator;
 };
 
 export default function LocationBlocksAdminPanel({
   blocks,
+  addLocation,
+  renderLocations,
+  locations,
   loadStatus,
   loadError,
   onRetry,
   onCreate,
   onUpdate,
   onDelete,
+  onLocationsChanged,
   t,
 }: Props) {
-  const [newName, setNewName] = useState('');
-  const [newOrder, setNewOrder] = useState('');
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [draft, setDraft] = useState<LocationBlockDraft | null>(null);
+  const [dialog, setDialog] = useState<{
+    block?: LocationBlock;
+    membership?: LocationBlock;
+  } | null>(null);
+  const [name, setName] = useState('');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
-  const [nameRequired, setNameRequired] = useState(false);
-  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const addButtonRef = useRef<HTMLButtonElement>(null);
-  const editButtonsRef = useRef(new Map<number, HTMLButtonElement>());
-  const returnFocusBlockIdRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (editingId !== null || returnFocusBlockIdRef.current === null) return;
-    const blockId = returnFocusBlockIdRef.current;
-    returnFocusBlockIdRef.current = null;
-    const button = editButtonsRef.current.get(blockId);
-    if (button?.isConnected) button.focus();
-  }, [editingId]);
-
-  async function createBlock(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = newName.trim();
-    if (!name) {
-      setNameRequired(true);
-      return;
+  const groups = useMemo(() => {
+    const byBlock = new Map<number | null, ThermalZone[]>();
+    const blockIds = new Set(blocks.map((block) => block.id));
+    for (const zone of locations) {
+      const id = zone.block?.id;
+      const key = id !== undefined && blockIds.has(id) ? id : null;
+      const group = byBlock.get(key) ?? [];
+      group.push(zone);
+      byBlock.set(key, group);
     }
-    const displayOrder = newOrder.trim() ? Number(newOrder) : null;
-    if (displayOrder !== null && !Number.isInteger(displayOrder)) return;
-
-    setBusy(true);
-    setMutationError(null);
-    setAnnouncement('');
-    try {
-      await onCreate({ name, display_order: displayOrder });
-      setNewName('');
-      setNewOrder('');
-      setNameRequired(false);
-      setAnnouncement(t('adminLabBlockSaved'));
-    } catch (error) {
-      setMutationError(getErrorMessage(error, t('commonRequestFailed')));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function beginEdit(block: LocationBlock) {
-    setEditingId(block.id);
-    setDraft({
-      name: block.name,
-      display_order:
-        block.display_order === null ? '' : String(block.display_order),
+    const collator = new Intl.Collator(getLanguageLocale(t.language), {
+      sensitivity: 'accent',
     });
-    setMutationError(null);
-    setNameRequired(false);
-    setAnnouncement('');
-  }
+    return {
+      blocks: [...blocks]
+        .sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id)
+        .map((block) => ({ block, members: byBlock.get(block.id) ?? [] })),
+      unassigned: byBlock.get(null) ?? [],
+    };
+  }, [blocks, locations, t.language]);
+  const filteredLocations = locations.filter((zone) =>
+    zone.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+  );
 
-  async function saveEdit(event: FormEvent<HTMLFormElement>, blockId: number) {
+  function openCreate() {
+    setName('');
+    setError(null);
+    setDialog({});
+  }
+  function openEdit(block: LocationBlock) {
+    setName(block.name);
+    setError(null);
+    setDialog({ block });
+  }
+  function openMembership(block: LocationBlock) {
+    setQuery('');
+    setError(null);
+    setSelected(
+      locations
+        .filter((zone) => zone.block?.id === block.id)
+        .map((zone) => zone.id),
+    );
+    setDialog({ membership: block });
+  }
+  async function saveName(event: FormEvent) {
     event.preventDefault();
-    if (!draft) return;
-    const name = draft.name.trim();
-    if (!name) {
-      setNameRequired(true);
+    const clean = name.trim();
+    if (!clean) {
+      setError(t('adminLabBlockNameRequired'));
       return;
     }
-    const displayOrder = draft.display_order.trim()
-      ? Number(draft.display_order)
-      : null;
-    if (displayOrder !== null && !Number.isInteger(displayOrder)) return;
-
     setBusy(true);
-    setMutationError(null);
-    setAnnouncement('');
+    setError(null);
     try {
-      await onUpdate(blockId, {
-        name,
-        display_order: displayOrder,
-      });
-      returnFocusBlockIdRef.current = blockId;
-      setEditingId(null);
-      setDraft(null);
-      setNameRequired(false);
+      if (dialog?.block) await onUpdate(dialog.block.id, { name: clean });
+      else await onCreate({ name: clean });
+      setDialog(null);
       setAnnouncement(t('adminLabBlockSaved'));
-    } catch (error) {
-      setMutationError(getErrorMessage(error, t('commonRequestFailed')));
+    } catch (reason) {
+      setError(getErrorMessage(reason, t('commonRequestFailed')));
     } finally {
       setBusy(false);
     }
   }
-
-  async function deleteBlock(block: LocationBlock) {
+  async function saveMembership(event: FormEvent) {
+    event.preventDefault();
+    if (!dialog?.membership) return;
     setBusy(true);
-    setMutationError(null);
-    setAnnouncement('');
+    setError(null);
+    try {
+      await onLocationsChanged(dialog.membership.id, selected);
+      setDialog(null);
+      setAnnouncement(t('adminLabBlockSaved'));
+    } catch (reason) {
+      setError(getErrorMessage(reason, t('commonRequestFailed')));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function removeBlock(block: LocationBlock) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
     try {
       await onDelete(block.id);
-      if (editingId === block.id) {
-        setEditingId(null);
-        setDraft(null);
-      }
-      addButtonRef.current?.focus();
       setAnnouncement(t('adminLabBlockDeleted'));
-    } catch (error) {
-      setMutationError(getErrorMessage(error, t('commonRequestFailed')));
+    } catch (reason) {
+      setError(getErrorMessage(reason, t('commonRequestFailed')));
     } finally {
       setBusy(false);
     }
   }
 
-  const nameLabel = t('adminLabBlockName');
-  const orderLabel = t('adminLabBlockOrder');
-
   return (
-    <section
-      className={styles.section}
-      aria-labelledby="location-blocks-title"
-      aria-busy={loadStatus === 'loading' || undefined}
-    >
-      <h3 id="location-blocks-title">{t('adminLabBlocksTitle')}</h3>
-      <form className={styles.createForm} onSubmit={createBlock}>
-        <label className={styles.field}>
-          <span>{nameLabel}</span>
-          <input
-            autoComplete="off"
-            aria-invalid={(nameRequired && editingId === null) || undefined}
-            aria-describedby={
-              nameRequired && editingId === null
-                ? 'location-block-create-name-error'
-                : undefined
-            }
-            disabled={busy}
-            required
-            value={newName}
-            onChange={(event) => {
-              setNewName(event.target.value);
-              setNameRequired(false);
-            }}
-            onInvalid={(event) => {
-              if (event.currentTarget.validity.valueMissing)
-                setNameRequired(true);
-            }}
-          />
-          {nameRequired && editingId === null ? (
-            <span
-              className={styles.fieldError}
-              id="location-block-create-name-error"
-            >
-              {t('adminLabBlockNameRequired')}
-            </span>
-          ) : null}
-        </label>
-        <label className={styles.field}>
-          <span>{orderLabel}</span>
-          <input
-            inputMode="numeric"
-            type="number"
-            step="1"
-            disabled={busy}
-            value={newOrder}
-            onChange={(event) => setNewOrder(event.target.value)}
-          />
-        </label>
+    <>
+      <div className="admin-section-toolbar">
+        {addLocation}
         <button
-          ref={addButtonRef}
           className="secondary-button"
-          disabled={busy}
-          type="submit"
+          type="button"
+          aria-haspopup="dialog"
+          disabled={busy || loadStatus !== 'ready'}
+          onClick={openCreate}
         >
           {t('adminLabAddBlock')}
         </button>
-      </form>
-
-      <p className={styles.feedback} role="status" aria-live="polite">
+      </div>
+      <p className="sr-only" role="status">
         {announcement}
       </p>
-      {mutationError ? (
-        <p className={styles.error} role="alert">
-          {mutationError}
+      {error && !dialog ? (
+        <p className="inline-error" role="alert">
+          {error}
         </p>
       ) : null}
-
       {loadStatus === 'loading' ? (
         <LoadingState label={t('loading')} shape="row" count={2} />
       ) : loadStatus === 'error' ? (
-        <div className={styles.error} role="alert">
-          <p>{loadError}</p>
+        <div>
+          <p className="inline-error" role="alert">
+            {loadError}
+          </p>
           <button className="secondary-button" type="button" onClick={onRetry}>
             {t('commonRetry')}
           </button>
+          {renderLocations(locations)}
         </div>
-      ) : blocks.length === 0 ? (
-        <p className="muted compact-text">{t('adminLabNoBlocks')}</p>
       ) : (
-        <div className="member-table-shell">
-          <table className={`member-table ${styles.table}`}>
-            <thead>
-              <tr>
-                <th scope="col">{nameLabel}</th>
-                <th scope="col">{orderLabel}</th>
-                <th scope="col" className="member-action-heading" />
-              </tr>
-            </thead>
-            <tbody>
-              {blocks.map((block) =>
-                editingId === block.id && draft ? (
-                  <tr key={block.id}>
-                    <td colSpan={3}>
-                      <form
-                        className={styles.editForm}
-                        onSubmit={(event) => saveEdit(event, block.id)}
-                      >
-                        <label className={styles.field}>
-                          <span>{nameLabel}</span>
-                          <input
-                            autoComplete="off"
-                            aria-invalid={nameRequired || undefined}
-                            aria-describedby={
-                              nameRequired
-                                ? `location-block-${block.id}-name-error`
-                                : undefined
-                            }
-                            required
-                            disabled={busy}
-                            value={draft.name}
-                            onChange={(event) => {
-                              setDraft({ ...draft, name: event.target.value });
-                              setNameRequired(false);
-                            }}
-                            onInvalid={(event) => {
-                              if (event.currentTarget.validity.valueMissing)
-                                setNameRequired(true);
-                            }}
-                          />
-                          {nameRequired ? (
-                            <span
-                              className={styles.fieldError}
-                              id={`location-block-${block.id}-name-error`}
-                            >
-                              {t('adminLabBlockNameRequired')}
-                            </span>
-                          ) : null}
-                        </label>
-                        <label className={styles.field}>
-                          <span>{orderLabel}</span>
-                          <input
-                            inputMode="numeric"
-                            type="number"
-                            step="1"
-                            disabled={busy}
-                            value={draft.display_order}
-                            onChange={(event) =>
-                              setDraft({
-                                ...draft,
-                                display_order: event.target.value,
-                              })
-                            }
-                          />
-                        </label>
-                        <span className={styles.actions}>
-                          <button
-                            className="secondary-button"
-                            disabled={busy}
-                            type="submit"
-                          >
-                            {t('commonSave')}
-                          </button>
-                          <button
-                            className="secondary-button"
-                            disabled={busy}
-                            type="button"
-                            onClick={() => {
-                              returnFocusBlockIdRef.current = block.id;
-                              setEditingId(null);
-                              setDraft(null);
-                              setNameRequired(false);
-                            }}
-                          >
-                            {t('cancel')}
-                          </button>
-                        </span>
-                      </form>
-                    </td>
-                  </tr>
-                ) : (
-                  <tr key={block.id}>
-                    <td>{block.name}</td>
-                    <td className={styles.order}>
-                      {block.display_order ?? ''}
-                    </td>
-                    <td className="member-action-cell">
-                      <span className={styles.actions}>
-                        <button
-                          ref={(node) => {
-                            if (node)
-                              editButtonsRef.current.set(block.id, node);
-                            else editButtonsRef.current.delete(block.id);
-                          }}
-                          className="secondary-button"
-                          disabled={busy || editingId !== null}
-                          type="button"
-                          onClick={() => beginEdit(block)}
-                        >
-                          <PolypbaseIcon name="edit" size={16} />
-                          {t('adminLabEditLocation')}
-                        </button>
-                        <button
-                          className="secondary-button"
-                          disabled={busy || editingId !== null}
-                          type="button"
-                          onClick={() => void deleteBlock(block)}
-                        >
-                          {t('adminLabDeleteLocation')}
-                        </button>
-                      </span>
-                    </td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {groups.blocks.map(({ block, members }) => (
+            <section
+              key={block.id}
+              aria-labelledby={`location-block-${block.id}`}
+            >
+              <header className="lab-location-modal-heading">
+                <h3
+                  id={`location-block-${block.id}`}
+                  className="overview-group-heading"
+                >
+                  {block.name}{' '}
+                  <small className="overview-group-progress">
+                    ({members.length})
+                  </small>
+                </h3>
+                <span className="lab-location-actions">
+                  <button
+                    className="icon-button lab-location-action"
+                    type="button"
+                    aria-haspopup="dialog"
+                    disabled={busy}
+                    aria-label={t('adminLabChooseLocations')}
+                    title={t('adminLabChooseLocations')}
+                    onClick={() => openMembership(block)}
+                  >
+                    <PolypbaseIcon name="location" size={16} />
+                  </button>
+                  <button
+                    className="icon-button lab-location-action"
+                    type="button"
+                    aria-haspopup="dialog"
+                    disabled={busy}
+                    aria-label={t('adminLabEditTitle').replace(
+                      '{zone}',
+                      block.name,
+                    )}
+                    title={t('adminLabEditLocation')}
+                    onClick={() => openEdit(block)}
+                  >
+                    <PolypbaseIcon name="edit" size={16} />
+                  </button>
+                  <button
+                    className="icon-button lab-location-action is-danger"
+                    type="button"
+                    disabled={busy}
+                    aria-label={t('adminLabDeleteTitle').replace(
+                      '{zone}',
+                      block.name,
+                    )}
+                    title={t('adminLabDeleteLocation')}
+                    onClick={() => void removeBlock(block)}
+                  >
+                    <PolypbaseIcon name="delete" size={16} />
+                  </button>
+                </span>
+              </header>
+              {renderLocations(members)}
+            </section>
+          ))}
+          {groups.unassigned.length ? (
+            <section aria-labelledby="unassigned-location-block">
+              <h3
+                id="unassigned-location-block"
+                className="overview-group-heading"
+              >
+                {t('adminLabNoBlock')}{' '}
+                <small className="overview-group-progress">
+                  ({groups.unassigned.length})
+                </small>
+              </h3>
+              {renderLocations(groups.unassigned)}
+            </section>
+          ) : !groups.blocks.length ? (
+            renderLocations([])
+          ) : null}
+        </>
       )}
-    </section>
+      {dialog ? (
+        <BlockDialog
+          busy={busy}
+          onClose={() => setDialog(null)}
+          title={
+            dialog.membership
+              ? t('adminLabChooseLocations')
+              : dialog.block
+                ? t('adminLabEditBlock')
+                : t('adminLabAddBlock')
+          }
+          t={t}
+        >
+          {({ initialFocusRef, close }) =>
+            dialog.membership ? (
+              <form className="lab-location-form" onSubmit={saveMembership}>
+                <label className="lab-location-field">
+                  <span>{t('commonSearch')}</span>
+                  <input
+                    ref={initialFocusRef}
+                    type="search"
+                    disabled={busy}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+                <div className={styles.locationChoices}>
+                  {filteredLocations.map((zone) => (
+                    <label key={zone.id}>
+                      <input
+                        type="checkbox"
+                        disabled={busy}
+                        checked={selected.includes(zone.id)}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, zone.id]
+                              : current.filter((id) => id !== zone.id),
+                          )
+                        }
+                      />
+                      {zone.name}
+                    </label>
+                  ))}
+                </div>
+                {error ? (
+                  <p className="inline-error" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+                <DialogActions busy={busy} close={close} t={t} />
+              </form>
+            ) : (
+              <form className="lab-location-form" onSubmit={saveName}>
+                <label className="lab-location-field lab-location-field-wide">
+                  <span>{t('adminLabBlockName')}</span>
+                  <input
+                    ref={initialFocusRef}
+                    autoComplete="off"
+                    maxLength={120}
+                    disabled={busy}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </label>
+                <DialogActions busy={busy} close={close} t={t} />
+                {error ? (
+                  <p className="inline-error" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+              </form>
+            )
+          }
+        </BlockDialog>
+      ) : null}
+    </>
+  );
+}
+
+function BlockDialog({
+  busy,
+  onClose,
+  title,
+  t,
+  children,
+}: {
+  busy: boolean;
+  onClose: () => void;
+  title: string;
+  t: Translator;
+  children: (
+    controls: Pick<
+      ReturnType<typeof useMutationDialog<HTMLInputElement>>,
+      'initialFocusRef' | 'close'
+    >,
+  ) => ReactNode;
+}) {
+  const controls = useMutationDialog<HTMLInputElement>(busy, onClose);
+  return (
+    <ModalPortal>
+      <div className="modal-backdrop" role="presentation">
+        <section
+          ref={controls.dialogRef}
+          tabIndex={-1}
+          className="lab-location-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="location-block-dialog-title"
+          aria-busy={busy || undefined}
+        >
+          <header className="lab-location-modal-heading">
+            <h2 id="location-block-dialog-title">{title}</h2>
+            <button
+              className="modal-close-button"
+              type="button"
+              aria-label={t('close')}
+              disabled={busy}
+              onClick={controls.close}
+            >
+              <PolypbaseIcon name="close" size={18} />
+            </button>
+          </header>
+          {children(controls)}
+        </section>
+      </div>
+    </ModalPortal>
+  );
+}
+
+function DialogActions({
+  busy,
+  close,
+  t,
+}: {
+  busy: boolean;
+  close: () => void;
+  t: Translator;
+}) {
+  return (
+    <footer className="lab-location-form-actions">
+      <button
+        className="secondary-button"
+        type="button"
+        disabled={busy}
+        onClick={close}
+      >
+        {t('cancel')}
+      </button>
+      <button className="primary-button" type="submit" disabled={busy}>
+        {busy ? t('saving') : t('commonSave')}
+      </button>
+    </footer>
   );
 }

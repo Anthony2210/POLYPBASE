@@ -15,6 +15,7 @@ import {
   apiDelete,
   apiGet,
   apiPatch,
+  apiPut,
   apiPost,
   getStoredActiveOrganizationId,
   invalidateInFlightGet,
@@ -119,6 +120,7 @@ import {
 import type {
   LocationBlock,
   LocationBlockPayload,
+  LocationBlockLocationsPayload,
   LocationBlockUpdatePayload,
   ManualSalinityPayload,
   ManualSalinityUpdatePayload,
@@ -705,6 +707,8 @@ export default function App() {
         run(() => apiPost<T>(path, payload)),
       apiPatch: <T,>(path: string, payload: unknown) =>
         run(() => apiPatch<T>(path, payload)),
+      apiPut: <T,>(path: string, payload: unknown) =>
+        run(() => apiPut<T>(path, payload)),
       apiDelete: <T,>(path: string) => run(() => apiDelete<T>(path)),
       assertCurrent,
       isCurrent: () =>
@@ -3433,6 +3437,19 @@ export default function App() {
     return updated;
   }
 
+  async function setLocationBlockLocations(
+    blockId: number,
+    locationIds: number[],
+  ) {
+    const { apiPut, assertCurrent } = getOperationRequests(operationGeneration);
+    const payload: LocationBlockLocationsPayload = {
+      location_ids: locationIds,
+    };
+    await apiPut(`/api/location-blocks/${blockId}/locations/`, payload);
+    zoneCollectionRevisionRef.current += 1;
+    await refreshAfterMutation(() => refreshZones(), assertCurrent);
+  }
+
   async function deleteLocationBlock(blockId: number) {
     const { apiDelete, assertCurrent } =
       getOperationRequests(operationGeneration);
@@ -4160,6 +4177,7 @@ export default function App() {
                     onCreateLocationBlock={createLocationBlock}
                     onUpdateLocationBlock={updateLocationBlock}
                     onDeleteLocationBlock={deleteLocationBlock}
+                    onSetLocationBlockLocations={setLocationBlockLocations}
                     onAssignBoxLocation={assignBoxInitialLocation}
                     onOpenBox={openBox}
                     onOpenZone={openZone}

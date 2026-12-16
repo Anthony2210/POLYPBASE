@@ -18,15 +18,13 @@ export type ThermalZoneUpdatePayload = Partial<
 export type LocationBlock = {
   id: number;
   name: string;
-  display_order: number | null;
 };
 
-export type LocationBlockPayload = Pick<
-  LocationBlock,
-  'name' | 'display_order'
->;
+export type LocationBlockPayload = Pick<LocationBlock, 'name'>;
 
 export type LocationBlockUpdatePayload = Partial<LocationBlockPayload>;
+
+export type LocationBlockLocationsPayload = { location_ids: number[] };
 
 export type LocationBlocksPage = {
   results: LocationBlock[];

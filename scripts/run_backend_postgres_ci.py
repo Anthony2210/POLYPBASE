@@ -43,6 +43,7 @@ LOCATION_BLOCK_LABELS = ("apps.cultures.test_location_blocks_postgres",)
 LOCATION_BLOCK_REQUIRED = {
     f"{LOCATION_BLOCK_LABELS[0]}.LocationBlockInstitutionGuardTests.{method}"
     for method in (
+        "test_bulk_membership_and_single_location_edit_do_not_deadlock",
         "test_both_integrity_triggers_are_installed",
         "test_database_rejects_cross_institution_zone_block_links",
         "test_database_rejects_moving_a_block_away_from_linked_locations",

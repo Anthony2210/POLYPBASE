@@ -774,20 +774,20 @@ button.account-overview-card.is-active::after {
   gap: var(--space-1);
 }
 
-.lab-location-table .lab-location-action {
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+.lab-configuration .lab-location-action {
+  width: calc(var(--space-8) + var(--space-half));
+  min-width: calc(var(--space-8) + var(--space-half));
+  height: calc(var(--space-8) + var(--space-half));
   border-color: transparent;
   background: transparent;
 }
 
-.lab-location-table .lab-location-action:hover:not(:disabled) {
+.lab-configuration .lab-location-action:hover:not(:disabled) {
   border-color: var(--color-line);
   background: var(--color-surface);
 }
 
-.lab-location-table .lab-location-action.is-danger:hover:not(:disabled) {
+.lab-configuration .lab-location-action.is-danger:hover:not(:disabled) {
   color: var(--color-danger);
   border-color: var(--color-danger);
 }

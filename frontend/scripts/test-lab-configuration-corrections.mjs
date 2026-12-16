@@ -140,7 +140,15 @@ function loadSection(force = () => undefined) {
     './PolypbaseIcon': {
       default: ({ name }) => React.createElement('svg', { 'data-icon': name }),
     },
-    './LocationBlocksAdminPanel': { default: () => null },
+    './LocationBlocksAdminPanel': {
+      default: ({ addLocation, renderLocations, locations }) =>
+        React.createElement(
+          React.Fragment,
+          null,
+          addLocation,
+          locations.length ? renderLocations(locations) : 'Aucun emplacement.',
+        ),
+    },
     './LabConfigurationAdminSection.module.css': new Proxy(
       {},
       { get: (_target, key) => String(key) },
@@ -961,6 +969,7 @@ function submitHarness({ kind, editedZone = null, draft }) {
     {
       exports: {},
       zone: editedZone,
+      blockChanged: false,
       organizationId: 1,
       getChangedLabLocationValues: locations.getChangedLabLocationValues,
       onCreate: (payload) => {

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,13 +13,12 @@ vi.mock('../api/client', () => ({
   apiGet,
 }));
 
-import { createTranslator, type TranslationKey } from '../i18n';
+import { createTranslator } from '../i18n';
 import type { ThermalZone } from '../types';
 import LabConfigurationAdminSection from './LabConfigurationAdminSection';
 
-const anticipated = (key: string) =>
-  createTranslator('en')(key as TranslationKey);
-const block = { id: 3, name: 'North rack', display_order: 1 };
+const t = createTranslator('en');
+const block = { id: 3, name: 'North rack' };
 const zone = {
   id: 11,
   name: 'Cold room',
@@ -38,13 +37,14 @@ const zone = {
 } as ThermalZone;
 
 function renderSection(onUpdateZone = vi.fn().mockResolvedValue(undefined)) {
-  const t = createTranslator('en');
+  const onSetLocationBlockLocations = vi.fn().mockResolvedValue(undefined);
   return {
     onUpdateZone,
+    onSetLocationBlockLocations,
     ...renderWithLocale('en', (translator) => (
       <LabConfigurationAdminSection
         organizationId={5}
-        zones={[zone]}
+        zones={[zone, { ...zone, id: 12, name: 'Warm room', block }]}
         onCreateZone={vi.fn()}
         onUpdateZone={onUpdateZone}
         onLoadZoneDeletion={vi.fn()}
@@ -53,6 +53,7 @@ function renderSection(onUpdateZone = vi.fn().mockResolvedValue(undefined)) {
         onCreateLocationBlock={vi.fn()}
         onUpdateLocationBlock={vi.fn()}
         onDeleteLocationBlock={vi.fn()}
+        onSetLocationBlockLocations={onSetLocationBlockLocations}
         t={translator}
       />
     )),
@@ -64,23 +65,70 @@ import { renderWithLocale } from '../test/renderWithLocale';
 
 describe('LabConfigurationAdminSection location blocks', () => {
   beforeEach(() => {
-    apiGet.mockReset().mockResolvedValue({ results: [block], next: null });
+    apiGet.mockReset().mockResolvedValue({
+      results: [block, { id: 4, name: 'alpha' }],
+      next: null,
+    });
   });
 
-  it('loads block options and assigns or clears a location block', async () => {
+  it('assigns a selected location through the block membership dialog', async () => {
+    const user = userEvent.setup();
+    const { onSetLocationBlockLocations } = renderSection();
+    await user.click(
+      within(
+        await screen.findByRole('region', { name: 'North rack (1)' }),
+      ).getByRole('button', { name: t('adminLabChooseLocations') }),
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    expect(
+      (dialog.getByRole('checkbox', { name: 'Warm room' }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    await user.type(dialog.getByRole('searchbox'), 'cold');
+    expect(dialog.queryByRole('checkbox', { name: 'Warm room' })).toBeNull();
+    await user.click(dialog.getByRole('checkbox', { name: 'Cold room' }));
+    await user.click(screen.getByRole('button', { name: t('commonSave') }));
+    await waitFor(() =>
+      expect(onSetLocationBlockLocations).toHaveBeenCalledWith(3, [12, 11]),
+    );
+  });
+
+  it('renders ordered groups, empty blocks and unassigned locations without a block column', async () => {
+    renderSection();
+    const groups = await screen.findAllByRole('heading', { level: 3 });
+    expect(groups.map((heading) => heading.textContent)).toEqual([
+      'alpha (0)',
+      'North rack (1)',
+      'No block (1)',
+    ]);
+    const empty = within(screen.getByRole('region', { name: 'alpha (0)' }));
+    expect(
+      within(empty.getByRole('table')).getByText(t('adminLabNoLocations')),
+    ).toBeTruthy();
+    const unassigned = within(
+      screen.getByRole('region', { name: 'No block (1)' }),
+    );
+    expect(unassigned.getByRole('link', { name: 'Cold room' })).toBeTruthy();
+    expect(
+      unassigned.queryByRole('button', { name: t('adminLabChooseLocations') }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('columnheader', { name: t('adminLabAssignBlock') }),
+    ).toBeNull();
+  });
+
+  it('saves a block-only change from the inline location editor', async () => {
     const user = userEvent.setup();
     const { onUpdateZone } = renderSection();
-    const selector = await screen.findByLabelText(
-      anticipated('adminLabAssignBlock'),
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit Warm room' }),
     );
-
-    await user.selectOptions(selector, String(block.id));
-    await waitFor(() =>
-      expect(onUpdateZone).toHaveBeenCalledWith(11, { block_id: 3 }),
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: t('adminLabAssignBlock') }),
+      '',
     );
-    await user.selectOptions(selector, '');
-    await waitFor(() =>
-      expect(onUpdateZone).toHaveBeenLastCalledWith(11, { block_id: null }),
-    );
+    expect(onUpdateZone).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: t('commonSave') }));
+    expect(onUpdateZone).toHaveBeenCalledWith(12, { block_id: null });
   });
 });

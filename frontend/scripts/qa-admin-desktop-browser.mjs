@@ -617,11 +617,68 @@ for (const width of [1440, 1024]) {
         await sectionTest.test('section headings', () =>
           checkSectionHeadings(page, panel, section),
         );
-        if (evidenceDir && width === 1440 && section.path === 'laboratory') {
-          await page.screenshot({
-            path: join(evidenceDir, 'locations-1440.png'),
-            fullPage: true,
-          });
+        if (section.path === 'laboratory') {
+          await sectionTest.test(
+            'location groups and stable membership dialog',
+            async () => {
+              const group = panel.getByRole('region', {
+                name: 'ArmoireScypho (1)',
+                ...exact,
+              });
+              await group.getByRole('table').waitFor();
+              assert.deepEqual(
+                await panel
+                  .getByRole('heading', { level: 3 })
+                  .allTextContents(),
+                [
+                  'ArmoireScypho (1)',
+                  'BainMarieHydro (1)',
+                  'étuve témoin (0)',
+                  'Sans bloc (1)',
+                ],
+              );
+              assert.equal(
+                await panel
+                  .getByRole('columnheader', { name: 'Bloc', ...exact })
+                  .count(),
+                0,
+              );
+              const table = group.getByRole('table');
+              const beforeDialog = await table.boundingBox();
+              const trigger = group.getByRole('button', {
+                name: 'Choisir les emplacements',
+              });
+              await trigger.click();
+              const dialog = page.getByRole('dialog', {
+                name: 'Choisir les emplacements',
+              });
+              await dialog.waitFor();
+              assert.deepEqual(await table.boundingBox(), beforeDialog);
+              assert.equal(
+                await dialog
+                  .getByRole('checkbox', { name: 'Armoire Scypho A' })
+                  .isChecked(),
+                true,
+              );
+              await dialog.getByRole('searchbox').fill('témoin');
+              assert.equal(await dialog.getByRole('checkbox').count(), 1);
+              await page.keyboard.press('Escape');
+              await dialog.waitFor({ state: 'hidden' });
+              assert.deepEqual(await table.boundingBox(), beforeDialog);
+              assert.equal(
+                await trigger.evaluate(
+                  (button) => button === document.activeElement,
+                ),
+                true,
+              );
+              if (evidenceDir && width === 1440) {
+                await page.screenshot({
+                  path: join(evidenceDir, 'locations-1440.png'),
+                  fullPage: true,
+                });
+              }
+            },
+          );
         }
         if (section.action) {
           await sectionTest.test('secondary action without icon', () =>

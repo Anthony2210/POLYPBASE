@@ -939,6 +939,7 @@ export default function AdminView({
   onCreateLocationBlock,
   onUpdateLocationBlock,
   onDeleteLocationBlock,
+  onSetLocationBlockLocations,
   onAssignBoxLocation,
   onOpenBox,
   onOpenBoxByCode,
@@ -996,6 +997,10 @@ export default function AdminView({
     payload: LocationBlockUpdatePayload,
   ) => Promise<LocationBlock>;
   onDeleteLocationBlock: (blockId: number) => Promise<void>;
+  onSetLocationBlockLocations: (
+    blockId: number,
+    locationIds: number[],
+  ) => Promise<void>;
   onAssignBoxLocation: (
     boxId: number,
     payload: BoxInitialLocationPayload,
@@ -1105,6 +1110,7 @@ export default function AdminView({
               onCreateLocationBlock={onCreateLocationBlock}
               onUpdateLocationBlock={onUpdateLocationBlock}
               onDeleteLocationBlock={onDeleteLocationBlock}
+              onSetLocationBlockLocations={onSetLocationBlockLocations}
               t={t}
             />
           ) : null}

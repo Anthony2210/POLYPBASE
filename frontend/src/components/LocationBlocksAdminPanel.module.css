@@ -1,73 +1,16 @@
 @layer components {
-  .section {
+  .locationChoices {
     display: grid;
-    gap: var(--space-3);
-    padding-block-start: var(--space-4);
-    border-block-start: 1px solid var(--color-line);
+    gap: var(--space-2);
+    max-block-size: 40vh;
+    overflow: auto;
+    padding-block: var(--space-2);
   }
 
-  .section h3 {
-    margin: 0;
-  }
-
-  .createForm,
-  .editForm {
+  .locationChoices label {
     display: flex;
-    align-items: end;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  .field {
-    display: grid;
-    gap: var(--space-1);
-    min-inline-size: 0;
-    font-size: var(--font-size-ui-080);
-  }
-
-  .field input {
+    align-items: center;
+    gap: var(--space-2);
     min-block-size: var(--control-height-base);
-    padding-inline: var(--space-2);
-  }
-
-  .fieldError,
-  .error {
-    color: var(--color-danger);
-  }
-
-  .fieldError {
-    font-size: var(--font-size-ui-075);
-  }
-
-  .error p,
-  .feedback {
-    margin: 0;
-  }
-
-  .feedback:empty {
-    display: none;
-  }
-
-  .error {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .table {
-    min-inline-size: 0;
-  }
-
-  .order {
-    font-variant-numeric: tabular-nums;
-  }
-
-  .actions {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: var(--space-2);
   }
 }
