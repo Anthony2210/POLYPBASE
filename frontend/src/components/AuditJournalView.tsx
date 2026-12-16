@@ -258,20 +258,20 @@ function ComparisonPanel({
           .map((field) => {
             const estimateField = `${field}_estime`;
             return (
-          <div key={field} style={{ display: 'contents' }}>
-            <dt>{getJournalFieldLabel(field, t)}</dt>
-            <dd>
-              <ChangePair
-                field={field}
-                before={comparison.before[field]}
-                after={comparison.after[field]}
-                estimatedBefore={comparison.before[estimateField] === true}
-                estimatedAfter={comparison.after[estimateField] === true}
-                locale={locale}
-                t={t}
-              />
-            </dd>
-          </div>
+              <div key={field} style={{ display: 'contents' }}>
+                <dt>{getJournalFieldLabel(field, t)}</dt>
+                <dd>
+                  <ChangePair
+                    field={field}
+                    before={comparison.before[field]}
+                    after={comparison.after[field]}
+                    estimatedBefore={comparison.before[estimateField] === true}
+                    estimatedAfter={comparison.after[estimateField] === true}
+                    locale={locale}
+                    t={t}
+                  />
+                </dd>
+              </div>
             );
           })}
       </dl>

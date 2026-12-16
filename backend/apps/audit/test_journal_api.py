@@ -666,16 +666,18 @@ class AuditJournalApiTests(TestCase):
 
         rows = self._results(self._admin_get("?period=all"))
         recorded = next(
-            row for row in rows if row["action_code"] == "biological_measurement_recorded"
+            row
+            for row in rows
+            if row["action_code"] == "biological_measurement_recorded"
         )
         corrected = next(
-            row for row in rows if row["action_code"] == "biological_measurement_corrected"
+            row
+            for row in rows
+            if row["action_code"] == "biological_measurement_corrected"
         )
         self.assertEqual(recorded["details"]["polypes"], 8)
         self.assertIs(recorded["details"]["polypes_estime"], True)
-        self.assertEqual(
-            corrected["details"]["polypes"], {"before": 7, "after": 8}
-        )
+        self.assertEqual(corrected["details"]["polypes"], {"before": 7, "after": 8})
         self.assertEqual(
             corrected["details"]["polypes_estime"],
             {"before": False, "after": True},

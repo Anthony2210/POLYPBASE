@@ -735,7 +735,9 @@ describe('AuditJournalView', () => {
     );
 
     const rows = await screen.findAllByRole('listitem');
-    expect(rows[0].textContent).toContain(`Polypes 8 ${tFr('auditEstimateSuffix')}`);
+    expect(rows[0].textContent).toContain(
+      `Polypes 8 ${tFr('auditEstimateSuffix')}`,
+    );
     expect(rows[1].textContent).toContain(
       `Avant: 7→Après: 8 ${tFr('auditEstimateSuffix')}`,
     );

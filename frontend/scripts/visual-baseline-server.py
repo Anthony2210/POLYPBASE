@@ -90,16 +90,22 @@ def main():
         from apps.measurements.models import BiologicalMeasurement
 
         chart_box = Box.objects.get(global_code="DEMO-VOL-0001")
-        chart_measurement = BiologicalMeasurement.objects.canonical().filter(
-            box=chart_box
-        ).order_by("-measured_on", "-pk").first()
+        chart_measurement = (
+            BiologicalMeasurement.objects.canonical()
+            .filter(box=chart_box)
+            .order_by("-measured_on", "-pk")
+            .first()
+        )
         chart_measurement.polyp_count_estimated = True
         chart_measurement.save(update_fields=["polyp_count_estimated"])
 
         record_log = AuditLog.objects.filter(action=AuditLog.Action.ENTRY).first()
-        journal_measurement = BiologicalMeasurement.objects.canonical().filter(
-            box__global_code=record_log.object_id
-        ).order_by("-measured_on", "-pk").first()
+        journal_measurement = (
+            BiologicalMeasurement.objects.canonical()
+            .filter(box__global_code=record_log.object_id)
+            .order_by("-measured_on", "-pk")
+            .first()
+        )
         journal_measurement.polyp_count_estimated = True
         journal_measurement.save(update_fields=["polyp_count_estimated"])
         record_log.metadata = {
