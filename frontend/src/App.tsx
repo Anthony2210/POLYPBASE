@@ -15,6 +15,7 @@ import {
   apiDelete,
   apiGet,
   apiPatch,
+  apiPut,
   apiPost,
   getStoredActiveOrganizationId,
   invalidateInFlightGet,
@@ -117,6 +118,10 @@ import {
   resolveStartupOrganizationId,
 } from './utils/profilePreferences';
 import type {
+  LocationBlock,
+  LocationBlockPayload,
+  LocationBlockLocationsPayload,
+  LocationBlockUpdatePayload,
   ManualSalinityPayload,
   ManualSalinityUpdatePayload,
   ManualTemperaturePayload,
@@ -702,6 +707,8 @@ export default function App() {
         run(() => apiPost<T>(path, payload)),
       apiPatch: <T,>(path: string, payload: unknown) =>
         run(() => apiPatch<T>(path, payload)),
+      apiPut: <T,>(path: string, payload: unknown) =>
+        run(() => apiPut<T>(path, payload)),
       apiDelete: <T,>(path: string) => run(() => apiDelete<T>(path)),
       assertCurrent,
       isCurrent: () =>
@@ -3405,6 +3412,58 @@ export default function App() {
     assertCurrent();
   }
 
+  async function createLocationBlock(payload: LocationBlockPayload) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const created = await apiPost<LocationBlock>(
+      '/api/location-blocks/',
+      payload,
+    );
+    assertCurrent();
+    return created;
+  }
+
+  async function updateLocationBlock(
+    blockId: number,
+    payload: LocationBlockUpdatePayload,
+  ) {
+    const { apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const updated = await apiPatch<LocationBlock>(
+      `/api/location-blocks/${blockId}/`,
+      payload,
+    );
+    assertCurrent();
+    return updated;
+  }
+
+  async function setLocationBlockLocations(
+    blockId: number,
+    locationIds: number[],
+  ) {
+    const { apiPut, assertCurrent } = getOperationRequests(operationGeneration);
+    const payload: LocationBlockLocationsPayload = {
+      location_ids: locationIds,
+    };
+    await apiPut(`/api/location-blocks/${blockId}/locations/`, payload);
+    zoneCollectionRevisionRef.current += 1;
+    await refreshAfterMutation(() => refreshZones(), assertCurrent);
+  }
+
+  async function deleteLocationBlock(blockId: number) {
+    const { apiDelete, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    await apiDelete<void>(`/api/location-blocks/${blockId}/`);
+    assertCurrent();
+    zoneCollectionRevisionRef.current += 1;
+    await refreshAfterMutation(async () => {
+      assertCurrent();
+      await refreshZones();
+      assertCurrent();
+    }, assertCurrent);
+    assertCurrent();
+  }
+
   async function getThermalZoneDeletion(zoneId: number) {
     const { apiGet, assertCurrent } = getOperationRequests(operationGeneration);
     const eligibility = await apiGet<ThermalZoneDeletionEligibility>(
@@ -4115,6 +4174,10 @@ export default function App() {
                     onUpdateZone={updateThermalZone}
                     onLoadZoneDeletion={getThermalZoneDeletion}
                     onDeleteZone={deleteThermalZone}
+                    onCreateLocationBlock={createLocationBlock}
+                    onUpdateLocationBlock={updateLocationBlock}
+                    onDeleteLocationBlock={deleteLocationBlock}
+                    onSetLocationBlockLocations={setLocationBlockLocations}
                     onAssignBoxLocation={assignBoxInitialLocation}
                     onOpenBox={openBox}
                     onOpenZone={openZone}

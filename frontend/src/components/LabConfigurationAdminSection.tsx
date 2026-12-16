@@ -9,11 +9,15 @@ import {
   useState,
 } from 'react';
 
-import { ApiError, ApiResourceCancelledError } from '../api/client';
+import { ApiError, ApiResourceCancelledError, apiGet } from '../api/client';
 import useMutationDialog from '../hooks/useMutationDialog';
 import type { TranslationKey, Translator } from '../i18n';
 import type { ThermalZone } from '../types';
 import type {
+  LocationBlock,
+  LocationBlockPayload,
+  LocationBlockUpdatePayload,
+  LocationBlocksPage,
   ThermalZoneDeletionEligibility,
   ThermalZoneUpdatePayload,
   ThermalZonePayload,
@@ -40,6 +44,37 @@ import {
 } from '../utils/memberFeedback';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
+import LocationBlocksAdminPanel from './LocationBlocksAdminPanel';
+import { RowActionMenu } from './RowActionMenu';
+
+async function readLocationBlocks(signal: AbortSignal) {
+  const results: LocationBlock[] = [];
+  const visited = new Set<string>();
+  let path = '/api/location-blocks/';
+
+  while (path) {
+    if (visited.has(path)) throw new Error('Repeated location block page');
+    visited.add(path);
+    const page = await apiGet<LocationBlocksPage>(path, {
+      signal,
+      cache: 'no-store',
+    });
+    results.push(...page.results);
+    if (!page.next) break;
+
+    const next = new URL(page.next, window.location.origin);
+    if (
+      next.origin !== window.location.origin ||
+      next.pathname !== '/api/location-blocks/' ||
+      next.hash
+    ) {
+      throw new Error('Invalid location block pagination link');
+    }
+    path = `${next.pathname}${next.search}`;
+  }
+
+  return results;
+}
 
 const VALIDATION_MESSAGES: Record<
   Exclude<LabLocationValidationError, 'required'>,
@@ -58,6 +93,10 @@ export default function LabConfigurationAdminSection({
   onLoadZoneDeletion,
   onDeleteZone,
   onOpenZone,
+  onCreateLocationBlock,
+  onUpdateLocationBlock,
+  onDeleteLocationBlock,
+  onSetLocationBlockLocations,
   t,
 }: {
   organizationId: number;
@@ -72,6 +111,18 @@ export default function LabConfigurationAdminSection({
   ) => Promise<ThermalZoneDeletionEligibility>;
   onDeleteZone: (zoneId: number) => Promise<void>;
   onOpenZone: (zoneId: number) => void;
+  onCreateLocationBlock: (
+    payload: LocationBlockPayload,
+  ) => Promise<LocationBlock>;
+  onUpdateLocationBlock: (
+    blockId: number,
+    payload: LocationBlockUpdatePayload,
+  ) => Promise<LocationBlock>;
+  onDeleteLocationBlock: (blockId: number) => Promise<void>;
+  onSetLocationBlockLocations: (
+    blockId: number,
+    locationIds: number[],
+  ) => Promise<void>;
   t: Translator;
 }) {
   const [isCreating, setIsCreating] = useState(false);
@@ -79,10 +130,19 @@ export default function LabConfigurationAdminSection({
   const [deletingZoneId, setDeletingZoneId] = useState<number | null>(null);
   const [savedZoneId, setSavedZoneId] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const [blocks, setBlocks] = useState<LocationBlock[]>([]);
+  const [blocksLoadStatus, setBlocksLoadStatus] = useState<
+    'loading' | 'error' | 'ready'
+  >('loading');
+  const [blocksLoadError, setBlocksLoadError] = useState<string | null>(null);
+  const [blocksRetry, setBlocksRetry] = useState(0);
+
+  const tRef = useRef(t);
+  tRef.current = t;
   const feedbackTimerRef = useRef<number | null>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const editButtonsRef = useRef(new Map<number, HTMLButtonElement>());
-  // Row whose pencil gets focus back once its inline editor closes.
+  // Row whose action-menu trigger gets focus back once its inline editor closes.
   const returnFocusZoneIdRef = useRef<number | null>(null);
 
   // The list is already scoped to the active institution by the API; the
@@ -99,6 +159,42 @@ export default function LabConfigurationAdminSection({
     locations.find((zone) => zone.id === editingZoneId) ?? null;
   const deletingZone =
     locations.find((zone) => zone.id === deletingZoneId) ?? null;
+  const blocksRequestKey = `${organizationId}:${blocksRetry}`;
+  const blocksRequestKeyRef = useRef(blocksRequestKey);
+  blocksRequestKeyRef.current = blocksRequestKey;
+
+  useEffect(() => {
+    const requestKey = blocksRequestKey;
+    const controller = new AbortController();
+    let isCurrent = true;
+    setBlocksLoadStatus('loading');
+    setBlocksLoadError(null);
+
+    void readLocationBlocks(controller.signal).then(
+      (loadedBlocks) => {
+        if (!isCurrent || blocksRequestKeyRef.current !== requestKey) return;
+        setBlocks(loadedBlocks);
+        setBlocksLoadStatus('ready');
+      },
+      (error: unknown) => {
+        if (
+          !isCurrent ||
+          controller.signal.aborted ||
+          blocksRequestKeyRef.current !== requestKey
+        )
+          return;
+        setBlocksLoadError(
+          getErrorMessage(error, tRef.current('commonRequestFailed')),
+        );
+        setBlocksLoadStatus('error');
+      },
+    );
+
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
+  }, [blocksRequestKey]);
 
   useEffect(
     () => () => {
@@ -140,6 +236,28 @@ export default function LabConfigurationAdminSection({
     setEditingZoneId(null);
   }
 
+  async function createLocationBlock(payload: LocationBlockPayload) {
+    const created = await onCreateLocationBlock(payload);
+    setBlocks((current) => [...current, created]);
+    return created;
+  }
+
+  async function updateLocationBlock(
+    blockId: number,
+    payload: LocationBlockUpdatePayload,
+  ) {
+    const updated = await onUpdateLocationBlock(blockId, payload);
+    setBlocks((current) =>
+      current.map((block) => (block.id === updated.id ? updated : block)),
+    );
+    return updated;
+  }
+
+  async function deleteLocationBlock(blockId: number) {
+    await onDeleteLocationBlock(blockId);
+    setBlocks((current) => current.filter((block) => block.id !== blockId));
+  }
+
   return (
     <section
       className="admin-section lab-configuration"
@@ -149,17 +267,6 @@ export default function LabConfigurationAdminSection({
       <h2 className="sr-only" id="admin-environment-title">
         {t('adminLabLocationsTitle')}
       </h2>
-      <div className="admin-section-toolbar">
-        <button
-          ref={addButtonRef}
-          className="secondary-button"
-          type="button"
-          onClick={() => setIsCreating(true)}
-        >
-          {t('adminLabAddLocation')}
-        </button>
-      </div>
-
       {isCreating ? (
         <LabLocationCreateDialog
           organizationId={organizationId}
@@ -187,119 +294,146 @@ export default function LabConfigurationAdminSection({
         {announcement}
       </p>
 
-      {locations.length ? (
-        <div className="member-table-shell">
-          <table className="member-table lab-location-table">
-            <thead>
-              <tr>
-                <th scope="col">{t('zoneLabel')}</th>
-                <th scope="col">{t('adminLabActiveBoxes')}</th>
-                <th scope="col">{t('adminLabMaxCapacity')}</th>
-                <th scope="col">{t('commonTargetTemperature')}</th>
-                <th scope="col">{t('adminLabReferenceSalinity')}</th>
-                <th scope="col" className="member-action-heading" />
-              </tr>
-            </thead>
-            <tbody>
-              {locations.map((zone) =>
-                zone.id === editingZone?.id ? (
-                  <LabLocationEditRow
-                    key={zone.id}
-                    zone={zone}
-                    onCancel={() => stopEditing(zone.id)}
-                    onUpdate={onUpdateZone}
-                    onSaved={(zoneId) => {
-                      stopEditing(zoneId);
-                      showSaved(zoneId);
-                    }}
-                    t={t}
-                  />
-                ) : (
-                  <tr
-                    key={zone.id}
-                    className={getMemberRowClassName(
-                      zone.is_active,
-                      savedZoneId === zone.id ? 'positive' : null,
-                    )}
-                  >
-                    <td>
-                      <span className="member-identity">
-                        <a
-                          href={`/zones/${zone.id}`}
-                          onClick={(event) => {
-                            if (
-                              event.button !== 0 ||
-                              event.ctrlKey ||
-                              event.metaKey ||
-                              event.shiftKey ||
-                              event.altKey
-                            )
-                              return;
-                            event.preventDefault();
-                            onOpenZone(zone.id);
-                          }}
-                        >
-                          <strong>{zone.name}</strong>
-                        </a>
-                        {zone.is_active ? null : (
-                          <small>{t('adminLabInactive')}</small>
-                        )}
-                      </span>
-                    </td>
-                    <td className="lab-location-number">{zone.box_count}</td>
-                    <td className="lab-location-number">
-                      {zone.capacity ?? '-'}
-                    </td>
-                    <td className="lab-location-number">
-                      {formatTemperature(zone.target_temperature_c)}
-                    </td>
-                    <td className="lab-location-number">
-                      {formatLabSalinity(zone.salinity_psu)}
-                    </td>
-                    <td className="member-action-cell">
-                      <span className="lab-location-actions">
-                        {/* One row is edited at a time: other pencils wait for it to close. */}
-                        <button
-                          ref={(node) => {
-                            if (node) editButtonsRef.current.set(zone.id, node);
-                            else editButtonsRef.current.delete(zone.id);
-                          }}
-                          className="icon-button lab-location-action"
-                          type="button"
-                          aria-label={t('adminLabEditTitle').replace(
-                            '{zone}',
-                            zone.name,
-                          )}
-                          title={t('adminLabEditLocation')}
-                          disabled={editingZone !== null}
-                          onClick={() => setEditingZoneId(zone.id)}
-                        >
-                          <PolypbaseIcon name="edit" size={16} />
-                        </button>
-                        <button
-                          className="icon-button lab-location-action is-danger"
-                          type="button"
-                          aria-label={t('adminLabDeleteTitle').replace(
-                            '{zone}',
-                            zone.name,
-                          )}
-                          title={t('adminLabDeleteLocation')}
-                          aria-haspopup="dialog"
-                          onClick={() => setDeletingZoneId(zone.id)}
-                        >
-                          <PolypbaseIcon name="delete" size={16} />
-                        </button>
-                      </span>
+      <LocationBlocksAdminPanel
+        blocks={blocks}
+        locations={locations}
+        addLocation={
+          <button
+            ref={addButtonRef}
+            className="secondary-button"
+            type="button"
+            onClick={() => setIsCreating(true)}
+          >
+            {t('adminLabAddLocation')}
+          </button>
+        }
+        renderLocations={(groupLocations) => (
+          <div className="member-table-shell">
+            <table className="member-table lab-location-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t('zoneLabel')}</th>
+                  <th scope="col">{t('adminLabActiveBoxes')}</th>
+                  <th scope="col">{t('adminLabMaxCapacity')}</th>
+                  <th scope="col">{t('commonTargetTemperature')}</th>
+                  <th scope="col">{t('adminLabReferenceSalinity')}</th>
+                  <th scope="col" className="member-action-heading" />
+                </tr>
+              </thead>
+              <tbody>
+                {!groupLocations.length ? (
+                  <tr>
+                    <td colSpan={6}>
+                      <p className="muted compact-text">
+                        {t('adminLabNoLocations')}
+                      </p>
                     </td>
                   </tr>
-                ),
-              )}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="muted compact-text">{t('adminLabNoLocations')}</p>
-      )}
+                ) : null}
+                {groupLocations.map((zone) =>
+                  zone.id === editingZone?.id ? (
+                    <LabLocationEditRow
+                      key={zone.id}
+                      zone={zone}
+                      onCancel={() => stopEditing(zone.id)}
+                      onUpdate={onUpdateZone}
+                      onSaved={(zoneId) => {
+                        stopEditing(zoneId);
+                        showSaved(zoneId);
+                      }}
+                      t={t}
+                    />
+                  ) : (
+                    <tr
+                      key={zone.id}
+                      className={getMemberRowClassName(
+                        zone.is_active,
+                        savedZoneId === zone.id ? 'positive' : null,
+                      )}
+                    >
+                      <td>
+                        <span className="member-identity">
+                          <a
+                            href={`/zones/${zone.id}`}
+                            onClick={(event) => {
+                              if (
+                                event.button !== 0 ||
+                                event.ctrlKey ||
+                                event.metaKey ||
+                                event.shiftKey ||
+                                event.altKey
+                              )
+                                return;
+                              event.preventDefault();
+                              onOpenZone(zone.id);
+                            }}
+                          >
+                            <strong>{zone.name}</strong>
+                          </a>
+                          {zone.is_active ? null : (
+                            <small>{t('adminLabInactive')}</small>
+                          )}
+                        </span>
+                      </td>
+                      <td className="lab-location-number">{zone.box_count}</td>
+                      <td className="lab-location-number">
+                        {zone.capacity ?? '-'}
+                      </td>
+                      <td className="lab-location-number">
+                        {formatTemperature(zone.target_temperature_c)}
+                      </td>
+                      <td className="lab-location-number">
+                        {formatLabSalinity(zone.salinity_psu)}
+                      </td>
+                      <td className="member-action-cell">
+                        <span className="lab-location-actions">
+                          <RowActionMenu
+                            ariaLabel={`${t('boxInventoryActions')} ${zone.name}`}
+                            triggerRef={(node) => {
+                              if (node)
+                                editButtonsRef.current.set(zone.id, node);
+                              else editButtonsRef.current.delete(zone.id);
+                            }}
+                            actions={[
+                              {
+                                action: 'rename',
+                                label: t('adminLabEditLocation'),
+                                title: t('adminLabEditTitle').replace(
+                                  '{zone}',
+                                  zone.name,
+                                ),
+                                disabled: editingZone !== null,
+                              },
+                              {
+                                action: 'delete',
+                                label: t('adminLabDeleteLocation'),
+                                danger: true,
+                              },
+                            ]}
+                            onAction={(action) => {
+                              if (action === 'rename')
+                                setEditingZoneId(zone.id);
+                              else setDeletingZoneId(zone.id);
+                            }}
+                          />
+                        </span>
+                      </td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+        onLocationsChanged={onSetLocationBlockLocations}
+        loadStatus={blocksLoadStatus}
+        loadError={blocksLoadError}
+        onRetry={() => setBlocksRetry((attempt) => attempt + 1)}
+        onCreate={createLocationBlock}
+        onUpdate={updateLocationBlock}
+        onDelete={deleteLocationBlock}
+        t={t}
+      />
     </section>
   );
 }
@@ -643,7 +777,10 @@ export function LabLocationEditRow({
     zone,
     save: async (values) => {
       // Only the fields whose value really changes, so an edit never rewrites the others.
-      const payload = getChangedLabLocationValues(zone, values);
+      const payload: ThermalZoneUpdatePayload = getChangedLabLocationValues(
+        zone,
+        values,
+      );
       if (!Object.keys(payload).length) return null;
       await onUpdate(zone.id, payload);
       return zone.id;

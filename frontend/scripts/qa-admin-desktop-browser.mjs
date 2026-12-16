@@ -379,18 +379,22 @@ async function checkSectionHeadings(page, panel, section) {
   }
 }
 
-async function checkAction(panel, name) {
+async function checkAction(panel, name, hasIcon = false, usesGhost = false) {
   const action = panel.getByRole('button', { name, ...exact });
   await action.waitFor();
   assert.equal(
-    await action.evaluate((el) => el.classList.contains('secondary-button')),
-    true,
-    `${name} uses the shared secondary button`,
+    await action.evaluate((el) =>
+      el.classList.contains('label-list-ghost-button'),
+    ),
+    usesGhost,
+    usesGhost
+      ? `${name} uses the shared Labels ghost button`
+      : `${name} keeps its existing button style`,
   );
   assert.equal(
     await action.locator('svg, img, [role="img"]').count(),
-    0,
-    `${name} is iconless`,
+    hasIcon ? 1 : 0,
+    hasIcon ? `${name} has its icon` : `${name} is iconless`,
   );
   const search = panel.getByRole('searchbox');
   if (await search.count()) {
@@ -617,9 +621,200 @@ for (const width of [1440, 1024]) {
         await sectionTest.test('section headings', () =>
           checkSectionHeadings(page, panel, section),
         );
+        if (section.path === 'laboratory') {
+          await sectionTest.test(
+            'location groups and stable membership dialog',
+            async () => {
+              const addLocation = panel.getByRole('button', {
+                name: 'Ajouter un emplacement',
+                ...exact,
+              });
+              const addBlock = panel.getByRole('button', {
+                name: 'Ajouter un bloc',
+                ...exact,
+              });
+              const toolbar = panel.locator('.admin-section-toolbar');
+              assert.equal(await addLocation.locator('svg').count(), 0);
+              assert.equal(await addBlock.locator('svg').count(), 0);
+              assert.equal(
+                await addLocation.evaluate((button) =>
+                  button.classList.contains('secondary-button'),
+                ),
+                true,
+              );
+              assert.equal(
+                await addBlock.evaluate((button) =>
+                  button.classList.contains('secondary-button'),
+                ),
+                true,
+              );
+              const toolbarBox = await toolbar.boundingBox();
+              const addLocationBox = await addLocation.boundingBox();
+              const addBlockBox = await addBlock.boundingBox();
+              assert.ok(toolbarBox && addLocationBox && addBlockBox);
+              assert.ok(addBlockBox.x > addLocationBox.x);
+              assert.ok(
+                Math.abs(
+                  addBlockBox.x +
+                    addBlockBox.width -
+                    (toolbarBox.x + toolbarBox.width),
+                ) < 1,
+                'add buttons stay right-aligned in the toolbar',
+              );
+              const group = panel.getByRole('region', {
+                name: 'ArmoireScypho (1)',
+                ...exact,
+              });
+              await group.getByRole('table').waitFor();
+              assert.deepEqual(
+                await panel
+                  .getByRole('heading', { level: 3 })
+                  .allTextContents(),
+                [
+                  'ArmoireScypho (1)',
+                  'BainMarieHydro (1)',
+                  'étuve témoin (0)',
+                  'Sans bloc (1)',
+                ],
+              );
+              assert.equal(
+                await panel
+                  .getByRole('columnheader', { name: 'Bloc', ...exact })
+                  .count(),
+                0,
+              );
+              const table = group.getByRole('table');
+              const groupHeader = group.locator('header');
+              const headerBox = await groupHeader.boundingBox();
+              const tableBox = await table.boundingBox();
+              const beforeDialog = tableBox;
+              const title = group.getByRole('heading', {
+                name: 'ArmoireScypho (1)',
+                ...exact,
+              });
+              const actions = group.getByRole('button', {
+                name: 'Actions ArmoireScypho',
+              });
+              const titleBox = await title.boundingBox();
+              const actionsBox = await actions.boundingBox();
+              assert.ok(headerBox && tableBox && titleBox && actionsBox);
+              assert.ok(titleBox.x < actionsBox.x);
+              assert.equal(await actions.locator('svg').count(), 1);
+              await actions.click();
+              const blockMenu = page.getByRole('menu', {
+                name: 'Actions ArmoireScypho',
+              });
+              const choose = blockMenu.getByRole('menuitem', {
+                name: 'Choisir les emplacements',
+                ...exact,
+              });
+              const trigger = actions;
+              const noBlockGroup = panel.getByRole('region', {
+                name: 'Sans bloc (1)',
+                ...exact,
+              });
+              const blockGap = await group.evaluate(
+                (element) => getComputedStyle(element).rowGap,
+              );
+              const noBlockGap = await noBlockGroup.evaluate(
+                (element) => getComputedStyle(element).rowGap,
+              );
+              assert.equal(blockGap, noBlockGap);
+              await choose.click();
+              const dialog = page.getByRole('dialog', {
+                name: 'Choisir les emplacements',
+              });
+              await dialog.waitFor();
+              assert.deepEqual(await table.boundingBox(), beforeDialog);
+              assert.equal(
+                await dialog
+                  .getByRole('checkbox', { name: 'Armoire Scypho A' })
+                  .isChecked(),
+                true,
+              );
+              const boxes = await dialog.getByRole('checkbox').all();
+              const positions = await Promise.all(
+                boxes.map((box) => box.boundingBox()),
+              );
+              const firstLabel = await dialog
+                .getByText('Armoire Scypho A', exact)
+                .boundingBox();
+              const search = await dialog.getByRole('searchbox').boundingBox();
+              assert.equal(positions.length, 3);
+              assert.ok(positions.every((box) => box.x === positions[0].x));
+              assert.ok(
+                positions.every(
+                  (box, index) => !index || box.y > positions[index - 1].y,
+                ),
+              );
+              assert.ok(search.y + search.height <= positions[0].y);
+              assert.ok(firstLabel.x > positions[0].x + positions[0].width);
+              if (evidenceDir && width === 1440) {
+                await page.screenshot({
+                  path: join(evidenceDir, 'location-block-membership-1440.png'),
+                });
+              }
+              await dialog.getByRole('searchbox').fill('témoin');
+              assert.equal(await dialog.getByRole('checkbox').count(), 1);
+              await page.keyboard.press('Escape');
+              await dialog.waitFor({ state: 'hidden' });
+              assert.deepEqual(await table.boundingBox(), beforeDialog);
+              assert.equal(
+                await trigger.evaluate(
+                  (button) => button === document.activeElement,
+                ),
+                true,
+              );
+              if (evidenceDir && width === 1440) {
+                await page.screenshot({
+                  path: join(evidenceDir, 'locations-1440.png'),
+                  fullPage: true,
+                });
+              }
+              await actions.click();
+              const deleteMenu = page.getByRole('menu', {
+                name: 'Actions ArmoireScypho',
+              });
+              await deleteMenu
+                .getByRole('menuitem', { name: 'Supprimer' })
+                .click();
+              const confirmation = page.getByRole('dialog', {
+                name: 'Supprimer ArmoireScypho',
+              });
+              await confirmation
+                .getByText(
+                  'Les emplacements seront conservés sans bloc.',
+                  exact,
+                )
+                .waitFor();
+              if (evidenceDir && width === 1440) {
+                await page.screenshot({
+                  path: join(evidenceDir, 'location-block-delete-1440.png'),
+                });
+              }
+              await page.keyboard.press('Escape');
+              await confirmation.waitFor({ state: 'hidden' });
+              assert.equal(
+                await actions.evaluate(
+                  (button) => button === document.activeElement,
+                ),
+                true,
+              );
+            },
+          );
+        }
         if (section.action) {
-          await sectionTest.test('secondary action without icon', () =>
-            checkAction(panel, section.action),
+          await sectionTest.test(
+            section.actionHasIcon
+              ? 'secondary action with icon'
+              : 'secondary action without icon',
+            () =>
+              checkAction(
+                panel,
+                section.action,
+                section.actionHasIcon,
+                section.actionUsesGhost,
+              ),
           );
         }
         if (section.path === 'team')

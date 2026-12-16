@@ -387,6 +387,21 @@ export const auditHistory = {
     en: 'Institutional profile for {species} updated',
     ja: '{species}の機関内情報を変更しました',
   },
+  auditActionLocationBlockCreatedText: {
+    fr: 'Bloc d’emplacement créé',
+    en: 'Location block created',
+    ja: '設置場所ブロックを作成しました',
+  },
+  auditActionLocationBlockDeletedText: {
+    fr: 'Bloc d’emplacement supprimé',
+    en: 'Location block deleted',
+    ja: '設置場所ブロックを削除しました',
+  },
+  auditActionLocationBlockUpdatedText: {
+    fr: 'Bloc d’emplacement modifié',
+    en: 'Location block updated',
+    ja: '設置場所ブロックを変更しました',
+  },
   auditActionLocationCreatedText: {
     fr: 'Emplacement {location} créé',
     en: 'Location {location} created',
@@ -660,6 +675,16 @@ export const auditHistory = {
     fr: 'Repiquage de {boxCode}',
     en: 'Transplant from {boxCode}',
     ja: '{boxCode}から移植しました',
+  },
+  auditActionThermalZoneBlockAssignedText: {
+    fr: 'Bloc d’emplacement attribué',
+    en: 'Location block assigned',
+    ja: '設置場所ブロックを割り当てました',
+  },
+  auditActionThermalZoneBlockClearedText: {
+    fr: 'Bloc d’emplacement retiré',
+    en: 'Location block cleared',
+    ja: '設置場所ブロックの割り当てを解除しました',
   },
   auditActionTransfer: {
     fr: 'Transfert préparé',

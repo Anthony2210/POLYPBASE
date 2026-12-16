@@ -1,8 +1,8 @@
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
 // Regression tests for the review corrections of Laboratory configuration
 // (salinity precision, explicit labels, reference-salinity wording, frozen
-// controls while saving) and for its inline-actions refinement: pencil and
-// delete icons, inline row editing, centered creation dialog, no steppers.
+// controls while saving) and its three-dot row actions, inline editing,
+// centered creation dialog, no steppers.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -105,6 +105,37 @@ class ApiResourceCancelledError extends Error {}
  * `force(initial, index)` may replace the value of the index-th useState call
  * of the render (section first, then its children) to show a given state.
  */
+function MockRowActionMenu({ ariaLabel, actions, onAction, triggerRef }) {
+  return React.createElement(
+    React.Fragment,
+    null,
+    React.createElement('button', {
+      type: 'button',
+      'aria-label': ariaLabel,
+      'aria-haspopup': 'menu',
+      ref: triggerRef,
+    }),
+    React.createElement(
+      'div',
+      { role: 'menu', 'aria-label': ariaLabel },
+      ...actions.map((action) =>
+        React.createElement(
+          'button',
+          {
+            key: action.action,
+            type: 'button',
+            role: 'menuitem',
+            title: action.title,
+            disabled: action.disabled,
+            onClick: () => onAction(action.action),
+          },
+          action.label,
+        ),
+      ),
+    ),
+  );
+}
+
 function loadSection(force = () => undefined) {
   let index = 0;
   const reactModule = {
@@ -140,6 +171,20 @@ function loadSection(force = () => undefined) {
     './PolypbaseIcon': {
       default: ({ name }) => React.createElement('svg', { 'data-icon': name }),
     },
+    './LocationBlocksAdminPanel': {
+      default: ({ addLocation, renderLocations, locations }) =>
+        React.createElement(
+          React.Fragment,
+          null,
+          addLocation,
+          locations.length ? renderLocations(locations) : 'Aucun emplacement.',
+        ),
+    },
+    './RowActionMenu': { RowActionMenu: MockRowActionMenu },
+    './LabConfigurationAdminSection.module.css': new Proxy(
+      {},
+      { get: (_target, key) => String(key) },
+    ),
   });
 }
 
@@ -226,7 +271,7 @@ const decode = (value) => value.replace(/&#x27;/g, "'").replace(/&amp;/g, '&');
 
 // -- Row actions ------------------------------------------------------------------
 
-test('each row shows a pencil and a delete icon instead of the Modifier text button', () => {
+test('each location row exposes edit and delete actions in a three-dot menu', () => {
   const html = renderSection({
     zones: [
       zone,
@@ -236,46 +281,43 @@ test('each row shows a pencil and a delete icon instead of the Modifier text but
   const rowButtons = buttons(html);
   assert.equal(
     rowButtons.length,
-    5,
-    'add button plus two icon actions per row',
+    7,
+    'add button, two menu triggers and four menu actions',
   );
-  const [edit, remove] = rowButtons.slice(1, 3);
-  for (const action of [edit, remove]) {
-    assert.equal(action.type, 'button');
-    assert.match(action.class, /\bicon-button\b/);
-    assert.equal(text(action.content), '', 'icon only: no visible text');
-  }
-  assert.equal(edit['aria-label'], 'Modifier Armoire 15');
-  assert.equal(edit.title, 'Modifier');
-  assert.match(edit.content, /data-icon="edit"/);
-  assert.equal(remove['aria-label'], 'Supprimer Armoire 15');
-  assert.equal(remove.title, 'Supprimer');
-  assert.equal(remove['aria-haspopup'], 'dialog');
-  assert.match(remove.content, /data-icon="delete"/);
-  assert.equal(buttons(html)[3]['aria-label'], 'Modifier Étuve 13');
-  assert.doesNotMatch(
-    html,
-    />Modifier</,
-    'the visible Modifier text button is gone',
+  const triggers = rowButtons.filter(
+    (button) => button['aria-haspopup'] === 'menu',
+  );
+  assert.deepEqual(
+    triggers.map((button) => button['aria-label']),
+    ['Actions Armoire 15', 'Actions Étuve 13'],
+  );
+  const menuItems = tags(html, 'button').filter(
+    (button) => button.role === 'menuitem',
+  );
+  assert.equal(menuItems.length, 4);
+  assert.equal(
+    text(html).includes('Modifier'),
+    true,
+    'rename menu item is present',
+  );
+  assert.equal(
+    text(html).includes('Supprimer'),
+    true,
+    'delete menu item is present',
   );
   assert.doesNotMatch(html, /<input/, 'the read state stays free of inputs');
   // Zero is shown as a value, unset capacity is not involved here.
   assert.match(html, /<td class="lab-location-number">0<\/td>/);
 });
 
-test('icon actions keep English accessible names', () => {
-  const [, edit, remove] = buttons(renderSection({ language: 'en' }));
-  assert.deepEqual(
-    [edit['aria-label'], edit.title],
-    ['Edit Armoire 15', 'Edit'],
-  );
-  assert.deepEqual(
-    [remove['aria-label'], remove.title],
-    ['Delete Armoire 15', 'Delete'],
-  );
+test('row action menus retain English accessible labels', () => {
+  const html = renderSection({ language: 'en' });
+  assert.match(html, /aria-label="Actions Armoire 15"/);
+  assert.match(html, /role="menuitem" title="Edit Armoire 15">Edit<\/button>/);
+  assert.match(html, /role="menuitem">Delete<\/button>/);
 });
 
-test('the pencil switches only its row to edit mode and the other pencils wait', () => {
+test('the row action menu switches only its row to edit mode and disables other edit actions', () => {
   const second = {
     ...zone,
     id: 8,
@@ -293,13 +335,13 @@ test('the pencil switches only its row to edit mode and the other pencils wait',
     1,
   );
   assert.equal(tags(html, 'input').length, 4);
-  const other = buttons(html).find(
-    (button) => button['aria-label'] === 'Modifier Étuve 13',
+  const otherEdit = tags(html, 'button').find(
+    (button) => button.role === 'menuitem' && button.disabled === '',
   );
-  assert.ok(other);
-  assert.equal(other.disabled, '', 'one row is edited at a time');
-  assert.match(section, /disabled=\{editingZone !== null\}/);
-  assert.match(section, /onClick=\{\(\) => setEditingZoneId\(zone\.id\)\}/);
+  assert.ok(otherEdit, 'one row edit action waits while another row is edited');
+  assert.match(section, /disabled: editingZone !== null/);
+  assert.match(section, /action === 'rename'/);
+  assert.match(section, /setEditingZoneId\(zone\.id\)/);
 });
 
 // -- Inline editing ---------------------------------------------------------------
@@ -956,6 +998,7 @@ function submitHarness({ kind, editedZone = null, draft }) {
     {
       exports: {},
       zone: editedZone,
+      blockChanged: false,
       organizationId: 1,
       getChangedLabLocationValues: locations.getChangedLabLocationValues,
       onCreate: (payload) => {
