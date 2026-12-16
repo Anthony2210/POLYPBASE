@@ -192,6 +192,7 @@ type ActiveDetail = {
   // Screen readers still get the exact event time; it is not shown in the visible tooltip.
   accessibleTitle?: string;
   lines: DetailLine[];
+  hasEstimate?: boolean;
 };
 
 type DetailLine = {
@@ -743,6 +744,10 @@ export default function BiologicalTrendChart({
         'kind' in measurement
           ? `${measurement.title} - ${formatDisplayDate(measurement.date)}`
           : formatDisplayDate(measurement.date),
+      hasEstimate:
+        measurement.polypCountEstimated === true ||
+        (!('kind' in measurement) &&
+          measurement.ephyraeCountEstimated === true),
       lines: buildMeasurementDetailLines(
         measurement,
         labels,
@@ -1260,7 +1265,7 @@ export default function BiologicalTrendChart({
                     />
                   ) : visibleSeries.polyps ? (
                     <circle
-                      className={`bio-trend-dot is-polyps${measurement.polypCountEstimated === true ? ' is-estimated' : ''}${visibleSeries.ephyrae && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`}
+                      className={`bio-trend-dot is-polyps${visibleSeries.ephyrae && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`}
                       cx={x}
                       cy={yCount(measurement.polypCount)}
                       r={
@@ -1274,7 +1279,7 @@ export default function BiologicalTrendChart({
                   measurement.ephyraeCount != null &&
                   layout.responsive ? (
                     <path
-                      className={`bio-trend-dot is-ephyrae${measurement.ephyraeCountEstimated === true ? ' is-estimated' : ''}`}
+                      className="bio-trend-dot is-ephyrae"
                       d={buildDiamondPath(
                         x,
                         yCount(measurement.ephyraeCount),
@@ -1286,7 +1291,7 @@ export default function BiologicalTrendChart({
                   ) : visibleSeries.ephyrae &&
                     measurement.ephyraeCount != null ? (
                     <circle
-                      className={`bio-trend-dot is-ephyrae${measurement.ephyraeCountEstimated === true ? ' is-estimated' : ''}${measurement.ephyraeCount === 0 ? ' is-zero' : ''}${visibleSeries.polyps && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`}
+                      className={`bio-trend-dot is-ephyrae${measurement.ephyraeCount === 0 ? ' is-zero' : ''}${visibleSeries.polyps && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`}
                       cx={x}
                       cy={yCount(measurement.ephyraeCount)}
                       r={measurement.ephyraeCount === 0 ? 2.8 : 2.15}
@@ -1487,6 +1492,11 @@ export default function BiologicalTrendChart({
         >
           <div className="bio-trend-tooltip-heading">
             <strong>{visibleDetail.title}</strong>
+            {visibleDetail.hasEstimate && labels.estimated ? (
+              <small className="bio-trend-tooltip-estimate">
+                * {labels.estimated}
+              </small>
+            ) : null}
           </div>
           {visibleDetail.id.startsWith('measurement-') ||
           visibleDetail.id.startsWith('biological-') ? (
@@ -1754,7 +1764,7 @@ function buildMeasurementDetailLines(
           {
             kind: 'polyps',
             label: labels.polyps,
-            value: `${measurement.polypCount}${measurement.polypCountEstimated === true && labels.estimated ? ` (${labels.estimated})` : ''}`,
+            value: `${measurement.polypCount}${measurement.polypCountEstimated === true ? '*' : ''}`,
           },
           ...(measurement.detailLines ?? []).map((item) => ({
             ...item,

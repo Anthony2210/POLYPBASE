@@ -236,12 +236,12 @@ export function chartBiologicalValues(
     {
       kind: 'polyps',
       label: labels.polyps,
-      value: `${reading.polypCount}${reading.polypCountEstimated === true && labels.estimated ? ` (${labels.estimated})` : ''}`,
+      value: `${reading.polypCount}${reading.polypCountEstimated === true ? '*' : ''}`,
     },
     {
       kind: 'ephyrae',
       label: labels.ephyrae,
-      value: `${reading.ephyraeCount}${reading.ephyraeCountEstimated === true && labels.estimated ? ` (${labels.estimated})` : ''}`,
+      value: `${reading.ephyraeCount}${reading.ephyraeCountEstimated === true ? '*' : ''}`,
     },
   ];
   if (labels.salinity && reading.salinity != null && reading.salinity !== '') {

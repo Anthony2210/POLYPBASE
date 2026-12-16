@@ -268,17 +268,21 @@ describe('BiologicalTrendChart tooltips', () => {
         polypCount: 0,
         polypCountEstimated: true,
         ephyraeCount: 2,
+        ephyraeCountEstimated: true,
         periodTemperature: null,
       },
     ]);
+    expect(container.querySelector('.bio-trend-dot.is-polyps')).not.toBeNull();
     expect(
       container.querySelector('.bio-trend-dot.is-polyps.is-estimated'),
-    ).not.toBeNull();
+    ).toBeNull();
     fireEvent.mouseEnter(
       screen.getByRole('button', { name: /10 janv\. 2026, Polypes/ }),
     );
+    expect(within(tooltip() as HTMLElement).getByText('0*')).toBeTruthy();
+    expect(within(tooltip() as HTMLElement).getByText('2*')).toBeTruthy();
     expect(
-      within(tooltip() as HTMLElement).getByText(/0 \(Estimation\)/),
+      within(tooltip() as HTMLElement).getByText('* Estimation'),
     ).toBeTruthy();
   });
   it('shows the period temperature on a record tooltip', () => {
