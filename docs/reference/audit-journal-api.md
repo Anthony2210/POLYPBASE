@@ -19,15 +19,19 @@ a row with no catalogue action carries its stored description, sanitised, as
 
 Authorization is resolved before the adapter runs. The adapter only selects
 `AuditLog` rows in that institution, and additionally restricts personal
-projection creation to `user_id = request.user.pk`. Box and location lookups,
-target-person resolution, and author-name projection are institution-scoped.
+projection creation to `user_id = request.user.pk`. Box and location lookups and
+target-person resolution are institution-scoped. Author names require membership
+in the institution unless the author is a superuser; the name still requires both
+first and last name, and e-mail is never used as a fallback.
 Counts, people options, filters, and page results all derive from the authorized
 visible queryset. Event-time location names stored with a scoped zone ID take
 precedence; the current name of that same institution-scoped location is used
 only when the audit row has no event-time name. Resolved locations are stored as
 scalar snapshots, not foreign keys, so opening a journal does not change the
 eligibility of deleting a never-used location. Technical actions remain
-classified but have no journal visibility.
+classified but have no journal visibility. The mapped legacy `Box archived:`
+transitions recorded in July or August 2026 are also hidden from both journals
+because they predate launch; no other `Box archived:` row is hidden by this rule.
 
 Location block creation, update, deletion, and location assignment or clearing
 are classified by their stable `metadata.event` codes. They appear in the
@@ -162,7 +166,7 @@ mapping coverage is:
 | Box DNA events `box_dna_validation_added`, `box_dna_validation_updated`, `box_dna_validation_revoked`; explicit planned-weekday or movement-correction event | Matching DNA, `box_planned_weekday_updated`, or `box_movement_corrected` action |
 | `Box movement corrected: ...`; `Box moved to ...`; `Box moved on ...` | `box_movement_corrected` or `box_location_recorded`; exact bare `Box moved` is generic |
 | `Box created manually: ...` or `Box created automatically: ...`; `action=subculture` + `object_type=box` | `box_created` or `subculture_created` |
-| `Box archived: ...`, `Box activated: ...`, `Box deactivated: ...`, `Box reactivated: ...`; `active->inactive`, `inactive->active`, or `pending_review->active/inactive`; historical qualification descriptions | Matching deactivation, reactivation, or qualification action only when the stored transition/status evidence supports it; otherwise generic |
+| `Box archived: ...`, `Box activated: ...`, `Box deactivated: ...`, `Box reactivated: ...`; `active->inactive`, `inactive->active`, or `pending_review->active/inactive`; historical qualification descriptions | Matching deactivation, reactivation, or qualification action only when the stored transition/status evidence supports it; otherwise generic. Mapped `Box archived:` transitions from July and August 2026 are hidden from both journals |
 | `Box planned weekday updated: ...` or explicit `box_planned_weekday_updated` event | `box_planned_weekday_updated` |
 | `import` + `box` + `Transfer imported from ...`; `transfer` + `box`; `transfer` + `transfer_envelope` | `box_transfer_imported`, `box_transfer_prepared`, or `transfer_source_package_created` |
 | `import` + `historical_correction` with the fixed reassignment marker; database restore description plus a 64-character lowercase SHA-256; box-inventory initialization; measurement-import receipt | `historical_reassignment_receipt`, `historical_data_restored`, `box_inventory_initialized`, or `csv_measurement_import_accepted`; only the well-formed restore receives the legacy-import person label |
@@ -204,7 +208,7 @@ adapter did not classify before, and their mapping:
 | `creation` + `box`, `Box created from historical import: ...`, `source=historical_import_2026` | `0f6fdabd` to `1dc43ba7` | `box_created` |
 | `update` receipt, `kind=cla_box_1902_correction` (Python and SQL writers) or `kind=identity_reconciliation` | `c83f1a63`, `a841519a`, `48b07cc9` to `1dc43ba7` | `box_identity_correction_receipt` |
 | `update` + `box` per measurement and `import` + `historical_correction` receipt, `operation=cca_eob_2026_five_measurement_reassignment_v1` | `451a4f38` to `e9210280` (2026-11-13 onward) | `historical_record_reassigned`, `historical_reassignment_receipt` |
-| `archive` + `box`, `Box archived: ...` with a status change | `0909d071` to `00d8c1a5` (2026-07-16 to 2026-08-27) | `box_deactivated` |
+| `archive` + `box`, `Box archived: ...` with a status change | `0909d071` to `00d8c1a5` (2026-07-16 to 2026-08-27) | `box_deactivated`, hidden from both journals for July and August 2026 |
 | `creation` + `box`, `event=historical_movements_v1` (`Historical week-only movement reconstruction accepted`) | `13f9aa10` to `1dc43ba7` (2026-11-05 to 2026-11-24) | `historical_movement_reconstructed` (new) |
 | `update` + `species`, `Species updated: ...` | `56cc9979` to `63eeb5b8` (2026-08-06 to 2026-11-24) | `species_reference_updated` (new) |
 | `update` + `organization_species_code`, `Species code updated for species ...` | `ce4e66bb` to `c2a9e211` (2026-09-28 to 2026-11-18) | `institution_species_code_changed` |

@@ -92,6 +92,10 @@ and domain transitions on the backend.
 
 New UI reuses existing classes, tokens and components; a new visual style needs an approved mockup.
 Use existing components and semantic color, spacing, and typography tokens.
+Every checkbox uses the shared [`Checkbox`](../frontend/src/components/Checkbox.tsx)
+component; the base rule in [`forms.css`](../frontend/src/styles/components/forms.css)
+sizes every checkbox and radio, so a screen never resets their width, height, or
+padding locally.
 Reuse translated input placeholders and shared loading placeholders such as
 [`SkeletonRows`](../frontend/src/components/SkeletonRows.tsx). A placeholder does
 not replace an accessible label. Use CSS Modules (`*.module.css`) for new styles

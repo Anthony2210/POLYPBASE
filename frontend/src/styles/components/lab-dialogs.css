@@ -192,7 +192,12 @@
 .box-dialog-body :is(label, input, select, textarea) {
   min-width: 0;
 }
-.box-dialog-body :is(input, select, textarea) {
+.box-dialog-body
+  :is(
+    input:where(:not([type="checkbox"]):not([type="radio"])),
+    select,
+    textarea
+  ) {
   width: 100%;
   max-width: 100%;
 }

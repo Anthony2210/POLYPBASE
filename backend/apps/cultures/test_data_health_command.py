@@ -17,7 +17,7 @@ from django.test import TransactionTestCase
 
 from apps.audit.models import AuditLog
 from apps.cultures.data_health import run_data_health
-from apps.cultures.location_history_diagnostics import _read_only_snapshot
+from apps.cultures.read_only_snapshot import read_only_snapshot
 from apps.cultures.models import Box, BoxLocation, BoxMovement
 from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
@@ -243,7 +243,7 @@ class ReadOnlySnapshotPostgresTests(TransactionTestCase):
     """Prove the read-only snapshot is really enforced on PostgreSQL."""
 
     def test_write_inside_the_read_only_snapshot_fails(self):
-        with _read_only_snapshot() as database_read_only:
+        with read_only_snapshot() as database_read_only:
             self.assertTrue(database_read_only)
             with self.assertRaises(DatabaseError):
                 Organization.objects.create(name="must not be written")

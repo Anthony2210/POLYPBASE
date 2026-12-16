@@ -1,4 +1,5 @@
 import { type CSSProperties, useState } from 'react';
+import Checkbox from '../components/Checkbox';
 import {
   EmptyState,
   InlineError,
@@ -37,6 +38,7 @@ export default function Styleguide() {
   const contrast = measurePairs(colors);
   const stateT = createTranslator('fr');
   const [demoLoading, setDemoLoading] = useState(true);
+  const [demoChecked, setDemoChecked] = useState(true);
   const [demoRefreshing, setDemoRefreshing] = useState(true);
   const [demoCanAct, setDemoCanAct] = useState(true);
   const [demoRetryCount, setDemoRetryCount] = useState(0);
@@ -109,6 +111,39 @@ export default function Styleguide() {
                   48 px
                 </span>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Form controls</h2>
+          <div className={styles.grid}>
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Checkbox</p>
+              <Checkbox
+                label="Recorded count"
+                secondary="Optional detail below the label"
+                checked={demoChecked}
+                onChange={setDemoChecked}
+              />
+            </div>
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Indeterminate</p>
+              <Checkbox
+                label="Partial selection"
+                checked={false}
+                indeterminate
+                onChange={() => undefined}
+              />
+            </div>
+            <div className={styles.panel}>
+              <p className={styles.eyebrow}>Disabled</p>
+              <Checkbox
+                label="Disabled"
+                checked
+                disabled
+                onChange={() => undefined}
+              />
             </div>
           </div>
         </section>

@@ -74,8 +74,10 @@ def _recorded_text(value):
     text = "".join(
         char for char in text if unicodedata.category(char) not in {"Cc", "Cf"}
     )
+    truncated = len(text) > RECORDED_TEXT_MAX_LENGTH
+    text = text[:RECORDED_TEXT_MAX_LENGTH]
     text = EMAIL_LIKE_TOKEN.sub(RECORDED_TEXT_EMAIL_MASK, text).strip()
-    if len(text) > RECORDED_TEXT_MAX_LENGTH:
+    if truncated or len(text) > RECORDED_TEXT_MAX_LENGTH:
         text = text[: RECORDED_TEXT_MAX_LENGTH - 1].rstrip() + "\u2026"
     return text or None
 

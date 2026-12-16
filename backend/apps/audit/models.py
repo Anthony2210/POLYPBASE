@@ -133,8 +133,9 @@ class AuditLog(models.Model):
         return f"{self.get_action_display()} - {self.created_at:%Y-%m-%d %H:%M}"
 
 
-# Fields that classification derives from the immutable audit row. Only the
-# maintenance rebuild may rewrite them; author and location snapshots stay.
+# Fields derived from the immutable audit row; only the maintenance rebuild may
+# rewrite them. Author names can only be filled when empty; location snapshots
+# stay unchanged.
 PROJECTION_REBUILD_FIELDS = frozenset(
     {
         "action_code",
@@ -159,6 +160,13 @@ class AuditJournalProjectionQuerySet(models.QuerySet):
         if not fields or not set(fields) <= PROJECTION_REBUILD_FIELDS:
             raise ValidationError("Only derived projection fields can be rebuilt.")
         return super().update(**fields)
+
+    def fill_missing_author_name(self, author_name):
+        """Backfill a resolved author name without replacing a stored snapshot."""
+        if not isinstance(author_name, str) or not author_name:
+            raise ValidationError("A non-empty author name is required.")
+        queryset = self.filter(author_name="")
+        return models.QuerySet.update(queryset, author_name=author_name)
 
     def update(self, **kwargs):
         if (
