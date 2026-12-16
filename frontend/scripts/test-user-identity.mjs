@@ -290,6 +290,14 @@ test('all confirmed author consumers use structured identities without directory
     journalSource,
     /entry\.user\b|entry\.user_display\b|email/,
   );
+  // Older rows show only the server-sanitised recorded text, never a raw
+  // description or metadata, and the type does not declare either field.
+  assert.match(journalSource, /entry\.recorded_text/);
+  assert.doesNotMatch(journalSource, /\.description\b|\.metadata\b/);
+  assert.doesNotMatch(
+    read('../src/utils/auditJournal.ts'),
+    /^\s*(?:description|metadata|email)\??:/m,
+  );
   assert.doesNotMatch(
     read('../src/utils/biologicalTimeline.ts'),
     /enteredBy:|author\?\.username/,

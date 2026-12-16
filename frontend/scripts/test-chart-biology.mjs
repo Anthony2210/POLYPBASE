@@ -48,11 +48,11 @@ const reading = (id, date, polyps, ephyrae) => ({
   ephyraeCount: ephyrae,
 });
 
-test('zero/zero is a real plotted reading, unlike a missing period', () => {
+test('zero/zero is real and long active gaps remain connected', () => {
   const first = reading(1, '2026-02-01', 0, 0);
   const second = reading(2, '2026-02-19', 2, 1);
   const segments = exports.splitMeasurementsOnGaps([first, second]);
-  assert.equal(segments.length, 2);
+  assert.equal(segments.length, 1);
   assert.equal(segments[0][0].polypCount, 0);
   assert.equal(segments[0][0].ephyraeCount, 0);
   assert.equal(exports.splitMeasurementsOnGaps([]).length, 0);
@@ -63,12 +63,12 @@ test('zero/zero is a real plotted reading, unlike a missing period', () => {
   );
 });
 
-test('gap threshold counts calendar days even across daylight saving', () => {
+test('long active gaps stay connected across daylight-saving boundaries', () => {
   const values = [
     reading(1, '2026-03-22', 0, 1),
     reading(2, '2026-04-02', 0, 1),
   ];
-  assert.equal(exports.splitMeasurementsOnGaps(values).length, 2);
+  assert.equal(exports.splitMeasurementsOnGaps(values).length, 1);
 });
 
 test('legend keeps one series on, without changing readings', () => {
