@@ -298,7 +298,7 @@ button.account-overview-card {
   transition: background-color var(--transition-fast);
 }
 
-.admin-audit-entry:is(:hover, .is-expanded) {
+.admin-audit-entry:hover {
   background: var(--color-surface-subtle);
 }
 

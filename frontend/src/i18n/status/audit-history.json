@@ -3073,34 +3073,6 @@
       "source_sha256": "7e3e7ca9ed866b1ad11f9e5aadc0aa053c87306eb1b321076a5e49f0a35f6e4f"
     }
   },
-  "auditJournalComparisonHeading": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "f8a789a7f16ade191638121feaefcfe9b9b3ebcca5620cf5db7ccb690edaf27f"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "f8a789a7f16ade191638121feaefcfe9b9b3ebcca5620cf5db7ccb690edaf27f"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "16f72fe30ceb01a39731f4f8df1ea0ba98e662e38e7b55d55fcf7920041de61b"
-    }
-  },
-  "auditJournalComparisonToggle": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "a4ab4acbfb60b16b43f405d2f6533d89f9cace6d82ece66709bd6f1cc923580b"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "a4ab4acbfb60b16b43f405d2f6533d89f9cace6d82ece66709bd6f1cc923580b"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "1def21c75bd194d11ac1cc4113aa2bf375a88f226443cbe4857b03d78b71528b"
-    }
-  },
   "auditJournalCustomRangeInvalidMessage": {
     "fr": {
       "status": "ai",
