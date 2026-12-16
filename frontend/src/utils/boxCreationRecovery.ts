@@ -57,6 +57,8 @@ function isReplayablePayload(record: Record<string, unknown>) {
     // An envelope without the initial count (older form) is inspected only, never replayed.
     Number.isInteger(record.initial_polyp_count) &&
     (record.initial_polyp_count as number) >= 0 &&
+    (record.initial_polyp_count_estimated === undefined ||
+      typeof record.initial_polyp_count_estimated === 'boolean') &&
     (record.dna_evidence_url === undefined ||
       typeof record.dna_evidence_url === 'string')
   );
@@ -119,6 +121,12 @@ export function readStoredCreationIntent(
         volume_liters: record!.volume_liters as string | null | undefined,
         notes: record!.notes as string | undefined,
         initial_polyp_count: record!.initial_polyp_count as number,
+        ...(typeof record!.initial_polyp_count_estimated === 'boolean'
+          ? {
+              initial_polyp_count_estimated:
+                record!.initial_polyp_count_estimated,
+            }
+          : {}),
         ...(typeof record!.dna_evidence_url === 'string'
           ? { dna_evidence_url: record!.dna_evidence_url }
           : {}),
@@ -151,7 +159,10 @@ export async function creationIntentDigest(
     intent.volume_liters ?? null,
     intent.notes ?? '',
     intent.initial_polyp_count,
-    // Appended only when present: envelopes stored without evidence keep their digest.
+    // Appended only when present so legacy envelopes keep their original digest.
+    ...(intent.initial_polyp_count_estimated === undefined
+      ? []
+      : [intent.initial_polyp_count_estimated]),
     ...(intent.dna_evidence_url === undefined ? [] : [intent.dna_evidence_url]),
   ]);
   const digest = await window.crypto.subtle.digest(

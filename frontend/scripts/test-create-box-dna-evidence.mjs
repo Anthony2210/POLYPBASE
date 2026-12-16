@@ -73,12 +73,12 @@ function integrated(env = createBoxEnvironment(), transport = appHarness()) {
 
 test('DNA evidence field: optional, after the initial count, with the Box page input semantics', async () => {
   const h = await ready(createBoxHarness());
-  const labels = h.panel.nodes
-    .filter((node) => node.type === 'label')
-    .map((node) => node.props.className);
-  assert.equal(
-    labels.indexOf('create-box-dna-field'),
-    labels.indexOf('create-box-initial-polyps-field') + 1,
+  const nodes = h.panel.nodes;
+  assert.ok(
+    nodes.findIndex((node) => node.props.className === 'create-box-dna-field') >
+      nodes.findIndex(
+        (node) => node.props.className === 'create-box-initial-polyps-field',
+      ),
   );
   const label = h.panel.byClass('create-box-dna-field');
   assert.equal(label.children[0].type, 'span');
@@ -105,10 +105,12 @@ test('creation without evidence sends exactly the previous payload, zero count i
   await h.panel.settle();
   const payload = plain(h.mutations[0].payload);
   assert.equal(payload.initial_polyp_count, 0, 'zero is a real initial count');
+  assert.equal(payload.initial_polyp_count_estimated, false);
   assert.equal('dna_evidence_url' in payload, false);
   assert.deepEqual(Object.keys(payload).sort(), [
     'entered_on',
     'initial_polyp_count',
+    'initial_polyp_count_estimated',
     'notes',
     'request_id',
     'resume_token',
