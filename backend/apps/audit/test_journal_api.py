@@ -645,6 +645,45 @@ class AuditJournalApiTests(TestCase):
         self.assertIn("legacy_generic", codes)
         self.assertNotEqual(recorded.pk, correction.pk)
 
+    def test_measurement_estimates_appear_in_record_and_correction_details(self):
+        self._log(
+            action=AuditLog.Action.ENTRY,
+            description="Biological measurement recorded",
+            metadata={"valeurs": {"polypes": 8, "polypes_estime": True}},
+        )
+        self._log(
+            action=AuditLog.Action.UPDATE,
+            description="Biological measurement edited for 2026-12-10",
+            metadata={
+                "before": {"polypes": 7, "polypes_estime": False},
+                "after": {"polypes": 8, "polypes_estime": True},
+                "modifications": {
+                    "polypes": {"avant": 7, "apres": 8},
+                    "polypes_estime": {"avant": False, "apres": True},
+                },
+            },
+        )
+
+        rows = self._results(self._admin_get("?period=all"))
+        recorded = next(
+            row for row in rows if row["action_code"] == "biological_measurement_recorded"
+        )
+        corrected = next(
+            row for row in rows if row["action_code"] == "biological_measurement_corrected"
+        )
+        self.assertEqual(recorded["details"]["polypes"], 8)
+        self.assertIs(recorded["details"]["polypes_estime"], True)
+        self.assertEqual(
+            corrected["details"]["polypes"], {"before": 7, "after": 8}
+        )
+        self.assertEqual(
+            corrected["details"]["polypes_estime"],
+            {"before": False, "after": True},
+        )
+        self.assertTrue(corrected["comparison"]["available"])
+        self.assertIs(corrected["comparison"]["before"]["polypes_estime"], False)
+        self.assertIs(corrected["comparison"]["after"]["polypes_estime"], True)
+
     def test_timezone_period_boundaries_and_default_last_seven_days(self):
         from datetime import timedelta
 

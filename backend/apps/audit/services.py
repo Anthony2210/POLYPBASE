@@ -86,7 +86,9 @@ _LEGACY_BOX_STATUS_TOKENS = {"archived", "lost", "stopped"}
 _MEASUREMENT_FIELDS = {
     "date",
     "polypes",
+    "polypes_estime",
     "ephyrules",
+    "ephyrules_estime",
     "strobiles",
     "salinite_psu",
     "statut_culture",

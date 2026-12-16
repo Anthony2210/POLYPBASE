@@ -81,21 +81,59 @@ export type AuditJournalViewProps = {
   timeZone?: string;
 };
 
+function formatMeasurementEstimate(
+  field: string,
+  value: JournalScalar | undefined,
+  estimated: boolean | undefined,
+  locale: string,
+  t: Translator,
+) {
+  const formatted = formatJournalScalar(field, value, locale, t);
+  return estimated === true && value !== null && value !== undefined
+    ? `${formatted} ${t('auditEstimateSuffix')}`
+    : formatted;
+}
+
+function detailEstimate(
+  details: JournalEntry['details'],
+  field: string,
+  side: 'before' | 'after',
+) {
+  const value = details[`${field}_estime`];
+  return isJournalChangePair(value) ? value[side] === true : value === true;
+}
+
 function ChangePair({
   field,
   before,
   after,
+  estimatedBefore,
+  estimatedAfter,
   locale,
   t,
 }: {
   field: string;
   before: JournalScalar | undefined;
   after: JournalScalar | undefined;
+  estimatedBefore?: boolean;
+  estimatedAfter?: boolean;
   locale: string;
   t: Translator;
 }) {
-  const beforeText = formatJournalScalar(field, before, locale, t);
-  const afterText = formatJournalScalar(field, after, locale, t);
+  const beforeText = formatMeasurementEstimate(
+    field,
+    before,
+    estimatedBefore,
+    locale,
+    t,
+  );
+  const afterText = formatMeasurementEstimate(
+    field,
+    after,
+    estimatedAfter,
+    locale,
+    t,
+  );
   return (
     <span className={styles.changePair}>
       <span className={styles.valueBefore}>
@@ -215,7 +253,11 @@ function ComparisonPanel({
         {t('auditJournalComparisonHeading')}
       </h4>
       <dl className={styles.comparisonList}>
-        {fields.map((field) => (
+        {fields
+          .filter((field) => !field.endsWith('_estime'))
+          .map((field) => {
+            const estimateField = `${field}_estime`;
+            return (
           <div key={field} style={{ display: 'contents' }}>
             <dt>{getJournalFieldLabel(field, t)}</dt>
             <dd>
@@ -223,12 +265,15 @@ function ComparisonPanel({
                 field={field}
                 before={comparison.before[field]}
                 after={comparison.after[field]}
+                estimatedBefore={comparison.before[estimateField] === true}
+                estimatedAfter={comparison.after[estimateField] === true}
                 locale={locale}
                 t={t}
               />
             </dd>
           </div>
-        ))}
+            );
+          })}
       </dl>
     </div>
   );
@@ -257,7 +302,9 @@ function JournalRow({
   const editableMeasurement =
     mode === 'admin' ? entry.editable_measurement : null;
   const author = mode === 'admin' ? resolveJournalPerson(entry.person, t) : '';
-  const detailEntries = Object.entries(entry.details);
+  const detailEntries = Object.entries(entry.details).filter(
+    ([field]) => !field.endsWith('_estime'),
+  );
   const inlineFacts: Array<
     | { key: string; kind: 'location'; text: string }
     | {
@@ -380,12 +427,28 @@ function JournalRow({
                         field={fact.field}
                         before={fact.value.before}
                         after={fact.value.after}
+                        estimatedBefore={detailEstimate(
+                          entry.details,
+                          fact.field,
+                          'before',
+                        )}
+                        estimatedAfter={detailEstimate(
+                          entry.details,
+                          fact.field,
+                          'after',
+                        )}
                         locale={locale}
                         t={t}
                       />
                     ) : (
                       <span className={styles.inlineValue}>
-                        {formatJournalScalar(fact.field, fact.value, locale, t)}
+                        {formatMeasurementEstimate(
+                          fact.field,
+                          fact.value,
+                          entry.details[`${fact.field}_estime`] === true,
+                          locale,
+                          t,
+                        )}
                       </span>
                     )}
                   </span>

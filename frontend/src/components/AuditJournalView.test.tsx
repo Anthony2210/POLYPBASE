@@ -700,6 +700,55 @@ describe('AuditJournalView', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('marks estimated counts in entry and correction facts', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            details: { polypes: 8, polypes_estime: true },
+          }),
+          makeEntry({
+            action_code: 'biological_measurement_corrected',
+            sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
+            details: {
+              polypes: { before: 7, after: 8 },
+              polypes_estime: { before: false, after: true },
+            },
+            comparison: {
+              available: true,
+              before: { polypes: 7, polypes_estime: false },
+              after: { polypes: 8, polypes_estime: true },
+            },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const rows = await screen.findAllByRole('listitem');
+    expect(rows[0].textContent).toContain(`Polypes 8 ${tFr('auditEstimateSuffix')}`);
+    expect(rows[1].textContent).toContain(
+      `Avant: 7→Après: 8 ${tFr('auditEstimateSuffix')}`,
+    );
+    fireEvent.click(
+      within(rows[1]).getByRole('button', {
+        name: tFr('auditJournalComparisonToggle'),
+      }),
+    );
+    expect(rows[1].textContent).toContain(
+      `Avant: 7→Après: 8 ${tFr('auditEstimateSuffix')}`,
+    );
+  });
+
   it('distinguishes 0 from missing in both directions for change pairs and expanded comparisons', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({

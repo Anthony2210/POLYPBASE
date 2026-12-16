@@ -435,7 +435,16 @@ def _taxonomy_code(action, kind, description):
 
 
 DETAIL_FIELDS = {
-    "measurements": {"date", "polypes", "ephyrules", "salinite_psu", "note", "notes"},
+    "measurements": {
+        "date",
+        "polypes",
+        "polypes_estime",
+        "ephyrules",
+        "ephyrules_estime",
+        "salinite_psu",
+        "note",
+        "notes",
+    },
     "boxes": {"statut", "status", "volume_litres", "planned_weekday", "box_count"},
     "environment": {
         "date",
@@ -508,7 +517,9 @@ def _comparison(log, action_code):
         "measurement": {
             "date",
             "polypes",
+            "polypes_estime",
             "ephyrules",
+            "ephyrules_estime",
             "salinite_psu",
             "note",
             "notes",
@@ -520,7 +531,9 @@ def _comparison(log, action_code):
             "date",
             "measured_on",
             "polypes",
+            "polypes_estime",
             "ephyrules",
+            "ephyrules_estime",
             "salinite_psu",
             "note",
             "global_code",
@@ -554,7 +567,9 @@ def _comparison(log, action_code):
             aliases = {
                 "date": ("date", "measured_on"),
                 "polypes": ("polypes", "polyp_count"),
+                "polypes_estime": ("polypes_estime", "polyp_count_estimated"),
                 "ephyrules": ("ephyrules", "ephyrae_count"),
+                "ephyrules_estime": ("ephyrules_estime", "ephyrae_count_estimated"),
                 "salinite_psu": ("salinite_psu", "salinity_psu"),
                 "note": ("note", "notes"),
                 "notes": ("notes", "note"),

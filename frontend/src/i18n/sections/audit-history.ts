@@ -893,6 +893,11 @@ export const auditHistory = {
     en: 'Location updated: {zone}',
     ja: '設置場所を更新しました：{zone}',
   },
+  auditEstimateSuffix: {
+    fr: '(estimation)',
+    en: '(estimated)',
+    ja: '(推定)',
+  },
   auditFamilyAccounts: {
     fr: 'Utilisateurs & accès',
     en: 'Users & access',

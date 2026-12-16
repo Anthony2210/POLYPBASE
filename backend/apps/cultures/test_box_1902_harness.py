@@ -103,11 +103,18 @@ class Box1902HarnessTests(SimpleTestCase):
         loader = MigrationLoader(None)
         later = (
             "measurements",
-            "0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more",
+            "0024_biologicalmeasurement_ephyrae_count_estimated_and_more",
         )
         global_identity_link = ("cultures", "0029_link_global_box_identities")
         cultures_leaf = ("cultures", "0031_boxlabelprintstate_label_language")
         self.assertIn(later, loader.graph.leaf_nodes())
+        self.assertIn(
+            (
+                "measurements",
+                "0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more",
+            ),
+            loader.graph.forwards_plan(later),
+        )
         self.assertIn(cultures_leaf, loader.graph.leaf_nodes())
         self.assertIn(global_identity_link, loader.graph.forwards_plan(cultures_leaf))
         # Reproduce why replacing only the exact 0018 leaf no longer works.
@@ -167,6 +174,10 @@ class Box1902HarnessTests(SimpleTestCase):
                 (
                     "measurements",
                     "0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more",
+                ),
+                (
+                    "measurements",
+                    "0024_biologicalmeasurement_ephyrae_count_estimated_and_more",
                 ),
             },
         )

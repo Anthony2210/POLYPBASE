@@ -361,6 +361,10 @@ class Box1902CorrectionV2PostgreSQLTests(
     @classmethod
     def create_pre_estimate_schema_measurement(cls, **values):
         biology = BiologicalMeasurement(**values)
+        values.setdefault(
+            "week_start", BiologicalMeasurement.week_start_for(biology.measured_on)
+        )
+        biology.week_start = values["week_start"]
         fields = [
             field
             for field in biology._meta.local_concrete_fields
