@@ -299,10 +299,11 @@ export default function LabConfigurationAdminSection({
         addLocation={
           <button
             ref={addButtonRef}
-            className="secondary-button"
+            className="secondary-button button-icon-label"
             type="button"
             onClick={() => setIsCreating(true)}
           >
+            <PolypbaseIcon name="location" size={18} />
             {t('adminLabAddLocation')}
           </button>
         }
@@ -334,8 +335,6 @@ export default function LabConfigurationAdminSection({
                     <LabLocationEditRow
                       key={zone.id}
                       zone={zone}
-                      blocks={blocks}
-                      blocksReady={blocksLoadStatus === 'ready'}
                       onCancel={() => stopEditing(zone.id)}
                       onUpdate={onUpdateZone}
                       onSaved={(zoneId) => {
@@ -408,7 +407,7 @@ export default function LabConfigurationAdminSection({
                             <PolypbaseIcon name="edit" size={16} />
                           </button>
                           <button
-                            className="icon-button lab-location-action is-danger"
+                            className="icon-button lab-location-action"
                             type="button"
                             aria-label={t('adminLabDeleteTitle').replace(
                               '{zone}',
@@ -762,8 +761,6 @@ export function LabLocationCreateDialog({
  */
 export function LabLocationEditRow({
   zone,
-  blocks = [],
-  blocksReady = true,
   onCancel,
   onUpdate,
   onSaved,
@@ -771,8 +768,6 @@ export function LabLocationEditRow({
 }: {
   key?: string | number;
   zone: ThermalZone;
-  blocks?: LocationBlock[];
-  blocksReady?: boolean;
   onCancel: () => void;
   onUpdate: (
     zoneId: number,
@@ -789,7 +784,6 @@ export function LabLocationEditRow({
         zone,
         values,
       );
-      if (blockChanged) payload.block_id = blockId;
       if (!Object.keys(payload).length) return null;
       await onUpdate(zone.id, payload);
       return zone.id;
@@ -799,8 +793,6 @@ export function LabLocationEditRow({
     t,
   });
   const { draft, isSaving, updateField, fieldError, inputProps } = form;
-  const [blockId, setBlockId] = useState(zone.block?.id ?? null);
-  const blockChanged = blockId !== (zone.block?.id ?? null);
   const formId = `${form.idPrefix}-form`;
   const nameInputRef = useRef<HTMLInputElement>(null);
 
@@ -859,26 +851,6 @@ export function LabLocationEditRow({
             {...inputProps('name')}
           />
           {fieldError('name')}
-          <label>
-            <span className="sr-only">{t('adminLabAssignBlock')}</span>
-            <select
-              aria-label={t('adminLabAssignBlock')}
-              disabled={isSaving || !blocksReady}
-              value={blockId ?? ''}
-              onChange={(event) =>
-                setBlockId(
-                  event.target.value ? Number(event.target.value) : null,
-                )
-              }
-            >
-              <option value="">{t('adminLabNoBlock')}</option>
-              {blocks.map((block) => (
-                <option key={block.id} value={block.id}>
-                  {block.name}
-                </option>
-              ))}
-            </select>
-          </label>
         </td>
         <td className="lab-location-number">{zone.box_count}</td>
         {cellInput('capacity', 'adminLabMaxCapacity', 'numeric')}
@@ -906,11 +878,7 @@ export function LabLocationEditRow({
             <button
               className="primary-button"
               type="submit"
-              disabled={
-                isSaving ||
-                !draft.name.trim() ||
-                (!form.hasChanges && !blockChanged)
-              }
+              disabled={isSaving || !draft.name.trim() || !form.hasChanges}
             >
               {isSaving ? t('saving') : t('commonSave')}
             </button>

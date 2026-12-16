@@ -39,6 +39,7 @@ const sections = [
     id: 'admin-environment',
     heading: 'Emplacements',
     action: 'Ajouter un emplacement',
+    actionHasIcon: true,
   },
   {
     path: 'transfers',
@@ -379,7 +380,7 @@ async function checkSectionHeadings(page, panel, section) {
   }
 }
 
-async function checkAction(panel, name) {
+async function checkAction(panel, name, hasIcon = false) {
   const action = panel.getByRole('button', { name, ...exact });
   await action.waitFor();
   assert.equal(
@@ -389,8 +390,8 @@ async function checkAction(panel, name) {
   );
   assert.equal(
     await action.locator('svg, img, [role="img"]').count(),
-    0,
-    `${name} is iconless`,
+    hasIcon ? 1 : 0,
+    hasIcon ? `${name} has its icon` : `${name} is iconless`,
   );
   const search = panel.getByRole('searchbox');
   if (await search.count()) {
@@ -733,8 +734,11 @@ for (const width of [1440, 1024]) {
           );
         }
         if (section.action) {
-          await sectionTest.test('secondary action without icon', () =>
-            checkAction(panel, section.action),
+          await sectionTest.test(
+            section.actionHasIcon
+              ? 'secondary action with icon'
+              : 'secondary action without icon',
+            () => checkAction(panel, section.action, section.actionHasIcon),
           );
         }
         if (section.path === 'team')

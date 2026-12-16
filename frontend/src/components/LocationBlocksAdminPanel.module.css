@@ -1,4 +1,26 @@
 @layer components {
+  .locationGroups {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .locationGroup {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .groupHeading {
+    display: flex;
+    min-block-size: var(--control-height);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .groupHeading h3 {
+    min-width: 0;
+  }
+
   .locationChoices {
     display: grid;
     gap: var(--space-2);

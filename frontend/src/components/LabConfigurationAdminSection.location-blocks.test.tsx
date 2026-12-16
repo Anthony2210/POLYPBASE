@@ -117,18 +117,19 @@ describe('LabConfigurationAdminSection location blocks', () => {
     ).toBeNull();
   });
 
-  it('saves a block-only change from the inline location editor', async () => {
+  it('keeps block assignment out of the inline location editor', async () => {
     const user = userEvent.setup();
-    const { onUpdateZone } = renderSection();
+    renderSection();
     await user.click(
       await screen.findByRole('button', { name: 'Edit Warm room' }),
     );
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: t('adminLabAssignBlock') }),
-      '',
-    );
-    expect(onUpdateZone).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: t('commonSave') }));
-    expect(onUpdateZone).toHaveBeenCalledWith(12, { block_id: null });
+    expect(
+      screen.queryByRole('combobox', { name: t('adminLabAssignBlock') }),
+    ).toBeNull();
+    expect(
+      within(screen.getByRole('row', { name: /Warm room/ })).queryByText(
+        t('adminLabNoBlock'),
+      ),
+    ).toBeNull();
   });
 });

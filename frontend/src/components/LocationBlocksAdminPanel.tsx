@@ -161,12 +161,13 @@ export default function LocationBlocksAdminPanel({
       <div className="admin-section-toolbar">
         {addLocation}
         <button
-          className="secondary-button"
+          className="secondary-button button-icon-label"
           type="button"
           aria-haspopup="dialog"
           disabled={busy || loadStatus !== 'ready'}
           onClick={openCreate}
         >
+          <PolypbaseIcon name="thermal-zone" size={18} />
           {t('adminLabAddBlock')}
         </button>
       </div>
@@ -191,13 +192,14 @@ export default function LocationBlocksAdminPanel({
           {renderLocations(locations)}
         </div>
       ) : (
-        <>
+        <div className={styles.locationGroups}>
           {groups.blocks.map(({ block, members }) => (
             <section
               key={block.id}
+              className={styles.locationGroup}
               aria-labelledby={`location-block-${block.id}`}
             >
-              <header className="lab-location-modal-heading">
+              <header className={styles.groupHeading}>
                 <h3
                   id={`location-block-${block.id}`}
                   className="overview-group-heading"
@@ -209,12 +211,13 @@ export default function LocationBlocksAdminPanel({
                 </h3>
                 <span className="lab-location-actions">
                   <button
-                    className="secondary-button compact-button"
+                    className="secondary-button compact-button button-icon-label"
                     type="button"
                     aria-haspopup="dialog"
                     disabled={busy}
                     onClick={() => openMembership(block)}
                   >
+                    <PolypbaseIcon name="location" size={16} />
                     {t('adminLabChooseLocations')}
                   </button>
                   <button
@@ -232,7 +235,7 @@ export default function LocationBlocksAdminPanel({
                     <PolypbaseIcon name="edit" size={16} />
                   </button>
                   <button
-                    className="icon-button lab-location-action is-danger"
+                    className="icon-button lab-location-action"
                     type="button"
                     aria-haspopup="dialog"
                     disabled={busy}
@@ -251,22 +254,27 @@ export default function LocationBlocksAdminPanel({
             </section>
           ))}
           {groups.unassigned.length ? (
-            <section aria-labelledby="unassigned-location-block">
-              <h3
-                id="unassigned-location-block"
-                className="overview-group-heading"
-              >
-                {t('adminLabNoBlock')}{' '}
-                <small className="overview-group-progress">
-                  ({groups.unassigned.length})
-                </small>
-              </h3>
+            <section
+              className={styles.locationGroup}
+              aria-labelledby="unassigned-location-block"
+            >
+              <header className={styles.groupHeading}>
+                <h3
+                  id="unassigned-location-block"
+                  className="overview-group-heading"
+                >
+                  {t('adminLabNoBlock')}{' '}
+                  <small className="overview-group-progress">
+                    ({groups.unassigned.length})
+                  </small>
+                </h3>
+              </header>
               {renderLocations(groups.unassigned)}
             </section>
           ) : !groups.blocks.length ? (
             renderLocations([])
           ) : null}
-        </>
+        </div>
       )}
       {dialog ? (
         <BlockDialog

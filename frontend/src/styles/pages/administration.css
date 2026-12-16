@@ -779,17 +779,13 @@ button.account-overview-card.is-active::after {
   min-width: calc(var(--space-8) + var(--space-half));
   height: calc(var(--space-8) + var(--space-half));
   border-color: transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
 }
 
 .lab-configuration .lab-location-action:hover:not(:disabled) {
   border-color: var(--color-line);
   background: var(--color-surface);
-}
-
-.lab-configuration .lab-location-action.is-danger:hover:not(:disabled) {
-  color: var(--color-danger);
-  border-color: var(--color-danger);
 }
 
 /* Inline edit: the row keeps its height; inputs fill their own cell. */
