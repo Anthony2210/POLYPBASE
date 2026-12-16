@@ -12,6 +12,7 @@ import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 export interface RowActionMenuItem<TAction extends string> {
   action: TAction;
   label: string;
+  title?: string;
   danger?: boolean;
   disabled?: boolean;
 }
@@ -131,6 +132,7 @@ export function RowActionMenu<TAction extends string>({
                   key={item.action}
                   type="button"
                   role="menuitem"
+                  title={item.title}
                   disabled={item.disabled}
                   onClick={() => {
                     if (item.disabled) return;

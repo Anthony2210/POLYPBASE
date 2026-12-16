@@ -398,6 +398,10 @@ export default function LabConfigurationAdminSection({
                               {
                                 action: 'rename',
                                 label: t('adminLabEditLocation'),
+                                title: t('adminLabEditTitle').replace(
+                                  '{zone}',
+                                  zone.name,
+                                ),
                                 disabled: editingZone !== null,
                               },
                               {

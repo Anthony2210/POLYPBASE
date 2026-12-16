@@ -125,6 +125,7 @@ function MockRowActionMenu({ ariaLabel, actions, onAction, triggerRef }) {
             key: action.action,
             type: 'button',
             role: 'menuitem',
+            title: action.title,
             disabled: action.disabled,
             onClick: () => onAction(action.action),
           },
@@ -312,7 +313,7 @@ test('each location row exposes edit and delete actions in a three-dot menu', ()
 test('row action menus retain English accessible labels', () => {
   const html = renderSection({ language: 'en' });
   assert.match(html, /aria-label="Actions Armoire 15"/);
-  assert.match(html, /role="menuitem">Edit<\/button>/);
+  assert.match(html, /role="menuitem" title="Edit Armoire 15">Edit<\/button>/);
   assert.match(html, /role="menuitem">Delete<\/button>/);
 });
 
