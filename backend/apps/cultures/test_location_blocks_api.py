@@ -1,4 +1,7 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -6,6 +9,7 @@ from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.organizations.models import Organization
 
+from .api_views import _record_location_block_audit
 from .models import LocationBlock, ThermalZone
 
 
@@ -83,6 +87,25 @@ class LocationBlocksAPITests(TestCase):
         scoped_list = self.client.get("/api/location-blocks/")
         self.assertEqual(scoped_list.status_code, 200)
         self.assertEqual(scoped_list.data["results"], [])
+
+    def test_orm_block_names_are_trimmed_and_unique_case_insensitively(self):
+        block = LocationBlock.objects.create(
+            organization=self.organization, name="\t North rack \n"
+        )
+        block.refresh_from_db()
+        self.assertEqual(block.name, "North rack")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            LocationBlock.objects.create(
+                organization=self.organization, name=" NORTH RACK "
+            )
+
+        block.name = " South rack "
+        block.save(update_fields=["name"])
+        block.refresh_from_db()
+        self.assertEqual(block.name, "South rack")
+        # QuerySet updates bypass save() but still cannot store untrimmed names.
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            LocationBlock.objects.filter(pk=block.pk).update(name="\t north rack ")
 
     def test_location_assignment_rejects_foreign_block_and_exposes_local_block(self):
         local_block = LocationBlock.objects.create(
@@ -208,6 +231,43 @@ class LocationBlocksAPITests(TestCase):
         )
         self.assertEqual(AuditLog.objects.count(), 6)
         self.assertEqual(ThermalZone.objects.count(), 5)
+
+    def test_bulk_membership_rolls_back_locations_and_audit_on_partial_failure(self):
+        block = LocationBlock.objects.create(
+            organization=self.organization, name="Target"
+        )
+        current = ThermalZone.objects.create(
+            organization=self.organization, name="Current", block=block
+        )
+        candidate = ThermalZone.objects.create(
+            organization=self.organization, name="Candidate"
+        )
+
+        def fail_on_second_audit(**kwargs):
+            if kwargs["object_id"] == candidate.pk:
+                self.assertIsNone(ThermalZone.objects.get(pk=current.pk).block_id)
+                self.assertEqual(AuditLog.objects.count(), 1)
+                raise RuntimeError("Injected membership audit failure")
+            return _record_location_block_audit(**kwargs)
+
+        with (
+            patch(
+                "apps.cultures.api_views._record_location_block_audit",
+                side_effect=fail_on_second_audit,
+            ),
+            self.assertRaisesRegex(RuntimeError, "Injected membership audit failure"),
+        ):
+            self.client.put(
+                f"/api/location-blocks/{block.pk}/locations/",
+                {"location_ids": [candidate.pk]},
+                format="json",
+            )
+
+        current.refresh_from_db()
+        candidate.refresh_from_db()
+        self.assertEqual(current.block_id, block.pk)
+        self.assertIsNone(candidate.block_id)
+        self.assertFalse(AuditLog.objects.exists())
 
     def test_bulk_membership_rejects_invalid_or_foreign_ids_without_changes(self):
         target = LocationBlock.objects.create(

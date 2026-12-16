@@ -95,8 +95,16 @@ class LocationBlock(models.Model):
                 models.functions.Lower("name"),
                 "organization",
                 name="unique_location_block_name_ci_per_org",
-            )
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(name="") & ~models.Q(name__regex=r"^\s|\s$"),
+                name="location_block_name_trimmed_nonempty",
+            ),
         ]
+
+    def save(self, *args, **kwargs):
+        self.name = self.name.strip()
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.name} ({self.organization})"

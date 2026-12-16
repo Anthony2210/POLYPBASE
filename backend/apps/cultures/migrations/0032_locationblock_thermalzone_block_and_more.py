@@ -57,4 +57,11 @@ class Migration(migrations.Migration):
                 name="unique_location_block_name_ci_per_org",
             ),
         ),
+        migrations.AddConstraint(
+            model_name="locationblock",
+            constraint=models.CheckConstraint(
+                condition=~models.Q(name="") & ~models.Q(name__regex=r"^\s|\s$"),
+                name="location_block_name_trimmed_nonempty",
+            ),
+        ),
     ]

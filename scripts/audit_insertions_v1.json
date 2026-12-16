@@ -356,7 +356,6 @@
         {"scope": "HistoryAuditLookupTests.test_synthetic_before_after_sqlite_full_identity_index_plans", "operation": "bulk_create", "fingerprint": "5b33d5a6cc9e83d9433ff0282ea18fd78d07d1b87a6ef91055039d9a45f50ba4", "count": 1}
       ]
     },
-
     "backend/apps/cultures/test_history_revision_postgres_ci.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
