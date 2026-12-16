@@ -216,21 +216,23 @@ export function watchChartTooltip(
 export function chartBiologicalValues(
   reading: {
     polypCount: number;
+    polypCountEstimated?: boolean | null;
     ephyraeCount: number;
+    ephyraeCountEstimated?: boolean | null;
     salinity?: string | number | null;
   },
-  labels: { polyps: string; ephyrae: string; salinity?: string },
+  labels: { polyps: string; ephyrae: string; salinity?: string; estimated?: string },
 ) {
   const values: Array<{
     kind: 'polyps' | 'ephyrae' | 'salinity';
     label: string;
     value: string;
   }> = [
-    { kind: 'polyps', label: labels.polyps, value: String(reading.polypCount) },
+    { kind: 'polyps', label: labels.polyps, value: `${reading.polypCount}${reading.polypCountEstimated === true && labels.estimated ? ` (${labels.estimated})` : ''}` },
     {
       kind: 'ephyrae',
       label: labels.ephyrae,
-      value: String(reading.ephyraeCount),
+      value: `${reading.ephyraeCount}${reading.ephyraeCountEstimated === true && labels.estimated ? ` (${labels.estimated})` : ''}`,
     },
   ];
   if (labels.salinity && reading.salinity != null && reading.salinity !== '') {

@@ -937,7 +937,9 @@ function OverviewMiniChart({
           id: point.date,
           date: point.date,
           polypCount: point.polyp_count,
+          polypCountEstimated: point.polyp_count_estimated,
           ephyraeCount: point.ephyrae_count,
+          ephyraeCountEstimated: point.ephyrae_count_estimated,
           salinity: point.salinity_psu,
           periodTemperature: point.period_temperature,
           environmentLocations:
@@ -964,6 +966,7 @@ function OverviewMiniChart({
               : 'overviewNoHistory',
           ),
           ephyrae: t('ephyraeCountLabel'),
+          estimated: t('measurementEstimation'),
           location: language === 'fr' ? 'Emplacement' : 'Location',
           missingReading: t('chartMissingReading'),
           locationChange: t('locationPeriodChange'),

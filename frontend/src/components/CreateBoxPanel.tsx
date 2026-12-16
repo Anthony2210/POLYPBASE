@@ -192,6 +192,9 @@ export default function CreateBoxPanel({
       : '',
   );
   const [isInitialPolypsTouched, setIsInitialPolypsTouched] = useState(false);
+  const [initialPolypsEstimated, setInitialPolypsEstimated] = useState(
+    initialDraft?.initial_polyp_count_estimated ?? false,
+  );
   const initialPolypCount = parseInitialPolypCount(initialPolyps);
   // Optional: empty means no evidence. Same URL rule and error timing as the Box page.
   const [dnaEvidenceUrl, setDnaEvidenceUrl] = useState(
@@ -611,6 +614,7 @@ export default function CreateBoxPanel({
       volume_liters: null,
       notes: notes.trim(),
       initial_polyp_count: initialPolypCount,
+      initial_polyp_count_estimated: initialPolypsEstimated,
       ...(trimmedDnaEvidenceUrl
         ? { dna_evidence_url: trimmedDnaEvidenceUrl }
         : {}),
@@ -884,11 +888,12 @@ export default function CreateBoxPanel({
             />
           </label>
 
-          <label className="create-box-initial-polyps-field">
-            <span>{t('createBoxInitialPolyps')}</span>
+          <div className="create-box-initial-polyps-field">
+            <label htmlFor="create-box-initial-polyps">{t('createBoxInitialPolyps')}</label>
             <input
               disabled={isLocked}
               required
+              id="create-box-initial-polyps"
               type="number"
               min={0}
               step={1}
@@ -905,6 +910,15 @@ export default function CreateBoxPanel({
               onBlur={() => setIsInitialPolypsTouched(true)}
               onChange={(event) => setInitialPolyps(event.target.value)}
             />
+            <label className="measurement-estimate-field">
+              <input
+                type="checkbox"
+                checked={initialPolypsEstimated}
+                disabled={!initialPolyps.trim()}
+                onChange={(event) => setInitialPolypsEstimated(event.target.checked)}
+              />
+              <span>{t('measurementEstimation')}</span>
+            </label>
             {isInitialPolypsTouched && initialPolypCount === null ? (
               <small
                 id="create-box-initial-polyps-error"
@@ -913,7 +927,7 @@ export default function CreateBoxPanel({
                 {t('createBoxInitialPolypsRequired')}
               </small>
             ) : null}
-          </label>
+          </div>
 
           <label className="create-box-dna-field">
             <span>{t('createBoxDnaEvidence')}</span>

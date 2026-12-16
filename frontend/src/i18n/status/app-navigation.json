@@ -379,6 +379,11 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "measurementEstimation": {
+    "fr": { "status": "ai", "source_sha256": "baf00c0198f278acf341709a3a1e222bf5220f028b32b390487915bb91bafba3" },
+    "en": { "status": "ai", "source_sha256": "baf00c0198f278acf341709a3a1e222bf5220f028b32b390487915bb91bafba3" },
+    "ja": { "status": "ai", "source_sha256": "558ecb0fd23a9e3c993565aa5da65dc6fc76a28eb60cef91ddd27f9c6826ceb6" }
+  },
   "mutationRefreshFailed": {
     "fr": {
       "status": "validated",

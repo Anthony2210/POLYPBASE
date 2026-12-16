@@ -929,6 +929,7 @@ describe('BoxPage measurement form', () => {
   }
 
   it('leaves empty count and salinity inputs blank', async () => {
+    const t = createTranslator('fr');
     layout = 'desktop';
     const { container } = await renderBoxPageView({
       box: emptyMeasurementBox(),
@@ -943,6 +944,9 @@ describe('BoxPage measurement form', () => {
       expect(input).not.toBeNull();
       expect(input?.value).toBe('');
       expect(input?.getAttribute('placeholder')).toBeNull();
+    }
+    for (const label of screen.getAllByLabelText(t('measurementEstimation'))) {
+      expect((label as HTMLInputElement).disabled).toBe(true);
     }
   });
 
@@ -966,6 +970,7 @@ describe('BoxPage measurement form', () => {
   });
 
   it('submits an entered zero as a real zero', async () => {
+    const t = createTranslator('fr');
     layout = 'desktop';
     const onCreateMeasurement = vi.fn(async () => makeMeasurement());
     const { container } = await renderBoxPageView({
@@ -981,6 +986,9 @@ describe('BoxPage measurement form', () => {
     ) as HTMLInputElement;
     fireEvent.change(polyps, { target: { value: '0' } });
     fireEvent.change(ephyrae, { target: { value: '0' } });
+    for (const checkbox of screen.getAllByLabelText(t('measurementEstimation'))) {
+      expect((checkbox as HTMLInputElement).disabled).toBe(false);
+    }
     const form = container.querySelector<HTMLFormElement>('form.fake-form');
     expect(form).not.toBeNull();
     fireEvent.submit(form as HTMLFormElement);

@@ -114,6 +114,11 @@ export const appNavigation = {
     en: 'Main navigation',
     ja: 'メインメニュー',
   },
+  measurementEstimation: {
+    fr: 'Estimation',
+    en: 'Estimate',
+    ja: '推定',
+  },
   mutationRefreshFailed: {
     fr: 'Enregistrement réussi, mais les données associées n’ont pas pu être actualisées. Rechargez les données sans refaire l’enregistrement.',
     en: 'Saved successfully, but related data could not be refreshed. Reload the data without saving again.',

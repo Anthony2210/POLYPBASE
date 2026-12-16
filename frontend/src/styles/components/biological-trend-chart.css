@@ -255,6 +255,11 @@
   --series-color: var(--color-data-ephyrae);
 }
 
+.bio-trend-dot.is-estimated {
+  fill: none;
+  stroke-width: 2;
+}
+
 /* Concentric outlines reveal both series at the same measured coordinate. */
 .bio-trend-dot.is-overlapping {
   r: 4.2;
