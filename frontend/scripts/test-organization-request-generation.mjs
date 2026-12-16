@@ -510,10 +510,14 @@ test('bootstrap cannot overwrite an explicit newer organization selection', asyn
   assert.equal(h.state.data.profile.active_organization.id, 3);
 });
 
-for (const name of ['loadOverview', 'loadBoxDetail', 'loadExportOptions']) {
+for (const [name, args] of [
+  ['loadOverview', [{ background: false }]],
+  ['loadBoxDetail', [12]],
+  ['loadExportOptions', []],
+]) {
   test(`${name} ignores success immediately after selection, before effect cleanup`, async () => {
     const h = harness();
-    const older = h.beginEffect(name)(12);
+    const older = h.beginEffect(name)(...args);
     assert.equal(h.requests.length, 1);
     const newer = h.choose(3);
     const pendingData = h.state.data;
@@ -526,7 +530,7 @@ for (const name of ['loadOverview', 'loadBoxDetail', 'loadExportOptions']) {
   });
   test(`${name} ignores an error superseded during application-error resolution`, async () => {
     const h = harness();
-    const older = h.beginEffect(name)(12);
+    const older = h.beginEffect(name)(...args);
     h.requests[0].reject(new Error('old read'));
     await tick();
     const newer = h.choose(3);
