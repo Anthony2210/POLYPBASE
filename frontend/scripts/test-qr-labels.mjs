@@ -1053,9 +1053,14 @@ test('species accordion exposes expanded state and box-level checked selection',
     css,
     /\.labels-page \.label-species-toggle\s*\{[^}]*min-height:\s*52px/s,
   );
+  // The checkbox focus ring now comes from the shared base rule, not a local patch.
+  const formsCss = readFileSync(
+    new URL('../src/styles/components/forms.css', import.meta.url),
+    'utf8',
+  );
   assert.match(
-    css,
-    /\.labels-page \.label-species-toggle input:focus-visible\s*\{[^}]*outline:/s,
+    formsCss,
+    /input\[type="checkbox"\]:focus-visible[^{]*\{[^}]*outline:/s,
   );
 });
 

@@ -628,7 +628,6 @@ function TypeFilterDropdown({
                             >
                               <input
                                 type="checkbox"
-                                className={styles.typeCheckbox}
                                 checked={checked}
                                 disabled={disabled}
                                 onChange={() => onToggleType(option.code)}

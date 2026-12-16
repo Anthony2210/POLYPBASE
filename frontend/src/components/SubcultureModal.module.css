@@ -24,11 +24,6 @@
 
   .copyWeekday input[type="checkbox"] {
     flex: none;
-    width: auto;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
-    accent-color: var(--color-primary);
   }
 }
 

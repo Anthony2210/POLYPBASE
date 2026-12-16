@@ -168,15 +168,7 @@
   cursor: pointer;
 }
 
-:where(.export-filter-options) input,
-.export-zone-scope input {
-  width: 16px;
-  height: 16px;
-  margin: var(--space-half) 0 0;
-  accent-color: var(--color-primary);
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: scope span follows the scope input rule */
+/* biome-ignore lint/style/noDescendingSpecificity: scope span follows the higher-specificity step heading rule */
 .export-zone-scope span {
   display: grid;
   gap: var(--space-half);
@@ -1068,19 +1060,6 @@
   cursor: pointer;
 }
 
-.labels-page .label-species-toggle input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--color-primary);
-  cursor: pointer;
-}
-
-.labels-page .label-species-toggle input:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 3px;
-}
-
 .labels-page .label-species-chevron {
   display: grid;
   width: 20px;
@@ -1164,14 +1143,6 @@
   min-height: var(--touch-target);
   flex: 0 0 44px;
   place-items: center;
-  cursor: pointer;
-}
-
-.labels-page .profile-label-selector .label-box-row input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--color-primary);
   cursor: pointer;
 }
 
