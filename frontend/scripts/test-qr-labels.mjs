@@ -173,6 +173,40 @@ function renderLabelsSelection(selected, total) {
           collapseLabel,
         ),
       ),
+    './FilterBar': ({
+      ariaLabel,
+      title,
+      className,
+      fieldsClassName,
+      children,
+    }) =>
+      React.createElement(
+        'section',
+        { className, 'aria-label': ariaLabel },
+        React.createElement(
+          'header',
+          null,
+          React.createElement('strong', null, title),
+        ),
+        React.createElement('div', { className: fieldsClassName }, children),
+      ),
+    './SegmentedControl': ({ label, options, value, onChange }) =>
+      React.createElement(
+        'fieldset',
+        { 'aria-label': label },
+        options.map((option) =>
+          React.createElement(
+            'button',
+            {
+              key: option.value,
+              type: 'button',
+              'aria-pressed': option.value === value,
+              onClick: () => onChange(option.value),
+            },
+            option.label,
+          ),
+        ),
+      ),
     './ModalPortal': ({ children }) => children,
     './LabelPrintConfirmationDialog': () => null,
     '../api/client': { apiPost: async () => ({ count: 0, idempotent: false }) },
@@ -989,7 +1023,7 @@ test('species accordion exposes expanded state and box-level checked selection',
   assert.match(labelsViewSource, /checked=\{allSelected\}/);
   assert.match(
     labelsViewSource,
-    /aria-checked=\{\s*selectedCount && !allSelected \? 'mixed' : allSelected\s*\}/,
+    /aria-checked=\{\s*selectedCount && !allSelected\s+\?\s+'mixed'\s+:\s+allSelected\s*\}/,
   );
   assert.match(
     labelsViewSource,
@@ -1185,14 +1219,14 @@ test('bulk add counts only filtered boxes that are not selected yet', () => {
   assert.doesNotMatch(partial, /Ajouter 3 résultats/);
   assert.match(
     partial,
-    /<button class="secondary-button label-add-results" type="button"(?! disabled)[^>]*aria-label="Ajouter 2 résultats"/,
+    /<button class="label-list-ghost-button label-add-results" type="button"(?! disabled)[^>]*aria-label="Ajouter 2 résultats"/,
   );
   const all = renderLabelsSelection(3, 3);
   assert.doesNotMatch(all, /Ajouter 0 résultat/);
   assert.match(all, /Aucun résultat à ajouter/);
   assert.match(
     all,
-    /<button class="secondary-button label-add-results" type="button" aria-label="Aucun résultat à ajouter" disabled=""/,
+    /<button class="label-list-ghost-button label-add-results" type="button" aria-label="Aucun résultat à ajouter" disabled=""/,
     'Nothing left to add disables the bulk button and explains itself',
   );
   const single = renderLabelsSelection(0, 1);
