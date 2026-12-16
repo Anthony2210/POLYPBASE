@@ -101,6 +101,37 @@ describe('LabConfigurationAdminSection location blocks', () => {
       'North rack (1)',
       'No block (1)',
     ]);
+    const addLocation = screen.getByRole('button', {
+      name: t('adminLabAddLocation'),
+    });
+    expect(addLocation.classList.contains('label-list-ghost-button')).toBe(
+      true,
+    );
+    expect(addLocation.querySelectorAll('svg')).toHaveLength(1);
+    const blockGroup = screen.getByRole('region', { name: 'North rack (1)' });
+    const blockTitle = within(blockGroup).getByRole('heading', {
+      name: 'North rack (1)',
+    });
+    const edit = within(blockGroup).getByRole('button', {
+      name: 'Edit North rack',
+    });
+    const remove = within(blockGroup).getByRole('button', {
+      name: 'Delete North rack',
+    });
+    const choose = within(blockGroup).getByRole('button', {
+      name: t('adminLabChooseLocations'),
+    });
+    expect(
+      blockTitle.compareDocumentPosition(edit) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      edit.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      remove.compareDocumentPosition(choose) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(choose.querySelectorAll('svg')).toHaveLength(0);
     const empty = within(screen.getByRole('region', { name: 'alpha (0)' }));
     expect(
       within(empty.getByRole('table')).getByText(t('adminLabNoLocations')),

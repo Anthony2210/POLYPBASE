@@ -40,6 +40,7 @@ const sections = [
     heading: 'Emplacements',
     action: 'Ajouter un emplacement',
     actionHasIcon: true,
+    actionUsesGhost: true,
   },
   {
     path: 'transfers',
@@ -380,13 +381,17 @@ async function checkSectionHeadings(page, panel, section) {
   }
 }
 
-async function checkAction(panel, name, hasIcon = false) {
+async function checkAction(panel, name, hasIcon = false, usesGhost = false) {
   const action = panel.getByRole('button', { name, ...exact });
   await action.waitFor();
   assert.equal(
-    await action.evaluate((el) => el.classList.contains('secondary-button')),
-    true,
-    `${name} uses the shared secondary button`,
+    await action.evaluate((el) =>
+      el.classList.contains('label-list-ghost-button'),
+    ),
+    usesGhost,
+    usesGhost
+      ? `${name} uses the shared Labels ghost button`
+      : `${name} keeps its existing button style`,
   );
   assert.equal(
     await action.locator('svg, img, [role="img"]').count(),
@@ -622,6 +627,35 @@ for (const width of [1440, 1024]) {
           await sectionTest.test(
             'location groups and stable membership dialog',
             async () => {
+              const addLocation = panel.getByRole('button', {
+                name: 'Ajouter un emplacement',
+                ...exact,
+              });
+              const addBlock = panel.getByRole('button', {
+                name: 'Ajouter un bloc',
+                ...exact,
+              });
+              const toolbar = panel.locator('.admin-section-toolbar');
+              assert.equal(await addLocation.locator('svg').count(), 1);
+              assert.equal(await addBlock.locator('svg').count(), 1);
+              assert.equal(
+                await addLocation.evaluate((button) =>
+                  button.classList.contains('label-list-ghost-button'),
+                ),
+                true,
+              );
+              assert.equal(
+                await addBlock.evaluate((button) =>
+                  button.classList.contains('label-list-ghost-button'),
+                ),
+                true,
+              );
+              const toolbarBox = await toolbar.boundingBox();
+              const addLocationBox = await addLocation.boundingBox();
+              const addBlockBox = await addBlock.boundingBox();
+              assert.ok(toolbarBox && addLocationBox && addBlockBox);
+              assert.ok(addLocationBox.x > toolbarBox.x + toolbarBox.width / 2);
+              assert.ok(addBlockBox.x > addLocationBox.x);
               const group = panel.getByRole('region', {
                 name: 'ArmoireScypho (1)',
                 ...exact,
@@ -645,14 +679,62 @@ for (const width of [1440, 1024]) {
                 0,
               );
               const table = group.getByRole('table');
-              const beforeDialog = await table.boundingBox();
-              const trigger = group.getByRole('button', {
+              const groupHeader = group.locator('header');
+              const headerBox = await groupHeader.boundingBox();
+              const tableBox = await table.boundingBox();
+              const beforeDialog = tableBox;
+              const choose = group.getByRole('button', {
                 name: 'Choisir les emplacements',
               });
+              const chooseBox = await choose.boundingBox();
+              const title = group.getByRole('heading', {
+                name: 'ArmoireScypho (1)',
+                ...exact,
+              });
+              const edit = group.getByRole('button', {
+                name: 'Modifier ArmoireScypho',
+              });
+              const remove = group.getByRole('button', {
+                name: 'Supprimer ArmoireScypho',
+              });
+              const titleBox = await title.boundingBox();
+              const editBox = await edit.boundingBox();
+              const removeBox = await remove.boundingBox();
+              assert.ok(
+                headerBox &&
+                  tableBox &&
+                  chooseBox &&
+                  titleBox &&
+                  editBox &&
+                  removeBox,
+              );
+              assert.ok(chooseBox.x > headerBox.x + headerBox.width / 2);
+              assert.ok(titleBox.x < editBox.x && editBox.x < removeBox.x);
+              assert.ok(removeBox.x < chooseBox.x);
+              const noBlockGroup = panel.getByRole('region', {
+                name: 'Sans bloc (1)',
+                ...exact,
+              });
+              const blockGap = await group.evaluate(
+                (element) => getComputedStyle(element).rowGap,
+              );
+              const noBlockGap = await noBlockGroup.evaluate(
+                (element) => getComputedStyle(element).rowGap,
+              );
+              assert.equal(blockGap, noBlockGap);
+              assert.equal(
+                await choose.evaluate((button) =>
+                  button.classList.contains('label-list-ghost-button'),
+                ),
+                true,
+              );
+              assert.equal(await choose.locator('svg').count(), 0);
+              const trigger = choose;
               assert.equal(
                 await trigger.textContent(),
                 'Choisir les emplacements',
               );
+              assert.equal(await trigger.locator('svg').count(), 0);
               await trigger.click();
               const dialog = page.getByRole('dialog', {
                 name: 'Choisir les emplacements',
@@ -738,7 +820,13 @@ for (const width of [1440, 1024]) {
             section.actionHasIcon
               ? 'secondary action with icon'
               : 'secondary action without icon',
-            () => checkAction(panel, section.action, section.actionHasIcon),
+            () =>
+              checkAction(
+                panel,
+                section.action,
+                section.actionHasIcon,
+                section.actionUsesGhost,
+              ),
           );
         }
         if (section.path === 'team')

@@ -39,9 +39,12 @@ describe('LocationBlocksAdminPanel', () => {
   it('creates a block in the standard dialog', async () => {
     const user = userEvent.setup();
     const { onCreate } = renderPanel();
-    await user.click(
-      screen.getByRole('button', { name: label('adminLabAddBlock') }),
-    );
+    const addBlock = screen.getByRole('button', {
+      name: label('adminLabAddBlock'),
+    });
+    expect(addBlock.classList.contains('label-list-ghost-button')).toBe(true);
+    expect(addBlock.querySelectorAll('svg')).toHaveLength(1);
+    await user.click(addBlock);
     await user.type(
       screen.getByLabelText(label('adminLabBlockName')),
       'New rack',
@@ -86,9 +89,14 @@ describe('LocationBlocksAdminPanel', () => {
   it('opens membership selection for a block', async () => {
     const user = userEvent.setup();
     const { onLocationsChanged } = renderPanel();
-    await user.click(
-      screen.getByRole('button', { name: label('adminLabChooseLocations') }),
+    const chooseLocations = screen.getByRole('button', {
+      name: label('adminLabChooseLocations'),
+    });
+    expect(chooseLocations.classList.contains('label-list-ghost-button')).toBe(
+      true,
     );
+    expect(chooseLocations.querySelectorAll('svg')).toHaveLength(0);
+    await user.click(chooseLocations);
     await user.click(screen.getByRole('button', { name: label('cancel') }));
     expect(onLocationsChanged).not.toHaveBeenCalled();
   });

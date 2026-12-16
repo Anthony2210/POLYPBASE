@@ -299,11 +299,11 @@ export default function LabConfigurationAdminSection({
         addLocation={
           <button
             ref={addButtonRef}
-            className="secondary-button button-icon-label"
+            className="label-list-ghost-button button-icon-label"
             type="button"
             onClick={() => setIsCreating(true)}
           >
-            <PolypbaseIcon name="location" size={18} />
+            <PolypbaseIcon name="plus" size={16} />
             {t('adminLabAddLocation')}
           </button>
         }

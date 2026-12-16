@@ -161,13 +161,13 @@ export default function LocationBlocksAdminPanel({
       <div className="admin-section-toolbar">
         {addLocation}
         <button
-          className="secondary-button button-icon-label"
+          className="label-list-ghost-button button-icon-label"
           type="button"
           aria-haspopup="dialog"
           disabled={busy || loadStatus !== 'ready'}
           onClick={openCreate}
         >
-          <PolypbaseIcon name="thermal-zone" size={18} />
+          <PolypbaseIcon name="plus" size={16} />
           {t('adminLabAddBlock')}
         </button>
       </div>
@@ -200,55 +200,56 @@ export default function LocationBlocksAdminPanel({
               aria-labelledby={`location-block-${block.id}`}
             >
               <header className={styles.groupHeading}>
-                <h3
-                  id={`location-block-${block.id}`}
-                  className="overview-group-heading"
+                <div className={styles.groupTitleActions}>
+                  <h3
+                    id={`location-block-${block.id}`}
+                    className="overview-group-heading"
+                  >
+                    {block.name}{' '}
+                    <small className="overview-group-progress">
+                      ({members.length})
+                    </small>
+                  </h3>
+                  <span className="lab-location-actions">
+                    <button
+                      className="icon-button lab-location-action"
+                      type="button"
+                      aria-haspopup="dialog"
+                      disabled={busy}
+                      aria-label={t('adminLabEditTitle').replace(
+                        '{zone}',
+                        block.name,
+                      )}
+                      title={t('adminLabEditLocation')}
+                      onClick={() => openEdit(block)}
+                    >
+                      <PolypbaseIcon name="edit" size={16} />
+                    </button>
+                    <button
+                      className="icon-button lab-location-action"
+                      type="button"
+                      aria-haspopup="dialog"
+                      disabled={busy}
+                      aria-label={t('adminLabDeleteTitle').replace(
+                        '{zone}',
+                        block.name,
+                      )}
+                      title={t('adminLabDeleteLocation')}
+                      onClick={() => void removeBlock(block)}
+                    >
+                      <PolypbaseIcon name="delete" size={16} />
+                    </button>
+                  </span>
+                </div>
+                <button
+                  className="label-list-ghost-button"
+                  type="button"
+                  aria-haspopup="dialog"
+                  disabled={busy}
+                  onClick={() => openMembership(block)}
                 >
-                  {block.name}{' '}
-                  <small className="overview-group-progress">
-                    ({members.length})
-                  </small>
-                </h3>
-                <span className="lab-location-actions">
-                  <button
-                    className="secondary-button compact-button button-icon-label"
-                    type="button"
-                    aria-haspopup="dialog"
-                    disabled={busy}
-                    onClick={() => openMembership(block)}
-                  >
-                    <PolypbaseIcon name="location" size={16} />
-                    {t('adminLabChooseLocations')}
-                  </button>
-                  <button
-                    className="icon-button lab-location-action"
-                    type="button"
-                    aria-haspopup="dialog"
-                    disabled={busy}
-                    aria-label={t('adminLabEditTitle').replace(
-                      '{zone}',
-                      block.name,
-                    )}
-                    title={t('adminLabEditLocation')}
-                    onClick={() => openEdit(block)}
-                  >
-                    <PolypbaseIcon name="edit" size={16} />
-                  </button>
-                  <button
-                    className="icon-button lab-location-action"
-                    type="button"
-                    aria-haspopup="dialog"
-                    disabled={busy}
-                    aria-label={t('adminLabDeleteTitle').replace(
-                      '{zone}',
-                      block.name,
-                    )}
-                    title={t('adminLabDeleteLocation')}
-                    onClick={() => void removeBlock(block)}
-                  >
-                    <PolypbaseIcon name="delete" size={16} />
-                  </button>
-                </span>
+                  {t('adminLabChooseLocations')}
+                </button>
               </header>
               {renderLocations(members)}
             </section>
