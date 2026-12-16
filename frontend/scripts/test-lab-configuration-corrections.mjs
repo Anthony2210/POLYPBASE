@@ -140,6 +140,11 @@ function loadSection(force = () => undefined) {
     './PolypbaseIcon': {
       default: ({ name }) => React.createElement('svg', { 'data-icon': name }),
     },
+    './LocationBlocksAdminPanel': { default: () => null },
+    './LabConfigurationAdminSection.module.css': new Proxy(
+      {},
+      { get: (_target, key) => String(key) },
+    ),
   });
 }
 
