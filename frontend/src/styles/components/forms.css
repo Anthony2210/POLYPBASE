@@ -11,7 +11,10 @@ label {
   font-weight: var(--font-weight-bold-strong);
 }
 
-input,
+/* Checkboxes and radios are small marks, not full-width fields: exclude them
+   from the generic field rules so a screen never has to reset width, height or
+   padding locally. :where() keeps the exclusion from raising specificity. */
+input:where(:not([type="checkbox"]):not([type="radio"])),
 select,
 textarea {
   width: 100%;
@@ -21,7 +24,7 @@ textarea {
   border-radius: var(--radius-sm);
 }
 
-input,
+input:where(:not([type="checkbox"]):not([type="radio"])),
 select {
   min-height: var(--control-height);
   padding: 0 var(--space-3);
@@ -33,16 +36,40 @@ textarea {
   resize: vertical;
 }
 
-input:hover,
+input:where(:not([type="checkbox"]):not([type="radio"])):hover,
 select:hover,
 textarea:hover {
   border-color: var(--color-line-strong);
 }
 
-input:focus,
+input:where(:not([type="checkbox"]):not([type="radio"])):focus,
 select:focus,
 textarea:focus {
   border-color: var(--color-primary);
+}
+
+/* One base rule for every checkbox and radio. */
+input[type="checkbox"],
+input[type="radio"] {
+  inline-size: 18px;
+  block-size: 18px;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  cursor: default;
 }
 
 .inline-error,

@@ -1430,14 +1430,6 @@ button.account-overview-card.is-active::after {
   cursor: pointer;
 }
 
-.box-inventory-selection-cell input {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--color-primary);
-  cursor: pointer;
-}
-
 .box-inventory-last-location {
   display: grid;
   min-width: 0;

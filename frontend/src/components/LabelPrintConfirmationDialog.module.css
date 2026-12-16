@@ -33,14 +33,6 @@
     border-bottom: 0;
   }
 
-  .row input {
-    width: 18px;
-    min-height: 18px;
-    height: 18px;
-    margin: 0;
-    accent-color: var(--color-primary);
-  }
-
   .list .row > span {
     display: grid;
     min-width: 0;
