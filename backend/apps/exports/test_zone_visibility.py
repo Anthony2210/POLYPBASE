@@ -119,7 +119,9 @@ class ExportZoneVisibilityTests(TestCase):
                 [
                     "numéro de boite",
                     f"{code}_polypes",
+                    f"{code}_polypes_estime",
                     f"{code}_ephyrules",
+                    f"{code}_ephyrules_estime",
                     f"{code}_temperature",
                 ]
             )
@@ -133,13 +135,19 @@ class ExportZoneVisibilityTests(TestCase):
                 "23",
                 "1.01",
                 "0",
+                "",
                 "0",
+                "",
                 "",
                 "1.02",
                 "3",
+                "",
                 "1",
+                "",
                 "0",
                 "1.03",
+                "",
+                "",
                 "",
                 "",
                 "",
@@ -154,19 +162,25 @@ class ExportZoneVisibilityTests(TestCase):
                 "24",
                 "1.01",
                 "5",
+                "",
                 "2",
+                "",
                 "",
                 "1.02",
                 "",
                 "",
                 "",
+                "",
+                "",
                 "1.03",
                 "7",
+                "",
                 "0",
+                "",
                 "",
             ],
         )
-        self.assertEqual(rows[3][4:8], ["1.01", "8", "1", "12"])
+        self.assertEqual(rows[3][4:10], ["1.01", "8", "", "1", "", "12"])
 
     def test_preview_ignores_masked_temperatures_but_not_counts(self):
         points = self.get_export("api_export_measurements_preview").json()["points"]
