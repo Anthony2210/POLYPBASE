@@ -297,6 +297,16 @@ export const auditHistory = {
     en: 'Historical data restored',
     ja: '過去のデータを復元しました',
   },
+  auditActionHistoricalMovementReconstructedFallbackText: {
+    fr: 'Déplacement de boîte reconstitué via l’historique',
+    en: 'Box movement reconstructed from history',
+    ja: '容器の移動を履歴から再構成しました',
+  },
+  auditActionHistoricalMovementReconstructedText: {
+    fr: 'Déplacement reconstitué via l’historique pour {boxCode}',
+    en: 'Movement reconstructed from history for {boxCode}',
+    ja: '{boxCode}の移動を履歴から再構成しました',
+  },
   auditActionHistoricalReassignmentReceiptText: {
     fr: 'Réaffectation de relevés historiques consignée',
     en: 'Historical record reassignment logged',
@@ -555,6 +565,11 @@ export const auditHistory = {
     en: 'Sampling interval changed for probe {probe}',
     ja: 'プローブ{probe}の測定間隔を変更しました',
   },
+  auditActionProvenanceCodeCountryRecordedText: {
+    fr: 'Pays enregistré pour un code de provenance de la structure',
+    en: 'Country recorded for an institution provenance code',
+    ja: '機関の由来コードに国を登録しました',
+  },
   auditActionProvenanceCodeCreatedText: {
     fr: 'Code de provenance créé pour la structure',
     en: 'Provenance code created for the institution',
@@ -605,6 +620,16 @@ export const auditHistory = {
     fr: 'Référence créée pour l’espèce {species}',
     en: 'Reference created for {species}',
     ja: '{species}の参照情報を作成しました',
+  },
+  auditActionSpeciesReferenceUpdatedFallbackText: {
+    fr: 'Référence d’espèce modifiée',
+    en: 'Species reference updated',
+    ja: '種の参照情報を変更しました',
+  },
+  auditActionSpeciesReferenceUpdatedText: {
+    fr: 'Référence modifiée pour l’espèce {species}',
+    en: 'Reference updated for {species}',
+    ja: '{species}の参照情報を変更しました',
   },
   auditActionStrainCreatedText: {
     fr: 'Souche {strain} créée',

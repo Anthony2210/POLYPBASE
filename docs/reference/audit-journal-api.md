@@ -150,7 +150,11 @@ mapping coverage is:
 | --- | --- |
 | `entry` + `box`; exact descriptions `Biological measurement recorded` and `Demo biological measurement entry.`; exact description `Biological measurement accepted from CSV`; `origin=box_creation` | `biological_measurement_recorded` (including the demo description), `csv_biological_measurement_recorded` for the CSV description, or `initial_biological_measurement_recorded` for the stored origin marker |
 | `update` + `box`; `Biological measurement edited for ...`, exact date-shaped `Biological measurement for ...`, or integer `measurement_id` | `biological_measurement_corrected`; malformed or unsupported shapes are generic |
-| Historical reassignment operation or receipt object id `cca_eob_v2_20261016_v3` | `historical_record_reassigned` or `historical_reassignment_receipt` |
+| A catalogue code stored by the writer in `metadata.event`, `metadata.catalogue_action.code`, or `metadata.action.code` | That action, only when it exists in the catalogue and its declared `action` and `object_type` match the row |
+| Historical reassignment operation or receipt object id `cca_eob_v2_20261016_v3` or `cca_eob_2026_five_measurement_reassignment_v1` | `historical_record_reassigned` or `historical_reassignment_receipt` |
+| `update` + `box` with a reviewed identity campaign `operation`, or `Box identity corrected: ...` with `source=historical_import_2026`; `update` rows with `kind` `cla_box_1902_correction` or `identity_reconciliation` | `box_identity_corrected` or `box_identity_correction_receipt` |
+| `creation` + `box` `Box created from historical import: ...` with `source=historical_import_2026`; `creation` + `box` with `event=historical_movements_v1` | `box_created` or `historical_movement_reconstructed` |
+| `update` + `species` (`Species updated: ...`); `update` + `organization_species_code` (`Species code updated for species ...`); `update` + `organization_provenance_code` (`Country recorded for provenance code`) | `species_reference_updated`, `institution_species_code_changed`, or `provenance_code_country_recorded` |
 | Box DNA events `box_dna_validation_added`, `box_dna_validation_updated`, `box_dna_validation_revoked`; explicit planned-weekday or movement-correction event | Matching DNA, `box_planned_weekday_updated`, or `box_movement_corrected` action |
 | `Box movement corrected: ...`; `Box moved to ...`; `Box moved on ...` | `box_movement_corrected` or `box_location_recorded`; exact bare `Box moved` is generic |
 | `Box created manually: ...` or `Box created automatically: ...`; `action=subculture` + `object_type=box` | `box_created` or `subculture_created` |
@@ -163,7 +167,7 @@ mapping coverage is:
 | `Thermal zone created/updated/deleted: ...`; `Manual temperature recorded...`; `Manual salinity recorded/updated...` | Matching location or manual-environment catalogue action when the object type agrees |
 | `Probe created: ...`, `Probe sampling interval updated`, `iMinilide probe linked: ...` with replacement metadata | Matching probe-created, interval, link, replacement, or replaced action |
 | Exact box-reader share creation, invitation delivery/reissue/acceptance, policy-update, and revocation descriptions | Matching `box_reader_share_*` action; `Shared Box data served` is technical and hidden |
-| Taxonomy object/action pairs and `Species created/updated: ...`, `Strain created/updated: ...` descriptions for provenance, species, institution species, strain, and codes; `Species code assigned for species ...`; `Institutional species code changed`; `Institution species information enabled: ...` | Corresponding catalogue action when the stored pair or discriminator identifies it; information-enabled rows use `institution_species_enabled_on_strain_creation` when `source=institution_strain_creation` or a numeric `strain_id` is stored, otherwise `institution_species_enabled_on_edit`; unsupported species-reference updates are generic |
+| Taxonomy object/action pairs and `Species created/updated: ...`, `Strain created/updated: ...` descriptions for provenance, species, institution species, strain, and codes; `Species code assigned for species ...`; `Institutional species code changed`; `Institution species information enabled: ...` | Corresponding catalogue action when the stored pair or discriminator identifies it; information-enabled rows use `institution_species_enabled_on_strain_creation` when `source=institution_strain_creation` or a numeric `strain_id` is stored, otherwise `institution_species_enabled_on_edit`; early species and strain rows that stored only `object_id` resolve their name from that id inside the institution |
 | `Failed login attempt`, `QR scan of ...`, `Box opened: ...`, and `Shared Box data served` | Technical catalogue code; never shown in either journal |
 | Exact `Alert resolved: ...` for an `update` + `alert` row | `alert_resolved`; the alert message and internal alert ID are not projected |
 | Exact `Weekly biological measurement CSV export`; exact `Organization created/updated/deleted`; exact `Box moved`; unmatched or ambiguous presentation prefixes | `weekly_measurement_exported` for the export pair; otherwise `legacy_generic` because the stored evidence does not establish a more specific catalogue action |
@@ -181,6 +185,37 @@ writer evidence stays `legacy_generic`. In particular, exact organization
 created/updated/deleted descriptions have no matching catalogue action, and a
 bare `Box moved` has no destination evidence. Raw English descriptions and raw
 alert messages are never returned.
+
+### Shapes found in the code history
+
+Every writer that ever created `AuditLog` rows was traced with `git log -S` and
+`-G` over the backend and deployment code, including removed campaign tooling
+and raw SQL. No data migration ever wrote audit rows. The shapes that the
+adapter did not classify before, and their mapping:
+
+| Shape (`action` + `object_type`, discriminator) | Written by commits | Projection |
+| --- | --- | --- |
+| `update` + `box`, `operation` of the per-box identity campaigns (`urgent_species_20261015_v1`, `cla_sme_identity_20261027_v2`, `variant_species_boxes_20261103_v1`, `cla_box_1902_identity_20261103_v1`, `cla_box_1902_preservation_20261109_v2`) | `0116019c` to `1dc43ba7` (2026-10-15 to 2026-11-24) | `box_identity_corrected` |
+| `update` + `box`, `Box identity corrected: ...`, `source=historical_import_2026` | `0f6fdabd` to `1dc43ba7` (2026-10-05 to 2026-11-24) | `box_identity_corrected` |
+| `creation` + `box`, `Box created from historical import: ...`, `source=historical_import_2026` | `0f6fdabd` to `1dc43ba7` | `box_created` |
+| `update` receipt, `kind=cla_box_1902_correction` (Python and SQL writers) or `kind=identity_reconciliation` | `c83f1a63`, `a841519a`, `48b07cc9` to `1dc43ba7` | `box_identity_correction_receipt` |
+| `update` + `box` per measurement and `import` + `historical_correction` receipt, `operation=cca_eob_2026_five_measurement_reassignment_v1` | `451a4f38` to `e9210280` (2026-11-13 onward) | `historical_record_reassigned`, `historical_reassignment_receipt` |
+| `archive` + `box`, `Box archived: ...` with a status change | `0909d071` to `00d8c1a5` (2026-07-16 to 2026-08-27) | `box_deactivated` |
+| `creation` + `box`, `event=historical_movements_v1` (`Historical week-only movement reconstruction accepted`) | `13f9aa10` to `1dc43ba7` (2026-11-05 to 2026-11-24) | `historical_movement_reconstructed` (new) |
+| `update` + `species`, `Species updated: ...` | `56cc9979` to `63eeb5b8` (2026-08-06 to 2026-11-24) | `species_reference_updated` (new) |
+| `update` + `organization_species_code`, `Species code updated for species ...` | `ce4e66bb` to `c2a9e211` (2026-09-28 to 2026-11-18) | `institution_species_code_changed` |
+| `update` + `organization_provenance_code`, `Country recorded for provenance code` | `c2a9e211` to `f4545aa5` (2026-11-18 to 2026-12-07) | `provenance_code_country_recorded` (new) |
+| `event` `probe_location_assignment_created` or `probe_location_assignment_ended` | `4c8ad63d` (2026-12-15) onward | Matching catalogue action (declared code) |
+| `metadata.catalogue_action` for password reset by e-mailed link, password link request, and session closing | `8dbffb3e` (2026-12-15) onward | Matching catalogue action, hidden from both journals as the catalogue declares |
+
+These shapes stay `legacy_generic` with their `recorded_text`, because their
+product meaning is not settled: organization created or updated, the PCA
+identity unification box row and its `culture_identity_merge` receipt, the
+identity and variant-species reference-preparation receipts, historical
+temperature imports and reconfirmations, reviewed test-data cleanup, and the
+`Historical 2026 import applied for ...` receipt. Comparison panels for
+campaign identity rows show the unavailable comparison, because those rows store
+their before and after values in a nested shape.
 
 ## Older rows
 
@@ -234,7 +269,10 @@ python manage.py project_audit_journal --organization-id 123
 
 It processes missing rows in batches of 500 and is safe to rerun. Journal
 requests continue to project new rows lazily; `ignore_conflicts` makes
-concurrent projection attempts safe. Projection rows are append-only, and old
-`AuditLog` rows are not rewritten. Run this command only after the production
+concurrent projection attempts safe. Projection rows cannot be updated or
+deleted through ordinary model calls, and old `AuditLog` rows are not
+rewritten. After a deployment that changes the catalogue or this adapter,
+`project_audit_journal --rebuild` recomputes the derived fields of existing
+projection rows; see [audit journal maintenance](../operations/audit-journal-maintenance.md). Run this command only after the production
 migration has completed through the separately reviewed production migration
 procedure. This PR does not run a production migration or command.

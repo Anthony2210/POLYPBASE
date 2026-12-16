@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import re
 
+from django.db import transaction
 from django.db.models import Q
 
 from apps.cultures.identity_resolution import canonical_box_ids
@@ -32,6 +33,25 @@ OPAQUE_ID = re.compile(
     r"(?:\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\Z", re.I
 )
 MEASUREMENT_DATE = re.compile(r"Biological measurement for (\d{4}-\d{2}-\d{2})\Z")
+# Operation markers of the reviewed historical campaigns (git history, removed in
+# 1dc43ba7 and e9210280). Each marker names one approved correction plan.
+HISTORICAL_REASSIGNMENT_OPERATIONS = frozenset(
+    {"cca_eob_v2_20261016_v3", "cca_eob_2026_five_measurement_reassignment_v1"}
+)
+BOX_IDENTITY_OPERATIONS = frozenset(
+    {
+        "urgent_species_20261015_v1",
+        "cla_sme_identity_20261027_v2",
+        "variant_species_boxes_20261103_v1",
+        "cla_box_1902_identity_20261103_v1",
+        "cla_box_1902_preservation_20261109_v2",
+    }
+)
+BOX_IDENTITY_RECEIPT_TYPES = frozenset(
+    {"cla_box_1902_correction", "identity_reconciliation"}
+)
+HISTORICAL_IMPORT_SOURCE = "historical_import_2026"
+HISTORICAL_MOVEMENT_EVENT = "historical_movements_v1"
 
 
 @dataclass(frozen=True)
@@ -92,6 +112,15 @@ def _safe_box_code(value):
     return value
 
 
+def _object_pk(log, object_type):
+    """Return the numeric object id that early taxonomy writers stored, if any."""
+    if log.object_type != object_type or not isinstance(log.object_id, str):
+        return None
+    if not re.fullmatch(r"[1-9][0-9]{0,18}", log.object_id):
+        return None
+    return int(log.object_id)
+
+
 def _zone_id(metadata):
     for key in (
         "thermal_zone_id",
@@ -139,6 +168,9 @@ def _classification(log):
     event = metadata.get("event")
     if isinstance(event, str) and event in event_codes:
         return event_codes[event]
+    declared = _declared_code(log, metadata)
+    if declared:
+        return declared
 
     if action == "entry" and kind == "box":
         if description == "Biological measurement accepted from CSV":
@@ -149,11 +181,13 @@ def _classification(log):
 
     if action == "update" and kind == "box":
         operation = metadata.get("operation")
-        if operation == "cca_eob_v2_20261016_v3":
+        if operation in HISTORICAL_REASSIGNMENT_OPERATIONS:
             return "historical_record_reassigned"
+        if operation in BOX_IDENTITY_OPERATIONS:
+            return "box_identity_corrected"
         if (
-            operation == "cla_box_1902_preservation_20261109_v2"
-            or kind == "cla_box_1902_correction"
+            description.startswith("Box identity corrected: ")
+            and metadata.get("source") == HISTORICAL_IMPORT_SOURCE
         ):
             return "box_identity_corrected"
         transition = metadata.get("transition")
@@ -208,15 +242,38 @@ def _classification(log):
         if description.startswith("Institutional species"):
             return _taxonomy_code(action, kind, description)
 
+    if (
+        action == "archive"
+        and kind == "box"
+        and description.startswith("Box archived: ")
+    ):
+        # The first lifecycle writer (0909d071 to 00d8c1a5) used the archive action.
+        changes = _changes(log).get("statut")
+        if isinstance(changes, dict) and changes.get("avant") != changes.get("apres"):
+            return "box_deactivated"
+
+    if action == "update" and kind in BOX_IDENTITY_RECEIPT_TYPES:
+        return "box_identity_correction_receipt"
+
     if action == "creation" and kind == "box":
         if description.startswith(
             ("Box created manually: ", "Box created automatically: ")
         ):
             return "box_created"
+        if (
+            description.startswith("Box created from historical import: ")
+            and metadata.get("source") == HISTORICAL_IMPORT_SOURCE
+        ):
+            return "box_created"
+        if metadata.get("event") == HISTORICAL_MOVEMENT_EVENT:
+            return "historical_movement_reconstructed"
     if action == "creation" and kind == "global_box_identity":
         return "box_global_identity_enrolled"
     if action == "import" and kind == "historical_correction":
-        if log.object_id == "cca_eob_v2_20261016_v3":
+        if (
+            log.object_id in HISTORICAL_REASSIGNMENT_OPERATIONS
+            or metadata.get("operation") in HISTORICAL_REASSIGNMENT_OPERATIONS
+        ):
             return "historical_reassignment_receipt"
     if action == "import" and kind == "box":
         if description.startswith("Transfer imported from "):
@@ -324,6 +381,29 @@ def _classification(log):
     return GENERIC_ACTION
 
 
+def _declared_code(log, metadata):
+    """Return a catalogue code stored by the writer when it matches the row's pair.
+
+    Current writers keep the code in ``event`` or in a prepared envelope under
+    ``catalogue_action`` or ``action``. The coarse action and object type must
+    match the catalogue entry, so a stray or foreign value never selects a code.
+    """
+    candidates = [metadata.get("event")]
+    for key in ("catalogue_action", "action"):
+        envelope = metadata.get(key)
+        if isinstance(envelope, dict):
+            candidates.append(envelope.get("code"))
+    for code in candidates:
+        entry = ACTIONS.get(code) if isinstance(code, str) else None
+        if (
+            entry is not None
+            and entry["action"] == log.action
+            and entry["object_type"] == log.object_type
+        ):
+            return code
+    return None
+
+
 def _taxonomy_code(action, kind, description):
     exact = {
         ("creation", "biological_provenance"): "biological_provenance_created",
@@ -332,6 +412,11 @@ def _taxonomy_code(action, kind, description):
         ("creation", "strain"): "strain_created",
         ("update", "strain"): "strain_updated",
         ("creation", "species"): "species_reference_created",
+        ("update", "species"): "species_reference_updated",
+        ("update", "organization_species_code"): "institution_species_code_changed",
+        ("update", "organization_provenance_code"): (
+            "provenance_code_country_recorded"
+        ),
         ("creation", "institution_species"): "institution_species_registered",
         ("update", "institution_species"): "institution_species_updated",
     }
@@ -891,6 +976,11 @@ def _resolver_maps(logs, organization_id):
         value = metadata.get("strain_id")
         if type(value) is int and value > 0:
             strain_ids.add(value)
+        # Early taxonomy writers (56cc9979) stored only the row id in object_id.
+        if _object_pk(log, "species"):
+            species_ids.add(_object_pk(log, "species"))
+        if _object_pk(log, "strain"):
+            strain_ids.add(_object_pk(log, "strain"))
     box_scope = Box.objects.filter(organization_id=organization_id)
     boxes = list(
         box_scope.filter(
@@ -946,9 +1036,11 @@ def _resolver_maps(logs, organization_id):
         .select_related("species")
     )
     species_by_id = {}
+    reference_species_by_id = {}
     for row in species_rows:
         species_by_id[row.id] = row.species.scientific_name
         species_by_id[row.species_id] = row.species.scientific_name
+        reference_species_by_id[row.species_id] = row.species.scientific_name
     strains = Strain.objects.filter(
         organization_id=organization_id,
         id__in=strain_ids,
@@ -962,6 +1054,7 @@ def _resolver_maps(logs, organization_id):
         author_names_by_id,
         species_by_id,
         strain_codes_by_id,
+        reference_species_by_id,
     )
 
 
@@ -1021,8 +1114,13 @@ def _canonical_boxes_by_code(box_codes, *, organization_id):
     return result
 
 
-def build_batch_projections(batch, organization_id):
-    """Yield (log, projection input, flags) for one batch without writing anything."""
+def build_batch_projections(batch, organization_id, *, snapshots=None):
+    """Yield (log, projection input, flags) for one batch without writing anything.
+
+    ``snapshots`` maps an audit id to the stored (author name, location name) of
+    an existing projection; a rebuild keeps those non-empty snapshots.
+    """
+    snapshots = snapshots or {}
     (
         by_code,
         by_id,
@@ -1031,23 +1129,29 @@ def build_batch_projections(batch, organization_id):
         author_names_by_id,
         species_by_id,
         strain_codes_by_id,
+        reference_species_by_id,
     ) = _resolver_maps(batch, organization_id)
     for log in batch:
+        stored_author, stored_location = snapshots.get(log.pk, ("", ""))
         box = _resolve_box(log, by_code, by_id)
-        location = _resolve_location(log, zones_by_id, box)
+        location = stored_location or _resolve_location(log, zones_by_id, box)
         metadata = _metadata(log)
         target_user = users_by_id.get(metadata.get("user_id"))
         species_id = metadata.get("institution_species_id", metadata.get("profile_id"))
         species_name = species_by_id.get(species_id)
         if species_name is None:
             species_name = species_by_id.get(metadata.get("species_id"))
+        if species_name is None:
+            species_name = reference_species_by_id.get(_object_pk(log, "species"))
         strain_code = strain_codes_by_id.get(metadata.get("strain_id"))
+        if strain_code is None:
+            strain_code = strain_codes_by_id.get(_object_pk(log, "strain"))
         projected, flags = _build_projection(
             log,
             box=box,
             location=location,
             person=target_user,
-            author_name=author_names_by_id.get(log.user_id) or "",
+            author_name=stored_author or author_names_by_id.get(log.user_id) or "",
             species_name=species_name,
             strain_code=strain_code,
         )
@@ -1079,6 +1183,84 @@ def missing_sentence_facts(action_code, facts):
     return [name for name in required if name not in facts]
 
 
+def _projection_fields(projected, flags):
+    return {
+        "action_code": projected.action_code,
+        "group_code": projected.group_code,
+        "author_name": projected.author_name,
+        "facts": projected.facts,
+        "detail_facts": projected.detail_facts,
+        "comparison": projected.comparison,
+        "search_text": projected.search_text,
+        "box_id": projected.box.pk if projected.box is not None else None,
+        "location_name": projected.location or "",
+        "legacy_import": projected.legacy_import,
+        **flags,
+    }
+
+
+def rebuild_journal_projections(*, organization_id, batch_size=500):
+    """Recompute stored projections for one institution after a catalogue change.
+
+    Reads audit rows in primary-key batches, never writes them, and rewrites only
+    derived projection fields that changed. Author and location snapshots are
+    kept. Missing projections are created. Safe to re-run: an unchanged
+    classification updates nothing.
+    """
+    from .models import AuditLog, PROJECTION_REBUILD_FIELDS
+
+    counts = {"checked": 0, "updated": 0, "created": 0}
+    last_pk = 0
+    while True:
+        batch = list(
+            AuditLog.objects.filter(organization_id=organization_id, pk__gt=last_pk)
+            .select_related("user")
+            .order_by("pk")[:batch_size]
+        )
+        if not batch:
+            return counts
+        last_pk = batch[-1].pk
+        with transaction.atomic():
+            existing = {
+                projection.audit_id: projection
+                for projection in AuditJournalProjection.objects.select_for_update()
+                .filter(audit_id__in=[log.pk for log in batch])
+                .order_by("audit_id")
+            }
+            snapshots = {
+                audit_id: (projection.author_name, projection.location_name)
+                for audit_id, projection in existing.items()
+            }
+            pending = []
+            for log, projected, flags in build_batch_projections(
+                batch, organization_id, snapshots=snapshots
+            ):
+                counts["checked"] += 1
+                fields = _projection_fields(projected, flags)
+                current = existing.get(log.pk)
+                if current is None:
+                    pending.append(AuditJournalProjection(audit=log, **fields))
+                    continue
+                changed = {
+                    name: value
+                    for name, value in fields.items()
+                    if name in PROJECTION_REBUILD_FIELDS
+                    and getattr(current, name) != value
+                }
+                if changed:
+                    AuditJournalProjection.objects.filter(
+                        pk=current.pk
+                    ).replace_derived_fields(**changed)
+                    counts["updated"] += 1
+            if pending:
+                created = AuditJournalProjection.objects.bulk_create(
+                    pending, ignore_conflicts=True, batch_size=batch_size
+                )
+                counts["created"] += len(created)
+        if len(batch) < batch_size:
+            return counts
+
+
 def ensure_journal_projections(*, organization_id, actor=None):
     """Fill missing projections in the caller's already authorized audit scope."""
     pending = []
@@ -1097,18 +1279,7 @@ def ensure_journal_projections(*, organization_id, actor=None):
         for log, projected, flags in build_batch_projections(batch, organization_id):
             pending.append(
                 AuditJournalProjection(
-                    audit=log,
-                    action_code=projected.action_code,
-                    group_code=projected.group_code,
-                    author_name=projected.author_name,
-                    facts=projected.facts,
-                    detail_facts=projected.detail_facts,
-                    comparison=projected.comparison,
-                    search_text=projected.search_text,
-                    box=projected.box,
-                    location_name=projected.location or "",
-                    legacy_import=projected.legacy_import,
-                    **flags,
+                    audit=log, **_projection_fields(projected, flags)
                 )
             )
         if pending:

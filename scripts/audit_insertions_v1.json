@@ -138,6 +138,12 @@
         {"scope": "AuditJournalCoverageCommandTests._log", "operation": "create", "fingerprint": "bbb5ac243e8a0d47dd7ce6601423ffb051799c0f38b9deeab4363538828b778c", "count": 1}
       ]
     },
+    "backend/apps/audit/test_journal_legacy_shapes.py": {
+      "reason": "Create synthetic rows for each legacy writer shape found in git history, without using production writers.",
+      "sites": [
+        {"scope": "LegacyShapeFixtures._log", "operation": "create", "fingerprint": "1dd2dbda5c75b6fe7afc3a3f97d49bb5f29d6f1e5cc3d38167290ceda1554600", "count": 1}
+      ]
+    },
     "backend/apps/audit/test_journal_api.py": {
       "reason": "Create synthetic legacy and scoped journal rows for projection API tests without using production writers.",
       "sites": [
