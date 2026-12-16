@@ -126,6 +126,8 @@ class BiologicalMeasurement(models.Model):
     )
     polyp_count = models.PositiveIntegerField(default=0)
     ephyrae_count = models.PositiveIntegerField(default=0)
+    polyp_count_estimated = models.BooleanField(null=True, blank=True)
+    ephyrae_count_estimated = models.BooleanField(null=True, blank=True)
     # NULL means not measured (historical sources that never report strobilae);
     # 0 is a measured scientific zero. Live entry keeps defaulting to 0.
     strobila_count = models.PositiveIntegerField(default=0, null=True, blank=True)

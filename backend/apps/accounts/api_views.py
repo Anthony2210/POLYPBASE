@@ -1606,7 +1606,9 @@ class AdminAuditLogListAPIView(APIView):
             "box_code": measurement.box.global_code,
             "measured_on": measurement.measured_on.isoformat(),
             "polyp_count": measurement.polyp_count,
+            "polyp_count_estimated": measurement.polyp_count_estimated,
             "ephyrae_count": measurement.ephyrae_count,
+            "ephyrae_count_estimated": measurement.ephyrae_count_estimated,
             "salinity_psu": (
                 str(measurement.salinity_psu)
                 if measurement.salinity_psu is not None
@@ -1628,7 +1630,9 @@ class AdminAuditLogListAPIView(APIView):
             metadata["valeurs"] = {
                 "date": measurement.measured_on.isoformat(),
                 "polypes": measurement.polyp_count,
+                "polypes_estime": measurement.polyp_count_estimated,
                 "ephyrules": measurement.ephyrae_count,
+                "ephyrules_estime": measurement.ephyrae_count_estimated,
                 "strobiles": measurement.strobila_count,
                 "salinite_psu": str(measurement.salinity_psu)
                 if measurement.salinity_psu is not None

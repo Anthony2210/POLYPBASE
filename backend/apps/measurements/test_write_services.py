@@ -103,7 +103,8 @@ class MeasurementWriteServiceTests(TestCase):
         self.assertEqual(audit.object_id, self.box.global_code)
         self.assertEqual(audit.description, f"Biological measurement for {self.day}")
         self.assertEqual(audit.metadata, {"measurement_id": row.pk, "valeurs": {
-            "date": self.day.isoformat(), "polypes": 0, "ephyrules": 0, "strobiles": 0,
+            "date": self.day.isoformat(), "polypes": 0, "polypes_estime": False,
+            "ephyrules": 0, "ephyrules_estime": False, "strobiles": 0,
             "salinite_psu": "0.00", "statut_culture": "not_specified", "a_verifier": False,
             "note": "Scientific zero",
         }})
@@ -112,7 +113,9 @@ class MeasurementWriteServiceTests(TestCase):
         row = self.create({"measured_on": self.day, "polyp_count": 100, "ephyrae_count": 2, "salinity_psu": "34.25"})
         identity = (row.pk, row.created_at, row.polyp_state_sequence)
         before_revision = self.revision()
-        corrected = self.correct(row, {"polyp_count": 0, "salinity_psu": None}, user=self.technician)
+        corrected = self.correct(row, {
+            "polyp_count": 0, "polyp_count_estimated": True, "salinity_psu": None,
+        }, user=self.technician)
         self.assertEqual((corrected.pk, corrected.created_at, corrected.polyp_state_sequence), identity)
         self.assertEqual(corrected.user, self.technician)
         self.assertEqual(corrected.ephyrae_count, 2)
@@ -123,9 +126,11 @@ class MeasurementWriteServiceTests(TestCase):
         self.assertEqual(audit.metadata["measurement_id"], row.pk)
         self.assertEqual(audit.metadata["before"]["polypes"], 100)
         self.assertEqual(audit.metadata["after"]["polypes"], 0)
+        self.assertTrue(audit.metadata["after"]["polypes_estime"])
         self.assertEqual(audit.metadata["valeurs"], audit.metadata["after"])
         self.assertEqual(audit.metadata["modifications"], {
             "polypes": {"avant": 100, "apres": 0},
+            "polypes_estime": {"avant": False, "apres": True},
             "salinite_psu": {"avant": "34.25", "apres": None},
         })
         self.assertEqual(AuditLog.objects.get(action=AuditLog.Action.ENTRY).user, self.admin)
@@ -134,6 +139,8 @@ class MeasurementWriteServiceTests(TestCase):
         row = BiologicalMeasurement.objects.create(
             box=self.box, measured_on=self.day, polyp_count=5, strobila_count=None, user=None,
         )
+        self.assertIsNone(row.polyp_count_estimated)
+        self.assertIsNone(row.ephyrae_count_estimated)
         corrected = self.correct(row)
         self.assertIsNone(corrected.strobila_count)
         self.assertEqual(corrected.temporal_precision, "legacy_unverified")
@@ -154,6 +161,7 @@ class MeasurementWriteServiceTests(TestCase):
         payloads = [
             {}, {"measured_on": "invalid"}, {"measured_on": self.day, "polyp_count": -1},
             {"measured_on": self.day, "polyp_count": None},
+            {"measured_on": self.day, "polyp_count": None, "polyp_count_estimated": True},
             {"measured_on": self.day, "strobila_count": None},
             {"measured_on": self.day, "culture_status": "invalid"},
             {"measured_on": self.day, "salinity_psu": "12.345"},

@@ -57,13 +57,13 @@ If a duplicate exists, do not apply the affected migration or automatically choo
 
 ## Current exports
 
-Endpoints under `/api/exports/` are scoped to the active institution and check permissions on the server. The current downloadable export is a weekly CSV: one row per ISO week, with polyp, ephyra, and temperature columns for each box.
+Endpoints under `/api/exports/` are scoped to the active institution and check permissions on the server. The current downloadable export is a weekly CSV: one row per ISO week, with polyp, ephyra, estimate-status, and temperature columns for each box.
 
 Key contracts:
 
 - Species, strain, zone, box, and period filters can be combined.
 - A box with no record in the selected period and scope is excluded from the CSV and charts.
-- A cell with no record stays blank; a recorded zero remains `0`.
+- A cell with no record stays blank; a recorded zero remains `0`. Immediately after each count column, the CSV includes `*_polypes_estime` and `*_ephyrules_estime`: `oui` means estimated, `non` means counted, and an empty cell means the legacy estimate status is unknown.
 - The zone filter uses the historical location on the date of the record.
 - For a stay in the active institution, temperature uses the daily aggregate when available, otherwise the zone setpoint. Do not present this fallback as an observed temperature.
 - If the record used for the weekly cell falls in a foreign stay, keep the biological values and leave the temperature cell blank. Do not use the foreign daily aggregate, the foreign setpoint, or a neighboring local stay as a fallback. The aggregate preview omits those empty temperatures and still includes real local zeros.
@@ -73,7 +73,8 @@ Key contracts:
 - Selection, generation, and audit remain tied to the active institution.
 
 Export options keep authorized boxes selectable, but a foreign current zone is
-returned as `thermal_zone_id: null`. The weekly CSV column layout is unchanged.
+returned as `thermal_zone_id: null`. The weekly CSV adds estimate-status columns
+immediately after the corresponding count columns; imports do not set these flags.
 For movement markers in the chart preview, use [unified box history](history-revisions.md#reading-the-history):
 keep the recorded time for an authorized box, show only visible endpoints, and
 leave a gap with no temperature or setpoint for a foreign stay.

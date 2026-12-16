@@ -54,6 +54,7 @@ class AutomaticBoxCreateSerializer(AutomaticBoxRequestSerializer):
     # Recorded as the Box's initial measurement on entered_on. Required: an empty
     # value is never read as 0, and 0 itself is a real count.
     initial_polyp_count = serializers.IntegerField(min_value=0, max_value=2147483647)
+    initial_polyp_count_estimated = serializers.BooleanField(required=False, default=False)
     # Optional DNA evidence for this new Box, under the Box page's URL rule.
     # Absent or null means no evidence; it is never inferred from Strain or Species.
     dna_evidence_url = serializers.CharField(
@@ -80,6 +81,7 @@ def _normalized_intent(values):
         "volume_liters": None if volume is None else format(volume.copy_abs() if volume == 0 else volume, ".2f"),
         "notes": values["notes"],
         "initial_polyp_count": values["initial_polyp_count"],
+        "initial_polyp_count_estimated": values["initial_polyp_count_estimated"],
         # Only present when given, so intents without evidence keep their exact
         # stored form and remain comparable with receipts registered before it.
         **({"dna_evidence_url": values["dna_evidence_url"]} if values["dna_evidence_url"] is not None else {}),
@@ -309,6 +311,7 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
         create_box_creation_measurement(
             box=box, user=actor, measured_on=values["entered_on"],
             polyp_count=values["initial_polyp_count"],
+            polyp_count_estimated=values["initial_polyp_count_estimated"],
         )
     except MeasurementWriteForbidden as error:
         raise PermissionDenied(_("This account cannot create boxes.")) from error

@@ -1073,7 +1073,9 @@ class OverviewActiveBoxesAPIView(APIView):
             "box_id",
             "measured_on",
             "polyp_count",
+            "polyp_count_estimated",
             "ephyrae_count",
+            "ephyrae_count_estimated",
             "salinity_psu",
             *(() if chart_projection or not complete_history else ("user_id",)),
         )
@@ -1081,7 +1083,9 @@ class OverviewActiveBoxesAPIView(APIView):
             box_id,
             measured_on,
             polyp_count,
+            polyp_count_estimated,
             ephyrae_count,
+            ephyrae_count_estimated,
             salinity_psu,
             *author,
         ) in points:
@@ -1095,7 +1099,9 @@ class OverviewActiveBoxesAPIView(APIView):
                 {
                     "date": measured_on.isoformat(),
                     "polyp_count": polyp_count,
+                    "polyp_count_estimated": polyp_count_estimated,
                     "ephyrae_count": ephyrae_count,
+                    "ephyrae_count_estimated": ephyrae_count_estimated,
                     "salinity_psu": _json_value(salinity_psu),
                 }
             )

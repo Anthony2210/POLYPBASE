@@ -112,7 +112,9 @@ def _measurement_audit_values(measurement):
     return {
         "date": _json_value(measurement.measured_on),
         "polypes": measurement.polyp_count,
+        "polypes_estime": measurement.polyp_count_estimated,
         "ephyrules": measurement.ephyrae_count,
+        "ephyrules_estime": measurement.ephyrae_count_estimated,
         "strobiles": measurement.strobila_count,
         "salinite_psu": _json_value(measurement.salinity_psu),
         "statut_culture": measurement.culture_status,
@@ -254,7 +256,7 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
 
 
 def create_box_creation_measurement(
-    *, box, user, measured_on, polyp_count, permission_validated=False
+    *, box, user, measured_on, polyp_count, polyp_count_estimated=False, permission_validated=False
 ):
     """Record the initial polyp count entered with an ordinary Box creation.
 
@@ -313,7 +315,9 @@ def create_box_creation_measurement(
             temporal_precision=BiologicalMeasurement.TemporalPrecision.EXACT_DATE,
             measured_on=measured_on,
             polyp_count=polyp_count,
+            polyp_count_estimated=polyp_count_estimated,
             ephyrae_count=0,
+            ephyrae_count_estimated=False,
             strobila_count=None,
         )
         _record_measurement_audit(

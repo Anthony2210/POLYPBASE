@@ -172,16 +172,18 @@ class MeasurementExportApiTests(TestCase):
                 "semaines",
                 "numéro de boite",
                 "1.03_polypes",
+                "1.03_polypes_estime",
                 "1.03_ephyrules",
+                "1.03_ephyrules_estime",
                 "1.03_temperature",
             ],
         )
-        self.assertEqual(rows[1], ["2026_S18", "2026", "1", "18", "1.03", "", "", ""])
+        self.assertEqual(rows[1], ["2026_S18", "2026", "1", "18", "1.03", "", "", "", "", ""])
         self.assertEqual(
-            rows[2], ["2026_S19", "2026", "2", "19", "1.03", "100", "5", "10.25"]
+            rows[2], ["2026_S19", "2026", "2", "19", "1.03", "100", "", "5", "", "10.25"]
         )
         self.assertEqual(
-            rows[3], ["2026_S20", "2026", "3", "20", "1.03", "0", "0", "10"]
+            rows[3], ["2026_S20", "2026", "3", "20", "1.03", "0", "", "0", "", "10"]
         )
         self.assertEqual(DataExport.objects.count(), 1)
         self.assertEqual(
@@ -225,13 +227,15 @@ class MeasurementExportApiTests(TestCase):
                     [
                         "numéro de boite",
                         f"{safe_code}_polypes",
+                        f"{safe_code}_polypes_estime",
                         f"{safe_code}_ephyrules",
+                        f"{safe_code}_ephyrules_estime",
                         f"{safe_code}_temperature",
                     ],
                 )
-                self.assertEqual(rows[1][4:], [safe_code, "", "", ""])
-                self.assertEqual(rows[2][4:], [safe_code, "100", "5", "-1.25"])
-                self.assertEqual(rows[3][4:], [safe_code, "0", "0", "0"])
+                self.assertEqual(rows[1][4:], [safe_code, "", "", "", "", ""])
+                self.assertEqual(rows[2][4:], [safe_code, "100", "", "5", "", "-1.25"])
+                self.assertEqual(rows[3][4:], [safe_code, "0", "", "0", "", "0"])
 
         preview = self.client.get(reverse("api_export_measurements_preview"), filters)
         self.assertEqual(preview.status_code, 200)
@@ -254,7 +258,7 @@ class MeasurementExportApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         rows = list(csv.reader(StringIO(response.content.decode("utf-8-sig"))))
         row = next(row for row in rows[1:] if row[0] == week_label)
-        return row[5], row[6]
+        return row[5], row[7]
 
     def _create_bonus(self, box, measured_on, polyp_count):
         return BiologicalMeasurement.objects.create(
@@ -291,6 +295,26 @@ class MeasurementExportApiTests(TestCase):
         self.assertEqual(point["polyp_count"], 42)
         self.assertEqual(point["ephyrae_count"], 0)
         self.assertEqual(point["measurement_count"], 1)
+
+    def test_weekly_csv_estimate_status_is_localized_and_unknown_stays_blank(self):
+        box = self._create_second_box()
+        BiologicalMeasurement.objects.create(
+            box=box,
+            measured_on=date(2026, 5, 6),
+            polyp_count=0,
+            polyp_count_estimated=True,
+            ephyrae_count=8,
+            ephyrae_count_estimated=False,
+            user=self.user,
+        )
+        self.client.login(username="exporter", password="secret")
+        response = self.client.get(
+            reverse("api_export_measurements_csv"),
+            {"boxes": str(box.id), "date_from": "2026-05-01", "date_to": "2026-05-17"},
+        )
+        rows = list(csv.reader(StringIO(response.content.decode("utf-8-sig"))))
+        row = next(row for row in rows[1:] if row[0] == "2026_S19")
+        self.assertEqual(row[5:9], ["0", "oui", "8", "non"])
 
     def test_weekly_csv_week_with_only_a_regular_record_shows_the_regular(self):
         box = self._create_second_box()
