@@ -1012,16 +1012,6 @@ export const auditHistory = {
     en: 'All people',
     ja: 'すべての担当者',
   },
-  auditJournalComparisonHeading: {
-    fr: 'Avant cette correction → Après',
-    en: 'Before this correction → After',
-    ja: '修正前 → 修正後',
-  },
-  auditJournalComparisonToggle: {
-    fr: 'Afficher la comparaison de la correction',
-    en: 'Show correction comparison',
-    ja: '修正前後の比較を表示',
-  },
   auditJournalCustomRangeInvalidMessage: {
     fr: 'La date de fin doit être postérieure ou égale à la date de début.',
     en: 'The end date must be on or after the start date.',

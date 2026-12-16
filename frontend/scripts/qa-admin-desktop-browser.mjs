@@ -451,7 +451,7 @@ async function checkInstitutionSettings(page, width) {
   const panelBox = await panel.boundingBox();
 
   assert.ok(
-    cardBox.width <= panelBox.width + 1 && cardBox.width < 920,
+    Math.abs(cardBox.width - panelBox.width) <= 1,
     `Card width ${cardBox.width}; panel width ${panelBox.width}`,
   );
   assert.ok(cardBox.x + cardBox.width < width);

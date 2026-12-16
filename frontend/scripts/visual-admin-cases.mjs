@@ -213,4 +213,10 @@ export async function captureAdminCases({ page, go, capture, width }) {
   await page.mouse.move(0, 0);
   await page.locator('.box-tracking-preview').waitFor({ state: 'hidden' });
   await verifyAuditFilters(page);
+
+  await go(
+    '/administration/settings',
+    '#institution-settings-temperature_watch_threshold_c',
+  );
+  await capture('admin-settings');
 }

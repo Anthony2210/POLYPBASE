@@ -312,9 +312,7 @@ describe('AuditJournalView', () => {
     history.unmount();
     render(<AuditJournalView {...viewProps} />);
     expect(
-      await screen.findByRole('button', {
-        name: tFr('auditJournalComparisonToggle'),
-      }),
+      await screen.findByRole('link', { name: 'JRN-AAA-1.001' }),
     ).toBeTruthy();
     expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(2);
   });
@@ -348,7 +346,7 @@ describe('AuditJournalView', () => {
     expect(dayHeadings[1].textContent).toContain('1 action');
   });
 
-  it('allows expansion only for corrected records and renders available or unavailable comparison', async () => {
+  it('renders corrected records without an expand control or comparison panel', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({
         results: [
@@ -380,7 +378,7 @@ describe('AuditJournalView', () => {
       }),
     );
 
-    render(
+    const { container } = render(
       <AuditJournalView
         activeOrganizationId={4}
         mode="admin"
@@ -390,18 +388,13 @@ describe('AuditJournalView', () => {
       />,
     );
 
-    const expandButtons = await screen.findAllByRole('button', {
-      name: tFr('auditJournalComparisonToggle'),
-    });
-    // Only the two corrected rows have expand buttons, not the regular recording
-    expect(expandButtons).toHaveLength(2);
-
-    fireEvent.click(expandButtons[0]);
-    expect(screen.getByText('Avant cette correction → Après')).toBeTruthy();
-    expect(expandButtons[0].getAttribute('aria-expanded')).toBe('true');
-
-    fireEvent.click(expandButtons[1]);
-    expect(screen.getByText('Comparaison indisponible')).toBeTruthy();
+    await screen.findAllByRole('listitem');
+    const list = container.querySelector('.admin-audit-list') as HTMLElement;
+    // Corrected rows keep their inline facts but no longer expose an expand
+    // control or a before/after comparison panel.
+    expect(within(list).queryAllByRole('button')).toHaveLength(0);
+    expect(list.querySelector('.is-expanded')).toBeNull();
+    expect(list.querySelector('[aria-controls]')).toBeNull();
   });
 
   it('supports Type dropdown shortcuts, greyed 0-count types, Personne filter, Period presets, and custom date validation', async () => {
@@ -700,7 +693,7 @@ describe('AuditJournalView', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('distinguishes 0 from missing in both directions for change pairs and expanded comparisons', async () => {
+  it('distinguishes 0 from missing in both directions for change pairs', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({
         results: [
@@ -738,19 +731,6 @@ describe('AuditJournalView', () => {
     // Inline facts line: 0 -> missing and missing -> 0
     expect(row.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
     expect(row.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
-
-    // Expanded comparison panel preserves the same distinction
-    const expandButton = within(row).getByRole('button', {
-      name: tFr('auditJournalComparisonToggle'),
-    });
-    fireEvent.click(expandButton);
-
-    const comparisonHeading = within(row).getByRole('heading', {
-      name: tFr('auditJournalComparisonHeading'),
-    });
-    const panel = comparisonHeading.parentElement as HTMLElement;
-    expect(panel.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
-    expect(panel.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
   });
 
   it('renders relative day headings, omits the summary sentence, uses the pre-PR177 row layout and slash-separated facts, and omits repeated field label for planned weekday changes', async () => {

@@ -7,6 +7,11 @@
     min-inline-size: 0;
   }
 
+  /* Administration fills the shared page frame, like the other tabs. */
+  .rootAdmin {
+    max-inline-size: none;
+  }
+
   .filterFields,
   .filterFieldsAdmin {
     display: grid;
@@ -361,66 +366,6 @@
   .valueAfter {
     color: var(--color-success);
     font-weight: var(--font-weight-semibold);
-  }
-
-  .expandButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-inline-size: var(--control-height-base);
-    min-block-size: var(--control-height-base);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-    color: var(--color-ink-soft);
-    cursor: pointer;
-    transition:
-      background var(--transition-fast),
-      border-color var(--transition-fast);
-  }
-
-  .expandButton:hover,
-  .expandButton:focus-visible {
-    border-color: var(--color-primary);
-    background: var(--color-primary-faint);
-    color: var(--color-primary);
-  }
-
-  .comparisonPanel {
-    margin-block: 0 var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface-subtle);
-  }
-
-  .comparisonHeading {
-    margin: 0 0 var(--space-2);
-    font-size: var(--font-size-ui-080);
-    font-weight: var(--font-weight-semibold);
-    color: var(--color-ink-soft);
-  }
-
-  .comparisonList {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: var(--space-1-5) var(--space-3);
-    margin: 0;
-    font-size: var(--font-size-ui-084);
-  }
-
-  .comparisonList dt {
-    color: var(--color-muted);
-  }
-
-  .comparisonList dd {
-    margin: 0;
-  }
-
-  .comparisonUnavailable {
-    margin: 0;
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-084);
   }
 
   .pagination {
