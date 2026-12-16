@@ -1,11 +1,45 @@
 @layer components {
   .root {
-    display: flex;
+    display: inline-flex;
     min-inline-size: 0;
-    flex-wrap: wrap;
+    align-items: center;
     margin: 0;
     padding: 0;
     border: 0;
     gap: var(--space-1);
+  }
+
+  .button {
+    position: relative;
+    display: inline-grid;
+    inline-size: var(--space-8);
+    block-size: var(--space-8);
+    place-items: center;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+
+  .button:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .button:hover:not(:disabled) {
+    border-color: var(--color-line);
+    background: var(--color-surface-subtle);
+    color: var(--color-ink);
+  }
+}
+
+@layer responsive {
+  @media (pointer: coarse) {
+    .button {
+      inline-size: var(--control-height-base);
+      block-size: var(--control-height-base);
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { ChevronsDown, ChevronsUp } from 'lucide-react';
 import styles from './ExpandCollapseAll.module.css';
 
 export default function ExpandCollapseAll({
@@ -23,19 +24,23 @@ export default function ExpandCollapseAll({
     <fieldset className={styles.root} aria-label={label}>
       <button
         type="button"
-        className="secondary-button"
+        className={styles.button}
+        aria-label={expandLabel}
+        title={expandLabel}
         disabled={disabled || allExpanded}
         onClick={onExpandAll}
       >
-        {expandLabel}
+        <ChevronsDown size={16} aria-hidden="true" />
       </button>
       <button
         type="button"
-        className="secondary-button"
+        className={styles.button}
+        aria-label={collapseLabel}
+        title={collapseLabel}
         disabled={disabled || !anyExpanded}
         onClick={onCollapseAll}
       >
-        {collapseLabel}
+        <ChevronsUp size={16} aria-hidden="true" />
       </button>
     </fieldset>
   );

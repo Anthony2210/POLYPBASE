@@ -826,6 +826,8 @@ function componentHarness(file, api) {
     'lucide-react': { ChevronDown() {}, ChevronRight() {}, Printer() {} },
     './BoxTrackingPreview': () => null,
     './ExpandCollapseAll': () => null,
+    './FilterBar': ({ children }) => children,
+    './SegmentedControl': () => null,
     './PageLoader': () => null,
     './states/EmptyState': { EmptyState: mockEmptyState },
   };
@@ -1220,6 +1222,7 @@ test('Labels popup cancellation unlocks print and keeps selection without failur
     onClearQrLabelSelection() {
       assert.fail('selection cleared');
     },
+    t: (key) => key,
   };
   props.labels.qrLabelSpeciesSelectedCompact = () => '1 sel.';
   h.render(props);
@@ -1306,6 +1309,7 @@ test('Labels failure and retry preserve selection, search and zone state', async
     onClearQrLabelSelection() {
       assert.fail('selection cleared');
     },
+    t: (key) => key,
   };
   props.labels.qrLabelSpeciesSelectedCompact = () => '1 sel.';
   h.render(props);

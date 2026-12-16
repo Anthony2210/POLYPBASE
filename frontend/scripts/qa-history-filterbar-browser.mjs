@@ -110,13 +110,16 @@ before(async () => {
       {
         id: 101,
         global_code: 'AAU-1.002-ATL',
+        local_code: 'AAU-1.002',
         status: 'active',
         is_active: true,
         planned_weekday: 1,
+        organization,
         species: { id: 1, scientific_name: 'Aurelia aurita' },
         strain: {
           id: 1,
           code: 'AAU-1',
+          name: 'Demo strain',
           species: { id: 1, scientific_name: 'Aurelia aurita' },
         },
         thermal_zone: {
@@ -124,6 +127,8 @@ before(async () => {
           name: 'Cabinet 15 C',
           target_temperature_c: '15.0',
         },
+        to_print: true,
+        to_print_reason: 'new_box',
         latest_measurement: null,
       },
     ],
@@ -416,6 +421,77 @@ test('Journal FilterBar matches Overview computed typography, height, and paddin
   assert.ok(
     personalRowCheck.noDetailRowHeight < 64,
     `Expected compact row height without details (<64px), got ${personalRowCheck.noDetailRowHeight}px`,
+  );
+
+  // 4. Measure Labels FilterBar styles against Overview and verify no layout shift
+  await page.goto(`${origin}/labels`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.label-filter-bar input[type="search"]', {
+    timeout: 15000,
+  });
+  const { typeButton: _labelsType, ...labelsMetrics } = await measureFilterBar(
+    page,
+    '.label-filter-bar',
+  );
+  assert.deepEqual(
+    labelsMetrics,
+    overviewExpected,
+    'Labels FilterBar styles must match Overview',
+  );
+
+  const labelsLayoutBefore = await page.evaluate(() => {
+    const filterBar = document.querySelector('.label-filter-bar');
+    const segmented = filterBar?.querySelector('fieldset');
+    const search = filterBar?.querySelector('input[type="search"]');
+    const listHeader = document.querySelector('.label-list-header');
+    const reset = filterBar?.querySelector('header button');
+    return {
+      filterBarHeight: filterBar
+        ? Math.round(filterBar.getBoundingClientRect().height)
+        : 0,
+      segmentedHeight: segmented
+        ? Math.round(segmented.getBoundingClientRect().height)
+        : 0,
+      searchHeight: search
+        ? Math.round(search.getBoundingClientRect().height)
+        : 0,
+      listHeaderTop: listHeader
+        ? Math.round(listHeader.getBoundingClientRect().top)
+        : 0,
+      resetDisabled: reset ? reset.disabled : null,
+    };
+  });
+  assert.equal(labelsLayoutBefore.resetDisabled, true);
+  assert.equal(
+    labelsLayoutBefore.segmentedHeight,
+    labelsLayoutBefore.searchHeight,
+    'Labels segmented control must match the search field height',
+  );
+
+  await page.getByRole('button', { name: 'À imprimer (1)' }).click();
+  const labelsLayoutAfter = await page.evaluate(() => {
+    const filterBar = document.querySelector('.label-filter-bar');
+    const listHeader = document.querySelector('.label-list-header');
+    const reset = filterBar?.querySelector('header button');
+    return {
+      filterBarHeight: filterBar
+        ? Math.round(filterBar.getBoundingClientRect().height)
+        : 0,
+      listHeaderTop: listHeader
+        ? Math.round(listHeader.getBoundingClientRect().top)
+        : 0,
+      resetDisabled: reset ? reset.disabled : null,
+    };
+  });
+  assert.equal(labelsLayoutAfter.resetDisabled, false);
+  assert.equal(
+    labelsLayoutAfter.filterBarHeight,
+    labelsLayoutBefore.filterBarHeight,
+    'FilterBar height must not shift when filtering',
+  );
+  assert.equal(
+    labelsLayoutAfter.listHeaderTop,
+    labelsLayoutBefore.listHeaderTop,
+    'List header must not shift when filtering',
   );
 
   await context.close();
