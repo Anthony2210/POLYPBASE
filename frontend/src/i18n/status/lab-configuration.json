@@ -65,6 +65,20 @@
       "source_sha256": "2e299873d42a9023548da48a79a242be680063aee8dfe41a1a8c00a489fb5ff1"
     }
   },
+  "adminLabAddBlock": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cfd79bc8c1864a28b648976c4de7f47dee1bb9b5aa2712d29236061e0daa9651"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cfd79bc8c1864a28b648976c4de7f47dee1bb9b5aa2712d29236061e0daa9651"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "328e818521e4efdef54751596cc99e5fa83125cbeb4fd10a73afbde8e18b94c9"
+    }
+  },
   "adminLabAddLocation": {
     "fr": {
       "status": "validated",
@@ -78,6 +92,104 @@
     "ja": {
       "status": "ai",
       "source_sha256": "db07192b3f0df91387b16dea0cd58633acaa0c8f0be2d049a9ca05bc8aca0659"
+    }
+  },
+  "adminLabAssignBlock": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d5c404b684c17df9e15d0037df4881859eb7482b2b3c4c51387271c17d3ce8fe"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d5c404b684c17df9e15d0037df4881859eb7482b2b3c4c51387271c17d3ce8fe"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "feb35381f4460e5ffd3fe80768f30937baeb0e3df7aa13d1891a7131521e2abd"
+    }
+  },
+  "adminLabBlockDeleted": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "5b0d8857abf85121b4a1a8a4223be3c9aa3066bb4b6b3a70764ee193f01c37ba"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "5b0d8857abf85121b4a1a8a4223be3c9aa3066bb4b6b3a70764ee193f01c37ba"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3616288fbd5a0beeccb80538939e721b5b5f9cb7f87f23696c5c4fbc776885e4"
+    }
+  },
+  "adminLabBlockName": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ab56dbe040bb1df812dbe4c40d0b2ee3af0d7fb27ba2a605e3c8e167254311a9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ab56dbe040bb1df812dbe4c40d0b2ee3af0d7fb27ba2a605e3c8e167254311a9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8816b2415f3a28bd753036e5b596485492888eb63464706de75e0e488bfa9d7f"
+    }
+  },
+  "adminLabBlockNameRequired": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cbaa3ca5b890a151c8a3bf9e6bee4f6d9a1d165ae7ed11daf5082d800ad1d26a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cbaa3ca5b890a151c8a3bf9e6bee4f6d9a1d165ae7ed11daf5082d800ad1d26a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5bef1e658f2df330cb16fa3355d406470943755c447f14c7e3d45cac0a06452a"
+    }
+  },
+  "adminLabBlockOrder": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "2c6271453fa1c069af7b26a9ef58dcf7dd49fd8303b23c9d5af8153832937f44"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "2c6271453fa1c069af7b26a9ef58dcf7dd49fd8303b23c9d5af8153832937f44"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "540fc6ae338e8d283ebe83004aec546950520b60a3f165bad3a32450c0f5cb01"
+    }
+  },
+  "adminLabBlockSaved": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b5aa2f51d914230a04bbbbbb7af00ff9feb2229aefc487fcdfc384d87682eb8c"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b5aa2f51d914230a04bbbbbb7af00ff9feb2229aefc487fcdfc384d87682eb8c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "67074767ed95983d7ace63e1e20863d52a15c12de8caaa3c71078d36cbf9587d"
+    }
+  },
+  "adminLabBlocksTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "fa1af820ee15c165817388dc05d3d0bced987c758d0c297a9dbdf3a56ea3dcae"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "fa1af820ee15c165817388dc05d3d0bced987c758d0c297a9dbdf3a56ea3dcae"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8d8370eff2ee8d2edf6396bef59285b3d3b7878649f6fe2f49ec7c27e7824a85"
     }
   },
   "adminLabCapacityInvalid": {
@@ -363,6 +475,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "7cbe32a48454162d4c47cea72bd50fb5daa26afb6bc5b69ff04fbcab45d46b04"
+    }
+  },
+  "adminLabNoBlocks": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "266ac7e2fe77fcc7823a50ef1cd0e513d8aeafda55d2145e1ec962a63cef8762"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "266ac7e2fe77fcc7823a50ef1cd0e513d8aeafda55d2145e1ec962a63cef8762"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bafa8165b62617ac321b4c4a30d342b54d1158350cd207633292a1bfebcd8a17"
     }
   },
   "adminLabNoLocations": {

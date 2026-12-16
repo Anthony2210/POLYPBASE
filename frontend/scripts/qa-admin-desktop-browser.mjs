@@ -617,6 +617,12 @@ for (const width of [1440, 1024]) {
         await sectionTest.test('section headings', () =>
           checkSectionHeadings(page, panel, section),
         );
+        if (evidenceDir && width === 1440 && section.path === 'laboratory') {
+          await page.screenshot({
+            path: join(evidenceDir, 'locations-1440.png'),
+            fullPage: true,
+          });
+        }
         if (section.action) {
           await sectionTest.test('secondary action without icon', () =>
             checkAction(panel, section.action),

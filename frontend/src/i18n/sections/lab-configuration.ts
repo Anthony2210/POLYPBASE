@@ -19,10 +19,50 @@ export const labConfiguration = {
     en: 'Active boxes',
     ja: '有効な容器数',
   },
+  adminLabAddBlock: {
+    fr: 'Ajouter un bloc',
+    en: 'Add block',
+    ja: 'ブロックを追加',
+  },
   adminLabAddLocation: {
     fr: 'Ajouter un emplacement',
     en: 'Add location',
     ja: '設置場所を追加',
+  },
+  adminLabAssignBlock: {
+    fr: 'Bloc d’emplacement',
+    en: 'Location block',
+    ja: '設置場所ブロック',
+  },
+  adminLabBlockDeleted: {
+    fr: 'Bloc supprimé.',
+    en: 'Block deleted.',
+    ja: 'ブロックを削除しました。',
+  },
+  adminLabBlockName: {
+    fr: 'Nom du bloc',
+    en: 'Block name',
+    ja: 'ブロック名',
+  },
+  adminLabBlockNameRequired: {
+    fr: 'Le nom du bloc est obligatoire.',
+    en: 'Block name is required.',
+    ja: 'ブロック名は必須です。',
+  },
+  adminLabBlockOrder: {
+    fr: 'Ordre d’affichage',
+    en: 'Display order',
+    ja: '表示順',
+  },
+  adminLabBlockSaved: {
+    fr: 'Bloc enregistré.',
+    en: 'Block saved.',
+    ja: 'ブロックを保存しました。',
+  },
+  adminLabBlocksTitle: {
+    fr: 'Blocs d’emplacement',
+    en: 'Location blocks',
+    ja: '設置場所ブロック',
   },
   adminLabCapacityInvalid: {
     fr: 'Saisir un nombre entier, 0 ou plus.',
@@ -118,6 +158,11 @@ export const labConfiguration = {
     fr: 'Capacité maximale',
     en: 'Maximum capacity',
     ja: '収容上限',
+  },
+  adminLabNoBlocks: {
+    fr: 'Aucun bloc.',
+    en: 'No blocks.',
+    ja: 'ブロックはありません。',
   },
   adminLabNoLocations: {
     fr: 'Aucun emplacement.',

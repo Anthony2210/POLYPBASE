@@ -11,7 +11,27 @@ export type ThermalZonePayload = {
 /** Partial update: only the fields sent are changed; the institution never is. */
 export type ThermalZoneUpdatePayload = Partial<
   Omit<ThermalZonePayload, 'organization'>
+> & {
+  block_id?: number | null;
+};
+
+export type LocationBlock = {
+  id: number;
+  name: string;
+  display_order: number | null;
+};
+
+export type LocationBlockPayload = Pick<
+  LocationBlock,
+  'name' | 'display_order'
 >;
+
+export type LocationBlockUpdatePayload = Partial<LocationBlockPayload>;
+
+export type LocationBlocksPage = {
+  results: LocationBlock[];
+  next?: string | null;
+};
 
 /** Why a location cannot be deleted: it holds boxes, or it was used or is referenced. */
 export type ThermalZoneDeletionReason = 'occupied' | 'history';

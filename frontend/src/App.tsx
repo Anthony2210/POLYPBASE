@@ -117,6 +117,9 @@ import {
   resolveStartupOrganizationId,
 } from './utils/profilePreferences';
 import type {
+  LocationBlock,
+  LocationBlockPayload,
+  LocationBlockUpdatePayload,
   ManualSalinityPayload,
   ManualSalinityUpdatePayload,
   ManualTemperaturePayload,
@@ -3345,6 +3348,45 @@ export default function App() {
     assertCurrent();
   }
 
+  async function createLocationBlock(payload: LocationBlockPayload) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const created = await apiPost<LocationBlock>(
+      '/api/location-blocks/',
+      payload,
+    );
+    assertCurrent();
+    return created;
+  }
+
+  async function updateLocationBlock(
+    blockId: number,
+    payload: LocationBlockUpdatePayload,
+  ) {
+    const { apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const updated = await apiPatch<LocationBlock>(
+      `/api/location-blocks/${blockId}/`,
+      payload,
+    );
+    assertCurrent();
+    return updated;
+  }
+
+  async function deleteLocationBlock(blockId: number) {
+    const { apiDelete, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    await apiDelete<void>(`/api/location-blocks/${blockId}/`);
+    assertCurrent();
+    zoneCollectionRevisionRef.current += 1;
+    await refreshAfterMutation(async () => {
+      assertCurrent();
+      await refreshZones();
+      assertCurrent();
+    }, assertCurrent);
+    assertCurrent();
+  }
+
   async function getThermalZoneDeletion(zoneId: number) {
     const { apiGet, assertCurrent } = getOperationRequests(operationGeneration);
     const eligibility = await apiGet<ThermalZoneDeletionEligibility>(
@@ -4055,6 +4097,9 @@ export default function App() {
                     onUpdateZone={updateThermalZone}
                     onLoadZoneDeletion={getThermalZoneDeletion}
                     onDeleteZone={deleteThermalZone}
+                    onCreateLocationBlock={createLocationBlock}
+                    onUpdateLocationBlock={updateLocationBlock}
+                    onDeleteLocationBlock={deleteLocationBlock}
                     onAssignBoxLocation={assignBoxInitialLocation}
                     onOpenBox={openBox}
                     onOpenZone={openZone}

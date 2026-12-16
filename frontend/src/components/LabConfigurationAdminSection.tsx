@@ -9,11 +9,15 @@ import {
   useState,
 } from 'react';
 
-import { ApiError, ApiResourceCancelledError } from '../api/client';
+import { ApiError, ApiResourceCancelledError, apiGet } from '../api/client';
 import useMutationDialog from '../hooks/useMutationDialog';
 import type { TranslationKey, Translator } from '../i18n';
 import type { ThermalZone } from '../types';
 import type {
+  LocationBlock,
+  LocationBlockPayload,
+  LocationBlockUpdatePayload,
+  LocationBlocksPage,
   ThermalZoneDeletionEligibility,
   ThermalZoneUpdatePayload,
   ThermalZonePayload,
@@ -40,6 +44,46 @@ import {
 } from '../utils/memberFeedback';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
+import LocationBlocksAdminPanel from './LocationBlocksAdminPanel';
+import styles from './LabConfigurationAdminSection.module.css';
+
+function tAnticipated(t: Translator, key: string) {
+  return t(key as TranslationKey);
+}
+
+async function readLocationBlocks(signal: AbortSignal) {
+  const results: LocationBlock[] = [];
+  const visited = new Set<string>();
+  let path = '/api/location-blocks/';
+
+  while (path) {
+    if (visited.has(path)) throw new Error('Repeated location block page');
+    visited.add(path);
+    const page = await apiGet<LocationBlocksPage>(path, {
+      signal,
+      cache: 'no-store',
+    });
+    results.push(...page.results);
+    if (!page.next) break;
+
+    const next = new URL(page.next, window.location.origin);
+    if (
+      next.origin !== window.location.origin ||
+      next.pathname !== '/api/location-blocks/' ||
+      next.hash
+    ) {
+      throw new Error('Invalid location block pagination link');
+    }
+    path = `${next.pathname}${next.search}`;
+  }
+
+  return results.sort(
+    (left, right) =>
+      (left.display_order ?? Number.MAX_SAFE_INTEGER) -
+        (right.display_order ?? Number.MAX_SAFE_INTEGER) ||
+      left.id - right.id,
+  );
+}
 
 const VALIDATION_MESSAGES: Record<
   Exclude<LabLocationValidationError, 'required'>,
@@ -58,6 +102,9 @@ export default function LabConfigurationAdminSection({
   onLoadZoneDeletion,
   onDeleteZone,
   onOpenZone,
+  onCreateLocationBlock,
+  onUpdateLocationBlock,
+  onDeleteLocationBlock,
   t,
 }: {
   organizationId: number;
@@ -72,6 +119,14 @@ export default function LabConfigurationAdminSection({
   ) => Promise<ThermalZoneDeletionEligibility>;
   onDeleteZone: (zoneId: number) => Promise<void>;
   onOpenZone: (zoneId: number) => void;
+  onCreateLocationBlock: (
+    payload: LocationBlockPayload,
+  ) => Promise<LocationBlock>;
+  onUpdateLocationBlock: (
+    blockId: number,
+    payload: LocationBlockUpdatePayload,
+  ) => Promise<LocationBlock>;
+  onDeleteLocationBlock: (blockId: number) => Promise<void>;
   t: Translator;
 }) {
   const [isCreating, setIsCreating] = useState(false);
@@ -79,6 +134,19 @@ export default function LabConfigurationAdminSection({
   const [deletingZoneId, setDeletingZoneId] = useState<number | null>(null);
   const [savedZoneId, setSavedZoneId] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const [blocks, setBlocks] = useState<LocationBlock[]>([]);
+  const [blocksLoadStatus, setBlocksLoadStatus] = useState<
+    'loading' | 'error' | 'ready'
+  >('loading');
+  const [blocksLoadError, setBlocksLoadError] = useState<string | null>(null);
+  const [blocksRetry, setBlocksRetry] = useState(0);
+  const [assigningZoneId, setAssigningZoneId] = useState<number | null>(null);
+  const [blockAssignmentError, setBlockAssignmentError] = useState<{
+    zoneId: number;
+    message: string;
+  } | null>(null);
+  const tRef = useRef(t);
+  tRef.current = t;
   const feedbackTimerRef = useRef<number | null>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const editButtonsRef = useRef(new Map<number, HTMLButtonElement>());
@@ -99,6 +167,33 @@ export default function LabConfigurationAdminSection({
     locations.find((zone) => zone.id === editingZoneId) ?? null;
   const deletingZone =
     locations.find((zone) => zone.id === deletingZoneId) ?? null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let isCurrent = true;
+    setBlocksLoadStatus('loading');
+    setBlocksLoadError(null);
+
+    void readLocationBlocks(controller.signal).then(
+      (loadedBlocks) => {
+        if (!isCurrent) return;
+        setBlocks(loadedBlocks);
+        setBlocksLoadStatus('ready');
+      },
+      (error: unknown) => {
+        if (!isCurrent || controller.signal.aborted) return;
+        setBlocksLoadError(
+          getErrorMessage(error, tRef.current('commonRequestFailed')),
+        );
+        setBlocksLoadStatus('error');
+      },
+    );
+
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
+  }, [organizationId, blocksRetry]);
 
   useEffect(
     () => () => {
@@ -138,6 +233,61 @@ export default function LabConfigurationAdminSection({
   function stopEditing(zoneId: number) {
     returnFocusZoneIdRef.current = zoneId;
     setEditingZoneId(null);
+  }
+
+  async function createLocationBlock(payload: LocationBlockPayload) {
+    const created = await onCreateLocationBlock(payload);
+    setBlocks((current) =>
+      [...current.filter((block) => block.id !== created.id), created].sort(
+        (left, right) =>
+          (left.display_order ?? Number.MAX_SAFE_INTEGER) -
+            (right.display_order ?? Number.MAX_SAFE_INTEGER) ||
+          left.id - right.id,
+      ),
+    );
+    return created;
+  }
+
+  async function updateLocationBlock(
+    blockId: number,
+    payload: LocationBlockUpdatePayload,
+  ) {
+    const updated = await onUpdateLocationBlock(blockId, payload);
+    setBlocks((current) =>
+      current
+        .map((block) => (block.id === updated.id ? updated : block))
+        .sort(
+          (left, right) =>
+            (left.display_order ?? Number.MAX_SAFE_INTEGER) -
+              (right.display_order ?? Number.MAX_SAFE_INTEGER) ||
+            left.id - right.id,
+        ),
+    );
+    return updated;
+  }
+
+  async function deleteLocationBlock(blockId: number) {
+    await onDeleteLocationBlock(blockId);
+    setBlocks((current) => current.filter((block) => block.id !== blockId));
+  }
+
+  async function assignLocationBlock(zoneId: number, value: string) {
+    const blockId = value === '' ? null : Number(value);
+    if (blockId !== null && !Number.isInteger(blockId)) return;
+    setAssigningZoneId(zoneId);
+    setBlockAssignmentError(null);
+    setAnnouncement('');
+    try {
+      await onUpdateZone(zoneId, { block_id: blockId });
+      setAnnouncement(tAnticipated(t, 'adminLabBlockSaved'));
+    } catch (error) {
+      setBlockAssignmentError({
+        zoneId,
+        message: getErrorMessage(error, t('commonRequestFailed')),
+      });
+    } finally {
+      setAssigningZoneId(null);
+    }
   }
 
   return (
@@ -245,6 +395,47 @@ export default function LabConfigurationAdminSection({
                           <small>{t('adminLabInactive')}</small>
                         )}
                       </span>
+                      <label className={styles.blockAssignment}>
+                        <span>{tAnticipated(t, 'adminLabAssignBlock')}</span>
+                        <select
+                          disabled={
+                            blocksLoadStatus !== 'ready' ||
+                            assigningZoneId !== null
+                          }
+                          value={zone.block?.id ?? ''}
+                          aria-invalid={
+                            blockAssignmentError?.zoneId === zone.id ||
+                            undefined
+                          }
+                          aria-describedby={
+                            blockAssignmentError?.zoneId === zone.id
+                              ? `location-block-assignment-error-${zone.id}`
+                              : undefined
+                          }
+                          onChange={(event) =>
+                            void assignLocationBlock(
+                              zone.id,
+                              event.target.value,
+                            )
+                          }
+                        >
+                          <option value="">—</option>
+                          {blocks.map((block) => (
+                            <option key={block.id} value={block.id}>
+                              {block.name}
+                            </option>
+                          ))}
+                        </select>
+                        {blockAssignmentError?.zoneId === zone.id ? (
+                          <span
+                            className={styles.assignmentError}
+                            id={`location-block-assignment-error-${zone.id}`}
+                            role="alert"
+                          >
+                            {blockAssignmentError.message}
+                          </span>
+                        ) : null}
+                      </label>
                     </td>
                     <td className="lab-location-number">{zone.box_count}</td>
                     <td className="lab-location-number">
@@ -300,6 +491,17 @@ export default function LabConfigurationAdminSection({
       ) : (
         <p className="muted compact-text">{t('adminLabNoLocations')}</p>
       )}
+
+      <LocationBlocksAdminPanel
+        blocks={blocks}
+        loadStatus={blocksLoadStatus}
+        loadError={blocksLoadError}
+        onRetry={() => setBlocksRetry((attempt) => attempt + 1)}
+        onCreate={createLocationBlock}
+        onUpdate={updateLocationBlock}
+        onDelete={deleteLocationBlock}
+        t={t}
+      />
     </section>
   );
 }

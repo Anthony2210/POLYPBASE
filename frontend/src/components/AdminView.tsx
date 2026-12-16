@@ -30,6 +30,9 @@ import type {
 } from '../types';
 import type { Language, Translator } from '../i18n';
 import type {
+  LocationBlock,
+  LocationBlockPayload,
+  LocationBlockUpdatePayload,
   ThermalZonePayload,
   ThermalZoneDeletionEligibility,
   ThermalZoneUpdatePayload,
@@ -933,6 +936,9 @@ export default function AdminView({
   onUpdateZone,
   onLoadZoneDeletion,
   onDeleteZone,
+  onCreateLocationBlock,
+  onUpdateLocationBlock,
+  onDeleteLocationBlock,
   onAssignBoxLocation,
   onOpenBox,
   onOpenBoxByCode,
@@ -982,6 +988,14 @@ export default function AdminView({
     zoneId: number,
   ) => Promise<ThermalZoneDeletionEligibility>;
   onDeleteZone: (zoneId: number) => Promise<void>;
+  onCreateLocationBlock: (
+    payload: LocationBlockPayload,
+  ) => Promise<LocationBlock>;
+  onUpdateLocationBlock: (
+    blockId: number,
+    payload: LocationBlockUpdatePayload,
+  ) => Promise<LocationBlock>;
+  onDeleteLocationBlock: (blockId: number) => Promise<void>;
   onAssignBoxLocation: (
     boxId: number,
     payload: BoxInitialLocationPayload,
@@ -1088,6 +1102,9 @@ export default function AdminView({
               onLoadZoneDeletion={onLoadZoneDeletion}
               onDeleteZone={onDeleteZone}
               onOpenZone={onOpenZone}
+              onCreateLocationBlock={onCreateLocationBlock}
+              onUpdateLocationBlock={onUpdateLocationBlock}
+              onDeleteLocationBlock={onDeleteLocationBlock}
               t={t}
             />
           ) : null}

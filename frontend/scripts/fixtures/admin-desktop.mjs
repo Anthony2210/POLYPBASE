@@ -34,6 +34,14 @@ export function adminFixtures(count) {
     },
     '/api/dashboard/': { stats: {}, latest_entries: [], recent_accesses: [] },
     '/api/thermal-zones/': emptyPage,
+    '/api/location-blocks/': {
+      ...emptyPage,
+      count: 2,
+      results: [
+        { id: 21, name: 'EtuveHydro', display_order: 1 },
+        { id: 22, name: 'BainMarieHydro', display_order: 2 },
+      ],
+    },
     '/api/boxes/': emptyPage,
     '/api/accounts/members/': {
       members: ids.map((id) => ({
