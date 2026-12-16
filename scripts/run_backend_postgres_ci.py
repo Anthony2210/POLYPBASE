@@ -39,6 +39,15 @@ MOVEMENT_LABELS = (
     "apps.exports.test_zone_visibility",
 )
 BOX_LABELS = ("apps.cultures.test_box_1902_correction_v2_postgres",)
+LOCATION_BLOCK_LABELS = ("apps.cultures.test_location_blocks_postgres",)
+LOCATION_BLOCK_REQUIRED = {
+    f"{LOCATION_BLOCK_LABELS[0]}.LocationBlockInstitutionGuardTests.{method}"
+    for method in (
+        "test_both_integrity_triggers_are_installed",
+        "test_database_rejects_cross_institution_zone_block_links",
+        "test_database_rejects_moving_a_block_away_from_linked_locations",
+    )
+}
 DATA_HEALTH_LABELS = (
     "apps.cultures.test_data_health",
     "apps.cultures.test_data_health_command",
@@ -457,6 +466,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="identity_link",
                     required=IDENTITY_LINK_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    LOCATION_BLOCK_LABELS,
+                    template=template,
+                    suffix="location_blocks",
+                    required=LOCATION_BLOCK_REQUIRED,
                 )
                 test_suite(
                     service,

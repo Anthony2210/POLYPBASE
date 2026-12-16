@@ -121,6 +121,12 @@ class LocationBlocksAPITests(TestCase):
             ).count(),
             1,
         )
+        self.assertFalse(
+            AuditLog.objects.filter(
+                organization=self.organization,
+                description="Thermal zone updated: Location A",
+            ).exists()
+        )
 
         self.client.defaults["HTTP_X_ORGANIZATION_ID"] = str(self.other_organization.pk)
         foreign_zone = self.client.patch(
@@ -167,10 +173,35 @@ class LocationBlocksAPITests(TestCase):
             ).exists()
         )
 
-    def test_non_admin_cannot_manage_blocks(self):
+    def test_non_admin_cannot_create_rename_or_delete_blocks(self):
+        block = LocationBlock.objects.create(
+            organization=self.organization, name="Admin only"
+        )
         self.client.force_authenticate(self.member)
-        response = self.client.post(
+        create = self.client.post(
             "/api/location-blocks/", {"name": "Unauthorized"}, format="json"
         )
-        self.assertEqual(response.status_code, 403)
+        rename = self.client.patch(
+            f"/api/location-blocks/{block.pk}/", {"name": "Renamed"}, format="json"
+        )
+        delete = self.client.delete(f"/api/location-blocks/{block.pk}/")
+        self.assertEqual(create.status_code, 403)
+        self.assertEqual(rename.status_code, 403)
+        self.assertEqual(delete.status_code, 403)
+        block.refresh_from_db()
+        self.assertEqual(block.name, "Admin only")
         self.assertFalse(LocationBlock.objects.filter(name="Unauthorized").exists())
+
+    def test_cross_institution_rename_and_delete_are_not_found(self):
+        block = LocationBlock.objects.create(
+            organization=self.organization, name="Private block"
+        )
+        self.client.defaults["HTTP_X_ORGANIZATION_ID"] = str(self.other_organization.pk)
+        rename = self.client.patch(
+            f"/api/location-blocks/{block.pk}/", {"name": "Intrusion"}, format="json"
+        )
+        delete = self.client.delete(f"/api/location-blocks/{block.pk}/")
+        self.assertEqual(rename.status_code, 404)
+        self.assertEqual(delete.status_code, 404)
+        block.refresh_from_db()
+        self.assertEqual(block.name, "Private block")

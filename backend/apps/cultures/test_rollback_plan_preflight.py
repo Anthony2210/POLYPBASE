@@ -47,6 +47,8 @@ CULTURES_0028 = ("cultures", "0028_global_box_identity_link")
 CULTURES_0029 = ("cultures", "0029_link_global_box_identities")
 CULTURES_0030 = ("cultures", "0030_boxlabelprintstate_boxlabelprintjob")
 CULTURES_0031 = ("cultures", "0031_boxlabelprintstate_label_language")
+CULTURES_0032 = ("cultures", "0032_locationblock_thermalzone_block_and_more")
+CULTURES_0033 = ("cultures", "0033_location_block_organization_guard")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -198,6 +200,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
+                "cultures.0033_location_block_organization_guard",
+                "cultures.0032_locationblock_thermalzone_block_and_more",
                 "cultures.0031_boxlabelprintstate_label_language",
                 "cultures.0030_boxlabelprintstate_boxlabelprintjob",
                 "cultures.0029_link_global_box_identities",
@@ -325,6 +329,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0033, True),
+                (*CULTURES_0032, True),
                 (*CULTURES_0031, True),
                 (*CULTURES_0030, True),
                 (*CULTURES_0029, True),

@@ -29,6 +29,10 @@ scalar snapshots, not foreign keys, so opening a journal does not change the
 eligibility of deleting a never-used location. Technical actions remain
 classified but have no journal visibility.
 
+Location block creation, update, deletion, and location assignment or clearing
+are classified by their stable `metadata.event` codes. They appear in the
+`environment` group with catalogue sentences, never as legacy generic events.
+
 ## Query parameters
 
 | Parameter | Meaning |

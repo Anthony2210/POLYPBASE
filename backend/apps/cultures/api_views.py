@@ -3025,7 +3025,7 @@ def _record_location_block_audit(
         object_type=object_type,
         object_id=str(object_id),
         description=description,
-        metadata={"catalogue_action": envelope},
+        metadata={"event": code, "catalogue_action": envelope},
     )
 
 
@@ -3059,7 +3059,6 @@ class LocationBlockListCreateAPIView(generics.ListCreateAPIView):
 
 class LocationBlockDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = LocationBlockSerializer
-    queryset = LocationBlock.objects.all()
 
     def get_queryset(self):
         organization = get_active_organization_from_request(self.request)
@@ -3217,19 +3216,21 @@ class ThermalZoneDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
                     else f"Location block cleared: {zone.name}"
                 ),
             )
-        AuditLog.objects.create(
-            organization=zone.organization,
-            user=self.request.user,
-            action=AuditLog.Action.UPDATE,
-            object_type="thermal_zone",
-            object_id=zone.name,
-            description=f"Thermal zone updated: {zone.name}",
-            metadata={
-                "thermal_zone_id": zone.id,
-                "valeurs": after_values,
-                "modifications": _changed_values(before_values, after_values),
-            },
-        )
+        changes = _changed_values(before_values, after_values)
+        if changes or previous_block_id == zone.block_id:
+            AuditLog.objects.create(
+                organization=zone.organization,
+                user=self.request.user,
+                action=AuditLog.Action.UPDATE,
+                object_type="thermal_zone",
+                object_id=zone.name,
+                description=f"Thermal zone updated: {zone.name}",
+                metadata={
+                    "thermal_zone_id": zone.id,
+                    "valeurs": after_values,
+                    "modifications": changes,
+                },
+            )
 
     def destroy(self, request, *args, **kwargs):
         # Outside the active institution the location is not found at all.

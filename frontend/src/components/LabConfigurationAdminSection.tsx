@@ -47,10 +47,6 @@ import PolypbaseIcon from './PolypbaseIcon';
 import LocationBlocksAdminPanel from './LocationBlocksAdminPanel';
 import styles from './LabConfigurationAdminSection.module.css';
 
-function tAnticipated(t: Translator, key: string) {
-  return t(key as TranslationKey);
-}
-
 async function readLocationBlocks(signal: AbortSignal) {
   const results: LocationBlock[] = [];
   const visited = new Set<string>();
@@ -287,7 +283,7 @@ export default function LabConfigurationAdminSection({
     setAnnouncement('');
     try {
       await onUpdateZone(zoneId, { block_id: blockId });
-      setAnnouncement(tAnticipated(t, 'adminLabBlockSaved'));
+      setAnnouncement(t('adminLabBlockSaved'));
     } catch (error) {
       setBlockAssignmentError({
         zoneId,
@@ -404,7 +400,7 @@ export default function LabConfigurationAdminSection({
                         )}
                       </span>
                       <label className={styles.blockAssignment}>
-                        <span>{tAnticipated(t, 'adminLabAssignBlock')}</span>
+                        <span>{t('adminLabAssignBlock')}</span>
                         <select
                           disabled={
                             blocksLoadStatus !== 'ready' ||

@@ -2,14 +2,10 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 
 import type { LocationBlock } from '../types/admin';
 import { getErrorMessage } from '../utils/errors';
-import type { Translator, TranslationKey } from '../i18n';
+import type { Translator } from '../i18n';
 import PolypbaseIcon from './PolypbaseIcon';
 import { LoadingState } from './states/LoadingBlock';
 import styles from './LocationBlocksAdminPanel.module.css';
-
-function tAnticipated(t: Translator, key: string) {
-  return t(key as TranslationKey);
-}
 
 type LocationBlockPayload = Pick<LocationBlock, 'name' | 'display_order'>;
 type LocationBlockDraft = { name: string; display_order: string };
@@ -76,7 +72,7 @@ export default function LocationBlocksAdminPanel({
       setNewName('');
       setNewOrder('');
       setNameRequired(false);
-      setAnnouncement(tAnticipated(t, 'adminLabBlockSaved'));
+      setAnnouncement(t('adminLabBlockSaved'));
     } catch (error) {
       setMutationError(getErrorMessage(error, t('commonRequestFailed')));
     } finally {
@@ -121,7 +117,7 @@ export default function LocationBlocksAdminPanel({
       setEditingId(null);
       setDraft(null);
       setNameRequired(false);
-      setAnnouncement(tAnticipated(t, 'adminLabBlockSaved'));
+      setAnnouncement(t('adminLabBlockSaved'));
     } catch (error) {
       setMutationError(getErrorMessage(error, t('commonRequestFailed')));
     } finally {
@@ -140,7 +136,7 @@ export default function LocationBlocksAdminPanel({
         setDraft(null);
       }
       addButtonRef.current?.focus();
-      setAnnouncement(tAnticipated(t, 'adminLabBlockDeleted'));
+      setAnnouncement(t('adminLabBlockDeleted'));
     } catch (error) {
       setMutationError(getErrorMessage(error, t('commonRequestFailed')));
     } finally {
@@ -148,8 +144,8 @@ export default function LocationBlocksAdminPanel({
     }
   }
 
-  const nameLabel = tAnticipated(t, 'adminLabBlockName');
-  const orderLabel = tAnticipated(t, 'adminLabBlockOrder');
+  const nameLabel = t('adminLabBlockName');
+  const orderLabel = t('adminLabBlockOrder');
 
   return (
     <section
@@ -157,9 +153,7 @@ export default function LocationBlocksAdminPanel({
       aria-labelledby="location-blocks-title"
       aria-busy={loadStatus === 'loading' || undefined}
     >
-      <h3 id="location-blocks-title">
-        {tAnticipated(t, 'adminLabBlocksTitle')}
-      </h3>
+      <h3 id="location-blocks-title">{t('adminLabBlocksTitle')}</h3>
       <form className={styles.createForm} onSubmit={createBlock}>
         <label className={styles.field}>
           <span>{nameLabel}</span>
@@ -188,7 +182,7 @@ export default function LocationBlocksAdminPanel({
               className={styles.fieldError}
               id="location-block-create-name-error"
             >
-              {tAnticipated(t, 'adminLabBlockNameRequired')}
+              {t('adminLabBlockNameRequired')}
             </span>
           ) : null}
         </label>
@@ -209,7 +203,7 @@ export default function LocationBlocksAdminPanel({
           disabled={busy}
           type="submit"
         >
-          {tAnticipated(t, 'adminLabAddBlock')}
+          {t('adminLabAddBlock')}
         </button>
       </form>
 
@@ -232,9 +226,7 @@ export default function LocationBlocksAdminPanel({
           </button>
         </div>
       ) : blocks.length === 0 ? (
-        <p className="muted compact-text">
-          {tAnticipated(t, 'adminLabNoBlocks')}
-        </p>
+        <p className="muted compact-text">{t('adminLabNoBlocks')}</p>
       ) : (
         <div className="member-table-shell">
           <table className={`member-table ${styles.table}`}>
@@ -281,7 +273,7 @@ export default function LocationBlocksAdminPanel({
                               className={styles.fieldError}
                               id={`location-block-${block.id}-name-error`}
                             >
-                              {tAnticipated(t, 'adminLabBlockNameRequired')}
+                              {t('adminLabBlockNameRequired')}
                             </span>
                           ) : null}
                         </label>
