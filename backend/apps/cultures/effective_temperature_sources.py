@@ -63,7 +63,7 @@ from .historical_location_transitions import (
     _zone_for,
     rule_applies,
 )
-from .location_history_diagnostics import _read_only_snapshot
+from .read_only_snapshot import read_only_snapshot
 from .models import MOVEMENT_WEEK_TIME_ZONE, Box, ThermalZone
 
 
@@ -82,7 +82,7 @@ def preview_box_temperature(
     transaction it inherits the caller's isolation and cannot guarantee a
     coherent cross-loader snapshot; SQLite has no equivalent guarantee.
     """
-    with _read_only_snapshot():
+    with read_only_snapshot():
         source = load_box_source_history(organization_id=organization_id, box_id=box_id)
         history = project_history(source, operations=operations, anchors=anchors)
         thermal = load_box_thermal_sources(
@@ -98,7 +98,7 @@ def load_box_thermal_sources(
     start, end = utc(start), utc(end)
     if start >= end:
         raise ValueError("The thermal preview window must be nonempty.")
-    with _read_only_snapshot():
+    with read_only_snapshot():
         box = Box.objects.filter(
             pk=box_id,
             organization_id=organization_id,

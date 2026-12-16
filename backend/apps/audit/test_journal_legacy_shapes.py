@@ -643,6 +643,34 @@ class ProjectionRebuildTests(LegacyShapeFixtures, TestCase):
         self.assertIn("3 rows checked, 0 updated, 0 created.", again)
         self.assertEqual(self._audit_state(), audit_before)
 
+    def test_rebuild_fills_missing_superuser_author_snapshot(self):
+        superuser = get_user_model().objects.create_user(
+            username="shape-superuser",
+            email="shape-superuser@example.invalid",
+            first_name="Sage",
+            last_name="Superuser",
+            password="secret",
+            is_staff=True,
+            is_superuser=True,
+        )
+        log = self._log(
+            user=superuser,
+            action="update",
+            object_type="legacy_widget",
+            description="Superuser legacy action",
+        )
+        self._stale_projection(log, author_name="")
+        audit_before = self._audit_state()
+
+        output = self._rebuild(organization_id=self.organization.pk)
+
+        self.assertIn("1 rows checked, 1 updated, 0 created.", output)
+        projection = AuditJournalProjection.objects.get(audit=log)
+        self.assertEqual(projection.author_name, "Sage Superuser")
+        self.assertEqual(self._audit_state(), audit_before)
+        again = self._rebuild(organization_id=self.organization.pk)
+        self.assertIn("1 rows checked, 0 updated, 0 created.", again)
+
     def test_rebuild_creates_missing_rows_and_keeps_other_institutions(self):
         local = self._log(
             action="update",

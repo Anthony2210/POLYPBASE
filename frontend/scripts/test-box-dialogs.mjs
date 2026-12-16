@@ -1020,7 +1020,9 @@ test('close stays 44px and long titles/context, fields and translated footer lab
     '0',
   );
   assert.equal(
-    rule('.box-dialog-body :is(input, select, textarea)')['max-width'],
+    rule(
+      '.box-dialog-body :is( input:where(:not([type="checkbox"]):not([type="radio"])), select, textarea )',
+    )['max-width'],
     '100%',
   );
 });

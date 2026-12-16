@@ -28,6 +28,8 @@ const required = new Set([
   'Overview keeps its data across the organization switch',
   'Overview keeps its data on a resolved first load',
   'Overview draws the reconstructed historical move like the box page',
+  'a checkbox is a small mark, not a full-width 44 px field, on desktop',
+  'the label hit area reaches 44 px on coarse pointers without enlarging the box',
 ]);
 let summary;
 
@@ -46,6 +48,7 @@ async function* observe(events) {
 const files = [
   fileURLToPath(new URL('./qa-admin-desktop-browser.mjs', import.meta.url)),
   fileURLToPath(new URL('./qa-box-dialogs-browser.mjs', import.meta.url)),
+  fileURLToPath(new URL('./qa-checkbox-browser.mjs', import.meta.url)),
   fileURLToPath(new URL('./qa-labels-browser.mjs', import.meta.url)),
   fileURLToPath(
     new URL('./qa-overview-movements-browser.mjs', import.meta.url),

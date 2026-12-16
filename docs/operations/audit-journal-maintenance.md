@@ -50,8 +50,10 @@ For each institution, the rebuild reads audit rows in primary-key batches of
 - rewrites only the derived fields that changed: action code, group, facts,
   detail facts, comparison, search text, box link, legacy-import label, journal
   visibility, correction and recorded-measurement flags;
-- keeps the stored author name and location name snapshots when they are not
-  empty, so a rebuild does not replace names that were captured earlier;
+- keeps non-empty author and location snapshots, so a rebuild does not replace
+  names that were captured earlier;
+- fills an empty author name only when the current author identity now resolves
+  safely;
 - creates any missing projection, like the default mode.
 
 It prints, per institution, the rows checked, updated, and created. A second
