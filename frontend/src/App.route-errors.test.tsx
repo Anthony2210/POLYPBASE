@@ -159,9 +159,9 @@ describe('App route-level error and session expiry recovery', () => {
     });
 
     render(<App />);
-    await screen.findByRole('checkbox', { name: 'À imprimer (1)' });
+    await screen.findByRole('button', { name: 'À imprimer (1)' });
     await userEvent.click(
-      screen.getByRole('checkbox', { name: 'À imprimer (1)' }),
+      screen.getByRole('button', { name: 'À imprimer (1)' }),
     );
     await userEvent.click(
       screen.getByRole('button', { name: 'Ajouter 1 résultat' }),
@@ -177,9 +177,7 @@ describe('App route-level error and session expiry recovery', () => {
     await waitFor(() => expect(labelFetches).toBe(2));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('.page-loader-labels')).toBeNull();
-    expect(
-      screen.getByRole('checkbox', { name: 'À imprimer (0)' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'À imprimer (0)' })).toBeTruthy();
     expect(screen.getByText('Toutes les étiquettes sont à jour.')).toBeTruthy();
     expect(printQrLabels).toHaveBeenCalledTimes(1);
 
