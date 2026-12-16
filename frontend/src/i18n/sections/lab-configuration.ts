@@ -29,11 +29,7 @@ export const labConfiguration = {
     en: 'Add location',
     ja: '設置場所を追加',
   },
-  adminLabAssignBlock: {
-    fr: 'Bloc d’emplacement',
-    en: 'Location block',
-    ja: '設置場所ブロック',
-  },
+
   adminLabBlockDeleted: {
     fr: 'Bloc supprimé.',
     en: 'Block deleted.',

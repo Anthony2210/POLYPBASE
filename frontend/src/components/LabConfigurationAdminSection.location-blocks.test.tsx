@@ -113,7 +113,7 @@ describe('LabConfigurationAdminSection location blocks', () => {
       unassigned.queryByRole('button', { name: t('adminLabChooseLocations') }),
     ).toBeNull();
     expect(
-      screen.queryByRole('columnheader', { name: t('adminLabAssignBlock') }),
+      screen.queryByRole('columnheader', { name: 'Location block' }),
     ).toBeNull();
   });
 
@@ -123,9 +123,7 @@ describe('LabConfigurationAdminSection location blocks', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Edit Warm room' }),
     );
-    expect(
-      screen.queryByRole('combobox', { name: t('adminLabAssignBlock') }),
-    ).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
     expect(
       within(screen.getByRole('row', { name: /Warm room/ })).queryByText(
         t('adminLabNoBlock'),

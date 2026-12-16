@@ -94,20 +94,7 @@
       "source_sha256": "db07192b3f0df91387b16dea0cd58633acaa0c8f0be2d049a9ca05bc8aca0659"
     }
   },
-  "adminLabAssignBlock": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "d5c404b684c17df9e15d0037df4881859eb7482b2b3c4c51387271c17d3ce8fe"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "d5c404b684c17df9e15d0037df4881859eb7482b2b3c4c51387271c17d3ce8fe"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "feb35381f4460e5ffd3fe80768f30937baeb0e3df7aa13d1891a7131521e2abd"
-    }
-  },
+
   "adminLabBlockDeleted": {
     "fr": {
       "status": "ai",
