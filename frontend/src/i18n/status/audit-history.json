@@ -1137,6 +1137,48 @@
       "source_sha256": "6fe172993735e1f0a20c0522ccb71e7e439bd912fc32e2ff9ab5bdb49df2d298"
     }
   },
+  "auditActionLocationBlockCreatedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ad44ed8329df8485fadca9fe3b14278911cb00f25030d068c53ff8bcfede699a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ad44ed8329df8485fadca9fe3b14278911cb00f25030d068c53ff8bcfede699a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c54429803e46a99329f27ab4471d64bdf0a4023eb15f951829a7dcd5faeb6c06"
+    }
+  },
+  "auditActionLocationBlockDeletedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "9bfa0dd0aa1856d50b33aa26c59dd7f8c6722460eff4d381e51d3786c6cd15b4"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "9bfa0dd0aa1856d50b33aa26c59dd7f8c6722460eff4d381e51d3786c6cd15b4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "af240c45b8c2f20102daf724d7c24830ec695814b7db38dc6d9e19f26253e5d9"
+    }
+  },
+  "auditActionLocationBlockUpdatedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "402c5d6861a3b5f2db1c3c3ae55b7ebf7ecd900ab8ff7fc704c797b560306890"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "402c5d6861a3b5f2db1c3c3ae55b7ebf7ecd900ab8ff7fc704c797b560306890"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "da4316aef653c96ba0fe9d14139a049de0b09d9669eba8dbc96c50fba002fb1f"
+    }
+  },
   "auditActionLocationCreatedText": {
     "fr": {
       "status": "ai",
@@ -1842,6 +1884,34 @@
     "ja": {
       "status": "ai",
       "source_sha256": "b1b88b4597d6bfd00ed647fa5e7055aeee1c031359e6f20cdb4b6bb4cffaede6"
+    }
+  },
+  "auditActionThermalZoneBlockAssignedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "28253013160383bc80d0a5c567a8da79f9242aa62214ca8d5f1fbba990ac3e70"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "28253013160383bc80d0a5c567a8da79f9242aa62214ca8d5f1fbba990ac3e70"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b17bbe7ac489cbd4e4170f383d882fea1af03973f4a05c5b77c9c324c7148f7"
+    }
+  },
+  "auditActionThermalZoneBlockClearedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "47ecc47de5d25816eae1250e7f9ee1d3fce69f7dc750553acbe7c50ef6123673"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "47ecc47de5d25816eae1250e7f9ee1d3fce69f7dc750553acbe7c50ef6123673"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5fabf1b822d28e8c0bf2110f6df91dd9181008d996d0b31148a19fc41c2d90f7"
     }
   },
   "auditActionTransfer": {

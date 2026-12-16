@@ -151,7 +151,7 @@
       ]
     },
     "backend/apps/cultures/api_views.py": {
-      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "reason": "Preserve existing direct writers; the location block writer prepares catalogue actions inside its domain transaction.",
       "sites": [
         {"scope": "BoxAccessAPIView.post", "operation": "create", "fingerprint": "78cffc9c402b036b1b3908a8ca477f081b6c5df644082de27cb240fbd291335d", "count": 1},
         {"scope": "BoxScanAPIView.post", "operation": "create", "fingerprint": "959c3d4eae6f42d7c0cc24e5948424eb7cf0d8a731717a03c881d47b79d8116d", "count": 1},
@@ -160,7 +160,8 @@
         {"scope": "ThermalZoneListCreateAPIView.perform_create", "operation": "create", "fingerprint": "550d61ef12dcbdc5be12492f467c8aa44d29be74f68a2b6a64f44470e663b009", "count": 1},
         {"scope": "ThermalZoneManualSalinityAPIView.patch", "operation": "create", "fingerprint": "7fb71c3d9a629c63c1e47aa8a83b2baf16d27c5aee9379cfd26172334fd77fbd", "count": 1},
         {"scope": "ThermalZoneManualSalinityAPIView.post", "operation": "create", "fingerprint": "0db654cab737b3b50b8c9b7151356a7237e22cfc83e52b12e2384edd2d53ab96", "count": 1},
-        {"scope": "ThermalZoneManualTemperatureAPIView.post", "operation": "create", "fingerprint": "7313665a1d4431f29d041b2e9b3f105b3568b66fd90e694e8572c859b4d2439b", "count": 1}
+        {"scope": "ThermalZoneManualTemperatureAPIView.post", "operation": "create", "fingerprint": "7313665a1d4431f29d041b2e9b3f105b3568b66fd90e694e8572c859b4d2439b", "count": 1},
+        {"scope": "_record_location_block_audit", "operation": "create", "fingerprint": "0bc1e91eb8baa417c0daf717931ec8a78b95d5cc52f2a5567cbaf2939b384263", "count": 1}
       ]
     },
     "backend/apps/cultures/automatic_box_creation.py": {
@@ -343,6 +344,7 @@
         {"scope": "HistoryAuditLookupTests.test_synthetic_before_after_sqlite_full_identity_index_plans", "operation": "bulk_create", "fingerprint": "5b33d5a6cc9e83d9433ff0282ea18fd78d07d1b87a6ef91055039d9a45f50ba4", "count": 1}
       ]
     },
+
     "backend/apps/cultures/test_history_revision_postgres_ci.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [

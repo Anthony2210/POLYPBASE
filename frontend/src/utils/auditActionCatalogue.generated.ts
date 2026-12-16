@@ -1025,6 +1025,81 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "location_block_created",
+      "group": "environment",
+      "order": 17,
+      "sentence_key": "auditActionLocationBlockCreatedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "location_block_updated",
+      "group": "environment",
+      "order": 18,
+      "sentence_key": "auditActionLocationBlockUpdatedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "location_block_deleted",
+      "group": "environment",
+      "order": 19,
+      "sentence_key": "auditActionLocationBlockDeletedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "thermal_zone_block_assigned",
+      "group": "environment",
+      "order": 20,
+      "sentence_key": "auditActionThermalZoneBlockAssignedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "thermal_zone_block_cleared",
+      "group": "environment",
+      "order": 21,
+      "sentence_key": "auditActionThermalZoneBlockClearedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "password_reset",
       "group": "accounts",
       "order": 1,
