@@ -1515,7 +1515,7 @@ test('a reconstructed historical movement draws a red labelled line and the temp
   assert.equal(plain.props.d, `M${from},${yA}H${to}V${yB}`);
 });
 
-test('timeline points respect gaps and chart windows and stay on the count scale', () => {
+test('timeline points stay connected across long active gaps and respect chart windows', () => {
   const { chart } = chartHarness();
   const state = {
     id: 1,
@@ -1541,7 +1541,7 @@ test('timeline points respect gaps and chart windows and stay on the count scale
   assert.equal(
     chart.splitTrendPointsOnGaps([state, { ...state, date: '2026-09-26' }])
       .length,
-    2,
+    1,
   );
   assert.equal(
     chart.buildGeometry(
@@ -1556,6 +1556,62 @@ test('timeline points respect gaps and chart windows and stay on the count scale
     ).plottedMeasurements.length,
     0,
   );
+});
+
+test('biological series break across a lifecycle inactive period', () => {
+  const { chart } = chartHarness();
+  const records = [
+    { id: 1, date: '2026-09-15', polypCount: 0, ephyraeCount: 4 },
+    { id: 2, date: '2026-09-26', polypCount: 8, ephyraeCount: 2 },
+  ];
+  const events = [
+    { id: 'stop', kind: 'deactivation', date: '2026-09-19', title: '' },
+    { id: 'resume', kind: 'reactivation', date: '2026-09-23', title: '' },
+  ];
+  const result = chart.buildGeometry(
+    records,
+    [],
+    events,
+    '2026-09-01',
+    '2026-09-30',
+    true,
+  );
+  assert.equal(result.measurementSegments.length, 2);
+  assert.equal(result.polypSegments.length, 2);
+  assert.equal(result.plottedMeasurements.length, 2);
+  assert.equal(result.hitAreas.length, 2);
+});
+
+test('biological series break across uncovered location periods', () => {
+  const { chart } = chartHarness();
+  const records = [
+    { id: 1, date: '2026-09-15', polypCount: 5, ephyraeCount: 1 },
+    { id: 2, date: '2026-09-26', polypCount: 8, ephyraeCount: 2 },
+  ];
+  const locations = [
+    {
+      id: 1,
+      name: 'Zone 1',
+      startsAt: '2026-09-01',
+      endsAt: '2026-09-18',
+    },
+    {
+      id: 2,
+      name: 'Zone 2',
+      startsAt: '2026-09-22',
+      endsAt: null,
+    },
+  ];
+  const result = chart.buildGeometry(
+    records,
+    locations,
+    [],
+    '2026-09-01',
+    '2026-09-30',
+    true,
+  );
+  assert.equal(result.measurementSegments.length, 2);
+  assert.equal(result.polypSegments.length, 2);
 });
 
 test('same-day measurements and states retain separate, nonzero pointer hit areas', () => {
