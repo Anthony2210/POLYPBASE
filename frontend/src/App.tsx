@@ -1468,11 +1468,9 @@ export default function App() {
       isActive &&
       requestGeneration === organizationRequestGenerationRef.current;
 
-    async function loadOverview(background: boolean) {
+    async function loadOverview({ background }: { background: boolean }) {
       try {
-        const overview = await apiGet<OverviewPageResponse>(OVERVIEW_PATH, {
-          cache: 'no-store',
-        });
+        const overview = await apiGet<OverviewPageResponse>(OVERVIEW_PATH);
         if (!isCurrentRequest()) return;
         overviewLoadedDayRef.current = calendarDayNumber(new Date());
         setData((current) => ({
@@ -1489,7 +1487,7 @@ export default function App() {
     }
 
     if (data.overview === null) {
-      void loadOverview(false);
+      void loadOverview({ background: false });
       return () => {
         isActive = false;
       };
@@ -1500,7 +1498,7 @@ export default function App() {
       if (overviewLoadedDayRef.current === calendarDayNumber(new Date()))
         return;
       overviewRefreshRef.current = true;
-      void loadOverview(true).finally(() => {
+      void loadOverview({ background: true }).finally(() => {
         overviewRefreshRef.current = false;
       });
     };
@@ -3990,7 +3988,7 @@ export default function App() {
 
                 {activeTab === 'overview' && (
                   <OverviewView
-                    key={`${activeOrganizationId}:${data.overview?.history_start_date}:${data.overview?.history_end_date}`}
+                    key={activeOrganizationId}
                     loadHistory={loadOverviewHistory}
                     loadChartBatch={loadOverviewChartBatch}
                     institutionName={activeOrganization?.name ?? ''}
