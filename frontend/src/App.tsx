@@ -147,6 +147,7 @@ import {
   type MeasurementPayloadValues as MeasurementPayload,
 } from './utils/boxMeasurement';
 import { getErrorMessage } from './utils/errors';
+import { calendarDayNumber } from './utils/dateFormat';
 import {
   getPasswordResetRoute,
   isPublicAuthPath,
@@ -438,6 +439,12 @@ export default function App() {
   const overviewPlanningRefreshRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
+  // Local day number of the Overview currently in memory. A tablet left open
+  // across midnight must not keep showing the previous day's planning counters
+  // and box statuses, so the loaded day decides when to refresh in the
+  // background.
+  const overviewLoadedDayRef = useRef<number | null>(null);
+  const overviewRefreshRef = useRef(false);
 
   function setOverviewPlanningWrites(
     update: (current: OverviewPlanningWrites) => OverviewPlanningWrites,
@@ -1441,13 +1448,17 @@ export default function App() {
     [operationGeneration],
   );
 
+  // The Overview counters and box statuses depend on the server's current day.
+  // Load it once, then keep it fresh in the background whenever the local day
+  // changed since it was loaded: on return to the tab, when the app becomes
+  // visible again, and at local midnight while the page stays open. The
+  // full-page loader is reserved for the first load.
   useEffect(() => {
     if (
       isLoginRoute ||
       needsOrganizationChoice ||
       activeOrganizationId == null ||
-      activeTab !== 'overview' ||
-      data.overview !== null
+      activeTab !== 'overview'
     )
       return;
 
@@ -1457,26 +1468,77 @@ export default function App() {
       isActive &&
       requestGeneration === organizationRequestGenerationRef.current;
 
-    async function loadOverview() {
+    async function loadOverview(background: boolean) {
       try {
-        const overview = await apiGet<OverviewPageResponse>(OVERVIEW_PATH);
+        const overview = await apiGet<OverviewPageResponse>(OVERVIEW_PATH, {
+          cache: 'no-store',
+        });
         if (!isCurrentRequest()) return;
+        overviewLoadedDayRef.current = calendarDayNumber(new Date());
         setData((current) => ({
           ...current,
           overview: decodeOverviewPageResponse(overview),
         }));
       } catch (requestError) {
-        if (!isCurrentRequest()) return;
+        // A failed background refresh keeps the current content on screen.
+        if (!isCurrentRequest() || background) return;
         const applicationError = await getApplicationError(requestError);
         if (!isCurrentRequest()) return;
         setError(applicationError);
       }
     }
 
-    loadOverview();
+    if (data.overview === null) {
+      void loadOverview(false);
+      return () => {
+        isActive = false;
+      };
+    }
+
+    const refreshIfDayChanged = () => {
+      if (overviewRefreshRef.current) return;
+      if (overviewLoadedDayRef.current === calendarDayNumber(new Date()))
+        return;
+      overviewRefreshRef.current = true;
+      void loadOverview(true).finally(() => {
+        overviewRefreshRef.current = false;
+      });
+    };
+
+    // Returning to the Overview is a trigger, like a tablet waking up.
+    refreshIfDayChanged();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refreshIfDayChanged();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', refreshIfDayChanged);
+
+    // Wake up just after each local midnight so a page left open still rolls
+    // over to the new day.
+    let midnightTimer: number;
+    const scheduleMidnight = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+      );
+      midnightTimer = window.setTimeout(
+        () => {
+          refreshIfDayChanged();
+          scheduleMidnight();
+        },
+        nextMidnight.getTime() - now.getTime() + 1000,
+      );
+    };
+    scheduleMidnight();
 
     return () => {
       isActive = false;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', refreshIfDayChanged);
+      window.clearTimeout(midnightTimer);
     };
   }, [
     activeOrganizationId,
