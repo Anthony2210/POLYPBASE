@@ -25,6 +25,7 @@ backend/.env.prod-copy
 # (fixed path ~/.polypbase/prodcopy-server-marker); never commit a copy of it.
 .prodcopy-server-marker
 .polypbase/prodcopy-server-marker
+prodcopy-accounts.env
 
 # Real Aquarium files and temporary prototypes stay outside Git.
 /data/

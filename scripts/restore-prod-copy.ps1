@@ -6,13 +6,15 @@ set up the one-time local server marker with -InitProdCopyServer.
 .DESCRIPTION
 Restores a pg_dump custom-format backup (PostgreSQL 18) from -DumpPath into
 the dedicated local database polypbase_prodcopy, then migrates it to this
-checkout's schema and anonymizes it in place.
+checkout's schema, anonymizes it in place and provisions local role accounts
+when the user profile contains their configuration.
 
 Safety rules enforced here:
 - the PostgreSQL target must be local (localhost, 127.0.0.1 or ::1) and uses
   the host and port configured in backend/.env;
-- before the confirmation prompt, and again right before EACH destructive
-  step (dropdb, createdb, pg_restore, migrate, anonymize_prod_copy),
+- before the confirmation prompt, and again right before EACH write step
+  (dropdb, createdb, pg_restore, migrate, anonymize_prod_copy,
+  and optional prodcopy_local_accounts and createsuperuser),
   'manage.py prodcopy_server check' must prove that the connected server
   runs on THIS machine and is the dedicated prod-copy cluster; the first
   failure stops the script before that step. A loopback port can be a tunnel or a container port forward, so
@@ -263,7 +265,7 @@ try {
 
     # Server identity proof before the confirmation prompt, then again right
     # before EACH destructive step (dropdb, createdb, pg_restore, migrate,
-    # anonymize): the server behind the configured port can change while the
+    # anonymize, optional local account setup): the server can change while the
     # operator reads the prompt or while a long restore runs (for example a
     # tunnel opened meanwhile). The first failure stops everything.
     Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'the confirmation prompt'
@@ -311,8 +313,20 @@ try {
         ) -Failure 'anonymize_prod_copy failed; do not browse or share the copy before re-running it.'
 
         Write-Host ''
-        $create = Read-Host 'Create a local superuser for sign-in? The copy has unusable passwords (y/N)'
+        $accountsFile = Join-Path $HOME '.polypbase/prodcopy-accounts.env'
+        if (Test-Path -LiteralPath $accountsFile -PathType Leaf) {
+            Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'prodcopy_local_accounts'
+            Invoke-Checked -FilePath $uvPath -ArgumentList @(
+                'run', '--frozen', 'python', 'manage.py', 'prodcopy_local_accounts'
+            ) -Failure 'Local role account setup failed after anonymization; fix the configuration and run prodcopy_local_accounts (see docs/operations/local-prod-copy.md).'
+        }
+        else {
+            Write-Host 'To set up local role accounts, create %USERPROFILE%\.polypbase\prodcopy-accounts.env using docs/operations/local-prod-copy.md.'
+        }
+
+        $create = Read-Host 'Create a separate local superuser for sign-in? (y/N)'
         if ($create -match '^[Yy]') {
+            Invoke-ProdCopyServerCommand -Action check -UvPath $uvPath -Saved $savedEnv -Before 'createsuperuser'
             & $uvPath run --frozen python manage.py createsuperuser
             if ($LASTEXITCODE -ne 0) { throw 'createsuperuser failed; retry with: uv run python manage.py createsuperuser' }
         }
