@@ -1609,7 +1609,8 @@ function incrementCountValue(currentValue: string, increment: number) {
 
 function decrementCountValue(currentValue: string) {
   const parsed = parsePositiveInteger(currentValue);
-  if (parsed == null) return currentValue;
+  // An empty field is not zero on its own, but pressing "-" commits a real 0.
+  if (parsed == null) return currentValue.trim() ? currentValue : '0';
   return String(Math.max(parsed - 1, 0));
 }
 

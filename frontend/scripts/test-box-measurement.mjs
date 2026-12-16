@@ -35,10 +35,7 @@ for (const [input, expected] of [
     assert.equal(appHarness().context.parsePositiveInteger(input), expected);
   });
 }
-test('invalid counts never reach the biological mutation, while zero and exponent integers do', async () => {
-  const h = appHarness();
-  const saved = [];
-  const errors = [];
+function installSaveMeasurementHarness(h, { saved, errors = [], form }) {
   Object.assign(h.context, {
     box: { id: 7 },
     isSaving: false,
@@ -49,13 +46,7 @@ test('invalid counts never reach the biological mutation, while zero and exponen
     operationLifetimeRef: { current: true },
     isOperationCurrent: () =>
       h.context.organizationRequestGenerationRef.current === 0,
-    form: {
-      measuredOn: '2026-09-16',
-      polypCount: '1.5',
-      ephyraeCount: '0',
-      salinity: '32.15',
-      notes: '',
-    },
+    form,
     setSaveError(value) {
       errors.push(value);
     },
@@ -67,6 +58,22 @@ test('invalid counts never reach the biological mutation, while zero and exponen
     triggerHaptic() {},
     onCreateMeasurement: async (_id, payload) => {
       saved.push(payload);
+    },
+  });
+}
+test('invalid counts never reach the biological mutation, while zero and exponent integers do', async () => {
+  const h = appHarness();
+  const saved = [];
+  const errors = [];
+  installSaveMeasurementHarness(h, {
+    saved,
+    errors,
+    form: {
+      measuredOn: '2026-09-16',
+      polypCount: '1.5',
+      ephyraeCount: '0',
+      salinity: '32.15',
+      notes: '',
     },
   });
   assert.equal(await h.context.saveMeasurement(), false);
@@ -85,6 +92,30 @@ test('count buttons preserve invalid input and clamp within the database integer
   assert.equal(context.incrementCountValue('', 1), '1');
   assert.equal(context.incrementCountValue('2147483647', 1), '2147483647');
   assert.equal(context.decrementCountValue('0'), '0');
+  assert.equal(context.decrementCountValue('3'), '2');
+});
+test('pressing minus on an empty count commits a real zero instead of leaving it blank', () => {
+  const { context } = appHarness();
+  assert.equal(context.decrementCountValue(''), '0');
+  assert.equal(context.decrementCountValue('   '), '0');
+});
+test('a zero committed by minus on an empty field is saved as 0, not null', async () => {
+  const h = appHarness();
+  const saved = [];
+  installSaveMeasurementHarness(h, {
+    saved,
+    form: {
+      measuredOn: '2026-09-16',
+      polypCount: h.context.decrementCountValue(''),
+      ephyraeCount: '0',
+      salinity: '',
+      notes: '',
+    },
+  });
+  assert.equal(h.context.form.polypCount, '0');
+  assert.equal(await h.context.saveMeasurement(), true);
+  assert.equal(saved[0].polyp_count, 0);
+  assert.notEqual(saved[0].polyp_count, null);
 });
 test('biological salinity input permits the backend two-decimal precision independently of its coarse buttons', () => {
   const app = readSource('../src/components/BoxPage.tsx');
