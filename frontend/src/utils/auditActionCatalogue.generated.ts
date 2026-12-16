@@ -558,6 +558,27 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "historical_movement_reconstructed",
+      "group": "boxes",
+      "order": 17,
+      "sentence_key": "auditActionHistoricalMovementReconstructedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionHistoricalMovementReconstructedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "subculture_created",
       "group": "subcultures",
       "order": 1,
@@ -1586,6 +1607,42 @@ export const auditActionCatalogue = {
         }
       },
       "fallback_sentence_key": "auditActionInstitutionSpeciesWormsNameUpdatedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "species_reference_updated",
+      "group": "references",
+      "order": 15,
+      "sentence_key": "auditActionSpeciesReferenceUpdatedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "species": {
+          "type": "species",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionSpeciesReferenceUpdatedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "provenance_code_country_recorded",
+      "group": "references",
+      "order": 16,
+      "sentence_key": "auditActionProvenanceCodeCountryRecordedText",
+      "fact_schema_version": 1,
+      "facts": {},
       "correction": false,
       "comparison_kind": "none",
       "journals": [

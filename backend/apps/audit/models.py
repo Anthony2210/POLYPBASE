@@ -133,7 +133,33 @@ class AuditLog(models.Model):
         return f"{self.get_action_display()} - {self.created_at:%Y-%m-%d %H:%M}"
 
 
+# Fields that classification derives from the immutable audit row. Only the
+# maintenance rebuild may rewrite them; author and location snapshots stay.
+PROJECTION_REBUILD_FIELDS = frozenset(
+    {
+        "action_code",
+        "group_code",
+        "facts",
+        "detail_facts",
+        "comparison",
+        "search_text",
+        "box_id",
+        "legacy_import",
+        "admin_visible",
+        "personal_visible",
+        "is_correction",
+        "hides_recorded_measurement",
+    }
+)
+
+
 class AuditJournalProjectionQuerySet(models.QuerySet):
+    def replace_derived_fields(self, **fields):
+        """Rewrite derived fields; reserved for ``project_audit_journal --rebuild``."""
+        if not fields or not set(fields) <= PROJECTION_REBUILD_FIELDS:
+            raise ValidationError("Only derived projection fields can be rebuilt.")
+        return super().update(**fields)
+
     def update(self, **kwargs):
         if (
             kwargs

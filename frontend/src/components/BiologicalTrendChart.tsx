@@ -284,12 +284,12 @@ type TemperatureConnectionPoint = {
   bridge?: boolean;
 };
 
-export function buildTemperatureConnections(
-  points: readonly TrendTemperature[],
-  steps: ReadonlyMap<string, number> = new Map(),
-  locations: readonly TrendLocation[] = [],
-  events: readonly TrendEvent[] = [],
-) {
+type LifecycleGap = { start: number; end: number };
+
+function resolveLifecycleGaps(
+  locations: readonly TrendLocation[],
+  events: readonly TrendEvent[],
+): LifecycleGap[] {
   const instant = (value: string) =>
     new Date(value.length === 10 ? `${value}T00:00:00` : value).getTime();
   const orderedLocations = [...locations].sort(
@@ -311,7 +311,7 @@ export function buildTemperatureConnections(
       (period) => Number.isFinite(period.start) && period.end >= period.start,
     )
     .sort((a, b) => a.start - b.start);
-  const covered: Array<{ start: number; end: number }> = [];
+  const covered: LifecycleGap[] = [];
   for (const period of periods) {
     const previous = covered[covered.length - 1];
     if (previous && period.start <= previous.end)
@@ -337,6 +337,18 @@ export function buildTemperatureConnections(
     );
     if (Number.isFinite(start) && end > start) gaps.push({ start, end });
   }
+  return gaps;
+}
+
+export function buildTemperatureConnections(
+  points: readonly TrendTemperature[],
+  steps: ReadonlyMap<string, number> = new Map(),
+  locations: readonly TrendLocation[] = [],
+  events: readonly TrendEvent[] = [],
+) {
+  const instant = (value: string) =>
+    new Date(value.length === 10 ? `${value}T00:00:00` : value).getTime();
+  const gaps = resolveLifecycleGaps(locations, events);
   // A step can only rise where a recorded occupancy opens or a movement marker
   // stands; both are known instants, never a plotted sample's position.
   const moveInstants = [
@@ -1825,17 +1837,21 @@ export function buildDiamondPath(x: number, y: number, radius: number) {
   return `M${x} ${y - radius} L${x + radius} ${y} L${x} ${y + radius} L${x - radius} ${y} Z`;
 }
 
-export function splitTrendPointsOnGaps(points: TrendPoint[]): TrendPoint[][] {
+export function splitTrendPointsOnGaps(
+  points: TrendPoint[],
+  lifecycleGaps: readonly LifecycleGap[] = [],
+): TrendPoint[][] {
   const segments: TrendPoint[][] = [];
-  const calendarDay = (date: string) => {
-    const [year, month, day] = date.slice(0, 10).split('-').map(Number);
-    return Date.UTC(year, month - 1, day);
-  };
+  const instant = (date: string) =>
+    new Date(`${date.slice(0, 10)}T00:00:00`).getTime();
   points.forEach((point, index) => {
     const previous = points[index - 1];
     if (
       !previous ||
-      (calendarDay(point.date) - calendarDay(previous.date)) / 86400000 > 10
+      lifecycleGaps.some(
+        (gap) =>
+          gap.start < instant(point.date) && gap.end > instant(previous.date),
+      )
     ) {
       segments.push([]);
     }
@@ -2091,6 +2107,7 @@ export function buildGeometry(
       }),
     );
 
+  const lifecycleGaps = resolveLifecycleGaps(locations, events);
   return {
     countHeight,
     countLine,
@@ -2115,8 +2132,9 @@ export function buildGeometry(
       plottedMeasurements.filter(
         (point): point is TrendMeasurement => !('kind' in point),
       ),
+      lifecycleGaps,
     ),
-    polypSegments: splitTrendPointsOnGaps(plottedMeasurements),
+    polypSegments: splitTrendPointsOnGaps(plottedMeasurements, lifecycleGaps),
     padding,
     plotHeight,
     plotTop,

@@ -304,9 +304,15 @@ def _server_marker(cursor):
     return row[0] if row else None
 
 
-def require_local_prodcopy_server():
+def require_local_prodcopy_server(*, expected_database=None):
     """Run every identity proof against the current connection."""
     with connection.cursor() as cursor:
+        if expected_database is not None and _query_one(
+            cursor, "SELECT current_database()"
+        ) != (expected_database,):
+            raise CommandError(
+                f"Refusing to run: the connected database is not {expected_database}."
+            )
         refuse_production_signs(cursor)
         facts = server_facts(cursor)
         prove_local_server(facts)

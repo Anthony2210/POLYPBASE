@@ -957,6 +957,70 @@ describe('AuditJournalView', () => {
     expect(row.textContent).toContain('0,5 °C');
   });
 
+  it.each(['admin', 'personal'] as const)(
+    'shows older rows as recorded in the %s journal: action label with kept facts, or the recorded text',
+    async (mode) => {
+      vi.mocked(apiGet).mockResolvedValueOnce(
+        makeResponse({
+          results: [
+            makeEntry({
+              created_at: '2026-12-14T10:15:00+00:00',
+              action_code: 'probe_location_assignment_created',
+              group: 'environment',
+              sentence_key: 'auditActionProbeLocationAssignmentCreatedText',
+              sentence_facts_missing: true,
+              facts: { probe: 'PRB-7' },
+              details: { probe: 'PRB-7' },
+              box: null,
+              location: null,
+              recorded_text: null,
+            }),
+            makeEntry({
+              created_at: '2026-12-14T09:00:00+00:00',
+              action_code: 'legacy_generic',
+              group: 'references',
+              sentence_key: 'auditActionLegacyGenericText',
+              sentence_facts_missing: false,
+              facts: {},
+              details: {},
+              box: null,
+              location: null,
+              recorded_text: 'Legacy widget archived for ***',
+            }),
+          ],
+        }),
+      );
+
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode={mode}
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+
+      const rows = await screen.findAllByRole('listitem');
+      const [incomplete, unknown] = rows;
+      const incompleteSummary = incomplete.querySelector(
+        '.admin-audit-summary',
+      );
+      expect(incompleteSummary?.textContent).toBe('Sonde affectée');
+      expect(incomplete.textContent).not.toContain('{');
+      expect(incomplete.textContent).toContain('Sonde PRB-7');
+      expect(incomplete.textContent).not.toContain('Texte enregistré');
+
+      expect(unknown.querySelector('.admin-audit-summary')?.textContent).toBe(
+        'Action enregistrée',
+      );
+      expect(within(unknown).getByText('Texte enregistré :')).toBeTruthy();
+      expect(
+        within(unknown).getByText('Legacy widget archived for ***'),
+      ).toBeTruthy();
+    },
+  );
+
   it('wraps Administration > History rows inside the white .admin-audit-page-body card', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(makeResponse());
 
