@@ -271,11 +271,15 @@ describe('BiologicalTrendChart tooltips', () => {
         periodTemperature: null,
       },
     ]);
-    expect(container.querySelector('.bio-trend-dot.is-polyps.is-estimated')).not.toBeNull();
+    expect(
+      container.querySelector('.bio-trend-dot.is-polyps.is-estimated'),
+    ).not.toBeNull();
     fireEvent.mouseEnter(
       screen.getByRole('button', { name: /10 janv\. 2026, Polypes/ }),
     );
-    expect(within(tooltip() as HTMLElement).getByText(/0 \(Estimation\)/)).toBeTruthy();
+    expect(
+      within(tooltip() as HTMLElement).getByText(/0 \(Estimation\)/),
+    ).toBeTruthy();
   });
   it('shows the period temperature on a record tooltip', () => {
     renderChart();

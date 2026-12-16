@@ -225,9 +225,9 @@ export default function BoxPage({
     };
   }, [box?.id]);
   const defaultSalinity = getDefaultMeasurementSalinity(box, zones);
-  const [form, setForm] = useState<ReturnType<typeof getInitialMeasurementForm>>(() =>
-    getInitialMeasurementForm(defaultSalinity),
-  );
+  const [form, setForm] = useState<
+    ReturnType<typeof getInitialMeasurementForm>
+  >(() => getInitialMeasurementForm(defaultSalinity));
   const [isSaving, setIsSaving] = useState(false);
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
@@ -1079,7 +1079,9 @@ export default function BoxPage({
                           setForm((current) => ({
                             ...current,
                             polypCount: event.target.value,
-                                            polypCountEstimated: event.target.value.trim() ? current.polypCountEstimated ?? false : null,
+                            polypCountEstimated: event.target.value.trim()
+                              ? (current.polypCountEstimated ?? false)
+                              : null,
                           }))
                         }
                       />
@@ -1101,11 +1103,24 @@ export default function BoxPage({
                     <label className="measurement-estimate-field">
                       <input
                         type="checkbox"
-                        aria-checked={form.polypCountEstimated === null ? 'mixed' : form.polypCountEstimated}
-                        ref={(input) => { if (input) input.indeterminate = form.polypCountEstimated === null; }}
+                        aria-checked={
+                          form.polypCountEstimated === null
+                            ? 'mixed'
+                            : form.polypCountEstimated
+                        }
+                        ref={(input) => {
+                          if (input)
+                            input.indeterminate =
+                              form.polypCountEstimated === null;
+                        }}
                         checked={form.polypCountEstimated === true}
                         disabled={!form.polypCount.trim()}
-                        onChange={(event) => setForm((current) => ({ ...current, polypCountEstimated: event.target.checked }))}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            polypCountEstimated: event.target.checked,
+                          }))
+                        }
                       />
                       <span>{t('measurementEstimation')}</span>
                     </label>
@@ -1155,7 +1170,9 @@ export default function BoxPage({
                           setForm((current) => ({
                             ...current,
                             ephyraeCount: event.target.value,
-                                            ephyraeCountEstimated: event.target.value.trim() ? current.ephyraeCountEstimated ?? false : null,
+                            ephyraeCountEstimated: event.target.value.trim()
+                              ? (current.ephyraeCountEstimated ?? false)
+                              : null,
                           }))
                         }
                       />
@@ -1177,11 +1194,24 @@ export default function BoxPage({
                     <label className="measurement-estimate-field">
                       <input
                         type="checkbox"
-                        aria-checked={form.ephyraeCountEstimated === null ? 'mixed' : form.ephyraeCountEstimated}
-                        ref={(input) => { if (input) input.indeterminate = form.ephyraeCountEstimated === null; }}
+                        aria-checked={
+                          form.ephyraeCountEstimated === null
+                            ? 'mixed'
+                            : form.ephyraeCountEstimated
+                        }
+                        ref={(input) => {
+                          if (input)
+                            input.indeterminate =
+                              form.ephyraeCountEstimated === null;
+                        }}
                         checked={form.ephyraeCountEstimated === true}
                         disabled={!form.ephyraeCount.trim()}
-                        onChange={(event) => setForm((current) => ({ ...current, ephyraeCountEstimated: event.target.checked }))}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            ephyraeCountEstimated: event.target.checked,
+                          }))
+                        }
                       />
                       <span>{t('measurementEstimation')}</span>
                     </label>

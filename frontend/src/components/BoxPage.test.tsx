@@ -986,7 +986,9 @@ describe('BoxPage measurement form', () => {
     ) as HTMLInputElement;
     fireEvent.change(polyps, { target: { value: '0' } });
     fireEvent.change(ephyrae, { target: { value: '0' } });
-    for (const checkbox of screen.getAllByLabelText(t('measurementEstimation'))) {
+    for (const checkbox of screen.getAllByLabelText(
+      t('measurementEstimation'),
+    )) {
       expect((checkbox as HTMLInputElement).disabled).toBe(false);
     }
     const form = container.querySelector<HTMLFormElement>('form.fake-form');

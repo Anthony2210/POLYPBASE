@@ -4,20 +4,22 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('measurements', '0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more'),
+        (
+            "measurements",
+            "0023_remove_probetemperaturebucket_unique_temperature_bucket_per_probe_period_and_more",
+        ),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='biologicalmeasurement',
-            name='ephyrae_count_estimated',
+            model_name="biologicalmeasurement",
+            name="ephyrae_count_estimated",
             field=models.BooleanField(blank=True, null=True),
         ),
         migrations.AddField(
-            model_name='biologicalmeasurement',
-            name='polyp_count_estimated',
+            model_name="biologicalmeasurement",
+            name="polyp_count_estimated",
             field=models.BooleanField(blank=True, null=True),
         ),
     ]

@@ -889,7 +889,9 @@ export default function CreateBoxPanel({
           </label>
 
           <div className="create-box-initial-polyps-field">
-            <label htmlFor="create-box-initial-polyps">{t('createBoxInitialPolyps')}</label>
+            <label htmlFor="create-box-initial-polyps">
+              {t('createBoxInitialPolyps')}
+            </label>
             <input
               disabled={isLocked}
               required
@@ -915,7 +917,9 @@ export default function CreateBoxPanel({
                 type="checkbox"
                 checked={initialPolypsEstimated}
                 disabled={!initialPolyps.trim()}
-                onChange={(event) => setInitialPolypsEstimated(event.target.checked)}
+                onChange={(event) =>
+                  setInitialPolypsEstimated(event.target.checked)
+                }
               />
               <span>{t('measurementEstimation')}</span>
             </label>

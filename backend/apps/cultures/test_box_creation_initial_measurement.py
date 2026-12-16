@@ -206,11 +206,13 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
             )
 
     def test_zero_initial_polyps_is_a_real_count(self):
-        response = self.post({
-            **self.payload,
-            "initial_polyp_count": 0,
-            "initial_polyp_count_estimated": True,
-        })
+        response = self.post(
+            {
+                **self.payload,
+                "initial_polyp_count": 0,
+                "initial_polyp_count_estimated": True,
+            }
+        )
         self.assertEqual(response.status_code, 201, response.content)
         measurement = BiologicalMeasurement.objects.get()
         self.assertEqual((measurement.polyp_count, measurement.ephyrae_count), (0, 0))

@@ -221,14 +221,23 @@ export function chartBiologicalValues(
     ephyraeCountEstimated?: boolean | null;
     salinity?: string | number | null;
   },
-  labels: { polyps: string; ephyrae: string; salinity?: string; estimated?: string },
+  labels: {
+    polyps: string;
+    ephyrae: string;
+    salinity?: string;
+    estimated?: string;
+  },
 ) {
   const values: Array<{
     kind: 'polyps' | 'ephyrae' | 'salinity';
     label: string;
     value: string;
   }> = [
-    { kind: 'polyps', label: labels.polyps, value: `${reading.polypCount}${reading.polypCountEstimated === true && labels.estimated ? ` (${labels.estimated})` : ''}` },
+    {
+      kind: 'polyps',
+      label: labels.polyps,
+      value: `${reading.polypCount}${reading.polypCountEstimated === true && labels.estimated ? ` (${labels.estimated})` : ''}`,
+    },
     {
       kind: 'ephyrae',
       label: labels.ephyrae,

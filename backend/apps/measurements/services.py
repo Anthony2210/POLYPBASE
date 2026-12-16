@@ -256,7 +256,13 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
 
 
 def create_box_creation_measurement(
-    *, box, user, measured_on, polyp_count, polyp_count_estimated=False, permission_validated=False
+    *,
+    box,
+    user,
+    measured_on,
+    polyp_count,
+    polyp_count_estimated=False,
+    permission_validated=False,
 ):
     """Record the initial polyp count entered with an ordinary Box creation.
 
