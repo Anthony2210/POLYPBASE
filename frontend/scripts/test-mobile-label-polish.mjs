@@ -161,8 +161,48 @@ const labelsImports = (hooks, api) => ({
       React.createElement(
         'fieldset',
         { 'aria-label': label },
-        React.createElement('button', { type: 'button' }, expandLabel),
-        React.createElement('button', { type: 'button' }, collapseLabel),
+        React.createElement(
+          'button',
+          { type: 'button', 'aria-label': expandLabel },
+          expandLabel,
+        ),
+        React.createElement(
+          'button',
+          { type: 'button', 'aria-label': collapseLabel },
+          collapseLabel,
+        ),
+      ),
+  },
+  './FilterBar': {
+    default: ({ ariaLabel, title, className, fieldsClassName, children }) =>
+      React.createElement(
+        'section',
+        { className, 'aria-label': ariaLabel },
+        React.createElement(
+          'header',
+          null,
+          React.createElement('strong', null, title),
+        ),
+        React.createElement('div', { className: fieldsClassName }, children),
+      ),
+  },
+  './SegmentedControl': {
+    default: ({ label, options, value, onChange }) =>
+      React.createElement(
+        'fieldset',
+        { 'aria-label': label },
+        options.map((option) =>
+          React.createElement(
+            'button',
+            {
+              key: option.value,
+              type: 'button',
+              'aria-pressed': option.value === value,
+              onClick: () => onChange(option.value),
+            },
+            option.label,
+          ),
+        ),
       ),
   },
   './PageLoader': { default: () => null },
@@ -320,8 +360,8 @@ for (const language of ['fr', 'en']) {
         'the dock stays visible even at zero',
       );
       assert.ok(
-        nodes(tree).some((node) => hasClass(node, 'label-toolbar-actions')),
-        'the expand/collapse control travels with the toolbar actions',
+        nodes(tree).some((node) => hasClass(node, 'label-list-header')),
+        'the expand/collapse and bulk actions sit in the list header row',
       );
       assert.ok(
         nodes(tree).some((node) => hasClass(node, 'label-box-strain')),
@@ -424,8 +464,11 @@ for (const language of ['fr', 'en']) {
       true,
       'Print is disabled at zero while the dock stays visible',
     );
-    assert.ok(
-      nodes(tree).some((node) => hasClass(node, 'label-selection-clear')),
+    const emptyClear = byClass(tree, 'label-selection-clear');
+    assert.equal(
+      emptyClear.props.disabled,
+      true,
+      'Clear is disabled at zero instead of hidden',
     );
   });
 }
