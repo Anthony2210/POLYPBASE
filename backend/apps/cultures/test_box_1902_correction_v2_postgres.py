@@ -381,6 +381,7 @@ class Box1902CorrectionV2PostgreSQLTests(
     @classmethod
     def create_reading(cls, biology, week, reading_id):
         with transaction.atomic():
+            # Current model validation queries estimate columns absent in this schema.
             reading = HistoricalTemperatureReading(
                 biological_measurement_id=biology.pk,
                 iso_year=2025,
@@ -396,8 +397,8 @@ class Box1902CorrectionV2PostgreSQLTests(
                 [reading], fields, returning_fields=[reading._meta.pk]
             )
             reading.pk = returned[0][0]
-            HistoricalTemperatureEvidence.objects.create(
-                reading=reading,
+            evidence = HistoricalTemperatureEvidence(
+                reading_id=reading.pk,
                 source_file="Suivi_2025.xlsx",
                 source_sha256=SOURCE_SHA,
                 sheet="Semaestomeae",
@@ -414,6 +415,12 @@ class Box1902CorrectionV2PostgreSQLTests(
                 source_iso_year=2025,
                 source_iso_week=week,
             )
+            fields = [
+                field
+                for field in evidence._meta.local_concrete_fields
+                if not field.primary_key
+            ]
+            HistoricalTemperatureEvidence._base_manager._insert([evidence], fields)
 
     @classmethod
     def cleanup_cluster(cls):
