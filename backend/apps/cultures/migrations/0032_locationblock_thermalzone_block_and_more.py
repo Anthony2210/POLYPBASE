@@ -25,7 +25,6 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("name", models.CharField(max_length=120)),
-                ("display_order", models.PositiveIntegerField(blank=True, null=True)),
                 (
                     "organization",
                     models.ForeignKey(
@@ -36,7 +35,7 @@ class Migration(migrations.Migration):
                 ),
             ],
             options={
-                "ordering": ["display_order", "name", "id"],
+                "ordering": [models.functions.text.Lower("name"), "id"],
             },
         ),
         migrations.AddField(

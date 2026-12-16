@@ -16,6 +16,7 @@ from apps.cultures.models import (
     BoxMovement,
     BoxTransfer,
     IdentificationTag,
+    LocationBlock,
     SubcultureEvent,
     ThermalZone,
 )
@@ -442,6 +443,12 @@ class Command(BaseCommand):
             ),
         ]
 
+        blocks = {
+            name: LocationBlock.objects.update_or_create(organization=paris, name=name)[
+                0
+            ]
+            for name in ("ArmoireScypho", "EtuveHydro", "BainMarieHydro")
+        }
         zones = {}
         for key, organization, name, zone_type, target_temperature in zone_specs:
             zone, _created = ThermalZone.objects.update_or_create(
@@ -452,6 +459,13 @@ class Command(BaseCommand):
                     "target_temperature_c": target_temperature,
                     "is_active": True,
                     "notes": "Demo thermal zone.",
+                    "block": (
+                        blocks["ArmoireScypho"]
+                        if key in {"paris_10", "paris_15"}
+                        else blocks["EtuveHydro"]
+                        if key == "paris_incubator"
+                        else None
+                    ),
                 },
             )
             zones[key] = zone

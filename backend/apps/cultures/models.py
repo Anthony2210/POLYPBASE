@@ -87,10 +87,9 @@ class LocationBlock(models.Model):
         related_name="location_blocks",
     )
     name = models.CharField(max_length=120)
-    display_order = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
-        ordering = ["display_order", "name", "id"]
+        ordering = [models.functions.Lower("name"), "id"]
         constraints = [
             models.UniqueConstraint(
                 models.functions.Lower("name"),

@@ -86,6 +86,7 @@ from apps.cultures.api_views import (
     ProbeCreateAPIView,
     LocationBlockDetailAPIView,
     LocationBlockListCreateAPIView,
+    LocationBlockLocationsAPIView,
     ThermalZoneDeletionAPIView,
     ThermalZoneDetailAPIView,
     ThermalZoneListCreateAPIView,
@@ -458,6 +459,11 @@ urlpatterns = [
         "location-blocks/<int:pk>/",
         LocationBlockDetailAPIView.as_view(),
         name="api_location_block_detail",
+    ),
+    path(
+        "location-blocks/<int:pk>/locations/",
+        LocationBlockLocationsAPIView.as_view(),
+        name="api_location_block_locations",
     ),
     path(
         "thermal-zones/",

@@ -134,6 +134,7 @@ from .serializers import (
     SubcultureEventSerializer,
     THERMAL_ZONE_DUPLICATE_NAME_MESSAGE,
     LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE,
+    LocationBlockLocationsSerializer,
     LocationBlockSerializer,
     ThermalZoneCreateSerializer,
     ThermalZoneMovementEventSerializer,
@@ -3029,6 +3030,19 @@ def _record_location_block_audit(
     )
 
 
+def _lock_location_block_membership(organization_id, *, shared=False):
+    # Block writes lock the block before locations; individual edits lock the
+    # location before the PostgreSQL trigger locks its block. Gate both orders
+    # before either row lock, without serializing individual edits with each other.
+    if connection.vendor == "postgresql":
+        lock = "pg_advisory_xact_lock_shared" if shared else "pg_advisory_xact_lock"
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"SELECT pg_catalog.{lock}(pg_catalog.hashtextextended(%s, 0))",
+                [f"polypbase:location-blocks:{organization_id}"],
+            )
+
+
 class LocationBlockListCreateAPIView(generics.ListCreateAPIView):
     serializer_class = LocationBlockSerializer
 
@@ -3038,7 +3052,7 @@ class LocationBlockListCreateAPIView(generics.ListCreateAPIView):
             LocationBlock.objects.filter(organization=organization)
             if organization is not None
             else LocationBlock.objects.none()
-        ).order_by("display_order", "name", "id")
+        )
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -3068,6 +3082,8 @@ class LocationBlockDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
             else LocationBlock.objects.none()
         )
         if self.request.method in ("PUT", "PATCH", "DELETE"):
+            if self.request.method == "DELETE" and organization is not None:
+                _lock_location_block_membership(organization.pk)
             queryset = queryset.select_for_update()
         return queryset
 
@@ -3127,6 +3143,64 @@ class LocationBlockDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class LocationBlockLocationsAPIView(APIView):
+    """Set this block's locations atomically in the active institution.
+
+    Callers must be institution administrators. Selected locations move from
+    any previous block; omitted current members are cleared and each changed
+    location receives its specific audit event.
+    """
+
+    @transaction.atomic
+    def put(self, request, pk):
+        organization = get_required_active_organization_from_request(request)
+        if not user_can_administer_organization(request.user, organization):
+            raise PermissionDenied("Only institution administrators can manage blocks.")
+        _lock_location_block_membership(organization.pk)
+        block = get_object_or_404(
+            LocationBlock.objects.select_for_update().filter(organization=organization),
+            pk=pk,
+        )
+        serializer = LocationBlockLocationsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        selected_ids = set(serializer.validated_data["location_ids"])
+        affected = list(
+            ThermalZone.objects.select_for_update()
+            .filter(organization=organization)
+            .filter(Q(block=block) | Q(pk__in=selected_ids))
+            .order_by("pk")
+        )
+        if not selected_ids.issubset(zone.pk for zone in affected):
+            raise DRFValidationError(
+                {"location_ids": "One or more locations are not in this institution."}
+            )
+
+        for zone in affected:
+            if zone.pk in selected_ids:
+                if zone.block_id == block.pk:
+                    continue
+                zone.block = block
+                code = "thermal_zone_block_assigned"
+                description = f"Location block changed: {zone.name}"
+            elif zone.block_id == block.pk:
+                zone.block = None
+                code = "thermal_zone_block_cleared"
+                description = f"Location block cleared: {zone.name}"
+            else:
+                continue
+            zone.save(update_fields=["block"])
+            _record_location_block_audit(
+                code=code,
+                action=AuditLog.Action.UPDATE,
+                object_type="thermal_zone",
+                organization=organization,
+                actor=request.user,
+                object_id=zone.pk,
+                description=description,
+            )
+        return Response({"location_ids": sorted(selected_ids)})
+
+
 class ThermalZoneListCreateAPIView(generics.ListCreateAPIView):
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -3180,6 +3254,8 @@ class ThermalZoneDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
         organization_ids = get_active_organization_ids(self.request)
         queryset = ThermalZone.objects.filter(organization_id__in=organization_ids)
         if self.request.method in ("PUT", "PATCH"):
+            if organization_ids:
+                _lock_location_block_membership(organization_ids[0], shared=True)
             # The serializer saves every column of the instance it read, so the
             # row stays locked from read to audit: a concurrent edit cannot be
             # overwritten silently, and the audit "before" values stay exact.

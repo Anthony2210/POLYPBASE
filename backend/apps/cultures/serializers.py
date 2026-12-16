@@ -5,7 +5,7 @@ from decimal import Decimal
 from functools import cached_property
 
 
-from django.db.models import Max, Min
+from django.db.models import BigIntegerField, Max, Min
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -1369,7 +1369,7 @@ LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE = (
 class LocationBlockSerializer(serializers.ModelSerializer):
     class Meta:
         model = LocationBlock
-        fields = ["id", "name", "display_order"]
+        fields = ["id", "name"]
 
     def validate_name(self, value):
         value = value.strip()
@@ -1387,6 +1387,20 @@ class LocationBlockSerializer(serializers.ModelSerializer):
             matches = matches.exclude(pk=self.instance.pk)
         if matches.exists():
             raise serializers.ValidationError(LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE)
+        return value
+
+
+class LocationBlockLocationsSerializer(serializers.Serializer):
+    location_ids = serializers.ListField(
+        child=serializers.IntegerField(
+            min_value=1, max_value=BigIntegerField.MAX_BIGINT
+        ),
+        allow_empty=True,
+    )
+
+    def validate_location_ids(self, value):
+        if len(value) != len(set(value)):
+            raise serializers.ValidationError("Duplicate location IDs are not allowed.")
         return value
 
 

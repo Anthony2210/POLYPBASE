@@ -111,6 +111,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/institution/settings/` | `GET`, `PUT` | `apps.organizations.api_views.InstitutionSettingsAPIView` |
 | `/api/location-blocks/` | `GET`, `POST` | `apps.cultures.api_views.LocationBlockListCreateAPIView` |
 | `/api/location-blocks/<int:pk>/` | `DELETE`, `GET`, `PATCH`, `PUT` | `apps.cultures.api_views.LocationBlockDetailAPIView` |
+| `/api/location-blocks/<int:pk>/locations/` | `PUT` | `apps.cultures.api_views.LocationBlockLocationsAPIView` |
 | `/api/measurement-import/apply/` | `POST` | `apps.measurements.import_api.MeasurementImportApplyAPIView` |
 | `/api/measurement-import/inspect/` | `POST` | `apps.measurements.import_api.MeasurementImportInspectAPIView` |
 | `/api/measurement-import/preview/` | `POST` | `apps.measurements.import_api.MeasurementImportPreviewAPIView` |
