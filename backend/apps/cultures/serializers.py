@@ -1386,9 +1386,7 @@ class LocationBlockSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             matches = matches.exclude(pk=self.instance.pk)
         if matches.exists():
-            raise serializers.ValidationError(
-                LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE
-            )
+            raise serializers.ValidationError(LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE)
         return value
 
 
@@ -1530,7 +1528,10 @@ class ThermalZoneCreateSerializer(serializers.ModelSerializer):
 
     block = LocationBlockSerializer(read_only=True)
     block_id = serializers.PrimaryKeyRelatedField(
-        source="block", queryset=LocationBlock.objects.none(), required=False, allow_null=True
+        source="block",
+        queryset=LocationBlock.objects.none(),
+        required=False,
+        allow_null=True,
     )
     organization = serializers.PrimaryKeyRelatedField(
         queryset=Organization.objects.filter(is_active=True)

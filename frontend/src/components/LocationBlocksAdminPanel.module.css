@@ -39,13 +39,13 @@
     font-size: var(--font-size-ui-075);
   }
 
-  .feedback:empty {
-    display: none;
+  .error p,
+  .feedback {
+    margin: 0;
   }
 
-  .feedback,
-  .error p {
-    margin: 0;
+  .feedback:empty {
+    display: none;
   }
 
   .error {

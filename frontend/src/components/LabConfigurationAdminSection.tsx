@@ -80,8 +80,7 @@ async function readLocationBlocks(signal: AbortSignal) {
   return results.sort(
     (left, right) =>
       (left.display_order ?? Number.MAX_SAFE_INTEGER) -
-        (right.display_order ?? Number.MAX_SAFE_INTEGER) ||
-      left.id - right.id,
+        (right.display_order ?? Number.MAX_SAFE_INTEGER) || left.id - right.id,
   );
 }
 
@@ -167,8 +166,12 @@ export default function LabConfigurationAdminSection({
     locations.find((zone) => zone.id === editingZoneId) ?? null;
   const deletingZone =
     locations.find((zone) => zone.id === deletingZoneId) ?? null;
+  const blocksRequestKey = `${organizationId}:${blocksRetry}`;
+  const blocksRequestKeyRef = useRef(blocksRequestKey);
+  blocksRequestKeyRef.current = blocksRequestKey;
 
   useEffect(() => {
+    const requestKey = blocksRequestKey;
     const controller = new AbortController();
     let isCurrent = true;
     setBlocksLoadStatus('loading');
@@ -176,12 +179,17 @@ export default function LabConfigurationAdminSection({
 
     void readLocationBlocks(controller.signal).then(
       (loadedBlocks) => {
-        if (!isCurrent) return;
+        if (!isCurrent || blocksRequestKeyRef.current !== requestKey) return;
         setBlocks(loadedBlocks);
         setBlocksLoadStatus('ready');
       },
       (error: unknown) => {
-        if (!isCurrent || controller.signal.aborted) return;
+        if (
+          !isCurrent ||
+          controller.signal.aborted ||
+          blocksRequestKeyRef.current !== requestKey
+        )
+          return;
         setBlocksLoadError(
           getErrorMessage(error, tRef.current('commonRequestFailed')),
         );
@@ -193,7 +201,7 @@ export default function LabConfigurationAdminSection({
       isCurrent = false;
       controller.abort();
     };
-  }, [organizationId, blocksRetry]);
+  }, [blocksRequestKey]);
 
   useEffect(
     () => () => {

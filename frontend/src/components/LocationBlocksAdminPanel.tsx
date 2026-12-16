@@ -4,7 +4,7 @@ import type { LocationBlock } from '../types/admin';
 import { getErrorMessage } from '../utils/errors';
 import type { Translator, TranslationKey } from '../i18n';
 import PolypbaseIcon from './PolypbaseIcon';
-import SkeletonRows from './SkeletonRows';
+import { LoadingState } from './states/LoadingBlock';
 import styles from './LocationBlocksAdminPanel.module.css';
 
 function tAnticipated(t: Translator, key: string) {
@@ -88,7 +88,8 @@ export default function LocationBlocksAdminPanel({
     setEditingId(block.id);
     setDraft({
       name: block.name,
-      display_order: block.display_order === null ? '' : String(block.display_order),
+      display_order:
+        block.display_order === null ? '' : String(block.display_order),
     });
     setMutationError(null);
     setNameRequired(false);
@@ -222,7 +223,7 @@ export default function LocationBlocksAdminPanel({
       ) : null}
 
       {loadStatus === 'loading' ? (
-        <SkeletonRows count={2} />
+        <LoadingState label={t('loading')} shape="row" count={2} />
       ) : loadStatus === 'error' ? (
         <div className={styles.error} role="alert">
           <p>{loadError}</p>
@@ -328,7 +329,9 @@ export default function LocationBlocksAdminPanel({
                 ) : (
                   <tr key={block.id}>
                     <td>{block.name}</td>
-                    <td className={styles.order}>{block.display_order ?? ''}</td>
+                    <td className={styles.order}>
+                      {block.display_order ?? ''}
+                    </td>
                     <td className="member-action-cell">
                       <span className={styles.actions}>
                         <button

@@ -3012,7 +3012,9 @@ def _save_location_block(serializer, **kwargs):
         raise DRFValidationError({"name": [LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE]})
 
 
-def _record_location_block_audit(*, code, action, object_type, organization, actor, object_id, description):
+def _record_location_block_audit(
+    *, code, action, object_type, organization, actor, object_id, description
+):
     envelope = prepare_audit_action(
         code, action=action, object_type=object_type, facts={}
     )
@@ -3139,9 +3141,9 @@ class ThermalZoneListCreateAPIView(generics.ListCreateAPIView):
             if self.active_organization is not None
             else ThermalZone.objects.none()
         )
-        return thermal_zone_summary_queryset(
-            queryset.select_related("block")
-        ).order_by("organization__name", "name")
+        return thermal_zone_summary_queryset(queryset.select_related("block")).order_by(
+            "organization__name", "name"
+        )
 
     def get_serializer_context(self):
         context = super().get_serializer_context()

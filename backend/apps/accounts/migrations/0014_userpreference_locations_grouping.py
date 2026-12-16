@@ -4,15 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('accounts', '0013_account_session_inventory'),
+        ("accounts", "0013_account_session_inventory"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='userpreference',
-            name='locations_grouping',
-            field=models.CharField(choices=[('block', 'Block'), ('temperature', 'Temperature')], db_default='temperature', default='temperature', max_length=16),
+            model_name="userpreference",
+            name="locations_grouping",
+            field=models.CharField(
+                choices=[("block", "Block"), ("temperature", "Temperature")],
+                db_default="temperature",
+                default="temperature",
+                max_length=16,
+            ),
         ),
     ]

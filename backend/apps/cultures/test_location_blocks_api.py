@@ -15,12 +15,12 @@ class LocationBlocksAPITests(TestCase):
         self.admin = user_model.objects.create_user(
             username="block-admin",
             email="block-admin@example.test",
-            password="StrongPassword123!"
+            password="StrongPassword123!",
         )
         self.member = user_model.objects.create_user(
             username="block-member",
             email="block-member@example.test",
-            password="StrongPassword123!"
+            password="StrongPassword123!",
         )
         self.organization = Organization.objects.create(
             name="Blocks Lab", slug="blocks-lab"
@@ -79,9 +79,7 @@ class LocationBlocksAPITests(TestCase):
             2,
         )
 
-        self.client.defaults["HTTP_X_ORGANIZATION_ID"] = str(
-            self.other_organization.pk
-        )
+        self.client.defaults["HTTP_X_ORGANIZATION_ID"] = str(self.other_organization.pk)
         foreign_lookup = self.client.get(f"/api/location-blocks/{block_id}/")
         self.assertEqual(foreign_lookup.status_code, 404)
         scoped_list = self.client.get("/api/location-blocks/")
@@ -124,9 +122,7 @@ class LocationBlocksAPITests(TestCase):
             1,
         )
 
-        self.client.defaults["HTTP_X_ORGANIZATION_ID"] = str(
-            self.other_organization.pk
-        )
+        self.client.defaults["HTTP_X_ORGANIZATION_ID"] = str(self.other_organization.pk)
         foreign_zone = self.client.patch(
             f"/api/thermal-zones/{zone.pk}/", {"block_id": None}, format="json"
         )

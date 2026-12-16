@@ -6,32 +6,56 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('cultures', '0031_boxlabelprintstate_label_language'),
-        ('organizations', '0003_organization_temperature_thresholds'),
+        ("cultures", "0031_boxlabelprintstate_label_language"),
+        ("organizations", "0003_organization_temperature_thresholds"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='LocationBlock',
+            name="LocationBlock",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('name', models.CharField(max_length=120)),
-                ('display_order', models.PositiveIntegerField(blank=True, null=True)),
-                ('organization', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='location_blocks', to='organizations.organization')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("name", models.CharField(max_length=120)),
+                ("display_order", models.PositiveIntegerField(blank=True, null=True)),
+                (
+                    "organization",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="location_blocks",
+                        to="organizations.organization",
+                    ),
+                ),
             ],
             options={
-                'ordering': ['display_order', 'name', 'id'],
+                "ordering": ["display_order", "name", "id"],
             },
         ),
         migrations.AddField(
-            model_name='thermalzone',
-            name='block',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='thermal_zones', to='cultures.locationblock'),
+            model_name="thermalzone",
+            name="block",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="thermal_zones",
+                to="cultures.locationblock",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='locationblock',
-            constraint=models.UniqueConstraint(django.db.models.functions.text.Lower('name'), models.F('organization'), name='unique_location_block_name_ci_per_org'),
+            model_name="locationblock",
+            constraint=models.UniqueConstraint(
+                django.db.models.functions.text.Lower("name"),
+                models.F("organization"),
+                name="unique_location_block_name_ci_per_org",
+            ),
         ),
     ]
