@@ -24,7 +24,9 @@ class LocationBlockInstitutionGuardTests(TransactionTestCase):
         org = Organization.objects.create(name="Locking lab", slug="locking-lab")
         block = LocationBlock.objects.create(organization=org, name="Cabinet")
         zone = ThermalZone.objects.create(organization=org, block=block, name="Zone")
-        admin = get_user_model().objects.create_user(username="lock-test-admin")
+        admin = get_user_model().objects.create_user(
+            username="lock-test-admin", email="lock-test-admin@example.test"
+        )
         OrganizationMembership.objects.create(
             organization=org, user=admin, role=OrganizationMembership.Role.ADMIN
         )
