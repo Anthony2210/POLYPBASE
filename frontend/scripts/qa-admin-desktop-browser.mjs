@@ -648,6 +648,10 @@ for (const width of [1440, 1024]) {
               const trigger = group.getByRole('button', {
                 name: 'Choisir les emplacements',
               });
+              assert.equal(
+                await trigger.textContent(),
+                'Choisir les emplacements',
+              );
               await trigger.click();
               const dialog = page.getByRole('dialog', {
                 name: 'Choisir les emplacements',
@@ -660,6 +664,28 @@ for (const width of [1440, 1024]) {
                   .isChecked(),
                 true,
               );
+              const boxes = await dialog.getByRole('checkbox').all();
+              const positions = await Promise.all(
+                boxes.map((box) => box.boundingBox()),
+              );
+              const firstLabel = await dialog
+                .getByText('Armoire Scypho A', exact)
+                .boundingBox();
+              const search = await dialog.getByRole('searchbox').boundingBox();
+              assert.equal(positions.length, 3);
+              assert.ok(positions.every((box) => box.x === positions[0].x));
+              assert.ok(
+                positions.every(
+                  (box, index) => !index || box.y > positions[index - 1].y,
+                ),
+              );
+              assert.ok(search.y + search.height <= positions[0].y);
+              assert.ok(firstLabel.x > positions[0].x + positions[0].width);
+              if (evidenceDir && width === 1440) {
+                await page.screenshot({
+                  path: join(evidenceDir, 'location-block-membership-1440.png'),
+                });
+              }
               await dialog.getByRole('searchbox').fill('témoin');
               assert.equal(await dialog.getByRole('checkbox').count(), 1);
               await page.keyboard.press('Escape');
@@ -677,6 +703,32 @@ for (const width of [1440, 1024]) {
                   fullPage: true,
                 });
               }
+              const trash = group.getByRole('button', {
+                name: 'Supprimer ArmoireScypho',
+              });
+              await trash.click();
+              const confirmation = page.getByRole('dialog', {
+                name: 'Supprimer ArmoireScypho',
+              });
+              await confirmation
+                .getByText(
+                  'Les emplacements seront conservés sans bloc.',
+                  exact,
+                )
+                .waitFor();
+              if (evidenceDir && width === 1440) {
+                await page.screenshot({
+                  path: join(evidenceDir, 'location-block-delete-1440.png'),
+                });
+              }
+              await page.keyboard.press('Escape');
+              await confirmation.waitFor({ state: 'hidden' });
+              assert.equal(
+                await trash.evaluate(
+                  (button) => button === document.activeElement,
+                ),
+                true,
+              );
             },
           );
         }

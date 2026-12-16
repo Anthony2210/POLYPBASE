@@ -64,6 +64,11 @@ export const labConfiguration = {
     en: 'Choose locations',
     ja: '場所を選択',
   },
+  adminLabDeleteBlockHelp: {
+    fr: 'Les emplacements seront conservés sans bloc.',
+    en: 'The locations will be kept without a block.',
+    ja: '設置場所は削除されず、ブロックへの割り当てが解除されます。',
+  },
   adminLabDeleteBoxCount: {
     fr: 'Attention, il y a {count} boîtes actives dans cet emplacement.',
     en: 'Warning: there are {count} active boxes in this location.',

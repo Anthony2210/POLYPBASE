@@ -5,6 +5,8 @@ import { getLanguageLocale, type Translator } from '../i18n';
 import type { ThermalZone } from '../types';
 import type { LocationBlock, LocationBlockPayload } from '../types/admin';
 import { getErrorMessage } from '../utils/errors';
+import Checkbox from './Checkbox';
+import { useConfirmAction } from './ConfirmActionModal';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import { LoadingState } from './states/LoadingBlock';
@@ -52,6 +54,7 @@ export default function LocationBlocksAdminPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const { confirmAction, confirmActionModal } = useConfirmAction();
   const groups = useMemo(() => {
     const byBlock = new Map<number | null, ThermalZone[]>();
     const blockIds = new Set(blocks.map((block) => block.id));
@@ -133,6 +136,14 @@ export default function LocationBlocksAdminPanel({
   }
   async function removeBlock(block: LocationBlock) {
     if (busy) return;
+    const confirmed = await confirmAction({
+      title: t('adminLabDeleteTitle').replace('{zone}', block.name),
+      message: t('adminLabDeleteBlockHelp'),
+      confirmLabel: t('adminLabDeleteLocation'),
+      cancelLabel: t('cancel'),
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     setBusy(true);
     setError(null);
     try {
@@ -198,15 +209,13 @@ export default function LocationBlocksAdminPanel({
                 </h3>
                 <span className="lab-location-actions">
                   <button
-                    className="icon-button lab-location-action"
+                    className="secondary-button compact-button"
                     type="button"
                     aria-haspopup="dialog"
                     disabled={busy}
-                    aria-label={t('adminLabChooseLocations')}
-                    title={t('adminLabChooseLocations')}
                     onClick={() => openMembership(block)}
                   >
-                    <PolypbaseIcon name="location" size={16} />
+                    {t('adminLabChooseLocations')}
                   </button>
                   <button
                     className="icon-button lab-location-action"
@@ -225,6 +234,7 @@ export default function LocationBlocksAdminPanel({
                   <button
                     className="icon-button lab-location-action is-danger"
                     type="button"
+                    aria-haspopup="dialog"
                     disabled={busy}
                     aria-label={t('adminLabDeleteTitle').replace(
                       '{zone}',
@@ -286,21 +296,19 @@ export default function LocationBlocksAdminPanel({
                 </label>
                 <div className={styles.locationChoices}>
                   {filteredLocations.map((zone) => (
-                    <label key={zone.id}>
-                      <input
-                        type="checkbox"
-                        disabled={busy}
-                        checked={selected.includes(zone.id)}
-                        onChange={(event) =>
-                          setSelected((current) =>
-                            event.target.checked
-                              ? [...current, zone.id]
-                              : current.filter((id) => id !== zone.id),
-                          )
-                        }
-                      />
-                      {zone.name}
-                    </label>
+                    <Checkbox
+                      key={zone.id}
+                      label={zone.name}
+                      disabled={busy}
+                      checked={selected.includes(zone.id)}
+                      onChange={(checked) =>
+                        setSelected((current) =>
+                          checked
+                            ? [...current, zone.id]
+                            : current.filter((id) => id !== zone.id),
+                        )
+                      }
+                    />
                   ))}
                 </div>
                 {error ? (
@@ -334,6 +342,7 @@ export default function LocationBlocksAdminPanel({
           }
         </BlockDialog>
       ) : null}
+      {confirmActionModal}
     </>
   );
 }

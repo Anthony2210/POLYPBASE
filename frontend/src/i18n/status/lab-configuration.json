@@ -193,6 +193,20 @@
       "source_sha256": "5a9367d70a9d7b384321aaafcf3bc309a46107376fc888a161b43ec55aa289d0"
     }
   },
+  "adminLabDeleteBlockHelp": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b00d9797a3247618b1419dc7228e92cf0d77e255e43738ed5a1b2d5a1732aae6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b00d9797a3247618b1419dc7228e92cf0d77e255e43738ed5a1b2d5a1732aae6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6431a013aa304c4498ccec5d9453f097d36c554dd87f18d0f346f7ba200e1467"
+    }
+  },
   "adminLabDeleteBoxCount": {
     "fr": {
       "status": "validated",

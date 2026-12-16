@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -63,8 +63,24 @@ describe('LocationBlocksAdminPanel', () => {
     await waitFor(() =>
       expect(onUpdate).toHaveBeenCalledWith(7, { name: 'Updated rack' }),
     );
-    await user.click(screen.getByRole('button', { name: /Delete North rack/ }));
-    await waitFor(() => expect(onDelete).toHaveBeenCalledWith(7));
+    const trash = screen.getByRole('button', { name: 'Delete North rack' });
+    await user.click(trash);
+    const dialog = screen.getByRole('dialog', { name: 'Delete North rack' });
+    expect(
+      within(dialog).getByText(label('adminLabDeleteBlockHelp')),
+    ).toBeTruthy();
+    expect(onDelete).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await user.click(trash);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: label('adminLabDeleteLocation'),
+      }),
+    );
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith(7);
   });
 
   it('opens membership selection for a block', async () => {
