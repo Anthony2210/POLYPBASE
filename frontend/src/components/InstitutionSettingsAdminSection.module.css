@@ -99,6 +99,15 @@
 }
 
 @layer responsive {
+  /* The one-line setting is wider than the page frame on narrow desktops;
+     extend the section into the workspace padding there so the card can fill
+     the frame without wrapping the row. */
+  @media (max-width: 1240px) {
+    .section {
+      margin-inline-end: calc(-1 * var(--space-6));
+    }
+  }
+
   @media (max-width: 1180px) {
     .fields {
       gap: var(--space-1-5);
