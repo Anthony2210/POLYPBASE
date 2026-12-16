@@ -383,6 +383,7 @@ class Box1902CorrectionV2PostgreSQLTests(
         with transaction.atomic():
             # Current model validation queries estimate columns absent in this schema.
             reading = HistoricalTemperatureReading(
+                pk=reading_id,
                 biological_measurement_id=biology.pk,
                 iso_year=2025,
                 iso_week=week,
