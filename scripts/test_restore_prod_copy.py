@@ -50,6 +50,9 @@ WINDOWS_TOOL = """@echo off
 echo {name} %* POSTGRES_DB=%POSTGRES_DB%>>"%FAKE_TOOL_LOG%"
 if "%1"=="--version" echo pg_restore (PostgreSQL) 18.1
 if not "{name}"=="uv" exit /b 0
+if defined FAKE_ANONYMIZE_FAILURE (
+  echo %*| findstr /c:"manage.py anonymize_prod_copy" >nul && exit /b 1
+)
 if not defined FAKE_UV_REFUSAL exit /b 0
 if not defined FAKE_UV_FAIL_AT goto refuse
 echo %*| findstr /c:"prodcopy_server" >nul || exit /b 0
@@ -64,7 +67,11 @@ exit /b 1
 POSIX_TOOL = """#!/bin/sh
 echo "{name} $* POSTGRES_DB=$POSTGRES_DB" >> "$FAKE_TOOL_LOG"
 if [ "$1" = "--version" ]; then echo "pg_restore (PostgreSQL) 18.1"; fi
-if [ "{name}" != "uv" ] || [ -z "$FAKE_UV_REFUSAL" ]; then exit 0; fi
+if [ "{name}" != "uv" ]; then exit 0; fi
+if [ -n "$FAKE_ANONYMIZE_FAILURE" ]; then
+  case "$*" in *'manage.py anonymize_prod_copy'*) exit 1 ;; esac
+fi
+if [ -z "$FAKE_UV_REFUSAL" ]; then exit 0; fi
 if [ -n "$FAKE_UV_FAIL_AT" ]; then
   case "$*" in *prodcopy_server*) ;; *) exit 0 ;; esac
   calls=$(grep -c prodcopy_server "$FAKE_TOOL_LOG")
@@ -83,6 +90,7 @@ GUARDED_STEPS = {
     4: "pg_restore",
     5: "migrate",
     6: "anonymize_prod_copy",
+    7: "prodcopy_local_accounts",
 }
 
 
@@ -138,7 +146,12 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
                 path = tools / name
                 path.write_text(POSIX_TOOL.format(name=name), encoding="ascii")
                 path.chmod(0o755)
+        profile = self.tmp / "profile"
+        profile.mkdir()
+        self.accounts_file = profile / ".polypbase" / "prodcopy-accounts.env"
+        self.accounts_file.parent.mkdir()
         self.base_env = {
+            "USERPROFILE" if WINDOWS else "HOME": str(profile),
             "RESTORE_PROD_COPY_ENV_FILE": str(self.env_file),
             "FAKE_TOOL_LOG": str(self.log),
             "PATH": str(tools) + os.pathsep + os.environ.get("PATH", ""),
@@ -267,7 +280,49 @@ class RestoreProdCopyScriptTests(unittest.TestCase):
             if step_of(call) in ("migrate", "anonymize_prod_copy"):
                 self.assertTrue(call.endswith("POSTGRES_DB=polypbase_prodcopy"), call)
 
+    def test_provisions_accounts_after_anonymizing_and_keeps_superuser_offer(self):
+        self.accounts_file.touch()
+        result = run_script(
+            ["-DumpPath", str(self.dump)], self.base_env, "polypbase_prodcopy\ny\n"
+        )
+        output = clean(result.stderr + result.stdout)
+        self.assertEqual(result.returncode, 0, output)
+        self.assertEqual(
+            self.calls()[-5:],
+            [
+                "uv run --frozen python manage.py anonymize_prod_copy POSTGRES_DB=polypbase_prodcopy",
+                CHECK,
+                "uv run --frozen python manage.py prodcopy_local_accounts POSTGRES_DB=polypbase_prodcopy",
+                CHECK,
+                "uv run --frozen python manage.py createsuperuser POSTGRES_DB=polypbase_prodcopy",
+            ],
+        )
+
+    def test_skips_role_accounts_and_explains_setup_without_profile_file(self):
+        result = run_script(
+            ["-DumpPath", str(self.dump)], self.base_env, "polypbase_prodcopy\ny\n"
+        )
+        output = clean(result.stderr + result.stdout)
+        self.assertEqual(result.returncode, 0, output)
+        self.assertIn("prodcopy-accounts.env", output)
+        steps = [step_of(call) for call in self.calls()]
+        self.assertNotIn("prodcopy_local_accounts", steps)
+        self.assertEqual(steps[-1], "createsuperuser")
+
+    def test_does_not_provision_when_anonymization_fails(self):
+        self.accounts_file.touch()
+        result = run_script(
+            ["-DumpPath", str(self.dump)],
+            {**self.base_env, "FAKE_ANONYMIZE_FAILURE": "1"},
+            CONFIRM,
+        )
+        output = clean(result.stderr + result.stdout)
+        self.assertNotEqual(result.returncode, 0, output)
+        self.assertIn("anonymize_prod_copy failed", output)
+        self.assertEqual(step_of(self.calls()[-1]), "anonymize_prod_copy")
+
     def test_a_failing_check_before_any_destructive_step_stops_everything(self):
+        self.accounts_file.touch()
         for failing_call, step in GUARDED_STEPS.items():
             with self.subTest(step=step):
                 if self.log.exists():

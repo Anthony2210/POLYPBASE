@@ -188,9 +188,9 @@ The script:
    that process only, which proves the server is local and carries the
    marker (see above), before the confirmation prompt;
 5. after you type the exact database name, runs the same full check again
-   right before **each** destructive step, and stops at the first failure
-   without running any later step: before `dropdb`, before `createdb`,
-   before `pg_restore`, before `migrate` and before `anonymize_prod_copy`.
+   right before **each** write step and stops at the first failure:
+   `dropdb`, `createdb`, `pg_restore`, `migrate`, `anonymize_prod_copy`,
+   optional local account provisioning, and optional superuser creation.
    The server behind the configured port may change while you read the
    prompt or while a long restore runs;
 6. drops and recreates `polypbase_prodcopy`;
@@ -199,13 +199,71 @@ The script:
    the `anonymize_prod_copy` command, both with `POSTGRES_DB` overridden to
    `polypbase_prodcopy` for those processes only (the command re-runs the
    whole server proof itself);
-9. offers to create a local superuser, since every restored password is
-   unusable after anonymization.
+9. if the local account configuration file exists, runs
+   `prodcopy_local_accounts` with the same database override and server check;
+   otherwise prints the setup instructions' location;
+10. still offers to create a separate local Django superuser.
 
 The script never prints row contents and never writes the dump anywhere. A
 failed run leaves either the previous copy or a partially restored copy; re-run
 the script after fixing the cause. If `anonymize_prod_copy` fails, do not
 browse or share the copy before re-running it.
+
+### Optional: set up recurring local role accounts
+
+1. In the same folder as the server marker, create
+   `%USERPROFILE%\.polypbase\prodcopy-accounts.env` as a UTF-8 text file
+   (not `.env.txt`). Keep this plaintext file accessible only to your OS
+   account and outside the checkout, shared storage, and source control.
+2. Paste the blank template below. Enter the numeric ID of an **active**
+   institution on the copy (not its name). Choose three distinct usernames
+   starting with `prodcopy-`, followed by lowercase ASCII letters, digits,
+   or hyphens; the first character after the prefix must be a letter or digit.
+   Use no more than 63 characters per username. Keep the usernames the same
+   across restores and reserve them for these test accounts.
+3. Set a different local-only password for each role. Use one literal `KEY=value`
+   per line, without quoting or inline comments. Everything after the first `=`
+   is taken literally, including spaces, `#`, and additional `=` characters.
+
+```dotenv
+INSTITUTION_ID=
+VIEWER_USERNAME=
+VIEWER_PASSWORD=
+LAB_TECHNICIAN_USERNAME=
+LAB_TECHNICIAN_PASSWORD=
+ADMIN_USERNAME=
+ADMIN_PASSWORD=
+```
+
+The next restore creates a read-only `viewer`, a `lab_technician`, and an
+institution `admin`, all with synthetic names for journal authorship and email
+addresses on `example.invalid`. Each gets exactly one active membership in
+that institution. None is a Django staff user, superuser, or institution
+Responsable. The command resets their passwords and access on every run
+without duplicating the configured usernames or memberships. It never prints
+the passwords or sends invitation emails.
+
+To apply the file now or reset the passwords without restoring again, open a
+fresh PowerShell from the checkout root and run the following against the
+already anonymized copy. Close that shell afterward to discard the override.
+
+```powershell
+Set-Location backend
+$env:POSTGRES_DB = 'polypbase_prodcopy'
+uv run --frozen python manage.py prodcopy_local_accounts
+```
+
+The command refuses unless DEBUG is on, both the configured and connected
+PostgreSQL database names are exactly `polypbase_prodcopy`, and the same full
+server proof as `prodcopy_server check` passes. It will not run with the
+production configuration. If account provisioning fails after anonymization,
+fix the local configuration and run the command again; no new restore is needed.
+
+Always provision the accounts **after** anonymization. A standalone rerun of
+`anonymize_prod_copy` also renames these test accounts and disables their
+passwords, just as it does for every user. Run `prodcopy_local_accounts` again
+to recreate the configured sign-ins. The anonymized author rows remain for
+history; a full restore replaces the entire copy.
 
 ## 3. Run the app on the copy
 
@@ -220,9 +278,10 @@ This starts the same backend and frontend dev servers, with:
 - a yellow banner identifying the session as the production copy.
 
 The environment overrides are restored when the servers stop, and without the
-switch nothing changes. Sign in with the local superuser created during the
-restore. Do not photograph or screenshot this session for GitHub, and do not
-paste data or error messages from it into issues or agent threads.
+switch nothing changes. Sign in with `<configured-username>@example.invalid`
+and its configured password, or with the separate local superuser if you
+created one. Do not photograph or screenshot this session for GitHub, or
+paste its data or error messages into issues or agent threads.
 
 For tablet QA, the same LAN rules as the
 [development and QA guide](development-qa.md#qa-on-a-physical-phone-or-tablet-on-a-trusted-lan)
