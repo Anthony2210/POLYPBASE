@@ -253,12 +253,22 @@ export function chartBiologicalValues(
 
 export function splitMeasurementsOnGaps<T extends ChartReading>(
   measurements: T[],
+  lifecycleGaps: readonly { start: number; end: number }[] = [],
 ): T[][] {
   const segments: T[][] = [];
   let current: T[] = [];
+  const instant = (date: string) =>
+    new Date(`${date.slice(0, 10)}T00:00:00`).getTime();
   measurements.forEach((measurement, index) => {
     const previous = measurements[index - 1];
-    if (previous && calendarDaysBetween(previous.date, measurement.date) > 10) {
+    if (
+      previous &&
+      lifecycleGaps.some(
+        (gap) =>
+          gap.start < instant(measurement.date) &&
+          gap.end > instant(previous.date),
+      )
+    ) {
       if (current.length) segments.push(current);
       current = [];
     }
@@ -275,14 +285,4 @@ export function toggleChartSeries(
   if (current[series] && !current[series === 'polyps' ? 'ephyrae' : 'polyps'])
     return current;
   return { ...current, [series]: !current[series] };
-}
-
-function calendarDaysBetween(first: string, second: string): number {
-  const firstDay = first.slice(0, 10).split('-').map(Number);
-  const secondDay = second.slice(0, 10).split('-').map(Number);
-  return Math.round(
-    (Date.UTC(secondDay[0], secondDay[1] - 1, secondDay[2]) -
-      Date.UTC(firstDay[0], firstDay[1] - 1, firstDay[2])) /
-      86400000,
-  );
 }
