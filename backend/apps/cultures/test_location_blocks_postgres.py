@@ -8,7 +8,9 @@ from apps.organizations.models import Organization
 from .models import LocationBlock, ThermalZone
 
 
-@skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL integrity triggers.")
+@skipUnless(
+    connection.vendor == "postgresql", "Requires PostgreSQL integrity triggers."
+)
 class LocationBlockInstitutionGuardTests(TransactionTestCase):
     def test_both_integrity_triggers_are_installed(self):
         with connection.cursor() as cursor:
@@ -29,9 +31,15 @@ class LocationBlockInstitutionGuardTests(TransactionTestCase):
             )
 
     def test_database_rejects_cross_institution_zone_block_links(self):
-        first = Organization.objects.create(name="First trigger lab", slug="first-trigger-lab")
-        second = Organization.objects.create(name="Second trigger lab", slug="second-trigger-lab")
-        foreign_block = LocationBlock.objects.create(organization=second, name="Foreign")
+        first = Organization.objects.create(
+            name="First trigger lab", slug="first-trigger-lab"
+        )
+        second = Organization.objects.create(
+            name="Second trigger lab", slug="second-trigger-lab"
+        )
+        foreign_block = LocationBlock.objects.create(
+            organization=second, name="Foreign"
+        )
 
         with self.assertRaises(IntegrityError), transaction.atomic():
             ThermalZone.objects.create(
