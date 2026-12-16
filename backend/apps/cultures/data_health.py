@@ -14,7 +14,7 @@ Every check comes from an existing source, never from a new business rule:
 
 The checks only issue ORM reads (plus standard-SQL SELECTs for graph cycle
 detection and JSON audit reference extraction). They run inside the shared
-read-only snapshot of ``location_history_diagnostics._read_only_snapshot``: on
+read-only snapshot of ``read_only_snapshot``: on
 PostgreSQL an outermost call uses one REPEATABLE READ, READ ONLY transaction, so
 an accidental write fails in the database. All aggregations are done in SQL;
 no check loops over a full table in Python. Each check reports a count and at
@@ -36,7 +36,7 @@ from django.db import connection
 from django.db.models import Count, Exists, F, OuterRef, Q
 from django.db.models.functions import Coalesce
 
-from .location_history_diagnostics import _read_only_snapshot
+from .read_only_snapshot import read_only_snapshot
 from .models import (
     Box,
     BoxLineage,
@@ -441,7 +441,7 @@ def run_data_health(
         + (partial(check_weekly_record_gap, min_missing_weeks=record_gap_weeks),)
         + TAXONOMY_CHECKS
     )
-    with _read_only_snapshot() as database_read_only:
+    with read_only_snapshot() as database_read_only:
         results = [
             check(organization_id=organization_id, example_limit=example_limit)
             for check in checks

@@ -13,6 +13,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
+from apps.audit import journal_api
 from apps.cultures.models import Box, BoxDnaValidation, BoxLineage, ThermalZone
 from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
@@ -432,18 +433,129 @@ class AuditJournalApiTests(TestCase):
             f"{elapsed:.3f}s (isolated SQLite)."
         )
 
-    def test_author_and_target_person_names_require_institution_membership(self):
+    def test_nonmember_author_and_target_person_names_remain_hidden(self):
         outsider_row = self._log(
             description="Out-of-scope author",
             user=self.foreign_member,
             metadata={"user_id": self.foreign_member.pk},
         )
         payload = self._results(self._admin_get())[0]
+        serialized = json.dumps(payload)
         self.assertEqual(payload["person"], {"label_key": "auditPersonUnknownAuthor"})
-        self.assertNotIn("Faye Foreign", json.dumps(payload))
+        self.assertNotIn("Faye Foreign", serialized)
+        self.assertNotIn(self.foreign_member.email, serialized)
         projection = AuditJournalProjection.objects.get(audit=outsider_row)
         self.assertEqual(projection.author_name, "")
         self.assertNotIn("person", projection.facts)
+
+    def test_superuser_author_name_does_not_require_institution_membership(self):
+        users = get_user_model().objects
+        superuser = users.create_user(
+            username="journal-superuser",
+            email="journal-superuser@example.invalid",
+            first_name="Sage",
+            last_name="Superuser",
+            password="secret",
+            is_staff=True,
+            is_superuser=True,
+        )
+        nameless_superuser = users.create_user(
+            username="journal-nameless-superuser",
+            email="journal-nameless@example.invalid",
+            password="secret",
+            is_staff=True,
+            is_superuser=True,
+        )
+        named_row = self._log(
+            object_type="legacy_widget",
+            description="Superuser action",
+            user=superuser,
+            metadata={"user_id": self.foreign_member.pk},
+        )
+        nameless_row = self._log(
+            object_type="legacy_widget",
+            description="Nameless superuser action",
+            user=nameless_superuser,
+        )
+        self.assertFalse(
+            OrganizationMembership.objects.filter(
+                organization=self.organization, user__in=(superuser, nameless_superuser)
+            ).exists()
+        )
+
+        payloads = self._results(self._admin_get("?period=all"))
+        rows = {row["created_at"]: row for row in payloads}
+        named = rows[named_row.created_at.isoformat()]
+        nameless = rows[nameless_row.created_at.isoformat()]
+        self.assertEqual(named["person"], {"name": "Sage Superuser"})
+        self.assertEqual(nameless["person"], {"label_key": "auditPersonUnknownAuthor"})
+        serialized = json.dumps(payloads)
+        self.assertNotIn(superuser.email, serialized)
+        self.assertNotIn(nameless_superuser.email, serialized)
+        self.assertNotIn("Faye Foreign", serialized)
+
+    def test_prelaunch_box_archive_transitions_are_hidden_only_for_july_and_august(
+        self,
+    ):
+        july_archive = self._log(
+            action=AuditLog.Action.ARCHIVE,
+            description=f"Box archived: {self.box.global_code}",
+            metadata={
+                "modifications": {"statut": {"avant": "active", "apres": "archived"}}
+            },
+            created_at=datetime(2026, 7, 16, 12, tzinfo=datetime_timezone.utc),
+        )
+        august_archive = self._log(
+            action=AuditLog.Action.UPDATE,
+            description=f"Box archived: {self.box.global_code}",
+            metadata={
+                "modifications": {"statut": {"avant": "active", "apres": "archived"}}
+            },
+            created_at=datetime(2026, 8, 27, 12, tzinfo=datetime_timezone.utc),
+        )
+        current_archive = self._log(
+            action=AuditLog.Action.ARCHIVE,
+            description=f"Box archived: {self.box.global_code}",
+            metadata={
+                "modifications": {"statut": {"avant": "active", "apres": "archived"}}
+            },
+            created_at=datetime(2026, 9, 1, 12, tzinfo=datetime_timezone.utc),
+        )
+        unchanged_archive = self._log(
+            action=AuditLog.Action.UPDATE,
+            description=f"Box archived: {self.box.global_code}",
+            metadata={"modifications": {"statut": {"avant": "lost", "apres": "lost"}}},
+            created_at=datetime(2026, 8, 15, 12, tzinfo=datetime_timezone.utc),
+        )
+
+        for journal_payload in (
+            self._admin_get("?period=all").json(),
+            self._personal_get("?period=all", user=self.member).json(),
+        ):
+            row_ids = {row["created_at"] for row in journal_payload["results"]}
+            self.assertEqual(
+                row_ids,
+                {
+                    current_archive.created_at.isoformat(),
+                    unchanged_archive.created_at.isoformat(),
+                },
+            )
+            self.assertEqual(journal_payload["total_count"], 2)
+
+        self.assertEqual(AuditLog.objects.count(), 4)
+        for hidden_log, action in (
+            (july_archive, AuditLog.Action.ARCHIVE),
+            (august_archive, AuditLog.Action.UPDATE),
+        ):
+            projection = AuditJournalProjection.objects.get(audit=hidden_log)
+            self.assertFalse(projection.admin_visible)
+            self.assertFalse(projection.personal_visible)
+            self.assertEqual(hidden_log.action, action)
+            self.assertEqual(
+                hidden_log.description, f"Box archived: {self.box.global_code}"
+            )
+            self.assertTrue(AuditLog.objects.filter(pk=hidden_log.pk).exists())
+            self.assertEqual(projection.action_code, "box_deactivated")
 
     def test_search_covers_box_former_code_species_location_person_and_note(self):
         log = self._log(
@@ -1158,7 +1270,7 @@ class AuditJournalApiTests(TestCase):
                 self.assertNotIn("\\u202e", encoded)
 
     def test_recorded_text_is_capped_and_blank_text_is_omitted(self):
-        long_row = self._log(object_type="legacy_widget", description="x" * 400)
+        long_row = self._log(object_type="legacy_widget", description="x" * 100_000)
         self._log(object_type="legacy_widget", description=" \t\x07 ")
         rows = {
             row["created_at"]: row
@@ -1168,6 +1280,27 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(len(capped["recorded_text"]), 300)
         self.assertTrue(capped["recorded_text"].endswith("\u2026"))
         self.assertEqual([row["recorded_text"] for row in rows.values()], [None])
+
+    def test_recorded_text_bounds_input_to_email_masking_regex(self):
+        pattern = journal_api.EMAIL_LIKE_TOKEN
+
+        class PatternSpy:
+            input_length = None
+
+            def sub(self, replacement, value):
+                self.input_length = len(value)
+                return pattern.sub(replacement, value)
+
+        description = "contact@example.invalid " + ("x" * 100_000)
+        self._log(object_type="legacy_widget", description=description)
+        spy = PatternSpy()
+        with patch.object(journal_api, "EMAIL_LIKE_TOKEN", spy):
+            row = self._results(self._admin_get("?period=all"))[0]
+        self.assertEqual(spy.input_length, journal_api.RECORDED_TEXT_MAX_LENGTH)
+        self.assertLessEqual(len(row["recorded_text"]), 300)
+        self.assertTrue(row["recorded_text"].startswith("*** "))
+        self.assertTrue(row["recorded_text"].endswith("\u2026"))
+        self.assertNotIn("@", row["recorded_text"])
 
     def test_known_action_missing_its_box_keeps_label_and_details(self):
         self._log(

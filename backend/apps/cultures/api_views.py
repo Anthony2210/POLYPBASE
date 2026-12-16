@@ -91,7 +91,7 @@ from .historical_location_transitions import (
     rule_applies,
     zone_history_rows,
 )
-from .location_history_diagnostics import _read_only_snapshot
+from .read_only_snapshot import read_only_snapshot
 from .label_printing import box_label_strain_names
 from .models import (
     Box,
@@ -2841,7 +2841,7 @@ def _thermal_zone_event_querysets(zone):
 def _historical_zone_rows(zone, direction):
     if not rule_applies(zone.organization_id):
         return []
-    with _read_only_snapshot():
+    with read_only_snapshot():
         return zone_history_rows(zone=zone, direction=direction)
 
 

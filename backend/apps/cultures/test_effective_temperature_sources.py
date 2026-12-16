@@ -45,7 +45,7 @@ from .effective_temperature_sources import (
     load_box_thermal_sources,
     preview_box_temperature,
 )
-from .location_history_diagnostics import _read_only_snapshot
+from .read_only_snapshot import read_only_snapshot
 from .models import (
     MOVEMENT_WEEK_TIME_ZONE,
     Box,
@@ -805,7 +805,7 @@ class ThermalSourceTests(TestCase):
         self.assertEqual(len(expanded.evidence), len(first.evidence) + 15)
 
     def test_uses_existing_snapshot_wrapper(self):
-        with patch(f"{ADAPTER}._read_only_snapshot") as snapshot:
+        with patch(f"{ADAPTER}.read_only_snapshot") as snapshot:
             self.load()
         snapshot.assert_called_once_with()
         snapshot.return_value.__enter__.assert_called_once_with()
@@ -1330,7 +1330,7 @@ class ThermalSourceTests(TestCase):
 
         @contextmanager
         def recording_snapshot():
-            with _read_only_snapshot() as database_read_only:
+            with read_only_snapshot() as database_read_only:
                 active.append(len(active) + 1)
                 depths.append(len(active))
                 try:
@@ -1345,7 +1345,7 @@ class ThermalSourceTests(TestCase):
 
         with (
             patch(
-                f"{ADAPTER}._read_only_snapshot", side_effect=recording_snapshot
+                f"{ADAPTER}.read_only_snapshot", side_effect=recording_snapshot
             ) as snapshot,
             patch(
                 "apps.cultures.effective_history_sources._read_only_snapshot",
