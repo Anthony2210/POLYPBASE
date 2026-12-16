@@ -16,11 +16,11 @@ import {
 } from '../utils/qrLabels';
 import { EmptyState } from './states/EmptyState';
 import BoxTrackingPreview from './BoxTrackingPreview';
-import LabelPrintConfirmationDialog from './LabelPrintConfirmationDialog';
-
 import ExpandCollapseAll from './ExpandCollapseAll';
-
+import FilterBar from './FilterBar';
+import LabelPrintConfirmationDialog from './LabelPrintConfirmationDialog';
 import PageLoader from './PageLoader';
+import SegmentedControl from './SegmentedControl';
 
 type LabelsViewLabels = QrLabelPreparationLabels & {
   allZones: string;
@@ -209,6 +209,15 @@ export default function LabelsView({
   const addResultsLabel = labelBoxesToAdd.length
     ? labels.qrLabelAddResults(labelBoxesToAdd.length)
     : labels.qrLabelNoResultsToAdd;
+  const hasActiveFilters = Boolean(
+    normalizedLabelSearch || zoneFilter !== 'all' || toPrintOnly,
+  );
+
+  function resetFilters() {
+    setLabelSearch('');
+    setZoneFilter('all');
+    setToPrintOnly(false);
+  }
 
   useEffect(() => {
     if (previousBoxesRef.current === boxes) return;
@@ -302,82 +311,56 @@ export default function LabelsView({
     <section className="profile-page labels-page">
       <section className="profile-block profile-label-section">
         <section className="label-step-card label-selection-card">
-          <div className="profile-label-toolbar">
-            <div className="label-toolbar-filters">
-              <label className="admin-label-search profile-label-search">
-                <span>{labels.qrLabelSearchTitle}</span>
-                <input
-                  type="search"
-                  value={labelSearch}
-                  placeholder={labels.qrLabelSearchPlaceholder}
-                  onChange={(event) => setLabelSearch(event.target.value)}
-                />
-              </label>
-              <label className="label-filter-panel">
-                <span>{labels.zoneLabel}</span>
-                <select
-                  value={zoneFilter}
-                  onChange={(event) => setZoneFilter(event.target.value)}
-                >
-                  <option value="all">{labels.allZones}</option>
-                  {zoneOptions.map((zone) => (
-                    <option value={zone.key} key={zone.key}>
-                      {zone.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="label-filter-panel label-to-print-filter">
-                <input
-                  type="checkbox"
-                  checked={toPrintOnly}
-                  onChange={(event) => setToPrintOnly(event.target.checked)}
-                />
-                <span>{labels.qrLabelToPrintFilter(toPrintCount)}</span>
-              </label>
-            </div>
-            <div className="label-toolbar-actions">
-              <button
-                className="secondary-button label-add-results"
-                type="button"
-                aria-label={addResultsLabel}
-                disabled={!labelBoxesToAdd.length}
-                onClick={() => {
-                  for (const box of labelBoxesToAdd)
-                    onAddQrLabel(buildQrLabelItem(box));
-                }}
+          <FilterBar
+            ariaLabel={t('overviewFilters')}
+            title={t('overviewRefineList')}
+            shown={labelBoxes.length}
+            total={eligibleLabelBoxes.length}
+            showingLabel={t('overviewShowing')}
+            onReset={resetFilters}
+            resetDisabled={!hasActiveFilters}
+            resetLabel={t('overviewResetFilters')}
+            className="label-filter-bar"
+            fieldsClassName="label-filter-fields"
+          >
+            <label>
+              <span>{labels.qrLabelSearchTitle}</span>
+              <input
+                type="search"
+                value={labelSearch}
+                placeholder={labels.qrLabelSearchPlaceholder}
+                onChange={(event) => setLabelSearch(event.target.value)}
+              />
+            </label>
+            <label>
+              <span>{labels.zoneLabel}</span>
+              <select
+                value={zoneFilter}
+                onChange={(event) => setZoneFilter(event.target.value)}
               >
-                <span className="label-add-results-full">
-                  {addResultsLabel}
-                </span>
-                <span className="label-add-results-compact" aria-hidden="true">
-                  {labelBoxesToAdd.length
-                    ? labels.qrLabelAddResultsCompact(labelBoxesToAdd.length)
-                    : labels.qrLabelNoResultsToAdd}
-                </span>
-              </button>
-              {labelGroups.length ? (
-                <ExpandCollapseAll
-                  label={labels.qrLabelSpeciesGroups}
-                  expandLabel={labels.qrLabelExpandAll}
-                  collapseLabel={labels.qrLabelCollapseAll}
-                  disabled={Boolean(normalizedLabelSearch)}
-                  allExpanded={labelGroups.every((group) =>
-                    expandedSpecies.has(group.key),
-                  )}
-                  anyExpanded={labelGroups.some((group) =>
-                    expandedSpecies.has(group.key),
-                  )}
-                  onExpandAll={() =>
-                    setExpandedSpecies(
-                      new Set(labelGroups.map((group) => group.key)),
-                    )
-                  }
-                  onCollapseAll={() => setExpandedSpecies(new Set())}
-                />
-              ) : null}
+                <option value="all">{labels.allZones}</option>
+                {zoneOptions.map((zone) => (
+                  <option value={zone.key} key={zone.key}>
+                    {zone.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="label-to-print-control">
+              <SegmentedControl<'all' | 'to-print'>
+                label={t('commonStatus')}
+                value={toPrintOnly ? 'to-print' : 'all'}
+                options={[
+                  { value: 'all', label: t('commonAllBoxStatuses') },
+                  {
+                    value: 'to-print',
+                    label: labels.qrLabelToPrintFilter(toPrintCount),
+                  },
+                ]}
+                onChange={(value) => setToPrintOnly(value === 'to-print')}
+              />
             </div>
-          </div>
+          </FilterBar>
 
           <div className="label-selection-dock">
             {/* biome-ignore lint/a11y/useSemanticElements: The dock groups actions, not form fields. */}
@@ -393,14 +376,6 @@ export default function LabelsView({
                 </strong>
               </div>
               <div className="label-selection-actions">
-                <button
-                  className="label-selection-clear"
-                  type="button"
-                  aria-label={labels.qrLabelClearSelection}
-                  onClick={onClearQrLabelSelection}
-                >
-                  {labels.qrLabelClearSelection}
-                </button>
                 <button
                   className="primary-button label-selection-print"
                   type="button"
@@ -443,177 +418,239 @@ export default function LabelsView({
             </div>
           ) : null}
 
-          <div className="profile-label-selector">
-            {labelGroups.map((group) => {
-              const isExpanded =
-                Boolean(normalizedLabelSearch) ||
-                expandedSpecies.has(group.key);
-              const { selectedCount, allSelected, unselectedBoxes } =
-                getSpeciesSelectionState(group.boxes, selectedLabelIds);
-              return (
-                <section className="label-species-group" key={group.key}>
-                  <h3>
-                    <button
-                      type="button"
-                      aria-expanded={isExpanded}
-                      aria-controls={`label-species-${group.key}`}
-                      disabled={Boolean(normalizedLabelSearch)}
-                      onClick={() =>
-                        setExpandedSpecies((current) => {
-                          const next = new Set(current);
-                          if (next.has(group.key)) next.delete(group.key);
-                          else next.add(group.key);
-                          return next;
-                        })
-                      }
-                    >
-                      <span
-                        className="label-species-chevron"
-                        aria-hidden="true"
-                      >
-                        {isExpanded ? (
-                          <ChevronDown size={18} />
-                        ) : (
-                          <ChevronRight size={18} />
-                        )}
-                      </span>
-                      <span className="label-species-heading-copy">
-                        <strong>{group.name}</strong>
-                      </span>
-                      <span
-                        className={`label-species-meta${selectedCount > 0 ? ' has-selection' : ''}`}
-                      >
-                        <span className="label-species-total">
-                          {labels.qrLabelSpeciesCount(group.boxes.length)}
-                        </span>
-                        {selectedCount > 0 ? (
-                          <small>
-                            <span className="label-species-selected-full">
-                              {labels.qrLabelSpeciesSelected(selectedCount)}
-                            </span>
-                            <span
-                              className="label-species-selected-compact"
-                              role="img"
-                              aria-label={labels.qrLabelSpeciesSelected(
-                                selectedCount,
-                              )}
-                            >
-                              {labels.qrLabelSpeciesSelectedCompact(
-                                selectedCount,
-                              )}
-                            </span>
-                          </small>
-                        ) : null}
-                      </span>
-                    </button>
-                    <label className="label-species-toggle">
-                      <input
-                        type="checkbox"
-                        checked={allSelected}
-                        aria-checked={
-                          selectedCount && !allSelected ? 'mixed' : allSelected
-                        }
-                        aria-label={
-                          allSelected
-                            ? labels.qrLabelDeselectSpecies(
-                                group.boxes.length,
-                                group.name,
-                              )
-                            : labels.qrLabelSelectSpecies(
-                                group.boxes.length,
-                                group.name,
-                              )
-                        }
-                        ref={(input) => {
-                          if (input)
-                            input.indeterminate =
-                              selectedCount > 0 && !allSelected;
-                        }}
-                        onChange={() => {
-                          if (allSelected) {
-                            for (const box of group.boxes)
-                              onRemoveQrLabel(box.id);
-                          } else {
-                            for (const box of unselectedBoxes)
-                              onAddQrLabel(buildQrLabelItem(box));
-                          }
-                        }}
-                      />
-                    </label>
-                  </h3>
-                  <div
-                    className="label-species-rows"
-                    id={`label-species-${group.key}`}
-                    hidden={!isExpanded}
-                  >
-                    {group.boxes.map((box) => (
-                      // biome-ignore lint/a11y/noStaticElementInteractions: Clicking the row forwards the pointer action to its checkbox.
-                      // biome-ignore lint/a11y/useKeyWithClickEvents: The checkbox provides the keyboard action without an extra tab stop.
-                      <div
-                        className={`label-box-row${selectedLabelIds.has(box.id) ? ' is-selected' : ''}`}
-                        key={box.id}
-                        onClick={(event) => {
-                          if (
-                            (event.target as HTMLElement).closest(
-                              'a, input, button',
-                            )
-                          )
-                            return;
-                          toggleQrLabel(box);
-                        }}
-                      >
-                        <label className="label-box-toggle">
-                          <input
-                            type="checkbox"
-                            checked={selectedLabelIds.has(box.id)}
-                            aria-label={`${labels.selectBox} ${box.global_code}`}
-                            onChange={() => toggleQrLabel(box)}
-                          />
-                        </label>
-                        <span className="box-inventory-cell box-inventory-identity label-box-copy">
-                          <BoxTrackingPreview
-                            boxId={box.id}
-                            code={box.global_code}
-                            speciesName={box.species.scientific_name}
-                            language={language}
-                            onOpenBox={onOpenBox}
-                            t={t}
-                          />
-                          {box.strain.name ? (
-                            <small className="label-box-strain">
-                              {box.strain.name}
-                            </small>
-                          ) : null}
-                          <small>
-                            {box.thermal_zone?.name ?? labels.noZone}
-                          </small>
-                          {box.to_print &&
-                          box.to_print_reason &&
-                          !locallyPrintedBoxIds.has(box.id) ? (
-                            <small className="label-box-print-reason">
-                              {getLabelPrintReason(box.to_print_reason, labels)}
-                            </small>
-                          ) : null}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-            {!labelBoxes.length ? (
-              <EmptyState
-                compact
-                className={`labels-empty${toPrintOnly && toPrintCount === 0 ? ' is-up-to-date' : ''}`}
-                title={
-                  toPrintOnly && toPrintCount === 0
-                    ? labels.qrLabelAllUpToDate
-                    : eligibleLabelBoxes.length
-                      ? labels.qrLabelNoMatches
-                      : labels.qrLabelNoEligibleBoxes
+          <div className="label-list-section">
+            <div className="label-list-header">
+              <ExpandCollapseAll
+                label={labels.qrLabelSpeciesGroups}
+                expandLabel={labels.qrLabelExpandAll}
+                collapseLabel={labels.qrLabelCollapseAll}
+                disabled={Boolean(normalizedLabelSearch) || !labelGroups.length}
+                allExpanded={
+                  labelGroups.length > 0 &&
+                  labelGroups.every((group) => expandedSpecies.has(group.key))
                 }
+                anyExpanded={labelGroups.some((group) =>
+                  expandedSpecies.has(group.key),
+                )}
+                onExpandAll={() =>
+                  setExpandedSpecies(
+                    new Set(labelGroups.map((group) => group.key)),
+                  )
+                }
+                onCollapseAll={() => setExpandedSpecies(new Set())}
               />
-            ) : null}
+              <div className="label-list-actions">
+                <button
+                  className="label-list-ghost-button label-add-results"
+                  type="button"
+                  aria-label={addResultsLabel}
+                  disabled={!labelBoxesToAdd.length}
+                  onClick={() => {
+                    for (const box of labelBoxesToAdd)
+                      onAddQrLabel(buildQrLabelItem(box));
+                  }}
+                >
+                  <span className="label-add-results-full">
+                    {addResultsLabel}
+                  </span>
+                  <span
+                    className="label-add-results-compact"
+                    aria-hidden="true"
+                  >
+                    {labelBoxesToAdd.length
+                      ? labels.qrLabelAddResultsCompact(labelBoxesToAdd.length)
+                      : labels.qrLabelNoResultsToAdd}
+                  </span>
+                </button>
+                <button
+                  className="label-list-ghost-button label-selection-clear"
+                  type="button"
+                  aria-label={labels.qrLabelClearSelection}
+                  disabled={!selectedLabels.length}
+                  onClick={onClearQrLabelSelection}
+                >
+                  {labels.qrLabelClearSelection}
+                </button>
+              </div>
+            </div>
+
+            <div className="profile-label-selector">
+              {labelGroups.map((group) => {
+                const isExpanded =
+                  Boolean(normalizedLabelSearch) ||
+                  expandedSpecies.has(group.key);
+                const { selectedCount, allSelected, unselectedBoxes } =
+                  getSpeciesSelectionState(group.boxes, selectedLabelIds);
+                return (
+                  <section className="label-species-group" key={group.key}>
+                    <h3>
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={`label-species-${group.key}`}
+                        disabled={Boolean(normalizedLabelSearch)}
+                        onClick={() =>
+                          setExpandedSpecies((current) => {
+                            const next = new Set(current);
+                            if (next.has(group.key)) next.delete(group.key);
+                            else next.add(group.key);
+                            return next;
+                          })
+                        }
+                      >
+                        <span
+                          className="label-species-chevron"
+                          aria-hidden="true"
+                        >
+                          {isExpanded ? (
+                            <ChevronDown size={18} />
+                          ) : (
+                            <ChevronRight size={18} />
+                          )}
+                        </span>
+                        <span className="label-species-heading-copy">
+                          <strong>{group.name}</strong>
+                        </span>
+                        <span
+                          className={`label-species-meta${selectedCount > 0 ? ' has-selection' : ''}`}
+                        >
+                          <span className="label-species-total">
+                            {labels.qrLabelSpeciesCount(group.boxes.length)}
+                          </span>
+                          {selectedCount > 0 ? (
+                            <small>
+                              <span className="label-species-selected-full">
+                                {labels.qrLabelSpeciesSelected(selectedCount)}
+                              </span>
+                              <span
+                                className="label-species-selected-compact"
+                                role="img"
+                                aria-label={labels.qrLabelSpeciesSelected(
+                                  selectedCount,
+                                )}
+                              >
+                                {labels.qrLabelSpeciesSelectedCompact(
+                                  selectedCount,
+                                )}
+                              </span>
+                            </small>
+                          ) : null}
+                        </span>
+                      </button>
+                      <label className="label-species-toggle">
+                        <input
+                          type="checkbox"
+                          checked={allSelected}
+                          aria-checked={
+                            selectedCount && !allSelected
+                              ? 'mixed'
+                              : allSelected
+                          }
+                          aria-label={
+                            allSelected
+                              ? labels.qrLabelDeselectSpecies(
+                                  group.boxes.length,
+                                  group.name,
+                                )
+                              : labels.qrLabelSelectSpecies(
+                                  group.boxes.length,
+                                  group.name,
+                                )
+                          }
+                          ref={(input) => {
+                            if (input)
+                              input.indeterminate =
+                                selectedCount > 0 && !allSelected;
+                          }}
+                          onChange={() => {
+                            if (allSelected) {
+                              for (const box of group.boxes)
+                                onRemoveQrLabel(box.id);
+                            } else {
+                              for (const box of unselectedBoxes)
+                                onAddQrLabel(buildQrLabelItem(box));
+                            }
+                          }}
+                        />
+                      </label>
+                    </h3>
+                    <div
+                      className="label-species-rows"
+                      id={`label-species-${group.key}`}
+                      hidden={!isExpanded}
+                    >
+                      {group.boxes.map((box) => (
+                        // biome-ignore lint/a11y/noStaticElementInteractions: Clicking the row forwards the pointer action to its checkbox.
+                        // biome-ignore lint/a11y/useKeyWithClickEvents: The checkbox provides the keyboard action without an extra tab stop.
+                        <div
+                          className={`label-box-row${selectedLabelIds.has(box.id) ? ' is-selected' : ''}`}
+                          key={box.id}
+                          onClick={(event) => {
+                            if (
+                              (event.target as HTMLElement).closest(
+                                'a, input, button',
+                              )
+                            )
+                              return;
+                            toggleQrLabel(box);
+                          }}
+                        >
+                          <label className="label-box-toggle">
+                            <input
+                              type="checkbox"
+                              checked={selectedLabelIds.has(box.id)}
+                              aria-label={`${labels.selectBox} ${box.global_code}`}
+                              onChange={() => toggleQrLabel(box)}
+                            />
+                          </label>
+                          <span className="box-inventory-cell box-inventory-identity label-box-copy">
+                            <BoxTrackingPreview
+                              boxId={box.id}
+                              code={box.global_code}
+                              speciesName={box.species.scientific_name}
+                              language={language}
+                              onOpenBox={onOpenBox}
+                              t={t}
+                            />
+                            {box.strain.name ? (
+                              <small className="label-box-strain">
+                                {box.strain.name}
+                              </small>
+                            ) : null}
+                            <small>
+                              {box.thermal_zone?.name ?? labels.noZone}
+                            </small>
+                            {box.to_print &&
+                            box.to_print_reason &&
+                            !locallyPrintedBoxIds.has(box.id) ? (
+                              <small className="label-box-print-reason">
+                                {getLabelPrintReason(
+                                  box.to_print_reason,
+                                  labels,
+                                )}
+                              </small>
+                            ) : null}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+              {!labelBoxes.length ? (
+                <EmptyState
+                  compact
+                  className={`labels-empty${toPrintOnly && toPrintCount === 0 ? ' is-up-to-date' : ''}`}
+                  title={
+                    toPrintOnly && toPrintCount === 0
+                      ? labels.qrLabelAllUpToDate
+                      : eligibleLabelBoxes.length
+                        ? labels.qrLabelNoMatches
+                        : labels.qrLabelNoEligibleBoxes
+                  }
+                />
+              ) : null}
+            </div>
           </div>
         </section>
       </section>

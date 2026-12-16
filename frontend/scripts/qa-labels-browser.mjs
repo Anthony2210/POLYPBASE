@@ -555,7 +555,7 @@ test('Labels counts only the results that would actually be added', async (t) =>
 
 test('Labels expands and collapses every species group at once', async (t) => {
   const { page } = await openPicker(t);
-  const bulk = page.locator('.label-toolbar-actions');
+  const bulk = page.locator('.label-list-header');
   await bulk.waitFor();
   const expand = bulk.getByRole('button', { name: 'Expand all', exact: true });
   const collapse = bulk.getByRole('button', {

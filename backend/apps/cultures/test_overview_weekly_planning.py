@@ -449,3 +449,76 @@ class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
         other = self.planned_box(3, 7, created=date(2026, 10, 23))
         planning, rows = self.overview(monday)
         self.assert_status(rows, other, "upcoming", "2026-W43")
+
+    def test_tuesday_planned_on_tuesday_is_an_anomaly_from_wednesday(self):
+        # The obligation is the planned day itself: the box exists on Tuesday
+        # and the deadline has not passed yet, so Tuesday is not a miss.
+        self.configure(self.box, weekday=None)  # no_day: never an anomaly
+        tuesday_box = self.planned_box(2, 2, created=date(2025, 12, 30))
+        tuesday = datetime(2025, 12, 30, 12, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(tuesday)
+        self.assert_status(rows, tuesday_box, "due_today")
+        self.assertEqual(planning["counters"]["anomalies"], 0)
+        # From Wednesday the Tuesday deadline has passed with no record.
+        wednesday = datetime(2025, 12, 31, 12, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(wednesday)
+        self.assert_status(rows, tuesday_box, "missed", "2026-W01")
+        self.assertEqual(planning["counters"]["anomalies"], 1)
+
+    def test_tuesday_planned_on_monday_is_an_anomaly_from_wednesday(self):
+        # The planned weekday is set before the obligation day, so the Tuesday
+        # deadline is the same whether the box was created on Monday or Tuesday.
+        self.configure(self.box, weekday=None)
+        tuesday_box = self.planned_box(2, 2, created=date(2025, 12, 29))
+        monday = datetime(2025, 12, 29, 12, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(monday)
+        self.assert_status(rows, tuesday_box, "upcoming")
+        self.assertEqual(planning["counters"]["anomalies"], 0)
+        wednesday = datetime(2025, 12, 31, 12, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(wednesday)
+        self.assert_status(rows, tuesday_box, "missed", "2026-W01")
+        self.assertEqual(planning["counters"]["anomalies"], 1)
+
+    def test_ordinary_record_on_monday_clears_the_weeks_anomaly(self):
+        # Any ordinary record in the week completes it, even off the planned day.
+        self.configure(self.box, weekday=None)
+        tuesday_box = self.planned_box(2, 2, created=date(2025, 12, 29))
+        BiologicalMeasurement.objects.create(
+            box=tuesday_box, measured_on=date(2025, 12, 29), polyp_count=0
+        )
+        wednesday = datetime(2025, 12, 31, 12, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(wednesday)
+        self.assert_status(rows, tuesday_box, "recorded")
+        self.assertEqual(planning["counters"]["anomalies"], 0)
+
+    def test_bonus_creation_record_does_not_clear_the_weeks_anomaly(self):
+        # The Box-creation initial count never occupies the weekly slot, so the
+        # Tuesday obligation is still missed once the deadline has passed.
+        self.configure(self.box, weekday=None)
+        tuesday_box = self.planned_box(2, 2, created=date(2025, 12, 30))
+        BiologicalMeasurement.objects.create(
+            box=tuesday_box,
+            measured_on=date(2025, 12, 30),
+            polyp_count=0,
+            origin=BiologicalMeasurement.Origin.BOX_CREATION,
+            observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
+            original_observer=self.admin,
+        )
+        wednesday = datetime(2025, 12, 31, 12, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(wednesday)
+        self.assert_status(rows, tuesday_box, "missed", "2026-W01")
+        self.assertEqual(planning["counters"]["anomalies"], 1)
+
+    def test_tuesday_deadline_ends_at_local_midnight(self):
+        # Europe/Paris is UTC+1 in winter: 22:59 UTC is Tuesday 23:59 local,
+        # 23:01 UTC is already Wednesday 00:01 local.
+        self.configure(self.box, weekday=None)
+        tuesday_box = self.planned_box(2, 2, created=date(2025, 12, 29))
+        late_tuesday = datetime(2025, 12, 30, 22, 59, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(late_tuesday)
+        self.assert_status(rows, tuesday_box, "due_today")
+        self.assertEqual(planning["counters"]["anomalies"], 0)
+        early_wednesday = datetime(2025, 12, 30, 23, 1, tzinfo=utc_timezone.utc)
+        planning, rows = self.overview(early_wednesday)
+        self.assert_status(rows, tuesday_box, "missed", "2026-W01")
+        self.assertEqual(planning["counters"]["anomalies"], 1)

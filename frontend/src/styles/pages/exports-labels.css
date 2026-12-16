@@ -55,7 +55,7 @@
   font-size: var(--font-size-ui-074);
 }
 
-:where(.export-box-search, .admin-label-search, .label-filter-panel label) {
+:where(.export-box-search, .admin-label-search) {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -670,18 +670,6 @@
   gap: var(--space-4);
   padding: var(--space-4);
 }
-.label-filter-panel {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-2);
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-076);
-  font-weight: var(--font-weight-bold);
-}
-.profile-label-toolbar :is(input, select) {
-  width: 100%;
-  min-height: var(--control-height);
-}
 .label-empty-state,
 .labels-empty {
   margin: 0;
@@ -693,21 +681,6 @@
 .labels-empty.is-up-to-date {
   color: var(--color-success);
   font-weight: var(--font-weight-semibold);
-}
-
-.label-to-print-filter {
-  display: flex;
-  align-items: center;
-  align-self: end;
-  gap: var(--space-2);
-  min-height: var(--control-height);
-}
-
-.profile-label-toolbar .label-to-print-filter input[type="checkbox"] {
-  width: var(--control-height-base);
-  min-height: var(--control-height-base);
-  margin: 0;
-  accent-color: var(--color-primary);
 }
 
 .labels-page .profile-label-selector .label-box-copy .label-box-print-reason {
@@ -877,62 +850,70 @@
   background: transparent;
 }
 
-/* One toolbar row: the fields absorb the free width, and the add and
-   expand/collapse actions travel as one group when the row wraps. */
-.labels-page .profile-label-toolbar {
-  position: static;
-  display: flex;
-  flex-wrap: wrap;
+.labels-page .label-filter-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(170px, 0.9fr) auto;
   align-items: end;
   gap: var(--space-3);
-  padding: 0;
-  border: 0;
-  background: transparent;
 }
 
-.labels-page .label-toolbar-filters {
-  display: flex;
-  flex: 1 1 340px;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-3);
+.labels-page .label-to-print-control {
+  --segmented-control-height: var(--control-height);
   min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 
-.labels-page .label-toolbar-actions {
+@container filter-bar (width < 680px) {
+  .labels-page .label-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.labels-page .label-list-section {
+  display: grid;
+  gap: 0;
+}
+
+.labels-page .label-list-header {
   display: flex;
-  flex: 0 0 auto;
-  align-items: end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
+  padding-block-end: var(--space-2);
+  border-bottom: 1px solid var(--color-line-soft);
+}
+
+.labels-page .label-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
   margin-inline-start: auto;
 }
 
-.labels-page .profile-label-search {
-  flex: 1 1 220px;
-}
-
-.labels-page .label-filter-panel {
-  flex: 1 1 150px;
-}
-
-.labels-page .label-add-results {
-  min-height: var(--control-height);
-  padding-inline: var(--space-2);
-  border-color: transparent;
+.labels-page .label-list-ghost-button {
+  min-height: var(--space-8);
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-muted);
-  font-size: var(--font-size-ui-076);
+  font-size: var(--font-size-ui-074);
+  font-weight: var(--font-weight-semibold-strong);
   white-space: nowrap;
+  cursor: pointer;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: toolbar button sizing follows the add-results button rule */
-.labels-page .label-toolbar-actions button {
-  min-block-size: var(--control-height);
+.labels-page .label-list-ghost-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
-.labels-page .label-add-results:hover:not(:disabled) {
+.labels-page .label-list-ghost-button:hover:not(:disabled) {
   border-color: var(--color-line);
   background: var(--color-surface-subtle);
+  color: var(--color-ink);
 }
 
 .labels-page .label-add-results-compact {
@@ -999,30 +980,6 @@
   color: var(--color-primary-hover);
   font-size: 1.04rem;
   font-variant-numeric: tabular-nums;
-}
-
-.labels-page .label-selection-clear {
-  min-height: var(--control-height);
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-074);
-  font-weight: var(--font-weight-semibold-strong);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.labels-page .label-selection-clear:hover:not(:disabled) {
-  background: var(--color-surface-subtle);
-  color: var(--color-ink);
-}
-
-/* biome-ignore lint/style/noDescendingSpecificity: clear focus ring follows the selection summary */
-.labels-page .label-selection-clear:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 .labels-page .label-selection-actions {
@@ -1244,13 +1201,8 @@
 
 @media (min-width: 760px) and (max-width: 1023px),
   (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
-  /* Wrapping on tablet: fields keep the first row, the action pair takes the next. */
-  .labels-page .label-toolbar-filters {
-    flex-basis: 100%;
-  }
-
-  .labels-page .label-selection-clear {
-    min-height: var(--touch-target);
+  .labels-page .label-list-ghost-button {
+    min-height: var(--control-height-base);
   }
 
   .labels-page .profile-label-selector .label-box-row {
@@ -1293,17 +1245,8 @@
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  .labels-page .profile-label-search {
-    flex-basis: 100%;
-  }
-
-  .labels-page .label-filter-panel {
-    flex: 1 1 100%;
-  }
-
-  .labels-page .label-toolbar-actions {
-    flex: 1 1 100%;
-    justify-content: space-between;
+  .labels-page .label-list-ghost-button {
+    min-height: var(--control-height-base);
   }
 
   .labels-page {
@@ -1349,13 +1292,9 @@
     font-size: 0.94rem;
   }
 
-  .labels-page .label-selection-clear {
-    min-height: var(--touch-target);
-  }
-
   .labels-page .label-selection-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
 

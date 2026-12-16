@@ -186,7 +186,7 @@ test('clear and print preserve existing selection and preparation state contract
   assert.match(labels, /<div className="label-selection-dock">/);
   assert.match(
     labels,
-    /className="label-selection-clear"[\s\S]*?onClick=\{onClearQrLabelSelection\}/,
+    /className="[^"]*\blabel-selection-clear\b[^"]*"[\s\S]*?onClick=\{onClearQrLabelSelection\}/,
   );
   assert.match(
     labels,

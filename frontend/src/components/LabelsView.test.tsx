@@ -105,7 +105,9 @@ function renderLabelsView({
     onAddQrLabel,
     onRemoveQrLabel,
     onRefreshLabels,
-    toolbar: view.container.querySelector('.profile-label-toolbar'),
+    filterBar: view.container.querySelector('.label-filter-bar'),
+    listHeader: view.container.querySelector('.label-list-header'),
+    selectionBar: view.container.querySelector('.label-selection-bar'),
   };
 }
 
@@ -114,37 +116,118 @@ function addButton() {
 }
 
 describe('LabelsView toolbar', () => {
-  it('gathers search, zone filter, add and expand controls in one toolbar', () => {
-    const { toolbar } = renderLabelsView();
+  it('uses FilterBar with search, location, segmented to-print filter, and a list header with icon expand/collapse and ghost actions', () => {
+    const { filterBar, listHeader, selectionBar } = renderLabelsView();
 
-    expect(toolbar).toBeInstanceOf(HTMLElement);
-    const withinToolbar = within(toolbar as HTMLElement);
+    expect(filterBar).toBeInstanceOf(HTMLElement);
+    const withinFilters = within(filterBar as HTMLElement);
+    expect(withinFilters.getByText('Rechercher et filtrer')).toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(withinFilters.getByText(/affichées/)).toBeInstanceOf(HTMLElement);
+    const resetButton = withinFilters.getByRole('button', {
+      name: 'Réinitialiser',
+    }) as HTMLButtonElement;
+    expect(resetButton.disabled).toBe(true);
     expect(
-      withinToolbar.getByRole('searchbox', { name: 'Rechercher une boîte' }),
+      withinFilters.getByRole('searchbox', { name: 'Rechercher une boîte' }),
     ).toBeInstanceOf(HTMLInputElement);
     expect(
-      withinToolbar.getByRole('combobox', { name: 'Emplacement' }),
+      withinFilters.getByRole('combobox', { name: 'Emplacement' }),
     ).toBeInstanceOf(HTMLSelectElement);
+    const toPrintGroup = withinFilters.getByRole('group', { name: 'Statut' });
     expect(
-      withinToolbar.getByRole('button', { name: 'Ajouter 3 résultats' }),
-    ).toBeInstanceOf(HTMLButtonElement);
-    const speciesGroup = withinToolbar.getByRole('group', {
+      within(toPrintGroup)
+        .getByRole('button', { name: 'Toutes' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      within(toPrintGroup)
+        .getByRole('button', { name: 'À imprimer (0)' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+
+    expect(listHeader).toBeInstanceOf(HTMLElement);
+    const withinHeader = within(listHeader as HTMLElement);
+    const speciesGroup = withinHeader.getByRole('group', {
       name: 'Groupes d’espèces',
     });
+    const expandButton = within(speciesGroup).getByRole('button', {
+      name: 'Tout déplier',
+    }) as HTMLButtonElement;
+    const collapseButton = within(speciesGroup).getByRole('button', {
+      name: 'Tout replier',
+    }) as HTMLButtonElement;
+    expect(expandButton.disabled).toBe(false);
+    expect(expandButton.getAttribute('title')).toBe('Tout déplier');
+    expect(collapseButton.disabled).toBe(true);
+    expect(collapseButton.getAttribute('title')).toBe('Tout replier');
+    expect(
+      withinHeader.getByRole('button', { name: 'Ajouter 3 résultats' }),
+    ).toBeInstanceOf(HTMLButtonElement);
+    const clearButton = withinHeader.getByRole('button', {
+      name: 'Vider la liste',
+    }) as HTMLButtonElement;
+    expect(clearButton.disabled).toBe(true);
+
+    expect(selectionBar).toBeInstanceOf(HTMLElement);
+    const withinDock = within(selectionBar as HTMLElement);
+    expect(
+      withinDock.queryByRole('button', { name: 'Vider la liste' }),
+    ).toBeNull();
     expect(
       (
-        within(speciesGroup).getByRole('button', {
+        withinDock.getByRole('button', {
+          name: 'Imprimer 0',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
+  it('enables Reset when any filter is active and resets all filters without hiding controls', async () => {
+    const { filterBar, listHeader } = renderLabelsView({
+      boxes: [
+        makeBox(1, { to_print: true, to_print_reason: 'new_box' }),
+        makeBox(2),
+      ],
+    });
+    const withinFilters = within(filterBar as HTMLElement);
+    const resetButton = withinFilters.getByRole('button', {
+      name: 'Réinitialiser',
+    }) as HTMLButtonElement;
+    expect(resetButton.disabled).toBe(true);
+
+    await userEvent.type(
+      withinFilters.getByRole('searchbox', { name: 'Rechercher une boîte' }),
+      'zzz',
+    );
+    expect(resetButton.disabled).toBe(false);
+    // Expand/collapse stays mounted and disabled when list is empty.
+    const withinHeader = within(listHeader as HTMLElement);
+    expect(
+      (
+        withinHeader.getByRole('button', {
           name: 'Tout déplier',
         }) as HTMLButtonElement
       ).disabled,
-    ).toBe(false);
+    ).toBe(true);
     expect(
       (
-        within(speciesGroup).getByRole('button', {
+        withinHeader.getByRole('button', {
           name: 'Tout replier',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+
+    await userEvent.click(resetButton);
+    expect(resetButton.disabled).toBe(true);
+    expect(
+      (
+        withinFilters.getByRole('searchbox', {
+          name: 'Rechercher une boîte',
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('');
   });
 
   it('counts only boxes that are not selected yet, with article-free copy', async () => {
@@ -184,7 +267,9 @@ describe('LabelsView toolbar', () => {
     });
 
     expect((addButton() as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Imprimer \d+$/ }),
+    );
     expect(printQrLabels).toHaveBeenCalledWith(
       [{ ...previous, strainName: 'Renamed strain' }, buildQrLabelItem(active)],
       expect.any(Object),
@@ -233,7 +318,7 @@ describe('LabelsView toolbar', () => {
   it('shows a positive empty state when all labels are up to date', async () => {
     renderLabelsView({ boxes: [makeBox(1)] });
     await userEvent.click(
-      screen.getByRole('checkbox', { name: 'À imprimer (0)' }),
+      screen.getByRole('button', { name: 'À imprimer (0)' }),
     );
     expect(screen.getByText('Toutes les étiquettes sont à jour.')).toBeTruthy();
   });
@@ -248,7 +333,7 @@ describe('LabelsView toolbar', () => {
     });
 
     await userEvent.click(
-      screen.getByRole('checkbox', { name: 'À imprimer (2)' }),
+      screen.getByRole('button', { name: 'À imprimer (2)' }),
     );
     await userEvent.click(
       screen.getByRole('button', { name: /Aurelia aurita/ }),
@@ -272,7 +357,9 @@ describe('LabelsView print confirmation', () => {
       qrLabelSelection: boxes.map((box) => buildQrLabelItem(box)),
     });
 
-    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Imprimer \d+$/ }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: /Les étiquettes sont-elles bien imprimées/,
     });
@@ -290,8 +377,8 @@ describe('LabelsView print confirmation', () => {
     expect(onRefreshLabels).toHaveBeenCalledTimes(1);
     expect(onRemoveQrLabel.mock.calls.map(([id]) => id)).toEqual([1, 2]);
     expect(
-      screen.getByRole('checkbox', { name: 'À imprimer (0)' }),
-    ).toBeInstanceOf(HTMLInputElement);
+      screen.getByRole('button', { name: 'À imprimer (0)' }),
+    ).toBeInstanceOf(HTMLButtonElement);
   });
 
   it('searches the exception list and confirms only the checked labels', async () => {
@@ -304,7 +391,9 @@ describe('LabelsView print confirmation', () => {
       ],
     });
 
-    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Imprimer \d+$/ }),
+    );
     const question = await screen.findByRole('dialog', {
       name: /Les étiquettes sont-elles bien imprimées/,
     });
@@ -357,7 +446,9 @@ describe('LabelsView print confirmation', () => {
       ],
     });
 
-    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Imprimer \d+$/ }),
+    );
     const question = await screen.findByRole('dialog', {
       name: /Les étiquettes sont-elles bien imprimées/,
     });
@@ -385,7 +476,9 @@ describe('LabelsView print confirmation', () => {
 
   it('offers only yes and no for exactly one label', async () => {
     renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
-    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Imprimer \d+$/ }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: /Les étiquettes sont-elles bien imprimées/,
     });
@@ -400,7 +493,9 @@ describe('LabelsView print confirmation', () => {
     vi.mocked(apiPost).mockClear();
     renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
 
-    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Imprimer \d+$/ }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: /Les étiquettes sont-elles bien imprimées/,
     });
@@ -418,7 +513,9 @@ describe('LabelsView print confirmation', () => {
     vi.mocked(printQrLabels).mockResolvedValueOnce(result);
     renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
 
-    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Imprimer \d+$/ }),
+    );
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(apiPost).not.toHaveBeenCalled();
@@ -430,7 +527,9 @@ describe('LabelsView print confirmation', () => {
       .mockResolvedValueOnce({ count: 1, idempotent: false });
     renderLabelsView({ qrLabelSelection: [buildQrLabelItem(makeBox(1))] });
 
-    await userEvent.click(screen.getByRole('button', { name: /imprimer/i }));
+    await userEvent.click(
+      screen.getByRole('button', { name: /^Imprimer \d+$/ }),
+    );
     const dialog = await screen.findByRole('dialog', {
       name: /Les étiquettes sont-elles bien imprimées/,
     });
