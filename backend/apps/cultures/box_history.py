@@ -19,7 +19,7 @@ from .historical_location_transitions import (
     project_starting_location,
 )
 from .historical_movements import PROVENANCE, _plan
-from .location_history_diagnostics import _read_only_snapshot
+from .read_only_snapshot import read_only_snapshot
 from .models import (
     MOVEMENT_WEEK_TIME_ZONE,
     BoxLocation,
@@ -31,7 +31,7 @@ from .zone_visibility import visible_zone
 
 
 def box_history(*, box, user):
-    with _read_only_snapshot():
+    with read_only_snapshot():
         return _box_history(box=box, user=user)
 
 
@@ -44,7 +44,7 @@ def box_deactivation_events(*, boxes):
     events are identical to the box page's. Boxes need ``organization_id``,
     ``global_code`` and ``previous_global_code``.
     """
-    with _read_only_snapshot():
+    with read_only_snapshot():
         return _box_deactivation_events(boxes)
 
 

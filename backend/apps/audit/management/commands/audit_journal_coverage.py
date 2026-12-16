@@ -17,7 +17,7 @@ from apps.audit.journal_projection import (
     missing_sentence_facts,
 )
 from apps.audit.models import AuditLog
-from apps.cultures.location_history_diagnostics import _read_only_snapshot
+from apps.cultures.read_only_snapshot import read_only_snapshot
 from apps.organizations.models import Organization
 
 # Writer codes and key names are printed only when they look like code.
@@ -82,7 +82,7 @@ class Command(BaseCommand):
                 raise CommandError("The requested institution does not exist.")
             organization_ids = [organization_id]
 
-        with _read_only_snapshot() as database_read_only:
+        with read_only_snapshot() as database_read_only:
             report = self._collect(organization_ids)
         self._write(report, len(organization_ids), database_read_only)
 

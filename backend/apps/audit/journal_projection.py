@@ -842,6 +842,20 @@ def _is_legacy_import(action_code, log):
     )
 
 
+def _is_prelaunch_box_archive(log):
+    """Hide only mapped Box archive transitions recorded before launch."""
+    if (
+        log.action not in {"archive", "update"}
+        or log.object_type != "box"
+        or not (log.description or "").startswith("Box archived: ")
+        or log.created_at.year != 2026
+        or log.created_at.month not in {7, 8}
+    ):
+        return False
+    changes = _changes(log).get("statut")
+    return isinstance(changes, dict) and changes.get("avant") != changes.get("apres")
+
+
 def _build_projection(
     log,
     *,
@@ -910,6 +924,8 @@ def _build_projection(
         personal_visible = "personal" in journals
         correction = manifest_action["correction"]
         hide_recorded = manifest_action["hide_in_all_except_recorded_measurements"]
+    if _is_prelaunch_box_archive(log):
+        admin_visible = personal_visible = False
     return ProjectionInput(
         action_code=action_code,
         group_code=group_code,
@@ -930,6 +946,8 @@ def _build_projection(
 
 
 def _resolver_maps(logs, organization_id):
+    from django.contrib.auth import get_user_model
+
     from apps.accounts.models import OrganizationMembership
     from apps.taxonomy.models import InstitutionSpecies, Strain
 
@@ -1017,10 +1035,12 @@ def _resolver_maps(logs, organization_id):
         organization_id=organization_id,
         id__in=zone_ids,
     )
-    memberships = OrganizationMembership.objects.filter(
-        organization_id=organization_id,
-        user_id__in=target_user_ids | author_user_ids,
-    ).select_related("user")
+    memberships = list(
+        OrganizationMembership.objects.filter(
+            organization_id=organization_id,
+            user_id__in=target_user_ids | author_user_ids,
+        ).select_related("user")
+    )
     users_by_id = {membership.user_id: membership.user for membership in memberships}
     author_names_by_id = {
         membership.user_id: _safe_text(
@@ -1028,6 +1048,15 @@ def _resolver_maps(logs, organization_id):
         )
         for membership in memberships
     }
+    nonmember_author_ids = author_user_ids - users_by_id.keys()
+    if nonmember_author_ids:
+        superusers = get_user_model().objects.filter(
+            pk__in=nonmember_author_ids, is_superuser=True
+        )
+        for superuser in superusers:
+            name = _safe_text(full_user_display_name(superuser), maximum=300)
+            if name:
+                author_names_by_id[superuser.pk] = name
     species_rows = (
         InstitutionSpecies.objects.filter(
             organization_id=organization_id,
@@ -1247,10 +1276,14 @@ def rebuild_journal_projections(*, organization_id, batch_size=500):
                     if name in PROJECTION_REBUILD_FIELDS
                     and getattr(current, name) != value
                 }
+                author_name = fields["author_name"]
+                author_name_missing = not current.author_name and bool(author_name)
+                projection = AuditJournalProjection.objects.filter(pk=current.pk)
                 if changed:
-                    AuditJournalProjection.objects.filter(
-                        pk=current.pk
-                    ).replace_derived_fields(**changed)
+                    projection.replace_derived_fields(**changed)
+                if author_name_missing:
+                    projection.fill_missing_author_name(author_name)
+                if changed or author_name_missing:
                     counts["updated"] += 1
             if pending:
                 created = AuditJournalProjection.objects.bulk_create(
