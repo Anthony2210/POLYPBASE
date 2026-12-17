@@ -15,7 +15,7 @@ One invocation holds the deployment lock from start to finish and:
 3. as polypbase_migrator (PostgreSQL role box1902_migrator through local peer
    authentication, SET ROLE box1902_owner), checks the database identity and
    prints the migration plan, then checks read-only that the deployment backup
-   role can still read every non-system schema;
+   role has USAGE on every non-system schema;
 4. plan mode stops there. Apply mode asks for a typed confirmation, takes a
    verified backup through the deployment backup broker, checks that the plan
    did not change, runs migrate, then migrate --check, then the backup-authority
@@ -88,9 +88,10 @@ OWNER_ROLE = "box1902_owner"
 # non-system schema or the backup refuses the database (see database_backup.py,
 # _complete_inventory). The broker only reads this privilege; it never grants it.
 BACKUP_ROLE = "box1902_backup"
-# The same predicate database_backup._complete_inventory evaluates as the backup
-# role: every non-system schema must grant it USAGE. Read-only; one row per
-# schema the backup could not read, so the broker can name it and the fix.
+# Schema authority: the deployment backup refuses the database unless it can USE
+# every non-system schema (database_backup._complete_inventory). Read-only; one
+# row per schema the backup role cannot read, so the broker can name it and the
+# fix. This is the schema check only, not the full archive inventory.
 BACKUP_AUTHORITY_SQL = (
     "SELECT n.nspname FROM pg_catalog.pg_namespace n"
     " WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
@@ -898,10 +899,10 @@ def quote_ident(name):
 def require_backup_authority(database, env, identity, output):
     """Fail closed if the deployment backup could not read every schema.
 
-    Runs, as the migrator, the same schema-authority predicate the deployment
-    backup evaluates as its own role (database_backup._complete_inventory): every
-    non-system schema must grant USAGE to BACKUP_ROLE. Read-only: the broker
-    grants nothing and changes no privilege. A missing grant would make the next
+    Checks, as the migrator, schema authority for the deployment backup: every
+    non-system schema must grant USAGE to BACKUP_ROLE. This is the schema check
+    the backup needs, not its full archive inventory. Read-only: the broker grants
+    nothing and changes no privilege. A missing grant would make the next
     deployment backup refuse the database, so the broker reports the offending
     schema(s) and the one-time fix before telling the operator to deploy.
     """

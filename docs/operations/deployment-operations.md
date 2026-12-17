@@ -394,9 +394,10 @@ ORDER BY n.nspname;
 ```
 
 The [migration broker](#ordinary-migrations-with-the-migration-broker) runs this
-same check read-only in `plan` and `apply`, so a schema a migration created that
-the backup cannot read is named, with the one-time fix, before the operator is
-told to deploy.
+schema-authority check read-only in `plan` and `apply`, so a schema a migration
+created that the backup cannot read is named, with the one-time fix, before the
+operator is told to deploy. It checks schema authority only, not the rest of the
+backup archive inventory.
 
 To run only the local checks without contacting the VM:
 
@@ -850,10 +851,11 @@ code as root. In one invocation it:
 7. as `polypbase_migrator`, prints `migrate --plan` and saves it as
    `migrate-plan.txt`, then requires `migrate --check` to agree with it. Nothing
    pending ends with `MIGRATION_NOTHING_PENDING`. When the plan is not empty it
-   also runs, read-only, the [deployment backup broker](#deployment-backup-broker)
-   authority check: the backup role must be able to read every non-system schema,
-   so a missing `USAGE` is reported with the schema name and the one-time `GRANT`.
-   `plan` mode ends with `MIGRATION_PLAN_OK`;
+   also runs, read-only, the schema-authority check of the
+   [deployment backup broker](#deployment-backup-broker): the backup role must
+   have `USAGE` on every non-system schema, so a missing grant is reported with
+   the schema name and the one-time `GRANT`. `plan` mode ends with
+   `MIGRATION_PLAN_OK`;
 8. `apply` only: prints the exceptional criteria and waits up to 10 minutes for
    the operator to type exactly `apply <first 8 characters of the SHA>`. Any
    other answer, an empty line, or the timeout stops before the backup;
@@ -925,11 +927,12 @@ fix the cause and rerun. With `schema=unknown`:
 
 A stop at `step=backup authority` is not a schema failure. Every planned
 migration was applied (`schema=migrated`) and the service still runs the previous
-commit; the broker refused because the deployment backup role cannot read a
+commit; the broker refused because the deployment backup role has no `USAGE` on a
 schema the plan created (see [Deployment backup broker](#deployment-backup-broker)).
 Grant it once as the cluster administrator, using the schema name in the message
-(`GRANT USAGE ON SCHEMA <name> TO box1902_backup;`), then run the normal deploy.
-No restore is needed.
+(`GRANT USAGE ON SCHEMA <name> TO box1902_backup;`, double-quoting a name that is
+not a plain lowercase identifier), then run the normal deploy. Nothing is restored
+or rerun; the broker says so and never points at the restore steps.
 
 #### After an interruption or a disconnect
 
