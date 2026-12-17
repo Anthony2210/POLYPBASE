@@ -392,7 +392,7 @@ class Box1902CorrectionV2PostgreSQLTests(
             fields = [
                 field
                 for field in reading._meta.local_concrete_fields
-                if not field.primary_key
+                if not (field.primary_key and reading.pk is None)
             ]
             returned = HistoricalTemperatureReading._base_manager._insert(
                 [reading], fields, returning_fields=[reading._meta.pk]
