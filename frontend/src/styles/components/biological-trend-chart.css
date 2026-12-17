@@ -536,7 +536,7 @@
   color: var(--color-data-polyps);
 }
 .bio-trend-tooltip-values .is-ephyrae :is(small, strong) {
-  color: var(--color-data-ephyrae);
+  color: var(--color-data-ephyrae-text);
 }
 .bio-trend-tooltip-values .is-temperature :is(small, strong) {
   color: var(--color-data-temperature);

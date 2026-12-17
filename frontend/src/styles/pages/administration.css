@@ -2123,7 +2123,7 @@ button.account-overview-card.is-active {
 }
 
 .box-inventory-counts > span:nth-child(2) strong {
-  color: var(--color-data-ephyrae);
+  color: var(--color-data-ephyrae-text);
 }
 
 .invitation-row.is-expired .member-identity strong,

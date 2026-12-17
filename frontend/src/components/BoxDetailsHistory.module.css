@@ -95,7 +95,7 @@
   }
 
   .ephyrae strong {
-    color: var(--color-data-ephyrae);
+    color: var(--color-data-ephyrae-text);
   }
 
   .record,

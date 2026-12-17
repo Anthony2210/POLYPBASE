@@ -118,6 +118,7 @@
   /* Scientific colors stay fixed even when a theme changes the UI accent. */
   --color-data-polyps: var(--palette-cyan-600);
   --color-data-ephyrae: var(--palette-red-500);
+  --color-data-ephyrae-text: var(--palette-red-700);
   --color-data-temperature: var(--palette-olive-600);
   /* Temperature deviation levels: fixed by product decision, not themeable. */
   --color-data-temperature-normal: var(--palette-green-600);
