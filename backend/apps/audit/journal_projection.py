@@ -164,6 +164,11 @@ def _classification(log):
         "institution_species_worms_name_updated": (
             "institution_species_worms_name_updated"
         ),
+        "location_block_created": "location_block_created",
+        "location_block_updated": "location_block_updated",
+        "location_block_deleted": "location_block_deleted",
+        "thermal_zone_block_assigned": "thermal_zone_block_assigned",
+        "thermal_zone_block_cleared": "thermal_zone_block_cleared",
     }
     event = metadata.get("event")
     if isinstance(event, str) and event in event_codes:

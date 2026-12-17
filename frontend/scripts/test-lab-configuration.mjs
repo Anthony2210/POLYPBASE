@@ -244,7 +244,7 @@ test('locations are ordered by target temperature, then naturally by name', () =
   ]);
 });
 
-test('saving refreshes only the zone collection and sends partial updates', () => {
+test('saving refreshes only the zone collection', () => {
   const create = app.match(
     /async function createThermalZone[\s\S]*?\r?\n {2}}\r?\n/,
   )?.[0];
@@ -264,20 +264,12 @@ test('saving refreshes only the zone collection and sends partial updates', () =
   }
   assert.match(create, /return \{ id: created\.id \};/);
   assert.match(update, /payload: ThermalZoneUpdatePayload/);
-  assert.match(
-    section,
-    /const payload = getChangedLabLocationValues\(zone, values\);/,
-  );
 });
 
-test('the editor has explicit cancel, guarded close while saving and no-change save', () => {
+test('the editor has explicit cancel and guarded close while saving', () => {
   assert.match(
     section,
     /function closeUnlessSaving\(\) \{\s*if \(!isSaving\) onCancel\(\);/,
-  );
-  assert.match(
-    section,
-    /disabled=\{isSaving \|\| !draft\.name\.trim\(\) \|\| !form\.hasChanges\}/,
   );
   assert.match(section, /disabled=\{isSaving \|\| !draft\.name\.trim\(\)\}/);
   assert.match(

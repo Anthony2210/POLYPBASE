@@ -312,9 +312,7 @@ describe('AuditJournalView', () => {
     history.unmount();
     render(<AuditJournalView {...viewProps} />);
     expect(
-      await screen.findByRole('button', {
-        name: tFr('auditJournalComparisonToggle'),
-      }),
+      await screen.findByRole('link', { name: 'JRN-AAA-1.001' }),
     ).toBeTruthy();
     expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(2);
   });
@@ -348,7 +346,7 @@ describe('AuditJournalView', () => {
     expect(dayHeadings[1].textContent).toContain('1 action');
   });
 
-  it('allows expansion only for corrected records and renders available or unavailable comparison', async () => {
+  it('renders corrected records without an expand control or comparison panel', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({
         results: [
@@ -380,7 +378,7 @@ describe('AuditJournalView', () => {
       }),
     );
 
-    render(
+    const { container } = render(
       <AuditJournalView
         activeOrganizationId={4}
         mode="admin"
@@ -390,18 +388,13 @@ describe('AuditJournalView', () => {
       />,
     );
 
-    const expandButtons = await screen.findAllByRole('button', {
-      name: tFr('auditJournalComparisonToggle'),
-    });
-    // Only the two corrected rows have expand buttons, not the regular recording
-    expect(expandButtons).toHaveLength(2);
-
-    fireEvent.click(expandButtons[0]);
-    expect(screen.getByText('Avant cette correction → Après')).toBeTruthy();
-    expect(expandButtons[0].getAttribute('aria-expanded')).toBe('true');
-
-    fireEvent.click(expandButtons[1]);
-    expect(screen.getByText('Comparaison indisponible')).toBeTruthy();
+    await screen.findAllByRole('listitem');
+    const list = container.querySelector('.admin-audit-list') as HTMLElement;
+    // Corrected rows keep their inline facts but no longer expose an expand
+    // control or a before/after comparison panel.
+    expect(within(list).queryAllByRole('button')).toHaveLength(0);
+    expect(list.querySelector('.is-expanded')).toBeNull();
+    expect(list.querySelector('[aria-controls]')).toBeNull();
   });
 
   it('supports Type dropdown shortcuts, greyed 0-count types, Personne filter, Period presets, and custom date validation', async () => {
@@ -700,26 +693,33 @@ describe('AuditJournalView', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('marks estimated counts in entry and correction facts', async () => {
+  it('renders estimate state inline for entries, corrections, and legacy rows', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({
         results: [
+          makeEntry({ details: { polypes: 8, polypes_estime: true } }),
           makeEntry({
-            details: { polypes: 8, polypes_estime: true },
+            action_code: 'biological_measurement_corrected',
+            details: {
+              polypes: { before: 8, after: 8 },
+              polypes_estime: { before: true, after: false },
+            },
           }),
           makeEntry({
             action_code: 'biological_measurement_corrected',
-            sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
             details: {
-              polypes: { before: 7, after: 8 },
+              polypes: { before: 8, after: 8 },
               polypes_estime: { before: false, after: true },
             },
-            comparison: {
-              available: true,
-              before: { polypes: 7, polypes_estime: false },
-              after: { polypes: 8, polypes_estime: true },
+          }),
+          makeEntry({
+            action_code: 'biological_measurement_corrected',
+            details: {
+              polypes: { before: 8, after: 8 },
+              polypes_estime: { before: null, after: true },
             },
           }),
+          makeEntry({ details: { polypes: 8 } }),
         ],
       }),
     );
@@ -735,68 +735,17 @@ describe('AuditJournalView', () => {
     );
 
     const rows = await screen.findAllByRole('listitem');
-    expect(rows[0].textContent).toContain(
-      `Polypes 8 ${tFr('auditEstimateSuffix')}`,
-    );
-    expect(rows[1].textContent).toContain(
-      `Avant: 7→Après: 8 ${tFr('auditEstimateSuffix')}`,
-    );
-    fireEvent.click(
-      within(rows[1]).getByRole('button', {
-        name: tFr('auditJournalComparisonToggle'),
-      }),
-    );
-    expect(rows[1].textContent).toContain(
-      `Avant: 7→Après: 8 ${tFr('auditEstimateSuffix')}`,
-    );
+    const estimated = tFr('auditEstimateSuffix');
+    expect(rows[0].textContent).toContain(`Polypes 8 ${estimated}`);
+    expect(rows[1].textContent).toContain(`Avant: 8 ${estimated}→Après: 8`);
+    expect(rows[2].textContent).toContain(`Avant: 8→Après: 8 ${estimated}`);
+    expect(rows[3].textContent).toContain(`Avant: 8→Après: 8 ${estimated}`);
+    expect(rows[4].textContent).toContain('Polypes 8');
+    expect(rows[4].textContent).not.toContain(estimated);
+    expect(screen.queryByRole('button', { name: /comparison/i })).toBeNull();
   });
 
-  it('renders estimate-only corrections as count changes in facts and comparisons', async () => {
-    vi.mocked(apiGet).mockResolvedValueOnce(
-      makeResponse({
-        results: [
-          makeEntry({
-            action_code: 'biological_measurement_corrected',
-            sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
-            details: {
-              polypes: { before: 8, after: 8 },
-              polypes_estime: { before: false, after: true },
-            },
-            comparison: {
-              available: true,
-              before: { polypes: 8, polypes_estime: false },
-              after: { polypes: 8, polypes_estime: true },
-            },
-          }),
-        ],
-      }),
-    );
-
-    render(
-      <AuditJournalView
-        activeOrganizationId={4}
-        mode="admin"
-        onOpenBoxByCode={vi.fn()}
-        t={tFr}
-        timeZone="Europe/Paris"
-      />,
-    );
-
-    const row = await screen.findByRole('listitem');
-    const expected = `Avant: 8→Après: 8 ${tFr('auditEstimateSuffix')}`;
-    expect(row.textContent).toContain(expected);
-    fireEvent.click(
-      within(row).getByRole('button', {
-        name: tFr('auditJournalComparisonToggle'),
-      }),
-    );
-    const heading = within(row).getByRole('heading', {
-      name: tFr('auditJournalComparisonHeading'),
-    });
-    expect(heading.parentElement?.textContent).toContain(expected);
-  });
-
-  it('distinguishes 0 from missing in both directions for change pairs and expanded comparisons', async () => {
+  it('distinguishes 0 from missing in both directions for change pairs', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({
         results: [
@@ -834,19 +783,6 @@ describe('AuditJournalView', () => {
     // Inline facts line: 0 -> missing and missing -> 0
     expect(row.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
     expect(row.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
-
-    // Expanded comparison panel preserves the same distinction
-    const expandButton = within(row).getByRole('button', {
-      name: tFr('auditJournalComparisonToggle'),
-    });
-    fireEvent.click(expandButton);
-
-    const comparisonHeading = within(row).getByRole('heading', {
-      name: tFr('auditJournalComparisonHeading'),
-    });
-    const panel = comparisonHeading.parentElement as HTMLElement;
-    expect(panel.textContent).toContain(`Avant: 0→Après: ${missingLabel}`);
-    expect(panel.textContent).toContain(`Avant: ${missingLabel}→Après: 0`);
   });
 
   it('renders relative day headings, omits the summary sentence, uses the pre-PR177 row layout and slash-separated facts, and omits repeated field label for planned weekday changes', async () => {

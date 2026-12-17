@@ -1798,6 +1798,33 @@
       }
     },
     {
+      "id": "location-block",
+      "domain": "locations",
+      "fr": "Bloc d’emplacement",
+      "en": "Location block",
+      "ja": "設置場所ブロック",
+      "context": "A named and ordered grouping that can be assigned to laboratory locations.",
+      "usage": "Use for the location grouping in lab configuration, not for a generic physical block.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d5c404b684c17df9e15d0037df4881859eb7482b2b3c4c51387271c17d3ce8fe",
+          "text_sha256": "d5c404b684c17df9e15d0037df4881859eb7482b2b3c4c51387271c17d3ce8fe"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d5c404b684c17df9e15d0037df4881859eb7482b2b3c4c51387271c17d3ce8fe",
+          "text_sha256": "feb35381f4460e5ffd3fe80768f30937baeb0e3df7aa13d1891a7131521e2abd"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "feb35381f4460e5ffd3fe80768f30937baeb0e3df7aa13d1891a7131521e2abd",
+          "text_sha256": "e8d27699775eb44f23031929892f6b4566309b7eba968c32b5b0e77e4594c8a3"
+        }
+      }
+    },
+    {
       "id": "current-location",
       "domain": "locations",
       "fr": "Emplacement actuel",

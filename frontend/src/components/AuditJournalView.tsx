@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Check } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -30,7 +30,6 @@ import {
   hasActiveJournalFilters,
   isCustomPeriodValid,
   isJournalChangePair,
-  type JournalComparison,
   type JournalEntry,
   type JournalFilters,
   type JournalMode,
@@ -219,66 +218,6 @@ export function JournalSentence({
   );
 }
 
-function ComparisonPanel({
-  comparison,
-  locale,
-  panelId,
-  t,
-}: {
-  comparison: JournalComparison;
-  locale: string;
-  panelId: string;
-  t: Translator;
-}) {
-  if (!comparison.available) {
-    return (
-      <div className={styles.comparisonPanel} id={panelId}>
-        <p className={styles.comparisonUnavailable}>
-          {translateSafe(comparison.label_key, t)}
-        </p>
-      </div>
-    );
-  }
-
-  const fields = Array.from(
-    new Set([
-      ...Object.keys(comparison.before),
-      ...Object.keys(comparison.after),
-    ]),
-  );
-
-  return (
-    <div className={styles.comparisonPanel} id={panelId}>
-      <h4 className={styles.comparisonHeading}>
-        {t('auditJournalComparisonHeading')}
-      </h4>
-      <dl className={styles.comparisonList}>
-        {fields
-          .filter((field) => !field.endsWith('_estime'))
-          .map((field) => {
-            const estimateField = `${field}_estime`;
-            return (
-              <div key={field} style={{ display: 'contents' }}>
-                <dt>{getJournalFieldLabel(field, t)}</dt>
-                <dd>
-                  <ChangePair
-                    field={field}
-                    before={comparison.before[field]}
-                    after={comparison.after[field]}
-                    estimatedBefore={comparison.before[estimateField] === true}
-                    estimatedAfter={comparison.after[estimateField] === true}
-                    locale={locale}
-                    t={t}
-                  />
-                </dd>
-              </div>
-            );
-          })}
-      </dl>
-    </div>
-  );
-}
-
 function JournalRow({
   entry,
   locale,
@@ -296,9 +235,6 @@ function JournalRow({
   t: Translator;
   timeZone: string;
 }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const panelId = useId();
-  const isCorrection = entry.comparison !== null;
   const editableMeasurement =
     mode === 'admin' ? entry.editable_measurement : null;
   const author = mode === 'admin' ? resolveJournalPerson(entry.person, t) : '';
@@ -332,10 +268,7 @@ function JournalRow({
   ];
 
   return (
-    <li
-      className={`admin-audit-entry${isExpanded ? ' is-expanded' : ''}`}
-      data-family={entry.group}
-    >
+    <li className="admin-audit-entry" data-family={entry.group}>
       <article
         className={
           mode === 'admin' ? 'admin-audit-row' : 'admin-audit-row is-personal'
@@ -473,29 +406,8 @@ function JournalRow({
               onAction={() => onEditMeasurement(editableMeasurement)}
             />
           ) : null}
-          {isCorrection ? (
-            <button
-              type="button"
-              className={styles.expandButton}
-              aria-expanded={isExpanded}
-              aria-controls={panelId}
-              aria-label={t('auditJournalComparisonToggle')}
-              onClick={() => setIsExpanded((open) => !open)}
-            >
-              {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            </button>
-          ) : null}
         </div>
       </article>
-
-      {isCorrection && isExpanded && entry.comparison ? (
-        <ComparisonPanel
-          comparison={entry.comparison}
-          locale={locale}
-          panelId={panelId}
-          t={t}
-        />
-      ) : null}
     </li>
   );
 }
@@ -1083,7 +995,11 @@ export default function AuditJournalView({
   );
 
   return (
-    <div className={styles.root}>
+    <div
+      className={
+        mode === 'admin' ? `${styles.root} ${styles.rootAdmin}` : styles.root
+      }
+    >
       <FilterBar
         ariaLabel={t('overviewFilters')}
         title={t('overviewRefineList')}

@@ -163,16 +163,17 @@
       ]
     },
     "backend/apps/cultures/api_views.py": {
-      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
+      "reason": "Preserve existing direct writers; the location block writer prepares catalogue actions inside its domain transaction.",
       "sites": [
         {"scope": "BoxAccessAPIView.post", "operation": "create", "fingerprint": "78cffc9c402b036b1b3908a8ca477f081b6c5df644082de27cb240fbd291335d", "count": 1},
         {"scope": "BoxScanAPIView.post", "operation": "create", "fingerprint": "959c3d4eae6f42d7c0cc24e5948424eb7cf0d8a731717a03c881d47b79d8116d", "count": 1},
         {"scope": "ProbeCreateAPIView.perform_create", "operation": "create", "fingerprint": "2441894385fbbdd00624ce4b254feff8d588c32dfd4e68e6429721a2cc39924c", "count": 1},
-        {"scope": "ThermalZoneDetailAPIView.perform_update", "operation": "create", "fingerprint": "5569f9cbd51322eb8de20183fcc67f1feb7399adff35105887e9f253b53b3231", "count": 1},
+        {"scope": "ThermalZoneDetailAPIView.perform_update", "operation": "create", "fingerprint": "73ce86a63688f79c3262b85b4eacbd4138f9f1b9f627e2357803c0094042b691", "count": 1},
         {"scope": "ThermalZoneListCreateAPIView.perform_create", "operation": "create", "fingerprint": "550d61ef12dcbdc5be12492f467c8aa44d29be74f68a2b6a64f44470e663b009", "count": 1},
         {"scope": "ThermalZoneManualSalinityAPIView.patch", "operation": "create", "fingerprint": "7fb71c3d9a629c63c1e47aa8a83b2baf16d27c5aee9379cfd26172334fd77fbd", "count": 1},
         {"scope": "ThermalZoneManualSalinityAPIView.post", "operation": "create", "fingerprint": "0db654cab737b3b50b8c9b7151356a7237e22cfc83e52b12e2384edd2d53ab96", "count": 1},
-        {"scope": "ThermalZoneManualTemperatureAPIView.post", "operation": "create", "fingerprint": "7313665a1d4431f29d041b2e9b3f105b3568b66fd90e694e8572c859b4d2439b", "count": 1}
+        {"scope": "ThermalZoneManualTemperatureAPIView.post", "operation": "create", "fingerprint": "7313665a1d4431f29d041b2e9b3f105b3568b66fd90e694e8572c859b4d2439b", "count": 1},
+        {"scope": "_record_location_block_audit", "operation": "create", "fingerprint": "be4e38d7a87a1efd9540b0f574b7f6bd99faf08fc3572a1db68b0da06ccb7741", "count": 1}
       ]
     },
     "backend/apps/cultures/automatic_box_creation.py": {

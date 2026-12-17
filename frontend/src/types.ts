@@ -1,5 +1,6 @@
 import type { ReadableUserIdentity } from './utils/userIdentity';
 import type { HistoricalTransition, HistoryEvent } from './utils/boxHistory';
+import type { LocationBlock } from './types/admin';
 export type { ReadableUserIdentity } from './utils/userIdentity';
 
 export type PaginatedResponse<T> = {
@@ -833,6 +834,8 @@ export type ZoneSalinityMeasurement = {
 };
 
 export type ThermalZone = {
+  /** Nested block assignment returned by the location API when supported. */
+  block?: LocationBlock | null;
   id: number;
   name: string;
   zone_type: string;
@@ -887,9 +890,12 @@ export type OverviewGroupingPreference =
 
 export type BoxSearchFilterPreference = 'active' | 'inactive' | 'all';
 
+export type LocationsGroupingPreference = 'block' | 'temperature';
+
 export type UserPreferencePatch = Partial<{
   interface_language: string;
   overview_grouping: OverviewGroupingPreference;
+  locations_grouping: LocationsGroupingPreference;
   box_search_filter_desktop: BoxSearchFilterPreference;
   box_search_filter_tablet: BoxSearchFilterPreference;
   box_search_filter_phone: BoxSearchFilterPreference;
@@ -906,6 +912,7 @@ export type UserProfile = {
   password_reset_timeout_seconds?: number;
   interface_language: string;
   overview_grouping?: OverviewGroupingPreference;
+  locations_grouping?: LocationsGroupingPreference;
   box_search_filter_desktop?: BoxSearchFilterPreference;
   box_search_filter_tablet?: BoxSearchFilterPreference;
   box_search_filter_phone?: BoxSearchFilterPreference;

@@ -1340,6 +1340,47 @@ class AuditJournalApiTests(TestCase):
             with self.subTest(label=label):
                 self.assertEqual(outcomes[label], code)
 
+    def test_location_block_actions_project_to_environment_sentences(self):
+        expected = {
+            "location_block_created": "auditActionLocationBlockCreatedText",
+            "location_block_updated": "auditActionLocationBlockUpdatedText",
+            "location_block_deleted": "auditActionLocationBlockDeletedText",
+            "thermal_zone_block_assigned": "auditActionThermalZoneBlockAssignedText",
+            "thermal_zone_block_cleared": "auditActionThermalZoneBlockClearedText",
+        }
+        for code in expected:
+            self._log(
+                action=(
+                    AuditLog.Action.CREATION
+                    if code == "location_block_created"
+                    else AuditLog.Action.DELETION
+                    if code == "location_block_deleted"
+                    else AuditLog.Action.UPDATE
+                ),
+                object_type=(
+                    "location_block"
+                    if code.startswith("location_block_")
+                    else "thermal_zone"
+                ),
+                object_id="42",
+                description=f"Synthetic {code}",
+                metadata={"event": code, "catalogue_action": {"code": code}},
+            )
+
+        rows = self._results(self._admin_get("?period=all"))
+        actual = {
+            row["action_code"]: (row["group"], row["sentence_key"])
+            for row in rows
+            if row["action_code"] in expected
+        }
+        self.assertEqual(
+            actual,
+            {
+                code: ("environment", sentence_key)
+                for code, sentence_key in expected.items()
+            },
+        )
+
     def test_unknown_row_shows_its_sanitised_description_in_both_journals(self):
         self._log(
             action=AuditLog.Action.ARCHIVE,

@@ -65,6 +65,20 @@
       "source_sha256": "2e299873d42a9023548da48a79a242be680063aee8dfe41a1a8c00a489fb5ff1"
     }
   },
+  "adminLabAddBlock": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cfd79bc8c1864a28b648976c4de7f47dee1bb9b5aa2712d29236061e0daa9651"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cfd79bc8c1864a28b648976c4de7f47dee1bb9b5aa2712d29236061e0daa9651"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "328e818521e4efdef54751596cc99e5fa83125cbeb4fd10a73afbde8e18b94c9"
+    }
+  },
   "adminLabAddLocation": {
     "fr": {
       "status": "validated",
@@ -80,6 +94,63 @@
       "source_sha256": "db07192b3f0df91387b16dea0cd58633acaa0c8f0be2d049a9ca05bc8aca0659"
     }
   },
+
+  "adminLabBlockDeleted": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "5b0d8857abf85121b4a1a8a4223be3c9aa3066bb4b6b3a70764ee193f01c37ba"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "5b0d8857abf85121b4a1a8a4223be3c9aa3066bb4b6b3a70764ee193f01c37ba"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3616288fbd5a0beeccb80538939e721b5b5f9cb7f87f23696c5c4fbc776885e4"
+    }
+  },
+  "adminLabBlockName": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ab56dbe040bb1df812dbe4c40d0b2ee3af0d7fb27ba2a605e3c8e167254311a9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ab56dbe040bb1df812dbe4c40d0b2ee3af0d7fb27ba2a605e3c8e167254311a9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8816b2415f3a28bd753036e5b596485492888eb63464706de75e0e488bfa9d7f"
+    }
+  },
+  "adminLabBlockNameRequired": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cbaa3ca5b890a151c8a3bf9e6bee4f6d9a1d165ae7ed11daf5082d800ad1d26a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cbaa3ca5b890a151c8a3bf9e6bee4f6d9a1d165ae7ed11daf5082d800ad1d26a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5bef1e658f2df330cb16fa3355d406470943755c447f14c7e3d45cac0a06452a"
+    }
+  },
+  "adminLabBlockSaved": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b5aa2f51d914230a04bbbbbb7af00ff9feb2229aefc487fcdfc384d87682eb8c"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b5aa2f51d914230a04bbbbbb7af00ff9feb2229aefc487fcdfc384d87682eb8c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "67074767ed95983d7ace63e1e20863d52a15c12de8caaa3c71078d36cbf9587d"
+    }
+  },
   "adminLabCapacityInvalid": {
     "fr": {
       "status": "validated",
@@ -93,6 +164,34 @@
     "ja": {
       "status": "ai",
       "source_sha256": "66b7e0cbd1d9d8d4e7998efae79cf8732f5e49fd5f38050b8309887900c97981"
+    }
+  },
+  "adminLabChooseLocations": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1ef0c27585f6ea3efded8989e3ebd81ef418fdbd5b62f7f462c8f90afae8b76a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1ef0c27585f6ea3efded8989e3ebd81ef418fdbd5b62f7f462c8f90afae8b76a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5a9367d70a9d7b384321aaafcf3bc309a46107376fc888a161b43ec55aa289d0"
+    }
+  },
+  "adminLabDeleteBlockHelp": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b00d9797a3247618b1419dc7228e92cf0d77e255e43738ed5a1b2d5a1732aae6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b00d9797a3247618b1419dc7228e92cf0d77e255e43738ed5a1b2d5a1732aae6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6431a013aa304c4498ccec5d9453f097d36c554dd87f18d0f346f7ba200e1467"
     }
   },
   "adminLabDeleteBoxCount": {
@@ -290,6 +389,20 @@
       "source_sha256": "685ecb984ac29ce868b226a6599304fa3a6635a640749836ea12d1da8eb8689c"
     }
   },
+  "adminLabEditBlock": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d326cb0188bc21bf329a31c51ecd7ab5eeec28c93079f832c7203dd19e6aa1dc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d326cb0188bc21bf329a31c51ecd7ab5eeec28c93079f832c7203dd19e6aa1dc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3152ebb11764461919fe3efacf3884ceec3c23c64d0e2c06b45d3f7500afb939"
+    }
+  },
   "adminLabEditLocation": {
     "fr": {
       "status": "validated",
@@ -363,6 +476,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "7cbe32a48454162d4c47cea72bd50fb5daa26afb6bc5b69ff04fbcab45d46b04"
+    }
+  },
+  "adminLabNoBlock": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a737186a8c0fa01eeea860b257968543b74399132bbf327af9941fb753fcd8e4"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a737186a8c0fa01eeea860b257968543b74399132bbf327af9941fb753fcd8e4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5fda3c893e073bb196391814422c9d23e61d488fee8087f90c93c828153ffd7a"
     }
   },
   "adminLabNoLocations": {

@@ -99,6 +99,10 @@ class UserPreference(models.Model):
         SPECIES = "species", "Species"
         NONE = "none", "None"
 
+    class LocationsGrouping(models.TextChoices):
+        BLOCK = "block", "Block"
+        TEMPERATURE = "temperature", "Temperature"
+
     class BoxSearchFilter(models.TextChoices):
         ACTIVE = "active", "Active"
         INACTIVE = "inactive", "Inactive"
@@ -120,6 +124,12 @@ class UserPreference(models.Model):
         choices=OverviewGrouping.choices,
         default=OverviewGrouping.WEEKDAY,
         db_default=OverviewGrouping.WEEKDAY,
+    )
+    locations_grouping = models.CharField(
+        max_length=16,
+        choices=LocationsGrouping.choices,
+        default=LocationsGrouping.TEMPERATURE,
+        db_default=LocationsGrouping.TEMPERATURE,
     )
     box_search_filter_desktop = models.CharField(
         max_length=16,

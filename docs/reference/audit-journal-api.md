@@ -33,6 +33,10 @@ classified but have no journal visibility. The mapped legacy `Box archived:`
 transitions recorded in July or August 2026 are also hidden from both journals
 because they predate launch; no other `Box archived:` row is hidden by this rule.
 
+Location block creation, update, deletion, and location assignment or clearing
+are classified by their stable `metadata.event` codes. They appear in the
+`environment` group with catalogue sentences, never as legacy generic events.
+
 ## Query parameters
 
 | Parameter | Meaning |
