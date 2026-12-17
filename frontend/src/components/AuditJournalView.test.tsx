@@ -751,6 +751,51 @@ describe('AuditJournalView', () => {
     );
   });
 
+  it('renders estimate-only corrections as count changes in facts and comparisons', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            action_code: 'biological_measurement_corrected',
+            sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
+            details: {
+              polypes: { before: 8, after: 8 },
+              polypes_estime: { before: false, after: true },
+            },
+            comparison: {
+              available: true,
+              before: { polypes: 8, polypes_estime: false },
+              after: { polypes: 8, polypes_estime: true },
+            },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const row = await screen.findByRole('listitem');
+    const expected = `Avant: 8→Après: 8 ${tFr('auditEstimateSuffix')}`;
+    expect(row.textContent).toContain(expected);
+    fireEvent.click(
+      within(row).getByRole('button', {
+        name: tFr('auditJournalComparisonToggle'),
+      }),
+    );
+    const heading = within(row).getByRole('heading', {
+      name: tFr('auditJournalComparisonHeading'),
+    });
+    expect(heading.parentElement?.textContent).toContain(expected);
+  });
+
   it('distinguishes 0 from missing in both directions for change pairs and expanded comparisons', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({

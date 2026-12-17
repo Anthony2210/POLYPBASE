@@ -686,6 +686,65 @@ class AuditJournalApiTests(TestCase):
         self.assertIs(corrected["comparison"]["before"]["polypes_estime"], False)
         self.assertIs(corrected["comparison"]["after"]["polypes_estime"], True)
 
+    def test_estimate_only_corrections_include_count_pairs_and_comparisons(self):
+        cases = ((True, False), (False, True), (None, True))
+        for index, (before_estimate, after_estimate) in enumerate(cases):
+            snapshot_before = {
+                "polypes": 8,
+                "polypes_estime": before_estimate,
+                "ephyrules": 2,
+                "ephyrules_estime": False,
+            }
+            snapshot_after = {
+                **snapshot_before,
+                "polypes_estime": after_estimate,
+            }
+            self._log(
+                action=AuditLog.Action.UPDATE,
+                description="Biological measurement edited for 2026-12-10",
+                metadata={
+                    "before": snapshot_before,
+                    "after": snapshot_after,
+                    "modifications": {
+                        "polypes_estime": {
+                            "avant": before_estimate,
+                            "apres": after_estimate,
+                        }
+                    },
+                },
+                created_at=datetime(
+                    2026, 12, 10, 12 + index, tzinfo=datetime_timezone.utc
+                ),
+            )
+
+        rows = self._results(self._admin_get("?period=all"))
+        corrections = [
+            row
+            for row in rows
+            if row["action_code"] == "biological_measurement_corrected"
+        ]
+        self.assertEqual(len(corrections), len(cases))
+        actual = {
+            (
+                row["details"]["polypes_estime"]["before"],
+                row["details"]["polypes_estime"]["after"],
+            ): row
+            for row in corrections
+        }
+        for before_estimate, after_estimate in cases:
+            with self.subTest(before=before_estimate, after=after_estimate):
+                row = actual[(before_estimate, after_estimate)]
+                expected_count_pair = {"before": 8, "after": 8}
+                self.assertEqual(row["details"]["polypes"], expected_count_pair)
+                self.assertEqual(row["comparison"]["before"]["polypes"], 8)
+                self.assertEqual(row["comparison"]["after"]["polypes"], 8)
+                self.assertIs(
+                    row["comparison"]["before"]["polypes_estime"], before_estimate
+                )
+                self.assertIs(
+                    row["comparison"]["after"]["polypes_estime"], after_estimate
+                )
+
     def test_timezone_period_boundaries_and_default_last_seven_days(self):
         from datetime import timedelta
 
