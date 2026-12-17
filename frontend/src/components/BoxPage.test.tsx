@@ -841,7 +841,7 @@ describe('BoxPage header actions by layout', () => {
         revision: 1,
         has_origin_link: true,
         has_destination_link: true,
-        from_thermal_zone: makeZone({ id: 8, name: 'Origin' }),
+        from_thermal_zone: makeZone({ id: 8, name: `Origin ${id}` }),
         to_thermal_zone: makeZone(),
         moved_at: `2026-11-${id === 1 ? '07' : '14'}T10:00:00Z`,
         notes: `Movement ${id}`,
@@ -875,8 +875,8 @@ describe('BoxPage header actions by layout', () => {
         const box = { ...makeBoxDetail(), movements, locations: [] };
         await renderBoxPage({ box, profile });
         await userEvent.click(screen.getByRole('tab', { name: 'Détails' }));
-        const latest = screen.getByRole('row', { name: /Movement 2/ });
-        const older = screen.getByRole('row', { name: /Movement 1/ });
+        const latest = screen.getByRole('row', { name: /Origin 2/ });
+        const older = screen.getByRole('row', { name: /Origin 1/ });
         const action = { name: 'Plus d’actions' };
         expect(within(older).queryByRole('button', action)).toBeNull();
         expect(within(latest).queryAllByRole('button', action)).toHaveLength(

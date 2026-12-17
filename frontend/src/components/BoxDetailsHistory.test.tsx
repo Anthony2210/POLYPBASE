@@ -11,9 +11,8 @@ import styles from './BoxDetailsHistory.module.css';
 import BoxDetailsHistory from './BoxDetailsHistory';
 import BoxInsights, { type BoxInsightTab } from './BoxInsights';
 
-vi.mock('../hooks/useIsPhoneLayout', () => ({ useIsPhoneLayout: () => false }));
-vi.mock('../hooks/useIsTabletLayout', () => ({
-  useIsTabletLayout: () => false,
+vi.mock('../hooks/useIsPhoneLayout', () => ({
+  useIsPhoneLayout: () => false,
 }));
 vi.mock('./BoxTrackingChart', () => ({
   default: () => <p>Chart fixture</p>,
@@ -232,7 +231,7 @@ describe('box details history', () => {
     await user.selectOptions(filter('Événement'), 'record');
     await user.selectOptions(filter('Saisi par'), 'Sam FIXTURE');
     expect(displayedRows().map((row) => row.textContent)).toEqual([
-      expect.stringContaining('Test ancien'),
+      expect.stringContaining('Sam FIXTURE'),
     ]);
     await user.type(screen.getByRole('searchbox'), 'introuvable');
     expect(displayedRows()).toHaveLength(0);
@@ -242,7 +241,7 @@ describe('box details history', () => {
   });
 
   it.each([
-    ['controle sans anomalie', 'Contrôle sans anomalie'],
+    ['controle sans anomalie', 'Relevé'],
     ['etagere sud', 'Étagère Nord → Caméra Sud'],
     ['qa-coral-052', 'QA-CORAL-052'],
   ])(
@@ -353,13 +352,13 @@ describe('box details history', () => {
           move({
             id: 'movement:18',
             recorded_movement_id: 18,
-            notes: 'Hidden by API',
+            to_thermal_zone: { id: 8, name: 'Reserve East' },
             can_correct: false,
           }),
           move({
             id: 'movement:19',
             recorded_movement_id: 19,
-            notes: 'Outside existing gate',
+            to_thermal_zone: { id: 9, name: 'Reserve West' },
           }),
         ],
         loading: false,
@@ -367,11 +366,11 @@ describe('box details history', () => {
         retry: vi.fn(),
       },
     });
-    for (const note of ['Hidden by API', 'Outside existing gate']) {
+    for (const destination of ['Reserve East', 'Reserve West']) {
       expect(
-        within(screen.getByRole('row', { name: new RegExp(note) })).queryByRole(
-          'button',
-        ),
+        within(
+          screen.getByRole('row', { name: new RegExp(destination) }),
+        ).queryByRole('button', { name: 'Plus d’actions' }),
       ).toBeNull();
     }
     const trigger = screen.getByRole<HTMLButtonElement>('button', {
@@ -444,17 +443,40 @@ describe('box details history', () => {
     expect(displayedRows()).toHaveLength(24);
   });
 
-  it('searches the full observation even when collapsed, and expands it on demand', async () => {
+  it('searches full observation text while the popover is closed, then opens and restores keyboard focus', async () => {
     const user = userEvent.setup();
     const note = `${'Observation longue. '.repeat(11)}Mot de fin`;
-    renderHistory({ measurements: [record(1, { notes: note })] });
+    renderHistory({
+      measurements: [record(1, { notes: note }), record(2, { notes: '   ' })],
+    });
+    expect(
+      screen.queryByRole('columnheader', { name: 'Observation' }),
+    ).toBeNull();
+    expect(
+      within(displayedRows()[1]).queryByRole('button', { name: 'Observation' }),
+    ).toBeNull();
     await user.type(screen.getByRole('searchbox'), 'Mot de fin');
     expect(displayedRows()).toHaveLength(1);
     expect(screen.queryByText(note)).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Voir plus' }));
-    expect(screen.getByText(note)).toBeDefined();
-    await user.click(screen.getByRole('button', { name: 'Réduire' }));
+    const trigger = within(displayedRows()[0]).getByRole('button', {
+      name: 'Observation',
+    });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: 'Observation' });
+    expect(within(dialog).getByText(note)).toBeDefined();
+    expect(document.activeElement).toBe(dialog);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    await user.click(trigger);
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Fermer',
+      }),
+    );
     expect(screen.queryByText(note)).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('keeps visible records on movement failure and exposes a retry', async () => {

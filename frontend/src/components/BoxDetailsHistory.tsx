@@ -1,7 +1,8 @@
+import { MessageSquareText } from 'lucide-react';
 import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { BoxHistoryState } from '../hooks/useBoxHistory';
 import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
-import { useIsTabletLayout } from '../hooks/useIsTabletLayout';
+
 import {
   createTranslator,
   getLanguageLocale,
@@ -23,9 +24,10 @@ import styles from './BoxDetailsHistory.module.css';
 import FilterBar from './FilterBar';
 import { RowActionMenu } from './RowActionMenu';
 import { EmptyState, InlineError, LoadingState } from './states';
+import { TextPopover } from './TextPopover';
 
 const PAGE_SIZE = 24;
-const NOTE_LIMIT = 140;
+
 const missing = '—';
 const kinds = ['record', 'move', 'subculture'] as const;
 const normalizeSearch = (value: string) =>
@@ -72,7 +74,7 @@ export default function BoxDetailsHistory({
       }),
     [language],
   );
-  const tablet = useIsTabletLayout();
+
   const phone = useIsPhoneLayout();
   const [search, setSearch] = useState('');
   const [eventKind, setEventKind] = useState('');
@@ -134,10 +136,7 @@ export default function BoxDetailsHistory({
   }
 
   return (
-    <div
-      className={styles.history}
-      data-layout={phone ? 'phone' : tablet ? 'tablet' : 'desktop'}
-    >
+    <div className={styles.history} data-layout={phone ? 'phone' : 'wide'}>
       <FilterBar
         ariaLabel={t('overviewRefineList')}
         title={t('overviewRefineList')}
@@ -208,12 +207,12 @@ export default function BoxDetailsHistory({
           retryLabel={t('reloadAction')}
         />
       ) : null}
-      {/* biome-ignore-start lint/a11y/useSemanticElements: Grid cells keep one observation per row, reflowed at smaller sizes. */}
+      {/* biome-ignore-start lint/a11y/useSemanticElements: Grid cells reflow into a compact layout on phones. */}
       {/* biome-ignore-start lint/a11y/useFocusableInteractive: Headers and rows are static; only the controls inside them enter the tab order. */}
       <div
         role="table"
         aria-label={t('boxDetailsHistoryLabel')}
-        aria-colcount={8}
+        aria-colcount={7}
         className={styles.table}
       >
         <div role="row" className={`${styles.row} ${styles.heading}`}>
@@ -235,11 +234,8 @@ export default function BoxDetailsHistory({
           <span role="columnheader" className={styles.author}>
             {t('historyEnteredBy')}
           </span>
-          <span role="columnheader" className={styles.note}>
-            {t('observation')}
-          </span>
           <span role="columnheader" className={styles.actions}>
-            <span className="sr-only">{t('boxHeaderMoreActions')}</span>
+            <span className="sr-only">{t('boxInventoryActions')}</span>
           </span>
         </div>
         {visible.map((row) => (
@@ -302,10 +298,9 @@ function HistoryRow({
   onSelectBox: OpenBox;
   onCorrect?: CorrectMovement;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const note = row.note.trim();
-  const isLong = note.length > NOTE_LIMIT;
+
   const record = row.kind === 'record' ? row.record : null;
   const salinityValue = record?.salinity_psu?.trim();
   const salinity =
@@ -357,7 +352,12 @@ function HistoryRow({
       ) : (
         <div role="cell" aria-colspan={3} className={styles.summary}>
           {row.kind === 'move' ? (
-            <MovementPath from={row.from} to={row.to} t={t} />
+            <>
+              <MovementPath from={row.from} to={row.to} t={t} />
+              {row.context ? (
+                <small className={styles.context}>{row.context}</small>
+              ) : null}
+            </>
           ) : row.kind === 'subculture' ? (
             <SubcultureSummary row={row} t={t} onSelectBox={onSelectBox} />
           ) : null}
@@ -366,34 +366,15 @@ function HistoryRow({
       <div role="cell" aria-colindex={6} className={styles.author}>
         {row.author || missing}
       </div>
-      <div role="cell" aria-colindex={7} className={styles.note}>
-        <span className={styles.mobileLabel} aria-hidden="true">
-          {t('observation')}
-        </span>
+      <div role="cell" aria-colindex={7} className={styles.actions}>
         {note ? (
-          <p>
-            {isLong && !expanded
-              ? `${note.slice(0, NOTE_LIMIT).trimEnd()}…`
-              : note}
-          </p>
-        ) : row.kind !== 'move' || !row.context ? (
-          missing
+          <TextPopover
+            label={t('observation')}
+            closeLabel={t('close')}
+            text={note}
+            icon={<MessageSquareText size={16} aria-hidden="true" />}
+          />
         ) : null}
-        {isLong ? (
-          <button
-            className={styles.disclosure}
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {t(expanded ? 'historyHideComment' : 'boxDetailsReadMore')}
-          </button>
-        ) : null}
-        {row.kind === 'move' && row.context ? (
-          <small>{row.context}</small>
-        ) : null}
-      </div>
-      <div role="cell" aria-colindex={8} className={styles.actions}>
         {row.kind === 'move' && row.correctionId != null && onCorrect ? (
           <RowActionMenu
             compact

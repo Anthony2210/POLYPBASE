@@ -20,9 +20,9 @@
   }
 
   .table {
+    --history-actions-width: calc(2 * var(--space-8) + var(--space-1));
     --history-columns: minmax(0, 1fr) minmax(0, 1.15fr)
-      repeat(3, minmax(0, 0.65fr)) minmax(0, 1fr) minmax(0, 2fr)
-      var(--control-height-base);
+      repeat(3, minmax(0, 0.65fr)) minmax(0, 1fr) var(--history-actions-width);
 
     overflow: hidden;
     border: 1px solid var(--color-line);
@@ -33,7 +33,7 @@
   .row {
     display: grid;
     grid-template-columns: var(--history-columns);
-    align-items: start;
+    align-items: center;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     font-size: var(--font-size-ui-086);
@@ -73,11 +73,8 @@
   .author {
     grid-column: 6;
   }
-  .note {
-    grid-column: 7;
-  }
   .actions {
-    grid-column: 8;
+    grid-column: 7;
   }
 
   .summary {
@@ -102,8 +99,12 @@
 
   .record,
   .author,
-  .note small {
+  .context {
     color: var(--color-muted);
+  }
+
+  .context {
+    display: block;
   }
 
   .number {
@@ -111,36 +112,16 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .actions {
-    justify-self: end;
-  }
-
   .row[data-kind] .actions {
+    display: flex;
     min-block-size: var(--space-8);
-  }
-
-  .note p {
-    margin: 0;
-    white-space: pre-wrap;
-  }
-
-  .note small {
-    display: block;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-1);
   }
 
   .mobileLabel {
     display: none;
-  }
-
-  .disclosure {
-    min-block-size: var(--control-height-base);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--color-primary-hover);
-    font: inherit;
-    text-decoration: underline;
-    text-underline-offset: var(--space-half);
   }
 
   .more {
@@ -149,20 +130,6 @@
 }
 
 @layer responsive {
-  .history[data-layout="tablet"] .table {
-    --history-columns: minmax(0, 1.1fr) minmax(0, 1.4fr)
-      repeat(3, minmax(0, 0.8fr)) minmax(0, 1.3fr) var(--control-height-base);
-  }
-
-  .history[data-layout="tablet"] .row > .actions {
-    grid-area: 1 / 7;
-  }
-
-  .history[data-layout="tablet"] .row > .note {
-    grid-area: 2 / 2 / auto / -1;
-  }
-
-  .history[data-layout="tablet"] .heading .note,
   .history[data-layout="phone"] .heading {
     position: absolute;
     inline-size: 1px;
@@ -181,11 +148,11 @@
   }
 
   .history[data-layout="phone"] .table {
-    --history-columns: repeat(3, minmax(0, 1fr)) var(--control-height-base);
+    --history-columns: repeat(3, minmax(0, 1fr)) var(--history-actions-width);
   }
 
   .history[data-layout="phone"] .date {
-    grid-area: 1 / 1 / auto / 3;
+    grid-area: 1 / 1 / auto / 4;
   }
   .history[data-layout="phone"] .event {
     grid-area: 2 / 1 / auto / 3;
@@ -193,7 +160,7 @@
   .history[data-layout="phone"] .author {
     grid-area: 2 / 3 / auto / -1;
   }
-  .history[data-layout="phone"] .row > .actions {
+  .history[data-layout="phone"] .actions {
     grid-area: 1 / 4;
   }
   .history[data-layout="phone"] .polyps {
@@ -208,16 +175,12 @@
   .history[data-layout="phone"] .summary {
     grid-area: 3 / 1 / auto / -1;
   }
-  .history[data-layout="phone"] .row > .note {
-    grid-area: 4 / 1 / auto / -1;
-  }
 
   .history[data-layout="phone"] .number {
     text-align: start;
   }
 
-  .history[data-layout="phone"] .mobileLabel,
-  .history[data-layout="tablet"] .note .mobileLabel {
+  .history[data-layout="phone"] .mobileLabel {
     display: block;
     color: var(--color-muted);
     font-size: var(--font-size-ui-076);

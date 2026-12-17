@@ -64,11 +64,6 @@ export const boxSheet = {
     en: 'Placed in {destination}',
     ja: '{destination}に設置',
   },
-  boxDetailsReadMore: {
-    fr: 'Voir plus',
-    en: 'Read more',
-    ja: '続きを読む',
-  },
   boxDetailsSearchPlaceholder: {
     fr: 'Observation, emplacement ou code de boîte',
     en: 'Observation, location or box code',
@@ -203,11 +198,6 @@ export const boxSheet = {
     fr: 'Saisi par',
     en: 'Entered by',
     ja: '入力者',
-  },
-  historyHideComment: {
-    fr: 'Réduire',
-    en: 'Show less',
-    ja: '折りたたむ',
   },
   historyYearFilter: {
     fr: 'Année',
