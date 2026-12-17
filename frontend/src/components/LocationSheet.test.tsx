@@ -411,7 +411,7 @@ describe('location edits', () => {
     });
     expect(document.activeElement).toBe(input);
     const save = within(dialog).getByRole('button', {
-      name: t('commonSave'),
+      name: t('zoneSheetRenameSubmit'),
     }) as HTMLButtonElement;
     fireEvent.change(input, { target: { value: '  ' } });
     expect(save.disabled).toBe(true);
@@ -457,16 +457,21 @@ describe('location edits', () => {
     const banner = within(screen.getByRole('banner'));
     await openAction(t('zoneSheetManageProbes'));
     const dialog = within(
-      screen.getByRole('dialog', { name: t('zoneSheetManageProbes') }),
+      screen.getByRole('dialog', {
+        name: t('zoneSheetProbeTitle').replace('{location}', zone.name),
+      }),
     );
     const choice = await dialog.findByRole('option', {
       name: 'QA-P91 (Fictional Rack R)',
     });
-    fireEvent.change(dialog.getByRole('combobox'), {
-      target: { value: (choice as HTMLOptionElement).value },
-    });
+    fireEvent.change(
+      dialog.getByRole('combobox', { name: t('zoneSheetProbeSelect') }),
+      {
+        target: { value: (choice as HTMLOptionElement).value },
+      },
+    );
     expect(
-      dialog.getByText('This probe will still be used in: Fictional Rack R.'),
+      dialog.getByText('QA-P91 will still be used at Fictional Rack R.'),
     ).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: t('adminAddProbe') }));
     const remove = await dialog.findByRole('button', {
@@ -475,8 +480,11 @@ describe('location edits', () => {
     await waitFor(() =>
       expect((remove as HTMLButtonElement).disabled).toBe(false),
     );
-    expect(dialog.getByText('Placed in Fictional Rack R, shared')).toBeTruthy();
-    expect(dialog.getByText('0.0 °C (2 min)')).toBeTruthy();
+    expect(
+      dialog.getByText(/^Placed in Fictional Rack R, shared — since /),
+    ).toBeTruthy();
+    expect(dialog.getByText('0.0 °C')).toBeTruthy();
+    expect(dialog.getByText('2 min ago')).toBeTruthy();
     expect(banner.getByText('QA-P91 (2 min)')).toBeTruthy();
     expect(dialog.queryByRole('option', { name: /QA-P91/ })).toBeNull();
     fireEvent.click(remove);

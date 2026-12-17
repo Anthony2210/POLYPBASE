@@ -370,20 +370,30 @@ export const locationsThermal = {
     en: 'Placed in this location',
     ja: 'この場所に設置',
   },
+  zoneSheetProbeSelect: {
+    fr: 'Sonde de la structure',
+    en: 'Institution probe',
+    ja: '機関のセンサー',
+  },
   zoneSheetProbeShared: {
     fr: '{placement}, partagée',
     en: '{placement}, shared',
     ja: '{placement}（共用）',
   },
   zoneSheetProbeSharedWarning: {
-    fr: 'Cette sonde restera utilisée dans : {locations}.',
-    en: 'This probe will still be used in: {locations}.',
-    ja: 'このセンサーは引き続き{locations}でも使用されます。',
+    fr: '{probe} restera aussi utilisée par {locations}.',
+    en: '{probe} will still be used at {locations}.',
+    ja: '{probe}は引き続き{locations}でも使用されます。',
   },
   zoneSheetProbeSince: {
-    fr: 'Depuis le {date}',
-    en: 'Since {date}',
+    fr: 'depuis le {date}',
+    en: 'since {date}',
     ja: '{date}から',
+  },
+  zoneSheetProbeTitle: {
+    fr: 'Sondes de {location}',
+    en: 'Probes for {location}',
+    ja: '{location}のセンサー',
   },
   zoneSheetProbesUsedHere: {
     fr: 'Utilisées ici',
@@ -409,6 +419,11 @@ export const locationsThermal = {
     fr: 'Ce nom n’est pas disponible pour cet emplacement.',
     en: 'This location name is not available.',
     ja: 'この設置場所名は使用できません。',
+  },
+  zoneSheetRenameSubmit: {
+    fr: 'Renommer',
+    en: 'Rename',
+    ja: '名前を変更',
   },
   zoneSheetViewBoxes: {
     fr: 'Voir les boîtes',

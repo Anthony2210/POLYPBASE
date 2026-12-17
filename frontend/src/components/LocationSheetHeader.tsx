@@ -132,8 +132,7 @@ export default function LocationSheetHeader({
   canWrite: boolean;
   canManage: boolean;
   temperatureAction: ReactNode;
-  onSalinity: (() => void) | null;
-
+  onSalinity: () => void;
   onAction: (action: SheetAction) => void;
   t: Translator;
 }) {
@@ -141,6 +140,7 @@ export default function LocationSheetHeader({
   const number = createOneDecimalFormatter(getDocumentLocale());
   const temperature = (value: string | number | null | undefined) =>
     formatLocationReading(value, '°C', number);
+  const salinity = parseZoneTemperature(zone.latest_salinity?.salinity_psu);
   const level = monitoring?.deviation_level;
   const deviation = monitoring?.rounded_deviation_c;
   const boxesLabel = t('zoneSheetViewBoxes');
@@ -171,8 +171,7 @@ export default function LocationSheetHeader({
             <button
               type="button"
               className="secondary-button"
-              onClick={onSalinity ?? undefined}
-              disabled={onSalinity === null}
+              onClick={onSalinity}
             >
               {t('zoneSheetRecordSalinity')}
             </button>
@@ -228,12 +227,7 @@ export default function LocationSheetHeader({
           )}
           {metric(
             t('commonSalinityPsu'),
-            (() => {
-              const salinity = parseZoneTemperature(
-                zone.latest_salinity?.salinity_psu,
-              );
-              return salinity === null ? missing : number.format(salinity);
-            })(),
+            salinity === null ? missing : number.format(salinity),
           )}
           {metric(
             t('probes'),

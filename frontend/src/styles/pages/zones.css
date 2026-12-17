@@ -703,22 +703,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .zone-salinity-entry-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .zone-salinity-entry-grid .notes-field {
-    grid-column: auto;
-  }
-
-  .zone-salinity-actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .zone-salinity-actions :is(button, .measurement-cancel-button) {
-    width: 100%;
-  }
-
   .zone-directory-box-row {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);

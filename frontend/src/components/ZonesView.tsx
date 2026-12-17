@@ -208,6 +208,7 @@ function ZoneSheet({
       {canManage && dialog === 'probes' && (
         <ManageLocationProbesDialog
           zoneId={zone.id}
+          zoneName={zone.name}
           assignments={assignments}
           onChange={async (change) => {
             await onChangeProbeAssignment(zone.id, change);

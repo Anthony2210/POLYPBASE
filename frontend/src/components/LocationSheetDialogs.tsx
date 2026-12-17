@@ -45,7 +45,7 @@ export function SheetDialog({
             <h2 id={id}>{title}</h2>
             <button
               type="button"
-              className="modal-close-button"
+              className={`secondary-button ${styles.close}`}
               disabled={controls.isBusy}
               onClick={controls.close}
               aria-label={t('close')}
@@ -138,7 +138,7 @@ export function RenameLocationDialog({
               className="primary-button"
               disabled={isBusy || !value.trim() || value.trim() === name}
             >
-              {isBusy ? t('saving') : t('commonSave')}
+              {isBusy ? t('saving') : t('zoneSheetRenameSubmit')}
             </button>
           </footer>
         </form>
@@ -153,12 +153,14 @@ export type ProbeAssignmentChange =
 
 export function ManageLocationProbesDialog({
   zoneId,
+  zoneName,
   assignments,
   onChange,
   onClose,
   t,
 }: {
   zoneId: number;
+  zoneName: string;
   assignments: ReturnType<
     typeof useLocationSheetResource<{ probes: LocationProbeAssignment[] }>
   >;
@@ -200,8 +202,12 @@ export function ManageLocationProbesDialog({
   }
 
   return (
-    <SheetDialog title={t('zoneSheetManageProbes')} onClose={onClose} t={t}>
-      {({ isBusy, submit }) => (
+    <SheetDialog
+      title={t('zoneSheetProbeTitle').replace('{location}', () => zoneName)}
+      onClose={onClose}
+      t={t}
+    >
+      {({ isBusy, close, submit }) => (
         <div className={styles.form}>
           <h3>{t('zoneSheetProbesUsedHere')}</h3>
           {loading && <p role="status">{t('loading')}</p>}
@@ -250,7 +256,12 @@ export function ManageLocationProbesDialog({
                     <div className={styles.probeFacts}>
                       <strong>{probe.code}</strong>{' '}
                       <span>
-                        {last} ({age})
+                        {last}{' '}
+                        <span className={styles.age}>
+                          {age === '—'
+                            ? age
+                            : t('probeReadingAgo').replace('{duration}', age)}
+                        </span>
                       </span>
                       <small>
                         {probe.locations.length
@@ -259,8 +270,7 @@ export function ManageLocationProbesDialog({
                               place,
                             )
                           : place}
-                      </small>
-                      <small>
+                        {' — '}
                         {t('zoneSheetProbeSince').replace(
                           '{date}',
                           formatDisplayDate(probe.valid_from),
@@ -300,41 +310,51 @@ export function ManageLocationProbesDialog({
                 void submit(() => changeAssignment({ probeId: selected.id }));
             }}
           >
-            <label>
-              {t('zoneSheetAddProbe')}
-              <select
-                value={selectedId}
-                onChange={(event) => setSelectedId(event.target.value)}
-                aria-describedby={
-                  selected?.locations.length ? warningId : undefined
-                }
-                disabled={isBusy || loading || readError || !available.length}
-              >
-                <option value="">—</option>
-                {available.map((probe) => (
-                  <option key={probe.id} value={probe.id}>
-                    {probe.code}
-                    {probe.locations.length
-                      ? ` (${otherLocations(probe)})`
-                      : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {selected && selected.locations.length > 0 && (
-              <p id={warningId} className={styles.warning}>
-                {t('zoneSheetProbeSharedWarning').replace(
-                  '{locations}',
-                  otherLocations(selected),
-                )}
-              </p>
-            )}
+            <div className={styles.addPanel}>
+              <h3>{t('zoneSheetAddProbe')}</h3>
+              <label>
+                {t('zoneSheetProbeSelect')}
+                <select
+                  value={selectedId}
+                  onChange={(event) => setSelectedId(event.target.value)}
+                  aria-describedby={
+                    selected?.locations.length ? warningId : undefined
+                  }
+                  disabled={isBusy || loading || readError || !available.length}
+                >
+                  <option value="">—</option>
+                  {available.map((probe) => (
+                    <option key={probe.id} value={probe.id}>
+                      {probe.code}
+                      {probe.locations.length
+                        ? ` (${otherLocations(probe)})`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {selected && selected.locations.length > 0 && (
+                <p id={warningId} className={styles.warning}>
+                  {t('zoneSheetProbeSharedWarning')
+                    .replace('{locations}', () => otherLocations(selected))
+                    .replace('{probe}', () => selected.code)}
+                </p>
+              )}
+            </div>
             {error && (
               <p className="inline-error" role="alert">
                 {error}
               </p>
             )}
             <footer className={styles.actions}>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={isBusy}
+                onClick={close}
+              >
+                {t('cancel')}
+              </button>
               <button
                 type="submit"
                 className="primary-button"

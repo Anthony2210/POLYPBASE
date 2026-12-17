@@ -1193,6 +1193,20 @@
       "source_sha256": "0aa96b116a1a1262fa63a79a84d74d2b1978acdd49e847abeb53d8edff50c8bb"
     }
   },
+  "zoneSheetProbeSelect": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f043d00172f2fefd0a4a71bb3934ab23df35f428b7e16ed1207ebdd39df837cc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f043d00172f2fefd0a4a71bb3934ab23df35f428b7e16ed1207ebdd39df837cc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0c7f67114a18f13803dfac0804c658cb8bfec07963a48f63766a532ff98cba64"
+    }
+  },
   "zoneSheetProbeShared": {
     "fr": {
       "status": "ai",
@@ -1210,29 +1224,43 @@
   "zoneSheetProbeSharedWarning": {
     "fr": {
       "status": "ai",
-      "source_sha256": "774f12dbe2295dbe6855f575aa8f2e8a631203a5c73a4038edc4b963d3df717b"
+      "source_sha256": "4162345603c01ce9895e2d09a7be1ed9f137a3132ca3f66365d7e0bb0ed14e8c"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "774f12dbe2295dbe6855f575aa8f2e8a631203a5c73a4038edc4b963d3df717b"
+      "source_sha256": "4162345603c01ce9895e2d09a7be1ed9f137a3132ca3f66365d7e0bb0ed14e8c"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "3dea20030323e39292eaf067c312ffd5a813a3cf68d6c5e790ca9fbb246c4f71"
+      "source_sha256": "5a8504db5ea61a803a97bca1d5034d88efa8a7d1200ff269611bd4b598cc0fad"
     }
   },
   "zoneSheetProbeSince": {
     "fr": {
       "status": "ai",
-      "source_sha256": "d81c82cfe112b4ed396f2e6ba8a7be8bbe1a4bedf042bba5db960d84ab4a608d"
+      "source_sha256": "7aa8cc84501971d6c952d14a6f2020083c0deee2ead31fda322072e5c440e0f8"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "d81c82cfe112b4ed396f2e6ba8a7be8bbe1a4bedf042bba5db960d84ab4a608d"
+      "source_sha256": "7aa8cc84501971d6c952d14a6f2020083c0deee2ead31fda322072e5c440e0f8"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "1550794b36af0a945ddc65d95c16fbde42d2df500d5f3a232f5b1138e9b299f1"
+      "source_sha256": "5d9267d05d5214b00913420bf40c564b28e03e65588ba5bfba8bb2e13c29b5a2"
+    }
+  },
+  "zoneSheetProbeTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "be58e2437e4397369a4ae5fa83083999381ceb32204ba437e8684078ed0ebf95"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "be58e2437e4397369a4ae5fa83083999381ceb32204ba437e8684078ed0ebf95"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1e6ba48ccf750682cfeac46174e1d5b0c6166be8a766f45ff56621927b008bf6"
     }
   },
   "zoneSheetProbesUsedHere": {
@@ -1303,6 +1331,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "295f87de360280d41a9ebddf7195f90a525a8a0a318cf4f4e9e0759e142c2ccb"
+    }
+  },
+  "zoneSheetRenameSubmit": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "fe10a42ca0329bbba6f05fecca134d6c7398c71a01a2a6b17d681f72fecf0529"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "fe10a42ca0329bbba6f05fecca134d6c7398c71a01a2a6b17d681f72fecf0529"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3064d79a295cefe4b384b8fe5cb29fd6b06d7eb1ad94b8895f4148039d06b330"
     }
   },
   "zoneSheetViewBoxes": {
