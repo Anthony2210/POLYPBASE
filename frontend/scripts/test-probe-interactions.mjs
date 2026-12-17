@@ -331,6 +331,10 @@ function manualEntry({
   const imports = {
     '../api/client': { ApiError, ApiResourceCancelledError },
     '../hooks/useProbeMonitoring': { default: () => capability },
+    '../hooks/useIsDesktopApp': {},
+    '../hooks/useLocationSheetResource': {},
+    './LocationSheetHeader': {},
+    './LocationSheetDialogs': {},
     '../utils/dateFormat': {
       ...dateFormat,
       getDocumentLocale: () => 'fr-FR',
@@ -380,6 +384,8 @@ function manualEntry({
   if (!omitMonitoring) zone.probe_monitoring = { ...capability.monitoring };
   panel.render({
     zone,
+    assignmentRevision: 0,
+    renderHeader: (action) => action,
     canRecordManualTemperature: writable,
     onRecordManualTemperature,
     t: (key) => copy[key],
@@ -446,7 +452,8 @@ test('disconnected zones show the empty state without a chart or setpoint', () =
     const sectionChildren = section.props.children;
     assert.equal(sectionChildren[0].props.children.type, 'h2');
     assert.equal(sectionChildren[1].props.title, 'Aucune sonde connectée.');
-    assert.equal(Boolean(action()), writable && granted);
+    assert.equal(Boolean(action()), writable);
+    if (writable) assert.equal(action().props.disabled, !granted);
     assert.deepEqual(chartEnabled, [false]);
     assert.equal(
       panel.find(
@@ -478,11 +485,12 @@ test('connected fallback requires write permission and a current server grant', 
         (node) =>
           node.props.children === 'Les sondes ne transmettent plus de données.',
       );
-    assert.equal(Boolean(action()), writable && granted);
+    assert.equal(Boolean(action()), writable);
+    if (writable) assert.equal(action().props.disabled, !granted);
     assert.equal(fallback().length, Number(writable && granted));
     capability.error = 'Offline';
     panel.render();
-    if (writable && granted) {
+    if (writable) {
       assert.equal(
         action().props.disabled,
         true,
@@ -513,7 +521,7 @@ test('a zone payload without probe_monitoring is unknown, not "no connected prob
     !texts.includes('Aucune sonde connectée.'),
     'An unknown status must not claim that no probe is connected',
   );
-  assert.equal(action(), undefined);
+  assert.equal(action().props.disabled, true);
   assert.deepEqual(chartEnabled, [false]);
 });
 
@@ -524,7 +532,7 @@ test('manual entry opens a focused dialog and Escape returns focus to its action
   action().props.onClick();
   panel.render();
   panel.commit();
-  assert.equal(action(), undefined);
+  assert.equal(action().props.disabled, true);
   modal.render(editor().props);
   const [dialog] = modal.find((node) => node.props.role === 'dialog');
   assert.equal(dialog.props['aria-modal'], 'true');

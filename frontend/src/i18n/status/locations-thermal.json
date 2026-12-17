@@ -472,7 +472,6 @@
       "source_sha256": "c5378f3b1445cb99421f56957bc68cc6f86e678a3aecd304825d2201a52f8d45"
     }
   },
-
   "temperatureSincePreviousRecord": {
     "fr": {
       "status": "validated",
@@ -1108,6 +1107,216 @@
       "status": "validated",
       "source_sha256": "f5618de9ba751f688e33b932ffd13743d61a9835544b1e2709173fee88a65fcd",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "zoneSheetAddProbe": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0f79a0153d9415a4a44a73a98c286bc0db7ef7f3d24a1a8871890e5011f87554"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0f79a0153d9415a4a44a73a98c286bc0db7ef7f3d24a1a8871890e5011f87554"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "66ce0b3259627c1e34b8bf89632d44308d2808bc3b043111657897434fbe3b74"
+    }
+  },
+  "zoneSheetDeviation": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1dc71ab0562f02959f079d0af5879ee82b6911fb10836777498aa684c9315357"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1dc71ab0562f02959f079d0af5879ee82b6911fb10836777498aa684c9315357"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f0c8b4eafda7f65861ea228a76429119a3043e4240c5c58bd070bbc277205b59"
+    }
+  },
+  "zoneSheetManageProbes": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b39b907ced18889ca61a747d40564e9f37d9b020936daf6e2f8ff3895337cea2"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b39b907ced18889ca61a747d40564e9f37d9b020936daf6e2f8ff3895337cea2"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "59d013dc86d298ba1b222f3f6764426e736d9fe397bd367b8059731607733c71"
+    }
+  },
+  "zoneSheetMeanTemperature": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "931ebf4ec66b7f9a42597aea7cc2464c2bb1d4da04a40fab8b17ee34890e4996"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "931ebf4ec66b7f9a42597aea7cc2464c2bb1d4da04a40fab8b17ee34890e4996"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a920efbef214a915da455ce62c955efe80dd966457645f5d67178e8417c614f4"
+    }
+  },
+  "zoneSheetProbePlacedElsewhere": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ed93230e2b8c9a13fc9e04f5a4ac844c17d44d1829cb23948de154a7554c1d50"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ed93230e2b8c9a13fc9e04f5a4ac844c17d44d1829cb23948de154a7554c1d50"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7fa1526842537862597d6406049b3ab1de01bffc306d69275386ce9aa2396b4e"
+    }
+  },
+  "zoneSheetProbePlacedHere": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "791d7e84677f8252847f1a703cd9e0934127b130ed69903c7799b8c4388fc805"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "791d7e84677f8252847f1a703cd9e0934127b130ed69903c7799b8c4388fc805"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0aa96b116a1a1262fa63a79a84d74d2b1978acdd49e847abeb53d8edff50c8bb"
+    }
+  },
+  "zoneSheetProbeShared": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ea8f3bae03c8bf19763975b7d9655e8f4839a5938c734bc1c701d194cc5561af"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ea8f3bae03c8bf19763975b7d9655e8f4839a5938c734bc1c701d194cc5561af"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "047364a0623e77f7ed0f4a32ea8a51d5e29783691a97fd215ae52e3a4285e963"
+    }
+  },
+  "zoneSheetProbeSharedWarning": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "774f12dbe2295dbe6855f575aa8f2e8a631203a5c73a4038edc4b963d3df717b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "774f12dbe2295dbe6855f575aa8f2e8a631203a5c73a4038edc4b963d3df717b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3dea20030323e39292eaf067c312ffd5a813a3cf68d6c5e790ca9fbb246c4f71"
+    }
+  },
+  "zoneSheetProbeSince": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d81c82cfe112b4ed396f2e6ba8a7be8bbe1a4bedf042bba5db960d84ab4a608d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d81c82cfe112b4ed396f2e6ba8a7be8bbe1a4bedf042bba5db960d84ab4a608d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1550794b36af0a945ddc65d95c16fbde42d2df500d5f3a232f5b1138e9b299f1"
+    }
+  },
+  "zoneSheetProbesUsedHere": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6d36e191eee09ee6c1f122ca8c91d9acf07908dcacb81b80d4c9aad9841740c8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6d36e191eee09ee6c1f122ca8c91d9acf07908dcacb81b80d4c9aad9841740c8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "052abc7b79b7ad2185d2b2376eb2d0cc825b4468ed6308c1bab7a479f5bdecf7"
+    }
+  },
+  "zoneSheetRecordSalinity": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "abc85ab822508b538fcf7d8b73b6986fb6ecf8a657873df086af733bf2b246ff"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "abc85ab822508b538fcf7d8b73b6986fb6ecf8a657873df086af733bf2b246ff"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "346ff3f7202d9966ae5f05df26422e21d0fb13c67632a939f07f24669eccdb6a"
+    }
+  },
+  "zoneSheetRemoveProbe": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "41e22ed93372748ec6f28cb0080868958a1b860f6c0e1bf0405c636d72a9d7d6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "41e22ed93372748ec6f28cb0080868958a1b860f6c0e1bf0405c636d72a9d7d6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
+    }
+  },
+  "zoneSheetRename": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f00e611c06279ec3a6217065fb8b0b9db99ef14bc1da73e40021ff86ab0e249d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f00e611c06279ec3a6217065fb8b0b9db99ef14bc1da73e40021ff86ab0e249d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "27b7e6c230094365aec5591b6b7f20132cca5f460ba7ac47d1695b8dc3aca959"
+    }
+  },
+  "zoneSheetRenameNameError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "19f5d2003bd7efba888cae99c4b13b17d39f9d924668452983b1cc550eb7d732"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "19f5d2003bd7efba888cae99c4b13b17d39f9d924668452983b1cc550eb7d732"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "295f87de360280d41a9ebddf7195f90a525a8a0a318cf4f4e9e0759e142c2ccb"
+    }
+  },
+  "zoneSheetViewBoxes": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "5ec338c78220fd7db184b287d948e100497d11b611f1edc8cca620e5b0c4abfc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "5ec338c78220fd7db184b287d948e100497d11b611f1edc8cca620e5b0c4abfc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b0dcf1e7bf6c82e4ba0ce42d8fe0421da024eda6212a92f3f2f150a4cedb838c"
     }
   },
   "zones": {

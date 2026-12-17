@@ -1,0 +1,63 @@
+@layer components {
+  .dialog {
+    display: grid;
+    gap: var(--space-4);
+    inline-size: min(90%, calc(25 * var(--space-6)));
+    max-block-size: 90dvh;
+    overflow: auto;
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  .heading,
+  .actions,
+  .probes > li {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .heading h2,
+  .form h3,
+  .form p {
+    margin: 0;
+  }
+
+  .form,
+  .probeFacts {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .probeFacts {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .probeFacts small {
+    display: block;
+    color: var(--color-muted);
+  }
+  .actions {
+    justify-content: flex-end;
+  }
+  .warning {
+    color: var(--color-ink-soft);
+  }
+
+  .probes {
+    display: grid;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .probes > li {
+    border-block-start: 1px solid var(--color-line);
+    padding-block: var(--space-3);
+  }
+}

@@ -113,5 +113,8 @@ test('organization and zone route remount keys isolate pending zone editor state
   assert.match(keyDefinition, /activeOrganizationId/);
   assert.match(keyDefinition, /route\.zoneId/);
   assert.match(app, /className="workspace-page" key=\{workspacePageKey\}/);
-  assert.match(source, /<ZoneFunctionalSections\s+key=\{zone\.id\}/);
+  assert.match(
+    source,
+    /<ZoneSheet\s+key=\{`\$\{zone\.organization\.id\}:\$\{zone\.id\}`\}/,
+  );
 });

@@ -86,6 +86,12 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
   const zones = load(zonesSource, {
     ...common,
     '../api/client': {},
+    '../hooks/useIsDesktopApp': { useIsDesktopApp: () => isDesktopApp },
+    '../hooks/useLocationSheetResource': {
+      useLocationSheetResource: () => ({}),
+    },
+    './LocationSheetHeader': { default: Placeholder },
+    './LocationSheetDialogs': {},
     '../hooks/useProbeMonitoring': {
       default: (zone) => ({
         monitoring: zone.probe_monitoring,
@@ -170,7 +176,7 @@ for (const desktop of [true, false]) {
 
   for (const missing of [false, true]) {
     for (const [pageName, label] of [
-      ['ZoneDetailPage', 'back'],
+      ...(missing ? [['ZoneDetailPage', 'zones']] : []),
       ['ZoneBoxesPage', 'back'],
       ['ZoneMovementHistoryPage', 'back'],
     ]) {
@@ -202,8 +208,7 @@ for (const desktop of [true, false]) {
         assert.equal(backs[0].props.onBack, onBack);
         const button = loaded.DetailBackButton(backs[0].props);
         assert.equal(button.props.onClick, onBack);
-        if (desktop)
-          assert.match(button.props.className, /\bzone-back-button\b/);
+        if (desktop) assert.match(button.props.className, /\btext-button\b/);
         else
           assert.match(button.props.className, /\bdetail-back-button--icon\b/);
         if (missing)
@@ -380,19 +385,20 @@ for (const failure of [null, 'chart', 'history']) {
       onOpenBoxes() {},
       t,
     });
-    const panelElement = nodes(page).find(
-      (node) => node.type.name === 'TemperatureControlPanel',
-    );
-    const functionalElement = nodes(page).find(
+    const sheet = page.type(page.props);
+    const functionalElement = nodes(sheet).find(
       (node) => node.type.name === 'ZoneFunctionalSections',
     );
-    assert.ok(panelElement);
     assert.ok(functionalElement);
-    assert.ok(page.props.children.includes(panelElement));
-    assert.ok(page.props.children.includes(functionalElement));
+    assert.ok(sheet.props.children.includes(functionalElement));
     // Expand the real composition only; chart leaves stay at their tested boundary.
-    const panel = panelElement.type(panelElement.props);
     const functional = functionalElement.type(functionalElement.props);
+    const panelElement = nodes(functional).find(
+      (node) => node.type.name === 'TemperatureControlPanel',
+    );
+    assert.ok(panelElement);
+    assert.ok(functional.props.children.includes(panelElement));
+    const panel = panelElement.type(panelElement.props);
 
     const combined = nodes(panel).find((node) => node.type === CombinedChart);
     const recent = nodes(functional).find(

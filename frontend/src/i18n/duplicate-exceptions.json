@@ -2,6 +2,10 @@
   "version": 1,
   "groups": [
     {
+      "keys": ["speciesCreateRemoveReference", "zoneSheetRemoveProbe"],
+      "reason": "Japanese distinguishes clearing a taxonomy reference from ending a probe assignment."
+    },
+    {
       "keys": ["account", "auditAccountStatus", "auditObjectAccount"],
       "reason": "audit-history keys are skipped for the action catalogue rewrite."
     },

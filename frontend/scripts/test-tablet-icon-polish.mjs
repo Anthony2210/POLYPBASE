@@ -119,7 +119,7 @@ const detailNode = zonesAst.statements.find(
     ts.isFunctionDeclaration(node) && node.name?.text === 'ZoneDetailPage',
 );
 
-function detailTree(isDesktop, zone, onBack) {
+function missingZoneTree(isDesktop, onBack) {
   const backExports = {};
   evaluate(backSource, {
     React,
@@ -137,13 +137,11 @@ function detailTree(isDesktop, zone, onBack) {
     React,
     DetailBackButton,
     PageLoader: 'loader',
-    TemperatureControlPanel: 'temperature-panel',
-    ZoneFunctionalSections: 'zone-sections',
   });
   return {
     tree: exports.ZoneDetailPage({
       boxCount: 0,
-      zone,
+      zone: null,
       isLoading: false,
       onBack,
       t: (key) => `translated:${key}`,
@@ -152,44 +150,36 @@ function detailTree(isDesktop, zone, onBack) {
   };
 }
 
-for (const zone of [
-  null,
-  { id: 1, name: 'Zone', organization: { name: 'Lab' }, probes: [] },
-]) {
-  for (const desktop of [false, true]) {
-    test(`zone detail ${zone ? 'loaded' : 'missing'} keeps ${desktop ? 'desktop text' : 'tablet arrow'} navigation accessible`, () => {
-      let calls = 0;
-      const { tree, DetailBackButton } = detailTree(desktop, zone, () => {
-        calls += 1;
-      });
-      const back = React.Children.toArray(tree.props.children)[0];
-      assert.equal(back.type, DetailBackButton);
-      assert.equal(back.props.label, 'translated:back');
-      const button = DetailBackButton(back.props);
-      assert.equal(button.props.onClick, back.props.onBack);
-      assert.equal(button.type, 'button');
-      assert.equal(button.props.type, 'button');
-      button.props.onClick();
-      assert.equal(calls, 1);
-      if (desktop) {
-        assert.equal(
-          button.props.className,
-          'text-button detail-back-button zone-back-button',
-        );
-        assert.equal(button.props.children, 'translated:back');
-      } else {
-        assert.equal(
-          button.props.className,
-          'icon-button detail-back-button detail-back-button--icon',
-        );
-        assert.equal(button.props['aria-label'], 'translated:back');
-        assert.equal(button.props.title, 'translated:back');
-        assert.equal(button.props.children.type, ArrowLeft);
-        assert.equal(button.props.children.props.size, 20);
-        assert.equal(button.props.children.props['aria-hidden'], 'true');
-      }
+for (const desktop of [false, true]) {
+  test(`missing location keeps ${desktop ? 'desktop text' : 'tablet arrow'} navigation accessible`, () => {
+    let calls = 0;
+    const { tree, DetailBackButton } = missingZoneTree(desktop, () => {
+      calls += 1;
     });
-  }
+    const back = React.Children.toArray(tree.props.children)[0];
+    assert.equal(back.type, DetailBackButton);
+    assert.equal(back.props.label, 'translated:zones');
+    const button = DetailBackButton(back.props);
+    assert.equal(button.props.onClick, back.props.onBack);
+    assert.equal(button.type, 'button');
+    assert.equal(button.props.type, 'button');
+    button.props.onClick();
+    assert.equal(calls, 1);
+    if (desktop) {
+      assert.equal(button.props.className, 'text-button detail-back-button');
+      assert.equal(button.props.children, 'translated:zones');
+    } else {
+      assert.equal(
+        button.props.className,
+        'icon-button detail-back-button detail-back-button--icon',
+      );
+      assert.equal(button.props['aria-label'], 'translated:zones');
+      assert.equal(button.props.title, 'translated:zones');
+      assert.equal(button.props.children.type, ArrowLeft);
+      assert.equal(button.props.children.props.size, 20);
+      assert.equal(button.props.children.props['aria-hidden'], 'true');
+    }
+  });
 }
 
 test('zone and directory back controls preserve shared target size and contextual labels', () => {

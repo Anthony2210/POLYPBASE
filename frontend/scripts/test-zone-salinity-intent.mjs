@@ -41,6 +41,10 @@ function createView(
   const writes = [];
   const presentedErrors = [];
   const hooks = {
+    useRef(current) {
+      return { current };
+    },
+    useLayoutEffect() {},
     useState(initial) {
       const index = cursor++;
       if (!(index in slots))
@@ -72,6 +76,9 @@ function createView(
     'react/jsx-runtime': jsxRuntime,
     'lucide-react': { ArrowLeft: Placeholder },
     '../hooks/useIsDesktopApp': { useIsDesktopApp: () => false },
+    '../hooks/useLocationSheetResource': {},
+    './LocationSheetHeader': {},
+    './LocationSheetDialogs': {},
     '../api/client': { ApiError, ApiResourceCancelledError },
     '../utils/dateFormat': {
       formatDisplayDate: (date) => date,
@@ -113,6 +120,8 @@ function createView(
   vm.runInNewContext(outputText, {
     exports,
     Date: FixedDate,
+    document: { activeElement: null },
+    HTMLElement: class {},
     require(name) {
       assert.ok(Object.hasOwn(imports, name), `Unexpected import ${name}`);
       return imports[name];
@@ -129,9 +138,14 @@ function createView(
         probes: [],
       },
       language: 'en',
-      boxCount: 0,
-      boxDirectoryLabel: 'boxes',
       canRecordManualSalinity,
+      renderBefore: (openSalinity) =>
+        canRecordManualSalinity
+          ? jsxRuntime.jsx('button', {
+              'aria-label': 'zoneSheetRecordSalinity',
+              onClick: openSalinity,
+            })
+          : null,
       t: (key) => key,
       onOpenBox() {},
       onOpenHistory() {},
@@ -224,11 +238,11 @@ for (const latest of [yesterday, { ...yesterday, notes: '' }, null]) {
     );
     assert.equal(
       view.find((node) => node.props?.label === 'zoneSalinity')[0].props.value,
-      latest ? '0.0 PSU' : '-',
+      latest ? '0.0 PSU' : '—',
     );
     assert.equal(
       view.find(
-        (node) => node.props?.['aria-label'] === 'zoneSalinityCreateAction',
+        (node) => node.props?.['aria-label'] === 'zoneSheetRecordSalinity',
       ).length,
       1,
     );
@@ -242,7 +256,7 @@ for (const latest of [yesterday, { ...yesterday, notes: '' }, null]) {
   });
 }
 
-test('salinity banner keeps create last and does not change tracks when the comment is absent', () => {
+test('salinity summary only owns correction and does not change tracks without a comment', () => {
   const css = readFileSync(
     new URL('../src/styles/pages/zones.css', import.meta.url),
     'utf8',
@@ -253,8 +267,8 @@ test('salinity banner keeps create last and does not change tracks when the comm
     (node) => node.props?.className === 'zone-salinity-summary-actions',
   )[0];
   assert.equal(
-    actions.props.children.at(-1).props['aria-label'],
-    'zoneSalinityCreateAction',
+    actions.props.children.props['aria-label'],
+    'commonEditSalinityMeasurement',
   );
   assert.doesNotMatch(
     css,
@@ -265,7 +279,7 @@ test('salinity banner keeps create last and does not change tracks when the comm
 for (const measuredOn of ['2026-10-02', '2026-10-03']) {
   test(`new reading defaults to today independently of correctable latest ${measuredOn}`, async () => {
     const view = createView({ ...yesterday, measured_on: measuredOn });
-    view.click('zoneSalinityCreateAction');
+    view.click('zoneSheetRecordSalinity');
     const date = view.find(
       (node) => node.type === 'input' && node.props.type === 'date',
     )[0];
@@ -326,7 +340,7 @@ test('cancel correction then create clears the existing identity, date and note'
   const view = createView(yesterday);
   view.click('commonEditSalinityMeasurement');
   view.cancel();
-  view.click('zoneSalinityCreateAction');
+  view.click('zoneSheetRecordSalinity');
   view.change('date', '2026-10-04');
   view.change('number', '0');
   await view.submit();
@@ -363,7 +377,7 @@ for (const mode of ['create', 'correct']) {
     });
     view.click(
       mode === 'create'
-        ? 'zoneSalinityCreateAction'
+        ? 'zoneSheetRecordSalinity'
         : 'commonEditSalinityMeasurement',
     );
     view.change('number', '0');
@@ -451,7 +465,7 @@ test('ordinary delayed save failure is still presented', async () => {
   const view = createView(yesterday, true, {
     onRecordManualSalinity: () => pending.promise,
   });
-  view.click('zoneSalinityCreateAction');
+  view.click('zoneSheetRecordSalinity');
   view.change('number', '0');
   const completion = view.submit();
   pending.reject(failure);
@@ -475,7 +489,7 @@ test('expired capability removes only correction; readonly removes both actions'
   );
   assert.equal(
     expired.find(
-      (node) => node.props?.['aria-label'] === 'zoneSalinityCreateAction',
+      (node) => node.props?.['aria-label'] === 'zoneSheetRecordSalinity',
     ).length,
     1,
   );

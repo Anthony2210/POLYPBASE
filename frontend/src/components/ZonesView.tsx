@@ -1,5 +1,6 @@
 import {
   type FormEvent,
+  type ReactNode,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -7,7 +8,14 @@ import {
   useState,
 } from 'react';
 import type { Language, Translator } from '../i18n';
-import type { BoxItem, ThermalZone } from '../types';
+import type {
+  BoxItem,
+  LocationProbeAssignment,
+  LocationSheetMonitoring,
+  ThermalZone,
+} from '../types';
+import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
+import { useLocationSheetResource } from '../hooks/useLocationSheetResource';
 import { ApiError, ApiResourceCancelledError } from '../api/client';
 import useProbeMonitoring from '../hooks/useProbeMonitoring';
 import type {
@@ -25,6 +33,12 @@ import {
 import { getErrorMessage } from '../utils/errors';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
+import LocationSheetHeader from './LocationSheetHeader';
+import {
+  ManageLocationProbesDialog,
+  RenameLocationDialog,
+  type ProbeAssignmentChange,
+} from './LocationSheetDialogs';
 import ModalPortal from './ModalPortal';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
@@ -32,27 +46,18 @@ import { useZoneChartReadings, ZoneProbeChart } from './ZoneProbeCharts';
 import { EmptyState, InlineError } from './states';
 import { ZoneRecentMovements } from './ZoneMovementHistory';
 
-export function ZoneDetailPage({
-  boxCount,
-  isLoading,
-  language,
-  zone,
-  canRecordManualTemperature,
-  onBack,
-  onOpenBox,
-  onOpenBoxes,
-  onOpenHistory,
-  onRecordManualSalinity,
-  onRefreshZoneSalinityCapability,
-  onRecordManualTemperature,
-  onUpdateManualSalinity,
-  t,
-}: {
+type ZoneDetailProps = {
   boxCount: number;
   isLoading: boolean;
   language: Language;
   zone: ThermalZone | null;
   canRecordManualTemperature: boolean;
+  canManageLocation: boolean;
+  onRenameLocation: (zoneId: number, name: string) => Promise<void>;
+  onChangeProbeAssignment: (
+    zoneId: number,
+    change: ProbeAssignmentChange,
+  ) => Promise<void>;
   onBack: () => void;
   onOpenBox: (boxId: number) => void;
   onOpenBoxes: (zoneId: number) => void;
@@ -72,15 +77,10 @@ export function ZoneDetailPage({
     payload: ManualSalinityUpdatePayload,
   ) => Promise<ThermalZone>;
   t: Translator;
-}) {
-  const backAction = (
-    <DetailBackButton
-      label={t('back')}
-      onBack={onBack}
-      desktopClassName="zone-back-button"
-    />
-  );
+};
 
+export function ZoneDetailPage(props: ZoneDetailProps) {
+  const { isLoading, zone, onBack, t } = props;
   if (isLoading) {
     return <PageLoader variant="zone" label={t('zoneSheet')} />;
   }
@@ -88,49 +88,132 @@ export function ZoneDetailPage({
   if (!zone) {
     return (
       <section className="zone-page">
-        {backAction}
+        <DetailBackButton label={t('zones')} onBack={onBack} />
         <p className="muted compact-text">{t('noZone')}</p>
       </section>
     );
   }
 
-  const boxDirectoryLabel = t('zoneBoxesDirectoryAction');
+  return (
+    <ZoneSheet
+      key={`${zone.organization.id}:${zone.id}`}
+      {...props}
+      zone={zone}
+    />
+  );
+}
+
+function ZoneSheet({
+  zone,
+  boxCount,
+  language,
+  canRecordManualTemperature,
+  canManageLocation,
+  onRenameLocation,
+  onChangeProbeAssignment,
+  onBack,
+  onOpenBox,
+  onOpenBoxes,
+  onOpenHistory,
+  onRecordManualSalinity,
+  onRefreshZoneSalinityCapability,
+  onUpdateManualSalinity,
+  onRecordManualTemperature,
+  t,
+}: Omit<ZoneDetailProps, 'zone' | 'isLoading'> & { zone: ThermalZone }) {
+  const desktop = useIsDesktopApp();
+  const canManage = desktop && canManageLocation;
+  const [dialog, setDialog] = useState<'rename' | 'probes' | null>(null);
+  const [assignmentRevision, setAssignmentRevision] = useState(0);
+  const zonePath = `/api/thermal-zones/${zone.id}/`;
+  const monitoring = useLocationSheetResource<{
+    thermal_monitoring: LocationSheetMonitoring;
+  }>(`${zonePath}?include_thermal_monitoring=1`);
+  const assignments = useLocationSheetResource<{
+    probes: LocationProbeAssignment[];
+  }>(`${zonePath}probe-assignments/`);
+
+  useEffect(() => {
+    if (!canManage) setDialog(null);
+  }, [canManage]);
 
   return (
     <section className="zone-page">
-      {backAction}
-
-      <header className="entity-header entity-header--zone zone-sheet-hero">
-        <div className="entity-header__identity zone-sheet-title">
-          <p className="box-page-label">{t('zoneSheet')}</p>
-          <h2>{zone.name}</h2>
-          <span>{zone.organization.name}</span>
-        </div>
-      </header>
-
-      <TemperatureControlPanel
-        key={`temperature-${zone.id}`}
-        zone={zone}
-        canRecordManualTemperature={canRecordManualTemperature}
-        onRecordManualTemperature={onRecordManualTemperature}
-        t={t}
-      />
-
       <ZoneFunctionalSections
-        key={zone.id}
         language={language}
         onOpenBox={onOpenBox}
         onOpenHistory={(direction) => onOpenHistory(zone.id, direction)}
-        boxCount={boxCount}
         canRecordManualSalinity={canRecordManualTemperature}
-        boxDirectoryLabel={boxDirectoryLabel}
-        onOpenBoxes={onOpenBoxes}
         onRecordManualSalinity={onRecordManualSalinity}
         onRefreshZoneSalinityCapability={onRefreshZoneSalinityCapability}
         onUpdateManualSalinity={onUpdateManualSalinity}
+        renderBefore={(openSalinity) => (
+          <TemperatureControlPanel
+            zone={zone}
+            assignmentRevision={assignmentRevision}
+            canRecordManualTemperature={canRecordManualTemperature}
+            onRecordManualTemperature={onRecordManualTemperature}
+            renderHeader={(temperatureAction) => (
+              <>
+                <LocationSheetHeader
+                  zone={zone}
+                  boxCount={boxCount}
+                  monitoring={monitoring.data?.thermal_monitoring ?? null}
+                  probes={assignments.data?.probes ?? []}
+                  desktop={desktop}
+                  canWrite={canRecordManualTemperature}
+                  canManage={canManage}
+                  temperatureAction={temperatureAction}
+                  onSalinity={openSalinity}
+                  onBack={onBack}
+                  onAction={(action) => {
+                    if (action === 'boxes') onOpenBoxes(zone.id);
+                    else if (canManage) setDialog(action);
+                  }}
+                  t={t}
+                />
+                {(monitoring.error || assignments.error) && (
+                  <InlineError
+                    compact
+                    title={t('zoneSheet')}
+                    message={t('commonRequestFailed')}
+                    retryLabel={t('commonRetry')}
+                    onRetry={() => {
+                      monitoring.refresh();
+                      assignments.refresh();
+                    }}
+                  />
+                )}
+              </>
+            )}
+            t={t}
+          />
+        )}
         zone={zone}
         t={t}
       />
+      {canManage && dialog === 'rename' && (
+        <RenameLocationDialog
+          name={zone.name}
+          onRename={(name) => onRenameLocation(zone.id, name)}
+          onClose={() => setDialog(null)}
+          t={t}
+        />
+      )}
+      {canManage && dialog === 'probes' && (
+        <ManageLocationProbesDialog
+          zoneId={zone.id}
+          assignments={assignments}
+          onChange={async (change) => {
+            await onChangeProbeAssignment(zone.id, change);
+            setAssignmentRevision((revision) => revision + 1);
+            assignments.refresh();
+            monitoring.refresh();
+          }}
+          onClose={() => setDialog(null)}
+          t={t}
+        />
+      )}
     </section>
   );
 }
@@ -139,10 +222,8 @@ function ZoneFunctionalSections({
   language,
   onOpenBox,
   onOpenHistory,
-  boxCount,
-  boxDirectoryLabel,
   canRecordManualSalinity,
-  onOpenBoxes,
+  renderBefore,
   onRecordManualSalinity,
   onRefreshZoneSalinityCapability,
   onUpdateManualSalinity,
@@ -152,10 +233,8 @@ function ZoneFunctionalSections({
   language: Language;
   onOpenBox: (boxId: number) => void;
   onOpenHistory: (direction: 'arrival' | 'departure') => void;
-  boxCount: number;
-  boxDirectoryLabel: string;
   canRecordManualSalinity: boolean;
-  onOpenBoxes: (zoneId: number) => void;
+  renderBefore: (openSalinity: (() => void) | null) => ReactNode;
   onRecordManualSalinity: (
     zoneId: number,
     payload: ManualSalinityPayload,
@@ -178,16 +257,15 @@ function ZoneFunctionalSections({
   const [salinityNotes, setSalinityNotes] = useState('');
   const [isSavingSalinity, setIsSavingSalinity] = useState(false);
   const [salinityError, setSalinityError] = useState<string | null>(null);
-
-  const capacity = zone.capacity;
-  const occupancyPercentage =
-    capacity === null
-      ? 0
-      : capacity > 0
-        ? Math.min(100, Math.max(0, (boxCount / capacity) * 100))
-        : boxCount > 0
-          ? 100
-          : 0;
+  const salinityInput = useRef<HTMLInputElement>(null);
+  const salinityTrigger = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (isEditingSalinity) salinityInput.current?.focus();
+    else if (salinityTrigger.current?.isConnected) {
+      salinityTrigger.current.focus();
+      salinityTrigger.current = null;
+    }
+  }, [isEditingSalinity]);
 
   function openSalinityEditor(mode: 'create' | 'correct') {
     const latestSalinity =
@@ -195,6 +273,8 @@ function ZoneFunctionalSections({
         ? zone.latest_salinity
         : null;
     if (mode === 'correct' && !latestSalinity) return;
+    if (!isEditingSalinity && document.activeElement instanceof HTMLElement)
+      salinityTrigger.current = document.activeElement;
     setEditingSalinityId(latestSalinity?.id ?? null);
     setSalinityDate(latestSalinity?.measured_on ?? getTodayInputValue());
     setSalinityValue(
@@ -257,6 +337,9 @@ function ZoneFunctionalSections({
 
   return (
     <>
+      {renderBefore(
+        isEditingSalinity ? null : () => openSalinityEditor('create'),
+      )}
       {isEditingSalinity ? (
         <section className="box-section measurement-form-section measurement-module is-expanded zone-salinity-section zone-salinity-editor-section">
           <form className="fake-form" onSubmit={handleSalinitySubmit}>
@@ -296,6 +379,7 @@ function ZoneFunctionalSections({
                     {t('commonSalinityPsu')}
                   </span>
                   <input
+                    ref={salinityInput}
                     type="number"
                     inputMode="decimal"
                     step="0.01"
@@ -346,7 +430,7 @@ function ZoneFunctionalSections({
         </section>
       ) : (
         <section
-          className={`last-reading-card measurement-summary zone-functional-section zone-salinity-section${zone.latest_salinity?.notes ? ' has-comment' : ''}${canRecordManualSalinity ? ' has-edit-capability' : ''}`}
+          className={`last-reading-card measurement-summary zone-functional-section zone-salinity-section${zone.latest_salinity?.notes ? ' has-comment' : ''}${canRecordManualSalinity && zone.latest_salinity?.can_edit ? ' has-edit-capability' : ''}`}
         >
           <div>
             <h2>{t('zoneSalinityLatestTitle')}</h2>
@@ -364,27 +448,16 @@ function ZoneFunctionalSections({
             <small>{t('lastComment')}</small>
             <p>{zone.latest_salinity?.notes || t('noComment')}</p>
           </div>
-          {canRecordManualSalinity ? (
+          {canRecordManualSalinity && zone.latest_salinity?.can_edit ? (
             <div className="zone-salinity-summary-actions">
-              {zone.latest_salinity?.can_edit ? (
-                <button
-                  className="icon-button measurement-summary-edit-button"
-                  type="button"
-                  aria-label={t('commonEditSalinityMeasurement')}
-                  title={t('commonEditSalinityMeasurement')}
-                  onClick={() => openSalinityEditor('correct')}
-                >
-                  <PolypbaseIcon name="edit" size={18} />
-                </button>
-              ) : null}
               <button
                 className="icon-button measurement-summary-edit-button"
                 type="button"
-                aria-label={t('zoneSalinityCreateAction')}
-                title={t('zoneSalinityCreateAction')}
-                onClick={() => openSalinityEditor('create')}
+                aria-label={t('commonEditSalinityMeasurement')}
+                title={t('commonEditSalinityMeasurement')}
+                onClick={() => openSalinityEditor('correct')}
               >
-                <PolypbaseIcon name="plus" size={18} />
+                <PolypbaseIcon name="edit" size={18} />
               </button>
             </div>
           ) : null}
@@ -396,57 +469,13 @@ function ZoneFunctionalSections({
         </p>
       ) : null}
 
-      <div className="zone-operational-layout">
-        <ZoneRecentMovements
-          language={language}
-          onOpenBox={onOpenBox}
-          onOpenHistory={onOpenHistory}
-          t={t}
-          zoneId={zone.id}
-        />
-        <div className="zone-operational-sidebar">
-          <section className="zone-page-section zone-functional-section zone-occupancy-section">
-            <h2>{t('zoneOccupancy')}</h2>
-            <div className="zone-section-reading">
-              <strong>
-                {formatZoneOccupancy(boxCount, capacity)}{' '}
-                {t('boxes').toLowerCase()}
-              </strong>
-              {capacity === null ? (
-                <span>{t('zoneCapacityMissing')}</span>
-              ) : null}
-            </div>
-            {capacity !== null ? (
-              <span className="zone-occupancy-track" aria-hidden="true">
-                <span style={{ width: `${occupancyPercentage}%` }} />
-              </span>
-            ) : null}
-            <button
-              className="secondary-button zone-box-directory-trigger"
-              type="button"
-              onClick={() => onOpenBoxes(zone.id)}
-            >
-              {boxDirectoryLabel}
-            </button>
-          </section>
-
-          <section className="zone-page-section zone-functional-section zone-probes-section">
-            <h2>{t('zoneProbesTitle')}</h2>
-            <div className="zone-probe-list">
-              {zone.probes.length ? (
-                zone.probes.map((probe) => (
-                  <p key={probe.id}>
-                    <strong>{probe.code}</strong>
-                    {probe.location ? <span>{probe.location}</span> : null}
-                  </p>
-                ))
-              ) : (
-                <p className="muted compact-text">{t('zoneNoProbe')}</p>
-              )}
-            </div>
-          </section>
-        </div>
-      </div>
+      <ZoneRecentMovements
+        language={language}
+        onOpenBox={onOpenBox}
+        onOpenHistory={onOpenHistory}
+        t={t}
+        zoneId={zone.id}
+      />
     </>
   );
 }
@@ -700,17 +729,10 @@ function buildZoneBoxSpeciesGroups(
 // same single decimal as everywhere else rather than the raw stored scale.
 function formatZoneSalinity(salinity: string | number | null | undefined) {
   if (salinity === null || salinity === undefined || salinity === '')
-    return '-';
+    return '—';
   const numeric =
     typeof salinity === 'number' ? salinity : Number.parseFloat(salinity);
-  return Number.isFinite(numeric) ? `${numeric.toFixed(1)} PSU` : '-';
-}
-
-function formatZoneOccupancy(
-  boxCount: number,
-  capacity: number | null | undefined,
-) {
-  return capacity == null ? String(boxCount) : `${boxCount} / ${capacity}`;
+  return Number.isFinite(numeric) ? `${numeric.toFixed(1)} PSU` : '—';
 }
 
 function renderLastProbeReading(timestamp: string, t: Translator) {
@@ -741,11 +763,15 @@ function renderLastProbeReading(timestamp: string, t: Translator) {
 
 function TemperatureControlPanel({
   zone,
+  assignmentRevision,
   canRecordManualTemperature,
   onRecordManualTemperature,
+  renderHeader,
   t,
 }: {
   zone: ThermalZone;
+  assignmentRevision: number;
+  renderHeader: (action: ReactNode) => ReactNode;
   canRecordManualTemperature: boolean;
   onRecordManualTemperature: (
     zoneId: number,
@@ -764,6 +790,14 @@ function TemperatureControlPanel({
     isLoading: isMonitoringLoading,
     revalidate: revalidateMonitoring,
   } = useProbeMonitoring(zone, chart.initial);
+  const chartRetry = chart.readings.retry;
+  const previousAssignmentRevision = useRef(assignmentRevision);
+  useEffect(() => {
+    if (previousAssignmentRevision.current === assignmentRevision) return;
+    previousAssignmentRevision.current = assignmentRevision;
+    chartRetry();
+    revalidateMonitoring();
+  }, [assignmentRevision, chartRetry, revalidateMonitoring]);
   // The server grant keeps the fallback mounted while the status is revalidated;
   // only a write is blocked during the round trip or after a failed refresh.
   const manualEntryGranted =
@@ -825,21 +859,20 @@ function TemperatureControlPanel({
     setIsEditingTemperature(false);
   }
 
-  const manualAction =
-    manualEntryGranted && !isEditingTemperature ? (
-      <button
-        className="text-button zone-temperature-action"
-        ref={temperatureActionRef}
-        type="button"
-        disabled={!canEnterManually}
-        onClick={() => {
-          restoreTemperatureFocus.current = true;
-          setIsEditingTemperature(true);
-        }}
-      >
-        {t('manualTemperatureAction')}
-      </button>
-    ) : null;
+  const manualAction = canRecordManualTemperature ? (
+    <button
+      className="secondary-button zone-temperature-action"
+      ref={temperatureActionRef}
+      type="button"
+      disabled={!canEnterManually || isEditingTemperature}
+      onClick={() => {
+        restoreTemperatureFocus.current = true;
+        setIsEditingTemperature(true);
+      }}
+    >
+      {t('manualTemperatureAction')}
+    </button>
+  ) : null;
   const lastReadingAt = probeStatus?.has_collected_probes
     ? probeStatus.last_reading_at
     : null;
@@ -861,6 +894,7 @@ function TemperatureControlPanel({
 
   return (
     <>
+      {renderHeader(manualAction)}
       {hasConnectedProbe ? (
         <ZoneProbeChart
           chart={chart}
@@ -876,7 +910,6 @@ function TemperatureControlPanel({
                     ? t('probeNeverSentReading')
                     : t('probeNoRecentReadings')}
                 </p>
-                {manualAction}
               </div>
             ) : null
           }
@@ -892,26 +925,8 @@ function TemperatureControlPanel({
             </h2>
           </div>
           {noConnectedProbe ? (
-            <EmptyState
-              compact
-              title={t('probeNoConnectedProbe')}
-              canAct={manualEntryGranted && !isEditingTemperature}
-              action={
-                manualEntryGranted && !isEditingTemperature
-                  ? {
-                      label: t('manualTemperatureAction'),
-                      buttonRef: temperatureActionRef,
-                      onClick: () => {
-                        restoreTemperatureFocus.current = true;
-                        setIsEditingTemperature(true);
-                      },
-                    }
-                  : null
-              }
-            />
-          ) : (
-            manualAction
-          )}
+            <EmptyState compact title={t('probeNoConnectedProbe')} />
+          ) : null}
         </section>
       )}
       {isEditingTemperature ? (

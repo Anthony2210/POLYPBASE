@@ -34,74 +34,22 @@ const requiredKeys = [
   'manualSalinitySave',
   'zoneSalinityLatestTitle',
   'zoneSalinityNoReading',
-  'zoneSalinityCreateAction',
+  'zoneSheetRecordSalinity',
   'commonEditSalinityMeasurement',
   'zoneSalinityCreateTitle',
   'commonEditSalinityMeasurement',
   'commonComment',
 
-  'zoneCapacityMissing',
+  'zoneSheetDeviation',
   'zoneNoProbe',
   'zoneRecentMovementsTitle',
   'zoneMovementEntries',
   'zoneMovementExits',
 ];
 
-test('zone hero keeps identity without KPIs, local alert, or duplicate box action', () => {
-  const hero = detailSource.slice(
-    detailSource.indexOf('<header className="entity-header'),
-    detailSource.indexOf('</header>'),
-  );
-  assert.match(hero, /zoneSheet/);
-  assert.match(hero, /zone\.organization\.name/);
-  assert.match(detailSource, /zoneBoxesDirectoryAction/);
-  assert.doesNotMatch(detailSource, /replace\(\s*'\{count\}'/);
-  assert.equal(fr.zoneBoxesDirectoryAction, 'Voir toutes les boîtes');
-  assert.equal(en.zoneBoxesDirectoryAction, 'View all boxes');
-  assert.doesNotMatch(hero, /boxDirectoryLabel|zone-box-directory-trigger/);
-  assert.doesNotMatch(hero, /<Metric|zone-alert-trigger|BellIcon/);
-});
-
 test('zone detail removes biological summary and activity components', () => {
   assert.doesNotMatch(zonesSource, /ZoneLatestCountsChart|ZoneRecentActivity/);
   assert.doesNotMatch(detailSource, /latestCounts|zoneActivityTitle/);
-});
-
-test('occupancy distinguishes zero capacity from missing capacity without available-space copy', () => {
-  assert.match(detailSource, /capacity === null/);
-  assert.match(detailSource, /capacity > 0/);
-  assert.match(
-    zonesSource,
-    /capacity == null \? String\(boxCount\) : `\$\{boxCount\} \/ \$\{capacity\}`/,
-  );
-  assert.doesNotMatch(detailSource, /zonePlacesAvailable|zoneCapacityExceeded/);
-  assert.doesNotMatch(Object.values(fr).join('\n'), /places disponibles/);
-  assert.doesNotMatch(Object.values(en).join('\n'), /spaces available/);
-});
-
-test('page orders thermal, salinity, movements, occupancy and probes', () => {
-  assert.ok(
-    detailSource.indexOf('<TemperatureControlPanel') <
-      detailSource.indexOf('<ZoneFunctionalSections'),
-  );
-  const sections = zonesSource.slice(
-    zonesSource.indexOf('function ZoneFunctionalSections'),
-    zonesSource.indexOf('function ZoneBoxesPage'),
-  );
-  assert.ok(
-    sections.indexOf('zone-salinity-section') <
-      sections.indexOf('zone-operational-layout'),
-  );
-  assert.ok(
-    sections.indexOf('<ZoneRecentMovements') <
-      sections.indexOf('zone-operational-sidebar'),
-  );
-  assert.ok(
-    sections.indexOf('zone-occupancy-section') <
-      sections.indexOf('zone-probes-section'),
-  );
-  assert.match(sections, /zone-box-directory-trigger/);
-  assert.equal((sections.match(/zone-box-directory-trigger/g) ?? []).length, 1);
 });
 
 test('zone measurement markup reuses box classes without inheriting unscoped grid areas', () => {
@@ -125,17 +73,6 @@ test('zone measurement markup reuses box classes without inheriting unscoped gri
       new RegExp(`(?:^|\\n)\\.${selector} \\{ grid-area: ${area}; \\}`, 'm'),
     );
   }
-  assert.ok(
-    detailSource.indexOf('<header className="entity-header') <
-      detailSource.indexOf('<TemperatureControlPanel'),
-  );
-  const sections = detailSource.slice(
-    detailSource.indexOf('function ZoneFunctionalSections'),
-  );
-  assert.ok(
-    sections.indexOf('zone-salinity-section') <
-      sections.indexOf('zone-operational-layout'),
-  );
 });
 
 test('recent movements replace any generic or biological activity section', () => {
@@ -152,7 +89,7 @@ test('salinity reuses the compact reading summary and progressive editor for cre
     /last-reading-card measurement-summary zone-functional-section zone-salinity-section/,
   );
   assert.match(detailSource, /measurement-summary-edit-button/);
-  assert.match(detailSource, /name="plus"/);
+
   assert.match(detailSource, /name="edit"/);
   assert.match(detailSource, /isEditingSalinity/);
   assert.match(detailSource, /zoneSalinityCreateTitle/);
@@ -168,7 +105,7 @@ test('salinity reuses the compact reading summary and progressive editor for cre
     appSource,
     /apiPatch<ThermalZone>[\s\S]*salinity\/\$\{measurementId\}\//,
   );
-  assert.match(detailSource, /zoneNoProbe/);
+
   assert.match(detailSource, /rows=\{3\}/);
   assert.match(
     stylesSource,
@@ -193,7 +130,7 @@ test('salinity uses server capability for correction versus a new reading', () =
     detailSource,
     /setEditingSalinityId\(latestSalinity\?\.id \?\? null\)/,
   );
-  assert.match(detailSource, /aria-label=\{t\('zoneSalinityCreateAction'\)\}/);
+
   assert.match(
     detailSource,
     /aria-label=\{t\('commonEditSalinityMeasurement'\)\}/,
@@ -235,7 +172,7 @@ test('zone card shows only the latest salinity and never renders business histor
   assert.match(detailSource, /zone\.latest_salinity\?\.notes/);
   assert.match(
     zonesSource,
-    /if \(salinity === null \|\| salinity === undefined \|\| salinity === ''\)\s+return '-';/,
+    /if \(salinity === null \|\| salinity === undefined \|\| salinity === ''\)\s+return '—';/,
   );
   assert.match(
     zonesSource,

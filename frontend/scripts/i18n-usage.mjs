@@ -12,6 +12,17 @@ export const usageExceptions = Object.freeze({
   ...retainedAuditPresentationCopy,
   ...retainedSpeciesCopy,
   ...retainedPr2Copy,
+  ...Object.fromEntries(
+    [
+      'zoneBoxesDirectoryAction',
+      'zoneCapacityMissing',
+      'zoneProbesTitle',
+      'zoneSalinityCreateAction',
+    ].map((key) => [
+      key,
+      'The location sheet header replaced this copy. Retain the translations and review history until a dead-key batch.',
+    ]),
+  ),
   adminTransferText:
     'B01 deferred transfer introduction (register T012); B03/B06 explicitly preserve it pending a transfer-screen decision.',
   manualTemperatureForbidden:

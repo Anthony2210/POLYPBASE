@@ -274,6 +274,10 @@ function bench({
       react: hooks,
       'react/jsx-runtime': jsxRuntime,
       '../api/client': client,
+      '../hooks/useIsDesktopApp': {},
+      '../hooks/useLocationSheetResource': {},
+      './LocationSheetHeader': {},
+      './LocationSheetDialogs': {},
       '../hooks/useProbeMonitoring': {
         default: (...args) => {
           monitoring = useProbeMonitoring(...args);
@@ -322,14 +326,16 @@ function bench({
     const panel = TemperatureControlPanel({
       zone,
       t,
+      assignmentRevision: 0,
+      renderHeader: (action) => action,
       canRecordManualTemperature: canRecord,
     });
-    const [body, modal] = panel.props.children;
+    const [action, body, modal] = panel.props.children;
     const rawView =
       body.type === charts.ZoneProbeChart
         ? charts.ZoneProbeChart(body.props)
         : body;
-    const view = expandMocks(rawView);
+    const view = expandMocks([action, rawView]);
     tree = { chart, monitoring, view, modal };
     const effects = pending;
     pending = [];
@@ -608,7 +614,11 @@ test('only a current server decision can enable fallback for a connected probe',
   );
   const first = view.series()[0];
   await answer(view, first);
-  assert.equal(manualAction(view), undefined, 'Recent readings block fallback');
+  assert.equal(
+    manualAction(view).props.disabled,
+    true,
+    'Recent readings block fallback',
+  );
   await view.advance(MINUTE);
   const stale = (request) => ({
     ...response(request).monitoring,

@@ -2525,6 +2525,33 @@
       }
     },
     {
+      "id": "shared-probe",
+      "domain": "measurements",
+      "fr": "Sonde partagée",
+      "en": "Shared probe",
+      "ja": "共用センサー",
+      "context": "A single probe serving more than one laboratory location through current assignments.",
+      "usage": "Describe assignment sharing independently of the probe’s physical placement.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "9b680c32428f07d5fd3de9f9a9421b86edfb4df2c3e1adec6fe42794fa350756",
+          "text_sha256": "9b680c32428f07d5fd3de9f9a9421b86edfb4df2c3e1adec6fe42794fa350756"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "9b680c32428f07d5fd3de9f9a9421b86edfb4df2c3e1adec6fe42794fa350756",
+          "text_sha256": "1e2500fe7c363d6465e17a4581ff3aa05da0b8f10bcc4ee3011e9af0d0d65e2f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "1e2500fe7c363d6465e17a4581ff3aa05da0b8f10bcc4ee3011e9af0d0d65e2f",
+          "text_sha256": "22465965a3ae75d5f86400ea0cb99274c62e15a3b4f082e2b60d05febab57019"
+        }
+      }
+    },
+    {
       "id": "probe-location-assignment",
       "domain": "measurements",
       "fr": "Affectation de sonde",
