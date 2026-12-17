@@ -17,6 +17,7 @@ import {
 } from 'vitest';
 import { apiGet, ApiError, ApiResourceCancelledError } from '../api/client';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
+import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import { createTranslator } from '../i18n';
 import type {
   LocationProbeAssignment,
@@ -28,7 +29,7 @@ import { ZoneDetailPage } from './ZonesView';
 
 vi.mock('../api/client', { spy: true });
 vi.mock('../hooks/useIsDesktopApp');
-vi.mock('../hooks/useIsPhoneLayout', () => ({ useIsPhoneLayout: () => false }));
+vi.mock('../hooks/useIsPhoneLayout');
 vi.mock('./ZoneMovementHistory', () => ({
   ZoneRecentMovements: () => <h2>Recent movements</h2>,
 }));
@@ -141,6 +142,7 @@ beforeAll(() => {
 beforeEach(() => {
   document.documentElement.lang = 'en';
   vi.mocked(useIsDesktopApp).mockReturnValue(true);
+  vi.mocked(useIsPhoneLayout).mockReturnValue(false);
   mockReads();
 });
 afterEach(cleanup);
@@ -475,28 +477,18 @@ describe('manual salinity', () => {
 });
 
 describe('probe chart empty state', () => {
-  it('shows the disconnected message only when no probe is assigned', () => {
+  it('shows the disconnected message only when no probe is assigned', async () => {
+    mockReads([], []);
     render(<ZoneDetailPage {...sheetProps('viewer')} />);
-    expect(screen.getByText(t('probeNoConnectedProbe'))).toBeTruthy();
+    expect(await screen.findByText(t('probeNoConnectedProbe'))).toBeTruthy();
     expect(screen.queryByText(t('probeNoRecentReading'))).toBeNull();
   });
 
-  it('shows a no-recent-reading message when an assigned probe has no readings', () => {
-    const assignedZone = {
-      ...zone,
-      probes: [
-        {
-          id: 91,
-          code: 'QA-P91',
-          probe_type: 'temperature',
-          location: 'North',
-          is_active: true,
-          is_collected: false,
-        },
-      ],
-    };
-    render(<ZoneDetailPage {...sheetProps('viewer')} zone={assignedZone} />);
-    expect(screen.getByText(t('probeNoRecentReading'))).toBeTruthy();
+  it('shows a no-recent-reading message when a probe assigned here is placed elsewhere', async () => {
+    // The probe is physically placed in another location but assigned to this one.
+    mockReads([probe({ placed_in: { id: 45, name: 'Fictional Rack R' } })], []);
+    render(<ZoneDetailPage {...sheetProps('viewer')} />);
+    expect(await screen.findByText(t('probeNoRecentReading'))).toBeTruthy();
     expect(screen.queryByText(t('probeNoConnectedProbe'))).toBeNull();
   });
 });
@@ -703,13 +695,22 @@ it('uses server levels and rounded values, and distinguishes missing from zero',
   expect(banner.getAllByText('0.0 °C')).toHaveLength(2);
 });
 
-it('shows only a count and the latest age on tablet until tapped', async () => {
+it('lists every probe on tablet and collapses to a count only on phone', async () => {
   vi.mocked(useIsDesktopApp).mockReturnValue(false);
   mockReads([
     probe(),
     probe({ id: 92, code: 'QA-P92', last_reading_at: null }),
   ]);
-  render(<ZoneDetailPage {...sheetProps('viewer')} />);
+  const { rerender } = render(<ZoneDetailPage {...sheetProps('viewer')} />);
+  // Tablet shows the complete assignment list in the header.
+  expect(await screen.findByText('QA-P91 (2 min), QA-P92 (—)')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Probes: 2 (2 min)' }),
+  ).toBeNull();
+
+  // Phone collapses it to a count and opens the list on demand.
+  vi.mocked(useIsPhoneLayout).mockReturnValue(true);
+  rerender(<ZoneDetailPage {...sheetProps('viewer')} />);
   const button = await screen.findByRole('button', {
     name: 'Probes: 2 (2 min)',
   });

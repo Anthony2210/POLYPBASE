@@ -140,6 +140,8 @@ function ZoneSheet({
     <section className="zone-page">
       <TemperatureControlPanel
         zone={zone}
+        assignedProbes={assignments.data?.probes ?? []}
+        assignmentsLoading={assignments.loading || Boolean(assignments.error)}
         assignmentRevision={assignmentRevision}
         canRecordManualTemperature={canRecordManualTemperature}
         onRecordManualTemperature={onRecordManualTemperature}
@@ -499,6 +501,8 @@ function renderLastProbeReading(timestamp: string, t: Translator) {
 
 function TemperatureControlPanel({
   zone,
+  assignedProbes,
+  assignmentsLoading,
   assignmentRevision,
   canRecordManualTemperature,
   onRecordManualTemperature,
@@ -506,6 +510,8 @@ function TemperatureControlPanel({
   t,
 }: {
   zone: ThermalZone;
+  assignedProbes: LocationProbeAssignment[];
+  assignmentsLoading: boolean;
   assignmentRevision: number;
   renderHeader: (action: ReactNode) => ReactNode;
   canRecordManualTemperature: boolean;
@@ -516,7 +522,7 @@ function TemperatureControlPanel({
   t: Translator;
 }) {
   const probeMonitoring = zone.probe_monitoring;
-  const hasAssignedProbe = zone.probes.length > 0;
+  const hasAssignedProbe = assignedProbes.length > 0;
   const hasConnectedProbe = probeMonitoring?.has_collected_probes === true;
   const noConnectedProbe = probeMonitoring?.has_collected_probes === false;
   const chart = useZoneChartReadings(zone, hasConnectedProbe);
@@ -658,7 +664,7 @@ function TemperatureControlPanel({
               {t('probeReadingsTitle')}
             </h2>
           </div>
-          {noConnectedProbe ? (
+          {noConnectedProbe && !assignmentsLoading ? (
             <EmptyState
               compact
               title={

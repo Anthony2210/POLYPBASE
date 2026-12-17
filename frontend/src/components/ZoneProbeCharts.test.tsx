@@ -188,6 +188,42 @@ describe('location temperature card states', () => {
     expect(screen.getAllByText(/0\.0°C/).length).toBeGreaterThan(0);
   });
 
+  it('uses the period-specific empty message for a custom range', () => {
+    const chart = makeChart({
+      isLoading: false,
+      data: {
+        zone_id: 7,
+        start: '2026-12-13T10:00:00Z',
+        end: '2026-12-14T10:00:00Z',
+        target_temperature_c: '18.00',
+        resolution_minutes: 1,
+        monitoring: {
+          has_collected_probes: true,
+          manual_entry_available: false,
+          last_reading_at: null,
+          fallback_after_hours: 24,
+        },
+        probes: [
+          {
+            id: 11,
+            code: 'P-18',
+            location: 'Nord',
+            is_active: true,
+            external_channel: null,
+            points: [],
+          },
+        ],
+      },
+    });
+    chart.period = {
+      kind: 'custom',
+      window: { start: 1_700_000_000_000, end: 1_700_086_400_000 },
+    };
+    render(<ZoneProbeChart chart={chart} zone={baseZone} t={t} />);
+    expect(screen.getByText(t('probeNoReadings'))).toBeDefined();
+    expect(screen.queryByText(t('probeNoRecentReading'))).toBeNull();
+  });
+
   it('renders HistoricalTemperatureStatus using InlineError with scoped retry', () => {
     const retry = vi.fn();
     render(

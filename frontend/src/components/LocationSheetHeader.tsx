@@ -47,18 +47,18 @@ export function formatLocationProbeAge(
 
 function ProbeSummary({
   probes,
-  desktop,
+  phone,
   t,
 }: {
   probes: LocationProbeAssignment[];
-  desktop: boolean;
+  phone: boolean;
   t: Translator;
 }) {
   const now = useLiveWindowEnd(60_000, probes.length > 0);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const { anchorRef, panelRef, position, id } =
-    useAnchoredPopover<HTMLButtonElement>(open && !desktop, close);
+    useAnchoredPopover<HTMLButtonElement>(open && phone, close);
   if (probes.length === 0) return missing;
   const detail = probes
     .map(
@@ -66,7 +66,7 @@ function ProbeSummary({
         `${probe.code} (${formatLocationProbeAge(probe.last_reading_at, now, t)})`,
     )
     .join(', ');
-  if (desktop) return detail;
+  if (!phone) return detail;
   const latest = probes.reduce<string | null>((value, probe) => {
     const timestamp = probe.last_reading_at;
     if (!timestamp || !Number.isFinite(Date.parse(timestamp))) return value;
@@ -232,8 +232,8 @@ export default function LocationSheetHeader({
           {metric(
             t('probes'),
             <ProbeSummary
-              key={String(desktop)}
-              desktop={desktop}
+              key={String(phone)}
+              phone={phone}
               probes={probes}
               t={t}
             />,
