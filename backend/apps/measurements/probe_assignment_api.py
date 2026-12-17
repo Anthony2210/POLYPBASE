@@ -47,12 +47,13 @@ def _latest_facts(probes):
 
 
 def _facts(probe, observation, *, locations):
+    observed_at = probe_observation_time(observation)
     return {
         "id": probe.pk,
         "code": probe.code,
         "physical_location": probe.location,
         "locations": locations,
-        "last_reading_at": observation["at"] if observation else None,
+        "last_reading_at": observed_at.isoformat() if observed_at else None,
         "last_temperature_c": observation["temperature"] if observation else None,
         "is_active": probe.is_active,
     }

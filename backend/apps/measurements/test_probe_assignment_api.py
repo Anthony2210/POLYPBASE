@@ -271,6 +271,7 @@ class ProbeAssignmentAPITests(TestCase):
         self.assertEqual(
             probe["placed_in"], {"id": self.zone.pk, "name": self.zone.name}
         )
+        self.assertEqual(datetime.fromisoformat(probe["last_reading_at"]), now)
         self.assertEqual(Decimal(probe["last_temperature_c"]), Decimal("0"))
         self.assertEqual(
             probe["locations"], [{"id": self.other_zone.pk, "name": "Tank B"}]
