@@ -271,7 +271,12 @@ class ProbeAssignmentAPITests(TestCase):
         self.assertEqual(
             probe["placed_in"], {"id": self.zone.pk, "name": self.zone.name}
         )
-        self.assertEqual(datetime.fromisoformat(probe["last_reading_at"]), now)
+        last_reading_at = probe["last_reading_at"]
+        # The API returns an offset-aware timestamp, never a naive one, so the
+        # client can localize it (PostgreSQL emits the offset in JSON).
+        self.assertRegex(last_reading_at, r"(?:Z|[+-]\d{2}:\d{2})$")
+        self.assertIsNotNone(datetime.fromisoformat(last_reading_at).utcoffset())
+        self.assertEqual(datetime.fromisoformat(last_reading_at), now)
         self.assertEqual(Decimal(probe["last_temperature_c"]), Decimal("0"))
         self.assertEqual(
             probe["locations"], [{"id": self.other_zone.pk, "name": "Tank B"}]
