@@ -331,13 +331,21 @@ describe('box details history', () => {
       },
     });
     const first = screen.getByRole('cell', {
-      name: 'Placée dans Étagère Ouest',
+      name: 'Déplacement Placée dans Étagère Ouest',
     });
+    expect(within(first).getByText('Déplacement').tagName).toBe('STRONG');
+    expect(within(first).getByText('Placée dans')).toBeDefined();
     expect(within(first).getByText('Étagère Ouest').tagName).toBe('STRONG');
+    expect(
+      within(first.parentElement as HTMLElement).getAllByRole('cell'),
+    ).toHaveLength(4);
     const ordinary = screen.getByRole('cell', {
       name: 'Déplacement Étagère Nord → Caméra Sud',
     });
     expect(ordinary.getAttribute('aria-colspan')).toBe('4');
+    expect(
+      within(ordinary.parentElement as HTMLElement).getAllByRole('cell'),
+    ).toHaveLength(4);
     expect(
       ordinary.parentElement?.querySelector('[aria-colindex="6"]'),
     ).not.toBeNull();
@@ -349,6 +357,15 @@ describe('box details history', () => {
     const subcultureSummary = screen.getByRole('cell', {
       name: /QA-CORAL-052/,
     });
+    expect(subcultureSummary.getAttribute('aria-colspan')).toBe('4');
+    expect(
+      within(subcultureSummary.parentElement as HTMLElement).getAllByRole(
+        'cell',
+      ),
+    ).toHaveLength(4);
+    expect(within(subcultureSummary).getByText('Repiquage').tagName).toBe(
+      'STRONG',
+    );
     expect(
       within(subcultureSummary).getByText('Repiquage').querySelector('svg'),
     ).toBeNull();
@@ -395,7 +412,7 @@ describe('box details history', () => {
     });
     expect(
       screen.getByRole('cell', {
-        name: 'Emplacement de départ Étagère Ouest',
+        name: 'Déplacement Étagère Ouest',
       }),
     ).toBeDefined();
     expect(screen.queryByRole('cell', { name: /Placée dans/ })).toBeNull();
@@ -479,9 +496,11 @@ describe('box details history', () => {
     const parent = screen.getByRole('link', { name: 'QA-CORAL-051' });
     const summary = parent.closest('[role="cell"]');
     expect(summary?.getAttribute('aria-colspan')).toBe('4');
-    expect(summary?.textContent).toBe(
-      'Repiquage : 0 polypes depuis QA-CORAL-051',
+    expect(summary).not.toBeNull();
+    expect(within(summary as HTMLElement).getByText('Repiquage').tagName).toBe(
+      'STRONG',
     );
+    expect(summary?.textContent).toContain('0 polypes depuis QA-CORAL-051');
     expect(screen.getByText('Relevé')).toBeDefined();
   });
 

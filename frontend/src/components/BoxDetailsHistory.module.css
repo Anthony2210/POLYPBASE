@@ -88,8 +88,7 @@
   .summary {
     display: grid;
     grid-column: 2 / span 4;
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: inherit;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .summaryEvent {
@@ -102,15 +101,13 @@
   }
 
   .summaryDetails {
-    grid-column: 2 / -1;
-  }
-
-  .summaryDetailsFull {
-    grid-column: 1 / -1;
+    grid-column: 1;
+    font-size: var(--font-size-ui-076);
   }
 
   .summary a {
     color: var(--color-primary-hover);
+    font-weight: var(--font-weight-bold-strong);
   }
 
   .event strong {
@@ -213,7 +210,6 @@
   }
   .history[data-layout="phone"] .summary {
     grid-area: 3 / 1 / auto / -1;
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .history[data-layout="phone"] .summaryEvent {

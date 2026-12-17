@@ -333,7 +333,7 @@ function HistoryRow({
         <span className={styles.phoneEvent} aria-hidden="true">
           <span className={styles.record}>
             {row.kind === 'move'
-              ? movementEventLabel(row, t)
+              ? t('movementEvent')
               : row.kind === 'subculture'
                 ? t('subcultureEvent')
                 : null}
@@ -420,13 +420,13 @@ function movementAccessibleLabel(
   let summary: string;
 
   if (row.observationAnchor) {
-    summary = `${row.eventLabel} ${row.to ?? missing}`;
+    summary = `${t('movementEvent')} ${row.to ?? missing}`;
   } else if (row.from) {
-    summary = `${row.eventLabel} ${row.from} → ${row.to ?? missing}`;
+    summary = `${t('movementEvent')} ${row.from} → ${row.to ?? missing}`;
   } else if (row.to) {
-    summary = t('boxDetailsPlacedIn').replace('{destination}', row.to);
+    summary = `${t('movementEvent')} ${t('boxDetailsPlacedIn').replace('{destination}', row.to)}`;
   } else {
-    summary = `${row.eventLabel} ${missing}`;
+    summary = `${t('movementEvent')} ${missing}`;
   }
 
   return row.context ? `${summary} ${row.context}` : summary;
@@ -436,31 +436,26 @@ function subcultureAccessibleLabel(
   row: Extract<BoxDetailsRow, { kind: 'subculture' }>,
   t: Translator,
 ) {
-  if (!row.targets.length) return missing;
+  const eventName = t('subcultureEvent');
+  if (!row.targets.length) return `${eventName} ${missing}`;
 
-  const template = t(
+  let template = t(
     row.direction === 'incoming'
       ? 'boxDetailsSubcultureFrom'
       : 'boxDetailsSubcultureTo',
   );
+  if (row.direction === 'incoming') {
+    const separatorIndex = template.search(/[:：]/u);
+    if (separatorIndex >= 0)
+      template = template.slice(separatorIndex + 1).trimStart();
+  }
   const details = row.targets.map(({ code, count }) =>
     template
       .replace('{count}', String(count ?? missing))
       .replace('{box}', code),
   );
 
-  return row.direction === 'incoming'
-    ? details.join(' ')
-    : `${t('subcultureEvent')} ${details.join(' ')}`;
-}
-
-function movementEventLabel(
-  row: Extract<BoxDetailsRow, { kind: 'move' }>,
-  t: Translator,
-) {
-  if (!row.observationAnchor && !row.from && row.to)
-    return t('boxDetailsPlacedIn').split('{destination}')[0].trim();
-  return row.eventLabel;
+  return `${eventName} ${details.join(' ')}`;
 }
 
 function MovementSummary({
@@ -470,12 +465,11 @@ function MovementSummary({
   row: Extract<BoxDetailsRow, { kind: 'move' }>;
   t: Translator;
 }) {
-  const eventLabel = movementEventLabel(row, t);
-  let detailsClass = styles.summaryDetails;
+  const eventLabel = t('movementEvent');
   let details: ReactNode;
 
   if (row.observationAnchor) {
-    details = <strong>{row.to ?? missing}</strong>;
+    details = row.to ?? missing;
   } else if (row.from) {
     details = (
       <>
@@ -483,24 +477,23 @@ function MovementSummary({
       </>
     );
   } else if (row.to) {
-    const [, suffix = ''] = t('boxDetailsPlacedIn').split('{destination}');
+    const [prefix = '', suffix = ''] =
+      t('boxDetailsPlacedIn').split('{destination}');
     details = (
       <>
+        {prefix}
         <strong>{row.to}</strong>
         {suffix}
       </>
     );
-    if (!eventLabel) detailsClass += ` ${styles.summaryDetailsFull}`;
   } else {
     details = missing;
   }
 
   return (
     <>
-      {eventLabel ? (
-        <strong className={styles.summaryEvent}>{eventLabel}</strong>
-      ) : null}
-      <span className={detailsClass}>{details}</span>
+      <strong className={styles.summaryEvent}>{eventLabel}</strong>
+      <span className={styles.summaryDetails}>{details}</span>
       {row.context ? (
         <small className={styles.context}>{row.context}</small>
       ) : null}
@@ -523,36 +516,26 @@ function SubcultureSummary({
       : 'boxDetailsSubcultureTo',
   );
   const eventName = t('subcultureEvent');
-  let eventLabel = eventName;
   let detailsTemplate = template;
-  let detailsClass = styles.summaryDetails;
-  let labelSeparator = '';
 
   if (row.direction === 'incoming') {
     const separatorIndex = template.search(/[:：]/u);
-    if (separatorIndex < 0) {
-      eventLabel = '';
-      detailsClass += ` ${styles.summaryDetailsFull}`;
-    } else {
-      eventLabel = template.slice(0, separatorIndex + 1).trimEnd();
-      const remainder = template.slice(separatorIndex + 1);
-      labelSeparator = /^\s/u.test(remainder) ? ' ' : '';
-      detailsTemplate = remainder.trimStart();
-    }
+    if (separatorIndex >= 0)
+      detailsTemplate = template.slice(separatorIndex + 1).trimStart();
   }
 
   if (!row.targets.length)
-    return <span className={detailsClass}>{missing}</span>;
+    return (
+      <>
+        <strong className={styles.summaryEvent}>{eventName}</strong>
+        <span className={styles.summaryDetails}>{missing}</span>
+      </>
+    );
 
   return (
     <>
-      {eventLabel ? (
-        <strong className={styles.summaryEvent}>
-          {eventLabel}
-          {labelSeparator}
-        </strong>
-      ) : null}
-      <span className={detailsClass}>
+      <strong className={styles.summaryEvent}>{eventName}</strong>
+      <span className={styles.summaryDetails}>
         {row.targets.map(({ id, code, count }, index) => {
           const [before, after = ''] = detailsTemplate
             .replace('{count}', String(count ?? missing))
