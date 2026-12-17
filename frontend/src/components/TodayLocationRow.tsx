@@ -7,6 +7,7 @@ import {
   type TemperatureLevel,
 } from '../utils/temperatureThresholds';
 import PolypbaseIcon from './PolypbaseIcon';
+import TemperatureSparkline from './TemperatureSparkline';
 import styles from './TodayLocationRow.module.css';
 
 export type TodayBox = {
@@ -39,10 +40,6 @@ const LEVEL_CLASS: Record<TemperatureLevel, string> = {
   out: styles.levelOut,
 };
 
-const SPARKLINE_WIDTH = 84;
-const SPARKLINE_HEIGHT = 28;
-const SPARKLINE_PAD_Y = 4;
-
 function formatMeanTemperature(value: number, locale: string) {
   return `${createOneDecimalFormatter(locale).format(value)} °C`;
 }
@@ -71,94 +68,6 @@ export function formatServerRoundedDeviation(raw: string, locale: string) {
   const separator = getDecimalSeparator(locale);
   const localized = unsigned.replace('.', separator);
   return `${sign}${localized} °C`;
-}
-
-function TemperatureSparkline({
-  series,
-  target,
-  level,
-  windowStartMs,
-  windowEndMs,
-}: {
-  series: [number, number][];
-  target: number | null;
-  level: TemperatureLevel | null;
-  windowStartMs: number | null;
-  windowEndMs: number | null;
-}) {
-  if (!series.length) {
-    return <span className={styles.curveSlot} aria-hidden="true" />;
-  }
-
-  const timestamps = series.map(([ms]) => ms);
-  const minX = windowStartMs ?? Math.min(...timestamps);
-  const maxX = windowEndMs ?? Math.max(...timestamps);
-  const spanX = maxX - minX;
-
-  const ys = series.map(([, value]) => value);
-  if (target !== null) ys.push(target);
-  let minY = Math.min(...ys);
-  let maxY = Math.max(...ys);
-  if (maxY - minY < 1) {
-    const mid = (minY + maxY) / 2;
-    minY = mid - 0.5;
-    maxY = mid + 0.5;
-  }
-  const usableHeight = SPARKLINE_HEIGHT - SPARKLINE_PAD_Y * 2;
-  const projectX = (ms: number) =>
-    spanX > 0
-      ? Math.max(
-          0,
-          Math.min(SPARKLINE_WIDTH, ((ms - minX) / spanX) * SPARKLINE_WIDTH),
-        )
-      : SPARKLINE_WIDTH / 2;
-  const projectY = (value: number) =>
-    SPARKLINE_PAD_Y + ((maxY - value) / (maxY - minY)) * usableHeight;
-
-  const path =
-    series.length >= 2
-      ? series
-          .map(
-            ([ms, value], index) =>
-              `${index === 0 ? 'M' : 'L'}${projectX(ms).toFixed(1)} ${projectY(value).toFixed(1)}`,
-          )
-          .join(' ')
-      : null;
-
-  const targetY = target !== null ? projectY(target) : null;
-  const levelClass = level ? LEVEL_CLASS[level] : styles.levelNeutral;
-
-  return (
-    <span className={`${styles.curveSlot} ${levelClass}`} aria-hidden="true">
-      <svg
-        className={styles.curve}
-        viewBox={`0 0 ${SPARKLINE_WIDTH} ${SPARKLINE_HEIGHT}`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        focusable="false"
-      >
-        {targetY !== null ? (
-          <line
-            className={styles.setpoint}
-            x1="0"
-            x2={SPARKLINE_WIDTH}
-            y1={targetY}
-            y2={targetY}
-          />
-        ) : null}
-        {path ? (
-          <path className={styles.curveLine} d={path} />
-        ) : (
-          <circle
-            className={styles.curveDot}
-            cx={projectX(series[0][0])}
-            cy={projectY(series[0][1])}
-            r="2.2"
-          />
-        )}
-      </svg>
-    </span>
-  );
 }
 
 export default function TodayLocationRow({

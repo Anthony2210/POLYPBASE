@@ -13,6 +13,7 @@ import {
 } from '../utils/auditJournal';
 import actionStyles from './PilotageActions.module.css';
 import PilotageToday from './PilotageToday';
+import sparklineStyles from './TemperatureSparkline.module.css';
 import {
   formatServerRoundedDeviation,
   type TodayBox,
@@ -393,6 +394,7 @@ it('applies fixed level colors to deviation and curve, and exposes level names t
       link: links[0],
       level: 'normal',
       levelClass: rowStyles.levelNormal,
+      sparklineLevelClass: sparklineStyles.levelNormal,
       levelLabel: fr('temperatureLevelNormal'),
       deviation: '+0,3 °C',
     },
@@ -400,6 +402,7 @@ it('applies fixed level colors to deviation and curve, and exposes level names t
       link: links[1],
       level: 'watch',
       levelClass: rowStyles.levelWatch,
+      sparklineLevelClass: sparklineStyles.levelWatch,
       levelLabel: fr('temperatureLevelWatch'),
       deviation: '−0,6 °C',
     },
@@ -407,12 +410,20 @@ it('applies fixed level colors to deviation and curve, and exposes level names t
       link: links[2],
       level: 'out',
       levelClass: rowStyles.levelOut,
+      sparklineLevelClass: sparklineStyles.levelOut,
       levelLabel: fr('temperatureLevelOut'),
       deviation: '+2,1 °C',
     },
   ];
 
-  for (const { link, level, levelClass, levelLabel, deviation } of expected) {
+  for (const {
+    link,
+    level,
+    levelClass,
+    sparklineLevelClass,
+    levelLabel,
+    deviation,
+  } of expected) {
     expect(link.getAttribute('data-level')).toBe(level);
     const deviationEl = link.querySelector(`.${rowStyles.deviation}`);
     expect(deviationEl?.classList.contains(levelClass)).toBe(true);
@@ -420,12 +431,14 @@ it('applies fixed level colors to deviation and curve, and exposes level names t
     const srOnly = deviationEl?.querySelector('.sr-only');
     expect(srOnly?.textContent).toContain(levelLabel);
 
-    const curveSlot = link.querySelector(`.${rowStyles.curveSlot}`);
-    expect(curveSlot?.classList.contains(levelClass)).toBe(true);
+    const curveSlot = link.querySelector(`.${sparklineStyles.curveSlot}`);
+    expect(curveSlot?.classList.contains(sparklineLevelClass)).toBe(true);
     expect(curveSlot?.querySelector('svg')).toBeTruthy();
-    expect(curveSlot?.querySelector(`line.${rowStyles.setpoint}`)).toBeTruthy();
     expect(
-      curveSlot?.querySelector(`path.${rowStyles.curveLine}`),
+      curveSlot?.querySelector(`line.${sparklineStyles.setpoint}`),
+    ).toBeTruthy();
+    expect(
+      curveSlot?.querySelector(`path.${sparklineStyles.curveLine}`),
     ).toBeTruthy();
   }
 });
@@ -508,24 +521,32 @@ it('handles unavailable 4-hour temperature, missing setpoint, and 0 °C as a rea
     within(unavailableLink).getByText(fr('pilotageTempNoReadings4h')),
   ).toBeTruthy();
   expect(unavailableLink.querySelector(`.${rowStyles.deviation}`)).toBeNull();
-  expect(unavailableLink.querySelector(`.${rowStyles.curve}`)).toBeNull();
+  expect(
+    unavailableLink.querySelector(`.${sparklineStyles.curve}`),
+  ).toBeNull();
 
   // No setpoint: mean shown, no setpoint, no deviation, no dashed line, neutral single dot.
   expect(noSetpointLink.getAttribute('data-level')).toBeNull();
   expect(noSetpointLink.textContent).toContain('18,4 °C');
   expect(noSetpointLink.textContent).not.toContain(fr('targetTemperature'));
   expect(noSetpointLink.querySelector(`.${rowStyles.deviation}`)).toBeNull();
-  expect(noSetpointLink.querySelector(`line.${rowStyles.setpoint}`)).toBeNull();
   expect(
-    noSetpointLink.querySelector(`circle.${rowStyles.curveDot}`),
+    noSetpointLink.querySelector(`line.${sparklineStyles.setpoint}`),
+  ).toBeNull();
+  expect(
+    noSetpointLink.querySelector(`circle.${sparklineStyles.curveDot}`),
   ).toBeTruthy();
 
   // 0 °C: real value, never treated as missing.
   expect(zeroLink.getAttribute('data-level')).toBe('normal');
   expect(zeroLink.textContent).toContain('0,0 °C');
   expect(zeroLink.textContent).toContain('Consigne 0 °C');
-  expect(zeroLink.querySelector(`line.${rowStyles.setpoint}`)).toBeTruthy();
-  expect(zeroLink.querySelector(`circle.${rowStyles.curveDot}`)).toBeTruthy();
+  expect(
+    zeroLink.querySelector(`line.${sparklineStyles.setpoint}`),
+  ).toBeTruthy();
+  expect(
+    zeroLink.querySelector(`circle.${sparklineStyles.curveDot}`),
+  ).toBeTruthy();
 });
 
 it('shows the recent actions panel with clickable box codes and personal journal trigger', async () => {

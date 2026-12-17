@@ -126,45 +126,6 @@
     --temperature-level-color: var(--color-data-temperature-out);
   }
 
-  .levelNeutral {
-    --temperature-level-color: var(--color-data-temperature);
-  }
-
-  .curveSlot {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 100%;
-    block-size: 28px;
-  }
-
-  .curve {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
-    overflow: visible;
-  }
-
-  .setpoint {
-    stroke: var(--color-ink-soft);
-    stroke-width: 1;
-    stroke-dasharray: 2 2;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .curveLine {
-    fill: none;
-    stroke: var(--temperature-level-color);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .curveDot {
-    fill: var(--temperature-level-color);
-  }
-
   .chevron {
     color: var(--color-muted);
     justify-self: end;
