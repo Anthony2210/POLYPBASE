@@ -450,7 +450,11 @@ function movementAccessibleLabel(
   } else if (row.from) {
     summary = `${eventWord} ${specific}${row.from} → ${row.to ?? missing}`;
   } else if (row.to) {
-    summary = `${eventWord} ${specific}${t('boxDetailsPlacedIn').replace('{destination}', row.to)}`;
+    const key =
+      row.eventKind === 'initial_location'
+        ? 'boxDetailsPlacedIn'
+        : 'boxDetailsMovedTo';
+    summary = `${eventWord} ${specific}${t(key).replace('{destination}', row.to)}`;
   } else {
     summary = `${eventWord} ${specific}${missing}`;
   }
@@ -512,8 +516,11 @@ function MovementSummary({
       </>
     );
   } else if (row.to) {
-    const [prefix = '', suffix = ''] =
-      t('boxDetailsPlacedIn').split('{destination}');
+    const key =
+      row.eventKind === 'initial_location'
+        ? 'boxDetailsPlacedIn'
+        : 'boxDetailsMovedTo';
+    const [prefix = '', suffix = ''] = t(key).split('{destination}');
     details = (
       <>
         {prefix}

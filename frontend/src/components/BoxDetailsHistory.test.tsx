@@ -371,6 +371,29 @@ describe('box details history', () => {
     ).toBeNull();
   });
 
+  it('reads a move with a hidden origin as moved to the destination', () => {
+    renderHistory({
+      history: {
+        events: [
+          move({
+            id: 'movement:redacted',
+            kind: 'ordinary',
+            from_thermal_zone: null,
+            to_thermal_zone: { id: 8, name: 'Étagère Ouest' },
+          }),
+        ],
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+    });
+    const redacted = screen.getByRole('cell', {
+      name: 'Déplacement Déplacée vers Étagère Ouest',
+    });
+    expect(redacted.textContent).toContain('Déplacée vers');
+    expect(within(redacted).getByText('Étagère Ouest').tagName).toBe('STRONG');
+  });
+
   it('shows the specific movement label on the second line for lifecycle events', () => {
     renderHistory({
       history: {

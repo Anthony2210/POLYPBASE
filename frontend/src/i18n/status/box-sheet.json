@@ -128,6 +128,20 @@
       "source_sha256": "9c02ef74bedbf4a430ac4f21a04f6edd332f3d721397a5e77ed42d77fa537650"
     }
   },
+  "boxDetailsMovedTo": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0cd7f8f9063441e4ca1e8b393da6d1ef617888602750c8abdb83e9caa74fb33a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0cd7f8f9063441e4ca1e8b393da6d1ef617888602750c8abdb83e9caa74fb33a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f580c62b13d3ea972a5ede912cbc1ab726e38c959ee3950c459556abab76b0f3"
+    }
+  },
   "boxDetailsMovesFailed": {
     "fr": {
       "status": "ai",

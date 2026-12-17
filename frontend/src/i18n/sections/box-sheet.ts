@@ -44,6 +44,11 @@ export const boxSheet = {
     en: 'Box history',
     ja: '容器の履歴',
   },
+  boxDetailsMovedTo: {
+    fr: 'Déplacée vers {destination}',
+    en: 'Moved to {destination}',
+    ja: '{destination}へ移動',
+  },
   boxDetailsMovesFailed: {
     fr: 'Impossible de charger l’historique des déplacements.',
     en: 'Could not load movement history.',
