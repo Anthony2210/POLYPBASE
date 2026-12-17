@@ -299,7 +299,7 @@ class MeasurementExportApiTests(TestCase):
         self.assertEqual(point["ephyrae_count"], 0)
         self.assertEqual(point["measurement_count"], 1)
 
-    def test_weekly_csv_estimate_status_is_localized_and_unknown_stays_blank(self):
+    def test_weekly_csv_localizes_estimate_status_values(self):
         box = self._create_second_box()
         BiologicalMeasurement.objects.create(
             box=box,
