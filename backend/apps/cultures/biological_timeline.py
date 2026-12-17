@@ -1,8 +1,10 @@
 """Typed biological history: operations are not editable measurements."""
 
+from django.db.models import F
+
 from apps.accounts.identity import serialize_user_identity
 
-from .models import SubcultureAllocation
+from .models import BoxLineage, SubcultureAllocation
 
 
 def _author(user, name=None):
@@ -24,6 +26,46 @@ def _allocations(event, organization_id):
         for row in event.allocations.all()
         if row.child_box.organization_id == organization_id
     ]
+
+
+def incoming_subcultures(box):
+    """Return same-institution source events without creating new chart points."""
+    relations = (
+        BoxLineage.objects.filter(
+            child_box=box,
+            parent_box__organization_id=box.organization_id,
+            subculture_event__parent_box_id=F("parent_box_id"),
+        )
+        .select_related(
+            "parent_box",
+            "subculture_event__user",
+            "child_box__subculture_initialization",
+        )
+        .order_by("-subculture_event__event_date", "-subculture_event_id")
+    )
+    rows = []
+    for relation in relations:
+        event = relation.subculture_event
+        allocation = getattr(relation.child_box, "subculture_initialization", None)
+        rows.append(
+            {
+                "id": event.pk,
+                "effective_date": event.event_date.isoformat(),
+                "timestamp": event.occurred_at.isoformat()
+                if event.occurred_at
+                else None,
+                "user_identity": serialize_user_identity(event.user),
+                "allocated_polyps": allocation.allocated_polyps
+                if allocation and allocation.event_id == event.pk
+                else None,
+                "parent": {
+                    "id": relation.parent_box_id,
+                    "global_code": relation.parent_box.global_code,
+                },
+                "notes": event.notes,
+            }
+        )
+    return rows
 
 
 def biological_timeline(box, *, context, measurements=None):

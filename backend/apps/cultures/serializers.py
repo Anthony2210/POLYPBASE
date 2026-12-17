@@ -746,6 +746,7 @@ class BoxDetailSerializer(BoxListSerializer):
     qr_image_url = serializers.SerializerMethodField()
     can_create_measurement = serializers.SerializerMethodField()
     biological_timeline = serializers.SerializerMethodField()
+    incoming_subcultures = serializers.SerializerMethodField()
 
     def get_thermal_zone(self, obj):
         zone = visible_zone(obj.thermal_zone, obj.organization_id)
@@ -823,6 +824,14 @@ class BoxDetailSerializer(BoxListSerializer):
             for source in sources
         ]
 
+    def get_incoming_subcultures(self, obj):
+        from .biological_timeline import incoming_subcultures
+
+        parents = _prefetched_list(obj, "parent_lineages")
+        if parents is not None and not any(row.subculture_event_id for row in parents):
+            return []
+        return incoming_subcultures(obj)
+
     def get_biological_timeline(self, obj):
         from .biological_timeline import biological_timeline
 
@@ -853,6 +862,7 @@ class BoxDetailSerializer(BoxListSerializer):
             "qr_image_url",
             "can_create_measurement",
             "biological_timeline",
+            "incoming_subcultures",
             "dna_validation",
             "can_edit_dna_validation",
         ]

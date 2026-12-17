@@ -190,6 +190,40 @@ class QuantitativeSubcultureTests(TestCase):
         )
         self.assert_internal_state(children[1], NoEligiblePolypSource())
 
+    def test_child_detail_exposes_incoming_operation_without_adding_a_chart_point(self):
+        event, children = self.operation((0, None), notes="Synthetic transfer note")
+        for child, count in zip(children, (0, None), strict=True):
+            detail = self.client.get(
+                reverse("api_box_detail", args=[child.pk]),
+                HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+            ).json()
+            self.assertEqual(len(detail["biological_timeline"]), int(count is not None))
+            (incoming,) = detail["incoming_subcultures"]
+            self.assertEqual(incoming["id"], event.pk)
+            self.assertEqual(incoming["parent"]["global_code"], self.box.global_code)
+            self.assertEqual(incoming["allocated_polyps"], count)
+            self.assertEqual(incoming["notes"], "Synthetic transfer note")
+
+    def test_child_detail_excludes_an_event_owned_by_another_institution(self):
+        _, (child,) = self.operation((0,))
+        foreign_parent = Box.objects.create(
+            organization=self.foreign_org,
+            strain=self.strain,
+            global_code="QA-OTHER-001",
+            box_number="001",
+        )
+        # An imported or inconsistent lineage must not expose a foreign event.
+        foreign_event = SubcultureEvent.objects.create(parent_box=foreign_parent)
+        BoxLineage.objects.filter(child_box=child).update(
+            subculture_event=foreign_event
+        )
+        response = self.client.get(
+            reverse("api_box_detail", args=[child.pk]),
+            HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["incoming_subcultures"], [])
+
     def test_internal_consumed_correction_keeps_complete_parent_authority_and_snapshot(
         self,
     ):
