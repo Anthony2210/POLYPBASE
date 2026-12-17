@@ -328,7 +328,7 @@ class ThermalZoneSummaryApiTests(TestCase):
         empty_zone.target_temperature_c = "18.0"
         empty_zone.save(update_fields=["target_temperature_c"])
 
-        # Inactive, merged, and foreign boxes must never appear in box_codes.
+        # Inactive and foreign boxes must never appear in box_codes.
         Box.objects.create(
             organization=self.organization,
             thermal_zone=zero_zone,
@@ -383,7 +383,9 @@ class ThermalZoneSummaryApiTests(TestCase):
 
         zero_payload = rows[zero_zone.pk]
         self.assertEqual(zero_payload["thermal_monitoring"]["mean_temperature_c"], 0)
-        self.assertEqual(zero_payload["thermal_monitoring"]["deviation_level"], "normal")
+        self.assertEqual(
+            zero_payload["thermal_monitoring"]["deviation_level"], "normal"
+        )
         self.assertEqual(
             zero_payload["thermal_monitoring"]["rounded_deviation_c"], "0.0"
         )
@@ -395,9 +397,19 @@ class ThermalZoneSummaryApiTests(TestCase):
 
         watch_payload = rows[watch_zone.pk]
         self.assertEqual(watch_payload["thermal_monitoring"]["mean_temperature_c"], 11)
-        self.assertEqual(watch_payload["thermal_monitoring"]["deviation_level"], "watch")
+        self.assertEqual(
+            watch_payload["thermal_monitoring"]["deviation_level"], "watch"
+        )
+
+        self.assertEqual(
+            watch_payload["box_codes"],
+            ["SSP-SUMMARY.01-0", "SSP-SUMMARY.01-1", "SSP-SUMMARY.01-2"],
+        )
+        self.assertNotIn("SSP-SUMMARY.01-0", zero_payload["box_codes"])
 
         empty_payload = rows[empty_zone.pk]
+        self.assertNotIn("LOC-KEEP-01", empty_payload["box_codes"])
+        self.assertNotIn("SSP-SUMMARY.00-0", empty_payload["box_codes"])
         self.assertIsNone(empty_payload["thermal_monitoring"]["mean_temperature_c"])
         self.assertIsNone(empty_payload["thermal_monitoring"]["deviation_level"])
         self.assertEqual(empty_payload["thermal_monitoring"]["series"], [])

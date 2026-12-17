@@ -521,9 +521,7 @@ it('handles unavailable 4-hour temperature, missing setpoint, and 0 °C as a rea
     within(unavailableLink).getByText(fr('pilotageTempNoReadings4h')),
   ).toBeTruthy();
   expect(unavailableLink.querySelector(`.${rowStyles.deviation}`)).toBeNull();
-  expect(
-    unavailableLink.querySelector(`.${sparklineStyles.curve}`),
-  ).toBeNull();
+  expect(unavailableLink.querySelector(`.${sparklineStyles.curve}`)).toBeNull();
 
   // No setpoint: mean shown, no setpoint, no deviation, no dashed line, neutral single dot.
   expect(noSetpointLink.getAttribute('data-level')).toBeNull();
