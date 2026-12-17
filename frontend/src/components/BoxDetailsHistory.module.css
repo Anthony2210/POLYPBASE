@@ -139,11 +139,19 @@
   }
 
   .row[data-kind] .actions {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, var(--space-8));
     min-block-size: var(--space-8);
     align-items: center;
-    justify-content: flex-end;
+    justify-content: end;
     gap: var(--space-1);
+  }
+
+  .actionSlot {
+    display: grid;
+    inline-size: var(--space-8);
+    block-size: var(--space-8);
+    place-items: center;
   }
 
   .mobileLabel {

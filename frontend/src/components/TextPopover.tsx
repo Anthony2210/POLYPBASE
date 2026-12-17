@@ -46,6 +46,7 @@ export function TextPopover({
           anchorRef.current = node;
         }}
         aria-label={label}
+        title={label}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? id : undefined}

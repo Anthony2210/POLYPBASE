@@ -386,26 +386,32 @@ function HistoryRow({
         {row.author || missing}
       </div>
       <div role="cell" aria-colindex={7} className={styles.actions}>
-        {note ? (
-          <TextPopover
-            label={t('observation')}
-            closeLabel={t('close')}
-            text={note}
-            icon={<MessageSquareText size={16} aria-hidden="true" />}
-          />
-        ) : null}
-        {row.kind === 'move' && row.correctionId != null && onCorrect ? (
-          <RowActionMenu
-            compact
-            ariaLabel={t('boxHeaderMoreActions')}
-            actions={[{ action: 'correct', label: t('boxDetailsCorrectMove') }]}
-            triggerRef={trigger}
-            onAction={() => {
-              if (trigger.current && row.correctionId != null)
-                onCorrect(row.correctionId, trigger.current);
-            }}
-          />
-        ) : null}
+        <span className={styles.actionSlot}>
+          {note ? (
+            <TextPopover
+              label={t('observation')}
+              closeLabel={t('close')}
+              text={note}
+              icon={<MessageSquareText size={16} aria-hidden="true" />}
+            />
+          ) : null}
+        </span>
+        <span className={styles.actionSlot}>
+          {row.kind === 'move' && row.correctionId != null && onCorrect ? (
+            <RowActionMenu
+              compact
+              ariaLabel={t('boxHeaderMoreActions')}
+              actions={[
+                { action: 'correct', label: t('boxDetailsCorrectMove') },
+              ]}
+              triggerRef={trigger}
+              onAction={() => {
+                if (trigger.current && row.correctionId != null)
+                  onCorrect(row.correctionId, trigger.current);
+              }}
+            />
+          ) : null}
+        </span>
       </div>
     </div>
     // biome-ignore-end lint/a11y/useFocusableInteractive: See the history row above.

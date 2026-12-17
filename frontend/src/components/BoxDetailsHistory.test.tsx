@@ -451,6 +451,12 @@ describe('box details history', () => {
         ).queryByRole('button', { name: 'Plus d’actions' }),
       ).toBeNull();
     }
+    const eligibleRow = within(screen.getByRole('row', { name: /Caméra Sud/ }));
+    const rowButtons = eligibleRow.getAllByRole('button');
+    expect(
+      rowButtons.map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Observation', 'Plus d’actions']);
+    expect(rowButtons[0].getAttribute('title')).toBe('Observation');
     const trigger = screen.getByRole<HTMLButtonElement>('button', {
       name: 'Plus d’actions',
     });
@@ -553,6 +559,7 @@ describe('box details history', () => {
     const trigger = within(displayedRows()[0]).getByRole('button', {
       name: 'Observation',
     });
+    expect(trigger.getAttribute('title')).toBe('Observation');
     trigger.focus();
     await user.keyboard('{Enter}');
     const dialog = screen.getByRole('dialog', { name: 'Observation' });
