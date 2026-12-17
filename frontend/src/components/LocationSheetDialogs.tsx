@@ -1,5 +1,6 @@
 import { type ReactNode, useId, useState } from 'react';
 import { ApiError, ApiResourceCancelledError } from '../api/client';
+import useLiveWindowEnd from '../hooks/useLiveWindowEnd';
 import { useLocationSheetResource } from '../hooks/useLocationSheetResource';
 import useMutationDialog from '../hooks/useMutationDialog';
 import type { Translator } from '../i18n';
@@ -186,7 +187,8 @@ export function ManageLocationProbesDialog({
     probe.locations.map((location) => location.name).join(', ');
   const loading = assignments.loading || candidates.loading;
   const readError = assignments.error || candidates.error;
-  const now = Date.now();
+  // Share the header's live clock so an open dialog keeps the ages current.
+  const now = useLiveWindowEnd(60_000, used.length > 0);
   const number = createOneDecimalFormatter(getDocumentLocale());
 
   async function changeAssignment(change: ProbeAssignmentChange) {

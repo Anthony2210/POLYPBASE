@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -145,7 +146,10 @@ beforeEach(() => {
   vi.mocked(useIsPhoneLayout).mockReturnValue(false);
   mockReads();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const latestSalinity = {
   id: 21,
@@ -670,6 +674,26 @@ describe('location edits', () => {
       [zone.id, { assignmentId: 93 }],
     ]);
     expect(banner.queryByText(/QA-P91/)).toBeNull();
+  });
+
+  it('keeps the manage-dialog probe age live', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const start = Date.now();
+    mockReads([
+      probe({ last_reading_at: new Date(start - 60_000).toISOString() }),
+    ]);
+    render(<ZoneDetailPage {...sheetProps('admin')} />);
+    await openAction(t('zoneSheetManageProbes'));
+    const dialog = within(
+      screen.getByRole('dialog', {
+        name: t('zoneSheetProbeTitle').replace('{location}', zone.name),
+      }),
+    );
+    expect(await dialog.findByText('1 min ago')).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(await dialog.findByText('2 min ago')).toBeTruthy();
   });
 });
 
