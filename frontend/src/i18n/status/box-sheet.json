@@ -226,18 +226,18 @@
       "source_sha256": "9a4294ac779111ca07dab1b6a7012e86334ef29e99cf180c23a17d7ddbf8a9b7"
     }
   },
-  "boxDetailsSubcultureFrom": {
+  "boxDetailsSubcultureFromDetails": {
     "fr": {
       "status": "ai",
-      "source_sha256": "842c17e4e0c547d681e351d4d591ef51413ee11d86f1d279f8447419f06361f4"
+      "source_sha256": "af966b2f5c90e142411390bb566c124051997dac02c5529a1c3e8f25c1b0ee76"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "842c17e4e0c547d681e351d4d591ef51413ee11d86f1d279f8447419f06361f4"
+      "source_sha256": "af966b2f5c90e142411390bb566c124051997dac02c5529a1c3e8f25c1b0ee76"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "5649b90946e6c5e0704b8335f87c11baa0274ab44af614253825d6cf4afa5cbc"
+      "source_sha256": "2153624cb07832685169334b09d5c3a733606cf5807c173b1fc88511e2a3879b"
     }
   },
   "boxDetailsSubcultureTo": {

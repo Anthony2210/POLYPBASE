@@ -469,16 +469,11 @@ function subcultureAccessibleLabel(
   const eventName = t('subcultureEvent');
   if (!row.targets.length) return `${eventName} ${missing}`;
 
-  let template = t(
+  const template = t(
     row.direction === 'incoming'
-      ? 'boxDetailsSubcultureFrom'
+      ? 'boxDetailsSubcultureFromDetails'
       : 'boxDetailsSubcultureTo',
   );
-  if (row.direction === 'incoming') {
-    const separatorIndex = template.search(/[:：]/u);
-    if (separatorIndex >= 0)
-      template = template.slice(separatorIndex + 1).trimStart();
-  }
   const details = row.targets.map(({ code, count }) =>
     template
       .replace('{count}', String(count ?? missing))
@@ -555,19 +550,12 @@ function SubcultureSummary({
   t: Translator;
   onSelectBox: OpenBox;
 }) {
-  const template = t(
+  const detailsTemplate = t(
     row.direction === 'incoming'
-      ? 'boxDetailsSubcultureFrom'
+      ? 'boxDetailsSubcultureFromDetails'
       : 'boxDetailsSubcultureTo',
   );
   const eventName = t('subcultureEvent');
-  let detailsTemplate = template;
-
-  if (row.direction === 'incoming') {
-    const separatorIndex = template.search(/[:：]/u);
-    if (separatorIndex >= 0)
-      detailsTemplate = template.slice(separatorIndex + 1).trimStart();
-  }
 
   if (!row.targets.length)
     return (
