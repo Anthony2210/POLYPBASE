@@ -329,6 +329,9 @@ function bench({
     pending = [];
     const panel = TemperatureControlPanel({
       zone,
+      // The panel reads the current assignments; model them as the zone's probes.
+      assignedProbes: zone.probes ?? [],
+      assignmentsLoading: false,
       t,
       assignmentRevision: 0,
       renderHeader: (action) => action,

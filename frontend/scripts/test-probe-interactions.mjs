@@ -428,6 +428,9 @@ function manualEntry({
   if (!omitMonitoring) zone.probe_monitoring = { ...capability.monitoring };
   panel.render({
     zone,
+    // The panel reads the current assignments; model them as the zone's probes.
+    assignedProbes: zone.probes ?? [],
+    assignmentsLoading: false,
     assignmentRevision: 0,
     renderHeader: (action) => action,
     canRecordManualTemperature: writable,
