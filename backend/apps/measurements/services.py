@@ -267,6 +267,10 @@ def create_box_creation_measurement(
 ):
     """Record the initial polyp count entered with an ordinary Box creation.
 
+    ``ephyrae_count_estimated`` records whether the explicit ephyrae count of
+    zero is an estimate. The subculture path does not ask whether either count
+    is estimated and stores ``None`` for both estimate flags.
+
     Internal step of the Box creation transaction: the caller holds the Local ID
     registry and has just created the active Box. Ephyrae are an explicit,
     product-approved 0 (a real count). Strobilae and salinity were not observed

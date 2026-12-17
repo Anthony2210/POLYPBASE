@@ -1000,9 +1000,14 @@ describe('BoxPage measurement form', () => {
     ) as HTMLInputElement;
     fireEvent.change(polyps, { target: { value: '0' } });
     fireEvent.change(ephyrae, { target: { value: '0' } });
-    const estimationCheckboxes = screen.getAllByLabelText(
-      t('measurementEstimation'),
-    );
+    const estimationCheckboxes = [
+      screen.getByRole('checkbox', {
+        name: `${t('measurementEstimation')}: ${t('polypCountLabel')}`,
+      }),
+      screen.getByRole('checkbox', {
+        name: `${t('measurementEstimation')}: ${t('ephyraeCountLabel')}`,
+      }),
+    ];
     for (const checkbox of estimationCheckboxes) {
       expect((checkbox as HTMLInputElement).disabled).toBe(false);
     }

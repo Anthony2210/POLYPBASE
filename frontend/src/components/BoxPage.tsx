@@ -1101,18 +1101,6 @@ export default function BoxPage({
                         <PolypbaseIcon name="plus" size={18} />
                       </StepperButton>
                     </div>
-                    <Checkbox
-                      label={t('measurementEstimation')}
-                      aria-label={`${t('measurementEstimation')}: ${t('polypCountLabel')}`}
-                      checked={form.polypCountEstimated === true}
-                      disabled={!form.polypCount.trim()}
-                      onChange={(checked) =>
-                        setForm((current) => ({
-                          ...current,
-                          polypCountEstimated: checked,
-                        }))
-                      }
-                    />
                     <QuickCountButtons
                       values={[50, 100]}
                       onAdd={(value) =>
@@ -1122,6 +1110,18 @@ export default function BoxPage({
                             current.polypCount,
                             value,
                           ),
+                        }))
+                      }
+                    />
+                    <Checkbox
+                      label={t('measurementEstimation')}
+                      aria-label={`${t('measurementEstimation')}: ${t('polypCountLabel')}`}
+                      checked={form.polypCountEstimated === true}
+                      disabled={!form.polypCount.trim()}
+                      onChange={(checked) =>
+                        setForm((current) => ({
+                          ...current,
+                          polypCountEstimated: checked,
                         }))
                       }
                     />
@@ -1180,18 +1180,6 @@ export default function BoxPage({
                         <PolypbaseIcon name="plus" size={18} />
                       </StepperButton>
                     </div>
-                    <Checkbox
-                      label={t('measurementEstimation')}
-                      aria-label={`${t('measurementEstimation')}: ${t('ephyraeCountLabel')}`}
-                      checked={form.ephyraeCountEstimated === true}
-                      disabled={!form.ephyraeCount.trim()}
-                      onChange={(checked) =>
-                        setForm((current) => ({
-                          ...current,
-                          ephyraeCountEstimated: checked,
-                        }))
-                      }
-                    />
                     <QuickCountButtons
                       values={[10, 25]}
                       onAdd={(value) =>
@@ -1201,6 +1189,18 @@ export default function BoxPage({
                             current.ephyraeCount,
                             value,
                           ),
+                        }))
+                      }
+                    />
+                    <Checkbox
+                      label={t('measurementEstimation')}
+                      aria-label={`${t('measurementEstimation')}: ${t('ephyraeCountLabel')}`}
+                      checked={form.ephyraeCountEstimated === true}
+                      disabled={!form.ephyraeCount.trim()}
+                      onChange={(checked) =>
+                        setForm((current) => ({
+                          ...current,
+                          ephyraeCountEstimated: checked,
                         }))
                       }
                     />
