@@ -22,7 +22,7 @@ export function TextPopover({
   icon: ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
   const close = useCallback((restoreFocus = false) => {
     setIsOpen(false);
     if (restoreFocus) trigger.current?.focus({ preventScroll: true });
