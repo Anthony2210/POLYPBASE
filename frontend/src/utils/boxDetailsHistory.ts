@@ -254,6 +254,7 @@ export function buildBoxDetailsRows({
     targets: SubcultureTarget[],
   ) {
     const id = `subculture:${direction}:${eventId}`;
+    const previous = rows.get(id);
     rows.set(id, {
       ...dated(entry.effective_date),
       id,
@@ -261,7 +262,9 @@ export function buildBoxDetailsRows({
       direction,
       targets,
       timestamp: entry.timestamp,
-      sequence: entry.state_sequence,
+      // The incoming entry and the timeline initialization collapse on one row;
+      // keep the state_sequence the timeline carries instead of overwriting it.
+      sequence: entry.state_sequence ?? previous?.sequence ?? null,
       author: formatReadableUserIdentity(entry.user_identity),
       note: entry.notes ?? '',
       searchable: targets.map(({ code }) => code),
@@ -311,9 +314,9 @@ export function buildBoxDetailsRows({
   return [...rows.values()].sort(
     (a, b) =>
       b.orderDate.localeCompare(a.orderDate) ||
+      (b.sequence ?? 0) - (a.sequence ?? 0) ||
       (Date.parse(b.timestamp ?? '') || 0) -
         (Date.parse(a.timestamp ?? '') || 0) ||
-      (b.sequence ?? 0) - (a.sequence ?? 0) ||
       a.id.localeCompare(b.id),
   );
 }

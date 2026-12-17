@@ -622,6 +622,73 @@ describe('box details history', () => {
     expect(screen.getByText('* Estimation')).toBeDefined();
   });
 
+  it('orders same-day rows by state sequence before timestamp', () => {
+    renderHistory({
+      measurements: [
+        record(1, {
+          measured_on: '2026-03-01',
+          created_at: '2026-03-01T10:00:00Z',
+          user_identity: operator,
+        }),
+        record(2, {
+          measured_on: '2026-03-01',
+          created_at: '2026-03-01T09:00:00Z',
+          user_identity: reader,
+        }),
+      ],
+      timeline: [
+        {
+          kind: 'measurement',
+          id: 1,
+          effective_date: '2026-03-01',
+          state_sequence: 1,
+          timestamp: '2026-03-01T10:00:00Z',
+        },
+        {
+          kind: 'measurement',
+          id: 2,
+          effective_date: '2026-03-01',
+          state_sequence: 2,
+          timestamp: '2026-03-01T09:00:00Z',
+        },
+      ],
+      history: { events: [], loading: false, failed: false, retry: vi.fn() },
+    });
+    const rows = displayedRows();
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('Sam FIXTURE');
+    expect(rows[1].textContent).toContain('Nina EXAMPLE');
+  });
+
+  it('keeps the timeline state sequence when an incoming entry collapses onto it', () => {
+    const initialization: BiologicalTimelineEntry = {
+      ...incoming,
+      id: 2,
+      event_id: incoming.id,
+      kind: 'subculture_initialization',
+      state_sequence: 9,
+    };
+    renderHistory({
+      incoming: [incoming],
+      timeline: [
+        initialization,
+        {
+          kind: 'measurement',
+          id: 1,
+          effective_date: '2025-11-15',
+          state_sequence: 1,
+          timestamp: '2025-11-15T09:00:00Z',
+        },
+      ],
+      measurements: [record(1, { measured_on: '2025-11-15' })],
+      history: { events: [], loading: false, failed: false, retry: vi.fn() },
+    });
+    const rows = displayedRows();
+    expect(rows).toHaveLength(2);
+    expect(rows[0].getAttribute('data-kind')).toBe('subculture');
+    expect(rows[1].getAttribute('data-kind')).toBe('record');
+  });
+
   it('pages in batches of 24 and resets paging when a filter changes', async () => {
     const user = userEvent.setup();
     renderHistory({
