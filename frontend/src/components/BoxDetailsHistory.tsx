@@ -154,7 +154,7 @@ export default function BoxDetailsHistory({
             onChange={(event) => updateFilter(setSearch, event.target.value)}
           />
         </label>
-        <label>
+        <label className={styles.eventFilter}>
           {t('boxDetailsEvent')}
           <select
             value={eventKind}

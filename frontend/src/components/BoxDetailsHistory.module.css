@@ -149,7 +149,7 @@
     flex-basis: 40%;
   }
 
-  .history[data-layout="phone"] .fields > .search {
+  .history[data-layout="phone"] .fields > :is(.search, .eventFilter) {
     flex-basis: 100%;
   }
 
