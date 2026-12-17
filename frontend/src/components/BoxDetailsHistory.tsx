@@ -323,40 +323,51 @@ function HistoryRow({
           row.dateLabel
         )}
       </div>
-      <div role="cell" className={styles.event}>
-        {row.kind === 'record' ? (
-          <span className={styles.record}>{t('auditObjectMeasurement')}</span>
-        ) : row.kind === 'move' ? (
-          <strong>{row.eventLabel}</strong>
-        ) : (
-          <strong>{t('subcultureEvent')}</strong>
-        )}
-      </div>
       {record ? (
-        [
-          displayCount(record.polyp_count, record.polyp_count_estimated),
-          displayCount(record.ephyrae_count, record.ephyrae_count_estimated),
-          salinity,
-        ].map((value, index) => (
-          <div
-            role="cell"
-            key={counts[index]}
-            className={`${styles.number} ${numberColumns[index]}`}
-          >
-            <span className={styles.mobileLabel} aria-hidden="true">
-              {counts[index]}
-            </span>
-            <strong>{value}</strong>
+        <>
+          <div role="cell" className={styles.event}>
+            <span className={styles.record}>{t('auditObjectMeasurement')}</span>
           </div>
-        ))
+          {[
+            displayCount(record.polyp_count, record.polyp_count_estimated),
+            displayCount(
+              record.ephyrae_count,
+              record.ephyrae_count_estimated,
+            ),
+            salinity,
+          ].map((value, index) => (
+            <div
+              role="cell"
+              key={counts[index]}
+              className={`${styles.number} ${numberColumns[index]}`}
+            >
+              <span className={styles.mobileLabel} aria-hidden="true">
+                {counts[index]}
+              </span>
+              <strong>{value}</strong>
+            </div>
+          ))}
+        </>
       ) : (
-        <div role="cell" aria-colspan={3} className={styles.summary}>
+        <div role="cell" aria-colspan={4} className={styles.summary}>
           {row.kind === 'move' ? (
             <>
               {row.observationAnchor ? (
-                <strong>{row.to}</strong>
-              ) : (
+                <>
+                  <strong>{row.eventLabel}</strong>{' '}
+                  <strong>{row.to ?? missing}</strong>
+                </>
+              ) : row.from ? (
+                <>
+                  <strong>{row.eventLabel}</strong>{' '}
+                  <MovementPath from={row.from} to={row.to} t={t} />
+                </>
+              ) : row.to ? (
                 <MovementPath from={row.from} to={row.to} t={t} />
+              ) : (
+                <>
+                  <strong>{row.eventLabel}</strong> {missing}
+                </>
               )}
               {row.context ? (
                 <small className={styles.context}>{row.context}</small>
@@ -413,32 +424,42 @@ function SubcultureSummary({
       ? 'boxDetailsSubcultureFrom'
       : 'boxDetailsSubcultureTo',
   );
-  return row.targets.map(({ id, code, count }) => {
-    const [before, after] = template
-      .replace('{count}', String(count ?? missing))
-      .split('{box}');
-    function open(event: MouseEvent<HTMLAnchorElement>) {
-      if (
-        event.button !== 0 ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        event.altKey
-      )
-        return;
-      event.preventDefault();
-      onSelectBox(id, code);
-    }
-    return (
-      <div key={id}>
-        {before}
-        <a href={`/boxes/${encodeURIComponent(code)}`} onClick={open}>
-          {code}
-        </a>
-        {after}
-      </div>
-    );
-  });
+  return (
+    <>
+      {row.direction === 'outgoing' ? (
+        <>
+          <strong>{t('subcultureEvent')}</strong>{' '}
+        </>
+      ) : null}
+      {row.targets.map(({ id, code, count }, index) => {
+        const [before, after] = template
+          .replace('{count}', String(count ?? missing))
+          .split('{box}');
+        function open(event: MouseEvent<HTMLAnchorElement>) {
+          if (
+            event.button !== 0 ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          event.preventDefault();
+          onSelectBox(id, code);
+        }
+        return (
+          <span key={id}>
+            {index > 0 ? <br /> : null}
+            {before}
+            <a href={`/boxes/${encodeURIComponent(code)}`} onClick={open}>
+              {code}
+            </a>
+            {after}
+          </span>
+        );
+      })}
+    </>
+  );
 }
 
 function displayCount(value: number | null, estimated: boolean | null) {

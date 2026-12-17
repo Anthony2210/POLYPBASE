@@ -21,8 +21,8 @@
 
   .table {
     --history-actions-width: calc(2 * var(--space-8) + var(--space-1));
-    --history-columns: minmax(0, 1fr) minmax(0, 1.15fr)
-      repeat(3, minmax(0, 0.65fr)) minmax(0, 1fr) var(--history-actions-width);
+    --history-columns: minmax(0, 1fr) max-content repeat(3, max-content)
+      minmax(0, 1fr) var(--history-actions-width);
 
     overflow: hidden;
     border: 1px solid var(--color-line);
@@ -34,7 +34,8 @@
     display: grid;
     grid-template-columns: var(--history-columns);
     align-items: center;
-    gap: var(--space-2);
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     font-size: var(--font-size-ui-086);
     overflow-wrap: anywhere;
@@ -78,7 +79,7 @@
   }
 
   .summary {
-    grid-column: 3 / span 3;
+    grid-column: 2 / span 4;
   }
 
   .summary a {

@@ -333,8 +333,12 @@ describe('box details history', () => {
     });
     expect(within(first).getByText('Étagère Ouest').tagName).toBe('STRONG');
     const ordinary = screen.getByRole('cell', {
-      name: 'Étagère Nord → Caméra Sud',
+      name: 'Déplacement Étagère Nord → Caméra Sud',
     });
+    expect(ordinary.getAttribute('aria-colspan')).toBe('4');
+    expect(ordinary.parentElement?.querySelector('[aria-colindex="6"]'))
+      .not.toBeNull();
+    expect(within(ordinary).getByText('Déplacement').tagName).toBe('STRONG');
     expect(within(ordinary).getByText('Caméra Sud').tagName).toBe('STRONG');
     expect(screen.getByText('Déplacement').querySelector('svg')).toBeNull();
     expect(screen.getByText('Repiquage').querySelector('svg')).toBeNull();
@@ -353,7 +357,11 @@ describe('box details history', () => {
         retry: vi.fn(),
       },
     });
-    expect(screen.getByRole('cell', { name: 'Étagère Ouest' })).toBeDefined();
+    expect(
+      screen.getByRole('cell', {
+        name: 'Emplacement de départ Étagère Ouest',
+      }),
+    ).toBeDefined();
     expect(screen.queryByRole('cell', { name: /Placée dans/ })).toBeNull();
   });
 
