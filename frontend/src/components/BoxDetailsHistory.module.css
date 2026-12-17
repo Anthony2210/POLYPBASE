@@ -21,7 +21,7 @@
 
   .table {
     --history-actions-width: calc(2 * var(--space-8) + var(--space-1));
-    --history-columns: minmax(0, 1fr) max-content repeat(3, max-content)
+    --history-columns: max-content max-content repeat(3, max-content)
       minmax(0, 1fr) var(--history-actions-width);
 
     display: grid;
