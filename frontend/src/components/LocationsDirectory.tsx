@@ -1,22 +1,21 @@
-import { type CSSProperties, useState } from 'react';
+import { useState } from 'react';
 import { ApiResourceCancelledError } from '../api/client';
+import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import { getLanguageLocale, type Language, type Translator } from '../i18n';
 import type { LocationsGroupingPreference, ThermalZone } from '../types';
 import type { LocationBlock } from '../types/admin';
-import type { TemperatureLevel } from '../utils/temperatureThresholds';
+import { createOneDecimalFormatter } from '../utils/environmentFormat';
+import {
+  TEMPERATURE_LEVEL_KEYS,
+  type TemperatureLevel,
+} from '../utils/temperatureThresholds';
 import { parseZoneTemperature } from '../utils/thermalZoneOrdering';
 import FilterBar from './FilterBar';
+import LocationCard from './LocationCard';
 import styles from './LocationsDirectory.module.css';
 import PageLoader from './PageLoader';
 import SegmentedControl from './SegmentedControl';
 import { InlineError } from './states';
-import TemperatureSparkline from './TemperatureSparkline';
-
-const levelLabels = {
-  normal: 'temperatureLevelNormal',
-  watch: 'temperatureLevelWatch',
-  out: 'temperatureLevelOut',
-} as const;
 
 const initialFilters = { search: '', block: '', level: '', occupancy: '' };
 type Filters = typeof initialFilters;
@@ -51,11 +50,6 @@ function matches(zone: ThermalZone, filters: Filters) {
   return true;
 }
 
-function dateMilliseconds(value?: string) {
-  const timestamp = value ? Date.parse(value) : NaN;
-  return Number.isFinite(timestamp) ? timestamp : null;
-}
-
 export function ZonesView({
   isLoading,
   zones,
@@ -78,22 +72,13 @@ export function ZonesView({
   const [filters, setFilters] = useState(initialFilters);
   const [isSaving, setIsSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const isDesktop = useIsDesktopApp();
   const locale = getLanguageLocale(language);
   const collator = new Intl.Collator(locale, {
     numeric: true,
     sensitivity: 'base',
   });
-  const temperature = new Intl.NumberFormat(locale, {
-    style: 'unit',
-    unit: 'celsius',
-    maximumFractionDigits: 2,
-  });
-  const salinity = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
-  const formatTemperature = (value: number | null) =>
-    value === null ? '—' : temperature.format(value);
+  const number = createOneDecimalFormatter(locale);
   const blockNames = new Map(blocks.map(({ id, name }) => [String(id), name]));
   for (const { block } of zones) {
     if (block) blockNames.set(String(block.id), block.name);
@@ -192,13 +177,13 @@ export function ZonesView({
                 onChange={(event) => updateFilter('level', event.target.value)}
               >
                 <option value="">{t('zonesFilterAllLevels')}</option>
-                {(Object.keys(levelLabels) as TemperatureLevel[]).map(
-                  (level) => (
-                    <option key={level} value={level}>
-                      {t(levelLabels[level])}
-                    </option>
-                  ),
-                )}
+                {(
+                  Object.keys(TEMPERATURE_LEVEL_KEYS) as TemperatureLevel[]
+                ).map((level) => (
+                  <option key={level} value={level}>
+                    {t(TEMPERATURE_LEVEL_KEYS[level])}
+                  </option>
+                ))}
                 <option value="no-reading">{t('zonesFilterNoReading')}</option>
               </select>
             </label>
@@ -251,21 +236,26 @@ export function ZonesView({
                 ? (blockNames.get(key) ?? t('adminLabNoBlock'))
                 : entries[0].target === null
                   ? t('zonesNoTargetTemperature')
-                  : formatTemperature(entries[0].target);
+                  : `${number.format(entries[0].target)} °C`;
             return (
               <section key={`${grouping}:${key}`}>
                 <h2 className="overview-group-heading">
                   {title} ({entries.length})
                 </h2>
-                <div className={styles.grid}>
+                <div
+                  className={
+                    isDesktop
+                      ? `${styles.grid} ${styles.desktopGrid}`
+                      : styles.grid
+                  }
+                >
                   {entries.map(({ zone, target }) => (
                     <LocationCard
                       key={zone.id}
                       zone={zone}
                       target={target}
                       onOpenZone={onOpenZone}
-                      formatTemperature={formatTemperature}
-                      salinity={salinity}
+                      number={number}
                       t={t}
                     />
                   ))}
@@ -276,95 +266,5 @@ export function ZonesView({
         </div>
       )}
     </section>
-  );
-}
-
-function LocationCard({
-  zone,
-  target,
-  onOpenZone,
-  formatTemperature,
-  salinity,
-  t,
-}: {
-  zone: ThermalZone;
-  target: number | null;
-  onOpenZone: (id: number) => void;
-  formatTemperature: (value: number | null) => string;
-  salinity: Intl.NumberFormat;
-  t: Translator;
-}) {
-  const monitoring = zone.thermal_monitoring;
-  const mean = monitoring?.mean_temperature_c ?? null;
-  const level = monitoring?.deviation_level ?? null;
-  const measuredSalinity = parseZoneTemperature(
-    zone.latest_salinity?.salinity_psu,
-  );
-  const { capacity, box_count: used } = zone;
-  const percentage =
-    capacity != null && capacity > 0
-      ? Math.min(100, (used / capacity) * 100)
-      : 0;
-  return (
-    <article
-      className={`zone-card ${mean === null ? 'is-missing' : 'is-recorded'}`}
-    >
-      <button
-        className="zone-card-body"
-        type="button"
-        onClick={() => onOpenZone(zone.id)}
-      >
-        <span className="zone-card-heading">
-          <span>
-            <strong>{zone.name}</strong>
-            <small>{zone.organization.name}</small>
-          </span>
-          <span className="zone-card-arrow" aria-hidden="true" />
-        </span>
-        <TemperatureSparkline
-          series={monitoring?.series ?? []}
-          target={target}
-          level={level}
-          windowStartMs={dateMilliseconds(monitoring?.window_start)}
-          windowEndMs={dateMilliseconds(monitoring?.window_end)}
-        />
-        {level && <span className="sr-only">{t(levelLabels[level])}</span>}
-        <span className="zone-card-readings">
-          <span className="zone-card-reading is-primary">
-            <small>{t('zonesMeanTemperature4h')}</small>
-            <strong>{formatTemperature(mean)}</strong>
-          </span>
-          <span className="zone-card-reading">
-            <small>{t('targetTemperature')}</small>
-            <strong>{formatTemperature(target)}</strong>
-          </span>
-        </span>
-        <span className="zone-card-facts">
-          <span className="zone-card-fact">
-            <small>{t('zoneSalinity')}</small>
-            <strong>
-              {measuredSalinity === null
-                ? '—'
-                : `${salinity.format(measuredSalinity)} PSU`}
-            </strong>
-          </span>
-          <span className="zone-card-fact">
-            <span className="zone-card-fact-heading">
-              <small>{t('zoneOccupancy')}</small>
-              <strong className="zone-occupancy">
-                {used} / {capacity ?? '—'}
-              </strong>
-            </span>
-            <span
-              className="zone-card-capacity-track"
-              style={{ '--zone-occupancy': `${percentage}%` } as CSSProperties}
-              aria-hidden="true"
-            >
-              <span />
-            </span>
-          </span>
-        </span>
-      </button>
-    </article>
   );
 }

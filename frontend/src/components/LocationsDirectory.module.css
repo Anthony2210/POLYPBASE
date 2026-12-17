@@ -27,8 +27,13 @@
         auto-fill,
         minmax(min(100%, var(--location-card-min)), 1fr)
       );
+    align-items: start;
     gap: var(--space-3);
     --location-card-min: calc(var(--space-10) * 7);
+  }
+
+  .desktopGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   @container filter-bar (width < 778px) {

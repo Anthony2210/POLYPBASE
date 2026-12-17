@@ -4,7 +4,10 @@ import { expect, it, vi } from 'vitest';
 import { createTranslator } from '../i18n';
 import type { ThermalZone, ThermalZoneMonitoring } from '../types';
 import { ZonesView } from './LocationsDirectory';
+import cardStyles from './LocationCard.module.css';
 import sparkline from './TemperatureSparkline.module.css';
+
+vi.mock('../hooks/useIsDesktopApp', () => ({ useIsDesktopApp: () => false }));
 
 const t = createTranslator('en');
 const north = { id: 21, name: 'North wing' };
@@ -140,7 +143,7 @@ it('groups blocks alphabetically, leaves unassigned last, and orders cards by se
 
 it('groups numeric setpoints, coalesces equal decimals, and puts missing setpoints last', () => {
   render(<ZonesView {...props({ grouping: 'temperature' })} />);
-  expect(headings()).toEqual(['0°C (1)', '12°C (3)', 'No target (2)']);
+  expect(headings()).toEqual(['0.0 °C (1)', '12.0 °C (3)', 'No target (2)']);
   expect(cards()).toEqual([
     'Opal',
     'Amber',
@@ -149,6 +152,22 @@ it('groups numeric setpoints, coalesces equal decimals, and puts missing setpoin
     'Basalt',
     'Onyx',
   ]);
+});
+
+it('uses one localized decimal for setpoints in group headings and cards', () => {
+  const french = createTranslator('fr');
+  render(
+    <ZonesView
+      {...props({
+        grouping: 'temperature',
+        language: 'fr',
+        t: french,
+        zones: [zone(1, 'Quartz', { target_temperature_c: '5' })],
+      })}
+    />,
+  );
+  expect(headings()).toEqual(['5,0 °C (1)']);
+  expect(within(screen.getByRole('article')).getByText('5,0 °C')).toBeTruthy();
 });
 
 it('searches names, blocks, and current box codes without displaying the code', async () => {
@@ -259,18 +278,21 @@ it('renders zero as a reading, no reading as an em dash, and keeps card navigati
       can_edit: true,
     },
   });
-  const missing = zones[4];
+  const missing = { ...zones[4], box_count: 7 };
   const initial = props({ zones: [zero, missing] });
   render(<ZonesView {...initial} />);
   const zeroCard = screen.getByRole('button', { name: /^Quartz/ });
-  expect(within(zeroCard).getAllByText('0°C')).toHaveLength(2);
+  expect(within(zeroCard).getAllByText('0.0 °C')).toHaveLength(2);
   expect(within(zeroCard).getByText('0.0 PSU')).toBeTruthy();
   expect(within(zeroCard).getByText('0 / 0')).toBeTruthy();
+  expect(zeroCard.querySelector(`.${cardStyles.track}`)).toBeTruthy();
   expect(zeroCard.querySelector(`.${sparkline.levelNormal} svg`)).toBeTruthy();
   const missingCard = screen.getByRole('button', { name: /^Basalt/ });
   expect(within(missingCard).getAllByText('—')).toHaveLength(3);
-  expect(within(missingCard).getByText('0 / —')).toBeTruthy();
-  expect(missingCard.querySelector('svg')).toBeNull();
+  expect(within(missingCard).getByText('7', { exact: true })).toBeTruthy();
+  expect(within(missingCard).queryByText(/7\s*\//)).toBeNull();
+  expect(missingCard.querySelector(`.${cardStyles.track}`)).toBeNull();
+  expect(missingCard.querySelector(`.${sparkline.curveSlot}`)).toBeNull();
   await user.click(zeroCard);
   expect(initial.onOpenZone).toHaveBeenCalledExactlyOnceWith(1);
 });

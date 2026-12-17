@@ -211,9 +211,12 @@ async function captureZoneCases({
   }
   // The volume zone has recent probe readings; Cabinet 10 C has manual probes.
   await activate(
-    page.locator('.zone-card-body').filter({
-      has: page.getByText('Cabinet 10 C', { exact: true }),
-    }),
+    page
+      .locator('.zone-overview-shell')
+      .getByRole('button')
+      .filter({
+        has: page.getByText('Cabinet 10 C', { exact: true }),
+      }),
   );
   await page.locator('.zone-temperature-action').click();
   await page.locator('.zone-temperature-modal').waitFor();

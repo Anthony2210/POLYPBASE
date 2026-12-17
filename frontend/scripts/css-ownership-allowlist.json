@@ -323,14 +323,11 @@
     "src/styles/pages/zones.css": {
       "background": ["rgb(255 255 255 / 88%)"],
       "border-radius": ["calc(var(--radius-sm) - 2px)"],
-      "box-shadow": ["0 8px 22px rgb(15 55 68 / 7%)"],
       "font-size": [
         "0.64rem",
         "0.67rem",
         "0.87rem",
-        "1.08rem",
         "1.16rem",
-        "1.22rem",
         "11px",
         "smaller"
       ]
