@@ -1,0 +1,103 @@
+import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { BoxStatusTone } from '../boxStatus';
+import styles from './BoxHeader.module.css';
+
+export type SheetHeaderLayout = 'desktop' | 'tablet' | 'phone';
+
+type SheetHeaderProps = {
+  layout: SheetHeaderLayout;
+  title: string;
+  subtitle: ReactNode;
+  fields: ReactNode;
+  actions?: ReactNode;
+  tools?: ReactNode;
+  tone?: BoxStatusTone;
+  temperatureLevel?: 'normal' | 'watch' | 'out';
+  titleProps?: Omit<ComponentPropsWithoutRef<'h2'>, 'className' | 'children'>;
+  titleCompanion?: ReactNode;
+  identityExtra?: ReactNode;
+  hooks?: Partial<
+    Record<'identity' | 'title' | 'fields' | 'tools' | 'actions', string>
+  >;
+};
+
+export default function SheetHeader({
+  layout,
+  title,
+  subtitle,
+  fields,
+  actions,
+  tools,
+  tone,
+  temperatureLevel,
+  titleProps,
+  titleCompanion,
+  identityExtra,
+  hooks,
+}: SheetHeaderProps) {
+  const className = (style: string, hook?: string) =>
+    hook ? `${style} ${hook}` : style;
+  return (
+    <header
+      className={styles.header}
+      data-layout={layout}
+      data-tone={tone}
+      data-temperature-level={temperatureLevel}
+    >
+      <div className={styles.grid}>
+        <div className={className(styles.identity, hooks?.identity)}>
+          <div className={className(styles.codeLine, hooks?.title)}>
+            <h2 className={styles.code} {...titleProps}>
+              {title}
+            </h2>
+            {titleCompanion}
+          </div>
+          <p className={styles.speciesLine}>{subtitle}</p>
+          {identityExtra}
+        </div>
+        {tools && (
+          <div className={className(styles.tools, hooks?.tools)}>{tools}</div>
+        )}
+        <dl className={className(styles.fields, hooks?.fields)}>{fields}</dl>
+        {actions && (
+          <div className={className(styles.actions, hooks?.actions)}>
+            {actions}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
+
+export function SheetHeaderField({
+  label,
+  labelFor,
+  children,
+}: {
+  label: string;
+  labelFor?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.field}>
+      <dt className={styles.label}>
+        {labelFor ? <label htmlFor={labelFor}>{label}</label> : label}
+      </dt>
+      <dd className={styles.value}>{children}</dd>
+    </div>
+  );
+}
+
+export function SheetHeaderMore({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span className={className ? `${styles.more} ${className}` : styles.more}>
+      {children}
+    </span>
+  );
+}

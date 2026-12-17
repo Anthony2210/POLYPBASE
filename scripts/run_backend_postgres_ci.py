@@ -55,7 +55,10 @@ DATA_HEALTH_LABELS = (
     "apps.cultures.test_data_health_history",
     "apps.cultures.test_data_health_classification",
 )
-PROBE_ASSIGNMENT_LABELS = ("apps.measurements.test_probe_assignments",)
+PROBE_ASSIGNMENT_LABELS = (
+    "apps.measurements.test_probe_assignments",
+    "apps.measurements.test_probe_assignment_api",
+)
 ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
 ACCOUNTS_REQUIRED = {
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."

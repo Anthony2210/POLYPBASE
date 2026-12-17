@@ -47,12 +47,13 @@ def _latest_facts(probes):
 
 
 def _facts(probe, observation, *, locations):
+    observed_at = probe_observation_time(observation)
     return {
         "id": probe.pk,
         "code": probe.code,
         "physical_location": probe.location,
         "locations": locations,
-        "last_reading_at": observation["at"] if observation else None,
+        "last_reading_at": observed_at.isoformat() if observed_at else None,
         "last_temperature_c": observation["temperature"] if observation else None,
         "is_active": probe.is_active,
     }
@@ -69,17 +70,16 @@ class ThermalZoneProbeAssignmentsAPIView(APIView):
             pk=pk,
         )
         now = timezone.now()
-        assignments = (
-            ProbeLocationAssignment.objects.filter(
-                thermal_zone=zone,
-                probe__organization_id=zone.organization_id,
-                valid_from__lte=now,
-            )
-            .filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
-            .select_related("probe")
-        )
+        assignments = ProbeLocationAssignment.objects.filter(
+            thermal_zone=zone,
+            probe__organization_id=zone.organization_id,
+            valid_from__lte=now,
+        ).filter(Q(valid_to__isnull=True) | Q(valid_to__gt=now))
+        assignment_by_probe = {
+            assignment.probe_id: assignment for assignment in assignments
+        }
         probes = Probe.objects.filter(
-            pk__in=assignments.values("probe_id")
+            organization_id=zone.organization_id, pk__in=assignment_by_probe
         ).select_related("thermal_zone")
 
         other_locations = {}
@@ -101,18 +101,33 @@ class ThermalZoneProbeAssignmentsAPIView(APIView):
             )
         details = []
         for probe, observation in _latest_facts(probes.order_by("code")):
-            details.append(
-                _facts(
-                    probe,
-                    observation,
-                    locations=[
-                        location
-                        for location in other_locations.get(probe.pk, [])
-                        if location["id"] != zone.pk
-                    ],
-                )
+            assignment = assignment_by_probe[probe.pk]
+            placement = probe.thermal_zone
+            facts = _facts(
+                probe,
+                observation,
+                locations=[
+                    location
+                    for location in other_locations.get(probe.pk, [])
+                    if location["id"] != zone.pk
+                ],
             )
-        return Response({"location_id": zone.pk, "probes": details})
+            facts.update(
+                assignment_id=assignment.pk,
+                valid_from=assignment.valid_from,
+                valid_to=assignment.valid_to,
+                placed_in=(
+                    {"id": placement.pk, "name": placement.name}
+                    if placement is not None
+                    and placement.organization_id == zone.organization_id
+                    else None
+                ),
+            )
+            details.append(facts)
+        return Response(
+            {"location_id": zone.pk, "probes": details},
+            headers={"Cache-Control": "no-store"},
+        )
 
     def post(self, request, pk):
         organization_ids = get_active_admin_organization_ids(request)
@@ -191,7 +206,8 @@ class ThermalZoneProbeCandidatesAPIView(APIView):
                     )
                     for probe, observation in _latest_facts(probes)
                 ]
-            }
+            },
+            headers={"Cache-Control": "no-store"},
         )
 
 

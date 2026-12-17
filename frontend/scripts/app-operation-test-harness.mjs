@@ -334,7 +334,6 @@ export function installAppRouting(context, evaluate, organization = 1) {
     'replaceRoute',
     'goBack',
     'closeBoxPage',
-    'closeZonePage',
     'closeZoneSubview',
     'openZone',
     'openZoneBoxes',

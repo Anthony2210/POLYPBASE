@@ -844,6 +844,26 @@ export type ThermalZoneMonitoring = {
   window_end?: string;
 };
 
+export type LocationSheetMonitoring = Pick<
+  ThermalZoneMonitoring,
+  'mean_temperature_c' | 'rounded_deviation_c' | 'deviation_level'
+>;
+
+export type LocationProbeCandidate = {
+  id: number;
+  code: string;
+  locations: { id: number; name: string }[];
+};
+
+export type LocationProbeAssignment = LocationProbeCandidate & {
+  assignment_id: number;
+  valid_from: string;
+  valid_to: string | null;
+  placed_in: { id: number; name: string } | null;
+  last_reading_at: string | null;
+  last_temperature_c: string | null;
+};
+
 export type ThermalZone = {
   /** Nested block assignment returned by the location API when supported. */
   block?: LocationBlock | null;

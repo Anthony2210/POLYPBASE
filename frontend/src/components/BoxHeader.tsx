@@ -9,9 +9,14 @@ import PlannedWeekdaySelect from './PlannedWeekdaySelect';
 import QrLabel from './QrLabel';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 import styles from './BoxHeader.module.css';
+import SheetHeader, {
+  SheetHeaderField,
+  SheetHeaderMore,
+  type SheetHeaderLayout,
+} from './SheetHeader';
 
 export type BoxHeaderAction = 'qr' | 'move' | 'subculture' | 'tracking';
-export type BoxHeaderLayout = 'desktop' | 'tablet' | 'phone';
+export type BoxHeaderLayout = SheetHeaderLayout;
 
 export interface BoxHeaderField {
   label: string;
@@ -163,14 +168,14 @@ export default function BoxHeader({
 
   const moreMenu =
     menuActions.length > 0 ? (
-      <span className={`${styles.more} box-header-more`}>
+      <SheetHeaderMore className="box-header-more">
         <RowActionMenu
           actions={menuActions}
           onAction={onAction}
           ariaLabel={`${t('boxHeaderMoreActions')} ${code}`}
           orientation="horizontal"
         />
-      </span>
+      </SheetHeaderMore>
     ) : null;
 
   const actionButtons = buttonActions.map((item) => {
@@ -193,31 +198,27 @@ export default function BoxHeader({
 
   const hasTools = isPhone ? actions.length > 0 : qr != null;
   const trackingText = `${t('boxHeaderTracking')} : ${statusLabel}`;
+  const titleProps = { 'data-box-page-focus-target': true, tabIndex: -1 };
 
   return (
-    <header
-      className={styles.header}
-      data-layout={layout}
-      data-tone={statusTone}
-    >
-      <div className={styles.grid}>
-        <div className={`${styles.identity} box-sheet-identity`}>
-          <div className={`${styles.codeLine} box-code-line`}>
-            <h2
-              className={styles.code}
-              data-box-page-focus-target
-              tabIndex={-1}
-            >
-              {code}
-            </h2>
-            {dnaBadge}
-          </div>
-          <p className={styles.speciesLine}>{species}</p>
-          <span className="sr-only">{trackingText}</span>
-        </div>
-
-        {hasTools ? (
-          <div className={`${styles.tools} box-header-tools`}>
+    <SheetHeader
+      layout={layout}
+      tone={statusTone}
+      title={code}
+      titleProps={titleProps}
+      titleCompanion={dnaBadge}
+      subtitle={species}
+      identityExtra={<span className="sr-only">{trackingText}</span>}
+      hooks={{
+        identity: 'box-sheet-identity',
+        title: 'box-code-line',
+        fields: 'box-header-fields',
+        tools: 'box-header-tools',
+        actions: 'box-header-actions',
+      }}
+      tools={
+        hasTools ? (
+          <>
             {!isPhone && qr ? (
               <button
                 className={`${styles.qr} box-hero-qr`}
@@ -241,48 +242,39 @@ export default function BoxHeader({
                 ariaLabel={`${t('boxInventoryActions')} ${code}`}
               />
             ) : null}
-          </div>
-        ) : null}
-
-        <dl className={`${styles.fields} box-header-fields`}>
-          {fields.map((field) => {
-            const hook = field.hook ? ` ${field.hook}` : '';
-            return (
-              <div key={field.key} className={styles.field}>
-                <dt className={styles.label}>
-                  {field.controlId ? (
-                    <label htmlFor={field.controlId}>{field.label}</label>
-                  ) : (
-                    field.label
-                  )}
-                </dt>
-                <dd className={styles.value}>
-                  {field.href ? (
-                    <a
-                      className={`entity-link${hook}`}
-                      href={field.href}
-                      onClick={(event) =>
-                        handleLinkClick(event, field.onNavigate)
-                      }
-                    >
-                      {field.value}
-                    </a>
-                  ) : (
-                    (field.content ?? field.value)
-                  )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-
-        {!isPhone && (actionButtons.length > 0 || moreMenu) ? (
-          <div className={`${styles.actions} box-header-actions`}>
+          </>
+        ) : null
+      }
+      fields={fields.map((field) => {
+        const hook = field.hook ? ` ${field.hook}` : '';
+        return (
+          <SheetHeaderField
+            key={field.key}
+            label={field.label}
+            labelFor={field.controlId}
+          >
+            {field.href ? (
+              <a
+                className={`entity-link${hook}`}
+                href={field.href}
+                onClick={(event) => handleLinkClick(event, field.onNavigate)}
+              >
+                {field.value}
+              </a>
+            ) : (
+              (field.content ?? field.value)
+            )}
+          </SheetHeaderField>
+        );
+      })}
+      actions={
+        !isPhone && (actionButtons.length > 0 || moreMenu) ? (
+          <>
             {actionButtons}
             {moreMenu}
-          </div>
-        ) : null}
-      </div>
-    </header>
+          </>
+        ) : null
+      }
+    />
   );
 }

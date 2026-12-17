@@ -274,6 +274,14 @@ function bench({
       react: hooks,
       'react/jsx-runtime': jsxRuntime,
       '../api/client': client,
+      '../hooks/useIsDesktopApp': {},
+      '../hooks/useLocationSheetResource': {},
+      './LocationSheetHeader': {},
+      './LocationSheetDialogs': {},
+      './LocationSheetDialogs.module.css': {
+        default: new Proxy({}, { get: (_target, key) => String(key) }),
+      },
+      './LocationSalinityDialog': {},
       '../hooks/useProbeMonitoring': {
         default: (...args) => {
           monitoring = useProbeMonitoring(...args);
@@ -321,15 +329,20 @@ function bench({
     pending = [];
     const panel = TemperatureControlPanel({
       zone,
+      // The panel reads the current assignments; model them as the zone's probes.
+      assignedProbes: zone.probes ?? [],
+      assignmentsLoading: false,
       t,
+      assignmentRevision: 0,
+      renderHeader: (action) => action,
       canRecordManualTemperature: canRecord,
     });
-    const [body, modal] = panel.props.children;
+    const [action, body, modal] = panel.props.children;
     const rawView =
       body.type === charts.ZoneProbeChart
         ? charts.ZoneProbeChart(body.props)
         : body;
-    const view = expandMocks(rawView);
+    const view = expandMocks([action, rawView]);
     tree = { chart, monitoring, view, modal };
     const effects = pending;
     pending = [];
@@ -574,7 +587,7 @@ for (const probes of [
       );
       assert.equal(
         view.find((node) => node.type === 'strong')[0].props.children,
-        'probeNoConnectedProbe',
+        probes.length === 0 ? 'probeNoConnectedProbe' : 'probeNoRecentReading',
       );
       assert.equal(
         view.find(
@@ -608,7 +621,11 @@ test('only a current server decision can enable fallback for a connected probe',
   );
   const first = view.series()[0];
   await answer(view, first);
-  assert.equal(manualAction(view), undefined, 'Recent readings block fallback');
+  assert.equal(
+    manualAction(view).props.disabled,
+    true,
+    'Recent readings block fallback',
+  );
   await view.advance(MINUTE);
   const stale = (request) => ({
     ...response(request).monitoring,
@@ -675,7 +692,7 @@ test('connected probes that never sent a reading get their own sentence with the
       assert.equal(sentence, undefined, 'No fallback without permission');
       assert.equal(manualAction(view), undefined);
     }
-    assert.equal(view.empty(), 'probeNoReadings');
+    assert.equal(view.empty(), 'probeNoRecentReading');
     view.unmount();
   }
   // A lapsed last reading keeps the stale sentence.
@@ -707,7 +724,7 @@ test('a server grant does not enable manual entry without permission', async () 
   first.resolve(data);
   await view.step();
   assert.equal(manualAction(view), undefined);
-  assert.equal(view.empty(), 'probeNoReadings');
+  assert.equal(view.empty(), 'probeNoRecentReading');
   view.unmount();
 });
 
@@ -831,7 +848,7 @@ test('a shared response with no reading is a real empty state, without another r
   await view.start();
   await answer(view, view.series()[0], { values: [] });
   assert.equal(view.series().length, 1);
-  assert.equal(view.empty(), 'probeNoReadings');
+  assert.equal(view.empty(), 'probeNoRecentReading');
   assert.equal(view.error(), '');
   assert.equal(view.busy(), false);
   view.unmount();

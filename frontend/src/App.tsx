@@ -2396,10 +2396,6 @@ export default function App() {
     goBack('/');
   }
 
-  function closeZonePage() {
-    goBack('/zones');
-  }
-
   function closeZoneSubview(zoneId: number) {
     goBack(`/zones/${zoneId}`);
   }
@@ -3503,6 +3499,25 @@ export default function App() {
     assertCurrent();
   }
 
+  async function changeLocationProbeAssignment(
+    zoneId: number,
+    change: { probeId: number } | { assignmentId: number },
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginZoneMutation(zoneId);
+    if ('probeId' in change) {
+      await apiPost(`/api/thermal-zones/${zoneId}/probe-assignments/`, {
+        probe_id: change.probeId,
+      });
+    } else {
+      await apiPost(`/api/probe-assignments/${change.assignmentId}/end/`, {});
+    }
+    commit();
+    await refreshAfterMutation(() => refreshZones(), assertCurrent);
+    assertCurrent();
+  }
+
   async function recordManualTemperature(
     zoneId: number,
     payload: ManualTemperaturePayload,
@@ -4133,7 +4148,16 @@ export default function App() {
                             data.profile,
                             selectedZone?.organization.id ?? -1,
                           )}
-                          onBack={closeZonePage}
+                          canManageLocation={userCanAccessAdministration(
+                            data.profile,
+                            selectedZone?.organization.id ?? null,
+                          )}
+                          onRenameLocation={(zoneId, name) =>
+                            updateThermalZone(zoneId, { name })
+                          }
+                          onChangeProbeAssignment={
+                            changeLocationProbeAssignment
+                          }
                           onOpenBox={openBox}
                           onOpenBoxes={openZoneBoxes}
                           onOpenHistory={openZoneHistory}

@@ -2,7 +2,6 @@
 export const retainedPr2Copy = Object.freeze({
   ...Object.fromEntries(
     [
-      'adminAddProbe',
       'adminProbeCode',
       'adminProbeLocation',
       'adminProbeType',

@@ -1,0 +1,95 @@
+@layer components {
+  .dialog {
+    display: grid;
+    gap: var(--space-4);
+    inline-size: min(90%, calc(25 * var(--space-6)));
+    max-block-size: 90dvh;
+    overflow: auto;
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+  }
+
+  .addPanel {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  .heading,
+  .actions,
+  .probes > li {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .heading {
+    align-items: center;
+  }
+
+  .heading h2,
+  .form h3,
+  .form p {
+    margin: 0;
+  }
+
+  .form,
+  .probeFacts {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .measurementFields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .probeFacts {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .probeFacts small {
+    display: block;
+    color: var(--color-muted);
+  }
+  .actions {
+    justify-content: flex-end;
+  }
+  .dialogSwitch {
+    justify-self: start;
+  }
+  .warning,
+  .age {
+    color: var(--color-muted);
+  }
+
+  .probes {
+    display: grid;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .probes > li {
+    border-block-start: 1px solid var(--color-line);
+    padding-block: var(--space-3);
+  }
+}
+
+@layer responsive {
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    .measurementFields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

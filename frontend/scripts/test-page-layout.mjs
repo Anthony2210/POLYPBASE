@@ -561,28 +561,6 @@ test('smaller tablet weekly summary uses available width and overrides readonly 
   assert.doesNotMatch(compact, /display:\s*none|overflow:\s*hidden/);
 });
 
-test('salinity summary reserves intrinsic space for separate create and correction actions', () => {
-  assert.match(
-    cssRule(zonesSource, '.zone-salinity-summary-actions'),
-    /display:\s*flex/,
-  );
-  assert.match(
-    cssRule(zonesSource, '.zone-salinity-summary-actions'),
-    /gap:\s*var\(--space-2\)/,
-  );
-  assert.match(
-    cssRule(
-      zonesSource,
-      '.zone-page .last-reading-card.measurement-summary.zone-salinity-section.has-edit-capability',
-    ),
-    /max-content/,
-  );
-  assert.match(
-    zonesSource,
-    /\.zone-salinity-summary-actions\s*\{\s*grid-column:\s*2;\s*grid-row:\s*1;/,
-  );
-});
-
 const boxHeaderCss = readBoxHeaderCss();
 
 test('Box header adapts to its own width inside the box page container', () => {

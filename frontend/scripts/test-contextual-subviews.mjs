@@ -86,6 +86,16 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
   const zones = load(zonesSource, {
     ...common,
     '../api/client': {},
+    '../hooks/useIsDesktopApp': { useIsDesktopApp: () => isDesktopApp },
+    '../hooks/useLocationSheetResource': {
+      useLocationSheetResource: () => ({}),
+    },
+    './LocationSheetHeader': { default: Placeholder },
+    './LocationSheetDialogs': {},
+    './LocationSheetDialogs.module.css': {
+      default: new Proxy({}, { get: (_target, key) => String(key) }),
+    },
+    './LocationSalinityDialog': {},
     '../hooks/useProbeMonitoring': {
       default: (zone) => ({
         monitoring: zone.probe_monitoring,
@@ -170,7 +180,6 @@ for (const desktop of [true, false]) {
 
   for (const missing of [false, true]) {
     for (const [pageName, label] of [
-      ['ZoneDetailPage', 'back'],
       ['ZoneBoxesPage', 'back'],
       ['ZoneMovementHistoryPage', 'back'],
     ]) {
@@ -202,9 +211,10 @@ for (const desktop of [true, false]) {
         assert.equal(backs[0].props.onBack, onBack);
         const button = loaded.DetailBackButton(backs[0].props);
         assert.equal(button.props.onClick, onBack);
-        if (desktop)
+        if (desktop) {
+          assert.match(button.props.className, /\btext-button\b/);
           assert.match(button.props.className, /\bzone-back-button\b/);
-        else
+        } else
           assert.match(button.props.className, /\bdetail-back-button--icon\b/);
         if (missing)
           assert.ok(
@@ -380,24 +390,17 @@ for (const failure of [null, 'chart', 'history']) {
       onOpenBoxes() {},
       t,
     });
-    const panelElement = nodes(page).find(
+    const sheet = page.type(page.props);
+    const panelElement = nodes(sheet).find(
       (node) => node.type.name === 'TemperatureControlPanel',
     );
-    const functionalElement = nodes(page).find(
-      (node) => node.type.name === 'ZoneFunctionalSections',
-    );
     assert.ok(panelElement);
-    assert.ok(functionalElement);
-    assert.ok(page.props.children.includes(panelElement));
-    assert.ok(page.props.children.includes(functionalElement));
+    assert.ok(sheet.props.children.includes(panelElement));
     // Expand the real composition only; chart leaves stay at their tested boundary.
     const panel = panelElement.type(panelElement.props);
-    const functional = functionalElement.type(functionalElement.props);
 
     const combined = nodes(panel).find((node) => node.type === CombinedChart);
-    const recent = nodes(functional).find(
-      (node) => node.type === RecentMovements,
-    );
+    const recent = nodes(sheet).find((node) => node.type === RecentMovements);
 
     assert.ok(combined);
     assert.ok(recent);
@@ -406,7 +409,7 @@ for (const failure of [null, 'chart', 'history']) {
       'The combined chart is in the probe readings block',
     );
     assert.equal(
-      nodes(functional).some((node) => node.type === CombinedChart),
+      nodes(sheet).some((node) => node.type === CombinedChart),
       false,
     );
     assert.equal(

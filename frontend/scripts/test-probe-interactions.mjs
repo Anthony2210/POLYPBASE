@@ -173,7 +173,28 @@ const stateStubs = {
   LoadingState: ({ label }) =>
     React.createElement('div', { role: 'status', 'aria-busy': true }, label),
 };
-const stateStubFns = new Set(Object.values(stateStubs));
+const SheetDialogStub = ({ title, onClose, t, children }) =>
+  React.createElement(
+    'section',
+    { role: 'dialog', 'aria-modal': true },
+    React.createElement(
+      'header',
+      null,
+      React.createElement('h2', null, title),
+      React.createElement(
+        'button',
+        { type: 'button', 'aria-label': t('close'), onClick: onClose },
+        t('close'),
+      ),
+    ),
+    children({
+      initialFocusRef: { current: null },
+      isBusy: false,
+      close: onClose,
+      submit: async (operation) => operation(),
+    }),
+  );
+const stateStubFns = new Set([...Object.values(stateStubs), SheetDialogStub]);
 
 const chartUtils = loadModule('../src/utils/probeChart.ts');
 const PROBE_TEST_NOW = Date.parse('2026-11-30T12:00:00Z');
@@ -331,6 +352,18 @@ function manualEntry({
   const imports = {
     '../api/client': { ApiError, ApiResourceCancelledError },
     '../hooks/useProbeMonitoring': { default: () => capability },
+    '../hooks/useIsDesktopApp': {},
+    '../hooks/useLocationSheetResource': {},
+    './LocationSheetHeader': {},
+    './LocationSheetDialogs': { SheetDialog: SheetDialogStub },
+    './LocationSheetDialogs.module.css': {
+      default: {
+        actions: 'actions',
+        form: 'form',
+        measurementFields: 'measurement-fields',
+      },
+    },
+    './LocationSalinityDialog': {},
     '../utils/dateFormat': {
       ...dateFormat,
       getDocumentLocale: () => 'fr-FR',
@@ -376,10 +409,30 @@ function manualEntry({
   );
   const { translations } = loadI18n();
   const copy = translations.fr;
-  const zone = { id: 7, target_temperature_c: '22.50' };
+  const zone = {
+    id: 7,
+    target_temperature_c: '22.50',
+    probes: connected
+      ? [
+          {
+            id: 11,
+            code: 'QA-P11',
+            probe_type: 'temperature',
+            location: 'North',
+            is_active: true,
+            is_collected: true,
+          },
+        ]
+      : [],
+  };
   if (!omitMonitoring) zone.probe_monitoring = { ...capability.monitoring };
   panel.render({
     zone,
+    // The panel reads the current assignments; model them as the zone's probes.
+    assignedProbes: zone.probes ?? [],
+    assignmentsLoading: false,
+    assignmentRevision: 0,
+    renderHeader: (action) => action,
     canRecordManualTemperature: writable,
     onRecordManualTemperature,
     t: (key) => copy[key],
@@ -446,7 +499,8 @@ test('disconnected zones show the empty state without a chart or setpoint', () =
     const sectionChildren = section.props.children;
     assert.equal(sectionChildren[0].props.children.type, 'h2');
     assert.equal(sectionChildren[1].props.title, 'Aucune sonde connectée.');
-    assert.equal(Boolean(action()), writable && granted);
+    assert.equal(Boolean(action()), writable);
+    if (writable) assert.equal(action().props.disabled, !granted);
     assert.deepEqual(chartEnabled, [false]);
     assert.equal(
       panel.find(
@@ -478,11 +532,12 @@ test('connected fallback requires write permission and a current server grant', 
         (node) =>
           node.props.children === 'Les sondes ne transmettent plus de données.',
       );
-    assert.equal(Boolean(action()), writable && granted);
+    assert.equal(Boolean(action()), writable);
+    if (writable) assert.equal(action().props.disabled, !granted);
     assert.equal(fallback().length, Number(writable && granted));
     capability.error = 'Offline';
     panel.render();
-    if (writable && granted) {
+    if (writable) {
       assert.equal(
         action().props.disabled,
         true,
@@ -513,35 +568,35 @@ test('a zone payload without probe_monitoring is unknown, not "no connected prob
     !texts.includes('Aucune sonde connectée.'),
     'An unknown status must not claim that no probe is connected',
   );
-  assert.equal(action(), undefined);
+  assert.equal(action().props.disabled, true);
   assert.deepEqual(chartEnabled, [false]);
 });
 
-test('manual entry opens a focused dialog and Escape returns focus to its action', () => {
-  const { panel, modal, action, editor, listeners } = manualEntry({
+test('manual entry renders through the shared dialog and returns focus on cancel', () => {
+  const { panel, modal, action, editor } = manualEntry({
     connected: false,
   });
   action().props.onClick();
   panel.render();
   panel.commit();
-  assert.equal(action(), undefined);
+  assert.equal(action().props.disabled, true);
   modal.render(editor().props);
   const [dialog] = modal.find((node) => node.props.role === 'dialog');
-  assert.equal(dialog.props['aria-modal'], 'true');
-  let focused = false;
-  dialog.ref.current = {
-    focus: ({ preventScroll }) => {
-      focused = preventScroll;
-    },
-  };
-  modal.commit();
-  assert.equal(focused, true);
+  assert.equal(dialog.props['aria-modal'], true);
+  assert.equal(
+    dialog.props.children[0].props.children[0].props.children,
+    'Saisir une température',
+  );
   assert.ok(modal.find((node) => node.props.type === 'date')[0].props.value);
+  assert.ok(modal.find((node) => node.props.type === 'number')[0].ref);
   assert.equal(
     modal.find((node) => node.props.type === 'number')[0].props.value,
     '',
   );
-  listeners.get('keydown')({ key: 'Escape' });
+  const cancel = modal.find(
+    (node) => node.type === 'button' && node.props.children === 'Annuler',
+  )[0];
+  cancel.props.onClick();
   panel.render();
   assert.equal(editor(), undefined);
   let restored = false;
@@ -608,17 +663,27 @@ test('manual entry submits zero, preserves the exact 409, and blocks another wri
   assert.equal(headingFocused, true);
 });
 
-test('the disconnected empty state has distinct FR, EN and JA copy', () => {
+test('probe empty states have distinct FR, EN and JA copy', () => {
   const { translations } = loadI18n();
   for (const language of ['fr', 'en', 'ja']) {
     const copy = translations[language];
     assert.ok(copy.probeNoConnectedProbe);
+    assert.ok(copy.probeNoRecentReading);
+    assert.notEqual(copy.probeNoConnectedProbe, copy.probeNoRecentReading);
     assert.notEqual(copy.probeNoConnectedProbe, copy.probeNoReadings);
   }
   assert.equal(
     new Set(
       ['fr', 'en', 'ja'].map(
         (language) => translations[language].probeNoConnectedProbe,
+      ),
+    ).size,
+    3,
+  );
+  assert.equal(
+    new Set(
+      ['fr', 'en', 'ja'].map(
+        (language) => translations[language].probeNoRecentReading,
       ),
     ).size,
     3,

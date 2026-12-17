@@ -3288,6 +3288,22 @@ class ThermalZoneListCreateAPIView(generics.ListCreateAPIView):
 class ThermalZoneDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ThermalZoneCreateSerializer
 
+    def retrieve(self, request, *args, **kwargs):
+        if request.query_params.get("include_thermal_monitoring") != "1":
+            return super().retrieve(request, *args, **kwargs)
+
+        zone = self.get_object()
+        batch = zones_thermal_monitoring_batch(
+            [zone], zone.organization, include_series=False
+        )
+        return Response(
+            {
+                **self.get_serializer(zone).data,
+                "thermal_monitoring": batch["zones"][str(zone.pk)],
+            },
+            headers={"Cache-Control": "no-store"},
+        )
+
     def get_queryset(self):
         organization_ids = get_active_organization_ids(self.request)
         queryset = ThermalZone.objects.filter(organization_id__in=organization_ids)

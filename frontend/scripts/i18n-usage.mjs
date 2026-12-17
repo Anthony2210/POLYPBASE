@@ -12,10 +12,25 @@ export const usageExceptions = Object.freeze({
   ...retainedAuditPresentationCopy,
   ...retainedSpeciesCopy,
   ...retainedPr2Copy,
+  ...Object.fromEntries(
+    [
+      'zoneBoxesDirectoryAction',
+      'zoneCapacityMissing',
+      'zoneProbesTitle',
+      'zoneSalinityCreateAction',
+      'zoneSalinityLatestTitle',
+      'zoneSalinityNoReading',
+    ].map((key) => [
+      key,
+      'The location sheet header replaced this copy. Retain the translations and review history until a dead-key batch.',
+    ]),
+  ),
   adminTransferText:
     'B01 deferred transfer introduction (register T012); B03/B06 explicitly preserve it pending a transfer-screen decision.',
   manualTemperatureForbidden:
     'B02 deferred legacy temperature refusal with no source usage; B03/B06 explicitly preserve it pending permission-copy review.',
+  manualTemperatureTitle:
+    'Retain the approved catalog copy as glossary evidence for manual-temperature; the entry dialog now reuses the validated action key for its matching title and button.',
   ...Object.fromEntries(
     [
       'adminEnvironmentNoProbe',

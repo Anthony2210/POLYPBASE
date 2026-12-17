@@ -90,7 +90,7 @@ export const retainedAuditPresentationCopy = Object.freeze({
       'auditMetaMeasurementId',
       'auditMetaMembershipId',
       'auditMetaMovementId',
-      'auditMetaName',
+
       'auditMetaNeedsAttention',
       'auditMetaOrganization',
       'auditMetaPosition',

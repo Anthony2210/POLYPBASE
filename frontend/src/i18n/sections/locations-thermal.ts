@@ -340,6 +340,101 @@ export const locationsThermal = {
     en: 'Thermal zone sheet',
     ja: '温度管理設備の詳細',
   },
+  zoneSheetAddProbe: {
+    fr: 'Ajouter une sonde',
+    en: 'Add a probe',
+    ja: 'センサーを追加',
+  },
+  zoneSheetDeviation: {
+    fr: 'Écart',
+    en: 'Deviation',
+    ja: '差',
+  },
+  zoneSheetManageProbes: {
+    fr: 'Gérer les sondes',
+    en: 'Manage probes',
+    ja: 'センサーを管理',
+  },
+  zoneSheetMeanTemperature: {
+    fr: 'Température moyenne 4 h',
+    en: '4-hour mean temperature',
+    ja: '4時間平均水温',
+  },
+  zoneSheetProbePlacedElsewhere: {
+    fr: 'Posée dans {location}',
+    en: 'Placed in {location}',
+    ja: '{location}に設置',
+  },
+  zoneSheetProbePlacedHere: {
+    fr: 'Posée dans cet emplacement',
+    en: 'Placed in this location',
+    ja: 'この場所に設置',
+  },
+  zoneSheetProbeSelect: {
+    fr: 'Sonde de la structure',
+    en: 'Institution probe',
+    ja: '機関のセンサー',
+  },
+  zoneSheetProbeSelectPrompt: {
+    fr: 'Choisir une sonde',
+    en: 'Choose a probe',
+    ja: 'センサーを選択',
+  },
+  zoneSheetProbeShared: {
+    fr: '{placement}, partagée',
+    en: '{placement}, shared',
+    ja: '{placement}（共用）',
+  },
+  zoneSheetProbeSharedWarning: {
+    fr: '{probe} restera aussi utilisée par {locations}.',
+    en: '{probe} will still be used at {locations}.',
+    ja: '{probe}は引き続き{locations}でも使用されます。',
+  },
+  zoneSheetProbeSince: {
+    fr: 'depuis le {date}',
+    en: 'since {date}',
+    ja: '{date}から',
+  },
+  zoneSheetProbeTitle: {
+    fr: 'Sondes de {location}',
+    en: 'Probes for {location}',
+    ja: '{location}のセンサー',
+  },
+  zoneSheetProbesUsedHere: {
+    fr: 'Utilisées ici',
+    en: 'Used here',
+    ja: 'ここで使用中',
+  },
+  zoneSheetRecordSalinity: {
+    fr: 'Saisir une salinité',
+    en: 'Record salinity',
+    ja: '塩分を記録',
+  },
+  zoneSheetRemoveProbe: {
+    fr: 'Retirer',
+    en: 'Remove',
+    ja: '割り当てを解除',
+  },
+  zoneSheetRename: {
+    fr: 'Renommer l’emplacement',
+    en: 'Rename location',
+    ja: '設置場所の名前を変更',
+  },
+  zoneSheetRenameNameError: {
+    fr: 'Ce nom n’est pas disponible pour cet emplacement.',
+    en: 'This location name is not available.',
+    ja: 'この設置場所名は使用できません。',
+  },
+  zoneSheetRenameSubmit: {
+    fr: 'Renommer',
+    en: 'Rename',
+    ja: '名前を変更',
+  },
+  zoneSheetViewBoxes: {
+    fr: 'Voir les boîtes',
+    en: 'View boxes',
+    ja: '容器を見る',
+  },
   zones: {
     fr: 'Emplacements',
     en: 'Location',

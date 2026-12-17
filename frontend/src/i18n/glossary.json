@@ -1384,6 +1384,33 @@
       }
     },
     {
+      "id": "institution-probe",
+      "domain": "measurements",
+      "fr": "Sonde de la structure",
+      "en": "Institution probe",
+      "ja": "機関のセンサー",
+      "context": "A probe owned by the institution and not tied to one physical location.",
+      "usage": "Use for the institution-level probe selector; keep it distinct from a location probe.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "f043d00172f2fefd0a4a71bb3934ab23df35f428b7e16ed1207ebdd39df837cc",
+          "text_sha256": "f043d00172f2fefd0a4a71bb3934ab23df35f428b7e16ed1207ebdd39df837cc"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "f043d00172f2fefd0a4a71bb3934ab23df35f428b7e16ed1207ebdd39df837cc",
+          "text_sha256": "0c7f67114a18f13803dfac0804c658cb8bfec07963a48f63766a532ff98cba64"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "0c7f67114a18f13803dfac0804c658cb8bfec07963a48f63766a532ff98cba64",
+          "text_sha256": "d0eaef67217510078472c10f6f59487d1496cd481d46a92605a7e57a79f28eb2"
+        }
+      }
+    },
+    {
       "id": "polyps",
       "domain": "records",
       "fr": "Polypes",
@@ -2521,6 +2548,33 @@
           "source_sha256": "9059d9e8a59b0a63013b332c2a0a297e4639f2496861412c244ece0bcf3fdeef",
           "text_sha256": "5ed50757b981a713a8bf4394079d2afd8e5c858bd8e604ad2ff9a8bcef4147d7",
           "evidence": "manualTemperatureTitle"
+        }
+      }
+    },
+    {
+      "id": "shared-probe",
+      "domain": "measurements",
+      "fr": "Sonde partagée",
+      "en": "Shared probe",
+      "ja": "共用センサー",
+      "context": "A single probe serving more than one laboratory location through current assignments.",
+      "usage": "Describe assignment sharing independently of the probe’s physical placement.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "9b680c32428f07d5fd3de9f9a9421b86edfb4df2c3e1adec6fe42794fa350756",
+          "text_sha256": "9b680c32428f07d5fd3de9f9a9421b86edfb4df2c3e1adec6fe42794fa350756"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "9b680c32428f07d5fd3de9f9a9421b86edfb4df2c3e1adec6fe42794fa350756",
+          "text_sha256": "1e2500fe7c363d6465e17a4581ff3aa05da0b8f10bcc4ee3011e9af0d0d65e2f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "1e2500fe7c363d6465e17a4581ff3aa05da0b8f10bcc4ee3011e9af0d0d65e2f",
+          "text_sha256": "22465965a3ae75d5f86400ea0cb99274c62e15a3b4f082e2b60d05febab57019"
         }
       }
     },

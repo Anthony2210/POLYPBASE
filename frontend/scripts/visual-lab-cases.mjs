@@ -172,11 +172,17 @@ async function captureZoneCases({
   ]) {
     await go(zonePath, zoneIdentity);
     await page
-      .locator('.zone-salinity-summary-actions')
-      .getByRole('button', { name, exact: true })
+      .getByRole('button', { name: 'Saisir une salinité', exact: true })
       .click();
+    if (mode === 'edit')
+      await page.getByRole('button', { name, exact: true }).click();
     await page.mouse.move(0, 0);
-    await frame(page.locator('.zone-salinity-editor-section'));
+    await frame(
+      page.getByRole('dialog', {
+        name: mode === 'edit' ? name : 'Saisir une salinité',
+        exact: true,
+      }),
+    );
     await capture(`zone-salinity-${mode}`);
   }
 
@@ -186,7 +192,13 @@ async function captureZoneCases({
   await capture('zone-probe-range-dialog');
 
   await go(zonePath, zoneIdentity);
-  await page.locator('.zone-box-directory-trigger').click();
+  await page
+    .locator('.zone-page header')
+    .getByRole('button', { name: 'Plus d’actions', exact: true })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Voir les boîtes', exact: true })
+    .click();
   const previewLink = page
     .locator('.zone-box-directory-page')
     .getByRole('link', { name: volumeBox, exact: true });
@@ -218,8 +230,12 @@ async function captureZoneCases({
         has: page.getByText('Cabinet 10 C', { exact: true }),
       }),
   );
-  await page.locator('.zone-temperature-action').click();
-  await page.locator('.zone-temperature-modal').waitFor();
+  await page
+    .getByRole('button', { name: 'Saisir une température', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Saisir une température', exact: true })
+    .waitFor();
   await capture('zone-temperature-dialog');
 }
 

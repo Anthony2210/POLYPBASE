@@ -1,0 +1,35 @@
+@layer components {
+  .institution {
+    color: var(--color-muted);
+  }
+
+  .level {
+    font-weight: var(--font-weight-regular);
+    color: var(--color-muted);
+  }
+
+  .normal {
+    color: var(--color-data-temperature-normal);
+  }
+  .watch {
+    color: var(--color-data-temperature-watch);
+  }
+  .out {
+    color: var(--color-data-temperature-out);
+  }
+  .occupancy {
+    color: var(--color-primary-hover);
+  }
+
+  .probeTrigger {
+    min-block-size: var(--touch-target);
+    font: inherit;
+  }
+
+  .probePopover {
+    max-inline-size: min(90vw, calc(16 * var(--space-6)));
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: var(--space-3);
+  }
+}

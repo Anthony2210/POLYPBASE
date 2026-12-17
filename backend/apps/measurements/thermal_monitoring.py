@@ -170,7 +170,7 @@ def zone_thermal_monitoring(zone):
     }
 
 
-def zones_thermal_monitoring_batch(zones, organization):
+def zones_thermal_monitoring_batch(zones, organization, *, include_series=True):
     """Build assignment-scoped 4-hour summaries and sparklines for zones.
 
     Reads assignments and raw measurements in two queries for the entire batch.
@@ -226,14 +226,16 @@ def zones_thermal_monitoring_batch(zones, organization):
         }
         mean, _ = _window_mean(tiers)
         target = zone.target_temperature_c
-        zones_payload[str(zone.pk)] = {
+        summary = {
             "zone_id": zone.pk,
             "mean_temperature_c": _number(mean) if mean is not None else None,
             "target_temperature_c": str(target) if target is not None else None,
             "rounded_deviation_c": _signed_rounded_deviation(mean, target),
             "deviation_level": deviation_level(mean, target, thresholds),
-            "series": _zone_sparkline_series(tiers),
         }
+        if include_series:
+            summary["series"] = _zone_sparkline_series(tiers)
+        zones_payload[str(zone.pk)] = summary
 
     return {
         "start": start.isoformat(),

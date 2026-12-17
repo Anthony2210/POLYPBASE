@@ -8,6 +8,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import close_old_connections, connection
 from django.test import TestCase, TransactionTestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -244,7 +245,7 @@ class ProbeAssignmentAPITests(TestCase):
 
     def test_probe_facts_include_current_other_locations_and_zero_readings(self):
         now = timezone.now()
-        ProbeLocationAssignment.objects.create(
+        assignment = ProbeLocationAssignment.objects.create(
             probe=self.probe,
             thermal_zone=self.zone,
             valid_from=now - timedelta(hours=1),
@@ -264,9 +265,79 @@ class ProbeAssignmentAPITests(TestCase):
         probe = response.data["probes"][0]
         self.assertEqual(probe["code"], "T-0412")
         self.assertEqual(probe["physical_location"], "Rack 3")
+        self.assertEqual(probe["assignment_id"], assignment.pk)
+        self.assertEqual(probe["valid_from"], assignment.valid_from)
+        self.assertIsNone(probe["valid_to"])
+        self.assertEqual(
+            probe["placed_in"], {"id": self.zone.pk, "name": self.zone.name}
+        )
+        last_reading_at = probe["last_reading_at"]
+        # The API returns an offset-aware timestamp, never a naive one, so the
+        # client can localize it (PostgreSQL emits the offset in JSON).
+        self.assertRegex(last_reading_at, r"(?:Z|[+-]\d{2}:\d{2})$")
+        self.assertIsNotNone(datetime.fromisoformat(last_reading_at).utcoffset())
+        self.assertEqual(datetime.fromisoformat(last_reading_at), now)
         self.assertEqual(Decimal(probe["last_temperature_c"]), Decimal("0"))
         self.assertEqual(
             probe["locations"], [{"id": self.other_zone.pk, "name": "Tank B"}]
+        )
+
+    def test_sheet_reads_keep_a_fixed_query_count_and_respect_institution(self):
+        now = timezone.now()
+        detail_url = f"/api/thermal-zones/{self.zone.pk}/?include_thermal_monitoring=1"
+        assignments_url = f"/api/thermal-zones/{self.zone.pk}/probe-assignments/"
+        self.zone.target_temperature_c = 0
+        self.zone.save(update_fields=["target_temperature_c"])
+        for probe in (self.probe, self.foreign_probe):
+            ProbeLocationAssignment.objects.create(
+                probe=probe, thermal_zone=self.zone, valid_from=now - timedelta(hours=1)
+            )
+            TemperatureMeasurement.objects.create(
+                probe=probe,
+                measured_at=now,
+                temperature_c=0 if probe == self.probe else 20,
+            )
+        self.client.force_authenticate(self.reader)
+        with CaptureQueriesContext(connection) as detail_queries:
+            detail = self.client.get(detail_url)
+        with CaptureQueriesContext(connection) as assignment_queries:
+            assignments = self.client.get(assignments_url)
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail["Cache-Control"], "no-store")
+        self.assertEqual(
+            detail.data["thermal_monitoring"],
+            {
+                "zone_id": self.zone.pk,
+                "mean_temperature_c": 0,
+                "target_temperature_c": "0.0",
+                "rounded_deviation_c": "0.0",
+                "deviation_level": "normal",
+            },
+        )
+        self.assertEqual(
+            [probe["id"] for probe in assignments.data["probes"]], [self.probe.pk]
+        )
+
+        for index in range(3):
+            probe = Probe.objects.create(
+                organization=self.organization,
+                code=f"QA-{index}",
+                thermal_zone=self.foreign_zone,
+            )
+            ProbeLocationAssignment.objects.create(
+                probe=probe, thermal_zone=self.zone, valid_from=now - timedelta(hours=1)
+            )
+        with self.assertNumQueries(len(detail_queries)):
+            self.assertEqual(self.client.get(detail_url).status_code, 200)
+        with self.assertNumQueries(len(assignment_queries)):
+            assignments = self.client.get(assignments_url)
+        self.assertEqual(len(assignments.data["probes"]), 4)
+        self.assertIsNone(assignments.data["probes"][0]["placed_in"])
+        self.assertEqual(
+            self.client.get(
+                f"/api/thermal-zones/{self.foreign_zone.pk}/?include_thermal_monitoring=1"
+            ).status_code,
+            404,
         )
 
 

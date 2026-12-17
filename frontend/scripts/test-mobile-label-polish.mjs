@@ -550,6 +550,22 @@ const RowActionMenu = ({ ariaLabel }) =>
     className: 'row-action-menu-trigger',
     'aria-label': ariaLabel,
   });
+const sheetHeader = evaluate(read('components/SheetHeader.tsx'), {
+  'react/jsx-runtime': jsxRuntime,
+});
+function expandSheetHeader(node) {
+  if (Array.isArray(node)) return node.map(expandSheetHeader);
+  if (!React.isValidElement(node)) return node;
+  if (Object.values(sheetHeader).includes(node.type))
+    return expandSheetHeader(node.type(node.props));
+  return Object.hasOwn(node.props, 'children')
+    ? React.cloneElement(
+        node,
+        undefined,
+        expandSheetHeader(node.props.children),
+      )
+    : node;
+}
 const BoxHeader = evaluate(read('components/BoxHeader.tsx'), {
   react: { useId: () => 'weekday-select' },
   'react/jsx-runtime': jsxRuntime,
@@ -565,6 +581,7 @@ const BoxHeader = evaluate(read('components/BoxHeader.tsx'), {
   './PlannedWeekdaySelect': { default: EmptyIcon },
   './QrLabel': { default: QrLabel },
   './RowActionMenu': { RowActionMenu },
+  './SheetHeader': sheetHeader,
 }).default;
 const headerProps = {};
 function findHeaderProps(node) {
@@ -601,21 +618,23 @@ function boxQrTree({ layout, box, t, ...globals }) {
     },
   ).result;
   const field = { label: 'label', value: 'value' };
-  return BoxHeader({
-    layout,
-    code: box.global_code,
-    speciesName: 'Aurelia aurita',
-    statusTone: 'alive',
-    isBoxActive: true,
-    isChangingBoxStatus: false,
-    date: field,
-    location: field,
-    plannedWeekday: field,
-    salinityPsu: null,
-    temperatureC: null,
-    t,
-    ...props,
-  });
+  return expandSheetHeader(
+    BoxHeader({
+      layout,
+      code: box.global_code,
+      speciesName: 'Aurelia aurita',
+      statusTone: 'alive',
+      isBoxActive: true,
+      isChangingBoxStatus: false,
+      date: field,
+      location: field,
+      plannedWeekday: field,
+      salinityPsu: null,
+      temperatureC: null,
+      t,
+      ...props,
+    }),
+  );
 }
 for (const language of ['fr', 'en']) {
   for (const layout of ['desktop', 'tablet', 'phone']) {
