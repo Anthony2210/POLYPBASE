@@ -662,6 +662,8 @@ def create_subculture(
                 user=user,
                 measured_on=event_date,
                 polyp_count=allocated_polyps,
+                polyp_count_estimated=None,
+                ephyrae_count_estimated=None,
                 permission_validated=True,
             )
         child_boxes.append(child_box)

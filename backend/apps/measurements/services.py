@@ -262,6 +262,7 @@ def create_box_creation_measurement(
     measured_on,
     polyp_count,
     polyp_count_estimated=False,
+    ephyrae_count_estimated=False,
     permission_validated=False,
 ):
     """Record the initial polyp count entered with an ordinary Box creation.
@@ -323,7 +324,7 @@ def create_box_creation_measurement(
             polyp_count=polyp_count,
             polyp_count_estimated=polyp_count_estimated,
             ephyrae_count=0,
-            ephyrae_count_estimated=False,
+            ephyrae_count_estimated=ephyrae_count_estimated,
             strobila_count=None,
         )
         _record_measurement_audit(

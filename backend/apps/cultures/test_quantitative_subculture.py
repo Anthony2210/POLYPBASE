@@ -265,6 +265,33 @@ class QuantitativeSubcultureTests(TestCase):
         )
         self.assertEqual(audit.metadata["allocations"][1]["allocated_polyps"], 0)
 
+    def test_child_bonus_record_keeps_estimate_flags_unknown_without_changing_parent(
+        self,
+    ):
+        self.measurement.polyp_count_estimated = True
+        self.measurement.ephyrae_count_estimated = False
+        self.measurement.save(
+            update_fields=("polyp_count_estimated", "ephyrae_count_estimated")
+        )
+        parent_flags = (
+            self.measurement.polyp_count_estimated,
+            self.measurement.ephyrae_count_estimated,
+        )
+
+        _, (child,) = self.operation((30,))
+
+        bonus = child.biological_measurements.get()
+        self.assertIsNone(bonus.polyp_count_estimated)
+        self.assertIsNone(bonus.ephyrae_count_estimated)
+        self.measurement.refresh_from_db()
+        self.assertEqual(
+            (
+                self.measurement.polyp_count_estimated,
+                self.measurement.ephyrae_count_estimated,
+            ),
+            parent_flags,
+        )
+
     def test_repeat_subcultures_spend_resulting_absolute_state(self):
         first, _ = self.operation((70,))
         second, _ = self.operation((30,))
