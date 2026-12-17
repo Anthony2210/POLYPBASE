@@ -680,6 +680,7 @@ describe('box details history', () => {
       history: { events: [], loading: false, failed: true, retry },
     });
     expect(screen.getByText('Relevé')).toBeDefined();
+    expect(screen.getByText('Déplacements indisponibles')).toBeDefined();
     expect(
       screen.getByText('Impossible de charger l’historique des déplacements.'),
     ).toBeDefined();

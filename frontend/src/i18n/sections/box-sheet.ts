@@ -54,6 +54,11 @@ export const boxSheet = {
     en: 'Could not load movement history.',
     ja: '移動履歴を読み込めませんでした。',
   },
+  boxDetailsMovesFailedTitle: {
+    fr: 'Déplacements indisponibles',
+    en: 'Movements unavailable',
+    ja: '移動履歴を利用できません',
+  },
   boxDetailsMovesLoading: {
     fr: 'Chargement des déplacements…',
     en: 'Loading movements…',

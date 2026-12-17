@@ -156,6 +156,20 @@
       "source_sha256": "70aaabe5752b2078889346caac20b68211752f75c13beb3ce12c8450f7b59b00"
     }
   },
+  "boxDetailsMovesFailedTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "92c82b77e43f16a37a5c0ffee9d75e22bf58815cf7b1c65e1fc327f913549a2e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "92c82b77e43f16a37a5c0ffee9d75e22bf58815cf7b1c65e1fc327f913549a2e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c4f355e202a5f2ca00bbaa715afe0b6dc79ac94eb2b97807d7242ff817515416"
+    }
+  },
   "boxDetailsMovesLoading": {
     "fr": {
       "status": "ai",

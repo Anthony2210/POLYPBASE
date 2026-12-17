@@ -216,7 +216,7 @@ export default function BoxDetailsHistory({
       {history.failed ? (
         <InlineError
           compact
-          title={t('movementLegend')}
+          title={t('boxDetailsMovesFailedTitle')}
           message={t('boxDetailsMovesFailed')}
           onRetry={history.retry}
           retryLabel={t('reloadAction')}
