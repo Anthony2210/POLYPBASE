@@ -11,8 +11,9 @@ import styles from './BoxDetailsHistory.module.css';
 import BoxDetailsHistory from './BoxDetailsHistory';
 import BoxInsights, { type BoxInsightTab } from './BoxInsights';
 
+const phoneLayout = vi.hoisted(() => ({ active: false }));
 vi.mock('../hooks/useIsPhoneLayout', () => ({
-  useIsPhoneLayout: () => false,
+  useIsPhoneLayout: () => phoneLayout.active,
 }));
 vi.mock('./BoxTrackingChart', () => ({
   default: () => <p>Chart fixture</p>,
@@ -144,6 +145,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  phoneLayout.active = false;
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -341,8 +343,41 @@ describe('box details history', () => {
     ).not.toBeNull();
     expect(within(ordinary).getByText('Déplacement').tagName).toBe('STRONG');
     expect(within(ordinary).getByText('Caméra Sud').tagName).toBe('STRONG');
-    expect(screen.getByText('Déplacement').querySelector('svg')).toBeNull();
-    expect(screen.getByText('Repiquage').querySelector('svg')).toBeNull();
+    expect(
+      within(ordinary).getByText('Déplacement').querySelector('svg'),
+    ).toBeNull();
+    const subcultureSummary = screen.getByRole('cell', {
+      name: /QA-CORAL-052/,
+    });
+    expect(
+      within(subcultureSummary).getByText('Repiquage').querySelector('svg'),
+    ).toBeNull();
+  });
+
+  it('shows move and subculture event labels on the phone card summary line', () => {
+    phoneLayout.active = true;
+    renderHistory();
+
+    const movement = within(screen.getByRole('row', { name: /Caméra Sud/ }));
+    const movementLabel = movement
+      .getAllByText('Déplacement')
+      .find((element) => element.closest('[aria-hidden="true"]'));
+    expect(movementLabel).toBeDefined();
+    expect(movement.getByRole('cell', { name: 'Nina EXAMPLE' })).toBeDefined();
+    expect(
+      movement.getByRole('cell', {
+        name: 'Déplacement Étagère Nord → Caméra Sud',
+      }),
+    ).toBeDefined();
+
+    const subculture = within(
+      screen.getByRole('row', { name: /QA-CORAL-052/ }),
+    );
+    const subcultureLabel = subculture
+      .getAllByText('Repiquage')
+      .find((element) => element.closest('[aria-hidden="true"]'));
+    expect(subcultureLabel).toBeDefined();
+    expect(subculture.getByRole('cell', { name: 'Sam FIXTURE' })).toBeDefined();
   });
 
   it('does not present a starting-location observation as a recorded placement', () => {

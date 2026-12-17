@@ -329,6 +329,17 @@ function HistoryRow({
           row.dateLabel
         )}
       </div>
+      {!record ? (
+        <span className={styles.phoneEvent} aria-hidden="true">
+          <span className={styles.record}>
+            {row.kind === 'move'
+              ? movementEventLabel(row, t)
+              : row.kind === 'subculture'
+                ? t('subcultureEvent')
+                : null}
+          </span>
+        </span>
+      ) : null}
       {record ? (
         <>
           <div role="cell" className={styles.event}>
@@ -443,6 +454,15 @@ function subcultureAccessibleLabel(
     : `${t('subcultureEvent')} ${details.join(' ')}`;
 }
 
+function movementEventLabel(
+  row: Extract<BoxDetailsRow, { kind: 'move' }>,
+  t: Translator,
+) {
+  if (!row.observationAnchor && !row.from && row.to)
+    return t('boxDetailsPlacedIn').split('{destination}')[0].trim();
+  return row.eventLabel;
+}
+
 function MovementSummary({
   row,
   t,
@@ -450,7 +470,7 @@ function MovementSummary({
   row: Extract<BoxDetailsRow, { kind: 'move' }>;
   t: Translator;
 }) {
-  let eventLabel = row.eventLabel;
+  const eventLabel = movementEventLabel(row, t);
   let detailsClass = styles.summaryDetails;
   let details: ReactNode;
 
@@ -463,9 +483,7 @@ function MovementSummary({
       </>
     );
   } else if (row.to) {
-    const [prefix, suffix = ''] =
-      t('boxDetailsPlacedIn').split('{destination}');
-    eventLabel = prefix.trim();
+    const [, suffix = ''] = t('boxDetailsPlacedIn').split('{destination}');
     details = (
       <>
         <strong>{row.to}</strong>

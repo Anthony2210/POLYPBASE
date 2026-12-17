@@ -95,6 +95,10 @@
     color: var(--color-ink);
   }
 
+  .phoneEvent {
+    display: none;
+  }
+
   .summaryDetails {
     grid-column: 2 / -1;
   }
@@ -186,6 +190,10 @@
   .history[data-layout="phone"] .event {
     grid-area: 2 / 1 / auto / 3;
   }
+  .history[data-layout="phone"] .phoneEvent {
+    display: block;
+    grid-area: 2 / 1 / auto / 3;
+  }
   .history[data-layout="phone"] .author {
     grid-area: 2 / 3 / auto / -1;
   }
@@ -203,8 +211,15 @@
   }
   .history[data-layout="phone"] .summary {
     grid-area: 3 / 1 / auto / -1;
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .history[data-layout="phone"] .summaryEvent {
+    display: none;
+  }
+
+  .history[data-layout="phone"] .summaryDetails {
+    grid-column: 1 / -1;
   }
 
   .history[data-layout="phone"] .number {
