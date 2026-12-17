@@ -403,7 +403,7 @@ export const locationsThermal = {
   zonesGroupingSaveError: {
     fr: 'Impossible d’enregistrer le mode d’affichage.',
     en: 'Could not save grouping. Try again.',
-    ja: '表示方法を保存できませんでした。',
+    ja: '表示単位を保存できませんでした。',
   },
   zonesMeanTemperature4h: {
     fr: 'Temp. moy. 4 h',
