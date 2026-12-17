@@ -340,6 +340,8 @@ class RunAsMigratorTests(unittest.TestCase):
 
         def fake(command, **kwargs):
             calls[" ".join(command[-2:])] = kwargs["timeout"]
+            if "has_schema_privilege" in command[-1]:
+                return (0, [])
             return (0, ["box1902_migrator|box1902_owner|f|f"])
 
         source = Path("/var/lib/polypbase/migration-broker/releases/x/source")
@@ -347,6 +349,7 @@ class RunAsMigratorTests(unittest.TestCase):
             broker.require_database_identity(CONFIG["database"], {}, (1, 1), None)
             broker.migration_plan(source, {}, (1, 1), None)
             broker.pending(source, {}, (1, 1), None)
+            broker.require_backup_authority(CONFIG["database"], {}, (1, 1), None)
         self.assertEqual(
             sorted(calls.values()),
             sorted(
@@ -354,6 +357,7 @@ class RunAsMigratorTests(unittest.TestCase):
                     broker.PSQL_TIMEOUT_SECONDS,
                     broker.DJANGO_READ_TIMEOUT_SECONDS,
                     broker.DJANGO_READ_TIMEOUT_SECONDS,
+                    broker.PSQL_TIMEOUT_SECONDS,
                 ]
             ),
         )
@@ -423,6 +427,48 @@ class DatabaseIdentityTests(unittest.TestCase):
         ):
             with self.subTest(lines=lines), self.assertRaises(broker.BrokerError):
                 self.check(lines, status)
+
+
+class BackupAuthorityTests(unittest.TestCase):
+    """The read-only preflight that mirrors the deployment backup inventory."""
+
+    def check(self, lines, status=0):
+        with patch.object(
+            broker, "run_as_migrator", return_value=(status, lines)
+        ) as run:
+            broker.require_backup_authority(CONFIG["database"], {}, (1, 1), None)
+        return run
+
+    def test_complete_authority_is_silent_and_reads_the_backup_role(self):
+        run = self.check([])
+        argv = run.call_args.args[0]
+        sql = argv[-1]
+        self.assertIn("has_schema_privilege", sql)
+        self.assertIn(broker.BACKUP_ROLE, sql)
+        self.assertIn("nspname !~ '^pg_'", sql)
+        self.assertIn("-w", argv)
+        self.assertEqual(run.call_args.kwargs["timeout"], broker.PSQL_TIMEOUT_SECONDS)
+
+    def test_unreadable_schema_names_it_and_the_fix(self):
+        with self.assertRaises(broker.BrokerError) as caught:
+            self.check(["polypbase_extensions"])
+        message = str(caught.exception)
+        self.assertIn("polypbase_extensions", message)
+        self.assertIn(
+            f"GRANT USAGE ON SCHEMA polypbase_extensions TO {broker.BACKUP_ROLE}",
+            message,
+        )
+
+    def test_several_unreadable_schemas_are_all_named(self):
+        with self.assertRaises(broker.BrokerError) as caught:
+            self.check(["polypbase_extensions", "later_schema"])
+        message = str(caught.exception)
+        self.assertIn("polypbase_extensions", message)
+        self.assertIn("later_schema", message)
+
+    def test_a_preflight_that_cannot_run_is_refused(self):
+        with self.assertRaisesRegex(broker.BrokerError, "preflight could not run"):
+            self.check([], status=1)
 
 
 class OriginMainTests(unittest.TestCase):
@@ -932,6 +978,7 @@ class FlowFixture(unittest.TestCase):
             "migration_plan": lambda: self.plans.pop(0),
             "pending": lambda: self.pending.pop(0),
             "take_backup": lambda: (BACKUP, None),
+            "require_backup_authority": None,
         }
         for name, result in boundaries.items():
             stack.enter_context(
@@ -1033,6 +1080,7 @@ class FlowTests(FlowFixture):
                 "migration_plan",
                 "migrate migrate --noinput",
                 "pending",
+                "require_backup_authority",
             ],
         )
         self.assertIn(f"MIGRATION_OK commit={TARGET} backup={BACKUP}", stdout)
@@ -1199,6 +1247,27 @@ class FlowTests(FlowFixture):
         status, _, _, stderr = self.run_broker("apply")
         self.assertEqual(status, 1)
         self.assertIn("MIGRATION_ERROR step=check schema=unknown", stderr)
+
+    def test_unreadable_backup_schema_stops_before_the_deploy(self):
+        self.failures["require_backup_authority"] = (
+            "the deployment backup cannot read every schema, so the next backup "
+            "would refuse: polypbase_extensions. One-time fix as the cluster "
+            "administrator: GRANT USAGE ON SCHEMA polypbase_extensions "
+            "TO box1902_backup"
+        )
+        status, state, stdout, stderr = self.run_broker("apply")
+        self.assertEqual(status, 1)
+        self.assertEqual(state.schema, "migrated")
+        self.assertIn("MIGRATION_ERROR step=backup authority schema=migrated", stderr)
+        self.assertIn("GRANT USAGE ON SCHEMA polypbase_extensions", stderr)
+        self.assertNotIn("MIGRATION_OK", stdout)
+        self.assertNotIn("Next: run the normal deploy", stdout)
+
+    def test_plan_checks_backup_authority_before_reporting_ok(self):
+        status, _, stdout, _ = self.run_broker("plan")
+        self.assertEqual(status, 0)
+        self.assertIn("require_backup_authority", self.events)
+        self.assertIn(f"MIGRATION_PLAN_OK commit={TARGET}", stdout)
 
     def test_staged_source_removed_and_log_kept(self):
         _, state, _, _ = self.run_broker("plan")

@@ -14,10 +14,14 @@ One invocation holds the deployment lock from start to finish and:
    installs its locked dependencies with a root-owned uv, wheels only;
 3. as polypbase_migrator (PostgreSQL role box1902_migrator through local peer
    authentication, SET ROLE box1902_owner), checks the database identity and
-   prints the migration plan;
+   prints the migration plan, then checks read-only that the deployment backup
+   role can still read every non-system schema;
 4. plan mode stops there. Apply mode asks for a typed confirmation, takes a
    verified backup through the deployment backup broker, checks that the plan
-   did not change, runs migrate, then migrate --check.
+   did not change, runs migrate, then migrate --check, then the backup-authority
+   check again, so a schema the plan created that the backup cannot read is
+   reported, with the schema name and the fix, before the operator is told to
+   deploy.
 
 A SIGINT, SIGHUP or SIGTERM (Ctrl-C forwarded by plink -t, or an SSH
 disconnect) stops the running child's whole process group, keeps the deploy
@@ -80,6 +84,19 @@ WEB_ACCOUNT = "polypbase"
 BACKUP_ACCOUNT = "polypbase_backup"
 MIGRATOR_ROLE = "box1902_migrator"
 OWNER_ROLE = "box1902_owner"
+# The deployment backup's PostgreSQL login. It must keep USAGE on every
+# non-system schema or the backup refuses the database (see database_backup.py,
+# _complete_inventory). The broker only reads this privilege; it never grants it.
+BACKUP_ROLE = "box1902_backup"
+# The same predicate database_backup._complete_inventory evaluates as the backup
+# role: every non-system schema must grant it USAGE. Read-only; one row per
+# schema the backup could not read, so the broker can name it and the fix.
+BACKUP_AUTHORITY_SQL = (
+    "SELECT n.nspname FROM pg_catalog.pg_namespace n"
+    " WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'"
+    f" AND NOT has_schema_privilege('{BACKUP_ROLE}', n.oid, 'USAGE')"
+    " ORDER BY n.nspname"
+)
 MODES = ("plan", "apply")
 SHA = re.compile(r"[0-9a-f]{40}")
 REQUIRED_CI_JOBS = ("Frontend checks", "Backend checks")
@@ -821,30 +838,38 @@ def django(source, *args):
     ]
 
 
+def migrator_psql(database, query):
+    """psql as the migrator on the local socket: unaligned tuples, no password."""
+    return [
+        PSQL,
+        "-X",
+        "-w",
+        "-q",
+        "-A",
+        "-t",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-h",
+        database["HOST"],
+        "-p",
+        database["PORT"],
+        "-U",
+        MIGRATOR_ROLE,
+        "-d",
+        database["NAME"],
+        "-c",
+        query,
+    ]
+
+
 def require_database_identity(database, env, identity, output):
     status, lines = run_as_migrator(
-        [
-            PSQL,
-            "-X",
-            "-w",
-            "-q",
-            "-A",
-            "-t",
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-h",
-            database["HOST"],
-            "-p",
-            database["PORT"],
-            "-U",
-            MIGRATOR_ROLE,
-            "-d",
-            database["NAME"],
-            "-c",
+        migrator_psql(
+            database,
             "SELECT session_user, current_user, s.rolsuper, c.rolsuper"
             " FROM pg_catalog.pg_roles s, pg_catalog.pg_roles c"
             " WHERE s.rolname = session_user AND c.rolname = current_user",
-        ],
+        ),
         cwd="/",
         env=env,
         identity=identity,
@@ -856,6 +881,37 @@ def require_database_identity(database, env, identity, output):
     if status != 0 or lines != [expected]:
         raise BrokerError(
             f"database identity must be {expected} through passwordless peer authentication"
+        )
+
+
+def require_backup_authority(database, env, identity, output):
+    """Fail closed if the deployment backup could not read every schema.
+
+    Runs, as the migrator, the same schema-authority predicate the deployment
+    backup evaluates as its own role (database_backup._complete_inventory): every
+    non-system schema must grant USAGE to BACKUP_ROLE. Read-only: the broker
+    grants nothing and changes no privilege. A missing grant would make the next
+    deployment backup refuse the database, so the broker reports the offending
+    schema(s) and the one-time fix before telling the operator to deploy.
+    """
+    status, lines = run_as_migrator(
+        migrator_psql(database, BACKUP_AUTHORITY_SQL),
+        cwd="/",
+        env=env,
+        identity=identity,
+        output=output,
+        timeout=PSQL_TIMEOUT_SECONDS,
+        capture=True,
+    )
+    if status != 0:
+        raise BrokerError("the backup-authority preflight could not run")
+    unreadable = [line for line in lines if line]
+    if unreadable:
+        raise BrokerError(
+            "the deployment backup cannot read every schema, so the next backup "
+            f"would refuse: {', '.join(unreadable)}. One-time fix as the cluster "
+            f"administrator: GRANT USAGE ON SCHEMA {', '.join(unreadable)} "
+            f"TO {BACKUP_ROLE}"
         )
 
 
@@ -1089,6 +1145,8 @@ def run(
         output.line(f"MIGRATION_NOTHING_PENDING commit={target}")
         return 0
     if mode == "plan":
+        state.step = "backup authority"
+        require_backup_authority(database, env, identity, output)
         output.line(f"MIGRATION_PLAN_OK commit={target} release={state.release}")
         return 0
 
@@ -1135,6 +1193,11 @@ def run(
     if pending(source, env, identity, output):
         raise BrokerError("migrations are still pending after migrate")
     state.schema = "migrated"
+    # The plan may have created a schema the deployment backup cannot read (for
+    # example polypbase_extensions from measurements.0021). Detect it here, before
+    # telling the operator to deploy, so the next backup cannot fail by surprise.
+    state.step = "backup authority"
+    require_backup_authority(database, env, identity, output)
     output.line(
         f"MIGRATION_OK commit={target} backup={state.backup} release={state.release}"
     )
