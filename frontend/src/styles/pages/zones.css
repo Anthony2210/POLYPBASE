@@ -234,7 +234,7 @@
 }
 
 .zone-directory-counts .is-ephyrae strong {
-  color: var(--color-data-ephyrae);
+  color: var(--color-data-ephyrae-text);
 }
 
 .zone-directory-dates {

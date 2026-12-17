@@ -22,13 +22,7 @@
   min-width: 0;
 }
 
-.admin-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
+.admin-workspace,
 .admin-flow-panel,
 .admin-section {
   min-width: 0;
@@ -2129,7 +2123,7 @@ button.account-overview-card.is-active {
 }
 
 .box-inventory-counts > span:nth-child(2) strong {
-  color: var(--color-data-ephyrae);
+  color: var(--color-data-ephyrae-text);
 }
 
 .invitation-row.is-expired .member-identity strong,

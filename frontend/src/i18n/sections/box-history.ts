@@ -4,16 +4,6 @@ export const boxHistory = {
     en: 'Movement reconstructed from history, during the week of',
     ja: '履歴から再構成した移動の対象週：',
   },
-  historyActorUnknown: {
-    fr: 'Auteur non établi',
-    en: 'Actor not established',
-    ja: '実施者不明',
-  },
-  historyAssessment: {
-    fr: 'Diagnostic de l’historique d’emplacement',
-    en: 'Location history assessment',
-    ja: '設置場所の履歴の確認結果',
-  },
   historyBetweenRecords: {
     fr: 'Réalisé entre les relevés des semaines {from} et {to} de {year}.',
     en: 'Carried out between the records from weeks {from} and {to} of {year}.',
@@ -23,11 +13,6 @@ export const boxHistory = {
     fr: 'Réalisé entre le relevé de la semaine {from} de {fromYear} et celui de la semaine {to} de {toYear}.',
     en: 'Carried out between the record from week {from} of {fromYear} and the record from week {to} of {toYear}.',
     ja: '{fromYear}年第{from}週と{toYear}年第{to}週の測定記録の間に実施されました。',
-  },
-  historyCandidate: {
-    fr: 'Transition historique à vérifier',
-    en: 'Historical transition to review',
-    ja: '要確認の設置期間の切り替わり',
   },
   historyDeactivation: {
     fr: 'Désactivation',
@@ -78,11 +63,6 @@ export const boxHistory = {
     fr: 'Sortie de {zone}',
     en: 'Exit from {zone}',
     ja: '{zone}から撤去',
-  },
-  historyNoDestination: {
-    fr: 'Sans emplacement de destination',
-    en: 'No destination location',
-    ja: '移動先の設置場所なし',
   },
   historyPotentialAfterRecord: {
     fr: 'Potentiellement réalisé après le relevé de la semaine {week} de {year} (d’après les données historiques).',

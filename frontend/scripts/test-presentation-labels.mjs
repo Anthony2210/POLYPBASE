@@ -46,44 +46,21 @@ const expectedKeys = {
     'chartEmpty',
     'chartTitle',
     'children',
-    'close',
+    'chartTab',
+    'detailsTab',
     'ephyraeFull',
-    'events',
-    'historyButton',
-    'allYears',
-    'historyVisibleCount',
-    'historyYearFilter',
     'historyEnteredBy',
-    'historyHideComment',
     'recordObservation',
-    'historyReadComment',
-    'historyShowMore',
-    'recordDate',
     'lineageEmptyGraph',
     'lineageLoading',
     'retryLineage',
     'lineageTab',
-    'measurementHistory',
-    'measurementsTab',
     'missingReading',
-    'missingReadingRange',
     'movementEvent',
-    'movedTo',
-    'movementHistoryTitle',
-    'movementsTab',
-    'noComment',
-    'noMeasurementHistory',
-    'noMovementHistory',
-    'oneMonth',
-    'oneYear',
     'parents',
     'polyps',
     'salinityFull',
-    'sixMonths',
     'subcultureEvent',
-    'temperature',
-    'temperatureNoData',
-    'threeMonths',
   ],
   getProfileLabels: [
     'account',
@@ -195,35 +172,6 @@ for (const language of ['fr', 'en']) {
       );
     });
   }
-
-  test(`getBoxInsightsLabels ${language} substitutes visible and total counts, including zero`, () => {
-    const { t, calls } = recorder(language);
-    const labels = builders.getBoxInsightsLabels(t);
-    const before = calls.length;
-    const template = catalogues[language].historyVisibleCount;
-    for (const [visible, total] of [
-      [0, 0],
-      [1, 1],
-      [5, 12],
-    ]) {
-      assert.equal(
-        labels.historyVisibleCount(visible, total),
-        template
-          .replace('{visible}', String(visible))
-          .replace('{total}', String(total)),
-      );
-    }
-    assert.ok(
-      labels.historyVisibleCount(0, 0).includes('0'),
-      'Zero is rendered, not dropped',
-    );
-    assert.equal(calls.length - before, 4, 'Lookup is deferred to each call');
-    assert.equal(labels.lineageTab, catalogues[language].analysisTabLineage);
-    assert.equal(
-      labels.missingReadingRange,
-      catalogues[language].chartMissingReading,
-    );
-  });
 
   test(`getLabelsViewLabels ${language} substitutes counts and species names`, () => {
     const labels = builders.getLabelsViewLabels(recorder(language).t);

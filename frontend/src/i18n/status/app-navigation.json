@@ -380,9 +380,18 @@
     }
   },
   "measurementEstimation": {
-    "fr": { "status": "ai", "source_sha256": "baf00c0198f278acf341709a3a1e222bf5220f028b32b390487915bb91bafba3" },
-    "en": { "status": "ai", "source_sha256": "baf00c0198f278acf341709a3a1e222bf5220f028b32b390487915bb91bafba3" },
-    "ja": { "status": "ai", "source_sha256": "558ecb0fd23a9e3c993565aa5da65dc6fc76a28eb60cef91ddd27f9c6826ceb6" }
+    "fr": {
+      "status": "ai",
+      "source_sha256": "baf00c0198f278acf341709a3a1e222bf5220f028b32b390487915bb91bafba3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "baf00c0198f278acf341709a3a1e222bf5220f028b32b390487915bb91bafba3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "558ecb0fd23a9e3c993565aa5da65dc6fc76a28eb60cef91ddd27f9c6826ceb6"
+    }
   },
   "mutationRefreshFailed": {
     "fr": {
@@ -413,40 +422,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "de8c68736f22c38111f27ca0f33197fef195aadd31e4ce13ad158a0236d355ce",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "oneMonth": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "3acc3a7457ce88346ae78aa3954e07aa39b257fb5ba7b9531c5e2c7678a78c8c",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "3acc3a7457ce88346ae78aa3954e07aa39b257fb5ba7b9531c5e2c7678a78c8c",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "cd8c117e6dd5be925df3f0e87dcef2500da7b731d0289b35b8fc3ef642d07e26",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "oneYear": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "ef4772ac1c5c1a504a2a20148b5e36b05321e0a05dbd9217ea5935eae7cf9da2",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "ef4772ac1c5c1a504a2a20148b5e36b05321e0a05dbd9217ea5935eae7cf9da2",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "91647badc37b93096d0144cbef5bd26bdd45c2b2f4b05f6a2a10fff6e0442eb8",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -628,40 +603,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "cbe9ba791c97ac96920f6115e243e7f19fe8441b29488020f5f5898f41a120b5",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "sixMonths": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "dcdc645ae937fb5922b2d7c6abf609e10985bcfd54cc449ac8ad0b9870dd51c8",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "dcdc645ae937fb5922b2d7c6abf609e10985bcfd54cc449ac8ad0b9870dd51c8",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "8ed94b4cf82d95487a6134b344b06ace905909dcbae2a50c22608937de66f6a4",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "threeMonths": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "15fe22f005b7350a4828efc99c288c406e3e9d4a0b441ba73ffdfb74d895cf4e",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "15fe22f005b7350a4828efc99c288c406e3e9d4a0b441ba73ffdfb74d895cf4e",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "bfd45132a8c6d6346dca8f2a60ab4b5bad371249f628e2be10a807fdf440d069",
       "reviewer": "japanese-reviewer"
     }
   }

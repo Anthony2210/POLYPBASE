@@ -40,7 +40,7 @@ import BoxHistoryStatus from './BoxHistoryStatus';
 export type BoxTrackingChartLabels = {
   chartEmpty: string;
   chartTitle: string;
-  historyButton?: string;
+
   historyEnteredBy: string;
   recordObservation: string;
   ephyraeFull: string;
@@ -75,7 +75,7 @@ export default function BoxTrackingChart({
   language,
   locations,
   measurements,
-  onOpenHistory,
+
   temperatures = [],
   historicalTemperatureRefreshKey,
 }: {
@@ -91,7 +91,6 @@ export default function BoxTrackingChart({
   measurements: BiologicalMeasurement[];
   temperatures?: BoxTemperaturePoint[];
   historicalTemperatureRefreshKey?: unknown;
-  onOpenHistory?: () => void;
 }) {
   const loadedHistory = useBoxHistory(
     suppliedHistory ? undefined : boxId,
@@ -302,17 +301,6 @@ export default function BoxTrackingChart({
     <div className="measurement-chart">
       <ChartWindowControls
         compact={compact}
-        action={
-          onOpenHistory ? (
-            <button
-              type="button"
-              className="secondary-button compact-button"
-              onClick={onOpenHistory}
-            >
-              {labels.historyButton}
-            </button>
-          ) : undefined
-        }
         endDate={endDate}
         extentEnd={extentEnd}
         extentStart={extentStart}

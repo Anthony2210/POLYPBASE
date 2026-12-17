@@ -698,7 +698,7 @@ describe('BoxPage header actions by layout', () => {
       ).toBeNull();
       expect(
         screen.getByRole('tab', {
-          name: createTranslator('fr')('analysisTabMovements'),
+          name: createTranslator('fr')('analysisTabDetails'),
         }),
       ).toBeDefined();
     },
@@ -841,7 +841,7 @@ describe('BoxPage header actions by layout', () => {
         revision: 1,
         has_origin_link: true,
         has_destination_link: true,
-        from_thermal_zone: makeZone({ id: 8, name: 'Origin' }),
+        from_thermal_zone: makeZone({ id: 8, name: `Origin ${id}` }),
         to_thermal_zone: makeZone(),
         moved_at: `2026-11-${id === 1 ? '07' : '14'}T10:00:00Z`,
         notes: `Movement ${id}`,
@@ -874,15 +874,21 @@ describe('BoxPage header actions by layout', () => {
       try {
         const box = { ...makeBoxDetail(), movements, locations: [] };
         await renderBoxPage({ box, profile });
-        await userEvent.click(screen.getByRole('tab', { name: /mouvements/i }));
-        const latest = screen.getByText('Movement 2').closest('li');
-        const older = screen.getByText('Movement 1').closest('li');
-        if (!latest || !older) throw new Error('Missing movement rows');
-        const action = { name: 'Corriger ce mouvement' };
+        await userEvent.click(screen.getByRole('tab', { name: 'Détails' }));
+        const latest = screen.getByRole('row', { name: /Origin 2/ });
+        const older = screen.getByRole('row', { name: /Origin 1/ });
+        const action = { name: 'Plus d’actions' };
         expect(within(older).queryByRole('button', action)).toBeNull();
         expect(within(latest).queryAllByRole('button', action)).toHaveLength(
           role === 'viewer' ? 0 : 1,
         );
+        if (role !== 'viewer') {
+          await userEvent.click(within(latest).getByRole('button', action));
+          await userEvent.click(
+            screen.getByRole('menuitem', { name: 'Corriger le déplacement' }),
+          );
+          expect(screen.getByDisplayValue('Movement 2')).toBeDefined();
+        }
       } finally {
         history.mockRestore();
       }

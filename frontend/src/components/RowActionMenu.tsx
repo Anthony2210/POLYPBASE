@@ -27,6 +27,7 @@ export interface RowActionMenuProps<TAction extends string> {
     | ((node: HTMLButtonElement | null) => void);
   /** Vertical dots by default; horizontal next to a row of buttons. */
   orientation?: 'vertical' | 'horizontal';
+  compact?: boolean;
 }
 
 export function RowActionMenu<TAction extends string>({
@@ -36,6 +37,7 @@ export function RowActionMenu<TAction extends string>({
   ariaLabel,
   triggerRef,
   orientation = 'vertical',
+  compact = false,
 }: RowActionMenuProps<TAction>) {
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback((restoreFocus = false) => {
@@ -56,6 +58,7 @@ export function RowActionMenu<TAction extends string>({
     <>
       <button
         className="row-action-menu-trigger"
+        data-compact={compact || undefined}
         ref={(node) => {
           anchorRef.current = node;
           if (typeof triggerRef === 'function') triggerRef(node);

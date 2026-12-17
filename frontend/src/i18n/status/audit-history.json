@@ -1149,8 +1149,8 @@
     "ja": {
       "status": "ai",
       "source_sha256": "861c379a5e23dbf2d0b619428b94b4596a4b3d70251deeb13e0a37dc67770350"
-      }
-    },
+    }
+  },
   "auditActionLegacyGenericText": {
     "fr": {
       "status": "ai",
@@ -3620,40 +3620,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "auditMetaAfter": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "6f0f4bbdb64a336bb08b0537cb32f82164ad95879da7d4699c8cd0f95242a5ce",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "6f0f4bbdb64a336bb08b0537cb32f82164ad95879da7d4699c8cd0f95242a5ce",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "auditMetaBefore": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "a6594f80458a068ce74e5f9400e0a5da1f7e46d983a603e82a31d5aa4d116bb2",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "a6594f80458a068ce74e5f9400e0a5da1f7e46d983a603e82a31d5aa4d116bb2",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "9bb725005055412c75a8e8d1fb5a0780595174ac8bbe5a24f768647bd4e4debe",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "auditMetaBoxCount": {
     "fr": {
       "status": "validated",
@@ -3973,23 +3939,6 @@
     "ja": {
       "status": "validated",
       "source_sha256": "8d7a1c7cee1f52ea2b80743a59c2a128e1cc6162b56087d406665a0aaeed9b38",
-      "reviewer": "japanese-reviewer"
-    }
-  },
-  "auditMetaInitialPolypCounts": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "c67c625293c0f56d87dccc4be525de3fc759910607991a5725a22c7638b93580",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "c67c625293c0f56d87dccc4be525de3fc759910607991a5725a22c7638b93580",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "b2bdaf50373c2c7da96f49011d1825f94ebd9f00130e2ede2dd95053ac062b08",
       "reviewer": "japanese-reviewer"
     }
   },
@@ -5790,18 +5739,45 @@
     }
   },
   "auditActionProbeLocationAssignmentCreatedText": {
-    "fr": { "status": "ai", "source_sha256": "f45af40b99dc2790dff121dde0f1441dd59f214e8533a709ebb32118ab31f50d" },
-    "en": { "status": "ai", "source_sha256": "f45af40b99dc2790dff121dde0f1441dd59f214e8533a709ebb32118ab31f50d" },
-    "ja": { "status": "ai", "source_sha256": "d8fad8bad0aa27a838bb2f515bc74296fd7e276857b3beed371a7c066d392a79" }
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f45af40b99dc2790dff121dde0f1441dd59f214e8533a709ebb32118ab31f50d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f45af40b99dc2790dff121dde0f1441dd59f214e8533a709ebb32118ab31f50d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d8fad8bad0aa27a838bb2f515bc74296fd7e276857b3beed371a7c066d392a79"
+    }
   },
   "auditActionProbeLocationAssignmentEndedText": {
-    "fr": { "status": "ai", "source_sha256": "9c05878339041c105db5b5700c5fa6290ad62747988e9e01289f2ce98b9c79ee" },
-    "en": { "status": "ai", "source_sha256": "9c05878339041c105db5b5700c5fa6290ad62747988e9e01289f2ce98b9c79ee" },
-    "ja": { "status": "ai", "source_sha256": "bc5e0abb0c94706c911e0a675454315d4847c4e735c105868d829220f688aa1f" }
+    "fr": {
+      "status": "ai",
+      "source_sha256": "9c05878339041c105db5b5700c5fa6290ad62747988e9e01289f2ce98b9c79ee"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "9c05878339041c105db5b5700c5fa6290ad62747988e9e01289f2ce98b9c79ee"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bc5e0abb0c94706c911e0a675454315d4847c4e735c105868d829220f688aa1f"
+    }
   },
   "auditActionBoxLabelsPrintedText": {
-    "fr": { "status": "ai", "source_sha256": "cdfe98321bbed9a39af446ef3ff8d7b6546315730e87024954fdecf185fb697b" },
-    "en": { "status": "ai", "source_sha256": "cdfe98321bbed9a39af446ef3ff8d7b6546315730e87024954fdecf185fb697b" },
-    "ja": { "status": "ai", "source_sha256": "2729cc122e076a032eae6776bcae8091ed96d7d72c86118c92ce13a7343648a1" }
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cdfe98321bbed9a39af446ef3ff8d7b6546315730e87024954fdecf185fb697b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cdfe98321bbed9a39af446ef3ff8d7b6546315730e87024954fdecf185fb697b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2729cc122e076a032eae6776bcae8091ed96d7d72c86118c92ce13a7343648a1"
+    }
   }
 }

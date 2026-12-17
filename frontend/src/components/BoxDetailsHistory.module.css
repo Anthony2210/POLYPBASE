@@ -1,0 +1,241 @@
+@layer components {
+  .history {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-3);
+  }
+
+  .fields > label {
+    flex: 1 1 0;
+  }
+
+  .fields > .search {
+    flex-grow: 1.8;
+  }
+
+  .fields :is(input, select) {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--control-height-base);
+  }
+
+  .table {
+    --history-actions-width: calc(2 * var(--space-8) + var(--space-1));
+    --history-columns: minmax(max-content, 1.1fr) minmax(max-content, 1fr)
+      minmax(max-content, 0.8fr) minmax(max-content, 0.8fr)
+      minmax(max-content, 0.9fr) minmax(max-content, 1.4fr)
+      var(--history-actions-width);
+
+    display: grid;
+    grid-template-columns: var(--history-columns);
+    column-gap: var(--space-3);
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    column-gap: inherit;
+    row-gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-ui-086);
+    overflow-wrap: anywhere;
+  }
+
+  .row + .row {
+    border-block-start: 1px solid var(--color-line-soft);
+  }
+
+  .row[data-kind]:not([data-kind="record"]),
+  .heading {
+    background: var(--color-surface-subtle);
+  }
+
+  .heading {
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  .date {
+    grid-column: 1;
+  }
+  .event {
+    grid-column: 2;
+  }
+  .polyps {
+    grid-column: 3;
+  }
+  .ephyrae {
+    grid-column: 4;
+  }
+  .salinity {
+    grid-column: 5;
+  }
+  .author {
+    grid-column: 6;
+  }
+  .actions {
+    grid-column: 7;
+  }
+
+  /* Keep merged routes adjacent to labels while spanning the count columns. */
+  .summary {
+    display: grid;
+    grid-column: 2 / span 4;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summaryEvent {
+    grid-column: 1;
+    color: var(--color-ink);
+  }
+
+  .phoneEvent {
+    display: none;
+  }
+
+  .summaryDetails {
+    grid-column: 1;
+    font-size: var(--font-size-ui-076);
+  }
+
+  .summary a {
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  .event strong {
+    color: var(--color-ink);
+  }
+
+  .polyps strong {
+    color: var(--color-data-polyps);
+  }
+
+  .ephyrae strong {
+    color: var(--color-data-ephyrae-text);
+  }
+
+  .record,
+  .author,
+  .context {
+    color: var(--color-muted);
+  }
+
+  .context {
+    display: block;
+    grid-column: 1 / -1;
+  }
+
+  .number {
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .row[data-kind] .actions {
+    display: grid;
+    grid-template-columns: repeat(2, var(--space-8));
+    min-block-size: var(--space-8);
+    align-items: center;
+    justify-content: end;
+    gap: var(--space-1);
+  }
+
+  .actionSlot {
+    display: grid;
+    inline-size: var(--space-8);
+    block-size: var(--space-8);
+    place-items: center;
+  }
+
+  .mobileLabel {
+    display: none;
+  }
+
+  .legend {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-076);
+  }
+
+  .more {
+    justify-self: center;
+  }
+}
+
+@layer responsive {
+  .history[data-layout="phone"] .heading {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    padding: 0;
+  }
+
+  .history[data-layout="phone"] .fields > label {
+    flex-basis: 40%;
+  }
+
+  .history[data-layout="phone"] .fields > :is(.search, .eventFilter) {
+    flex-basis: 100%;
+  }
+
+  .history[data-layout="phone"] .table {
+    --history-columns: repeat(3, minmax(0, 1fr)) var(--history-actions-width);
+  }
+
+  .history[data-layout="phone"] .date {
+    grid-area: 1 / 1 / auto / 4;
+  }
+  .history[data-layout="phone"] .event {
+    grid-area: 2 / 1 / auto / 3;
+  }
+  .history[data-layout="phone"] .phoneEvent {
+    display: block;
+    grid-area: 2 / 1 / auto / 3;
+  }
+  .history[data-layout="phone"] .author {
+    grid-area: 2 / 3 / auto / -1;
+  }
+  .history[data-layout="phone"] .actions {
+    grid-area: 1 / 4;
+  }
+  .history[data-layout="phone"] .polyps {
+    grid-area: 3 / 1;
+  }
+  .history[data-layout="phone"] .ephyrae {
+    grid-area: 3 / 2;
+  }
+  .history[data-layout="phone"] .salinity {
+    grid-area: 3 / 3 / auto / -1;
+  }
+  .history[data-layout="phone"] .summary {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  .history[data-layout="phone"] .summaryEvent {
+    display: none;
+  }
+
+  .history[data-layout="phone"] .summaryDetails {
+    grid-column: 1 / -1;
+  }
+
+  .history[data-layout="phone"] .number {
+    text-align: start;
+  }
+
+  .history[data-layout="phone"] .mobileLabel {
+    display: block;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-bold-strong);
+  }
+}

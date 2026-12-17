@@ -68,6 +68,9 @@ function hasStrobilaReference(path, source) {
       '',
     );
   }
+  if (path === 'components/BoxDetailsHistory.test.tsx') {
+    source = source.replace(/^\s*strobila_count: null,\s*$/m, '');
+  }
   return /strobila_count|strobiles/.test(source);
 }
 

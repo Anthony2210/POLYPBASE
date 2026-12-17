@@ -1038,7 +1038,7 @@ export default function AdminView({
 
   return (
     <section className="admin-panel">
-      <div className="admin-workspace">
+      <div className={`admin-workspace ${sectionNavStyles.workspace}`}>
         {isSpeciesPage ? null : (
           <AdminSectionNav
             activeSection={activeSection}

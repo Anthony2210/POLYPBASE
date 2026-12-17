@@ -74,11 +74,6 @@ export const movements = {
     en: 'This box location has changed. Its information has been refreshed: review it before moving the box again.',
     ja: 'この容器の設置場所が変更されました。情報が更新されたので、再度移動する前に内容を確認してください。',
   },
-  movedTo: {
-    fr: 'Déplacée vers',
-    en: 'Moved to',
-    ja: '移動先',
-  },
   movementAtPeriodBoundaryNote: {
     fr: 'Coïncide avec une limite de période d’emplacement.',
     en: 'Coincides with a location period boundary.',
@@ -199,11 +194,6 @@ export const movements = {
     en: 'Move',
     ja: '移動',
   },
-  movementHistoryTitle: {
-    fr: 'Historique des emplacements',
-    en: 'Location history',
-    ja: '設置場所の履歴',
-  },
   movementKindInitialLocation: {
     fr: 'Premier emplacement (hors déplacement ordinaire)',
     en: 'Initial location (not an ordinary movement)',
@@ -288,10 +278,5 @@ export const movements = {
     fr: 'Choisissez une heure dans la même semaine (du lundi au dimanche, Paris) que le mouvement enregistré.',
     en: 'Choose a time within the same week (Monday to Sunday, Paris) as the recorded movement.',
     ja: '記録された移動と同じ週（月曜～日曜、パリ時間）内の日時を選択してください。',
-  },
-  noMovementHistory: {
-    fr: 'Aucun déplacement enregistré pour cette boîte.',
-    en: 'No movement recorded for this box.',
-    ja: 'この容器の移動記録はありません。',
   },
 };

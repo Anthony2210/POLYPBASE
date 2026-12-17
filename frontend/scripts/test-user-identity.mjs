@@ -276,12 +276,16 @@ for (const language of ['fr', 'en']) {
 }
 
 test('all confirmed author consumers use structured identities without directory resolution', () => {
-  for (const path of ['BoxInsights', 'BiologicalTrendChart', 'ExportsView']) {
-    const source = read(`../src/components/${path}.tsx`);
+  for (const path of [
+    '../src/utils/boxDetailsHistory.ts',
+    '../src/components/BiologicalTrendChart.tsx',
+    '../src/components/ExportsView.tsx',
+  ]) {
+    const source = read(path);
     assert.match(source, /user_identity/);
     assert.doesNotMatch(
       source,
-      /(?:measurement|movement|event|linkedEntry|entry)\??\.(?:user|user_display)\b|author\?\.username/,
+      /(?:measurement|movement|event|linkedEntry|entry|record)\??\.(?:user|user_display)\b|author\?\.username/,
     );
   }
   const journalSource = read('../src/components/AuditJournalView.tsx');

@@ -7,7 +7,6 @@
 @import "./components/primitives.css" layer(components);
 @import "./components/buttons.css" layer(components);
 @import "./components/forms.css" layer(components);
-@import "./components/tabs.css" layer(components);
 @import "./components/modals.css" layer(components);
 @import "./components/lab-dialogs.css" layer(components);
 @import "./components/states.css" layer(components);

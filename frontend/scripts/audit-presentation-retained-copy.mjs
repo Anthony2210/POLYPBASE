@@ -109,7 +109,7 @@ export const retainedAuditPresentationCopy = Object.freeze({
       'auditObjectAlert',
       'auditObjectBox',
       'auditObjectBoxInventoryInitialization',
-      'auditObjectMeasurement',
+
       'auditObjectOrganization',
       'auditObjectThermalZone',
       'auditPreviousLocation',
@@ -152,7 +152,7 @@ export const retainedAuditPresentationCopy = Object.freeze({
       'auditValueQrLink',
       'auditValueWebApp',
       'commonBiologicalRecordSaved',
-      'commonRecordsAuditLabel',
+
       'dnaAuditAdded',
       'dnaAuditRevoked',
       'dnaAuditUpdated',
