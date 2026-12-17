@@ -369,6 +369,36 @@ reverses a migration automatically. The remote log and previous frontend build
 are retained under `/srv/polypbase`; the release backup stays in the broker's
 private directory. Keep these for diagnosis or an explicitly approved rollback.
 
+**Schema `USAGE` is part of the backup authority.** The broker refuses the whole
+database if the backup role cannot read a schema, so `box1902_backup` must keep
+`USAGE` on every non-system schema. A schema a migration creates, such as
+`polypbase_extensions` from `measurements.0021`, is not readable automatically.
+Grant it once, as the cluster administrator (no write or DDL is granted):
+
+```sql
+GRANT USAGE ON SCHEMA polypbase_extensions TO box1902_backup;
+```
+
+Double-quote the schema name in that statement when it is not a plain lowercase
+identifier, for example `GRANT USAGE ON SCHEMA "Odd Schema" TO box1902_backup;`.
+
+Check the current authority read-only; an empty result means every non-system
+schema is readable, and any listed name is a schema to grant:
+
+```sql
+SELECT n.nspname
+FROM pg_catalog.pg_namespace n
+WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+  AND NOT has_schema_privilege('box1902_backup', n.oid, 'USAGE')
+ORDER BY n.nspname;
+```
+
+The [migration broker](#ordinary-migrations-with-the-migration-broker) runs this
+schema-authority check read-only in `plan` and `apply`, so a schema a migration
+created that the backup cannot read is named, with the one-time fix, before the
+operator is told to deploy. It checks schema authority only, not the rest of the
+backup archive inventory.
+
 To run only the local checks without contacting the VM:
 
 ```powershell
@@ -820,7 +850,11 @@ code as root. In one invocation it:
    neither role is a superuser;
 7. as `polypbase_migrator`, prints `migrate --plan` and saves it as
    `migrate-plan.txt`, then requires `migrate --check` to agree with it. Nothing
-   pending ends with `MIGRATION_NOTHING_PENDING`; `plan` mode ends with
+   pending ends with `MIGRATION_NOTHING_PENDING`. When the plan is not empty it
+   also runs, read-only, the schema-authority check of the
+   [deployment backup broker](#deployment-backup-broker): the backup role must
+   have `USAGE` on every non-system schema, so a missing grant is reported with
+   the schema name and the one-time `GRANT`. `plan` mode ends with
    `MIGRATION_PLAN_OK`;
 8. `apply` only: prints the exceptional criteria and waits up to 10 minutes for
    the operator to type exactly `apply <first 8 characters of the SHA>`. Any
@@ -829,7 +863,10 @@ code as root. In one invocation it:
    `polypbase_backup`, exactly as the deploy does, and requires its `BACKUP_OK`
    line for that commit. If it fails, nothing is migrated;
 10. checks that the plan did not change, runs `migrate --noinput`, then
-    `migrate --check`, and prints `MIGRATION_OK commit=... backup=... release=...`.
+    `migrate --check`, then repeats the read-only backup-authority check, so a
+    schema the plan just created that the backup cannot read is named, with its
+    fix, before the operator is told to deploy; it then prints
+    `MIGRATION_OK commit=... backup=... release=...`.
 
 Django runs from the staged tree with the staged venv, `-E -s -B`, and an
 environment holding only the database name, socket, port, role,
@@ -865,6 +902,8 @@ executed, and the broker opens nothing under `/srv/polypbase`.
 
 `schema=unchanged` means the broker stopped before `migrate` started.
 `schema=unknown` means `migrate` started: some migrations may be applied.
+`schema=migrated` means every planned migration was applied, for example when a
+run stops later, at the backup-authority check.
 
 #### After a failure
 
@@ -885,6 +924,15 @@ fix the cause and rerun. With `schema=unknown`:
    and authentication rules verified first, owners and ACLs preserved,
    `--exit-on-error`, then the runtime privileges checked. The service stays
    on the previous commit until the restore is verified.
+
+A stop at `step=backup authority` is not a schema failure. Every planned
+migration was applied (`schema=migrated`) and the service still runs the previous
+commit; the broker refused because the deployment backup role has no `USAGE` on a
+schema the plan created (see [Deployment backup broker](#deployment-backup-broker)).
+Grant it once as the cluster administrator, using the schema name in the message
+(`GRANT USAGE ON SCHEMA <name> TO box1902_backup;`, double-quoting a name that is
+not a plain lowercase identifier), then run the normal deploy. Nothing is restored
+or rerun; the broker says so and never points at the restore steps.
 
 #### After an interruption or a disconnect
 
@@ -1137,7 +1185,9 @@ trail. Keep `/var/lib/polypbase/deploy.lock`: the deploy uses it.
 - `polypbase_migrator` gains a passwordless local route to `box1902_migrator`
   only; the existing authentication of that role is unchanged. The web account
   gains nothing.
-- The backup broker is unchanged and called exactly as the deploy calls it.
+- The backup broker is unchanged and called exactly as the deploy calls it. The
+  backup-authority check adds no privilege: it is a read-only `psql` query run as
+  the migrator, and the broker grants nothing.
 
 #### Planned weekday history (`cultures.0027`)
 
