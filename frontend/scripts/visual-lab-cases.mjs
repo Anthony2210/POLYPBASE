@@ -171,20 +171,11 @@ async function captureZoneCases({
     ['edit', 'Modifier le relevé de salinité'],
   ]) {
     await go(zonePath, zoneIdentity);
-    const record = page.getByRole('button', {
-      name: 'Saisir une salinité',
-      exact: true,
-    });
-    if (await record.count()) {
-      await record.click();
-      if (mode === 'edit')
-        await page.getByRole('button', { name, exact: true }).click();
-    } else {
-      await page
-        .locator('.zone-salinity-summary-actions')
-        .getByRole('button', { name, exact: true })
-        .click();
-    }
+    await page
+      .getByRole('button', { name: 'Saisir une salinité', exact: true })
+      .click();
+    if (mode === 'edit')
+      await page.getByRole('button', { name, exact: true }).click();
     await page.mouse.move(0, 0);
     await frame(
       page.getByRole('dialog', {
@@ -201,17 +192,13 @@ async function captureZoneCases({
   await capture('zone-probe-range-dialog');
 
   await go(zonePath, zoneIdentity);
-  const more = page
+  await page
     .locator('.zone-page header')
-    .getByRole('button', { name: 'Plus d’actions', exact: true });
-  if (await more.count()) {
-    await more.click();
-    await page
-      .getByRole('menuitem', { name: 'Voir les boîtes', exact: true })
-      .click();
-  } else {
-    await page.locator('.zone-box-directory-trigger').click();
-  }
+    .getByRole('button', { name: 'Plus d’actions', exact: true })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Voir les boîtes', exact: true })
+    .click();
   const previewLink = page
     .locator('.zone-box-directory-page')
     .getByRole('link', { name: volumeBox, exact: true });
