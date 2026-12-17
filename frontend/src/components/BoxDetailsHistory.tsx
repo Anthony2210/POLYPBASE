@@ -50,7 +50,6 @@ type CorrectMovement = (
 ) => void;
 
 export default function BoxDetailsHistory({
-  boxCode,
   history,
   incoming,
   language,
@@ -61,7 +60,6 @@ export default function BoxDetailsHistory({
   onCorrectMovement,
   onSelectBox,
 }: {
-  boxCode: string;
   history: BoxHistoryState;
   incoming?: readonly IncomingSubculture[];
   language: Language;
@@ -119,9 +117,7 @@ export default function BoxDetailsHistory({
     )
       return false;
     if (!searchTokens.length) return true;
-    const searchable = normalizeSearch(
-      [boxCode, row.note, ...row.searchable].join(' '),
-    );
+    const searchable = normalizeSearch([row.note, ...row.searchable].join(' '));
     return searchTokens.every((token) => searchable.includes(token));
   });
   const visible = matching.slice(0, limit);

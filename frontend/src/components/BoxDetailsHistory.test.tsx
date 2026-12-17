@@ -114,7 +114,6 @@ function renderHistory(
   overrides: Partial<ComponentProps<typeof BoxDetailsHistory>> = {},
 ) {
   const props: ComponentProps<typeof BoxDetailsHistory> = {
-    boxCode: 'QA-CORAL-051',
     history: {
       events: [move()],
       loading: false,
@@ -154,7 +153,6 @@ function Tabs({ language }: { language: 'fr' | 'en' | 'ja' }) {
   const [tab, select] = useState<BoxInsightTab>('chart');
   return (
     <BoxInsights
-      boxCode="QA-CORAL-051"
       activeTab={tab}
       labels={getBoxInsightsLabels(createTranslator(language))}
       graph={null}
@@ -259,6 +257,15 @@ describe('box details history', () => {
       ]);
     },
   );
+
+  it('does not match every row on the box own code', async () => {
+    renderHistory();
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Rechercher' }),
+      'QA-CORAL-051',
+    );
+    expect(displayedRows()).toHaveLength(0);
+  });
 
   it('shows only flagged estimates, preserves zeroes, and does not infer a missing author', () => {
     renderHistory({

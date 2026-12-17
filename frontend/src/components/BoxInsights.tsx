@@ -32,7 +32,6 @@ export type BoxInsightTab = (typeof tabOrder)[number];
 
 export default function BoxInsights({
   boxId,
-  boxCode,
   activeTab,
   biologicalTimeline,
   incomingSubcultures,
@@ -54,7 +53,6 @@ export default function BoxInsights({
   onSelectTab,
 }: {
   boxId?: number;
-  boxCode: string;
   activeTab: BoxInsightTab;
   biologicalTimeline?: readonly BiologicalTimelineEntry[];
   incomingSubcultures?: readonly IncomingSubculture[];
@@ -199,7 +197,6 @@ export default function BoxInsights({
         >
           <BoxDetailsHistory
             key={boxId}
-            boxCode={boxCode}
             history={history}
             incoming={incomingSubcultures}
             language={language}

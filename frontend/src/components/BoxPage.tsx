@@ -1373,7 +1373,6 @@ export default function BoxPage({
           <section className="box-insights-section">
             <BoxInsights
               boxId={box.id}
-              boxCode={box.global_code}
               activeTab={activeInsightTab}
               graph={lineageGraph}
               graphError={lineageGraphError}
