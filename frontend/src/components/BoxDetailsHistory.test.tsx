@@ -606,6 +606,22 @@ describe('box details history', () => {
     expect(screen.queryByText('* Estimation')).toBeNull();
   });
 
+  it('shows the estimate legend for an estimated zero', () => {
+    renderHistory({
+      measurements: [
+        record(1, {
+          polyp_count: 0,
+          polyp_count_estimated: true,
+          ephyrae_count: 0,
+          ephyrae_count_estimated: false,
+          notes: null,
+        }),
+      ],
+    });
+    expect(screen.getByText('0*')).toBeDefined();
+    expect(screen.getByText('* Estimation')).toBeDefined();
+  });
+
   it('pages in batches of 24 and resets paging when a filter changes', async () => {
     const user = userEvent.setup();
     renderHistory({
