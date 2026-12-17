@@ -226,16 +226,19 @@ def check_movement_period_mismatch(*, organization_id, example_limit):
 
 
 def check_measurement_week_duplicates(*, organization_id, example_limit):
-    """Canonical measurements sharing one box and ISO week.
+    """Weekly-slot measurements sharing one box and ISO week.
 
     Source: check_biological_measurement_duplicates, the decision "one canonical
     reading per box and ISO week" and the partial unique constraint
-    unique_biological_measurement_per_box_week.
+    unique_biological_measurement_per_box_week, whose condition excludes
+    ``duplicate_of`` rows and ``origin=box_creation``. The check uses the same
+    ``weekly_slot()`` queryset: a Box-creation bonus never occupies the weekly
+    slot, so a bonus and a regular record in one week are not a duplicate.
 
-    Unit: one offending canonical measurement row, counted identically with and
+    Unit: one offending weekly-slot measurement row, counted identically with and
     without --organization-id.
     """
-    qs = BiologicalMeasurement.objects.canonical()
+    qs = BiologicalMeasurement.objects.weekly_slot()
     if organization_id is not None:
         qs = qs.filter(box__organization_id=organization_id)
     qs = qs.annotate(

@@ -123,6 +123,23 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
         self.assertEqual(result["count"], 1)
         self.assertEqual(len(result["examples"]), 1)
 
+    def test_measurement_week_duplicates_ignores_box_creation_bonus(self):
+        # A Box-creation bonus and a regular record share one ISO week. The
+        # partial unique constraint excludes origin=box_creation, so this is
+        # not a weekly duplicate (the bonus never occupies the weekly slot).
+        code, report = self.run_json()
+        self.assert_clean(report, "measurement_week_duplicates")
+        self._make_measurement(
+            self.box,
+            date(2026, 11, 25),
+            polyp_count=4,
+            origin=BiologicalMeasurement.Origin.BOX_CREATION,
+            observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
+            strobila_count=None,
+        )
+        code, report = self.run_json()
+        self.assert_clean(report, "measurement_week_duplicates")
+
     def test_foreign_zone_reference(self):
         code, report = self.run_json()
         self.assert_clean(report, "foreign_zone_reference")
