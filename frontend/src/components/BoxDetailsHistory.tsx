@@ -498,7 +498,7 @@ function MovementSummary({
   return (
     <>
       {eventLabel ? (
-        <strong className={styles.summaryEvent}>{eventLabel} </strong>
+        <strong className={styles.summaryEvent}>{eventLabel}</strong>
       ) : null}
       <span className={detailsClass}>{details}</span>
       {row.context ? (
@@ -526,7 +526,7 @@ function SubcultureSummary({
   let eventLabel = eventName;
   let detailsTemplate = template;
   let detailsClass = styles.summaryDetails;
-  let labelSeparator = ' ';
+  let labelSeparator = '';
 
   if (row.direction === 'incoming') {
     const separatorIndex = template.search(/[:：]/u);

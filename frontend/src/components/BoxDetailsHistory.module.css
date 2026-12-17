@@ -21,8 +21,10 @@
 
   .table {
     --history-actions-width: calc(2 * var(--space-8) + var(--space-1));
-    --history-columns: max-content max-content repeat(3, max-content)
-      minmax(0, 1fr) var(--history-actions-width);
+    --history-columns: minmax(max-content, 1.1fr) minmax(max-content, 1fr)
+      minmax(max-content, 0.8fr) minmax(max-content, 0.8fr)
+      minmax(max-content, 0.9fr) minmax(max-content, 1.4fr)
+      var(--history-actions-width);
 
     display: grid;
     grid-template-columns: var(--history-columns);
@@ -82,11 +84,11 @@
     grid-column: 7;
   }
 
-  /* Nested summary labels size the shared event track for every row. */
+  /* Keep merged routes adjacent to labels while spanning the count columns. */
   .summary {
     display: grid;
     grid-column: 2 / span 4;
-    grid-template-columns: subgrid;
+    grid-template-columns: max-content minmax(0, 1fr);
     column-gap: inherit;
   }
 
@@ -135,7 +137,7 @@
   }
 
   .number {
-    text-align: end;
+    text-align: start;
     font-variant-numeric: tabular-nums;
   }
 
