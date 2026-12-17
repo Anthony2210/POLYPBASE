@@ -353,9 +353,9 @@ export type OverviewMeasurementPoint = {
   ephyrae_count_estimated?: boolean | null;
   salinity_psu: string | null;
   period_temperature?: RecordPeriodTemperature | null;
-  duplicate_of?: number | null;
-  environment_source_box?: number | null;
-  environment_locations?: readonly BoxLocation[] | null;
+  readonly duplicate_of?: number | null;
+  readonly environment_source_box?: number | null;
+  readonly environment_locations?: readonly BoxLocation[] | null;
 };
 
 export type OverviewTemperaturePoint = {
