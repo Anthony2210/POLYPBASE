@@ -226,6 +226,20 @@
       "source_sha256": "9a4294ac779111ca07dab1b6a7012e86334ef29e99cf180c23a17d7ddbf8a9b7"
     }
   },
+  "boxDetailsShowMoreSingular": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e8fc242d390ab007152146f596a6f94dfbe9b37eb65c7aef7752e5b9d50f05c7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e8fc242d390ab007152146f596a6f94dfbe9b37eb65c7aef7752e5b9d50f05c7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8eb58a7d1043f7bc75bd736c8935c2f679d0e35087dae4a9fd00428e5d130ecc"
+    }
+  },
   "boxDetailsSubcultureFromDetails": {
     "fr": {
       "status": "ai",

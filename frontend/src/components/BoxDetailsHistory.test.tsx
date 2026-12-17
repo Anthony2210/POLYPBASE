@@ -597,7 +597,7 @@ describe('box details history', () => {
     expect(displayedRows()).toHaveLength(24);
     expect(screen.queryByText('* Estimation')).toBeNull();
     await user.click(
-      screen.getByRole('button', { name: 'Afficher 1 événements de plus' }),
+      screen.getByRole('button', { name: 'Afficher 1 événement de plus' }),
     );
     expect(screen.getByText('* Estimation')).toBeDefined();
 

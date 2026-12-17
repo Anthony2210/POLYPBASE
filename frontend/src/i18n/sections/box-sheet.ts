@@ -79,6 +79,11 @@ export const boxSheet = {
     en: 'Show {count} more events',
     ja: 'さらに{count}件のイベントを表示',
   },
+  boxDetailsShowMoreSingular: {
+    fr: 'Afficher {count} événement de plus',
+    en: 'Show {count} more event',
+    ja: 'さらに{count}件のイベントを表示',
+  },
   boxDetailsSubcultureFromDetails: {
     fr: '{count} polypes depuis {box}',
     en: '{count} polyps from {box}',

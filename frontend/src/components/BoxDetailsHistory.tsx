@@ -12,6 +12,7 @@ import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import {
   createTranslator,
   getLanguageLocale,
+  selectPluralForm,
   type Language,
   type Translator,
 } from '../i18n';
@@ -124,6 +125,7 @@ export default function BoxDetailsHistory({
     return searchTokens.every((token) => searchable.includes(token));
   });
   const visible = matching.slice(0, limit);
+  const remaining = Math.min(PAGE_SIZE, matching.length - visible.length);
   const hasVisibleEstimate = visible.some(
     (row) =>
       row.kind === 'record' &&
@@ -287,10 +289,16 @@ export default function BoxDetailsHistory({
           className={`secondary-button ${styles.more}`}
           onClick={() => setLimit((value) => value + PAGE_SIZE)}
         >
-          {t('boxDetailsShowMore').replace(
-            '{count}',
-            String(Math.min(PAGE_SIZE, matching.length - visible.length)),
-          )}
+          {selectPluralForm(language, remaining, {
+            one: t('boxDetailsShowMoreSingular').replace(
+              '{count}',
+              String(remaining),
+            ),
+            other: t('boxDetailsShowMore').replace(
+              '{count}',
+              String(remaining),
+            ),
+          })}
         </button>
       ) : null}
     </div>
