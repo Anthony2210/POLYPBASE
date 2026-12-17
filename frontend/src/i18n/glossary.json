@@ -1384,6 +1384,33 @@
       }
     },
     {
+      "id": "institution-probe",
+      "domain": "measurements",
+      "fr": "Sonde de la structure",
+      "en": "Institution probe",
+      "ja": "機関のセンサー",
+      "context": "A probe owned by the institution and not tied to one physical location.",
+      "usage": "Use for the institution-level probe selector; keep it distinct from a location probe.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "f043d00172f2fefd0a4a71bb3934ab23df35f428b7e16ed1207ebdd39df837cc",
+          "text_sha256": "f043d00172f2fefd0a4a71bb3934ab23df35f428b7e16ed1207ebdd39df837cc"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "f043d00172f2fefd0a4a71bb3934ab23df35f428b7e16ed1207ebdd39df837cc",
+          "text_sha256": "0c7f67114a18f13803dfac0804c658cb8bfec07963a48f63766a532ff98cba64"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "0c7f67114a18f13803dfac0804c658cb8bfec07963a48f63766a532ff98cba64",
+          "text_sha256": "d0eaef67217510078472c10f6f59487d1496cd481d46a92605a7e57a79f28eb2"
+        }
+      }
+    },
+    {
       "id": "polyps",
       "domain": "records",
       "fr": "Polypes",
