@@ -169,6 +169,34 @@ function openSalinity() {
   };
 }
 
+function closeSheetDialog() {
+  const dialog = screen.getByRole('dialog');
+  const close = within(dialog).getByRole('button', { name: t('close') });
+  expect(close.classList.contains('modal-close-button')).toBe(true);
+  fireEvent.click(close);
+  expect(screen.queryByRole('dialog')).toBeNull();
+}
+
+it('uses the shared close control for temperature, salinity, rename, and probes', async () => {
+  render(<ZoneDetailPage {...sheetProps('admin')} />);
+
+  fireEvent.click(
+    screen.getByRole('button', { name: t('manualTemperatureAction') }),
+  );
+  closeSheetDialog();
+
+  fireEvent.click(
+    screen.getByRole('button', { name: t('zoneSheetRecordSalinity') }),
+  );
+  closeSheetDialog();
+
+  await openAction(t('zoneSheetRename'));
+  closeSheetDialog();
+
+  await openAction(t('zoneSheetManageProbes'));
+  closeSheetDialog();
+});
+
 describe('manual temperature', () => {
   function openTemperature() {
     const trigger = screen.getByRole('button', {

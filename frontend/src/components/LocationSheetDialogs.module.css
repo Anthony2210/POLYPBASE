@@ -12,11 +12,6 @@
     box-shadow: var(--shadow-float);
   }
 
-  .close {
-    min-inline-size: var(--control-height);
-    padding-inline: var(--space-2);
-  }
-
   .addPanel {
     display: grid;
     gap: var(--space-2);
@@ -33,6 +28,10 @@
     align-items: start;
     justify-content: space-between;
     gap: var(--space-3);
+  }
+
+  .heading {
+    align-items: center;
   }
 
   .heading h2,

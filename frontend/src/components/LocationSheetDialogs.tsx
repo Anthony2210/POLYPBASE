@@ -45,7 +45,7 @@ export function SheetDialog({
             <h2 id={id}>{title}</h2>
             <button
               type="button"
-              className={`secondary-button ${styles.close}`}
+              className="modal-close-button"
               disabled={controls.isBusy}
               onClick={controls.close}
               aria-label={t('close')}
