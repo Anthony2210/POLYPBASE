@@ -379,6 +379,9 @@ Grant it once, as the cluster administrator (no write or DDL is granted):
 GRANT USAGE ON SCHEMA polypbase_extensions TO box1902_backup;
 ```
 
+Double-quote the schema name in that statement when it is not a plain lowercase
+identifier, for example `GRANT USAGE ON SCHEMA "Odd Schema" TO box1902_backup;`.
+
 Check the current authority read-only; an empty result means every non-system
 schema is readable, and any listed name is a schema to grant:
 

@@ -466,6 +466,23 @@ class BackupAuthorityTests(unittest.TestCase):
         self.assertIn("polypbase_extensions", message)
         self.assertIn("later_schema", message)
 
+    def test_an_unsafe_schema_name_is_quoted_in_the_fix(self):
+        with self.assertRaises(broker.BrokerError) as caught:
+            self.check(["Odd Schema"])
+        self.assertIn(
+            'GRANT USAGE ON SCHEMA "Odd Schema" TO box1902_backup',
+            str(caught.exception),
+        )
+
+    def test_quote_ident_only_leaves_plain_identifiers_bare(self):
+        self.assertEqual(
+            broker.quote_ident("polypbase_extensions"), "polypbase_extensions"
+        )
+        self.assertEqual(broker.quote_ident("Odd"), '"Odd"')
+        self.assertEqual(broker.quote_ident("Odd Schema"), '"Odd Schema"')
+        self.assertEqual(broker.quote_ident('a"b'), '"a""b"')
+        self.assertEqual(broker.quote_ident("1st"), '"1st"')
+
     def test_a_preflight_that_cannot_run_is_refused(self):
         with self.assertRaisesRegex(broker.BrokerError, "preflight could not run"):
             self.check([], status=1)

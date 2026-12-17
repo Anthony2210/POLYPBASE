@@ -884,6 +884,17 @@ def require_database_identity(database, env, identity, output):
         )
 
 
+# A plain lowercase identifier needs no quoting in SQL; anything else does.
+_PLAIN_IDENT = re.compile(r"[a-z_][a-z0-9_]*\Z")
+
+
+def quote_ident(name):
+    """Double-quote a name unless it is a plain lowercase identifier."""
+    if _PLAIN_IDENT.fullmatch(name):
+        return name
+    return '"' + name.replace('"', '""') + '"'
+
+
 def require_backup_authority(database, env, identity, output):
     """Fail closed if the deployment backup could not read every schema.
 
@@ -907,11 +918,11 @@ def require_backup_authority(database, env, identity, output):
         raise BrokerError("the backup-authority preflight could not run")
     unreadable = [line for line in lines if line]
     if unreadable:
+        grants = ", ".join(quote_ident(name) for name in unreadable)
         raise BrokerError(
             "the deployment backup cannot read every schema, so the next backup "
             f"would refuse: {', '.join(unreadable)}. One-time fix as the cluster "
-            f"administrator: GRANT USAGE ON SCHEMA {', '.join(unreadable)} "
-            f"TO {BACKUP_ROLE}"
+            f"administrator: GRANT USAGE ON SCHEMA {grants} TO {BACKUP_ROLE}"
         )
 
 
