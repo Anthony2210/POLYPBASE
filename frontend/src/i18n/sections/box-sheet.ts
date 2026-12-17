@@ -74,11 +74,6 @@ export const boxSheet = {
     en: 'Show {count} more events',
     ja: 'さらに{count}件のイベントを表示',
   },
-  boxDetailsShown: {
-    fr: 'affichés',
-    en: 'shown',
-    ja: '件表示',
-  },
   boxDetailsSubcultureFrom: {
     fr: 'Repiquage : {count} polypes depuis {box}',
     en: 'Transplant: {count} polyps from {box}',

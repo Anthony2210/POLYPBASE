@@ -131,7 +131,7 @@ export default function BoxDetailsHistory({
         title={t('overviewRefineList')}
         shown={visible.length}
         total={rows.length}
-        showingLabel={t('boxDetailsShown')}
+        showingLabel={t('zonesShowing')}
         fieldsClassName={styles.fields}
         headerAside={<span>* {t('measurementEstimation')}</span>}
       >
