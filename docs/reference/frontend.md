@@ -4,7 +4,7 @@
 
 The frontend is a React/TypeScript application built with Vite. `frontend/src/App.tsx` orchestrates global state, internal routing, and shared data loading for the institutional workspace. Specialized views and components live in `frontend/src/components/`, reusable calls in `frontend/src/api/`, and shared types in `frontend/src/types.ts`. Styles are brought together in `frontend/src/styles/index.css`.
 
-Startup loads only the profile, zones, and dashboard. It does not load the full box list: `data.boxes` contains only known boxes (opened details, recent access) and is complete only when `boxCollection.status` is `ready`. Zone views other than history and typed search request the full list via `requestBoxCollection` in `App.tsx`; Labels fetches its route-local paginated collection from `/api/boxes/?view=labels`. These routes display their own loading or error state. `needsFullBoxCollection` in `utils/boxCollection.ts` lists routes using `data.boxes`. Never display results, counts, or suggestions calculated from a partial list. Ordinary creation no longer loads this collection to predict a number: the server allocates the code in the creation transaction.
+Startup loads only the profile, zones, and dashboard. It does not load the full box list: `data.boxes` contains only known boxes (opened details, recent access) and is complete only when `boxCollection.status` is `ready`. The Locations index reads a route-local thermal summary and block list, and location details use `/api/boxes/?view=occupancy` for their total box count. Only the location box directory needs the full box collection. Labels fetches its route-local paginated collection from `/api/boxes/?view=labels`. These routes display their own loading or error state. `needsFullBoxCollection` in `utils/boxCollection.ts` lists routes using `data.boxes`. Never display results, counts, or suggestions calculated from a partial list. Ordinary creation no longer loads this collection to predict a number: the server allocates the code in the creation transaction.
 
 The M8/M9 extractions are integrated: `PilotageView`, `CreateBoxPanel`, their leaf components, `QrSearchModal` (eager import), and `BoxPage` are in `components/`. `BoxPage` owns local detail state and interactions, and `MovementCorrectionEditor` owns the editor opened from movement history; `App` retains mutations, caches, navigation, institution context, and recovery. The detail page's mount key combines institution and box. Source/AST tests must follow the actual owner after extraction without weakening assertions. The current architectural recommendation is not to split modules further solely because of line count; it is not a permanent ban on extraction.
 
@@ -23,6 +23,10 @@ After `printQrLabels` reports successful preparation, Labels opens the existing 
 `frontend/src/api/client.ts` handles shared requests, the organization header, and CSRF tokens. Do not create a second implementation of these mechanisms in a component.
 
 The React screens for external sharing are no longer mounted. The [sharing API contract](organizations-permissions-sharing.md#external-read-only-sharing) is separate from donation proposals.
+
+## Locations
+
+The index loads every page of `/api/thermal-zones/?include_thermal_monitoring=1&include_box_codes=1` and `/api/location-blocks/` for the active institution. It uses the server's active box count, current box codes, and four-hour monitoring. The grouping preference is stored on the profile as `locations_grouping`; search and filters are local to the page. Unassigned blocks and missing setpoints appear last. A location with a reading but no setpoint has no deviation level and is not classified as missing a reading. An unset capacity is neither full nor available; zero capacity is full.
 
 ## Request freshness: built-in guards and limits
 
@@ -103,8 +107,8 @@ release or deployment date.
   `reference_date`, not the device's date. Render one compact row per location,
   with the entire row acting as a link to `/zones/<id>` and ending with a
   chevron (the no-location group stays last without a link or chevron). Order
-  locations using the same ascending reference-temperature order as the
-  Locations page: target temperature, otherwise latest measured temperature,
+  locations in ascending reference-temperature order: target temperature,
+  otherwise latest measured temperature,
   with unknown values last and stable input order for ties. Each row shows:
   location name; recording progress (`x / y` with a thin bar, green when
   complete, keeping finished locations in the list); large four-hour mean with

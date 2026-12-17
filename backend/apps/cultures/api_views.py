@@ -455,10 +455,13 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
     )
 
 
-def thermal_zone_summary_queryset(queryset):
+def thermal_zone_summary_queryset(queryset, *, include_box_codes=False):
     """Attach only the latest readings needed by the zone summary serializer."""
 
     now = timezone.now()
+    box_fields = ["thermal_zone", "organization", "polyp_state_revision"]
+    if include_box_codes:
+        box_fields.extend(["global_code", "local_code", "merged_into_id"])
     # Explicit lookups avoid Django re-traversing the original reverse one-to-one
     # after the nested prefetch has already stored it under a different attribute.
     state_prefetches = [
@@ -476,7 +479,7 @@ def thermal_zone_summary_queryset(queryset):
                 status=Box.Status.ACTIVE,
                 organization_id=F("thermal_zone__organization_id"),
             )
-            .only("thermal_zone", "organization", "polyp_state_revision")
+            .only(*box_fields)
             .order_by(),
             to_attr="current_state_boxes",
         ),
@@ -3220,9 +3223,38 @@ class ThermalZoneListCreateAPIView(generics.ListCreateAPIView):
             if self.active_organization is not None
             else ThermalZone.objects.none()
         )
-        return thermal_zone_summary_queryset(queryset.select_related("block")).order_by(
-            "organization__name", "name"
+        include_box_codes = self.request.query_params.get("include_box_codes") == "1"
+        return thermal_zone_summary_queryset(
+            queryset.select_related("block"),
+            include_box_codes=include_box_codes,
+        ).order_by("organization__name", "name")
+
+    def list(self, request, *args, **kwargs):
+        include_monitoring = (
+            request.query_params.get("include_thermal_monitoring") == "1"
         )
+        include_box_codes = request.query_params.get("include_box_codes") == "1"
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        zones = list(page) if page is not None else list(queryset)
+        context = self.get_serializer_context()
+        if include_box_codes:
+            context["include_box_codes"] = True
+        if include_monitoring:
+            context["thermal_monitoring_batch"] = (
+                zones_thermal_monitoring_batch(zones, self.active_organization)
+                if self.active_organization is not None
+                else None
+            )
+        serializer = self.get_serializer(zones, many=True, context=context)
+        response = (
+            self.get_paginated_response(serializer.data)
+            if page is not None
+            else Response(serializer.data)
+        )
+        if include_monitoring:
+            response["Cache-Control"] = "no-store"
+        return response
 
     def get_serializer_context(self):
         context = super().get_serializer_context()

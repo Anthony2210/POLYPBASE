@@ -1535,6 +1535,45 @@ class ThermalZoneSerializer(serializers.ModelSerializer):
             return zone_thermal_control(obj)
         return zone_thermal_control(obj, probes=active)
 
+    def _box_codes(self, obj):
+        boxes = getattr(obj, "current_state_boxes", None)
+        if boxes is None:
+            boxes = obj.boxes.filter(
+                organization_id=obj.organization_id,
+                status=Box.Status.ACTIVE,
+                merged_into__isnull=True,
+            ).only("global_code", "local_code", "organization_id", "merged_into_id")
+        codes = set()
+        for box in boxes:
+            if (
+                box.organization_id != obj.organization_id
+                or box.merged_into_id is not None
+            ):
+                continue
+            if box.global_code:
+                codes.add(box.global_code)
+            if box.local_code:
+                codes.add(box.local_code)
+        return sorted(codes)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if self.context.get("include_box_codes"):
+            data["box_codes"] = self._box_codes(instance)
+        if "thermal_monitoring_batch" in self.context:
+            batch = self.context["thermal_monitoring_batch"]
+            summary = batch["zones"].get(str(instance.pk)) if batch else None
+            data["thermal_monitoring"] = (
+                {
+                    **summary,
+                    "window_start": batch["start"],
+                    "window_end": batch["end"],
+                }
+                if summary is not None
+                else None
+            )
+        return data
+
 
 THERMAL_ZONE_DUPLICATE_NAME_MESSAGE = "Une zone porte déjà ce nom dans cette structure."
 

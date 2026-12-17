@@ -833,6 +833,17 @@ export type ZoneSalinityMeasurement = {
   editable_until: string;
 };
 
+export type ThermalZoneMonitoring = {
+  zone_id: number;
+  mean_temperature_c: number | null;
+  target_temperature_c: string | null;
+  rounded_deviation_c: string | null;
+  deviation_level: 'normal' | 'watch' | 'out' | null;
+  series: [number, number][];
+  window_start?: string;
+  window_end?: string;
+};
+
 export type ThermalZone = {
   /** Nested block assignment returned by the location API when supported. */
   block?: LocationBlock | null;
@@ -846,6 +857,7 @@ export type ThermalZone = {
   salinity_psu: string | null;
   is_active: boolean;
   box_count: number;
+  box_codes?: string[];
   current_polyp_totals: { polyp_count: number; unknown_box_count: number };
   latest_temperature: {
     date: string;
@@ -858,6 +870,7 @@ export type ThermalZone = {
   latest_salinity: ZoneSalinityMeasurement | null;
   probes: Probe[];
   probe_monitoring?: ZoneProbeMonitoring;
+  thermal_monitoring?: ThermalZoneMonitoring | null;
 };
 
 export type Dashboard = {

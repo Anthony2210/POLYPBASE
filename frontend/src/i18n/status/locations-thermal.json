@@ -472,23 +472,7 @@
       "source_sha256": "c5378f3b1445cb99421f56957bc68cc6f86e678a3aecd304825d2201a52f8d45"
     }
   },
-  "temperatureShort": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "007955c0717546deac5939067a3bb148b3710457767d7325a4e89be69ab4115b",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "007955c0717546deac5939067a3bb148b3710457767d7325a4e89be69ab4115b",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "007955c0717546deac5939067a3bb148b3710457767d7325a4e89be69ab4115b",
-      "reviewer": "japanese-reviewer"
-    }
-  },
+
   "temperatureSincePreviousRecord": {
     "fr": {
       "status": "validated",
@@ -1141,6 +1125,230 @@
       "status": "validated",
       "source_sha256": "15b61974b2707a7b3d4201385e0f01f4ff5eb1f17c5639d98788ee5add2025cd",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "zonesEmpty": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b05d5b17610e452d1f71d532ae50f23b0ea6af9460a71eb57ea3e798c173ec11"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b05d5b17610e452d1f71d532ae50f23b0ea6af9460a71eb57ea3e798c173ec11"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "25b3d60540547f22dab1fd0213b1392433d8017bd7b294bade4bb20e192e8cc5"
+    }
+  },
+  "zonesFilterAllBlocks": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "51d901261624402f22fb435cf808ab33d150763b65a8b5fb2f04d743d13a74f9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "51d901261624402f22fb435cf808ab33d150763b65a8b5fb2f04d743d13a74f9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "63203e2a1c54106ee565254d9e8a36fd38b22e514881d700d5b917cbd4e87852"
+    }
+  },
+  "zonesFilterAllLevels": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6aac98d660bcdf24cde0191f127d26a836e8723a7b28bb6a758dd4d296db2738"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6aac98d660bcdf24cde0191f127d26a836e8723a7b28bb6a758dd4d296db2738"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d9c85efd760244d1941f706afe927f36dd48a4e41315be94452064512f704bee"
+    }
+  },
+  "zonesFilterBlock": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "8cfd5afa5ee285174409840af93fca14af530e1e08d4a5b215dcdccb9a56cd95"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "8cfd5afa5ee285174409840af93fca14af530e1e08d4a5b215dcdccb9a56cd95"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "211d0bb8cf4f5b5202c2a9b7996e483898644aa24714b1e10edd80a54ba4b560"
+    }
+  },
+  "zonesFilterEmpty": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "838eb7bc576f1d820b8677ab6f3555761ea2526a563b4fdff8a3fb199be6c06e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "838eb7bc576f1d820b8677ab6f3555761ea2526a563b4fdff8a3fb199be6c06e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "adeb0fccbb77fac1e656f2d4ad18aaf3ba6bf2a0367b68e367deaca611b062aa"
+    }
+  },
+  "zonesFilterNoReading": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f074dd6f91ac0e91fed3243390f0b245e268fb37463475ede6e49718cdcf234f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f074dd6f91ac0e91fed3243390f0b245e268fb37463475ede6e49718cdcf234f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "713f2bddd1808f8146f89c0faf3b19dec6658fd1383e44a67cb6f62178c7c572"
+    }
+  },
+  "zonesFilterOccupancyAvailable": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "54602b3636e9090526f4747d1b9788839998d72a0e3d1c7c92f029a1f5256979"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "54602b3636e9090526f4747d1b9788839998d72a0e3d1c7c92f029a1f5256979"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c4c39c6d3b52c3b76e786397ba73a948d2e17fed1657a501aeb2875a5ca7bb07"
+    }
+  },
+  "zonesFilterOccupancyFull": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ed182bc286658f2ebae60bb82cdcd207a16a9796128c64717edac070ffce0ddd"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ed182bc286658f2ebae60bb82cdcd207a16a9796128c64717edac070ffce0ddd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c355e76e84d7663b09d2687b79ab245859fb2e6a56b11ab330085eb1e5bf7043"
+    }
+  },
+  "zonesFilterTemperatureLevel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c5d3369d645b6e3c5c5ee94ef49f9060622f43a12aafe9abf5788b6719b7cac0"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c5d3369d645b6e3c5c5ee94ef49f9060622f43a12aafe9abf5788b6719b7cac0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b91ec97fd8f01f54576c022213a20a3c82b5a96c4c5f10293906dacd48dc96d1"
+    }
+  },
+  "zonesFilters": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "77031cc624dfd78fd097d031d2fcc9cdb752c600f6d6f1376d3321bed442e03b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "77031cc624dfd78fd097d031d2fcc9cdb752c600f6d6f1376d3321bed442e03b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8d10398eb001facf7325f235b3a0e773d5c4baff97e158538a2908210abe2038"
+    }
+  },
+  "zonesGroupBy": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cb1a84e0fa761e105c05e1d7090ff4efe02ae120443d6bc83acffed05405ec98"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cb1a84e0fa761e105c05e1d7090ff4efe02ae120443d6bc83acffed05405ec98"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "175b990a478cd25d99ec3a8252f97b4290feb3b121bd1e3eaefe89785b50e00c"
+    }
+  },
+  "zonesGroupingSaveError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b3e7fad032f2d0682987e53383fb096fd705f03fc8a0cef45f017ee90d70a8e8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b3e7fad032f2d0682987e53383fb096fd705f03fc8a0cef45f017ee90d70a8e8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4464b16314a9e15da2ab243588746478a85b035017b7d259cc6d594091fda649"
+    }
+  },
+  "zonesMeanTemperature4h": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a85cbeee7e7484fab5fedbaa54a46f5df1863547737776a8507720a58f0bd2d8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a85cbeee7e7484fab5fedbaa54a46f5df1863547737776a8507720a58f0bd2d8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9328832883389f086a211df5e17fb3af6a4d583c8d52319d9d75123174a59fe3"
+    }
+  },
+  "zonesNoTargetTemperature": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ff90cb5d4076bbb694e41276045936c5e57140299cdd699748ab8532090201c2"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ff90cb5d4076bbb694e41276045936c5e57140299cdd699748ab8532090201c2"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b33d955f9a8e928a30f99c47b3b2265e2d059848eea9e8ce27a28ede3dbdd9e"
+    }
+  },
+  "zonesSearchPlaceholder": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "60e9f55745ceae553f9e2ccf2302a77bcbc3a1ebf554aa96836bc6337318f908"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "60e9f55745ceae553f9e2ccf2302a77bcbc3a1ebf554aa96836bc6337318f908"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b75f201be5ef3ccb05cba1e8c51e44a86b52d244f3dd4bdbc01a4dccca95430f"
+    }
+  },
+  "zonesShowing": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ac176e40dd1c56741d3f82b28daeb22df782891d4015ac1fd260af65a125ddd6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ac176e40dd1c56741d3f82b28daeb22df782891d4015ac1fd260af65a125ddd6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "baaf53622a51d975235f276287bdc1b64aa4640c77142cbca076877d9eac6815"
     }
   },
   "zonesTitle": {

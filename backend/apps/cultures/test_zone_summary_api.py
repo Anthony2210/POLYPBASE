@@ -279,3 +279,137 @@ class ThermalZoneSummaryApiTests(TestCase):
             condensed["probe_monitoring"]["last_reading_at"], "2026-11-25T11:59:59Z"
         )
         self.assertFalse(condensed["probe_monitoring"]["manual_entry_available"])
+        self.assertNotIn("thermal_monitoring", zero)
+        self.assertNotIn("box_codes", zero)
+
+    @patch("django.utils.timezone.now", return_value=NOW)
+    def test_locations_list_monitoring_and_box_codes_query_count_is_constant(
+        self, _now
+    ):
+        for start, end in ((0, 2), (2, 29), (29, 50)):
+            for index in range(start, end):
+                self.create_zone(index, populated=index == 0 or 2 <= index <= 13)
+            with self.subTest(zone_count=end), self.assertNumQueries(15):
+                response = self.client.get(
+                    reverse("api_thermal_zone_list"),
+                    {
+                        "include_thermal_monitoring": "1",
+                        "include_box_codes": "1",
+                    },
+                    HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response["Cache-Control"], "no-store")
+                self.assertEqual(len(response.json()["results"]), end)
+
+    @patch("django.utils.timezone.now", return_value=NOW)
+    def test_locations_list_monitoring_and_box_codes_isolation_and_zero(self, _now):
+        self.organization.temperature_watch_threshold_c = "0.5"
+        self.organization.temperature_out_threshold_c = "1.5"
+        self.organization.save(
+            update_fields=[
+                "temperature_watch_threshold_c",
+                "temperature_out_threshold_c",
+            ]
+        )
+        zero_zone = self.create_zone(0, populated=True)
+        zero_zone.target_temperature_c = "0.0"
+        zero_zone.save(update_fields=["target_temperature_c"])
+
+        watch_zone = self.create_zone(1, populated=False)
+        watch_zone.target_temperature_c = "10.0"
+        watch_zone.save(update_fields=["target_temperature_c"])
+        watch_probe = watch_zone.probe_assignments.first().probe
+        TemperatureMeasurement.objects.create(
+            probe=watch_probe, measured_at=NOW - timedelta(minutes=10), temperature_c=11
+        )
+
+        empty_zone = self.create_zone(2, populated=False)
+        empty_zone.target_temperature_c = "18.0"
+        empty_zone.save(update_fields=["target_temperature_c"])
+
+        # Inactive and foreign boxes must never appear in box_codes.
+        Box.objects.create(
+            organization=self.organization,
+            thermal_zone=zero_zone,
+            strain=self.strain,
+            global_code="SSP-SUMMARY.inactive",
+            box_number="inactive",
+            status=Box.Status.INACTIVE,
+        )
+        keeper = zero_zone.boxes.filter(status=Box.Status.ACTIVE).first()
+        keeper.local_code = "LOC-KEEP-01"
+        keeper.save(update_fields=["local_code"])
+        Box.objects.create(
+            organization=self.other_organization,
+            thermal_zone=zero_zone,
+            strain=self.strain,
+            global_code="SSP-SUMMARY.foreign-box",
+            box_number="foreign-box",
+            status=Box.Status.ACTIVE,
+        )
+        # Foreign probe linked to empty_zone must never contribute readings.
+        foreign_probe = Probe.objects.create(
+            organization=self.other_organization,
+            thermal_zone=empty_zone,
+            code="FOREIGN-P",
+            probe_type=Probe.ProbeType.IMINILIDE,
+            external_serial="foreign-mon",
+            external_channel=0,
+        )
+        ProbeLocationAssignment.objects.create(
+            probe=foreign_probe,
+            thermal_zone=empty_zone,
+            valid_from=NOW - timedelta(days=1),
+        )
+        TemperatureMeasurement.objects.create(
+            probe=foreign_probe, measured_at=NOW, temperature_c=25
+        )
+        ThermalZone.objects.create(
+            organization=self.other_organization, name="Other institution zone"
+        )
+
+        response = self.client.get(
+            reverse("api_thermal_zone_list"),
+            {
+                "include_thermal_monitoring": "1",
+                "include_box_codes": "1",
+            },
+            HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+        )
+        self.assertEqual(response.status_code, 200)
+        rows = {row["id"]: row for row in response.json()["results"]}
+        self.assertEqual(set(rows), {zero_zone.pk, watch_zone.pk, empty_zone.pk})
+
+        zero_payload = rows[zero_zone.pk]
+        self.assertEqual(zero_payload["thermal_monitoring"]["mean_temperature_c"], 0)
+        self.assertEqual(
+            zero_payload["thermal_monitoring"]["deviation_level"], "normal"
+        )
+        self.assertEqual(
+            zero_payload["thermal_monitoring"]["rounded_deviation_c"], "0.0"
+        )
+        self.assertTrue(len(zero_payload["thermal_monitoring"]["series"]) >= 1)
+        self.assertIn("LOC-KEEP-01", zero_payload["box_codes"])
+        self.assertIn("SSP-SUMMARY.00-0", zero_payload["box_codes"])
+        self.assertNotIn("SSP-SUMMARY.inactive", zero_payload["box_codes"])
+        self.assertNotIn("SSP-SUMMARY.foreign-box", zero_payload["box_codes"])
+
+        watch_payload = rows[watch_zone.pk]
+        self.assertEqual(watch_payload["thermal_monitoring"]["mean_temperature_c"], 11)
+        self.assertEqual(
+            watch_payload["thermal_monitoring"]["deviation_level"], "watch"
+        )
+
+        self.assertEqual(
+            watch_payload["box_codes"],
+            ["SSP-SUMMARY.01-0", "SSP-SUMMARY.01-1", "SSP-SUMMARY.01-2"],
+        )
+        self.assertNotIn("SSP-SUMMARY.01-0", zero_payload["box_codes"])
+
+        empty_payload = rows[empty_zone.pk]
+        self.assertNotIn("LOC-KEEP-01", empty_payload["box_codes"])
+        self.assertNotIn("SSP-SUMMARY.00-0", empty_payload["box_codes"])
+        self.assertIsNone(empty_payload["thermal_monitoring"]["mean_temperature_c"])
+        self.assertIsNone(empty_payload["thermal_monitoring"]["deviation_level"])
+        self.assertEqual(empty_payload["thermal_monitoring"]["series"], [])

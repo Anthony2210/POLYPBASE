@@ -335,7 +335,7 @@ async function demoPage(
           results: [],
           timezone: url.searchParams.get('timezone'),
         });
-      if (path === '/api/thermal-zones/')
+      if (path === '/api/thermal-zones/' || path === '/api/location-blocks/')
         return json({ count: 0, next: null, previous: null, results: [] });
       if (path === '/api/exports/options/') {
         return json({
@@ -657,6 +657,7 @@ test('phone navigation moves a visible non-color current indicator', async (t) =
   await assertPhoneDestination(nav, 'Labels');
   await nav.getByRole('button', { name: 'Locations', exact: true }).tap();
   await page.waitForURL(`${origin}/zones`);
+  await page.getByText('No location to display.', { exact: true }).waitFor();
   await assertPhoneDestination(nav, 'Locations');
 });
 

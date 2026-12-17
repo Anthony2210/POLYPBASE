@@ -1135,6 +1135,114 @@
       }
     },
     {
+      "id": "temperature-level",
+      "domain": "measurements",
+      "fr": "Niveau de température",
+      "en": "Temperature level",
+      "ja": "水温レベル",
+      "context": "A classification assigned by the server to the four-hour temperature deviation.",
+      "usage": "Use as the Locations filter label for Normal, Watch and Out of range.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "c5d3369d645b6e3c5c5ee94ef49f9060622f43a12aafe9abf5788b6719b7cac0",
+          "text_sha256": "c5d3369d645b6e3c5c5ee94ef49f9060622f43a12aafe9abf5788b6719b7cac0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "c5d3369d645b6e3c5c5ee94ef49f9060622f43a12aafe9abf5788b6719b7cac0",
+          "text_sha256": "b91ec97fd8f01f54576c022213a20a3c82b5a96c4c5f10293906dacd48dc96d1"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "b91ec97fd8f01f54576c022213a20a3c82b5a96c4c5f10293906dacd48dc96d1",
+          "text_sha256": "ea8f836e5f550f51626ac2501891d87bfaafe9a521b67adf01c3a64f14b0eccd"
+        }
+      }
+    },
+    {
+      "id": "temperature-no-reading",
+      "domain": "measurements",
+      "fr": "Sans mesure",
+      "en": "No reading",
+      "ja": "測定なし",
+      "context": "A location has no four-hour mean temperature reading.",
+      "usage": "Use for missing readings, not for zero or a reading with no setpoint.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "f074dd6f91ac0e91fed3243390f0b245e268fb37463475ede6e49718cdcf234f",
+          "text_sha256": "f074dd6f91ac0e91fed3243390f0b245e268fb37463475ede6e49718cdcf234f"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "f074dd6f91ac0e91fed3243390f0b245e268fb37463475ede6e49718cdcf234f",
+          "text_sha256": "713f2bddd1808f8146f89c0faf3b19dec6658fd1383e44a67cb6f62178c7c572"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "713f2bddd1808f8146f89c0faf3b19dec6658fd1383e44a67cb6f62178c7c572",
+          "text_sha256": "3b07a030443e082a1c422c64535d3dc937fb8b957a907355a578ccc0a221afb6"
+        }
+      }
+    },
+    {
+      "id": "temperature-mean-four-hours",
+      "domain": "measurements",
+      "fr": "Temp. moy. 4 h",
+      "en": "4 h mean temp.",
+      "ja": "4時間平均水温",
+      "context": "The average temperature over the server’s four-hour monitoring window.",
+      "usage": "Use for the short Locations card label; do not use for the latest individual reading.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "a85cbeee7e7484fab5fedbaa54a46f5df1863547737776a8507720a58f0bd2d8",
+          "text_sha256": "a85cbeee7e7484fab5fedbaa54a46f5df1863547737776a8507720a58f0bd2d8"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "a85cbeee7e7484fab5fedbaa54a46f5df1863547737776a8507720a58f0bd2d8",
+          "text_sha256": "9328832883389f086a211df5e17fb3af6a4d583c8d52319d9d75123174a59fe3"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "9328832883389f086a211df5e17fb3af6a4d583c8d52319d9d75123174a59fe3",
+          "text_sha256": "5b4f570a90ba8c36aac5135bad89c317dd13a8767896c6881d274323d9f92d12"
+        }
+      }
+    },
+    {
+      "id": "temperature-no-target",
+      "domain": "measurements",
+      "fr": "Sans consigne",
+      "en": "No target",
+      "ja": "設定値なし",
+      "context": "A location has no configured temperature setpoint.",
+      "usage": "Use for the temperature grouping without a setpoint. This is independent of whether the location has a reading.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "ff90cb5d4076bbb694e41276045936c5e57140299cdd699748ab8532090201c2",
+          "text_sha256": "ff90cb5d4076bbb694e41276045936c5e57140299cdd699748ab8532090201c2"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "ff90cb5d4076bbb694e41276045936c5e57140299cdd699748ab8532090201c2",
+          "text_sha256": "4b33d955f9a8e928a30f99c47b3b2265e2d059848eea9e8ce27a28ede3dbdd9e"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "4b33d955f9a8e928a30f99c47b3b2265e2d059848eea9e8ce27a28ede3dbdd9e",
+          "text_sha256": "7ffcf17052ca71803a93fbe1f9b04900216770b8e3da96f026eae629afc887eb"
+        }
+      }
+    },
+    {
       "id": "temperature-level-normal",
       "domain": "measurements",
       "fr": "Normal",
@@ -1821,6 +1929,60 @@
           "status": "ai",
           "source_sha256": "feb35381f4460e5ffd3fe80768f30937baeb0e3df7aa13d1891a7131521e2abd",
           "text_sha256": "e8d27699775eb44f23031929892f6b4566309b7eba968c32b5b0e77e4594c8a3"
+        }
+      }
+    },
+    {
+      "id": "location-space-available",
+      "domain": "locations",
+      "fr": "Place libre",
+      "en": "Space available",
+      "ja": "空きあり",
+      "context": "The active box count is below the configured location capacity.",
+      "usage": "Use as the Locations occupancy filter. Unknown capacity is not classified as available.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "54602b3636e9090526f4747d1b9788839998d72a0e3d1c7c92f029a1f5256979",
+          "text_sha256": "54602b3636e9090526f4747d1b9788839998d72a0e3d1c7c92f029a1f5256979"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "54602b3636e9090526f4747d1b9788839998d72a0e3d1c7c92f029a1f5256979",
+          "text_sha256": "c4c39c6d3b52c3b76e786397ba73a948d2e17fed1657a501aeb2875a5ca7bb07"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "c4c39c6d3b52c3b76e786397ba73a948d2e17fed1657a501aeb2875a5ca7bb07",
+          "text_sha256": "eaf9a2093001e2dab924355ee530bd373a4af14042b2be932425bc7ca8089c67"
+        }
+      }
+    },
+    {
+      "id": "location-full",
+      "domain": "locations",
+      "fr": "Pleins (y compris au-delà de la capacité)",
+      "en": "Full (including over capacity)",
+      "ja": "満杯（上限超過を含む）",
+      "context": "The active box count meets or exceeds the configured capacity, including zero capacity.",
+      "usage": "Use as the Locations occupancy filter; unset capacity is not classified as full.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "ed182bc286658f2ebae60bb82cdcd207a16a9796128c64717edac070ffce0ddd",
+          "text_sha256": "ed182bc286658f2ebae60bb82cdcd207a16a9796128c64717edac070ffce0ddd"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "ed182bc286658f2ebae60bb82cdcd207a16a9796128c64717edac070ffce0ddd",
+          "text_sha256": "c355e76e84d7663b09d2687b79ab245859fb2e6a56b11ab330085eb1e5bf7043"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "c355e76e84d7663b09d2687b79ab245859fb2e6a56b11ab330085eb1e5bf7043",
+          "text_sha256": "5c2da9cf3a2302cf7f5ad7a91ee596d532c2bcf05998cde7701af1420a6e3559"
         }
       }
     },
