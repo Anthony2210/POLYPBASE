@@ -353,7 +353,11 @@ function HistoryRow({
         <div role="cell" aria-colspan={3} className={styles.summary}>
           {row.kind === 'move' ? (
             <>
-              <MovementPath from={row.from} to={row.to} t={t} />
+              {row.observationAnchor ? (
+                <strong>{row.to}</strong>
+              ) : (
+                <MovementPath from={row.from} to={row.to} t={t} />
+              )}
               {row.context ? (
                 <small className={styles.context}>{row.context}</small>
               ) : null}

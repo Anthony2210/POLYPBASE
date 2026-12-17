@@ -47,6 +47,7 @@ export type BoxDetailsRow = Row &
         to?: string;
         correctionId?: number;
         context?: string;
+        observationAnchor?: boolean;
       }
     | {
         kind: 'subculture';
@@ -184,6 +185,7 @@ function moveRows(
       id: 'starting-location',
       kind: 'move',
       eventLabel: t('historyStartingLocation'),
+      observationAnchor: !assignment,
       to: initial.thermal_zone.name,
       author: formatReadableUserIdentity(assignment?.actor),
       note: assignment?.notes ?? '',

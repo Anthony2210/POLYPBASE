@@ -340,6 +340,23 @@ describe('box details history', () => {
     expect(screen.getByText('Repiquage').querySelector('svg')).toBeNull();
   });
 
+  it('does not present a starting-location observation as a recorded placement', () => {
+    renderHistory({
+      history: {
+        events: [],
+        startingLocation: {
+          observed_on: '2025-01-08',
+          thermal_zone: { id: 8, name: 'Étagère Ouest' },
+        },
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+    });
+    expect(screen.getByRole('cell', { name: 'Étagère Ouest' })).toBeDefined();
+    expect(screen.queryByRole('cell', { name: /Placée dans/ })).toBeNull();
+  });
+
   it('opens the existing move callback only from an eligible row, with its stable trigger', async () => {
     const user = userEvent.setup();
     const onCorrectMovement = vi.fn();
