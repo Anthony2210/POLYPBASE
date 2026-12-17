@@ -52,6 +52,10 @@ class BiologicalMeasurementCreateSerializer(serializers.ModelSerializer):
             estimated = attrs.get(
                 estimated_field, getattr(self.instance, estimated_field, False)
             )
+            if self.instance is None and count_field not in attrs and estimated is True:
+                raise serializers.ValidationError(
+                    {estimated_field: "An estimate requires a count."}
+                )
             if count is None and estimated is True:
                 raise serializers.ValidationError(
                     {estimated_field: "An estimate requires a count."}

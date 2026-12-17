@@ -251,6 +251,8 @@ class MeasurementWriteServiceTests(TestCase):
                 "polyp_count": None,
                 "polyp_count_estimated": True,
             },
+            {"measured_on": self.day, "polyp_count_estimated": True},
+            {"measured_on": self.day, "ephyrae_count_estimated": True},
             {"measured_on": self.day, "strobila_count": None},
             {"measured_on": self.day, "culture_status": "invalid"},
             {"measured_on": self.day, "salinity_psu": "12.345"},
@@ -269,6 +271,17 @@ class MeasurementWriteServiceTests(TestCase):
         with self.assertRaises(MeasurementWriteInvalid):
             self.correct(row, {"strobila_count": None})
         self.assertEqual(self.snapshot(), before)
+
+    def test_explicit_zero_count_can_be_marked_as_estimated(self):
+        row = self.create(
+            {
+                "measured_on": self.day,
+                "polyp_count": 0,
+                "polyp_count_estimated": True,
+            }
+        )
+        self.assertEqual(row.polyp_count, 0)
+        self.assertIs(row.polyp_count_estimated, True)
 
     def test_same_week_duplicate_including_zero_has_no_effect(self):
         row = self.create({"measured_on": self.day, "polyp_count": 0})
