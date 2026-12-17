@@ -15,9 +15,9 @@
 
   .link {
     display: inline-flex;
-    min-block-size: var(--control-height-base);
+    min-block-size: 0;
     align-items: center;
-    padding-inline: var(--space-3);
+    padding: 0 var(--space-3) var(--space-2);
     border-block-end: 2px solid transparent;
 
     color: var(--color-ink-soft);
