@@ -24,6 +24,9 @@
     --history-columns: minmax(0, 1fr) max-content repeat(3, max-content)
       minmax(0, 1fr) var(--history-actions-width);
 
+    display: grid;
+    grid-template-columns: var(--history-columns);
+    column-gap: var(--space-3);
     overflow: hidden;
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
@@ -31,10 +34,11 @@
   }
 
   .row {
+    grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: var(--history-columns);
+    grid-template-columns: subgrid;
     align-items: center;
-    column-gap: var(--space-3);
+    column-gap: inherit;
     row-gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     font-size: var(--font-size-ui-086);
@@ -78,8 +82,25 @@
     grid-column: 7;
   }
 
+  /* Nested summary labels size the shared event track for every row. */
   .summary {
+    display: grid;
     grid-column: 2 / span 4;
+    grid-template-columns: subgrid;
+    column-gap: inherit;
+  }
+
+  .summaryEvent {
+    grid-column: 1;
+    color: var(--color-ink);
+  }
+
+  .summaryDetails {
+    grid-column: 2 / -1;
+  }
+
+  .summaryDetailsFull {
+    grid-column: 1 / -1;
   }
 
   .summary a {
@@ -106,6 +127,7 @@
 
   .context {
     display: block;
+    grid-column: 1 / -1;
   }
 
   .number {
@@ -181,6 +203,8 @@
   }
   .history[data-layout="phone"] .summary {
     grid-area: 3 / 1 / auto / -1;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--space-3);
   }
 
   .history[data-layout="phone"] .number {

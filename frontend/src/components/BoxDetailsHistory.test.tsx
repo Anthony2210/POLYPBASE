@@ -413,6 +413,9 @@ describe('box details history', () => {
     const onSelectBox = vi.fn();
     renderHistory({ onSelectBox });
     const row = within(screen.getByRole('row', { name: /QA-CORAL-052/ }));
+    const summary = row.getByRole('cell', { name: /QA-CORAL-052/ });
+    expect(summary.getAttribute('aria-colspan')).toBe('4');
+    expect(within(summary).getByText('Repiquage').tagName).toBe('STRONG');
     const children = row.getAllByRole('link');
     expect(children.map((link) => link.parentElement?.textContent)).toEqual([
       '0 polypes vers QA-CORAL-052',
@@ -439,7 +442,9 @@ describe('box details history', () => {
       1,
     );
     const parent = screen.getByRole('link', { name: 'QA-CORAL-051' });
-    expect(parent.parentElement?.textContent).toBe(
+    const summary = parent.closest('[role="cell"]');
+    expect(summary?.getAttribute('aria-colspan')).toBe('4');
+    expect(summary?.textContent).toBe(
       'Repiquage : 0 polypes depuis QA-CORAL-051',
     );
     expect(screen.getByText('Relevé')).toBeDefined();

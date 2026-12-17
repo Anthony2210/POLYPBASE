@@ -1,5 +1,11 @@
 import { MessageSquareText } from 'lucide-react';
-import { useMemo, useRef, useState, type MouseEvent } from 'react';
+import {
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import type { BoxHistoryState } from '../hooks/useBoxHistory';
 import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 
@@ -346,30 +352,20 @@ function HistoryRow({
           ))}
         </>
       ) : (
-        <div role="cell" aria-colspan={4} className={styles.summary}>
+        <div
+          role="cell"
+          aria-colspan={4}
+          aria-label={
+            row.kind === 'move'
+              ? movementAccessibleLabel(row, t)
+              : row.kind === 'subculture'
+                ? subcultureAccessibleLabel(row, t)
+                : ''
+          }
+          className={styles.summary}
+        >
           {row.kind === 'move' ? (
-            <>
-              {row.observationAnchor ? (
-                <>
-                  <strong>{row.eventLabel}</strong>{' '}
-                  <strong>{row.to ?? missing}</strong>
-                </>
-              ) : row.from ? (
-                <>
-                  <strong>{row.eventLabel}</strong>{' '}
-                  <MovementPath from={row.from} to={row.to} t={t} />
-                </>
-              ) : row.to ? (
-                <MovementPath from={row.from} to={row.to} t={t} />
-              ) : (
-                <>
-                  <strong>{row.eventLabel}</strong> {missing}
-                </>
-              )}
-              {row.context ? (
-                <small className={styles.context}>{row.context}</small>
-              ) : null}
-            </>
+            <MovementSummary row={row} t={t} />
           ) : row.kind === 'subculture' ? (
             <SubcultureSummary row={row} t={t} onSelectBox={onSelectBox} />
           ) : null}
@@ -406,6 +402,94 @@ function HistoryRow({
   );
 }
 
+function movementAccessibleLabel(
+  row: Extract<BoxDetailsRow, { kind: 'move' }>,
+  t: Translator,
+) {
+  let summary: string;
+
+  if (row.observationAnchor) {
+    summary = `${row.eventLabel} ${row.to ?? missing}`;
+  } else if (row.from) {
+    summary = `${row.eventLabel} ${row.from} → ${row.to ?? missing}`;
+  } else if (row.to) {
+    summary = t('boxDetailsPlacedIn').replace('{destination}', row.to);
+  } else {
+    summary = `${row.eventLabel} ${missing}`;
+  }
+
+  return row.context ? `${summary} ${row.context}` : summary;
+}
+
+function subcultureAccessibleLabel(
+  row: Extract<BoxDetailsRow, { kind: 'subculture' }>,
+  t: Translator,
+) {
+  if (!row.targets.length) return missing;
+
+  const template = t(
+    row.direction === 'incoming'
+      ? 'boxDetailsSubcultureFrom'
+      : 'boxDetailsSubcultureTo',
+  );
+  const details = row.targets.map(({ code, count }) =>
+    template
+      .replace('{count}', String(count ?? missing))
+      .replace('{box}', code),
+  );
+
+  return row.direction === 'incoming'
+    ? details.join(' ')
+    : `${t('subcultureEvent')} ${details.join(' ')}`;
+}
+
+function MovementSummary({
+  row,
+  t,
+}: {
+  row: Extract<BoxDetailsRow, { kind: 'move' }>;
+  t: Translator;
+}) {
+  let eventLabel = row.eventLabel;
+  let detailsClass = styles.summaryDetails;
+  let details: ReactNode;
+
+  if (row.observationAnchor) {
+    details = <strong>{row.to ?? missing}</strong>;
+  } else if (row.from) {
+    details = (
+      <>
+        {row.from} → {row.to ? <strong>{row.to}</strong> : missing}
+      </>
+    );
+  } else if (row.to) {
+    const [prefix, suffix = ''] =
+      t('boxDetailsPlacedIn').split('{destination}');
+    eventLabel = prefix.trim();
+    details = (
+      <>
+        <strong>{row.to}</strong>
+        {suffix}
+      </>
+    );
+    if (!eventLabel) detailsClass += ` ${styles.summaryDetailsFull}`;
+  } else {
+    details = missing;
+  }
+
+  return (
+    <>
+      {eventLabel ? (
+        <strong className={styles.summaryEvent}>{eventLabel} </strong>
+      ) : null}
+      <span className={detailsClass}>{details}</span>
+      {row.context ? (
+        <small className={styles.context}>{row.context}</small>
+      ) : null}
+    </>
+  );
+}
+
 function SubcultureSummary({
   row,
   t,
@@ -415,76 +499,74 @@ function SubcultureSummary({
   t: Translator;
   onSelectBox: OpenBox;
 }) {
-  if (!row.targets.length) return missing;
   const template = t(
     row.direction === 'incoming'
       ? 'boxDetailsSubcultureFrom'
       : 'boxDetailsSubcultureTo',
   );
+  const eventName = t('subcultureEvent');
+  let eventLabel = eventName;
+  let detailsTemplate = template;
+  let detailsClass = styles.summaryDetails;
+  let labelSeparator = ' ';
+
+  if (row.direction === 'incoming') {
+    const separatorIndex = template.search(/[:：]/u);
+    if (separatorIndex < 0) {
+      eventLabel = '';
+      detailsClass += ` ${styles.summaryDetailsFull}`;
+    } else {
+      eventLabel = template.slice(0, separatorIndex + 1).trimEnd();
+      const remainder = template.slice(separatorIndex + 1);
+      labelSeparator = /^\s/u.test(remainder) ? ' ' : '';
+      detailsTemplate = remainder.trimStart();
+    }
+  }
+
+  if (!row.targets.length)
+    return <span className={detailsClass}>{missing}</span>;
+
   return (
     <>
-      {row.direction === 'outgoing' ? (
-        <>
-          <strong>{t('subcultureEvent')}</strong>{' '}
-        </>
+      {eventLabel ? (
+        <strong className={styles.summaryEvent}>
+          {eventLabel}
+          {labelSeparator}
+        </strong>
       ) : null}
-      {row.targets.map(({ id, code, count }, index) => {
-        const [before, after] = template
-          .replace('{count}', String(count ?? missing))
-          .split('{box}');
-        function open(event: MouseEvent<HTMLAnchorElement>) {
-          if (
-            event.button !== 0 ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.shiftKey ||
-            event.altKey
-          )
-            return;
-          event.preventDefault();
-          onSelectBox(id, code);
-        }
-        return (
-          <span key={id}>
-            {index > 0 ? <br /> : null}
-            {before}
-            <a href={`/boxes/${encodeURIComponent(code)}`} onClick={open}>
-              {code}
-            </a>
-            {after}
-          </span>
-        );
-      })}
+      <span className={detailsClass}>
+        {row.targets.map(({ id, code, count }, index) => {
+          const [before, after = ''] = detailsTemplate
+            .replace('{count}', String(count ?? missing))
+            .split('{box}');
+          function open(event: MouseEvent<HTMLAnchorElement>) {
+            if (
+              event.button !== 0 ||
+              event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return;
+            event.preventDefault();
+            onSelectBox(id, code);
+          }
+          return (
+            <span key={id}>
+              {index > 0 ? <br /> : null}
+              {before}
+              <a href={`/boxes/${encodeURIComponent(code)}`} onClick={open}>
+                {code}
+              </a>
+              {after}
+            </span>
+          );
+        })}
+      </span>
     </>
   );
 }
 
 function displayCount(value: number | null, estimated: boolean | null) {
   return value == null ? missing : `${value}${estimated === true ? '*' : ''}`;
-}
-
-function MovementPath({
-  from,
-  to,
-  t,
-}: {
-  from?: string;
-  to?: string;
-  t: Translator;
-}) {
-  if (from)
-    return (
-      <>
-        {from} → {to ? <strong>{to}</strong> : missing}
-      </>
-    );
-  if (!to) return missing;
-  const [before, after] = t('boxDetailsPlacedIn').split('{destination}');
-  return (
-    <>
-      {before}
-      <strong>{to}</strong>
-      {after}
-    </>
-  );
 }
