@@ -13,6 +13,7 @@
   }
 
   .groupControl {
+    --segmented-control-height: var(--control-height);
     display: grid;
     gap: var(--space-1);
     color: var(--color-muted);
