@@ -290,7 +290,6 @@
   color: var(--color-muted);
 }
 
-
 .zone-functional-section {
   padding: var(--space-3);
   align-content: start;
@@ -609,7 +608,6 @@
   .zone-page-section {
     padding: var(--space-3);
   }
-
 
   .zone-recent-movement-columns {
     grid-template-columns: minmax(0, 1fr);

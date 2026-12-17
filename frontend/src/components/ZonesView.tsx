@@ -516,6 +516,7 @@ function TemperatureControlPanel({
   t: Translator;
 }) {
   const probeMonitoring = zone.probe_monitoring;
+  const hasAssignedProbe = zone.probes.length > 0;
   const hasConnectedProbe = probeMonitoring?.has_collected_probes === true;
   const noConnectedProbe = probeMonitoring?.has_collected_probes === false;
   const chart = useZoneChartReadings(zone, hasConnectedProbe);
@@ -658,7 +659,14 @@ function TemperatureControlPanel({
             </h2>
           </div>
           {noConnectedProbe ? (
-            <EmptyState compact title={t('probeNoConnectedProbe')} />
+            <EmptyState
+              compact
+              title={
+                hasAssignedProbe
+                  ? t('probeNoRecentReading')
+                  : t('probeNoConnectedProbe')
+              }
+            />
           ) : null}
         </section>
       )}
@@ -702,11 +710,7 @@ function TemperatureEntryModal({
 }) {
   const errorId = useId();
   return (
-    <SheetDialog
-      title={t('manualTemperatureAction')}
-      onClose={onCancel}
-      t={t}
-    >
+    <SheetDialog title={t('manualTemperatureAction')} onClose={onCancel} t={t}>
       {({ initialFocusRef, isBusy, close, submit }) => (
         <form
           className={`fake-form ${styles.form}`}

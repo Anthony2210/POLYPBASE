@@ -240,9 +240,9 @@ describe('manual temperature', () => {
     expect(props.onRecordManualTemperature).not.toHaveBeenCalled();
 
     const reopened = openTemperature().dialog;
-    expect(
-      (reopened.getByRole('spinbutton') as HTMLInputElement).value,
-    ).toBe('');
+    expect((reopened.getByRole('spinbutton') as HTMLInputElement).value).toBe(
+      '',
+    );
   });
 });
 
@@ -443,6 +443,33 @@ describe('manual salinity', () => {
         name: t('commonEditSalinityMeasurement'),
       }),
     ).toBeNull();
+  });
+});
+
+describe('probe chart empty state', () => {
+  it('shows the disconnected message only when no probe is assigned', () => {
+    render(<ZoneDetailPage {...sheetProps('viewer')} />);
+    expect(screen.getByText(t('probeNoConnectedProbe'))).toBeTruthy();
+    expect(screen.queryByText(t('probeNoRecentReading'))).toBeNull();
+  });
+
+  it('shows a no-recent-reading message when an assigned probe has no readings', () => {
+    const assignedZone = {
+      ...zone,
+      probes: [
+        {
+          id: 91,
+          code: 'QA-P91',
+          probe_type: 'temperature',
+          location: 'North',
+          is_active: true,
+          is_collected: false,
+        },
+      ],
+    };
+    render(<ZoneDetailPage {...sheetProps('viewer')} zone={assignedZone} />);
+    expect(screen.getByText(t('probeNoRecentReading'))).toBeTruthy();
+    expect(screen.queryByText(t('probeNoConnectedProbe'))).toBeNull();
   });
 });
 

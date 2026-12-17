@@ -73,6 +73,11 @@ export const probes = {
     en: 'No readings in this period',
     ja: 'この期間の水温データはありません。',
   },
+  probeNoRecentReading: {
+    fr: 'Aucune mesure récente.',
+    en: 'No recent readings.',
+    ja: '最近の測定値はありません。',
+  },
   probeNoRecentReadings: {
     fr: 'Les sondes ne transmettent plus de données.',
     en: 'The probes are no longer sending data.',

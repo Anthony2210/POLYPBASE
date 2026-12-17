@@ -660,17 +660,27 @@ test('manual entry submits zero, preserves the exact 409, and blocks another wri
   assert.equal(headingFocused, true);
 });
 
-test('the disconnected empty state has distinct FR, EN and JA copy', () => {
+test('probe empty states have distinct FR, EN and JA copy', () => {
   const { translations } = loadI18n();
   for (const language of ['fr', 'en', 'ja']) {
     const copy = translations[language];
     assert.ok(copy.probeNoConnectedProbe);
+    assert.ok(copy.probeNoRecentReading);
+    assert.notEqual(copy.probeNoConnectedProbe, copy.probeNoRecentReading);
     assert.notEqual(copy.probeNoConnectedProbe, copy.probeNoReadings);
   }
   assert.equal(
     new Set(
       ['fr', 'en', 'ja'].map(
         (language) => translations[language].probeNoConnectedProbe,
+      ),
+    ).size,
+    3,
+  );
+  assert.equal(
+    new Set(
+      ['fr', 'en', 'ja'].map(
+        (language) => translations[language].probeNoRecentReading,
       ),
     ).size,
     3,

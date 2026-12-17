@@ -584,7 +584,7 @@ for (const probes of [
       );
       assert.equal(
         view.find((node) => node.type === 'strong')[0].props.children,
-        'probeNoConnectedProbe',
+        probes.length === 0 ? 'probeNoConnectedProbe' : 'probeNoRecentReading',
       );
       assert.equal(
         view.find(
@@ -689,7 +689,7 @@ test('connected probes that never sent a reading get their own sentence with the
       assert.equal(sentence, undefined, 'No fallback without permission');
       assert.equal(manualAction(view), undefined);
     }
-    assert.equal(view.empty(), 'probeNoReadings');
+    assert.equal(view.empty(), 'probeNoRecentReading');
     view.unmount();
   }
   // A lapsed last reading keeps the stale sentence.
@@ -721,7 +721,7 @@ test('a server grant does not enable manual entry without permission', async () 
   first.resolve(data);
   await view.step();
   assert.equal(manualAction(view), undefined);
-  assert.equal(view.empty(), 'probeNoReadings');
+  assert.equal(view.empty(), 'probeNoRecentReading');
   view.unmount();
 });
 
@@ -845,7 +845,7 @@ test('a shared response with no reading is a real empty state, without another r
   await view.start();
   await answer(view, view.series()[0], { values: [] });
   assert.equal(view.series().length, 1);
-  assert.equal(view.empty(), 'probeNoReadings');
+  assert.equal(view.empty(), 'probeNoRecentReading');
   assert.equal(view.error(), '');
   assert.equal(view.busy(), false);
   view.unmount();

@@ -1511,7 +1511,7 @@ test('loading keeps the frame and busy state, without claiming there is no data'
     ).length,
     1,
   );
-  assert.ok(!view.text().includes(view.copy.probeNoReadings));
+  assert.ok(!view.text().includes(view.copy.probeNoRecentReading));
   assert.equal(
     view.find((node) => node.type === 'tr').length,
     3,
@@ -1523,11 +1523,11 @@ test('empty is distinct from loading and error; zero is not empty', () => {
   const empty = zoneCharts({
     state: { data: readings([probe(1, [])]), isLoading: false },
   }).render('ZoneProbeChart');
-  assert.ok(empty.text().includes(empty.copy.probeNoReadings));
+  assert.ok(empty.text().includes(empty.copy.probeNoRecentReading));
   const zero = zoneCharts({
     state: { data: readings([probe(1, [raw(0, 0)])]), isLoading: false },
   }).render('ZoneProbeChart');
-  assert.ok(!zero.text().includes(zero.copy.probeNoReadings));
+  assert.ok(!zero.text().includes(zero.copy.probeNoRecentReading));
   assert.match(zero.text(), /0\.0°C/);
 });
 
@@ -1542,7 +1542,7 @@ test('error reports and retries without blanking retained data', () => {
   assert.match(view.text(status), /Offline/);
   view.find((node) => node.type === 'button', status)[0].props.onClick();
   assert.equal(view.current.retried, 1);
-  assert.ok(!view.text().includes(view.copy.probeNoReadings));
+  assert.ok(!view.text().includes(view.copy.probeNoRecentReading));
   assert.equal(view.find((node) => node.type === view.chart).length, 1);
 });
 

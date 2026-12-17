@@ -151,7 +151,7 @@ describe('location temperature card states', () => {
     const { rerender } = render(
       <ZoneProbeChart chart={emptyChart} zone={baseZone} t={t} />,
     );
-    expect(screen.getByText(t('probeNoReadings'))).toBeDefined();
+    expect(screen.getByText(t('probeNoRecentReading'))).toBeDefined();
 
     const zeroChart = makeChart({
       isLoading: false,
@@ -184,7 +184,7 @@ describe('location temperature card states', () => {
     });
 
     rerender(<ZoneProbeChart chart={zeroChart} zone={baseZone} t={t} />);
-    expect(screen.queryByText(t('probeNoReadings'))).toBeNull();
+    expect(screen.queryByText(t('probeNoRecentReading'))).toBeNull();
     expect(screen.getAllByText(/0\.0°C/).length).toBeGreaterThan(0);
   });
 

@@ -511,7 +511,7 @@ export function ZoneProbeChart({
           <EmptyState
             compact
             className="probe-series-state"
-            title={t('probeNoReadings')}
+            title={t('probeNoRecentReading')}
           />
         ) : null}
       </div>
