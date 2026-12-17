@@ -425,9 +425,16 @@ describe('box details history', () => {
       measurements: Array.from({ length: 50 }, (_, index) => record(index)),
     });
     expect(displayedRows()).toHaveLength(24);
-    expect(
-      screen.getByRole('region', { name: 'Rechercher et filtrer' }).textContent,
-    ).toContain('24/52 affichés');
+    const filters = screen.getByRole('region', {
+      name: 'Rechercher et filtrer',
+    });
+    const legend = screen.getByText('* Estimation');
+    expect(filters.textContent).toContain('24/52 affichés');
+    expect(within(filters).queryByText('* Estimation')).toBeNull();
+    expect(screen.getByRole('table').nextElementSibling).toBe(legend);
+    expect(legend.nextElementSibling).toBe(
+      screen.getByRole('button', { name: 'Afficher 24 événements de plus' }),
+    );
     await user.click(
       screen.getByRole('button', { name: 'Afficher 24 événements de plus' }),
     );

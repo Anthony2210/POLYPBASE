@@ -124,6 +124,12 @@
     display: none;
   }
 
+  .legend {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-076);
+  }
+
   .more {
     justify-self: center;
   }

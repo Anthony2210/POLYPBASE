@@ -144,7 +144,6 @@ export default function BoxDetailsHistory({
         total={rows.length}
         showingLabel={t('zonesShowing')}
         fieldsClassName={styles.fields}
-        headerAside={<span>* {t('measurementEstimation')}</span>}
       >
         <label className={styles.search}>
           {t('commonSearch')}
@@ -265,6 +264,7 @@ export default function BoxDetailsHistory({
           title={t(rows.length ? 'boxDetailsNoMatch' : 'boxDetailsEmpty')}
         />
       ) : null}
+      <p className={styles.legend}>* {t('measurementEstimation')}</p>
       {visible.length < matching.length ? (
         <button
           type="button"
