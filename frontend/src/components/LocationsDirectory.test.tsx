@@ -281,13 +281,16 @@ it('renders zero as a reading, no reading as an em dash, and keeps card navigati
   const missing = { ...zones[4], box_count: 7 };
   const initial = props({ zones: [zero, missing] });
   render(<ZonesView {...initial} />);
-  const zeroCard = screen.getByRole('button', { name: /^Quartz/ });
+  const zeroCard = screen.getByRole('button', {
+    name: 'Quartz',
+    description: /0\.0 °C.*Normal.*0\.0 PSU.*0 \/ 0/,
+  });
   expect(within(zeroCard).getAllByText('0.0 °C')).toHaveLength(2);
   expect(within(zeroCard).getByText('0.0 PSU')).toBeTruthy();
   expect(within(zeroCard).getByText('0 / 0')).toBeTruthy();
   expect(zeroCard.querySelector(`.${cardStyles.track}`)).toBeTruthy();
   expect(zeroCard.querySelector(`.${sparkline.levelNormal} svg`)).toBeTruthy();
-  const missingCard = screen.getByRole('button', { name: /^Basalt/ });
+  const missingCard = screen.getByRole('button', { name: 'Basalt' });
   expect(within(missingCard).getAllByText('—')).toHaveLength(3);
   expect(within(missingCard).getByText('7', { exact: true })).toBeTruthy();
   expect(within(missingCard).queryByText(/7\s*\//)).toBeNull();

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { ThermalZone } from '../types';
 import type { Translator } from '../i18n';
 import { parseZoneTemperature } from '../utils/thermalZoneOrdering';
@@ -24,9 +25,15 @@ export default function LocationCard({
   number: Intl.NumberFormat;
   t: Translator;
 }) {
+  const id = useId();
   const monitoring = zone.thermal_monitoring;
   const mean = monitoring?.mean_temperature_c ?? null;
   const level = monitoring?.deviation_level ?? null;
+  const hasCurve = monitoring && mean !== null && monitoring.series.length > 0;
+  const levelId = hasCurve && level ? `${id}-level` : undefined;
+  const description = [`${id}-readings`, levelId, `${id}-facts`]
+    .filter(Boolean)
+    .join(' ');
   const salinity = parseZoneTemperature(zone.latest_salinity?.salinity_psu);
   const { capacity, box_count: used } = zone;
   const percentage =
@@ -41,11 +48,13 @@ export default function LocationCard({
       <button
         className={styles.body}
         type="button"
+        aria-labelledby={`${id}-name`}
+        aria-describedby={description}
         onClick={() => onOpenZone(zone.id)}
       >
         <span className={styles.heading}>
           <span className={styles.identity}>
-            <strong className={styles.name} title={zone.name}>
+            <strong id={`${id}-name`} className={styles.name} title={zone.name}>
               {zone.name}
             </strong>
             <small
@@ -61,7 +70,7 @@ export default function LocationCard({
             className={styles.arrow}
           />
         </span>
-        <span className={styles.metrics}>
+        <span id={`${id}-readings`} className={styles.metrics}>
           <span className={styles.metric}>
             <small className={styles.label}>
               {t('zonesMeanTemperature4h')}
@@ -73,7 +82,7 @@ export default function LocationCard({
             <strong className={styles.setpoint}>{temperature(target)}</strong>
           </span>
         </span>
-        {monitoring && mean !== null && monitoring.series.length > 0 && (
+        {hasCurve && (
           <>
             <TemperatureSparkline
               className={styles.sparkline}
@@ -85,13 +94,16 @@ export default function LocationCard({
               windowEndMs={dateMilliseconds(monitoring.window_end)}
             />
             {level && (
-              <span className="sr-only">
+              <span id={levelId} className="sr-only">
                 {t(TEMPERATURE_LEVEL_KEYS[level])}
               </span>
             )}
           </>
         )}
-        <span className={`${styles.metrics} ${styles.facts}`}>
+        <span
+          id={`${id}-facts`}
+          className={`${styles.metrics} ${styles.facts}`}
+        >
           <span className={styles.metric}>
             <small className={styles.label}>{t('zoneSalinity')}</small>
             <strong>
