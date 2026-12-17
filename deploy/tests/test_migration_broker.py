@@ -1259,7 +1259,14 @@ class FlowTests(FlowFixture):
         self.assertEqual(status, 1)
         self.assertEqual(state.schema, "migrated")
         self.assertIn("MIGRATION_ERROR step=backup authority schema=migrated", stderr)
-        self.assertIn("GRANT USAGE ON SCHEMA polypbase_extensions", stderr)
+        self.assertIn(
+            "GRANT USAGE ON SCHEMA polypbase_extensions TO box1902_backup", stderr
+        )
+        self.assertIn("Every planned migration is applied", stderr)
+        self.assertIn("run the normal deploy", stderr)
+        # A configuration stop is not a partial migration: never suggest a restore.
+        self.assertNotIn("restore", stderr)
+        self.assertNotIn("Do not deploy", stderr)
         self.assertNotIn("MIGRATION_OK", stdout)
         self.assertNotIn("Next: run the normal deploy", stdout)
 

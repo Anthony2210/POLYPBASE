@@ -1047,7 +1047,20 @@ def report_failure(state, output, message):
     )
     if state.backup:
         output.line(f"MIGRATION_BACKUP {state.backup}", error=True)
-    if state.schema != "unchanged":
+    if state.schema == "migrated" and state.step == "backup authority":
+        # Every planned migration is applied; this stop is a configuration fix
+        # (a schema the deployment backup cannot read), never a partial migration.
+        # Never point at the restore steps: there is nothing to restore or rerun.
+        output.line(
+            "Every planned migration is applied; nothing is left to apply or rerun.",
+            error=True,
+        )
+        output.line(
+            "Apply the fix named above (the one-time GRANT USAGE), then run the "
+            "normal deploy for this commit; it will find nothing pending.",
+            error=True,
+        )
+    elif state.schema != "unchanged":
         output.line(
             "Nothing was restored automatically. Do not deploy, fake migrations or edit code.",
             error=True,
