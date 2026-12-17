@@ -124,6 +124,14 @@ export default function BoxDetailsHistory({
     return searchTokens.every((token) => searchable.includes(token));
   });
   const visible = matching.slice(0, limit);
+  const hasVisibleEstimate = visible.some(
+    (row) =>
+      row.kind === 'record' &&
+      ((row.record.polyp_count != null &&
+        row.record.polyp_count_estimated === true) ||
+        (row.record.ephyrae_count != null &&
+          row.record.ephyrae_count_estimated === true)),
+  );
   const pending = history.loading || history.failed;
   const counts = [
     t('polypCountLabel'),
@@ -270,7 +278,9 @@ export default function BoxDetailsHistory({
           title={t(rows.length ? 'boxDetailsNoMatch' : 'boxDetailsEmpty')}
         />
       ) : null}
-      <p className={styles.legend}>* {t('measurementEstimation')}</p>
+      {hasVisibleEstimate ? (
+        <p className={styles.legend}>* {t('measurementEstimation')}</p>
+      ) : null}
       {visible.length < matching.length ? (
         <button
           type="button"

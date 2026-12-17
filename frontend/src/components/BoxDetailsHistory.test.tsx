@@ -510,6 +510,42 @@ describe('box details history', () => {
     expect(screen.getByText('Relevé')).toBeDefined();
   });
 
+  it('shows the estimate legend only for estimated values on the visible page', async () => {
+    const user = userEvent.setup();
+    const measurements = Array.from({ length: 25 }, (_, index) =>
+      record(index, {
+        measured_on: index === 24 ? '2025-01-01' : '2026-01-01',
+        polyp_count_estimated: false,
+        ephyrae_count_estimated: false,
+        notes: index === 24 ? 'estimated note' : 'regular note',
+      }),
+    );
+    measurements[24] = record(24, {
+      measured_on: '2025-01-01',
+      polyp_count: 4,
+      polyp_count_estimated: true,
+      ephyrae_count: undefined,
+      ephyrae_count_estimated: true,
+      notes: 'estimated note',
+    });
+    renderHistory({
+      measurements,
+      history: { events: [], loading: false, failed: false, retry: vi.fn() },
+      timeline: [],
+    });
+
+    expect(displayedRows()).toHaveLength(24);
+    expect(screen.queryByText('* Estimation')).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Afficher 1 événements de plus' }),
+    );
+    expect(screen.getByText('* Estimation')).toBeDefined();
+
+    await user.type(screen.getByRole('searchbox'), 'regular note');
+    expect(displayedRows()).toHaveLength(24);
+    expect(screen.queryByText('* Estimation')).toBeNull();
+  });
+
   it('pages in batches of 24 and resets paging when a filter changes', async () => {
     const user = userEvent.setup();
     renderHistory({
