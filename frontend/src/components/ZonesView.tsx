@@ -58,7 +58,6 @@ type ZoneDetailProps = {
     zoneId: number,
     change: ProbeAssignmentChange,
   ) => Promise<void>;
-  onBack: () => void;
   onOpenBox: (boxId: number) => void;
   onOpenBoxes: (zoneId: number) => void;
   onOpenHistory: (zoneId: number, direction: 'arrival' | 'departure') => void;
@@ -80,7 +79,7 @@ type ZoneDetailProps = {
 };
 
 export function ZoneDetailPage(props: ZoneDetailProps) {
-  const { isLoading, zone, onBack, t } = props;
+  const { isLoading, zone, t } = props;
   if (isLoading) {
     return <PageLoader variant="zone" label={t('zoneSheet')} />;
   }
@@ -88,7 +87,6 @@ export function ZoneDetailPage(props: ZoneDetailProps) {
   if (!zone) {
     return (
       <section className="zone-page">
-        <DetailBackButton label={t('zones')} onBack={onBack} />
         <p className="muted compact-text">{t('noZone')}</p>
       </section>
     );
@@ -111,7 +109,6 @@ function ZoneSheet({
   canManageLocation,
   onRenameLocation,
   onChangeProbeAssignment,
-  onBack,
   onOpenBox,
   onOpenBoxes,
   onOpenHistory,
@@ -165,7 +162,6 @@ function ZoneSheet({
                   canManage={canManage}
                   temperatureAction={temperatureAction}
                   onSalinity={openSalinity}
-                  onBack={onBack}
                   onAction={(action) => {
                     if (action === 'boxes') onOpenBoxes(zone.id);
                     else if (canManage) setDialog(action);

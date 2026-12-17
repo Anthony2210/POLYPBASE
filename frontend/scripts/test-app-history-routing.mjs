@@ -489,7 +489,7 @@ test('Back invalidates an in-flight box request before popstate arrives', async 
 
 for (const [path, close, fallback] of [
   ['/boxes/A', 'closeBoxPage', '/'],
-  ['/zones/3', 'closeZonePage', '/zones'],
+
   ['/zones/3/history?direction=departure', 'closeZoneSubview', '/zones/3'],
   ['/zones/3/boxes', 'closeZoneSubview', '/zones/3'],
 ]) {
@@ -527,8 +527,7 @@ test('popstate reconciles back/forward and subsequent pushes prune the forward b
   h.travel(-1);
   h.context.openZone(4);
   assert.equal(h.entries.length, 4);
-  h.context.closeZonePage();
-  h.flush();
+  h.travel(-1);
   assert.equal(h.path, '/zones/3/boxes');
 });
 
@@ -541,14 +540,14 @@ test('organization selection resets with the new org before React commits state'
   assert.equal(h.context.navigationOrganizationRef.current, 2);
   assert.equal(h.path, '/zones');
   h.context.openZone(4);
-  h.context.closeZonePage();
+  h.context.goBack('/zones');
   h.flush();
   assert.equal(h.path, '/zones');
-  h.context.closeZonePage();
+  h.context.goBack('/zones');
   assert.equal(h.backCalls, 1);
   // Manually visiting the old browser entry cannot revive org 1's ledger.
   h.travel(-1);
-  h.context.closeZonePage();
+  h.context.goBack('/zones');
   assert.equal(h.backCalls, 1);
 });
 

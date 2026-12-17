@@ -28,6 +28,7 @@ import { ZoneDetailPage } from './ZonesView';
 
 vi.mock('../api/client', { spy: true });
 vi.mock('../hooks/useIsDesktopApp');
+vi.mock('../hooks/useIsPhoneLayout', () => ({ useIsPhoneLayout: () => false }));
 vi.mock('./ZoneMovementHistory', () => ({
   ZoneRecentMovements: () => <h2>Recent movements</h2>,
 }));
@@ -111,7 +112,7 @@ function sheetProps(role: 'admin' | 'tech' | 'viewer') {
     canManageLocation: role === 'admin',
     onRenameLocation: vi.fn().mockResolvedValue(undefined),
     onChangeProbeAssignment: vi.fn().mockResolvedValue(undefined),
-    onBack: vi.fn(),
+
     onOpenBox: vi.fn(),
     onOpenBoxes: vi.fn(),
     onOpenHistory: vi.fn(),
@@ -153,9 +154,10 @@ for (const desktop of [true, false]) {
       render(<ZoneDetailPage {...props} />);
       const banner = screen.getByRole('banner');
       const buttons = within(banner);
-      expect(buttons.getByRole('button', { name: t('zones') })).toBeTruthy();
+      expect(buttons.queryByRole('button', { name: t('zones') })).toBeNull();
+      expect(buttons.queryByRole('link')).toBeNull();
       if (role === 'viewer') {
-        expect(buttons.getAllByRole('button')).toHaveLength(2);
+        expect(buttons.getAllByRole('button')).toHaveLength(1);
         fireEvent.click(
           buttons.getByRole('button', { name: t('zoneSheetViewBoxes') }),
         );

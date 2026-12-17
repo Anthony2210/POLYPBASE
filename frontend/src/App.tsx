@@ -2396,10 +2396,6 @@ export default function App() {
     goBack('/');
   }
 
-  function closeZonePage() {
-    goBack('/zones');
-  }
-
   function closeZoneSubview(zoneId: number) {
     goBack(`/zones/${zoneId}`);
   }
@@ -4162,7 +4158,6 @@ export default function App() {
                           onChangeProbeAssignment={
                             changeLocationProbeAssignment
                           }
-                          onBack={closeZonePage}
                           onOpenBox={openBox}
                           onOpenBoxes={openZoneBoxes}
                           onOpenHistory={openZoneHistory}

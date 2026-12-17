@@ -15,7 +15,6 @@ const iconSource = read('../src/components/PolypbaseIcon.tsx');
 const zonesSource = read('../src/components/ZonesView.tsx');
 const buttonsCss = read('../src/styles/components/buttons.css');
 const zonesCss = read('../src/styles/pages/zones.css');
-const backSource = read('../src/components/DetailBackButton.tsx');
 
 function evaluate(source, context) {
   const { outputText } = ts.transpileModule(source, {
@@ -114,75 +113,7 @@ const zonesAst = ts.createSourceFile(
   true,
   ts.ScriptKind.TSX,
 );
-const detailNode = zonesAst.statements.find(
-  (node) =>
-    ts.isFunctionDeclaration(node) && node.name?.text === 'ZoneDetailPage',
-);
-
-function missingZoneTree(isDesktop, onBack) {
-  const backExports = {};
-  evaluate(backSource, {
-    React,
-    exports: backExports,
-    require(name) {
-      if (name === '../hooks/useIsDesktopApp')
-        return { useIsDesktopApp: () => isDesktop };
-      return require(name);
-    },
-  });
-  const DetailBackButton = backExports.default;
-  const exports = {};
-  evaluate(detailNode.getText(zonesAst), {
-    exports,
-    React,
-    DetailBackButton,
-    PageLoader: 'loader',
-  });
-  return {
-    tree: exports.ZoneDetailPage({
-      boxCount: 0,
-      zone: null,
-      isLoading: false,
-      onBack,
-      t: (key) => `translated:${key}`,
-    }),
-    DetailBackButton,
-  };
-}
-
-for (const desktop of [false, true]) {
-  test(`missing location keeps ${desktop ? 'desktop text' : 'tablet arrow'} navigation accessible`, () => {
-    let calls = 0;
-    const { tree, DetailBackButton } = missingZoneTree(desktop, () => {
-      calls += 1;
-    });
-    const back = React.Children.toArray(tree.props.children)[0];
-    assert.equal(back.type, DetailBackButton);
-    assert.equal(back.props.label, 'translated:zones');
-    const button = DetailBackButton(back.props);
-    assert.equal(button.props.onClick, back.props.onBack);
-    assert.equal(button.type, 'button');
-    assert.equal(button.props.type, 'button');
-    button.props.onClick();
-    assert.equal(calls, 1);
-    if (desktop) {
-      assert.equal(button.props.className, 'text-button detail-back-button');
-      assert.equal(button.props.children, 'translated:zones');
-    } else {
-      assert.equal(
-        button.props.className,
-        'icon-button detail-back-button detail-back-button--icon',
-      );
-      assert.equal(button.props['aria-label'], 'translated:zones');
-      assert.equal(button.props.title, 'translated:zones');
-      assert.equal(button.props.children.type, ArrowLeft);
-      assert.equal(button.props.children.props.size, 20);
-      assert.equal(button.props.children.props['aria-hidden'], 'true');
-    }
-  });
-}
-
-test('zone and directory back controls preserve shared target size and contextual labels', () => {
+test('directory back controls preserve shared target size and contextual labels', () => {
   const sharedRule = buttonsCss.match(
     /\.detail-back-button--icon \{([^}]+)\}/,
   )?.[1];

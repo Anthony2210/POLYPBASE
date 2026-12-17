@@ -176,7 +176,7 @@ for (const desktop of [true, false]) {
 
   for (const missing of [false, true]) {
     for (const [pageName, label] of [
-      ...(missing ? [['ZoneDetailPage', 'zones']] : []),
+
       ['ZoneBoxesPage', 'back'],
       ['ZoneMovementHistoryPage', 'back'],
     ]) {

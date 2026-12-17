@@ -1,49 +1,6 @@
 @layer components {
-  .header {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  .back {
-    display: inline-flex;
-    align-items: center;
-    justify-self: start;
-    min-block-size: var(--control-height);
-    gap: var(--space-2);
-  }
-
-  .heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .title {
-    margin: 0;
-    font-size: var(--font-size-ui-150);
-    overflow-wrap: anywhere;
-  }
-
   .institution {
-    margin: var(--space-half) 0 0;
     color: var(--color-muted);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .metrics {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-3) var(--space-8);
-    margin: 0;
   }
 
   .level {
@@ -60,6 +17,9 @@
   .out {
     color: var(--color-data-temperature-out);
   }
+  .occupancy {
+    color: var(--color-primary-hover);
+  }
 
   .probeTrigger {
     min-block-size: var(--touch-target);
@@ -71,12 +31,5 @@
     overflow: auto;
     overflow-wrap: anywhere;
     padding: var(--space-3);
-  }
-
-  @container box-header (width < 36rem) {
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
 }

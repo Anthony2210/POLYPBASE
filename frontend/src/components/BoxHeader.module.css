@@ -35,6 +35,18 @@
     --box-header-accent: var(--color-muted);
   }
 
+  .header[data-temperature-level="normal"] {
+    --box-header-accent: var(--color-data-temperature-normal);
+  }
+
+  .header[data-temperature-level="watch"] {
+    --box-header-accent: var(--color-data-temperature-watch);
+  }
+
+  .header[data-temperature-level="out"] {
+    --box-header-accent: var(--color-data-temperature-out);
+  }
+
   .header :is(a, button, select):focus-visible {
     outline: var(--space-half) solid var(--color-primary);
     outline-offset: var(--space-half);
@@ -202,6 +214,14 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "identity" "fields";
     gap: var(--space-1-5) var(--space-2);
+  }
+
+  .header[data-layout="phone"] .grid:has(> .actions) {
+    grid-template-areas: "identity" "actions" "fields";
+  }
+
+  .header[data-layout="phone"] .actions {
+    justify-content: flex-start;
   }
 
   .header[data-layout="phone"] .grid:has(> .tools) {

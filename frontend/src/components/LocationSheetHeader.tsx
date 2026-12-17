@@ -1,8 +1,8 @@
-import { ArrowLeft } from 'lucide-react';
 import { type ReactNode, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import useLiveWindowEnd from '../hooks/useLiveWindowEnd';
+import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import type { Translator } from '../i18n';
 import type {
   LocationProbeAssignment,
@@ -13,7 +13,7 @@ import { getDocumentLocale, getProbeElapsedTime } from '../utils/dateFormat';
 import { createOneDecimalFormatter } from '../utils/environmentFormat';
 import { TEMPERATURE_LEVEL_KEYS } from '../utils/temperatureThresholds';
 import { parseZoneTemperature } from '../utils/thermalZoneOrdering';
-import boxStyles from './BoxHeader.module.css';
+import SheetHeader, { SheetHeaderField, SheetHeaderMore } from './SheetHeader';
 import styles from './LocationSheetHeader.module.css';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 
@@ -120,7 +120,7 @@ export default function LocationSheetHeader({
   canManage,
   temperatureAction,
   onSalinity,
-  onBack,
+
   onAction,
   t,
 }: {
@@ -133,10 +133,11 @@ export default function LocationSheetHeader({
   canManage: boolean;
   temperatureAction: ReactNode;
   onSalinity: (() => void) | null;
-  onBack: () => void;
+
   onAction: (action: SheetAction) => void;
   t: Translator;
 }) {
+  const phone = useIsPhoneLayout();
   const number = createOneDecimalFormatter(getDocumentLocale());
   const temperature = (value: string | number | null | undefined) =>
     formatLocationReading(value, '°C', number);
@@ -152,101 +153,99 @@ export default function LocationSheetHeader({
       { action: 'probes', label: t('zoneSheetManageProbes') },
     );
   function metric(label: string, value: ReactNode) {
-    return (
-      <div className={boxStyles.field}>
-        <dt className={boxStyles.label}>{label}</dt>
-        <dd className={boxStyles.value}>{value}</dd>
-      </div>
-    );
+    return <SheetHeaderField label={label}>{value}</SheetHeaderField>;
   }
   return (
-    <header className={`${boxStyles.header} ${styles.header}`}>
-      <button
-        type="button"
-        className={`text-button ${styles.back}`}
-        onClick={onBack}
-      >
-        <ArrowLeft size={18} aria-hidden="true" />
-        {t('zones')}
-      </button>
-      <div className={styles.heading}>
-        <div className="zone-sheet-title">
-          <h2 className={styles.title}>{zone.name}</h2>
-          <p className={styles.institution}>{zone.organization.name}</p>
-        </div>
-        <div className={styles.actions}>
-          {canWrite ? (
-            <>
-              {temperatureAction}
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={onSalinity ?? undefined}
-                disabled={onSalinity === null}
-              >
-                {t('zoneSheetRecordSalinity')}
-              </button>
-              <span className={boxStyles.more}>
-                <RowActionMenu
-                  orientation="horizontal"
-                  ariaLabel={t('boxHeaderMoreActions')}
-                  actions={items}
-                  onAction={onAction}
-                />
-              </span>
-            </>
-          ) : (
+    <SheetHeader
+      layout={phone ? 'phone' : desktop ? 'desktop' : 'tablet'}
+      title={zone.name}
+      subtitle={
+        <em className={styles.institution}>{zone.organization.name}</em>
+      }
+      temperatureLevel={level ?? undefined}
+      hooks={{ identity: 'zone-sheet-title' }}
+      actions={
+        canWrite ? (
+          <>
+            {temperatureAction}
             <button
               type="button"
               className="secondary-button"
-              onClick={() => onAction('boxes')}
+              onClick={onSalinity ?? undefined}
+              disabled={onSalinity === null}
             >
-              {boxesLabel}
+              {t('zoneSheetRecordSalinity')}
             </button>
+            <SheetHeaderMore>
+              <RowActionMenu
+                orientation="horizontal"
+                ariaLabel={t('boxHeaderMoreActions')}
+                actions={items}
+                onAction={onAction}
+              />
+            </SheetHeaderMore>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => onAction('boxes')}
+          >
+            {boxesLabel}
+          </button>
+        )
+      }
+      fields={
+        <>
+          {metric(
+            t('zoneSheetMeanTemperature'),
+            temperature(monitoring?.mean_temperature_c),
           )}
-        </div>
-      </div>
-      <dl className={styles.metrics}>
-        {metric(
-          t('zoneSheetMeanTemperature'),
-          temperature(monitoring?.mean_temperature_c),
-        )}
-        {metric(t('targetTemperature'), temperature(zone.target_temperature_c))}
-        {metric(
-          t('zoneSheetDeviation'),
-          deviation != null && level ? (
-            <>
-              <span className={styles[level]}>{temperature(deviation)}</span>{' '}
-              <span className={styles.level}>
-                [{t(TEMPERATURE_LEVEL_KEYS[level])}]
-              </span>
-            </>
-          ) : (
-            missing
-          ),
-        )}
-        {metric(
-          t('boxes'),
-          zone.capacity == null ? boxCount : `${boxCount} / ${zone.capacity}`,
-        )}
-        {metric(
-          t('zoneSalinity'),
-          formatLocationReading(
-            zone.latest_salinity?.salinity_psu,
-            'PSU',
-            number,
-          ),
-        )}
-        {metric(
-          t('probes'),
-          <ProbeSummary
-            key={String(desktop)}
-            desktop={desktop}
-            probes={probes}
-            t={t}
-          />,
-        )}
-      </dl>
-    </header>
+          {metric(
+            t('targetTemperature'),
+            temperature(zone.target_temperature_c),
+          )}
+          {metric(
+            t('zoneSheetDeviation'),
+            deviation != null && level ? (
+              <>
+                <span className={styles[level]}>{temperature(deviation)}</span>{' '}
+                <span className={styles.level}>
+                  [{t(TEMPERATURE_LEVEL_KEYS[level])}]
+                </span>
+              </>
+            ) : (
+              missing
+            ),
+          )}
+          {metric(
+            t('boxes'),
+            <span className={styles.occupancy}>
+              {zone.capacity == null
+                ? boxCount
+                : `${boxCount} / ${zone.capacity}`}
+            </span>,
+          )}
+          {metric(
+            t('commonSalinityPsu'),
+            (() => {
+              const salinity = parseZoneTemperature(
+                zone.latest_salinity?.salinity_psu,
+              );
+              return salinity === null ? missing : number.format(salinity);
+            })(),
+          )}
+          {metric(
+            t('probes'),
+            <ProbeSummary
+              key={String(desktop)}
+              desktop={desktop}
+              probes={probes}
+              t={t}
+            />,
+          )}
+        </>
+      }
+    />
   );
 }

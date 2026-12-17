@@ -212,7 +212,7 @@ test('desktop and tablet create boxes from the shared page header and reused mod
   );
   assert.match(
     readSource('../src/components/BoxHeader.tsx'),
-    /<h2\s+className=\{styles\.code\}\s+data-box-page-focus-target\s+tabIndex=\{-1\}\s*>\s*\{code\}\s*<\/h2>/,
+    /const titleProps = \{ 'data-box-page-focus-target': true, tabIndex: -1 \};[\s\S]*titleProps=\{titleProps\}/,
   );
   assert.match(
     readSource('../src/components/BoxPage.tsx'),
