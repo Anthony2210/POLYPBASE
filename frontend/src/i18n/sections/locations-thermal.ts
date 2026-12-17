@@ -375,6 +375,11 @@ export const locationsThermal = {
     en: 'Institution probe',
     ja: '機関のセンサー',
   },
+  zoneSheetProbeSelectPrompt: {
+    fr: 'Choisir une sonde',
+    en: 'Choose a probe',
+    ja: 'センサーを選択',
+  },
   zoneSheetProbeShared: {
     fr: '{placement}, partagée',
     en: '{placement}, shared',

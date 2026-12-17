@@ -1207,6 +1207,20 @@
       "source_sha256": "0c7f67114a18f13803dfac0804c658cb8bfec07963a48f63766a532ff98cba64"
     }
   },
+  "zoneSheetProbeSelectPrompt": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e548e70b5250ccca925f131b3ee20cc5e68a586e7417e22f7261482c858774ec"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e548e70b5250ccca925f131b3ee20cc5e68a586e7417e22f7261482c858774ec"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fd68e46422c1337925a990d2b1d1b53601d0db2f9210223901ec0c576955dde4"
+    }
+  },
   "zoneSheetProbeShared": {
     "fr": {
       "status": "ai",

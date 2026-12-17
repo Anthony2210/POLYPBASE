@@ -596,6 +596,36 @@ describe('location edits', () => {
     );
   });
 
+  it('requires a probe choice before enabling the add action', async () => {
+    mockReads([], [candidate]);
+    render(<ZoneDetailPage {...sheetProps('admin')} />);
+    await openAction(t('zoneSheetManageProbes'));
+    const dialog = within(
+      screen.getByRole('dialog', {
+        name: t('zoneSheetProbeTitle').replace('{location}', zone.name),
+      }),
+    );
+    const select = dialog.getByRole('combobox', {
+      name: t('zoneSheetProbeSelect'),
+    });
+    await waitFor(() =>
+      expect((select as HTMLSelectElement).disabled).toBe(false),
+    );
+    const prompt = within(select).getByRole('option', {
+      name: t('zoneSheetProbeSelectPrompt'),
+    });
+    const add = dialog.getByRole('button', { name: t('adminAddProbe') });
+
+    expect(select.tagName).toBe('SELECT');
+    expect((select as HTMLSelectElement).value).toBe('');
+    expect((prompt as HTMLOptionElement).disabled).toBe(true);
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(select, { target: { value: String(candidate.id) } });
+    expect((select as HTMLSelectElement).value).toBe(String(candidate.id));
+    expect((add as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('adds and ends a shared assignment, and refreshes the header without losing the other location', async () => {
     const assigned: LocationProbeAssignment[] = [];
     mockReads(assigned, [candidate]);
@@ -614,15 +644,14 @@ describe('location edits', () => {
         name: t('zoneSheetProbeTitle').replace('{location}', zone.name),
       }),
     );
-    const choice = await dialog.findByRole('option', {
-      name: 'QA-P91 (Fictional Rack R)',
+    const choice = dialog.getByRole('combobox', {
+      name: t('zoneSheetProbeSelect'),
     });
-    fireEvent.change(
-      dialog.getByRole('combobox', { name: t('zoneSheetProbeSelect') }),
-      {
-        target: { value: (choice as HTMLOptionElement).value },
-      },
+    expect(choice.tagName).toBe('SELECT');
+    await waitFor(() =>
+      expect((choice as HTMLSelectElement).disabled).toBe(false),
     );
+    fireEvent.change(choice, { target: { value: String(candidate.id) } });
     expect(
       dialog.getByText('QA-P91 will still be used at Fictional Rack R.'),
     ).toBeTruthy();
@@ -634,14 +663,16 @@ describe('location edits', () => {
       expect((remove as HTMLButtonElement).disabled).toBe(false),
     );
     expect(
-      dialog.getByText(/^Placed in Fictional Rack R, shared — since /),
+      dialog.getByText(/^Placed in Fictional Rack R, shared since /),
     ).toBeTruthy();
     expect(dialog.getByText('0.0 °C')).toBeTruthy();
     expect(dialog.getByText('2 min ago')).toBeTruthy();
     expect(banner.getByText('QA-P91 (2 min)')).toBeTruthy();
     expect(dialog.queryByRole('option', { name: /QA-P91/ })).toBeNull();
     fireEvent.click(remove);
-    await dialog.findByRole('option', { name: 'QA-P91 (Fictional Rack R)' });
+    await dialog.findByRole('option', {
+      name: 'QA-P91 (Fictional Rack R)',
+    });
     expect(props.onChangeProbeAssignment.mock.calls).toEqual([
       [zone.id, { probeId: 91 }],
       [zone.id, { assignmentId: 93 }],

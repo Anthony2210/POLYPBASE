@@ -269,8 +269,7 @@ export function ManageLocationProbesDialog({
                               '{placement}',
                               place,
                             )
-                          : place}
-                        {' — '}
+                          : place}{' '}
                         {t('zoneSheetProbeSince').replace(
                           '{date}',
                           formatDisplayDate(probe.valid_from),
@@ -322,7 +321,9 @@ export function ManageLocationProbesDialog({
                   }
                   disabled={isBusy || loading || readError || !available.length}
                 >
-                  <option value="">—</option>
+                  <option value="" disabled>
+                    {t('zoneSheetProbeSelectPrompt')}
+                  </option>
                   {available.map((probe) => (
                     <option key={probe.id} value={probe.id}>
                       {probe.code}
