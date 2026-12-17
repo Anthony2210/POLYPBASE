@@ -141,10 +141,22 @@ class AutomaticBoxIntentServiceTests(
                 "volume_liters": None,
                 "notes": "",
                 "initial_polyp_count": 12,
-                "initial_polyp_count_estimated": False,
             },
         )
         self.assert_no_creation()
+        self.assertEqual(AutomaticBoxCreationRequest.objects.count(), 1)
+
+    def test_legacy_receipt_without_estimate_field_replays_after_deploy(self):
+        legacy_receipt = self.register(
+            {**self.payload, "initial_polyp_count_estimated": False}
+        )
+        legacy_receipt.intent.pop("initial_polyp_count_estimated")
+        legacy_receipt.save(update_fields=("intent",))
+
+        replay = self.register()
+
+        self.assertEqual(replay.pk, legacy_receipt.pk)
+        self.assertNotIn("initial_polyp_count_estimated", replay.intent)
         self.assertEqual(AutomaticBoxCreationRequest.objects.count(), 1)
 
     def test_missing_initial_registration_is_safe_to_retry_with_same_id(self):

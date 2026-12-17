@@ -57,7 +57,6 @@ class BoxCreationDnaEvidenceServiceTests(
                 "volume_liters": None,
                 "notes": "",
                 "initial_polyp_count": 0,
-                "initial_polyp_count_estimated": False,
             },
         )
         box = Box.objects.get()
