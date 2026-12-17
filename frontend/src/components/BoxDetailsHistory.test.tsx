@@ -336,8 +336,9 @@ describe('box details history', () => {
       name: 'Déplacement Étagère Nord → Caméra Sud',
     });
     expect(ordinary.getAttribute('aria-colspan')).toBe('4');
-    expect(ordinary.parentElement?.querySelector('[aria-colindex="6"]'))
-      .not.toBeNull();
+    expect(
+      ordinary.parentElement?.querySelector('[aria-colindex="6"]'),
+    ).not.toBeNull();
     expect(within(ordinary).getByText('Déplacement').tagName).toBe('STRONG');
     expect(within(ordinary).getByText('Caméra Sud').tagName).toBe('STRONG');
     expect(screen.getByText('Déplacement').querySelector('svg')).toBeNull();

@@ -330,10 +330,7 @@ function HistoryRow({
           </div>
           {[
             displayCount(record.polyp_count, record.polyp_count_estimated),
-            displayCount(
-              record.ephyrae_count,
-              record.ephyrae_count_estimated,
-            ),
+            displayCount(record.ephyrae_count, record.ephyrae_count_estimated),
             salinity,
           ].map((value, index) => (
             <div
