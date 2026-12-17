@@ -22,13 +22,7 @@
   min-width: 0;
 }
 
-.admin-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
+.admin-workspace,
 .admin-flow-panel,
 .admin-section {
   min-width: 0;

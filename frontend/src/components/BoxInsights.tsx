@@ -132,7 +132,7 @@ export default function BoxInsights({
   }
 
   return (
-    <div className="box-insights">
+    <div className={`box-insights ${navStyles.workspace}`}>
       <div
         className={navStyles.links}
         role="tablist"

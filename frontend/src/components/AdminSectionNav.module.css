@@ -1,4 +1,11 @@
 @layer components {
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-4);
+  }
+
   .links {
     display: flex;
     flex-wrap: wrap;
