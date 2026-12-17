@@ -144,11 +144,7 @@ export const locationsThermal = {
     en: 'Value outside the usual 0–40 °C range: expanded scale.',
     ja: '水温の測定値が通常の範囲（0～40 °C）を外れているため、グラフの表示範囲を広げています。',
   },
-  temperatureShort: {
-    fr: 'Temp.',
-    en: 'Temp.',
-    ja: '水温',
-  },
+
   temperatureSincePreviousRecord: {
     fr: 'Température depuis le relevé précédent',
     en: 'Temperature since the previous record',
@@ -348,6 +344,86 @@ export const locationsThermal = {
     fr: 'Emplacements',
     en: 'Location',
     ja: '設置場所',
+  },
+  zonesEmpty: {
+    fr: 'Aucun emplacement à afficher.',
+    en: 'No location to display.',
+    ja: '表示する設置場所はありません。',
+  },
+  zonesFilterAllBlocks: {
+    fr: 'Tous les blocs',
+    en: 'All blocks',
+    ja: 'すべてのブロック',
+  },
+  zonesFilterAllLevels: {
+    fr: 'Tous les niveaux',
+    en: 'All levels',
+    ja: 'すべてのレベル',
+  },
+  zonesFilterBlock: {
+    fr: 'Bloc',
+    en: 'Block',
+    ja: 'ブロック',
+  },
+  zonesFilterEmpty: {
+    fr: 'Aucun emplacement ne correspond à ces filtres.',
+    en: 'No location matches these filters.',
+    ja: '条件に一致する設置場所はありません。',
+  },
+  zonesFilterNoReading: {
+    fr: 'Sans mesure',
+    en: 'No reading',
+    ja: '測定なし',
+  },
+  zonesFilterOccupancyAvailable: {
+    fr: 'Place libre',
+    en: 'Space available',
+    ja: '空きあり',
+  },
+  zonesFilterOccupancyFull: {
+    fr: 'Pleins (y compris au-delà de la capacité)',
+    en: 'Full (including over capacity)',
+    ja: '満杯（上限超過を含む）',
+  },
+  zonesFilterTemperatureLevel: {
+    fr: 'Niveau de température',
+    en: 'Temperature level',
+    ja: '水温レベル',
+  },
+  zonesFilters: {
+    fr: 'Filtres des emplacements',
+    en: 'Location filters',
+    ja: '設置場所の絞り込み',
+  },
+  zonesGroupBy: {
+    fr: 'Afficher par',
+    en: 'Show by',
+    ja: '表示単位',
+  },
+  zonesGroupingSaveError: {
+    fr: 'Impossible d’enregistrer le mode d’affichage.',
+    en: 'Could not save grouping. Try again.',
+    ja: '表示方法を保存できませんでした。',
+  },
+  zonesMeanTemperature4h: {
+    fr: 'Temp. moy. 4 h',
+    en: '4 h mean temp.',
+    ja: '4時間平均水温',
+  },
+  zonesNoTargetTemperature: {
+    fr: 'Sans consigne',
+    en: 'No target',
+    ja: '設定値なし',
+  },
+  zonesSearchPlaceholder: {
+    fr: 'Emplacement, bloc ou boîte',
+    en: 'Location, block or box',
+    ja: '設置場所、ブロック、または容器',
+  },
+  zonesShowing: {
+    fr: 'affichés',
+    en: 'shown',
+    ja: '表示中',
   },
   zonesTitle: {
     fr: 'Emplacements thermiques',

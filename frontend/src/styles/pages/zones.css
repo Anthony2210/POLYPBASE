@@ -19,12 +19,6 @@
   align-items: center;
 }
 
-.zone-overview-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-  gap: var(--space-3);
-}
-
 .zone-card {
   --zone-accent: var(--color-muted);
   --zone-soft: var(--color-surface);
@@ -131,37 +125,6 @@
 .zone-card-reading.is-primary strong {
   color: var(--zone-accent);
   font-size: 1.22rem;
-}
-
-.zone-card-thermal-line {
-  position: relative;
-  height: 7px;
-  margin-inline: var(--space-1);
-  background: #dcebef;
-  border-radius: var(--radius-pill);
-}
-
-.zone-card-target,
-.zone-card-current {
-  position: absolute;
-  left: 50%;
-}
-
-.zone-card-target {
-  inset-block: -4px;
-  width: 2px;
-  background: var(--color-ink);
-}
-
-.zone-card-current {
-  top: 50%;
-  left: var(--zone-temperature-position);
-  width: 12px;
-  height: 12px;
-  background: var(--zone-accent);
-  border: 3px solid var(--color-surface);
-  border-radius: var(--radius-circle);
-  transform: translate(-50%, -50%);
 }
 
 .zone-card-facts {
@@ -1022,10 +985,6 @@
   .zone-strain-heading {
     padding: 0 var(--space-1);
   }
-
-  .zone-overview-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 1280px) {
@@ -1035,11 +994,6 @@
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  .zone-overview-grid {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-  }
-
   .zone-card-body {
     min-height: 0;
     padding: var(--space-3);

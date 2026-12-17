@@ -321,7 +321,7 @@
       "font-size": ["1.45rem"]
     },
     "src/styles/pages/zones.css": {
-      "background": ["#dcebef", "rgb(255 255 255 / 88%)"],
+      "background": ["rgb(255 255 255 / 88%)"],
       "border-radius": ["calc(var(--radius-sm) - 2px)"],
       "box-shadow": ["0 8px 22px rgb(15 55 68 / 7%)"],
       "font-size": [

@@ -25,6 +25,9 @@ const overviewViewSource = readSource('src/components/OverviewView.tsx');
 const pilotageViewSource = readSource('src/components/PilotageView.tsx');
 const profileViewSource = readSource('src/components/ProfileView.tsx');
 const zonesViewSource = readSource('src/components/ZonesView.tsx');
+const locationsDirectorySource = readSource(
+  'src/components/LocationsDirectory.tsx',
+);
 
 // Actual outer roots rendered directly by workspace views, plus the immediate
 // Administration and Emplacements wrappers that could otherwise re-own their
@@ -51,8 +54,8 @@ const PAGE_ROOT_SOURCE_BY_CLASS = new Map([
   ['overview-page', overviewViewSource],
   ['pilotage-flow', pilotageViewSource],
   ['profile-page', `${profileViewSource}\n${labelsViewSource}`],
-  ['zone-overview', zonesViewSource],
-  ['zone-overview-shell', zonesViewSource],
+  ['zone-overview', locationsDirectorySource],
+  ['zone-overview-shell', locationsDirectorySource],
   ['zone-page', zonesViewSource],
 ]);
 const SHELL_CLASSES = [
