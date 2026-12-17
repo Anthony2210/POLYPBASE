@@ -433,16 +433,26 @@ function movementAccessibleLabel(
   row: Extract<BoxDetailsRow, { kind: 'move' }>,
   t: Translator,
 ) {
+  const eventWord = t('movementEvent');
+  const specific = row.eventLabel !== eventWord ? `${row.eventLabel} ` : '';
   let summary: string;
 
   if (row.observationAnchor) {
-    summary = `${t('movementEvent')} ${row.to ?? missing}`;
+    summary = `${eventWord} ${specific}${row.to ?? missing}`;
+  } else if (row.eventKind === 'deactivation') {
+    summary = `${eventWord} ${specific}${
+      row.from ? t('historyLocationExit').replace('{zone}', row.from) : missing
+    }`;
+  } else if (row.eventKind === 'reactivation') {
+    summary = `${eventWord} ${specific}${
+      row.to ? t('historyLocationEntry').replace('{zone}', row.to) : missing
+    }`;
   } else if (row.from) {
-    summary = `${t('movementEvent')} ${row.from} → ${row.to ?? missing}`;
+    summary = `${eventWord} ${specific}${row.from} → ${row.to ?? missing}`;
   } else if (row.to) {
-    summary = `${t('movementEvent')} ${t('boxDetailsPlacedIn').replace('{destination}', row.to)}`;
+    summary = `${eventWord} ${specific}${t('boxDetailsPlacedIn').replace('{destination}', row.to)}`;
   } else {
-    summary = `${t('movementEvent')} ${missing}`;
+    summary = `${eventWord} ${specific}${missing}`;
   }
 
   return row.context ? `${summary} ${row.context}` : summary;
@@ -481,11 +491,20 @@ function MovementSummary({
   row: Extract<BoxDetailsRow, { kind: 'move' }>;
   t: Translator;
 }) {
-  const eventLabel = t('movementEvent');
+  const eventWord = t('movementEvent');
+  const specificLabel = row.eventLabel !== eventWord ? row.eventLabel : null;
   let details: ReactNode;
 
   if (row.observationAnchor) {
     details = row.to ?? missing;
+  } else if (row.eventKind === 'deactivation') {
+    details = row.from
+      ? t('historyLocationExit').replace('{zone}', row.from)
+      : missing;
+  } else if (row.eventKind === 'reactivation') {
+    details = row.to
+      ? t('historyLocationEntry').replace('{zone}', row.to)
+      : missing;
   } else if (row.from) {
     details = (
       <>
@@ -508,8 +527,11 @@ function MovementSummary({
 
   return (
     <>
-      <strong className={styles.summaryEvent}>{eventLabel}</strong>
-      <span className={styles.summaryDetails}>{details}</span>
+      <strong className={styles.summaryEvent}>{eventWord}</strong>
+      <span className={styles.summaryDetails}>
+        {specificLabel ? `${specificLabel} ` : null}
+        {details}
+      </span>
       {row.context ? (
         <small className={styles.context}>{row.context}</small>
       ) : null}

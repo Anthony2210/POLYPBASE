@@ -42,6 +42,7 @@ export type BoxDetailsRow = Row &
     | { kind: 'record'; record: BiologicalMeasurement }
     | {
         kind: 'move';
+        eventKind: HistoryEvent['kind'];
         eventLabel: string;
         from?: string;
         to?: string;
@@ -158,6 +159,7 @@ function moveRows(
         ...date,
         id: `move:${event.id}`,
         kind: 'move',
+        eventKind: event.kind,
         eventLabel: potential
           ? t('historyPotentialMovement')
           : ['ordinary', 'unclassified'].includes(event.kind)
@@ -184,6 +186,7 @@ function moveRows(
           }),
       id: 'starting-location',
       kind: 'move',
+      eventKind: 'initial_location',
       eventLabel: t('historyStartingLocation'),
       observationAnchor: !assignment,
       to: initial.thermal_zone.name,

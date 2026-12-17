@@ -331,10 +331,10 @@ describe('box details history', () => {
       },
     });
     const first = screen.getByRole('cell', {
-      name: 'Déplacement Placée dans Étagère Ouest',
+      name: /Placée dans Étagère Ouest/,
     });
     expect(within(first).getByText('Déplacement').tagName).toBe('STRONG');
-    expect(within(first).getByText('Placée dans')).toBeDefined();
+    expect(first.textContent).toContain('Premier emplacement');
     expect(within(first).getByText('Étagère Ouest').tagName).toBe('STRONG');
     expect(
       within(first.parentElement as HTMLElement).getAllByRole('cell'),
@@ -369,6 +369,43 @@ describe('box details history', () => {
     expect(
       within(subcultureSummary).getByText('Repiquage').querySelector('svg'),
     ).toBeNull();
+  });
+
+  it('shows the specific movement label on the second line for lifecycle events', () => {
+    renderHistory({
+      history: {
+        events: [
+          move({
+            id: 'movement:deactivation',
+            kind: 'deactivation',
+            from_thermal_zone: { id: 1, name: 'Étagère Nord' },
+            to_thermal_zone: null,
+          }),
+          move({
+            id: 'movement:reactivation',
+            kind: 'reactivation',
+            from_thermal_zone: null,
+            to_thermal_zone: { id: 2, name: 'Caméra Sud' },
+          }),
+        ],
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+    });
+    const deactivation = screen.getByRole('cell', {
+      name: /Désactivation Sortie de Étagère Nord/,
+    });
+    expect(within(deactivation).getByText('Déplacement').tagName).toBe(
+      'STRONG',
+    );
+    expect(deactivation.textContent).toContain('Désactivation');
+    expect(deactivation.textContent).toContain('Sortie de Étagère Nord');
+    const reactivation = screen.getByRole('cell', {
+      name: /Réactivation Entrée en Caméra Sud/,
+    });
+    expect(reactivation.textContent).toContain('Réactivation');
+    expect(reactivation.textContent).toContain('Entrée en Caméra Sud');
   });
 
   it('shows move and subculture event labels on the phone card summary line', () => {
@@ -412,7 +449,7 @@ describe('box details history', () => {
     });
     expect(
       screen.getByRole('cell', {
-        name: 'Déplacement Étagère Ouest',
+        name: /Emplacement de départ Étagère Ouest/,
       }),
     ).toBeDefined();
     expect(screen.queryByRole('cell', { name: /Placée dans/ })).toBeNull();
