@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   type FormEvent,
   useEffect,
   useLayoutEffect,
@@ -24,11 +23,6 @@ import {
   getProbeElapsedTime,
 } from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
-import {
-  getZoneReferenceTemperature,
-  parseZoneTemperature,
-  sortZonesByReferenceTemperature,
-} from '../utils/thermalZoneOrdering';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import ModalPortal from './ModalPortal';
@@ -37,145 +31,6 @@ import PolypbaseIcon from './PolypbaseIcon';
 import { useZoneChartReadings, ZoneProbeChart } from './ZoneProbeCharts';
 import { EmptyState, InlineError } from './states';
 import { ZoneRecentMovements } from './ZoneMovementHistory';
-
-type ZoneOverviewEntry = {
-  zone: ThermalZone;
-  livingBoxes: number;
-  targetTemperature: number | null;
-  measuredTemperature: number | null;
-  referenceTemperature: number | null;
-};
-
-export function ZonesView({
-  occupancy,
-  isLoading,
-  zones,
-  onOpenZone,
-  t,
-}: {
-  occupancy: Record<number, { active: number }>;
-  isLoading: boolean;
-  zones: ThermalZone[];
-  onOpenZone: (id: number) => void;
-  t: Translator;
-}) {
-  const sortedEntries = sortZonesByReferenceTemperature(zones).map((zone) =>
-    buildZoneOverviewEntry(zone, occupancy[zone.id]?.active ?? 0),
-  );
-
-  return (
-    <section className="zone-overview-shell">
-      {isLoading ? (
-        <PageLoader variant="zones" label={t('zonesTitle')} />
-      ) : (
-        <div className="zone-overview">
-          <div className="zone-overview-grid">
-            {sortedEntries.map((entry) => {
-              const thermalStatus = getZoneThermalStatus(entry);
-              const occupancyPercentage = getZoneOccupancyPercentage(
-                entry.livingBoxes,
-                entry.zone.capacity,
-              );
-
-              return (
-                <article
-                  className={`zone-card is-${thermalStatus}`}
-                  key={entry.zone.id}
-                >
-                  <button
-                    className="zone-card-body"
-                    type="button"
-                    onClick={() => onOpenZone(entry.zone.id)}
-                  >
-                    <span className="zone-card-heading">
-                      <span>
-                        <strong>{entry.zone.name}</strong>
-                        <small>{entry.zone.organization.name}</small>
-                      </span>
-                      <span className="zone-card-arrow" aria-hidden="true" />
-                    </span>
-
-                    <span className="zone-card-readings">
-                      <span className="zone-card-reading is-primary">
-                        <small>{t('temperatureShort')}</small>
-                        <strong>
-                          {formatTemperature(
-                            entry.measuredTemperature ?? undefined,
-                          )}
-                        </strong>
-                      </span>
-                      <span className="zone-card-reading">
-                        <small>{t('targetTemperature')}</small>
-                        <strong>
-                          {formatTemperature(
-                            entry.targetTemperature ?? undefined,
-                          )}
-                        </strong>
-                      </span>
-                    </span>
-
-                    <span className="zone-card-thermal-line" aria-hidden="true">
-                      {entry.targetTemperature !== null ? (
-                        <span className="zone-card-target" />
-                      ) : null}
-                      {entry.measuredTemperature !== null &&
-                      entry.targetTemperature !== null ? (
-                        <span
-                          className="zone-card-current"
-                          style={
-                            {
-                              '--zone-temperature-position': `${getTemperatureMarkerPosition(
-                                entry.measuredTemperature,
-                                entry.targetTemperature,
-                              )}%`,
-                            } as CSSProperties
-                          }
-                        />
-                      ) : null}
-                    </span>
-
-                    <span className="zone-card-facts">
-                      <span className="zone-card-fact">
-                        <small>{t('zoneSalinity')}</small>
-                        <strong>
-                          {formatSalinity(
-                            entry.zone.latest_salinity?.salinity_psu,
-                          )}
-                        </strong>
-                      </span>
-                      <span className="zone-card-fact is-capacity">
-                        <span className="zone-card-fact-heading">
-                          <small>{t('zoneOccupancy')}</small>
-                          <strong className="zone-occupancy">
-                            {formatZoneOccupancy(
-                              entry.livingBoxes,
-                              entry.zone.capacity,
-                            )}
-                          </strong>
-                        </span>
-                        <span
-                          className="zone-card-capacity-track"
-                          style={
-                            {
-                              '--zone-occupancy': `${occupancyPercentage}%`,
-                            } as CSSProperties
-                          }
-                          aria-hidden="true"
-                        >
-                          <span />
-                        </span>
-                      </span>
-                    </span>
-                  </button>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
 
 export function ZoneDetailPage({
   boxCount,
@@ -841,36 +696,6 @@ function buildZoneBoxSpeciesGroups(
     }));
 }
 
-function buildZoneOverviewEntry(
-  zone: ThermalZone,
-  livingBoxes: number,
-): ZoneOverviewEntry {
-  const targetTemperature = parseZoneTemperature(zone.target_temperature_c);
-  const measuredTemperature = parseZoneTemperature(
-    zone.latest_temperature?.average_temperature_c,
-  );
-
-  return {
-    zone,
-    livingBoxes,
-    targetTemperature,
-    measuredTemperature,
-    referenceTemperature: getZoneReferenceTemperature(zone),
-  };
-}
-
-function getZoneThermalStatus(entry: ZoneOverviewEntry) {
-  return entry.measuredTemperature === null ? 'missing' : 'recorded';
-}
-
-function getZoneOccupancyPercentage(
-  boxCount: number,
-  capacity: number | null | undefined,
-) {
-  if (!capacity || capacity <= 0) return 0;
-  return Math.min(100, Math.max(0, (boxCount / capacity) * 100));
-}
-
 // The API serialises the zone salinity as a string ("35.00"); show it with the
 // same single decimal as everywhere else rather than the raw stored scale.
 function formatZoneSalinity(salinity: string | number | null | undefined) {
@@ -1276,23 +1101,8 @@ function Metric({ label, value }: { label: string; value: string }) {
   );
 }
 
-function formatTemperature(value: number | undefined) {
-  return value === undefined ? '-' : `${value.toFixed(1)}°C`;
-}
-
 function getTodayInputValue() {
   const today = new Date();
   today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
   return today.toISOString().slice(0, 10);
-}
-
-function getTemperatureMarkerPosition(value: number, target: number) {
-  const relativePosition = 50 + ((value - target) / 3) * 50;
-  return Math.min(100, Math.max(0, relativePosition));
-}
-
-function formatSalinity(value: string | number | null | undefined) {
-  if (value === null || value === undefined || value === '') return '-';
-  const numeric = typeof value === 'string' ? Number.parseFloat(value) : value;
-  return Number.isNaN(numeric) ? '-' : numeric.toFixed(1);
 }

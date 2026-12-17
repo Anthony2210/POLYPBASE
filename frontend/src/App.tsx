@@ -192,7 +192,7 @@ const ZoneMovementHistoryPage = lazy(
   () => import('./components/ZoneMovementHistory'),
 );
 const ZonesView = lazy(() =>
-  import('./components/ZonesView').then((module) => ({
+  import('./components/LocationsDirectory').then((module) => ({
     default: module.ZonesView,
   })),
 );
@@ -255,6 +255,7 @@ type ZoneOccupancy = Record<number, { active: number; total: number }>;
 type RouteCollection =
   | { kind: 'labels'; boxes: LabelBoxItem[] }
   | { kind: 'occupancy'; counts: ZoneOccupancy }
+  | { kind: 'locations'; zones: ThermalZone[]; blocks: LocationBlock[] }
   | { kind: 'error' };
 
 type AppData = {
@@ -1557,7 +1558,9 @@ export default function App() {
     activeTab === 'labels'
       ? 'labels'
       : activeTab === 'zones' && !route.zoneBoxes && !route.zoneHistory
-        ? 'occupancy'
+        ? route.zoneId == null
+          ? 'locations'
+          : 'occupancy'
         : null;
   const routeCollectionKey =
     !isLoginRoute &&
@@ -1587,6 +1590,18 @@ export default function App() {
         true,
       ).then(
         (boxes) => publish({ kind: 'labels', boxes }),
+        () => publish({ kind: 'error' }),
+      );
+    } else if (routeCollectionKind === 'locations') {
+      void Promise.all([
+        fetchAllPages<ThermalZone>(
+          '/api/thermal-zones/?limit=80&include_thermal_monitoring=1&include_box_codes=1',
+          undefined,
+          true,
+        ),
+        fetchAllPages<LocationBlock>('/api/location-blocks/', undefined, true),
+      ]).then(
+        ([zones, blocks]) => publish({ kind: 'locations', zones, blocks }),
         () => publish({ kind: 'error' }),
       );
     } else {
@@ -3675,10 +3690,13 @@ export default function App() {
     !isBoxCollectionReady && boxCollection.status !== 'error';
   const requestBoxCollectionRetry = () =>
     void requestBoxCollection({ retry: true });
-  const renderCollectionError = (retry: () => void) => (
+  const renderCollectionError = (
+    retry: () => void,
+    message = t('boxCollectionLoadError'),
+  ) => (
     <PageError
       title={t('pageLoadErrorTitle')}
-      message={t('boxCollectionLoadError')}
+      message={message}
       onRetry={retry}
       onGoHome={handleGoHome}
       t={t}
@@ -3690,8 +3708,11 @@ export default function App() {
       : null;
   const routeCollectionError =
     currentRouteCollection?.kind === 'error'
-      ? renderCollectionError(() =>
-          setRouteCollectionAttempt((attempt) => attempt + 1),
+      ? renderCollectionError(
+          () => setRouteCollectionAttempt((attempt) => attempt + 1),
+          routeCollectionKind === 'locations'
+            ? t('commonPageErrorText')
+            : undefined,
         )
       : null;
   const zoneOccupancy =
@@ -4129,9 +4150,30 @@ export default function App() {
                   ) : (
                     (routeCollectionError ?? (
                       <ZonesView
-                        occupancy={zoneOccupancy ?? {}}
-                        isLoading={isLoading || zoneOccupancy == null}
-                        zones={data.zones}
+                        key={activeOrganizationId}
+                        isLoading={
+                          isLoading ||
+                          currentRouteCollection?.kind !== 'locations'
+                        }
+                        zones={
+                          currentRouteCollection?.kind === 'locations'
+                            ? currentRouteCollection.zones
+                            : []
+                        }
+                        blocks={
+                          currentRouteCollection?.kind === 'locations'
+                            ? currentRouteCollection.blocks
+                            : []
+                        }
+                        grouping={
+                          data.profile?.locations_grouping ?? 'temperature'
+                        }
+                        language={language}
+                        onGroupingChange={(grouping) =>
+                          updateProfilePreferences({
+                            locations_grouping: grouping,
+                          })
+                        }
                         onOpenZone={openZone}
                         t={t}
                       />

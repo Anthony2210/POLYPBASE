@@ -22,65 +22,8 @@ function sourceFiles(directory = srcRoot) {
   });
 }
 
-// Execute the actual presentation functions without loading App's data workflows.
-function loadFunctions(path, names, globals = {}) {
-  const source = readSource(path);
-  const ast = ts.createSourceFile(
-    path,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  const functions = ast.statements.filter(
-    (node) => ts.isFunctionDeclaration(node) && names.includes(node.name?.text),
-  );
-  assert.equal(functions.length, names.length);
-  const selectedSource = functions.map((node) => node.getText(ast)).join('\n');
-  const { outputText } = ts.transpileModule(
-    `${selectedSource}\nexport { ${names.join(', ')} };`,
-    {
-      compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-        jsx: ts.JsxEmit.ReactJSX,
-      },
-    },
-  );
-  const exports = {};
-  vm.runInNewContext(outputText, { exports, require, ...globals });
-  return exports;
-}
-
 const t = (key) => key;
 const noop = () => {};
-const orderingSource = readSource('utils/thermalZoneOrdering.ts');
-const { outputText: orderingCode } = ts.transpileModule(orderingSource, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2022,
-  },
-});
-const thermalZoneOrdering = {};
-vm.runInNewContext(orderingCode, { exports: thermalZoneOrdering });
-const zoneFunctions = loadFunctions(
-  'components/ZonesView.tsx',
-  [
-    'ZonesView',
-    'buildZoneOverviewEntry',
-    'getZoneThermalStatus',
-    'getZoneOccupancyPercentage',
-    'getTemperatureMarkerPosition',
-    'formatTemperature',
-    'formatSalinity',
-    'formatZoneOccupancy',
-  ],
-  {
-    ...thermalZoneOrdering,
-    PageLoader: ({ label }) =>
-      React.createElement('p', { role: 'status' }, label),
-  },
-);
 const runtimeModules = { 'react/jsx-runtime': require('react/jsx-runtime') };
 const PolypbaseIcon = loadComponent('PolypbaseIcon', runtimeModules);
 const { outputText: dateFormatCode } = ts.transpileModule(
@@ -128,32 +71,6 @@ const boxFunctions = {
   }),
 };
 
-function zone(overrides = {}) {
-  return {
-    id: 1,
-    name: 'Test location',
-    organization: { id: 1, name: 'Test institution' },
-    capacity: 0,
-    target_temperature_c: '0.00',
-    latest_temperature: { average_temperature_c: '0.00' },
-    latest_salinity: { salinity_psu: '0.00' },
-    probes: [],
-    ...overrides,
-  };
-}
-
-function renderZone(value, isLoading = false, occupancy = {}) {
-  return renderToStaticMarkup(
-    React.createElement(zoneFunctions.ZonesView, {
-      zones: [value],
-      occupancy,
-      isLoading,
-      onOpenZone: noop,
-      t,
-    }),
-  );
-}
-
 test('source contracts have no active alert data, endpoints, state, or local decrease interpretation', () => {
   const removedWorkflow =
     /active_alert(?:s|_count)|\bBoxAlert\b|BoxChecksModal|ZoneAlertsModal|ZoneAlertItem|\/api\/alerts\/|onResolveAlert|resolvingAlertId|alertResolveError|isChecksOpen|zoneAlertModal|polypDropDetected|polypDropCount|showLocalPolypDrop|hasPolypDropAlert|checkCount|(?:temperature|salinity)NeedsAttention|getZoneAlertItems|BellIcon/;
@@ -189,74 +106,6 @@ test('dead alert selectors and active alert translations are absent', () => {
     assert.ok(Object.hasOwn(catalog, 'auditObjectAlert'));
     assert.ok(Object.hasOwn(catalog, 'auditSummaryAlertResolved'));
   }
-});
-
-test('zone cards retain factual zero temperatures, salinity, and capacity without alerts', () => {
-  const value = zone();
-  const entry = zoneFunctions.buildZoneOverviewEntry(value, 0);
-  assert.equal(entry.targetTemperature, 0);
-  assert.equal(entry.measuredTemperature, 0);
-  assert.equal(entry.referenceTemperature, 0);
-  assert.equal(zoneFunctions.getZoneThermalStatus(entry), 'recorded');
-  const html = renderZone(value);
-  assert.match(html, /temperatureShort<\/small><strong>0\.0°C/);
-  assert.match(html, /targetTemperature<\/small><strong>0\.0°C/);
-  assert.match(html, /zoneSalinity<\/small><strong>0\.0/);
-  assert.match(html, /zone-occupancy">0 \/ 0/);
-  assert.match(html, /zone-card-target/);
-  assert.match(html, /zone-card-current/);
-  assert.equal((html.match(/<button/g) ?? []).length, 1);
-  assert.doesNotMatch(html, /alert|dialog|severity|attention/i);
-});
-
-test('zone target is never substituted for a missing observed temperature or vice versa', () => {
-  const targetOnly = renderZone(
-    zone({
-      target_temperature_c: '20.00',
-      latest_temperature: null,
-      latest_salinity: null,
-    }),
-  );
-  assert.match(targetOnly, /temperatureShort<\/small><strong>-/);
-  assert.match(targetOnly, /targetTemperature<\/small><strong>20\.0°C/);
-  assert.match(targetOnly, /zoneSalinity<\/small><strong>-/);
-  assert.doesNotMatch(targetOnly, /zone-card-current/);
-
-  const observedOnly = zone({
-    target_temperature_c: null,
-    latest_temperature: { average_temperature_c: '0.00' },
-  });
-  assert.equal(
-    zoneFunctions.buildZoneOverviewEntry(observedOnly, 0).referenceTemperature,
-    0,
-  );
-  const html = renderZone(observedOnly);
-  assert.match(html, /temperatureShort<\/small><strong>0\.0°C/);
-  assert.match(html, /targetTemperature<\/small><strong>-/);
-  assert.doesNotMatch(html, /zone-card-target|zone-card-current/);
-});
-
-test('zone loading and navigation survive removal of the alert control', () => {
-  assert.match(renderZone(zone(), true), /role="status">zonesTitle/);
-  const value = zone();
-
-  let opened = null;
-  const tree = zoneFunctions.ZonesView({
-    zones: [value],
-    occupancy: { [value.id]: { active: 1 } },
-    isLoading: false,
-    onOpenZone: (id) => {
-      opened = id;
-    },
-    t,
-  });
-  const card = tree.props.children.props.children.props.children[0];
-  assert.match(
-    renderZone(value, false, { [value.id]: { active: 1 } }),
-    /zone-occupancy">1 \/ 0/,
-  );
-  card.props.children.props.onClick();
-  assert.equal(opened, value.id);
 });
 
 test('search and recent access need no alert fields and distinguish zero readings from missing readings', () => {

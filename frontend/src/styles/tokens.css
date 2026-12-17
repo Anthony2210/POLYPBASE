@@ -142,6 +142,8 @@
   --radius-circle: 50%;
 
   --shadow-float: 0 18px 45px var(--palette-slate-950-alpha-16);
+  --shadow-card-hover: 0 var(--space-1) var(--space-3)
+    color-mix(in srgb, var(--color-ink) 8%, transparent);
   --shadow-focus: 0 0 0 3px var(--palette-cyan-600-alpha-16);
   --shadow-selected-inset: inset 3px 0 0 var(--color-primary);
 
