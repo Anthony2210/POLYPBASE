@@ -37,9 +37,11 @@ export default function LocationCard({
   const salinity = parseZoneTemperature(zone.latest_salinity?.salinity_psu);
   const { capacity, box_count: used } = zone;
   const percentage =
-    capacity != null && capacity > 0
-      ? Math.min(100, (used / capacity) * 100)
-      : 0;
+    capacity === null
+      ? 0
+      : capacity === 0
+        ? 100
+        : Math.min(100, (used / capacity) * 100);
   const temperature = (value: number | null) =>
     value === null ? '—' : `${number.format(value)} °C`;
 

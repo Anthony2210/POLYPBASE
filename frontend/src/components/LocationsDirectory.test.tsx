@@ -288,7 +288,10 @@ it('renders zero as a reading, no reading as an em dash, and keeps card navigati
   expect(within(zeroCard).getAllByText('0.0 °C')).toHaveLength(2);
   expect(within(zeroCard).getByText('0.0 PSU')).toBeTruthy();
   expect(within(zeroCard).getByText('0 / 0')).toBeTruthy();
-  expect(zeroCard.querySelector(`.${cardStyles.track}`)).toBeTruthy();
+  expect(
+    zeroCard.querySelector<HTMLElement>(`.${cardStyles.track} > span`)?.style
+      .inlineSize,
+  ).toBe('100%');
   expect(zeroCard.querySelector(`.${sparkline.levelNormal} svg`)).toBeTruthy();
   const missingCard = screen.getByRole('button', { name: 'Basalt' });
   expect(within(missingCard).getAllByText('—')).toHaveLength(3);
