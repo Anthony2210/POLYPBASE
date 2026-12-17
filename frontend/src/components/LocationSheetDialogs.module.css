@@ -45,6 +45,9 @@
   .actions {
     justify-content: flex-end;
   }
+  .dialogSwitch {
+    justify-self: start;
+  }
   .warning {
     color: var(--color-ink-soft);
   }

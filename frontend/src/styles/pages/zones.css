@@ -9,10 +9,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.zone-page > .zone-salinity-section {
-  grid-area: auto;
-}
-
 /* Zone sheet */
 .zone-back-button {
   justify-self: start;
@@ -314,44 +310,6 @@
   gap: var(--space-2);
 }
 
-.zone-salinity-editor-section {
-  padding: var(--space-4);
-  border-left: 3px solid var(--color-primary);
-}
-
-.zone-salinity-editor-section .fake-form {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.zone-salinity-entry-grid {
-  grid-template-columns: minmax(0, 220px) minmax(0, 220px) minmax(0, 1fr);
-  align-items: start;
-}
-
-.zone-salinity-entry-grid .measurement-date-field {
-  display: grid;
-  grid-column: auto;
-}
-
-.zone-salinity-entry-grid .notes-field textarea {
-  min-height: 120px;
-}
-
-.zone-salinity-actions {
-  grid-template-columns: repeat(2, max-content);
-  justify-content: start;
-}
-
-.zone-salinity-actions .measurement-cancel-button {
-  width: auto;
-  min-height: var(--control-height);
-}
-
-.zone-salinity-editor-section .inline-error {
-  margin: 0;
-}
-
 .zone-inline-editor .inline-error {
   grid-column: 1 / -1;
   margin: 0;
@@ -389,57 +347,6 @@
   margin: 0;
   font-size: var(--font-size-ui-100);
   font-style: italic;
-}
-
-.zone-page .last-reading-card.measurement-summary.zone-salinity-section {
-  --metric-background: var(--color-primary-faint);
-  padding: var(--space-3) var(--space-4);
-  grid-template-columns: minmax(150px, 210px) minmax(150px, 190px) minmax(
-      0,
-      1fr
-    );
-  align-items: center;
-  background: var(--color-surface-subtle);
-  border-color: var(--color-line-strong);
-}
-
-.zone-page
-  .last-reading-card.measurement-summary.zone-salinity-section.has-edit-capability {
-  grid-template-columns: minmax(150px, 210px) minmax(150px, 190px) minmax(
-      0,
-      1fr
-    ) max-content;
-}
-
-.zone-salinity-section .metric {
-  min-height: 64px;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-primary-faint);
-  border: 1px solid var(--color-primary-soft);
-}
-
-.zone-salinity-section .metric strong {
-  color: var(--color-primary-hover);
-  font-size: var(--font-size-ui-135);
-  font-variant-numeric: tabular-nums;
-}
-
-.zone-salinity-section.has-edit-capability > div:first-child,
-.zone-salinity-section.has-edit-capability .last-reading-comment {
-  padding-inline-end: 0;
-}
-
-.zone-salinity-summary-actions {
-  display: flex;
-  align-items: center;
-  align-self: start;
-  justify-self: end;
-  gap: var(--space-2);
-}
-
-.zone-salinity-section .measurement-summary-edit-button {
-  position: static;
-  justify-self: end;
 }
 
 .zone-recent-movements,
@@ -751,54 +658,6 @@
 
   .zone-inline-editor {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .zone-salinity-entry-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .zone-salinity-entry-grid .notes-field {
-    grid-column: 1 / -1;
-  }
-
-  .zone-page .last-reading-card.measurement-summary.zone-salinity-section,
-  .zone-page
-    .last-reading-card.measurement-summary.zone-salinity-section.has-edit-capability,
-  .zone-page
-    .last-reading-card.measurement-summary.zone-salinity-section:not(
-      .has-comment
-    ).has-edit-capability,
-  .zone-page
-    .last-reading-card.measurement-summary.zone-salinity-section:not(
-      .has-comment
-    ):not(.has-edit-capability) {
-    padding-inline: var(--space-3);
-    grid-template-columns: minmax(0, 1fr) max-content;
-  }
-
-  .zone-salinity-section > div:first-child,
-  .zone-salinity-section .last-reading-comment {
-    grid-column: 1 / -1;
-  }
-
-  .zone-salinity-section.has-edit-capability > div:first-child {
-    grid-column: 1;
-    padding-inline-end: 0;
-  }
-
-  .zone-salinity-summary-actions {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .zone-salinity-section .metric {
-    grid-column: 1 / -1;
-  }
-
-  .last-reading-card.zone-salinity-section .last-reading-comment {
-    padding: var(--space-2) 0 0;
-    border-top: 1px solid var(--color-line);
-    border-left: 0;
   }
 
   .zone-inline-editor-actions,

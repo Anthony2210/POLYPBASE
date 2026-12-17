@@ -34,6 +34,7 @@ import { getErrorMessage } from '../utils/errors';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import LocationSheetHeader from './LocationSheetHeader';
+import LocationSalinityDialog from './LocationSalinityDialog';
 import {
   ManageLocationProbesDialog,
   RenameLocationDialog,
@@ -120,6 +121,7 @@ function ZoneSheet({
 }: Omit<ZoneDetailProps, 'zone' | 'isLoading'> & { zone: ThermalZone }) {
   const desktop = useIsDesktopApp();
   const canManage = desktop && canManageLocation;
+  const [salinityOpen, setSalinityOpen] = useState(false);
   const [dialog, setDialog] = useState<'rename' | 'probes' | null>(null);
   const [assignmentRevision, setAssignmentRevision] = useState(0);
   const zonePath = `/api/thermal-zones/${zone.id}/`;
@@ -136,58 +138,65 @@ function ZoneSheet({
 
   return (
     <section className="zone-page">
-      <ZoneFunctionalSections
+      <TemperatureControlPanel
+        zone={zone}
+        assignmentRevision={assignmentRevision}
+        canRecordManualTemperature={canRecordManualTemperature}
+        onRecordManualTemperature={onRecordManualTemperature}
+        renderHeader={(temperatureAction) => (
+          <>
+            <LocationSheetHeader
+              zone={zone}
+              boxCount={boxCount}
+              monitoring={monitoring.data?.thermal_monitoring ?? null}
+              probes={assignments.data?.probes ?? []}
+              desktop={desktop}
+              canWrite={canRecordManualTemperature}
+              canManage={canManage}
+              temperatureAction={temperatureAction}
+              onSalinity={() => setSalinityOpen(true)}
+              onAction={(action) => {
+                if (action === 'boxes') onOpenBoxes(zone.id);
+                else if (canManage) setDialog(action);
+              }}
+              t={t}
+            />
+            {(monitoring.error || assignments.error) && (
+              <InlineError
+                compact
+                title={t('zoneSheet')}
+                message={t('commonRequestFailed')}
+                retryLabel={t('commonRetry')}
+                onRetry={() => {
+                  monitoring.refresh();
+                  assignments.refresh();
+                }}
+              />
+            )}
+          </>
+        )}
+        t={t}
+      />
+      <ZoneRecentMovements
         language={language}
         onOpenBox={onOpenBox}
         onOpenHistory={(direction) => onOpenHistory(zone.id, direction)}
-        canRecordManualSalinity={canRecordManualTemperature}
-        onRecordManualSalinity={onRecordManualSalinity}
-        onRefreshZoneSalinityCapability={onRefreshZoneSalinityCapability}
-        onUpdateManualSalinity={onUpdateManualSalinity}
-        renderBefore={(openSalinity) => (
-          <TemperatureControlPanel
-            zone={zone}
-            assignmentRevision={assignmentRevision}
-            canRecordManualTemperature={canRecordManualTemperature}
-            onRecordManualTemperature={onRecordManualTemperature}
-            renderHeader={(temperatureAction) => (
-              <>
-                <LocationSheetHeader
-                  zone={zone}
-                  boxCount={boxCount}
-                  monitoring={monitoring.data?.thermal_monitoring ?? null}
-                  probes={assignments.data?.probes ?? []}
-                  desktop={desktop}
-                  canWrite={canRecordManualTemperature}
-                  canManage={canManage}
-                  temperatureAction={temperatureAction}
-                  onSalinity={openSalinity}
-                  onAction={(action) => {
-                    if (action === 'boxes') onOpenBoxes(zone.id);
-                    else if (canManage) setDialog(action);
-                  }}
-                  t={t}
-                />
-                {(monitoring.error || assignments.error) && (
-                  <InlineError
-                    compact
-                    title={t('zoneSheet')}
-                    message={t('commonRequestFailed')}
-                    retryLabel={t('commonRetry')}
-                    onRetry={() => {
-                      monitoring.refresh();
-                      assignments.refresh();
-                    }}
-                  />
-                )}
-              </>
-            )}
-            t={t}
-          />
-        )}
-        zone={zone}
         t={t}
+        zoneId={zone.id}
       />
+      {canRecordManualTemperature && salinityOpen && (
+        <LocationSalinityDialog
+          today={getTodayInputValue()}
+          latest={zone.latest_salinity}
+          onRecord={(payload) => onRecordManualSalinity(zone.id, payload)}
+          onCorrect={(id, payload) =>
+            onUpdateManualSalinity(zone.id, id, payload)
+          }
+          onRefreshCapability={() => onRefreshZoneSalinityCapability(zone.id)}
+          onClose={() => setSalinityOpen(false)}
+          t={t}
+        />
+      )}
       {canManage && dialog === 'rename' && (
         <RenameLocationDialog
           name={zone.name}
@@ -211,268 +220,6 @@ function ZoneSheet({
         />
       )}
     </section>
-  );
-}
-
-function ZoneFunctionalSections({
-  language,
-  onOpenBox,
-  onOpenHistory,
-  canRecordManualSalinity,
-  renderBefore,
-  onRecordManualSalinity,
-  onRefreshZoneSalinityCapability,
-  onUpdateManualSalinity,
-  zone,
-  t,
-}: {
-  language: Language;
-  onOpenBox: (boxId: number) => void;
-  onOpenHistory: (direction: 'arrival' | 'departure') => void;
-  canRecordManualSalinity: boolean;
-  renderBefore: (openSalinity: (() => void) | null) => ReactNode;
-  onRecordManualSalinity: (
-    zoneId: number,
-    payload: ManualSalinityPayload,
-  ) => Promise<ThermalZone>;
-  onRefreshZoneSalinityCapability: (zoneId: number) => Promise<void>;
-  onUpdateManualSalinity: (
-    zoneId: number,
-    measurementId: number,
-    payload: ManualSalinityUpdatePayload,
-  ) => Promise<ThermalZone>;
-  zone: ThermalZone;
-  t: Translator;
-}) {
-  const [editingSalinityId, setEditingSalinityId] = useState<number | null>(
-    null,
-  );
-  const [isEditingSalinity, setIsEditingSalinity] = useState(false);
-  const [salinityDate, setSalinityDate] = useState(getTodayInputValue);
-  const [salinityValue, setSalinityValue] = useState('');
-  const [salinityNotes, setSalinityNotes] = useState('');
-  const [isSavingSalinity, setIsSavingSalinity] = useState(false);
-  const [salinityError, setSalinityError] = useState<string | null>(null);
-  const salinityInput = useRef<HTMLInputElement>(null);
-  const salinityTrigger = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (isEditingSalinity) salinityInput.current?.focus();
-    else if (salinityTrigger.current?.isConnected) {
-      salinityTrigger.current.focus();
-      salinityTrigger.current = null;
-    }
-  }, [isEditingSalinity]);
-
-  function openSalinityEditor(mode: 'create' | 'correct') {
-    const latestSalinity =
-      mode === 'correct' && zone.latest_salinity?.can_edit
-        ? zone.latest_salinity
-        : null;
-    if (mode === 'correct' && !latestSalinity) return;
-    if (!isEditingSalinity && document.activeElement instanceof HTMLElement)
-      salinityTrigger.current = document.activeElement;
-    setEditingSalinityId(latestSalinity?.id ?? null);
-    setSalinityDate(latestSalinity?.measured_on ?? getTodayInputValue());
-    setSalinityValue(
-      latestSalinity == null ? '' : String(latestSalinity.salinity_psu),
-    );
-    setSalinityNotes(latestSalinity?.notes ?? '');
-    setSalinityError(null);
-    setIsEditingSalinity(true);
-  }
-
-  function closeSalinityEditor() {
-    setSalinityError(null);
-    setIsEditingSalinity(false);
-  }
-
-  async function handleSalinitySubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (isSavingSalinity || !salinityValue.trim()) return;
-
-    setIsSavingSalinity(true);
-    setSalinityError(null);
-    try {
-      if (editingSalinityId !== null) {
-        await onUpdateManualSalinity(zone.id, editingSalinityId, {
-          salinity_psu: salinityValue.trim(),
-          notes: salinityNotes.trim(),
-        });
-      } else {
-        await onRecordManualSalinity(zone.id, {
-          measured_on: salinityDate,
-          salinity_psu: salinityValue.trim(),
-          notes: salinityNotes.trim(),
-        });
-      }
-      setIsEditingSalinity(false);
-    } catch (requestError) {
-      if (requestError instanceof ApiResourceCancelledError) return;
-      if (
-        requestError instanceof ApiError &&
-        requestError.data &&
-        typeof requestError.data === 'object' &&
-        'code' in requestError.data &&
-        requestError.data.code === 'salinity_edit_window_expired'
-      ) {
-        try {
-          await onRefreshZoneSalinityCapability(zone.id);
-          setIsEditingSalinity(false);
-          setSalinityError(t('zoneSalinityEditExpired'));
-        } catch (refreshError) {
-          if (refreshError instanceof ApiResourceCancelledError) return;
-          setSalinityError(getErrorMessage(refreshError));
-        }
-      } else {
-        setSalinityError(getErrorMessage(requestError));
-      }
-    } finally {
-      setIsSavingSalinity(false);
-    }
-  }
-
-  return (
-    <>
-      {renderBefore(
-        isEditingSalinity ? null : () => openSalinityEditor('create'),
-      )}
-      {isEditingSalinity ? (
-        <section className="box-section measurement-form-section measurement-module is-expanded zone-salinity-section zone-salinity-editor-section">
-          <form className="fake-form" onSubmit={handleSalinitySubmit}>
-            <fieldset
-              className="measurement-editor-fields"
-              disabled={isSavingSalinity}
-            >
-              <div className="section-title">
-                <h2>
-                  {t(
-                    editingSalinityId === null
-                      ? 'zoneSalinityCreateTitle'
-                      : 'commonEditSalinityMeasurement',
-                  )}
-                </h2>
-                <span>{formatDisplayDate(salinityDate)}</span>
-              </div>
-              <div className="measurement-entry-grid zone-salinity-entry-grid">
-                <label className="measurement-date-field">
-                  <span className="measurement-field-label">
-                    {t('commonDate')}
-                  </span>
-                  <input
-                    type="date"
-                    value={salinityDate}
-                    onChange={(event) => setSalinityDate(event.target.value)}
-                    disabled={editingSalinityId !== null}
-                    aria-invalid={salinityError ? 'true' : undefined}
-                    aria-describedby={
-                      salinityError ? 'zone-salinity-error' : undefined
-                    }
-                    required
-                  />
-                </label>
-                <label>
-                  <span className="measurement-field-label">
-                    {t('commonSalinityPsu')}
-                  </span>
-                  <input
-                    ref={salinityInput}
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    value={salinityValue}
-                    onChange={(event) => setSalinityValue(event.target.value)}
-                    aria-invalid={salinityError ? 'true' : undefined}
-                    aria-describedby={
-                      salinityError ? 'zone-salinity-error' : undefined
-                    }
-                    required
-                  />
-                </label>
-                <label className="notes-field">
-                  <span className="measurement-field-label">
-                    {t('commonComment')}
-                  </span>
-                  <textarea
-                    rows={3}
-                    value={salinityNotes}
-                    onChange={(event) => setSalinityNotes(event.target.value)}
-                  />
-                </label>
-              </div>
-              {salinityError ? (
-                <p className="inline-error" id="zone-salinity-error">
-                  {salinityError}
-                </p>
-              ) : null}
-              <div className="measurement-actions-row zone-salinity-actions">
-                <button
-                  className="primary-button"
-                  type="submit"
-                  disabled={isSavingSalinity}
-                >
-                  {isSavingSalinity ? t('saving') : t('manualSalinitySave')}
-                </button>
-                <button
-                  className="secondary-button measurement-cancel-button"
-                  type="button"
-                  onClick={closeSalinityEditor}
-                  disabled={isSavingSalinity}
-                >
-                  {t('cancel')}
-                </button>
-              </div>
-            </fieldset>
-          </form>
-        </section>
-      ) : (
-        <section
-          className={`last-reading-card measurement-summary zone-functional-section zone-salinity-section${zone.latest_salinity?.notes ? ' has-comment' : ''}${canRecordManualSalinity && zone.latest_salinity?.can_edit ? ' has-edit-capability' : ''}`}
-        >
-          <div>
-            <h2>{t('zoneSalinityLatestTitle')}</h2>
-            <span>
-              {zone.latest_salinity
-                ? formatDisplayDate(zone.latest_salinity.measured_on)
-                : t('zoneSalinityNoReading')}
-            </span>
-          </div>
-          <Metric
-            label={t('zoneSalinity')}
-            value={formatZoneSalinity(zone.latest_salinity?.salinity_psu)}
-          />
-          <div className="last-reading-comment">
-            <small>{t('lastComment')}</small>
-            <p>{zone.latest_salinity?.notes || t('noComment')}</p>
-          </div>
-          {canRecordManualSalinity && zone.latest_salinity?.can_edit ? (
-            <div className="zone-salinity-summary-actions">
-              <button
-                className="icon-button measurement-summary-edit-button"
-                type="button"
-                aria-label={t('commonEditSalinityMeasurement')}
-                title={t('commonEditSalinityMeasurement')}
-                onClick={() => openSalinityEditor('correct')}
-              >
-                <PolypbaseIcon name="edit" size={18} />
-              </button>
-            </div>
-          ) : null}
-        </section>
-      )}
-      {!isEditingSalinity && salinityError ? (
-        <p className="inline-error" role="alert">
-          {salinityError}
-        </p>
-      ) : null}
-
-      <ZoneRecentMovements
-        language={language}
-        onOpenBox={onOpenBox}
-        onOpenHistory={onOpenHistory}
-        t={t}
-        zoneId={zone.id}
-      />
-    </>
   );
 }
 
@@ -723,14 +470,6 @@ function buildZoneBoxSpeciesGroups(
 
 // The API serialises the zone salinity as a string ("35.00"); show it with the
 // same single decimal as everywhere else rather than the raw stored scale.
-function formatZoneSalinity(salinity: string | number | null | undefined) {
-  if (salinity === null || salinity === undefined || salinity === '')
-    return '—';
-  const numeric =
-    typeof salinity === 'number' ? salinity : Number.parseFloat(salinity);
-  return Number.isFinite(numeric) ? `${numeric.toFixed(1)} PSU` : '—';
-}
-
 function renderLastProbeReading(timestamp: string, t: Translator) {
   const elapsed = getProbeElapsedTime(timestamp);
   if (!elapsed) return null;
@@ -1100,15 +839,6 @@ function TemperatureEntryModal({
         </section>
       </div>
     </ModalPortal>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="metric">
-      <small>{label}</small>
-      <strong>{value}</strong>
-    </span>
   );
 }
 

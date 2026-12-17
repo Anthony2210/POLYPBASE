@@ -171,16 +171,29 @@ async function captureZoneCases({
     ['edit', 'Modifier le relevé de salinité'],
   ]) {
     await go(zonePath, zoneIdentity);
-    await (mode === 'create'
-      ? page
-          .getByRole('button', { name: 'Saisir une salinité', exact: true })
-          .or(page.getByRole('button', { name, exact: true }))
-      : page
-          .locator('.zone-salinity-summary-actions')
-          .getByRole('button', { name, exact: true })
-    ).click();
+    const record = page.getByRole('button', {
+      name: 'Saisir une salinité',
+      exact: true,
+    });
+    if (await record.count()) {
+      await record.click();
+      if (mode === 'edit')
+        await page.getByRole('button', { name, exact: true }).click();
+    } else {
+      await page
+        .locator('.zone-salinity-summary-actions')
+        .getByRole('button', { name, exact: true })
+        .click();
+    }
     await page.mouse.move(0, 0);
-    await frame(page.locator('.zone-salinity-editor-section'));
+    await frame(
+      page
+        .getByRole('dialog', {
+          name: mode === 'edit' ? name : 'Saisir une salinité',
+          exact: true,
+        })
+        .or(page.locator('.zone-salinity-editor-section')),
+    );
     await capture(`zone-salinity-${mode}`);
   }
 

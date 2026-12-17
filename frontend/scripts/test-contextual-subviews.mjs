@@ -92,6 +92,7 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     },
     './LocationSheetHeader': { default: Placeholder },
     './LocationSheetDialogs': {},
+    './LocationSalinityDialog': {},
     '../hooks/useProbeMonitoring': {
       default: (zone) => ({
         monitoring: zone.probe_monitoring,
@@ -176,7 +177,6 @@ for (const desktop of [true, false]) {
 
   for (const missing of [false, true]) {
     for (const [pageName, label] of [
-
       ['ZoneBoxesPage', 'back'],
       ['ZoneMovementHistoryPage', 'back'],
     ]) {
@@ -386,24 +386,16 @@ for (const failure of [null, 'chart', 'history']) {
       t,
     });
     const sheet = page.type(page.props);
-    const functionalElement = nodes(sheet).find(
-      (node) => node.type.name === 'ZoneFunctionalSections',
-    );
-    assert.ok(functionalElement);
-    assert.ok(sheet.props.children.includes(functionalElement));
-    // Expand the real composition only; chart leaves stay at their tested boundary.
-    const functional = functionalElement.type(functionalElement.props);
-    const panelElement = nodes(functional).find(
+    const panelElement = nodes(sheet).find(
       (node) => node.type.name === 'TemperatureControlPanel',
     );
     assert.ok(panelElement);
-    assert.ok(functional.props.children.includes(panelElement));
+    assert.ok(sheet.props.children.includes(panelElement));
+    // Expand the real composition only; chart leaves stay at their tested boundary.
     const panel = panelElement.type(panelElement.props);
 
     const combined = nodes(panel).find((node) => node.type === CombinedChart);
-    const recent = nodes(functional).find(
-      (node) => node.type === RecentMovements,
-    );
+    const recent = nodes(sheet).find((node) => node.type === RecentMovements);
 
     assert.ok(combined);
     assert.ok(recent);
@@ -412,7 +404,7 @@ for (const failure of [null, 'chart', 'history']) {
       'The combined chart is in the probe readings block',
     );
     assert.equal(
-      nodes(functional).some((node) => node.type === CombinedChart),
+      nodes(sheet).some((node) => node.type === CombinedChart),
       false,
     );
     assert.equal(

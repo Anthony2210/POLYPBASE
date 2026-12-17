@@ -18,6 +18,8 @@ export const usageExceptions = Object.freeze({
       'zoneCapacityMissing',
       'zoneProbesTitle',
       'zoneSalinityCreateAction',
+      'zoneSalinityLatestTitle',
+      'zoneSalinityNoReading',
     ].map((key) => [
       key,
       'The location sheet header replaced this copy. Retain the translations and review history until a dead-key batch.',

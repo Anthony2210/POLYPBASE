@@ -15,7 +15,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { apiGet, ApiError } from '../api/client';
+import { apiGet, ApiError, ApiResourceCancelledError } from '../api/client';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import { createTranslator } from '../i18n';
 import type {
@@ -144,6 +144,209 @@ beforeEach(() => {
   mockReads();
 });
 afterEach(cleanup);
+
+const latestSalinity = {
+  id: 21,
+  measured_on: '2026-03-19',
+  salinity_psu: '0.00',
+  notes: 'Synthetic note',
+  can_edit: true,
+  created_at: '2026-03-19T13:00:00Z',
+  editable_until: '2026-03-20T13:00:00Z',
+};
+
+function openSalinity() {
+  const trigger = screen.getByRole('button', {
+    name: t('zoneSheetRecordSalinity'),
+  });
+  trigger.focus();
+  fireEvent.click(trigger);
+  return {
+    trigger,
+    dialog: within(
+      screen.getByRole('dialog', { name: t('zoneSheetRecordSalinity') }),
+    ),
+  };
+}
+
+describe('manual salinity', () => {
+  it('opens a modal, saves zero to the create endpoint, and returns focus without rendering the old block', async () => {
+    const props = sheetProps('tech');
+    const withReading = { ...zone, latest_salinity: latestSalinity };
+    render(<ZoneDetailPage {...props} zone={withReading} />);
+    expect(screen.queryByText(t('zoneSalinityLatestTitle'))).toBeNull();
+    expect(screen.queryByText(t('noComment'))).toBeNull();
+    expect(screen.queryByText(latestSalinity.notes)).toBeNull();
+    const { dialog, trigger } = openSalinity();
+    const date = dialog.getByLabelText(t('commonDate')) as HTMLInputElement;
+    const reading = dialog.getByRole('spinbutton', {
+      name: t('commonSalinityPsu'),
+    }) as HTMLInputElement;
+    expect(date.value).not.toBe('');
+    expect(reading.value).toBe('');
+    expect(document.activeElement).toBe(reading);
+    const save = dialog.getByRole('button', {
+      name: t('manualSalinitySave'),
+    }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(date, { target: { value: '2026-03-20' } });
+    fireEvent.change(reading, { target: { value: '0' } });
+    fireEvent.change(
+      dialog.getByRole('textbox', { name: t('commonComment') }),
+      { target: { value: '  Test reading  ' } },
+    );
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(props.onRecordManualSalinity).toHaveBeenCalledWith(zone.id, {
+      measured_on: '2026-03-20',
+      salinity_psu: '0',
+      notes: 'Test reading',
+    });
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('keeps a rejected reading editable and cancel discards it', async () => {
+    const props = sheetProps('admin');
+    props.onRecordManualSalinity.mockRejectedValueOnce(
+      new ApiError(400, 'A reading already exists for this date.'),
+    );
+    render(<ZoneDetailPage {...props} />);
+    const { dialog, trigger } = openSalinity();
+    const input = dialog.getByRole('spinbutton') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '33.2' } });
+    fireEvent.click(
+      dialog.getByRole('button', { name: t('manualSalinitySave') }),
+    );
+    expect((await dialog.findByRole('alert')).textContent).toBe(
+      'A reading already exists for this date.',
+    );
+    expect(input.value).toBe('33.2');
+    fireEvent.click(dialog.getByRole('button', { name: t('cancel') }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(
+      (openSalinity().dialog.getByRole('spinbutton') as HTMLInputElement).value,
+    ).toBe('');
+    expect(props.onRecordManualSalinity).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps correction in the dialog and writes only the salinity and notes of the selected record', async () => {
+    const props = sheetProps('tech');
+    render(
+      <ZoneDetailPage
+        {...props}
+        zone={{ ...zone, latest_salinity: latestSalinity }}
+      />,
+    );
+    const { dialog } = openSalinity();
+    fireEvent.click(
+      dialog.getByRole('button', { name: t('commonEditSalinityMeasurement') }),
+    );
+    const correct = within(
+      screen.getByRole('dialog', { name: t('commonEditSalinityMeasurement') }),
+    );
+    const date = correct.getByLabelText(t('commonDate')) as HTMLInputElement;
+    expect(date.disabled).toBe(true);
+    expect(date.value).toBe(latestSalinity.measured_on);
+    expect(
+      Number((correct.getByRole('spinbutton') as HTMLInputElement).value),
+    ).toBe(0);
+    fireEvent.click(
+      correct.getByRole('button', { name: t('manualSalinitySave') }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(props.onUpdateManualSalinity).toHaveBeenCalledWith(
+      zone.id,
+      latestSalinity.id,
+      { salinity_psu: '0.00', notes: latestSalinity.notes },
+    );
+    expect(props.onRecordManualSalinity).not.toHaveBeenCalled();
+  });
+
+  for (const kind of ['create', 'correct'] as const) {
+    it(`keeps a cancelled ${kind} response silent`, async () => {
+      const props = sheetProps('tech');
+      const operation =
+        kind === 'create'
+          ? props.onRecordManualSalinity
+          : props.onUpdateManualSalinity;
+      operation.mockRejectedValueOnce(new ApiResourceCancelledError());
+      render(
+        <ZoneDetailPage
+          {...props}
+          zone={{ ...zone, latest_salinity: latestSalinity }}
+        />,
+      );
+      const { dialog } = openSalinity();
+      if (kind === 'correct')
+        fireEvent.click(
+          dialog.getByRole('button', {
+            name: t('commonEditSalinityMeasurement'),
+          }),
+        );
+      fireEvent.change(dialog.getByRole('spinbutton'), {
+        target: { value: '0' },
+      });
+      fireEvent.click(
+        dialog.getByRole('button', { name: t('manualSalinitySave') }),
+      );
+      await waitFor(() =>
+        expect(
+          dialog.getByRole('button', { name: t('manualSalinitySave') }),
+        ).toBeTruthy(),
+      );
+      expect(dialog.queryByRole('alert')).toBeNull();
+      expect(props.onRefreshZoneSalinityCapability).not.toHaveBeenCalled();
+    });
+  }
+
+  it('refreshes an expired correction and resets the immutable date before another create', async () => {
+    const props = sheetProps('tech');
+    props.onUpdateManualSalinity.mockRejectedValueOnce(
+      new ApiError(409, 'Expired', { code: 'salinity_edit_window_expired' }),
+    );
+    const { rerender } = render(
+      <ZoneDetailPage
+        {...props}
+        zone={{ ...zone, latest_salinity: latestSalinity }}
+      />,
+    );
+    props.onRefreshZoneSalinityCapability.mockImplementation(async () => {
+      rerender(
+        <ZoneDetailPage
+          {...props}
+          zone={{
+            ...zone,
+            latest_salinity: { ...latestSalinity, can_edit: false },
+          }}
+        />,
+      );
+    });
+    const { dialog } = openSalinity();
+    const initialDate = (
+      dialog.getByLabelText(t('commonDate')) as HTMLInputElement
+    ).value;
+    fireEvent.click(
+      dialog.getByRole('button', { name: t('commonEditSalinityMeasurement') }),
+    );
+    fireEvent.click(
+      dialog.getByRole('button', { name: t('manualSalinitySave') }),
+    );
+    expect((await dialog.findByRole('alert')).textContent).toBe(
+      t('zoneSalinityEditExpired'),
+    );
+    expect(props.onRefreshZoneSalinityCapability).toHaveBeenCalledWith(zone.id);
+    expect(
+      (dialog.getByLabelText(t('commonDate')) as HTMLInputElement).value,
+    ).toBe(initialDate);
+    expect((dialog.getByRole('spinbutton') as HTMLInputElement).value).toBe('');
+    expect(
+      dialog.queryByRole('button', {
+        name: t('commonEditSalinityMeasurement'),
+      }),
+    ).toBeNull();
+  });
+});
 
 const roles = ['admin', 'tech', 'viewer'] as const;
 for (const desktop of [true, false]) {

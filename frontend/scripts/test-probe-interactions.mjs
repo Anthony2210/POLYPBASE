@@ -335,6 +335,7 @@ function manualEntry({
     '../hooks/useLocationSheetResource': {},
     './LocationSheetHeader': {},
     './LocationSheetDialogs': {},
+    './LocationSalinityDialog': {},
     '../utils/dateFormat': {
       ...dateFormat,
       getDocumentLocale: () => 'fr-FR',

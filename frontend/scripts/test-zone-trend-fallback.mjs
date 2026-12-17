@@ -278,6 +278,7 @@ function bench({
       '../hooks/useLocationSheetResource': {},
       './LocationSheetHeader': {},
       './LocationSheetDialogs': {},
+      './LocationSalinityDialog': {},
       '../hooks/useProbeMonitoring': {
         default: (...args) => {
           monitoring = useProbeMonitoring(...args);

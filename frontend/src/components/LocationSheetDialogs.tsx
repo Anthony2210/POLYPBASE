@@ -14,7 +14,7 @@ import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './LocationSheetDialogs.module.css';
 
-function SheetDialog({
+export function SheetDialog({
   title,
   onClose,
   t,
