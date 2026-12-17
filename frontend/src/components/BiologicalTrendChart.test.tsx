@@ -23,6 +23,7 @@ const labels = {
   movement: t('movementEvent'),
   movements: t('movementLegend'),
   polyps: t('polyps'),
+  estimated: t('measurementEstimation'),
   temperature: t('temperature'),
   dailyTemperature: t('temperature'),
   temperatureLocale: 'fr',
@@ -259,6 +260,31 @@ describe('BiologicalTrendChart movement legend', () => {
 });
 
 describe('BiologicalTrendChart tooltips', () => {
+  it('marks estimated counts and identifies them in the tooltip', () => {
+    const { container } = renderChart([
+      {
+        id: 1,
+        date: '2026-01-10',
+        polypCount: 0,
+        polypCountEstimated: true,
+        ephyraeCount: 2,
+        ephyraeCountEstimated: true,
+        periodTemperature: null,
+      },
+    ]);
+    expect(container.querySelector('.bio-trend-dot.is-polyps')).not.toBeNull();
+    expect(
+      container.querySelector('.bio-trend-dot.is-polyps.is-estimated'),
+    ).toBeNull();
+    fireEvent.mouseEnter(
+      screen.getByRole('button', { name: /10 janv\. 2026, Polypes/ }),
+    );
+    expect(within(tooltip() as HTMLElement).getByText('0*')).toBeTruthy();
+    expect(within(tooltip() as HTMLElement).getByText('2*')).toBeTruthy();
+    expect(
+      within(tooltip() as HTMLElement).getByText('* Estimation'),
+    ).toBeTruthy();
+  });
   it('shows the period temperature on a record tooltip', () => {
     renderChart();
     fireEvent.mouseEnter(secondRecord());

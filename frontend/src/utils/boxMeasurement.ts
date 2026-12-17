@@ -47,6 +47,8 @@ export function getMeasurementFormValues(measurement: BiologicalMeasurement) {
     measuredOn: measurement.measured_on,
     polypCount: String(measurement.polyp_count),
     ephyraeCount: String(measurement.ephyrae_count),
+    polypCountEstimated: measurement.polyp_count_estimated,
+    ephyraeCountEstimated: measurement.ephyrae_count_estimated,
     salinity: measurement.salinity_psu ?? '',
     notes: measurement.notes ?? '',
   };
@@ -56,6 +58,8 @@ export type MeasurementPayloadValues = {
   measured_on: string;
   polyp_count: number;
   ephyrae_count: number;
+  polyp_count_estimated: boolean | null;
+  ephyrae_count_estimated: boolean | null;
   salinity_psu: string | null;
   notes: string;
 };
@@ -71,6 +75,8 @@ export function isMeasurementPayloadUnchanged(
     persisted.measured_on === draft.measured_on &&
     persisted.polyp_count === draft.polyp_count &&
     persisted.ephyrae_count === draft.ephyrae_count &&
+    persisted.polyp_count_estimated === draft.polyp_count_estimated &&
+    persisted.ephyrae_count_estimated === draft.ephyrae_count_estimated &&
     persisted.salinity_psu === draft.salinity_psu &&
     persisted.notes === draft.notes
   );

@@ -693,6 +693,58 @@ describe('AuditJournalView', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('renders estimate state inline for entries, corrections, and legacy rows', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({ details: { polypes: 8, polypes_estime: true } }),
+          makeEntry({
+            action_code: 'biological_measurement_corrected',
+            details: {
+              polypes: { before: 8, after: 8 },
+              polypes_estime: { before: true, after: false },
+            },
+          }),
+          makeEntry({
+            action_code: 'biological_measurement_corrected',
+            details: {
+              polypes: { before: 8, after: 8 },
+              polypes_estime: { before: false, after: true },
+            },
+          }),
+          makeEntry({
+            action_code: 'biological_measurement_corrected',
+            details: {
+              polypes: { before: 8, after: 8 },
+              polypes_estime: { before: null, after: true },
+            },
+          }),
+          makeEntry({ details: { polypes: 8 } }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const rows = await screen.findAllByRole('listitem');
+    const estimated = tFr('auditEstimateSuffix');
+    expect(rows[0].textContent).toContain(`Polypes 8 ${estimated}`);
+    expect(rows[1].textContent).toContain(`Avant: 8 ${estimated}→Après: 8`);
+    expect(rows[2].textContent).toContain(`Avant: 8→Après: 8 ${estimated}`);
+    expect(rows[3].textContent).toContain(`Avant: 8→Après: 8 ${estimated}`);
+    expect(rows[4].textContent).toContain('Polypes 8');
+    expect(rows[4].textContent).not.toContain(estimated);
+    expect(screen.queryByRole('button', { name: /comparison/i })).toBeNull();
+  });
+
   it('distinguishes 0 from missing in both directions for change pairs', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({

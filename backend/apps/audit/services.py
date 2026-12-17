@@ -86,7 +86,9 @@ _LEGACY_BOX_STATUS_TOKENS = {"archived", "lost", "stopped"}
 _MEASUREMENT_FIELDS = {
     "date",
     "polypes",
+    "polypes_estime",
     "ephyrules",
+    "ephyrules_estime",
     "strobiles",
     "salinite_psu",
     "statut_culture",
@@ -951,7 +953,9 @@ def _measurement_values(measurement):
     return {
         "date": measurement.measured_on.isoformat(),
         "polypes": measurement.polyp_count,
+        "polypes_estime": measurement.polyp_count_estimated,
         "ephyrules": measurement.ephyrae_count,
+        "ephyrules_estime": measurement.ephyrae_count_estimated,
         "strobiles": measurement.strobila_count,
         "salinite_psu": str(measurement.salinity_psu)
         if measurement.salinity_psu is not None

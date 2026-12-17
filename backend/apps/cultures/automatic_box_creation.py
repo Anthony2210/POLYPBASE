@@ -23,10 +23,24 @@ from apps.taxonomy.models import Strain
 from apps.taxonomy.scoping import eligible_strains
 
 from .box_codes import allocate_box_codes, lock_local_id_registry
-from .box_identity import USABLE, institution_species_codes, strain_box_identity, strain_display_name
-from .dna_validation import add_dna_validation_to_new_box, require_dna_validation_authority, validate_dna_evidence_url
+from .box_identity import (
+    USABLE,
+    institution_species_codes,
+    strain_box_identity,
+    strain_display_name,
+)
+from .dna_validation import (
+    add_dna_validation_to_new_box,
+    require_dna_validation_authority,
+    validate_dna_evidence_url,
+)
 from .models import (
-    AutomaticBoxCreationRequest, Box, BoxGlobalIdentity, BoxLocation, ThermalZone, new_box_global_identity,
+    AutomaticBoxCreationRequest,
+    Box,
+    BoxGlobalIdentity,
+    BoxLocation,
+    ThermalZone,
+    new_box_global_identity,
 )
 
 
@@ -37,9 +51,9 @@ class AutomaticBoxRequestSerializer(serializers.Serializer):
         if isinstance(data, Mapping):
             unknown = set(data) - set(self.fields)
             if unknown:
-                raise serializers.ValidationError({
-                    key: _("This field is not accepted.") for key in sorted(unknown)
-                })
+                raise serializers.ValidationError(
+                    {key: _("This field is not accepted.") for key in sorted(unknown)}
+                )
         return super().to_internal_value(data)
 
 
@@ -48,16 +62,25 @@ class AutomaticBoxCreateSerializer(AutomaticBoxRequestSerializer):
     thermal_zone = serializers.IntegerField(min_value=1)
     entered_on = serializers.DateField()
     volume_liters = serializers.DecimalField(
-        max_digits=5, decimal_places=2, required=False, allow_null=True, default=None,
+        max_digits=5,
+        decimal_places=2,
+        required=False,
+        allow_null=True,
+        default=None,
     )
     notes = serializers.CharField(required=False, allow_blank=True, default="")
     # Recorded as the Box's initial measurement on entered_on. Required: an empty
     # value is never read as 0, and 0 itself is a real count.
     initial_polyp_count = serializers.IntegerField(min_value=0, max_value=2147483647)
+    initial_polyp_count_estimated = serializers.BooleanField(required=False)
     # Optional DNA evidence for this new Box, under the Box page's URL rule.
     # Absent or null means no evidence; it is never inferred from Strain or Species.
     dna_evidence_url = serializers.CharField(
-        required=False, allow_null=True, default=None, allow_blank=True, trim_whitespace=False,
+        required=False,
+        allow_null=True,
+        default=None,
+        allow_blank=True,
+        trim_whitespace=False,
     )
 
     def validate_dna_evidence_url(self, value):
@@ -75,14 +98,27 @@ class AutomaticBoxIntentSerializer(AutomaticBoxCreateSerializer):
 def _normalized_intent(values):
     volume = values["volume_liters"]
     return {
-        "strain": values["strain"], "thermal_zone": values["thermal_zone"],
+        "strain": values["strain"],
+        "thermal_zone": values["thermal_zone"],
         "entered_on": values["entered_on"].isoformat(),
-        "volume_liters": None if volume is None else format(volume.copy_abs() if volume == 0 else volume, ".2f"),
+        "volume_liters": None
+        if volume is None
+        else format(volume.copy_abs() if volume == 0 else volume, ".2f"),
         "notes": values["notes"],
         "initial_polyp_count": values["initial_polyp_count"],
+        # Only present when supplied so old receipts remain replayable.
+        **(
+            {"initial_polyp_count_estimated": values["initial_polyp_count_estimated"]}
+            if "initial_polyp_count_estimated" in values
+            else {}
+        ),
         # Only present when given, so intents without evidence keep their exact
         # stored form and remain comparable with receipts registered before it.
-        **({"dna_evidence_url": values["dna_evidence_url"]} if values["dna_evidence_url"] is not None else {}),
+        **(
+            {"dna_evidence_url": values["dna_evidence_url"]}
+            if values["dna_evidence_url"] is not None
+            else {}
+        ),
     }
 
 
@@ -101,41 +137,80 @@ class AutomaticBoxCreationConflict(APIException):
 
 class AutomaticBoxCreationCancelled(AutomaticBoxCreationConflict):
     default_code = "box_creation_request_cancelled"
-    default_detail = _("This box creation request was cancelled. Use a new request ID to create a box.")
+    default_detail = _(
+        "This box creation request was cancelled. Use a new request ID to create a box."
+    )
 
 
 def _locked_creation_authority(*, organization, actor):
     """Share organization -> membership -> user locks for creation and resolution."""
     if actor is None or not actor.is_authenticated:
         raise PermissionDenied(_("This account cannot create boxes."))
-    organization = Organization.objects.select_for_update(no_key=True).filter(
-        pk=organization.pk, is_active=True,
-    ).first()
+    organization = (
+        Organization.objects.select_for_update(no_key=True)
+        .filter(
+            pk=organization.pk,
+            is_active=True,
+        )
+        .first()
+    )
     if organization is None:
         raise PermissionDenied(_("This institution is not active."))
-    membership = OrganizationMembership.objects.select_for_update(no_key=True).filter(
-        organization=organization, user_id=actor.pk,
-    ).first()
-    actor = get_user_model().objects.select_for_update(no_key=True).filter(pk=actor.pk).first()
-    if (actor is None or not actor.is_active or not (
-        actor.is_superuser or (
-            membership is not None and membership.is_active
-            and membership.role in (OrganizationMembership.Role.ADMIN, OrganizationMembership.Role.LAB_TECHNICIAN)
+    membership = (
+        OrganizationMembership.objects.select_for_update(no_key=True)
+        .filter(
+            organization=organization,
+            user_id=actor.pk,
         )
-    )):
+        .first()
+    )
+    actor = (
+        get_user_model()
+        .objects.select_for_update(no_key=True)
+        .filter(pk=actor.pk)
+        .first()
+    )
+    if (
+        actor is None
+        or not actor.is_active
+        or not (
+            actor.is_superuser
+            or (
+                membership is not None
+                and membership.is_active
+                and membership.role
+                in (
+                    OrganizationMembership.Role.ADMIN,
+                    OrganizationMembership.Role.LAB_TECHNICIAN,
+                )
+            )
+        )
+    ):
         raise PermissionDenied(_("This account cannot create boxes."))
     return organization, actor
 
 
 def _can_create_boxes(*, organization, actor):
     """Unlocked read of the same authority; writes always revalidate it under lock."""
-    if actor is None or not actor.is_authenticated or not actor.is_active or not organization.is_active:
+    if (
+        actor is None
+        or not actor.is_authenticated
+        or not actor.is_active
+        or not organization.is_active
+    ):
         return False
-    return actor.is_superuser or OrganizationMembership.objects.filter(
-        organization=organization, user_id=actor.pk, is_active=True,
-        role__in=(OrganizationMembership.Role.ADMIN, OrganizationMembership.Role.LAB_TECHNICIAN),
-    ).exists()
-
+    return (
+        actor.is_superuser
+        or OrganizationMembership.objects.filter(
+            organization=organization,
+            user_id=actor.pk,
+            is_active=True,
+            role__in=(
+                OrganizationMembership.Role.ADMIN,
+                OrganizationMembership.Role.LAB_TECHNICIAN,
+            ),
+        ).exists()
+    )
 
 
 def automatic_box_strain_options(*, organization, actor):
@@ -154,20 +229,32 @@ def automatic_box_strain_options(*, organization, actor):
             "local_identity__provenance_code_assignment__biological_provenance",
         )
         .prefetch_related("translations")
-        .annotate(active_box_count=Count(
-            "boxes", filter=Q(boxes__organization=organization, boxes__status=Box.Status.ACTIVE),
-        ))
+        .annotate(
+            active_box_count=Count(
+                "boxes",
+                filter=Q(
+                    boxes__organization=organization, boxes__status=Box.Status.ACTIVE
+                ),
+            )
+        )
         .order_by("species__scientific_name", "code", "pk")
     )
-    species_codes = institution_species_codes(organization, {strain.species_id for strain in strains})
+    species_codes = institution_species_codes(
+        organization, {strain.species_id for strain in strains}
+    )
     return [
         {
             "id": strain.pk,
-            "species": {"id": strain.species_id, "scientific_name": strain.species.scientific_name},
+            "species": {
+                "id": strain.species_id,
+                "scientific_name": strain.species.scientific_name,
+            },
             "name": strain_display_name(strain),
             "code": strain.code,
             "active_box_count": strain.active_box_count,
-            "identity": strain_box_identity(strain, organization, species_codes=species_codes),
+            "identity": strain_box_identity(
+                strain, organization, species_codes=species_codes
+            ),
         }
         for strain in strains
     ]
@@ -190,9 +277,12 @@ def inspect_automatic_box_request(*, organization, actor, data):
     serializer = AutomaticBoxRequestSerializer(data=data)
     serializer.is_valid(raise_exception=True)
     lock_local_id_registry()
-    organization, actor = _locked_creation_authority(organization=organization, actor=actor)
+    organization, actor = _locked_creation_authority(
+        organization=organization, actor=actor
+    )
     receipt = AutomaticBoxCreationRequest.objects.filter(
-        organization=organization, actor=actor,
+        organization=organization,
+        actor=actor,
         request_id=serializer.validated_data["request_id"],
     ).first()
     if receipt is None:
@@ -210,9 +300,12 @@ def resolve_automatic_box_request(*, organization, actor, data):
     serializer = AutomaticBoxRequestSerializer(data=data)
     serializer.is_valid(raise_exception=True)
     lock_local_id_registry()
-    organization, actor = _locked_creation_authority(organization=organization, actor=actor)
+    organization, actor = _locked_creation_authority(
+        organization=organization, actor=actor
+    )
     receipt, _created = AutomaticBoxCreationRequest.objects.get_or_create(
-        organization=organization, actor=actor,
+        organization=organization,
+        actor=actor,
         request_id=serializer.validated_data["request_id"],
         defaults={"cancelled": True},
     )
@@ -235,17 +328,24 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
     The organization lock serializes creation and resolution of an idempotency key.
     """
     key_serializer = AutomaticBoxRequestSerializer(
-        data={key: value for key, value in data.items() if key == "request_id"} if isinstance(data, Mapping) else data,
+        data={key: value for key, value in data.items() if key == "request_id"}
+        if isinstance(data, Mapping)
+        else data,
     )
     key_serializer.is_valid(raise_exception=True)
     lock_local_id_registry()
-    organization, actor = _locked_creation_authority(organization=organization, actor=actor)
+    organization, actor = _locked_creation_authority(
+        organization=organization, actor=actor
+    )
     previous = AutomaticBoxCreationRequest.objects.filter(
-        organization=organization, actor=actor,
+        organization=organization,
+        actor=actor,
         request_id=key_serializer.validated_data["request_id"],
     ).first()
-    if previous is not None and previous.resume_token_hash and (
-        _registered_receipt is None or _registered_receipt.pk != previous.pk
+    if (
+        previous is not None
+        and previous.resume_token_hash
+        and (_registered_receipt is None or _registered_receipt.pk != previous.pk)
     ):
         raise AutomaticBoxCreationConflict()
     if previous is not None and previous.cancelled:
@@ -254,14 +354,31 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
     serializer = AutomaticBoxCreateSerializer(data=data)
     serializer.is_valid(raise_exception=True)
     values = serializer.validated_data
-    strain = Strain.objects.select_for_update(no_key=True).filter(pk=values["strain"]).first()
-    if strain is None or not eligible_strains(organization).filter(pk=strain.pk).exists():
-        raise serializers.ValidationError({"strain": _("Select an eligible strain in the active institution.")})
-    zone = ThermalZone.objects.select_for_update(no_key=True).filter(
-        pk=values["thermal_zone"], organization=organization, is_active=True,
-    ).first()
+    strain = (
+        Strain.objects.select_for_update(no_key=True)
+        .filter(pk=values["strain"])
+        .first()
+    )
+    if (
+        strain is None
+        or not eligible_strains(organization).filter(pk=strain.pk).exists()
+    ):
+        raise serializers.ValidationError(
+            {"strain": _("Select an eligible strain in the active institution.")}
+        )
+    zone = (
+        ThermalZone.objects.select_for_update(no_key=True)
+        .filter(
+            pk=values["thermal_zone"],
+            organization=organization,
+            is_active=True,
+        )
+        .first()
+    )
     if zone is None:
-        raise serializers.ValidationError({"thermal_zone": _("Select an active zone in the active institution.")})
+        raise serializers.ValidationError(
+            {"thermal_zone": _("Select an active zone in the active institution.")}
+        )
 
     volume = values["volume_liters"]
     intent = _normalized_intent(values)
@@ -278,53 +395,87 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
     # A new identifier must extend a verified AAA-BBB-X prefix; never invent one.
     identity = strain_box_identity(strain, organization)
     if identity["status"] != USABLE:
-        raise serializers.ValidationError({"strain": [ErrorDetail(
-            _("The recorded code of this strain cannot be used to number an AAA-BBB-X box."),
-            code=f"strain_identity_{identity['reason']}",
-        )]})
+        raise serializers.ValidationError(
+            {
+                "strain": [
+                    ErrorDetail(
+                        _(
+                            "The recorded code of this strain cannot be used to number an AAA-BBB-X box."
+                        ),
+                        code=f"strain_identity_{identity['reason']}",
+                    )
+                ]
+            }
+        )
 
     try:
         code, number = allocate_box_codes(identity["prefix"], 1)[0]
         box = Box.objects.create(
-            organization=organization, strain=strain, thermal_zone=zone,
-            global_code=code, box_number=number, local_code="", status=Box.Status.ACTIVE,
-            entered_on=values["entered_on"], volume_liters=volume, notes=values["notes"],
-            global_identity=new_box_global_identity(BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION),
+            organization=organization,
+            strain=strain,
+            thermal_zone=zone,
+            global_code=code,
+            box_number=number,
+            local_code="",
+            status=Box.Status.ACTIVE,
+            entered_on=values["entered_on"],
+            volume_liters=volume,
+            notes=values["notes"],
+            global_identity=new_box_global_identity(
+                BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+            ),
         )
     except DjangoValidationError as error:
         raise serializers.ValidationError({"global_code": error.messages}) from error
     BoxLocation.objects.create(
-        box=box, thermal_zone=zone,
+        box=box,
+        thermal_zone=zone,
         # The selected initial location covers the full scientific creation day.
         starts_at=timezone.make_aware(datetime.combine(values["entered_on"], time.min)),
         notes="Initial location after automatic ordinary creation.",
     )
     from apps.measurements.services import (
-        MeasurementWriteError, MeasurementWriteForbidden, create_box_creation_measurement,
+        MeasurementWriteError,
+        MeasurementWriteForbidden,
+        create_box_creation_measurement,
     )
 
     try:
         # Same transaction and receipt as the Box: a failure leaves no Box, and a
         # replay returns the recorded Box without a second initial measurement.
         create_box_creation_measurement(
-            box=box, user=actor, measured_on=values["entered_on"],
+            box=box,
+            user=actor,
+            measured_on=values["entered_on"],
             polyp_count=values["initial_polyp_count"],
+            polyp_count_estimated=values.get("initial_polyp_count_estimated", False),
         )
     except MeasurementWriteForbidden as error:
         raise PermissionDenied(_("This account cannot create boxes.")) from error
     except MeasurementWriteError as error:
-        raise serializers.ValidationError({"initial_polyp_count": [str(error)]}) from error
+        raise serializers.ValidationError(
+            {"initial_polyp_count": [str(error)]}
+        ) from error
     AuditLog.objects.create(
-        organization=organization, user=actor, action=AuditLog.Action.CREATION,
-        object_type="box", object_id=box.global_code,
+        organization=organization,
+        user=actor,
+        action=AuditLog.Action.CREATION,
+        object_type="box",
+        object_id=box.global_code,
         description=f"Box created automatically: {box.global_code}",
         metadata={
-            "box_id": box.pk, "global_id": str(box.global_identity_id), "request_id": str(values["request_id"]),
+            "box_id": box.pk,
+            "global_id": str(box.global_identity_id),
+            "request_id": str(values["request_id"]),
             "valeurs": {
-                "code_global": box.global_code, "numero_boite": box.box_number,
-                "souche": strain.code, "espece": strain.species.scientific_name,
-                "emplacement": zone.name, "date_entree": intent["entered_on"],
-                "volume_litres": intent["volume_liters"], "note": box.notes,
+                "code_global": box.global_code,
+                "numero_boite": box.box_number,
+                "souche": strain.code,
+                "espece": strain.species.scientific_name,
+                "emplacement": zone.name,
+                "date_entree": intent["entered_on"],
+                "volume_litres": intent["volume_liters"],
+                "note": box.notes,
                 "polypes_initiaux": intent["initial_polyp_count"],
             },
         },
@@ -332,12 +483,18 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
     if values["dna_evidence_url"] is not None:
         # Same transaction as the Box: evidence and its own audit commit with it or not at all.
         add_dna_validation_to_new_box(
-            user=actor, organization=organization, box=box, evidence_url=values["dna_evidence_url"],
+            user=actor,
+            organization=organization,
+            box=box,
+            evidence_url=values["dna_evidence_url"],
         )
     if previous is None:
         AutomaticBoxCreationRequest.objects.create(
-            organization=organization, actor=actor, request_id=values["request_id"],
-            intent=intent, box=box,
+            organization=organization,
+            actor=actor,
+            request_id=values["request_id"],
+            intent=intent,
+            box=box,
         )
     else:
         previous.box = box
@@ -364,9 +521,14 @@ def _locked_intent_zone(organization, value):
     zone_id = _location_id(value)
     if zone_id is None:
         return None
-    return ThermalZone.objects.select_for_update(no_key=True).filter(
-        pk=zone_id, organization=organization,
-    ).first()
+    return (
+        ThermalZone.objects.select_for_update(no_key=True)
+        .filter(
+            pk=zone_id,
+            organization=organization,
+        )
+        .first()
+    )
 
 
 @transaction.atomic
@@ -376,12 +538,20 @@ def register_automatic_box_intent(*, organization, actor, data):
     The token is independent of the request key and globally unique. Rebinding it
     to another key or scope cannot create a second intention after storage damage.
     """
-    key = AutomaticBoxIntentKeySerializer(data={
-        field: data[field] for field in ("request_id", "resume_token") if field in data
-    } if isinstance(data, Mapping) else data)
+    key = AutomaticBoxIntentKeySerializer(
+        data={
+            field: data[field]
+            for field in ("request_id", "resume_token")
+            if field in data
+        }
+        if isinstance(data, Mapping)
+        else data
+    )
     key.is_valid(raise_exception=True)
     lock_local_id_registry()
-    organization, actor = _locked_creation_authority(organization=organization, actor=actor)
+    organization, actor = _locked_creation_authority(
+        organization=organization, actor=actor
+    )
     token_hash = _token_hash(key.validated_data["resume_token"])
     serializer = AutomaticBoxIntentSerializer(data=data)
     failure = None
@@ -396,26 +566,46 @@ def register_automatic_box_intent(*, organization, actor, data):
             # location of this institution is never stored.
             if zone is None:
                 intent["thermal_zone"] = None
-            failure = {"thermal_zone": [str(_("Select an active zone in the active institution."))]}
+            failure = {
+                "thermal_zone": [
+                    str(_("Select an active zone in the active institution."))
+                ]
+            }
     else:
         # Invalid parameters cannot execute, but their rejection must also survive
         # a lost response. Preserve them immutably without retaining the raw token.
-        parameters = json.loads(json.dumps({
-            name: value for name, value in data.items() if name not in ("request_id", "resume_token")
-        }, cls=DjangoJSONEncoder))
-        if _location_id(parameters.get("thermal_zone")) is not None and _locked_intent_zone(
-            organization, parameters["thermal_zone"],
-        ) is None:
+        parameters = json.loads(
+            json.dumps(
+                {
+                    name: value
+                    for name, value in data.items()
+                    if name not in ("request_id", "resume_token")
+                },
+                cls=DjangoJSONEncoder,
+            )
+        )
+        if (
+            _location_id(parameters.get("thermal_zone")) is not None
+            and _locked_intent_zone(
+                organization,
+                parameters["thermal_zone"],
+            )
+            is None
+        ):
             parameters["thermal_zone"] = None
         intent = {"invalid_parameters": parameters}
         failure = json.loads(json.dumps(serializer.errors))
     previous = AutomaticBoxCreationRequest.objects.filter(
-        organization=organization, actor=actor, request_id=key.validated_data["request_id"],
+        organization=organization,
+        actor=actor,
+        request_id=key.validated_data["request_id"],
     ).first()
     if previous is not None:
-        if (not previous.resume_token_hash
+        if (
+            not previous.resume_token_hash
             or not hmac.compare_digest(previous.resume_token_hash, token_hash)
-            or previous.intent != intent):
+            or previous.intent != intent
+        ):
             raise AutomaticBoxCreationConflict()
         if previous.box_id is not None:
             _owned_receipt_box(previous, organization)
@@ -423,13 +613,20 @@ def register_automatic_box_intent(*, organization, actor, data):
     try:
         with transaction.atomic():
             return AutomaticBoxCreationRequest.objects.create(
-                organization=organization, actor=actor, request_id=key.validated_data["request_id"],
-                resume_token_hash=token_hash, intent=intent, cancelled=failure is not None, failure=failure,
+                organization=organization,
+                actor=actor,
+                request_id=key.validated_data["request_id"],
+                resume_token_hash=token_hash,
+                intent=intent,
+                cancelled=failure is not None,
+                failure=failure,
             )
     except IntegrityError:
         # A token reused in a different scope races on the global unique constraint.
         # Other database failures remain retryable infrastructure errors.
-        if AutomaticBoxCreationRequest.objects.filter(resume_token_hash=token_hash).exists():
+        if AutomaticBoxCreationRequest.objects.filter(
+            resume_token_hash=token_hash
+        ).exists():
             raise AutomaticBoxCreationConflict() from None
         raise
 
@@ -437,13 +634,22 @@ def register_automatic_box_intent(*, organization, actor, data):
 def _locked_registered_intent(*, organization, actor, data):
     serializer = AutomaticBoxIntentKeySerializer(data=data)
     serializer.is_valid(raise_exception=True)
-    organization, actor = _locked_creation_authority(organization=organization, actor=actor)
+    organization, actor = _locked_creation_authority(
+        organization=organization, actor=actor
+    )
     receipt = AutomaticBoxCreationRequest.objects.filter(
-        organization=organization, actor=actor, request_id=serializer.validated_data["request_id"],
+        organization=organization,
+        actor=actor,
+        request_id=serializer.validated_data["request_id"],
     ).first()
-    if (receipt is None or not receipt.resume_token_hash or not hmac.compare_digest(
-        receipt.resume_token_hash, _token_hash(serializer.validated_data["resume_token"]),
-    )):
+    if (
+        receipt is None
+        or not receipt.resume_token_hash
+        or not hmac.compare_digest(
+            receipt.resume_token_hash,
+            _token_hash(serializer.validated_data["resume_token"]),
+        )
+    ):
         raise AutomaticBoxCreationConflict()
     return organization, actor, receipt
 
@@ -452,7 +658,9 @@ def _locked_registered_intent(*, organization, actor, data):
 def execute_automatic_box_intent(*, organization, actor, data):
     """Execute only the stored immutable parameters, or return its terminal result."""
     lock_local_id_registry()
-    organization, actor, receipt = _locked_registered_intent(organization=organization, actor=actor, data=data)
+    organization, actor, receipt = _locked_registered_intent(
+        organization=organization, actor=actor, data=data
+    )
     if receipt.box_id is not None:
         _owned_receipt_box(receipt, organization)
         return receipt
@@ -463,7 +671,8 @@ def execute_automatic_box_intent(*, organization, actor, data):
         # rejection is committed. Infrastructure failures leave the intent pending.
         with transaction.atomic():
             box, _created = create_automatic_box(
-                organization=organization, actor=actor,
+                organization=organization,
+                actor=actor,
                 data={**receipt.intent, "request_id": str(receipt.request_id)},
                 _registered_receipt=receipt,
             )
@@ -480,7 +689,9 @@ def execute_automatic_box_intent(*, organization, actor, data):
 def cancel_automatic_box_intent(*, organization, actor, data):
     """Fence a registered pending intent only with its matching recovery token."""
     lock_local_id_registry()
-    organization, actor, receipt = _locked_registered_intent(organization=organization, actor=actor, data=data)
+    organization, actor, receipt = _locked_registered_intent(
+        organization=organization, actor=actor, data=data
+    )
     if receipt.box_id is not None:
         _owned_receipt_box(receipt, organization)
     elif not receipt.cancelled:

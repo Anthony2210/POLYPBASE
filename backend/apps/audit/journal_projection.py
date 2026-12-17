@@ -440,7 +440,16 @@ def _taxonomy_code(action, kind, description):
 
 
 DETAIL_FIELDS = {
-    "measurements": {"date", "polypes", "ephyrules", "salinite_psu", "note", "notes"},
+    "measurements": {
+        "date",
+        "polypes",
+        "polypes_estime",
+        "ephyrules",
+        "ephyrules_estime",
+        "salinite_psu",
+        "note",
+        "notes",
+    },
     "boxes": {"statut", "status", "volume_litres", "planned_weekday", "box_count"},
     "environment": {
         "date",
@@ -473,6 +482,34 @@ def _display_scalar(value, *, field):
     return None
 
 
+def _measurement_snapshot_pair(log, field):
+    aliases = {
+        "polypes": ("polypes", "polyp_count"),
+        "ephyrules": ("ephyrules", "ephyrae_count"),
+    }
+    metadata = _metadata(log)
+    before_source = metadata.get("before")
+    after_source = metadata.get("after")
+    if not isinstance(before_source, dict) and isinstance(log.original_values, dict):
+        before_source = log.original_values
+    if not isinstance(before_source, dict) or not isinstance(after_source, dict):
+        return None
+    keys = aliases.get(field, (field,))
+    before_key = next((key for key in keys if key in before_source), None)
+    after_key = next((key for key in keys if key in after_source), None)
+    if before_key is None or after_key is None:
+        return None
+    before = before_source[before_key]
+    after = after_source[after_key]
+    safe_before = _display_scalar(before, field=field)
+    safe_after = _display_scalar(after, field=field)
+    if (safe_before is None and before is not None) or (
+        safe_after is None and after is not None
+    ):
+        return None
+    return {"before": safe_before, "after": safe_after}
+
+
 def _detail_facts(log, group_code):
     allowed = DETAIL_FIELDS.get(group_code, set())
     metadata = _metadata(log)
@@ -502,6 +539,14 @@ def _detail_facts(log, group_code):
         safe = _display_scalar(raw, field=field)
         if safe is not None:
             details[field] = safe
+    for estimate_field, count_field in (
+        ("polypes_estime", "polypes"),
+        ("ephyrules_estime", "ephyrules"),
+    ):
+        if isinstance(details.get(estimate_field), dict):
+            pair = _measurement_snapshot_pair(log, count_field)
+            if pair is not None:
+                details[count_field] = pair
     return details
 
 
@@ -513,7 +558,9 @@ def _comparison(log, action_code):
         "measurement": {
             "date",
             "polypes",
+            "polypes_estime",
             "ephyrules",
+            "ephyrules_estime",
             "salinite_psu",
             "note",
             "notes",
@@ -525,7 +572,9 @@ def _comparison(log, action_code):
             "date",
             "measured_on",
             "polypes",
+            "polypes_estime",
             "ephyrules",
+            "ephyrules_estime",
             "salinite_psu",
             "note",
             "global_code",
@@ -547,6 +596,15 @@ def _comparison(log, action_code):
             and _comparison_value(after_value, field=field)
         ):
             before[field], after[field] = before_value, after_value
+    for estimate_field, count_field in (
+        ("polypes_estime", "polypes"),
+        ("ephyrules_estime", "ephyrules"),
+    ):
+        if estimate_field in before and count_field not in before:
+            pair = _measurement_snapshot_pair(log, count_field)
+            if pair is not None:
+                before[count_field] = pair["before"]
+                after[count_field] = pair["after"]
     if not before:
         metadata = _metadata(log)
         before_source = metadata.get("before")
@@ -559,7 +617,9 @@ def _comparison(log, action_code):
             aliases = {
                 "date": ("date", "measured_on"),
                 "polypes": ("polypes", "polyp_count"),
+                "polypes_estime": ("polypes_estime", "polyp_count_estimated"),
                 "ephyrules": ("ephyrules", "ephyrae_count"),
+                "ephyrules_estime": ("ephyrules_estime", "ephyrae_count_estimated"),
                 "salinite_psu": ("salinite_psu", "salinity_psu"),
                 "note": ("note", "notes"),
                 "notes": ("notes", "note"),

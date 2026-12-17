@@ -128,14 +128,18 @@ class OverviewHistoryTests(TestCase):
                 {
                     "date": "2026-07-03",
                     "polyp_count": 0,
+                    "polyp_count_estimated": None,
                     "ephyrae_count": 0,
+                    "ephyrae_count_estimated": None,
                     "salinity_psu": None,
                     "period_temperature": None,
                 },
                 {
                     "date": "2026-07-10",
                     "polyp_count": 12,
+                    "polyp_count_estimated": None,
                     "ephyrae_count": 7,
+                    "ephyrae_count_estimated": None,
                     "salinity_psu": None,
                     "period_temperature": None,
                 },
@@ -786,14 +790,18 @@ class OverviewHistoryTests(TestCase):
                         {
                             "date": "2026-07-03",
                             "polyp_count": 0,
+                            "polyp_count_estimated": None,
                             "ephyrae_count": 0,
+                            "ephyrae_count_estimated": None,
                             "salinity_psu": None,
                             "period_temperature": None,
                         },
                         {
                             "date": "2026-08-10",
                             "polyp_count": 12,
+                            "polyp_count_estimated": None,
                             "ephyrae_count": 7,
+                            "ephyrae_count_estimated": None,
                             "salinity_psu": None,
                             "period_temperature": None,
                         },
@@ -1353,7 +1361,9 @@ class OverviewHistoryTests(TestCase):
         zero = {
             "date": "2026-07-03",
             "polyp_count": 0,
+            "polyp_count_estimated": None,
             "ephyrae_count": 0,
+            "ephyrae_count_estimated": None,
             "salinity_psu": "0.00",
             "period_temperature": None,
         }
@@ -1365,7 +1375,9 @@ class OverviewHistoryTests(TestCase):
                 {
                     "date": "2023-02-01",
                     "polyp_count": 8,
+                    "polyp_count_estimated": None,
                     "ephyrae_count": 0,
+                    "ephyrae_count_estimated": None,
                     "salinity_psu": None,
                     "period_temperature": None,
                 },

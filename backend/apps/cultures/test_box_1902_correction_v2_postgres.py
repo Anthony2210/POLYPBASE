@@ -30,7 +30,9 @@ from config.migration_test_utils import historical_targets
 
 from apps.measurements import box_1902_sql as contract
 from apps.measurements.models import (
-    BiologicalMeasurement, HistoricalTemperatureEvidence, HistoricalTemperatureReading,
+    BiologicalMeasurement,
+    HistoricalTemperatureEvidence,
+    HistoricalTemperatureReading,
 )
 from apps.taxonomy.models import OrganizationSpeciesCode, Species, Strain
 
@@ -44,18 +46,27 @@ TEMPLATE = "box1902_v2_populated_template"
 MIGRATION = ("measurements", "0018_box_1902_preservation")
 PREVIOUS = ("measurements", "0017_bucket_probe_last_measured_index")
 SOURCE_SHA = "0776396ad12b6479e53755496b0e6c51ec3a2e1ff581c983f84f82fe943b84fa"
-SCOPE = {"organization_id": 1, "box_id": 1902, "source_strain_id": 213,
-         "source_species_id": 131, "target_strain_id": 285}
+SCOPE = {
+    "organization_id": 1,
+    "box_id": 1902,
+    "source_strain_id": 213,
+    "source_species_id": 131,
+    "target_strain_id": 285,
+}
 
 
 @skipUnless(LEASE or active(), "Requires a verified disposable PostgreSQL 18 runner")
 class Box1902CorrectionV2PostgreSQLTests(
-    Box1902PreservationPostgreSQLTests, ClaBox1902Fixture, TestCase,
+    Box1902PreservationPostgreSQLTests,
+    ClaBox1902Fixture,
+    TestCase,
 ):
     """Exercise the installed SQL contract without the retired Python workflow."""
 
     correction_tables = {
-        "public.cultures_box", "public.cultures_boxcodenamespace", "public.audit_auditlog",
+        "public.cultures_box",
+        "public.cultures_boxcodenamespace",
+        "public.audit_auditlog",
         *(f"box1902_private.{name}" for name in contract.PRIVATE_TABLES),
     }
 
@@ -87,19 +98,31 @@ class Box1902CorrectionV2PostgreSQLTests(
     @classmethod
     def connect(cls, user="subculture_qa", database=DATABASE, *, role=None):
         if cls.service is not None:
-            return cls.service.connect(cls.database_name if database == DATABASE else database,
-                                       "postgres" if user == "subculture_qa" else user, role=role)
+            return cls.service.connect(
+                cls.database_name if database == DATABASE else database,
+                "postgres" if user == "subculture_qa" else user,
+                role=role,
+            )
         from historical_temperature_cluster_lease import connect_leased
 
         return connect_leased(
-            host="127.0.0.1", port=cls.port, dbname=database, user=user,
-            password="", sslmode="disable", connect_timeout=5, autocommit=True,
-            options="-c lock_timeout=5000 -c statement_timeout=60000" + (" -c role=box1902_owner" if role else ""),
+            host="127.0.0.1",
+            port=cls.port,
+            dbname=database,
+            user=user,
+            password="",
+            sslmode="disable",
+            connect_timeout=5,
+            autocommit=True,
+            options="-c lock_timeout=5000 -c statement_timeout=60000"
+            + (" -c role=box1902_owner" if role else ""),
             expected_role=role,
         )
 
     @classmethod
-    def execute(cls, statement, params=None, *, user="subculture_qa", database=DATABASE):
+    def execute(
+        cls, statement, params=None, *, user="subculture_qa", database=DATABASE
+    ):
         if cls.service is not None and database == "subculture_qa":
             return cls.service.execute_maintenance(statement, params)
         with cls.connect(user, database) as conn:
@@ -109,8 +132,11 @@ class Box1902CorrectionV2PostgreSQLTests(
     @classmethod
     def use_django_role(cls, user):
         connection.close()
-        config = (cls.service.django_config(cls.database_name, user) if cls.service is not None
-                  else {"NAME": DATABASE, "USER": user, "PASSWORD": ""})
+        config = (
+            cls.service.django_config(cls.database_name, user)
+            if cls.service is not None
+            else {"NAME": DATABASE, "USER": user, "PASSWORD": ""}
+        )
         settings.DATABASES["default"].update(config)
         connection.settings_dict.update(config)
 
@@ -122,7 +148,9 @@ class Box1902CorrectionV2PostgreSQLTests(
             yield
             return
         if connection.in_atomic_block:
-            raise AssertionError("Commit fixture mutations before switching genuine logins")
+            raise AssertionError(
+                "Commit fixture mutations before switching genuine logins"
+            )
         self.use_django_role(user)
         try:
             yield
@@ -133,15 +161,22 @@ class Box1902CorrectionV2PostgreSQLTests(
     def setUpClass(cls):
         super().setUpClass()
         cls.service = active()
-        cls.database_name = cls.service.prefix + "box" if cls.service is not None else DATABASE
-        cls.template_name = cls.service.prefix + "box_template" if cls.service is not None else TEMPLATE
+        cls.database_name = (
+            cls.service.prefix + "box" if cls.service is not None else DATABASE
+        )
+        cls.template_name = (
+            cls.service.prefix + "box_template" if cls.service is not None else TEMPLATE
+        )
         cls.original_settings = deepcopy(settings.DATABASES["default"])
         cls.original_connection_settings = deepcopy(connection.settings_dict)
         cls.roles_provisioned = False
         cls.created_databases = set()
         cls.addClassCleanup(cls.cleanup_cluster)
         if cls.service is not None:
-            if settings.SETTINGS_MODULE != "config.backend_postgres_ci_settings" or not settings.RUNNING_TESTS:
+            if (
+                settings.SETTINGS_MODULE != "config.backend_postgres_ci_settings"
+                or not settings.RUNNING_TESTS
+            ):
                 raise RuntimeError("Refuse Box 1902 outside the service test runner")
             cls.service.create_runtime_role()
             cls.service.create_database(cls.database_name, owner=contract.RUNTIME)
@@ -154,13 +189,16 @@ class Box1902CorrectionV2PostgreSQLTests(
     def setup_leased_database(cls):
         config = settings.DATABASES["default"]
         lease = Path(LEASE).resolve()
-        if (settings.SETTINGS_MODULE != "ht_disposable_settings"
-                or os.environ.get("PYTHON_DOTENV_DISABLED") != "1"
-                or not getattr(settings, "RUNNING_TESTS", False)
-                or not lease.is_dir() or lease.name != "data"
-                or not lease.parent.name.startswith("polypbase-ht-production-synthetic-")
-                or (config["HOST"], config["NAME"], config["USER"], config["PASSWORD"])
-                != ("127.0.0.1", "subculture_qa", "subculture_qa", "")):
+        if (
+            settings.SETTINGS_MODULE != "ht_disposable_settings"
+            or os.environ.get("PYTHON_DOTENV_DISABLED") != "1"
+            or not getattr(settings, "RUNNING_TESTS", False)
+            or not lease.is_dir()
+            or lease.name != "data"
+            or not lease.parent.name.startswith("polypbase-ht-production-synthetic-")
+            or (config["HOST"], config["NAME"], config["USER"], config["PASSWORD"])
+            != ("127.0.0.1", "subculture_qa", "subculture_qa", "")
+        ):
             raise RuntimeError("Refuse any database outside the fresh leased runner")
         cls.port = int(config["PORT"])
         with cls.connect(database="subculture_qa") as admin:
@@ -168,22 +206,37 @@ class Box1902CorrectionV2PostgreSQLTests(
                 "SELECT current_setting('server_version_num')::int, "
                 "current_setting('data_directory'), session_user"
             ).fetchone()
-            if (not 180000 <= version < 190000 or Path(directory).resolve() != lease
-                    or login != "subculture_qa"):
+            if (
+                not 180000 <= version < 190000
+                or Path(directory).resolve() != lease
+                or login != "subculture_qa"
+            ):
                 raise RuntimeError("Fresh PostgreSQL 18 administrator lease mismatch")
 
             # Provisioning itself must create all reserved technical identities.
             # Precreating them would now correctly fail the collision preflight.
-            if not admin.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", [contract.RUNTIME]).fetchone():
-                admin.execute(sql.SQL(
-                    "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
-                    "NOINHERIT NOREPLICATION NOBYPASSRLS"
-                ).format(sql.Identifier(contract.RUNTIME)))
+            if not admin.execute(
+                "SELECT 1 FROM pg_roles WHERE rolname=%s", [contract.RUNTIME]
+            ).fetchone():
+                admin.execute(
+                    sql.SQL(
+                        "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                        "NOINHERIT NOREPLICATION NOBYPASSRLS"
+                    ).format(sql.Identifier(contract.RUNTIME))
+                )
             # Refuse collisions rather than touching a database owned by another suite.
             for name in (DATABASE, TEMPLATE):
-                if admin.execute("SELECT 1 FROM pg_database WHERE datname=%s", [name]).fetchone():
-                    raise RuntimeError(f"Disposable test database already exists: {name}")
-            admin.execute(sql.SQL("CREATE DATABASE {} OWNER polypbase").format(sql.Identifier(DATABASE)))
+                if admin.execute(
+                    "SELECT 1 FROM pg_database WHERE datname=%s", [name]
+                ).fetchone():
+                    raise RuntimeError(
+                        f"Disposable test database already exists: {name}"
+                    )
+            admin.execute(
+                sql.SQL("CREATE DATABASE {} OWNER polypbase").format(
+                    sql.Identifier(DATABASE)
+                )
+            )
             cls.created_databases = {DATABASE}
 
     @classmethod
@@ -196,9 +249,12 @@ class Box1902CorrectionV2PostgreSQLTests(
         cls.source.refresh_from_db()
         cls.reading_ids = list(range(12173, 12214))
         for week, reading_id in zip(range(12, 53), cls.reading_ids):
-            biology = BiologicalMeasurement.objects.create(
-                box=cls.box, measured_on=date.fromisocalendar(2025, week, 1),
-                polyp_count=0, ephyrae_count=0, user=cls.admin,
+            biology = cls.create_pre_estimate_schema_measurement(
+                box=cls.box,
+                measured_on=date.fromisocalendar(2025, week, 1),
+                polyp_count=0,
+                ephyrae_count=0,
+                user=cls.admin,
                 strobila_count=None if week % 2 else 0,
                 salinity_psu=None if week % 2 else "0.00",
             )
@@ -207,9 +263,11 @@ class Box1902CorrectionV2PostgreSQLTests(
         # foreign institution, neither of which belongs in the direct manifest.
         cls.witness_ids = []
         for index, box in enumerate((cls.sentinels[0], cls.foreign_box)):
-            biology = BiologicalMeasurement.objects.create(
-                box=box, measured_on=date.fromisocalendar(2025, 12, 1),
-                polyp_count=0, ephyrae_count=0,
+            biology = cls.create_pre_estimate_schema_measurement(
+                box=box,
+                measured_on=date.fromisocalendar(2025, 12, 1),
+                polyp_count=0,
+                ephyrae_count=0,
                 environment_source_box=cls.box if index == 0 else None,
             )
             cls.create_reading(biology, 12, 12300 + index)
@@ -221,10 +279,14 @@ class Box1902CorrectionV2PostgreSQLTests(
         except contract.ContractError as error:
             cls.unsafe_install_error = str(error)
         else:
-            raise AssertionError("0018 installed without independent ownership provisioning")
+            raise AssertionError(
+                "0018 installed without independent ownership provisioning"
+            )
         if cls.science_snapshot() != cls.preinstall_science:
             raise AssertionError("Refused unsafe installation changed science")
-        print("Box 1902 v2: independent privilege transition and installation", flush=True)
+        print(
+            "Box 1902 v2: independent privilege transition and installation", flush=True
+        )
         if cls.service is not None:
             cls.service.provision_box_roles(cls.database_name)
         else:
@@ -235,10 +297,14 @@ class Box1902CorrectionV2PostgreSQLTests(
             cursor.execute("SET ROLE box1902_owner")
             cursor.execute("SELECT session_user, current_user")
             if cursor.fetchone() != (contract.MIGRATOR, contract.OWNER):
-                raise AssertionError("Migration did not use a genuine SET-only migrator login")
+                raise AssertionError(
+                    "Migration did not use a genuine SET-only migrator login"
+                )
         cls.migrate_privileged_schema()
         # QA-only identity access; production authentication is not mocked.
-        cls.execute("GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO box1902_executor")
+        cls.execute(
+            "GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO box1902_executor"
+        )
         cls.execute(
             "CREATE FUNCTION pg_catalog.box1902_qa_data_directory() RETURNS text "
             "LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog "
@@ -254,10 +320,17 @@ class Box1902CorrectionV2PostgreSQLTests(
         if cls.service is not None:
             cls.service.rename_database(cls.database_name, cls.template_name)
         else:
-            cls.execute(sql.SQL("ALTER DATABASE {} RENAME TO {}").format(
-                sql.Identifier(DATABASE), sql.Identifier(TEMPLATE)), database="subculture_qa")
+            cls.execute(
+                sql.SQL("ALTER DATABASE {} RENAME TO {}").format(
+                    sql.Identifier(DATABASE), sql.Identifier(TEMPLATE)
+                ),
+                database="subculture_qa",
+            )
         cls.created_databases = {cls.template_name}
-        print("Box 1902 v2: actual schema, 41 populated readings, independent provision and migrator installation", flush=True)
+        print(
+            "Box 1902 v2: actual schema, 41 populated readings, independent provision and migrator installation",
+            flush=True,
+        )
 
     @classmethod
     def migrate_baseline_schema(cls):
@@ -274,27 +347,81 @@ class Box1902CorrectionV2PostgreSQLTests(
         executor = MigrationExecutor(connection)
         targets = executor.loader.graph.leaf_nodes()
         if any(backwards for _, backwards in executor.migration_plan(targets)):
-            raise AssertionError("Current schema setup must not reverse historical migrations")
+            raise AssertionError(
+                "Current schema setup must not reverse historical migrations"
+            )
         executor.migrate(targets)
         loader = MigrationLoader(connection)
         loader.check_consistent_history(connection)
         if set(loader.applied_migrations) != set(loader.disk_migrations):
-            raise AssertionError("Box 1902 template requires the complete disk migration graph")
+            raise AssertionError(
+                "Box 1902 template requires the complete disk migration graph"
+            )
+
+    @classmethod
+    def create_pre_estimate_schema_measurement(cls, **values):
+        biology = BiologicalMeasurement(**values)
+        values.setdefault(
+            "week_start", BiologicalMeasurement.week_start_for(biology.measured_on)
+        )
+        biology.week_start = values["week_start"]
+        fields = [
+            field
+            for field in biology._meta.local_concrete_fields
+            if field.name not in {"polyp_count_estimated", "ephyrae_count_estimated"}
+            and not (field.primary_key and biology.pk is None)
+        ]
+        biology._prepare_related_fields_for_save(operation_name="insert")
+        returned = BiologicalMeasurement._base_manager._insert(
+            [biology], fields, returning_fields=[biology._meta.pk]
+        )
+        biology.pk = returned[0][0]
+        return biology
 
     @classmethod
     def create_reading(cls, biology, week, reading_id):
         with transaction.atomic():
-            reading = HistoricalTemperatureReading.objects.create(
-                pk=reading_id, biological_measurement=biology, iso_year=2025,
-                iso_week=week, temperature_c="0.0000" if week % 2 else "15.12345678901234567890",
+            # Current model validation queries estimate columns absent in this schema.
+            reading = HistoricalTemperatureReading(
+                pk=reading_id,
+                biological_measurement_id=biology.pk,
+                iso_year=2025,
+                iso_week=week,
+                temperature_c="0.0000" if week % 2 else "15.12345678901234567890",
             )
-            HistoricalTemperatureEvidence.objects.create(
-                reading=reading, source_file="Suivi_2025.xlsx", source_sha256=SOURCE_SHA,
-                sheet="Semaestomeae", temperature_cell="C61", temperature_merged_range="C61:C62",
-                source_value=reading.temperature_c, source_box=biology.box.local_code or biology.box.global_code,
-                polyp_cell="Q61", polyp_value="0", ephyrae_cell="Q62", ephyrae_value="0",
-                week_cell="Q1", week_value=str(week), source_iso_year=2025, source_iso_week=week,
+            fields = [
+                field
+                for field in reading._meta.local_concrete_fields
+                if not (field.primary_key and reading.pk is None)
+            ]
+            returned = HistoricalTemperatureReading._base_manager._insert(
+                [reading], fields, returning_fields=[reading._meta.pk]
             )
+            reading.pk = returned[0][0]
+            evidence = HistoricalTemperatureEvidence(
+                reading_id=reading.pk,
+                source_file="Suivi_2025.xlsx",
+                source_sha256=SOURCE_SHA,
+                sheet="Semaestomeae",
+                temperature_cell="C61",
+                temperature_merged_range="C61:C62",
+                source_value=reading.temperature_c,
+                source_box=biology.box.local_code or biology.box.global_code,
+                polyp_cell="Q61",
+                polyp_value="0",
+                ephyrae_cell="Q62",
+                ephyrae_value="0",
+                week_cell="Q1",
+                week_value=str(week),
+                source_iso_year=2025,
+                source_iso_week=week,
+            )
+            fields = [
+                field
+                for field in evidence._meta.local_concrete_fields
+                if not field.primary_key
+            ]
+            HistoricalTemperatureEvidence._base_manager._insert([evidence], fields)
 
     @classmethod
     def cleanup_cluster(cls):
@@ -304,7 +431,9 @@ class Box1902CorrectionV2PostgreSQLTests(
                 cls.drop_database(name)
             # Only our committed provisioning grants authority to restore this role.
             if cls.roles_provisioned:
-                cls.execute("ALTER ROLE box1902_executor LOGIN", database="subculture_qa")
+                cls.execute(
+                    "ALTER ROLE box1902_executor LOGIN", database="subculture_qa"
+                )
         finally:
             settings.DATABASES["default"].clear()
             settings.DATABASES["default"].update(cls.original_settings)
@@ -315,40 +444,68 @@ class Box1902CorrectionV2PostgreSQLTests(
         super().setUp()
         self.execute("ALTER ROLE box1902_executor LOGIN", database="subculture_qa")
         if self.service is not None:
-            self.service.create_database(self.database_name, owner=contract.OWNER, template=self.template_name)
+            self.service.create_database(
+                self.database_name, owner=contract.OWNER, template=self.template_name
+            )
         else:
-            self.execute(sql.SQL("CREATE DATABASE {} WITH TEMPLATE {} OWNER box1902_owner").format(
-                sql.Identifier(DATABASE), sql.Identifier(TEMPLATE)), database="subculture_qa")
+            self.execute(
+                sql.SQL(
+                    "CREATE DATABASE {} WITH TEMPLATE {} OWNER box1902_owner"
+                ).format(sql.Identifier(DATABASE), sql.Identifier(TEMPLATE)),
+                database="subculture_qa",
+            )
         self.created_databases.add(self.database_name)
         self.addCleanup(self.drop_working_database)
         self.working_acl()
         self.use_django_role(contract.EXECUTOR)
         # unittest.TestCase does not deepcopy setUpTestData like Django TestCase.
         # Refresh fixture identities so a prior test's refresh_from_db is not shared.
-        for name in ("org", "other_org", "admin", "source_species", "target_species",
-                     "source", "target", "zone", "previous_zone", "box", "foreign_box", "old_audit"):
+        for name in (
+            "org",
+            "other_org",
+            "admin",
+            "source_species",
+            "target_species",
+            "source",
+            "target",
+            "zone",
+            "previous_zone",
+            "box",
+            "foreign_box",
+            "old_audit",
+        ):
             model = getattr(type(self), name)
             setattr(self, name, type(model).objects.get(pk=model.pk))
-        self.sentinels = [type(box).objects.get(pk=box.pk) for box in type(self).sentinels]
+        self.sentinels = [
+            type(box).objects.get(pk=box.pk) for box in type(self).sentinels
+        ]
 
     def working_acl(self):
         # CREATE DATABASE copies template contents, not its database ACL.
-        self.execute(sql.SQL(
-            "REVOKE ALL ON DATABASE {} FROM PUBLIC, polypbase, box1902_approver, "
-            "box1902_executor, box1902_migrator"
-        ).format(sql.Identifier(self.database_name)), database="subculture_qa")
-        self.execute(sql.SQL(
-            "GRANT CONNECT ON DATABASE {} TO polypbase, box1902_approver, "
-            "box1902_executor, box1902_migrator"
-        ).format(sql.Identifier(self.database_name)), database="subculture_qa")
+        self.execute(
+            sql.SQL(
+                "REVOKE ALL ON DATABASE {} FROM PUBLIC, polypbase, box1902_approver, "
+                "box1902_executor, box1902_migrator"
+            ).format(sql.Identifier(self.database_name)),
+            database="subculture_qa",
+        )
+        self.execute(
+            sql.SQL(
+                "GRANT CONNECT ON DATABASE {} TO polypbase, box1902_approver, "
+                "box1902_executor, box1902_migrator"
+            ).format(sql.Identifier(self.database_name)),
+            database="subculture_qa",
+        )
 
     @classmethod
     def drop_database(cls, name):
         if cls.service is not None:
             cls.service.drop_database(name)
         else:
-            cls.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)),
-                        database="subculture_qa")
+            cls.execute(
+                sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)),
+                database="subculture_qa",
+            )
 
     def drop_working_database(self):
         connection.close()
@@ -358,8 +515,23 @@ class Box1902CorrectionV2PostgreSQLTests(
 
     @classmethod
     def science_snapshot(cls):
-        return {model._meta.db_table: list(model.objects.order_by("pk").values()) for model in
-                (BiologicalMeasurement, HistoricalTemperatureReading, HistoricalTemperatureEvidence)}
+        measurement_fields = [
+            field.name
+            for field in BiologicalMeasurement._meta.concrete_fields
+            if field.name not in {"polyp_count_estimated", "ephyrae_count_estimated"}
+        ]
+        return {
+            BiologicalMeasurement._meta.db_table: list(
+                BiologicalMeasurement.objects.order_by("pk").values(*measurement_fields)
+            ),
+            **{
+                model._meta.db_table: list(model.objects.order_by("pk").values())
+                for model in (
+                    HistoricalTemperatureReading,
+                    HistoricalTemperatureEvidence,
+                )
+            },
+        }
 
     def snapshot(self):
         # One trusted read connection avoids hundreds of Windows login round trips.
@@ -368,25 +540,41 @@ class Box1902CorrectionV2PostgreSQLTests(
                 "SELECT schemaname, tablename FROM pg_tables "
                 "WHERE schemaname IN ('public','box1902_private') ORDER BY 1,2"
             ).fetchall()
-            return {f"{schema}.{table}": admin.execute(sql.SQL(
-                "SELECT to_jsonb(t) FROM {} t ORDER BY to_jsonb(t)::text"
-            ).format(sql.Identifier(schema, table))).fetchall() for schema, table in rows}
+            return {
+                f"{schema}.{table}": admin.execute(
+                    sql.SQL(
+                        "SELECT to_jsonb(t) FROM {} t ORDER BY to_jsonb(t)::text"
+                    ).format(sql.Identifier(schema, table))
+                ).fetchall()
+                for schema, table in rows
+            }
 
     def manifest(self):
-        return self.execute("SELECT public.box_1902_manifest_v2()", user=contract.EXECUTOR)[0][0]
+        return self.execute(
+            "SELECT public.box_1902_manifest_v2()", user=contract.EXECUTOR
+        )[0][0]
 
     def reviewed_plan(self, manifest=None):
         """Build a synthetic approval envelope, not an operator planner."""
         manifest = self.manifest() if manifest is None else manifest
         return {
-            **SCOPE, "operation": contract.OPERATION, "preservation_contract": contract.OPERATION,
-            "classification": "READY", "conflicts": [], "manifest": manifest,
+            **SCOPE,
+            "operation": contract.OPERATION,
+            "preservation_contract": contract.OPERATION,
+            "classification": "READY",
+            "conflicts": [],
+            "manifest": manifest,
             "proposed": {"global_code": "CLC-JKA-1.009", "strain_id": 285},
-            "before": manifest.get("box"), "schema_hash": "a" * 64,
+            "before": manifest.get("box"),
+            "schema_hash": "a" * 64,
             "execution": {"mode": "disposable", "target_hash": "b" * 64},
             "organization": {"id": self.org.pk},
-            "dependencies": {}, "boxes": [], "audits": [], "namespaces": [],
-            "strains": [], "species": [],
+            "dependencies": {},
+            "boxes": [],
+            "audits": [],
+            "namespaces": [],
+            "strains": [],
+            "species": [],
         }
 
     def approve(self, *, manifest=None, actor=None, plan=None, expires=None):
@@ -394,15 +582,23 @@ class Box1902CorrectionV2PostgreSQLTests(
         if plan is None:
             plan = self.reviewed_plan(manifest)
         text = contract.canonical_plan(plan)
-        self.execute(contract.approval_sql(
-            text, self.admin.pk if actor is None else actor, manifest,
-            (expires or datetime.now(UTC) + timedelta(minutes=10)).isoformat(),
-        ), user=contract.APPROVER)
+        self.execute(
+            contract.approval_sql(
+                text,
+                self.admin.pk if actor is None else actor,
+                manifest,
+                (expires or datetime.now(UTC) + timedelta(minutes=10)).isoformat(),
+            ),
+            user=contract.APPROVER,
+        )
         return contract.plan_digest(text)
 
     def write(self, digest, *, actor=None, user=contract.EXECUTOR):
-        self.execute("SELECT public.box_1902_apply_v2(%s,%s)",
-                     [self.admin.pk if actor is None else actor, digest], user=user)
+        self.execute(
+            "SELECT public.box_1902_apply_v2(%s,%s)",
+            [self.admin.pk if actor is None else actor, digest],
+            user=user,
+        )
 
     def denied(self, statement, params=None, *, user=contract.RUNTIME, state="42501"):
         with self.assertRaises(psycopg.Error) as raised:
@@ -412,18 +608,30 @@ class Box1902CorrectionV2PostgreSQLTests(
 
     def assert_preserved(self, before):
         after = self.snapshot()
-        allowed = {"public.cultures_box", "public.cultures_boxcodenamespace", "public.audit_auditlog",
-                   *(f"box1902_private.{name}" for name in contract.PRIVATE_TABLES)}
+        allowed = {
+            "public.cultures_box",
+            "public.cultures_boxcodenamespace",
+            "public.audit_auditlog",
+            *(f"box1902_private.{name}" for name in contract.PRIVATE_TABLES),
+        }
         for table in before.keys() - allowed:
             self.assertEqual(after[table], before[table], table)
         boxes = deepcopy([row[0] for row in before["public.cultures_box"]])
         for box in boxes:
             if box["id"] == 1902:
                 box.update(global_code="CLC-JKA-1.009", strain_id=285)
-        self.assertEqual(sorted(boxes, key=lambda row: row["id"]),
-                         sorted((row[0] for row in after["public.cultures_box"]), key=lambda row: row["id"]))
-        statuses = dict(HistoricalTemperatureReading.objects.filter(pk__in=self.reading_ids)
-                        .values_list("pk", "association_status"))
+        self.assertEqual(
+            sorted(boxes, key=lambda row: row["id"]),
+            sorted(
+                (row[0] for row in after["public.cultures_box"]),
+                key=lambda row: row["id"],
+            ),
+        )
+        statuses = dict(
+            HistoricalTemperatureReading.objects.filter(
+                pk__in=self.reading_ids
+            ).values_list("pk", "association_status")
+        )
         self.assertEqual(statuses, {pk: "confirmed" for pk in self.reading_ids})
         for table in contract.PRIVATE_TABLES:
             self.assertEqual(len(after[f"box1902_private.{table}"]), 1, table)
@@ -434,46 +642,74 @@ class Box1902CorrectionV2PostgreSQLTests(
         self.assertIsNotNone(approval["consumed_at"])
         self.assertEqual(approval["consumed_at"], registry["consumed_at"])
         self.assertEqual(registry["executor"], contract.EXECUTOR)
-        old_namespaces = {row[0]["namespace"]: row[0]["high_water"]
-                          for row in before["public.cultures_boxcodenamespace"]}
+        old_namespaces = {
+            row[0]["namespace"]: row[0]["high_water"]
+            for row in before["public.cultures_boxcodenamespace"]
+        }
         expected_namespaces = dict(old_namespaces)
         for namespace in ("CLA-JKA-1", "CLC-JKA-1"):
             expected_namespaces[namespace] = max(9, old_namespaces.get(namespace, 0))
-        self.assertEqual({row[0]["namespace"]: row[0]["high_water"]
-                          for row in after["public.cultures_boxcodenamespace"]}, expected_namespaces)
+        self.assertEqual(
+            {
+                row[0]["namespace"]: row[0]["high_water"]
+                for row in after["public.cultures_boxcodenamespace"]
+            },
+            expected_namespaces,
+        )
         old_audits = before["public.audit_auditlog"]
         for row in old_audits:
             self.assertIn(row, after["public.audit_auditlog"])
-        new_audits = [row[0] for row in after["public.audit_auditlog"] if row not in old_audits]
+        new_audits = [
+            row[0] for row in after["public.audit_auditlog"] if row not in old_audits
+        ]
         self.assertEqual(len(new_audits), 2)
-        self.assertEqual({(row["object_type"], row["object_id"]) for row in new_audits},
-                         {("box", "CLC-JKA-1.009"), ("cla_box_1902_correction", "1902")})
+        self.assertEqual(
+            {(row["object_type"], row["object_id"]) for row in new_audits},
+            {("box", "CLC-JKA-1.009"), ("cla_box_1902_correction", "1902")},
+        )
         for row in new_audits:
             self.assertEqual(row["organization_id"], 1)
             self.assertEqual(row["user_id"], self.admin.pk)
             self.assertEqual(row["metadata"]["operation"], contract.OPERATION)
             self.assertEqual(row["metadata"]["plan_hash"], registry["plan_hash"])
 
-    def test_installation_on_populated_history_rejects_runtime_owner_then_preserves_rows(self):
+    def test_installation_on_populated_history_rejects_runtime_owner_then_preserves_rows(
+        self,
+    ):
         self.assertTrue(self.unsafe_install_error)
         self.assertIsNone(self.source.organization_id)
         self.assertEqual(self.science_snapshot(), self.preinstall_science)
         self.assertEqual(len(self.manifest()["readings"]), 41)
-        self.assertEqual(self.execute("SELECT app, name FROM django_migrations WHERE app=%s AND name=%s", MIGRATION),
-                         [MIGRATION])
-        self.assertEqual(contract.attest(connection, allow_retired=False),
-                         {"operation": contract.OPERATION, "retired": False})
+        self.assertEqual(
+            self.execute(
+                "SELECT app, name FROM django_migrations WHERE app=%s AND name=%s",
+                MIGRATION,
+            ),
+            [MIGRATION],
+        )
+        self.assertEqual(
+            contract.attest(connection, allow_retired=False),
+            {"operation": contract.OPERATION, "retired": False},
+        )
         privilege_query = (
             "SELECT has_function_privilege(%s, 'pg_catalog.pg_control_system()', 'EXECUTE'), "
             "has_function_privilege(%s, 'pg_catalog.pg_read_file(text)', 'EXECUTE')"
         )
-        privileges_before = self.execute(privilege_query, [contract.MIGRATOR, contract.MIGRATOR])
+        privileges_before = self.execute(
+            privilege_query, [contract.MIGRATOR, contract.MIGRATOR]
+        )
         with self.connect(contract.MIGRATOR, role=contract.OWNER) as migrator:
-            self.assertEqual(migrator.execute("SELECT session_user, current_user").fetchone(),
-                             (contract.MIGRATOR, contract.OWNER))
-        self.assertEqual(self.execute(privilege_query, [contract.MIGRATOR, contract.MIGRATOR]),
-                         privileges_before)
-        triggers = self.execute("SELECT tgenabled FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE 'historical_%%'")
+            self.assertEqual(
+                migrator.execute("SELECT session_user, current_user").fetchone(),
+                (contract.MIGRATOR, contract.OWNER),
+            )
+        self.assertEqual(
+            self.execute(privilege_query, [contract.MIGRATOR, contract.MIGRATOR]),
+            privileges_before,
+        )
+        triggers = self.execute(
+            "SELECT tgenabled FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE 'historical_%%'"
+        )
         self.assertEqual(triggers, [("O",)] * 11)
 
     def test_sql_writer_preserves_all_science_and_full_clean_evidence(self):
@@ -485,8 +721,14 @@ class Box1902CorrectionV2PostgreSQLTests(
             evidence.reading.full_clean()
             evidence.full_clean()
             expected = evidence.reading_id in self.reading_ids
-            self.assertEqual(self.execute("SELECT public.box_1902_evidence_valid_v2(%s)",
-                                          [evidence.pk], user=contract.RUNTIME), [(expected,)])
+            self.assertEqual(
+                self.execute(
+                    "SELECT public.box_1902_evidence_valid_v2(%s)",
+                    [evidence.pk],
+                    user=contract.RUNTIME,
+                ),
+                [(expected,)],
+            )
 
     def test_approval_rejects_omitted_reordered_substituted_and_extra_manifest(self):
         original = self.manifest()
@@ -515,14 +757,19 @@ class Box1902CorrectionV2PostgreSQLTests(
         with self.assertRaises(psycopg.Error):
             self.write("0" * 64)
         self.assertEqual(self.snapshot(), before)
-        for expiry in (datetime.now(UTC) - timedelta(seconds=1),
-                       datetime.now(UTC) + timedelta(hours=2)):
+        for expiry in (
+            datetime.now(UTC) - timedelta(seconds=1),
+            datetime.now(UTC) + timedelta(hours=2),
+        ):
             with self.subTest(expiry=expiry), self.assertRaises(psycopg.Error):
                 self.approve(expires=expiry)
             self.assertEqual(self.snapshot(), before)
         digest = self.approve()
         before = self.snapshot()
-        for actor, supplied in ((self.admin.pk, "0" * 64), (self.admin.pk + 10000, digest)):
+        for actor, supplied in (
+            (self.admin.pk, "0" * 64),
+            (self.admin.pk + 10000, digest),
+        ):
             with self.subTest(actor=actor), self.assertRaises(psycopg.Error):
                 self.write(supplied, actor=actor)
             self.assertEqual(self.snapshot(), before)
@@ -531,23 +778,37 @@ class Box1902CorrectionV2PostgreSQLTests(
         digest = self.approve()
         for assignments in ("role='viewer'", "is_active=false", "organization_id=2"):
             with self.subTest(assignments=assignments):
-                self.execute(f"UPDATE accounts_organizationmembership SET {assignments} WHERE user_id=%s",
-                             [self.admin.pk], user=contract.RUNTIME)
+                self.execute(
+                    f"UPDATE accounts_organizationmembership SET {assignments} WHERE user_id=%s",
+                    [self.admin.pk],
+                    user=contract.RUNTIME,
+                )
                 before = self.snapshot()
                 with self.assertRaises(psycopg.Error):
                     self.write(digest)
                 self.assertEqual(self.snapshot(), before)
-                self.execute("UPDATE accounts_organizationmembership SET role='admin', is_active=true, "
-                             "organization_id=1 WHERE user_id=%s", [self.admin.pk], user=contract.RUNTIME)
+                self.execute(
+                    "UPDATE accounts_organizationmembership SET role='admin', is_active=true, "
+                    "organization_id=1 WHERE user_id=%s",
+                    [self.admin.pk],
+                    user=contract.RUNTIME,
+                )
 
     def test_exact_target_scope_and_target_species_are_required(self):
-        for overrides in ({"organization_id": 2}, {"box_id": self.foreign_box.pk},
-                          {"target_strain_id": 214}, {"source_species_id": 164}):
+        for overrides in (
+            {"organization_id": 2},
+            {"box_id": self.foreign_box.pk},
+            {"target_strain_id": 214},
+            {"source_species_id": 164},
+        ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 self.approve(plan=self.reviewed_plan() | overrides)
         # Even a complete independently supplied plan cannot authorize wrong taxonomy.
         plan = self.reviewed_plan()
-        self.execute("UPDATE taxonomy_strain SET species_id=131 WHERE id=285", user=contract.RUNTIME)
+        self.execute(
+            "UPDATE taxonomy_strain SET species_id=131 WHERE id=285",
+            user=contract.RUNTIME,
+        )
         plan["manifest"] = self.manifest()
         digest = self.approve(plan=plan)
         before = self.snapshot()
@@ -564,8 +825,10 @@ class Box1902CorrectionV2PostgreSQLTests(
             "INSERT INTO box1902_private.context_v2 (approval_id) VALUES (1)",
             "DELETE FROM box1902_private.correction_v2",
             "ALTER TABLE cultures_box DISABLE TRIGGER historical_box_guard",
-            ("CREATE OR REPLACE FUNCTION public.box_1902_manifest_v2() RETURNS jsonb "
-             "LANGUAGE sql AS 'SELECT NULL::jsonb'"),
+            (
+                "CREATE OR REPLACE FUNCTION public.box_1902_manifest_v2() RETURNS jsonb "
+                "LANGUAGE sql AS 'SELECT NULL::jsonb'"
+            ),
             "CREATE FUNCTION public.forged_capability() RETURNS int LANGUAGE sql AS 'SELECT 1'",
         ):
             with self.subTest(statement=statement):
@@ -576,7 +839,9 @@ class Box1902CorrectionV2PostgreSQLTests(
         for user in (contract.RUNTIME, contract.APPROVER, contract.EXECUTOR):
             for target in set(contract.ROLES) - {user}:
                 with self.subTest(user=user, target=target):
-                    self.denied(sql.SQL("SET ROLE {}").format(sql.Identifier(target)), user=user)
+                    self.denied(
+                        sql.SQL("SET ROLE {}").format(sql.Identifier(target)), user=user
+                    )
             self.denied("SET SESSION AUTHORIZATION box1902_owner", user=user)
             self.denied("SET session_replication_role=replica", user=user)
 
@@ -584,11 +849,22 @@ class Box1902CorrectionV2PostgreSQLTests(
         digest = self.approve()
         before = self.snapshot()
         for role in (contract.RUNTIME, contract.APPROVER, contract.MIGRATOR):
-            self.denied("SELECT public.box_1902_lock_v2(%s)", [self.admin.pk], user=role)
-            self.denied("SELECT public.box_1902_apply_v2(%s,%s)", [self.admin.pk, digest], user=role)
-        self.denied("UPDATE cultures_box SET global_code='CLC-JKA-1.009' WHERE id=1902", user=contract.EXECUTOR)
-        self.denied("UPDATE measurements_historicaltemperaturereading SET association_status='pending_review'",
-                    user=contract.EXECUTOR)
+            self.denied(
+                "SELECT public.box_1902_lock_v2(%s)", [self.admin.pk], user=role
+            )
+            self.denied(
+                "SELECT public.box_1902_apply_v2(%s,%s)",
+                [self.admin.pk, digest],
+                user=role,
+            )
+        self.denied(
+            "UPDATE cultures_box SET global_code='CLC-JKA-1.009' WHERE id=1902",
+            user=contract.EXECUTOR,
+        )
+        self.denied(
+            "UPDATE measurements_historicaltemperaturereading SET association_status='pending_review'",
+            user=contract.EXECUTOR,
+        )
         self.assertEqual(self.snapshot(), before)
 
     def test_approval_cannot_be_replayed_or_reissued(self):
@@ -610,7 +886,10 @@ class Box1902CorrectionV2PostgreSQLTests(
             with self.connect(contract.EXECUTOR) as conn:
                 barrier.wait(timeout=10)
                 try:
-                    conn.execute("SELECT public.box_1902_apply_v2(%s,%s)", [self.admin.pk, digest])
+                    conn.execute(
+                        "SELECT public.box_1902_apply_v2(%s,%s)",
+                        [self.admin.pk, digest],
+                    )
                     return "committed"
                 except psycopg.Error as error:
                     return error.sqlstate
@@ -620,16 +899,27 @@ class Box1902CorrectionV2PostgreSQLTests(
             futures = [pool.submit(worker) for _ in range(2)]
             results = [future.result(timeout=20) for future in futures]
         self.assertEqual(results.count("committed"), 1, results)
-        self.assertTrue(all(result == "committed" or result in ("55P03", "42501") for result in results), results)
+        self.assertTrue(
+            all(
+                result == "committed" or result in ("55P03", "42501")
+                for result in results
+            ),
+            results,
+        )
         self.assert_preserved(before)
 
     def inject_failure(self, table, event):
         # Only the lease-verified disposable cluster administrator fault-injects.
-        self.execute("CREATE FUNCTION public.box1902_test_failure() RETURNS trigger LANGUAGE plpgsql AS "
-                     "$$ BEGIN RAISE EXCEPTION 'synthetic rollback fault' USING ERRCODE='23514'; END $$")
-        self.execute(sql.SQL("CREATE TRIGGER box1902_test_failure BEFORE {} ON {} "
-                             "FOR EACH ROW EXECUTE FUNCTION public.box1902_test_failure()").format(
-                                 sql.SQL(event), sql.Identifier(*table.split("."))))
+        self.execute(
+            "CREATE FUNCTION public.box1902_test_failure() RETURNS trigger LANGUAGE plpgsql AS "
+            "$$ BEGIN RAISE EXCEPTION 'synthetic rollback fault' USING ERRCODE='23514'; END $$"
+        )
+        self.execute(
+            sql.SQL(
+                "CREATE TRIGGER box1902_test_failure BEFORE {} ON {} "
+                "FOR EACH ROW EXECUTE FUNCTION public.box1902_test_failure()"
+            ).format(sql.SQL(event), sql.Identifier(*table.split(".")))
+        )
 
     def test_receipt_failure_rolls_back_box_namespaces_and_first_audit(self):
         digest = self.approve()
@@ -642,7 +932,9 @@ class Box1902CorrectionV2PostgreSQLTests(
     def assert_pending_readings_block_writer(self, ids):
         self.execute(
             "UPDATE measurements_historicaltemperaturereading SET association_status='pending_review' "
-            "WHERE id = ANY(%s)", [list(ids)], user=contract.RUNTIME,
+            "WHERE id = ANY(%s)",
+            [list(ids)],
+            user=contract.RUNTIME,
         )
         digest = self.approve()
         before = self.snapshot()
@@ -656,20 +948,30 @@ class Box1902CorrectionV2PostgreSQLTests(
     def test_all_pending_historical_readings_reject_correction_without_writes(self):
         self.assert_pending_readings_block_writer(self.reading_ids)
 
-    def test_sql_audit_failure_rolls_back_science_context_registry_and_consumption(self):
+    def test_sql_audit_failure_rolls_back_science_context_registry_and_consumption(
+        self,
+    ):
         digest = self.approve()
         self.inject_failure("public.audit_auditlog", "INSERT")
         before = self.snapshot()
-        self.denied("SELECT public.box_1902_apply_v2(%s,%s)", [self.admin.pk, digest],
-                    user=contract.EXECUTOR, state="23514")
+        self.denied(
+            "SELECT public.box_1902_apply_v2(%s,%s)",
+            [self.admin.pk, digest],
+            user=contract.EXECUTOR,
+            state="23514",
+        )
         self.assertEqual(self.snapshot(), before)
 
     def test_consumption_failure_rolls_back_entire_correction(self):
         digest = self.approve()
         self.inject_failure("box1902_private.approval_v2", "UPDATE")
         before = self.snapshot()
-        self.denied("SELECT public.box_1902_apply_v2(%s,%s)", [self.admin.pk, digest],
-                    user=contract.EXECUTOR, state="23514")
+        self.denied(
+            "SELECT public.box_1902_apply_v2(%s,%s)",
+            [self.admin.pk, digest],
+            user=contract.EXECUTOR,
+            state="23514",
+        )
         self.assertEqual(self.snapshot(), before)
 
     def test_outer_transaction_rollback_restores_live_approval_and_all_rows(self):
@@ -677,7 +979,9 @@ class Box1902CorrectionV2PostgreSQLTests(
         before = self.snapshot()
         with self.connect(contract.EXECUTOR) as conn:
             conn.execute("BEGIN")
-            conn.execute("SELECT public.box_1902_apply_v2(%s,%s)", [self.admin.pk, digest])
+            conn.execute(
+                "SELECT public.box_1902_apply_v2(%s,%s)", [self.admin.pk, digest]
+            )
             conn.execute("ROLLBACK")
         self.assertEqual(self.snapshot(), before)
         self.write(digest)
@@ -699,8 +1003,12 @@ class Box1902CorrectionV2PostgreSQLTests(
                 plan = [(executor.loader.graph.nodes[MIGRATION], True)]
                 with self.assertRaises(IrreversibleError):
                     executor.migrate([PREVIOUS], plan=plan)
-                self.assertEqual(MigrationExecutor(connection).migration_plan(
-                    executor.loader.graph.leaf_nodes()), [])
+                self.assertEqual(
+                    MigrationExecutor(connection).migration_plan(
+                        executor.loader.graph.leaf_nodes()
+                    ),
+                    [],
+                )
             finally:
                 self.use_django_role(contract.EXECUTOR)
             self.assertEqual(self.snapshot(), before)
@@ -712,27 +1020,52 @@ class Box1902CorrectionV2PostgreSQLTests(
         with self.connect(contract.MIGRATOR) as owner:
             owner.execute("SET ROLE box1902_owner")
             for table in ("approval_v2", "context_v2", "correction_v2"):
-                for statement in (f"UPDATE box1902_private.{table} SET approval_id=approval_id"
-                                  if table != "approval_v2" else "UPDATE box1902_private.approval_v2 SET actor_id=actor_id",
-                                  f"DELETE FROM box1902_private.{table}",
-                                  f"TRUNCATE box1902_private.{table} CASCADE"):
-                    with self.subTest(table=table, statement=statement), self.assertRaises(psycopg.Error):
+                for statement in (
+                    f"UPDATE box1902_private.{table} SET approval_id=approval_id"
+                    if table != "approval_v2"
+                    else "UPDATE box1902_private.approval_v2 SET actor_id=actor_id",
+                    f"DELETE FROM box1902_private.{table}",
+                    f"TRUNCATE box1902_private.{table} CASCADE",
+                ):
+                    with (
+                        self.subTest(table=table, statement=statement),
+                        self.assertRaises(psycopg.Error),
+                    ):
                         owner.execute(statement)
         self.assertEqual(self.snapshot(), before)
         self.execute(contract.retirement_sql())
         self.use_django_role(contract.RUNTIME)
-        self.assertEqual(contract.attest(connection), {"operation": contract.OPERATION, "retired": True})
+        self.assertEqual(
+            contract.attest(connection),
+            {"operation": contract.OPERATION, "retired": True},
+        )
         self.assertEqual(self.snapshot(), before)
-        self.assertEqual(self.execute("SELECT to_regprocedure('public.box_1902_apply_v2(bigint,text)')"), [(None,)])
-        for evidence in HistoricalTemperatureEvidence.objects.filter(reading_id__in=self.reading_ids):
-            self.assertEqual(self.execute("SELECT public.box_1902_evidence_valid_v2(%s)",
-                                          [evidence.pk], user=contract.RUNTIME), [(True,)])
+        self.assertEqual(
+            self.execute(
+                "SELECT to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+            ),
+            [(None,)],
+        )
+        for evidence in HistoricalTemperatureEvidence.objects.filter(
+            reading_id__in=self.reading_ids
+        ):
+            self.assertEqual(
+                self.execute(
+                    "SELECT public.box_1902_evidence_valid_v2(%s)",
+                    [evidence.pk],
+                    user=contract.RUNTIME,
+                ),
+                [(True,)],
+            )
             evidence.full_clean()
 
     def test_ordinary_runtime_box_identity_change_still_invalidates(self):
         before = self.science_snapshot()
-        self.execute("UPDATE public.cultures_box SET global_code='CLC-JKA-1.009', strain_id=285 "
-                     "WHERE id=1902 AND organization_id=1", user=contract.RUNTIME)
+        self.execute(
+            "UPDATE public.cultures_box SET global_code='CLC-JKA-1.009', strain_id=285 "
+            "WHERE id=1902 AND organization_id=1",
+            user=contract.RUNTIME,
+        )
         after = self.science_snapshot()
         expected = deepcopy(before)
         for reading in expected[HistoricalTemperatureReading._meta.db_table]:
@@ -740,21 +1073,33 @@ class Box1902CorrectionV2PostgreSQLTests(
                 reading["association_status"] = "pending_review"
         self.assertEqual(after, expected)
         for table in contract.PRIVATE_TABLES:
-            self.assertEqual(self.execute(f"SELECT count(*) FROM box1902_private.{table}"), [(0,)])
+            self.assertEqual(
+                self.execute(f"SELECT count(*) FROM box1902_private.{table}"), [(0,)]
+            )
 
     def test_in_memory_evidence_changes_cannot_reuse_validated_primary_key(self):
         self.write(self.approve())
-        evidence_id = HistoricalTemperatureEvidence.objects.filter(reading_id=12173).get().pk
+        evidence_id = (
+            HistoricalTemperatureEvidence.objects.filter(reading_id=12173).get().pk
+        )
         before = self.snapshot()
-        for field, value in (("sheet", "Changed source notes"),
-                             ("source_value", "0.00000"),
-                             ("source_box", "CLA-JKA-1.10")):
+        for field, value in (
+            ("sheet", "Changed source notes"),
+            ("source_value", "0.00000"),
+            ("source_box", "CLA-JKA-1.10"),
+        ):
             with self.subTest(field=field):
                 evidence = HistoricalTemperatureEvidence.objects.get(pk=evidence_id)
                 evidence.full_clean()
                 setattr(evidence, field, value)
-                self.assertEqual(self.execute("SELECT public.box_1902_evidence_valid_v2(%s)",
-                                              [evidence.pk], user=contract.RUNTIME), [(True,)])
+                self.assertEqual(
+                    self.execute(
+                        "SELECT public.box_1902_evidence_valid_v2(%s)",
+                        [evidence.pk],
+                        user=contract.RUNTIME,
+                    ),
+                    [(True,)],
+                )
                 with self.assertRaises(ValidationError) as raised:
                     evidence.full_clean()
                 self.assertIn("source_box", raised.exception.message_dict)
@@ -763,73 +1108,121 @@ class Box1902CorrectionV2PostgreSQLTests(
     def test_changed_biology_notes_invalidate_exact_historical_record(self):
         self.write(self.approve())
         evidence = HistoricalTemperatureEvidence.objects.get(reading_id=12173)
-        self.execute("UPDATE public.measurements_biologicalmeasurement SET notes=%s WHERE id=%s",
-                     ["Changed historical notes", evidence.reading.biological_measurement_id],
-                     user=contract.RUNTIME)
+        self.execute(
+            "UPDATE public.measurements_biologicalmeasurement SET notes=%s WHERE id=%s",
+            ["Changed historical notes", evidence.reading.biological_measurement_id],
+            user=contract.RUNTIME,
+        )
         before = self.snapshot()
-        self.assertEqual(self.execute("SELECT public.box_1902_evidence_valid_v2(%s)",
-                                      [evidence.pk], user=contract.RUNTIME), [(False,)])
+        self.assertEqual(
+            self.execute(
+                "SELECT public.box_1902_evidence_valid_v2(%s)",
+                [evidence.pk],
+                user=contract.RUNTIME,
+            ),
+            [(False,)],
+        )
         evidence = HistoricalTemperatureEvidence.objects.get(pk=evidence.pk)
         with self.assertRaises(ValidationError) as raised:
             evidence.full_clean()
         self.assertIn("source_box", raised.exception.message_dict)
         self.assertEqual(self.snapshot(), before)
 
-    def test_live_biology_change_after_approval_rejects_stale_manifest_without_writes(self):
+    def test_live_biology_change_after_approval_rejects_stale_manifest_without_writes(
+        self,
+    ):
         digest = self.approve()
         approved_manifest = self.manifest()
-        biology_id = next(row["biological_measurement_id"] for row in approved_manifest["readings"]
-                          if row["id"] == 12173)
-        self.execute("UPDATE public.measurements_biologicalmeasurement SET polyp_count=1 WHERE id=%s",
-                     [biology_id], user=contract.RUNTIME)
+        biology_id = next(
+            row["biological_measurement_id"]
+            for row in approved_manifest["readings"]
+            if row["id"] == 12173
+        )
+        self.execute(
+            "UPDATE public.measurements_biologicalmeasurement SET polyp_count=1 WHERE id=%s",
+            [biology_id],
+            user=contract.RUNTIME,
+        )
         self.assertNotEqual(self.manifest(), approved_manifest)
-        self.assertEqual(HistoricalTemperatureReading.objects.get(pk=12173).association_status, "pending_review")
+        self.assertEqual(
+            HistoricalTemperatureReading.objects.get(pk=12173).association_status,
+            "pending_review",
+        )
         before = self.snapshot()
-        self.denied("SELECT public.box_1902_apply_v2(%s,%s)", [self.admin.pk, digest],
-                    user=contract.EXECUTOR, state="23514")
+        self.denied(
+            "SELECT public.box_1902_apply_v2(%s,%s)",
+            [self.admin.pk, digest],
+            user=contract.EXECUTOR,
+            state="23514",
+        )
         self.assertEqual(self.snapshot(), before)
 
-    def test_guard_attestation_rejects_drift_instead_of_accepting_cca_schema_shortcut(self):
+    def test_guard_attestation_rejects_drift_instead_of_accepting_cca_schema_shortcut(
+        self,
+    ):
         self.assertFalse(contract.attest(connection)["retired"])
         self.execute("ALTER TABLE cultures_box DISABLE TRIGGER historical_box_guard")
         with self.assertRaises(contract.ContractError):
             contract.attest(connection)
         self.execute("ALTER TABLE cultures_box ENABLE TRIGGER historical_box_guard")
         self.assertFalse(contract.attest(connection)["retired"])
-        self.execute("ALTER FUNCTION public.historical_temperature_box_guard() SET search_path=public")
+        self.execute(
+            "ALTER FUNCTION public.historical_temperature_box_guard() SET search_path=public"
+        )
         with self.assertRaises(contract.ContractError):
             contract.attest(connection)
 
     def test_proof_only_document_is_rejected_by_emitter_and_sql_approval_guard(self):
         manifest = self.manifest()
-        text = contract.canonical_plan({"operation": contract.OPERATION, "manifest": manifest})
+        text = contract.canonical_plan(
+            {"operation": contract.OPERATION, "manifest": manifest}
+        )
         expires = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
-        with self.assertRaisesRegex(ValueError, "Complete reviewed READY v2 workflow plan"):
+        with self.assertRaisesRegex(
+            ValueError, "Complete reviewed READY v2 workflow plan"
+        ):
             contract.approval_sql(text, self.admin.pk, manifest, expires)
         before = self.snapshot()
         self.denied(
             "INSERT INTO box1902_private.approval_v2 "
             "(id,operation,actor_id,plan_text,plan_hash,manifest,expires_at) "
             "VALUES (1,%s,%s,%s,%s,%s::jsonb,%s::timestamptz)",
-            [contract.OPERATION, self.admin.pk, text, contract.plan_digest(text),
-             contract.canonical_plan(manifest), expires], user=contract.APPROVER,
+            [
+                contract.OPERATION,
+                self.admin.pk,
+                text,
+                contract.plan_digest(text),
+                contract.canonical_plan(manifest),
+                expires,
+            ],
+            user=contract.APPROVER,
         )
         self.assertEqual(self.snapshot(), before)
 
     def test_attestation_rejects_parameter_acl_that_could_disable_all_guards(self):
         self.execute("GRANT SET ON PARAMETER session_replication_role TO polypbase")
         try:
-            with self.assertRaisesRegex(contract.ContractError, "Trigger-bypass parameter privilege"):
+            with self.assertRaisesRegex(
+                contract.ContractError, "Trigger-bypass parameter privilege"
+            ):
                 contract.attest(connection)
         finally:
-            self.execute("REVOKE SET ON PARAMETER session_replication_role FROM polypbase")
+            self.execute(
+                "REVOKE SET ON PARAMETER session_replication_role FROM polypbase"
+            )
         self.assertFalse(contract.attest(connection)["retired"])
 
     def test_attestation_rejects_unreviewed_runtime_definer_capability(self):
         with self.connect(contract.MIGRATOR) as owner:
             owner.execute("SET ROLE box1902_owner")
-            owner.execute("CREATE FUNCTION public.unreviewed_definer() RETURNS int LANGUAGE sql "
-                          "SECURITY DEFINER SET search_path=pg_catalog AS 'SELECT 1'")
-            owner.execute("GRANT EXECUTE ON FUNCTION public.unreviewed_definer() TO polypbase")
-        with self.assertRaisesRegex(contract.ContractError, "unreviewed SECURITY DEFINER"):
+            owner.execute(
+                "CREATE FUNCTION public.unreviewed_definer() RETURNS int LANGUAGE sql "
+                "SECURITY DEFINER SET search_path=pg_catalog AS 'SELECT 1'"
+            )
+            owner.execute(
+                "GRANT EXECUTE ON FUNCTION public.unreviewed_definer() TO polypbase"
+            )
+        with self.assertRaisesRegex(
+            contract.ContractError, "unreviewed SECURITY DEFINER"
+        ):
             contract.attest(connection)

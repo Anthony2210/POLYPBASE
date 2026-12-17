@@ -63,6 +63,7 @@ const TrackingChart = lazy(async () => {
             chartEmpty: t('chartEmpty'),
             polyps: t('polyps'),
             ephyraeFull: t('ephyraeFull'),
+            estimated: t('measurementEstimation'),
             missingReading: t('chartMissingReading'),
             historyEnteredBy: t('historyEnteredBy'),
             recordObservation: t('observation'),

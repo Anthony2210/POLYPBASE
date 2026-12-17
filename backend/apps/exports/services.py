@@ -186,7 +186,9 @@ def build_weekly_measurement_csv(
             [
                 "numéro de boite",
                 f"{code}_polypes",
+                f"{code}_polypes_estime",
                 f"{code}_ephyrules",
+                f"{code}_ephyrules_estime",
                 f"{code}_temperature",
             ]
         )
@@ -203,7 +205,7 @@ def build_weekly_measurement_csv(
             code = export_codes[box.id]
             measurement = measurement_by_week_and_box.get((week_key, box.id))
             if measurement is None:
-                row.extend([code, "", "", ""])
+                row.extend([code, "", "", "", "", ""])
                 continue
 
             temperature = _measurement_temperature(
@@ -215,7 +217,9 @@ def build_weekly_measurement_csv(
                 [
                     code,
                     measurement.polyp_count,
+                    _export_estimate_flag(measurement.polyp_count_estimated),
                     measurement.ephyrae_count,
+                    _export_estimate_flag(measurement.ephyrae_count_estimated),
                     temperature,
                 ]
             )
@@ -498,6 +502,12 @@ def _local_date(value):
     if timezone.is_aware(value):
         return timezone.localtime(value).date()
     return value.date()
+
+
+def _export_estimate_flag(value):
+    if value is None:
+        return ""
+    return "oui" if value else "non"
 
 
 def _sanitize_csv_cell(value):

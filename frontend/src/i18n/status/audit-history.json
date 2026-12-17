@@ -2783,6 +2783,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "auditEstimateSuffix": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "06d12f74a13b8264414a233e0c38640664fa1493c2eb96ca2961d382158c8cbe"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "06d12f74a13b8264414a233e0c38640664fa1493c2eb96ca2961d382158c8cbe"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "83ee8a797ce290230a542409f161926d85d37f5e26a30db0c8519a3fa0989c97"
+    }
+  },
   "auditFamilyAccounts": {
     "fr": {
       "status": "validated",

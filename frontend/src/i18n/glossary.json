@@ -2604,6 +2604,33 @@
           "text_sha256": "bafb70504ff5cd35bd712c3e6dd25e465b064dabce56b0e8794b65ee78890f23"
         }
       }
+    },
+    {
+      "id": "measurement-estimate",
+      "domain": "measurements",
+      "fr": "estimation",
+      "en": "estimate",
+      "ja": "推定",
+      "context": "A biological count recorded as an estimate rather than a direct count.",
+      "usage": "Use for counts explicitly marked as estimated. Do not infer this state from a rounded value.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "b6dfe33841f2f8dc24facbbd4ddc30366997ee866d30a7729d104ba248b645bf",
+          "text_sha256": "b6dfe33841f2f8dc24facbbd4ddc30366997ee866d30a7729d104ba248b645bf"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "b6dfe33841f2f8dc24facbbd4ddc30366997ee866d30a7729d104ba248b645bf",
+          "text_sha256": "79e1d925e79c904a9cf8ef433d2eb255d5e3f1a881e45d7e3ea1121a86da1749"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "79e1d925e79c904a9cf8ef433d2eb255d5e3f1a881e45d7e3ea1121a86da1749",
+          "text_sha256": "b218f6da3908dd28fd4364d1981e3272b3fcbe0f6e13432688e5abc1d83bb6fe"
+        }
+      }
     }
   ]
 }

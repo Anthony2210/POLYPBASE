@@ -139,7 +139,7 @@ const base = new URL(`http://127.0.0.1:${port}`);
 const instant = '2026-11-18T12:00:00.000Z';
 const devices = [
   { width: 1440, height: 1000, hasTouch: false },
-  { width: 1024, height: 800, hasTouch: false },
+  { width: 1024, height: 800, hasTouch: true },
   { width: 768, height: 600, hasTouch: true },
   { width: 390, height: 844, hasTouch: true },
 ];
@@ -259,6 +259,10 @@ async function captureDevice(browser, device, save, options) {
         : route.abort(),
     );
     const page = await context.newPage();
+    const deviceFixture = {
+      ...fixture,
+      boxCode: hasTouch ? 'DEMO-VOL-0002' : 'DEMO-VOL-0001',
+    };
     if (options.extended) page.setDefaultTimeout(10_000);
     if (options.coverage)
       coverage = await trackCssCoverage(context, page, options.coverage);
@@ -284,7 +288,7 @@ async function captureDevice(browser, device, save, options) {
 
     await go(page, '/login?next=%2F', '.login-screen');
     await capture('login');
-    const { boxPath, zoneId } = await setup(page, fixture, 'admin', [
+    const { boxPath, zoneId } = await setup(page, deviceFixture, 'admin', [
       'box',
       'zone',
     ]);
@@ -300,12 +304,20 @@ async function captureDevice(browser, device, save, options) {
     ]);
     if (!access.ok())
       throw new Error(`Box access logging failed: ${access.status()}`);
-    const record = page.locator('[data-measurement-index]').first();
+    const record = page.locator('[data-measurement-index]').last();
     const temperature = page.locator('[data-temperature-index]').first();
     await record.waitFor();
     await temperature.waitFor();
     if (width !== 390) await waitForImage(page, '.box-hero-qr img');
     await capture('box');
+    if (hasTouch) {
+      await page.locator('.measurement-form-section').waitFor();
+      await capture('measurement-record-form');
+    } else {
+      await page.getByRole('button', { name: 'Modifier le relevé' }).click();
+      await page.locator('.measurement-form-section').waitFor();
+      await capture('measurement-edit-form');
+    }
     await page
       .locator('.bio-trend-svg')
       .first()
@@ -369,7 +381,7 @@ async function captureDevice(browser, device, save, options) {
 
     // Opening the box writes a real recent-access entry. Wait for its detail
     // to render rather than capturing the transient empty dashboard list.
-    const recent = `.recent-strip button:has-text("${fixture.boxCode}")`;
+    const recent = `.recent-strip button:has-text("${deviceFixture.boxCode}")`;
     await go(page, '/', recent);
     await capture('pilotage');
     for (const [screen, path, selector] of [
@@ -383,6 +395,10 @@ async function captureDevice(browser, device, save, options) {
         await go(page, path, selector);
         await capture(screen, new URL(path, base).href);
       }
+    }
+    if (!hasTouch) {
+      await go(page, '/administration/history', '.admin-audit-row');
+      await capture('estimate-journal');
     }
     await go(page, '/overview', '.overview-page');
     await capture('overview');

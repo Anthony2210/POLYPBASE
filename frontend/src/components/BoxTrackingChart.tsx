@@ -46,6 +46,7 @@ export type BoxTrackingChartLabels = {
   ephyraeFull: string;
   missingReading: string;
   polyps: string;
+  estimated?: string;
   salinityFull: string;
   subcultureEvent?: string;
   allocatedPolyps?: string;
@@ -366,6 +367,7 @@ export default function BoxTrackingChart({
               initialMeasurement: createTranslator(language)(
                 'historyInitialMeasurement',
               ),
+              estimated: createTranslator(language)('measurementEstimation'),
               historicalUser: createTranslator(language)('historicalUser'),
               ephyrae: labels.ephyraeFull,
               location: language === 'fr' ? 'Emplacement' : 'Location',

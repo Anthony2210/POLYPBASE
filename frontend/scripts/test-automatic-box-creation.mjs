@@ -90,10 +90,10 @@ test('form asks only for strain, location, date and note; no preview or client-a
   const controls = h.panel.nodes.filter((n) =>
     ['select', 'input', 'textarea'].includes(n.type),
   );
-  // The optional DNA evidence link is the only addition, right after the initial count.
+  // Estimate is directly under the initial count; optional DNA evidence follows it.
   assert.deepEqual(
     controls.map((n) => n.props.type ?? n.type),
-    ['search', 'select', 'date', 'number', 'url', 'textarea'],
+    ['search', 'select', 'date', 'number', 'checkbox', 'url', 'textarea'],
   );
   assert.equal(h.panel.byClass('created-box-identifier'), undefined);
   assert.equal(h.env.requests.length, 1, 'Only the strain list is fetched');
@@ -183,6 +183,7 @@ test('synchronous double submit sends exactly one UUID intent, persisted before 
     volume_liters: null,
     notes: 'note',
     initial_polyp_count: 5,
+    initial_polyp_count_estimated: false,
     request_id: payload.request_id,
     resume_token: payload.resume_token,
   });
@@ -941,6 +942,7 @@ test('AST: automatic payload type excludes all client code fields and requires U
     'dna_evidence_url',
     'entered_on',
     'initial_polyp_count',
+    'initial_polyp_count_estimated',
     'notes',
     'request_id',
     'strain',

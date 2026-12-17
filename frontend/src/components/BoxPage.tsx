@@ -37,6 +37,7 @@ import MovementCorrectionEditor, {
 import { correctableHistoryMovements } from '../utils/boxMovementCorrection';
 import StepperButton from './StepperButton';
 import type { RowActionMenuItem } from './RowActionMenu';
+import Checkbox from './Checkbox';
 import MeasurementSaveButton from './MeasurementSaveButton';
 import MoveBoxModal from './MoveBoxModal';
 import PageLoader from './PageLoader';
@@ -225,9 +226,9 @@ export default function BoxPage({
     };
   }, [box?.id]);
   const defaultSalinity = getDefaultMeasurementSalinity(box, zones);
-  const [form, setForm] = useState(() =>
-    getInitialMeasurementForm(defaultSalinity),
-  );
+  const [form, setForm] = useState<
+    ReturnType<typeof getInitialMeasurementForm>
+  >(() => getInitialMeasurementForm(defaultSalinity));
   const [isSaving, setIsSaving] = useState(false);
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
@@ -1079,6 +1080,9 @@ export default function BoxPage({
                           setForm((current) => ({
                             ...current,
                             polypCount: event.target.value,
+                            polypCountEstimated: event.target.value.trim()
+                              ? current.polypCountEstimated
+                              : null,
                           }))
                         }
                       />
@@ -1106,6 +1110,18 @@ export default function BoxPage({
                             current.polypCount,
                             value,
                           ),
+                        }))
+                      }
+                    />
+                    <Checkbox
+                      label={t('measurementEstimation')}
+                      aria-label={`${t('measurementEstimation')}: ${t('polypCountLabel')}`}
+                      checked={form.polypCountEstimated === true}
+                      disabled={!form.polypCount.trim()}
+                      onChange={(checked) =>
+                        setForm((current) => ({
+                          ...current,
+                          polypCountEstimated: checked,
                         }))
                       }
                     />
@@ -1143,6 +1159,9 @@ export default function BoxPage({
                           setForm((current) => ({
                             ...current,
                             ephyraeCount: event.target.value,
+                            ephyraeCountEstimated: event.target.value.trim()
+                              ? current.ephyraeCountEstimated
+                              : null,
                           }))
                         }
                       />
@@ -1170,6 +1189,18 @@ export default function BoxPage({
                             current.ephyraeCount,
                             value,
                           ),
+                        }))
+                      }
+                    />
+                    <Checkbox
+                      label={t('measurementEstimation')}
+                      aria-label={`${t('measurementEstimation')}: ${t('ephyraeCountLabel')}`}
+                      checked={form.ephyraeCountEstimated === true}
+                      disabled={!form.ephyraeCount.trim()}
+                      onChange={(checked) =>
+                        setForm((current) => ({
+                          ...current,
+                          ephyraeCountEstimated: checked,
                         }))
                       }
                     />
@@ -1483,11 +1514,21 @@ export default function BoxPage({
 function getInitialMeasurementForm(
   defaultSalinity = '',
   measuredOn = getTodayDateValue(),
-) {
+): {
+  measuredOn: string;
+  polypCount: string;
+  ephyraeCount: string;
+  polypCountEstimated: boolean | null;
+  ephyraeCountEstimated: boolean | null;
+  salinity: string;
+  notes: string;
+} {
   return {
     measuredOn,
     polypCount: '',
     ephyraeCount: '',
+    polypCountEstimated: false,
+    ephyraeCountEstimated: false,
     salinity: defaultSalinity,
     notes: '',
   };
@@ -1562,6 +1603,8 @@ function buildMeasurementPayload(form: {
   measuredOn: string;
   polypCount: string;
   ephyraeCount: string;
+  polypCountEstimated: boolean | null;
+  ephyraeCountEstimated: boolean | null;
   salinity: string;
   notes: string;
 }): MeasurementPayload {
@@ -1573,6 +1616,8 @@ function buildMeasurementPayload(form: {
     measured_on: form.measuredOn,
     polyp_count: polypCount,
     ephyrae_count: ephyraeCount,
+    polyp_count_estimated: form.polypCountEstimated,
+    ephyrae_count_estimated: form.ephyraeCountEstimated,
     salinity_psu: form.salinity.trim() || null,
     notes: form.notes.trim(),
   };

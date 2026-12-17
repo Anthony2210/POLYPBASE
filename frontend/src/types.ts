@@ -59,7 +59,9 @@ export type BiologicalMeasurement = {
   id: number;
   measured_on: string;
   polyp_count: number;
+  polyp_count_estimated: boolean | null;
   ephyrae_count: number;
+  ephyrae_count_estimated: boolean | null;
   strobila_count: number | null;
   salinity_psu: string | null;
   culture_status: string | null;
@@ -347,12 +349,14 @@ export type BoxInventoryBatchResult = {
 export type OverviewMeasurementPoint = {
   date: string;
   polyp_count: number;
+  polyp_count_estimated?: boolean | null;
   ephyrae_count: number;
+  ephyrae_count_estimated?: boolean | null;
   salinity_psu: string | null;
+  period_temperature?: RecordPeriodTemperature | null;
   readonly duplicate_of?: number | null;
   readonly environment_source_box?: number | null;
   readonly environment_locations?: readonly BoxLocation[] | null;
-  readonly period_temperature?: RecordPeriodTemperature | null;
 };
 
 export type OverviewTemperaturePoint = {
@@ -710,6 +714,7 @@ export type BoxCreatePayload = {
   notes?: string;
   // Recorded as the Box's initial measurement on entered_on (ephyrae 0). 0 is a real count.
   initial_polyp_count: number;
+  initial_polyp_count_estimated: boolean;
   // Optional DNA evidence for the new Box, same rule as the Box page. Omitted when absent.
   dna_evidence_url?: string;
 };

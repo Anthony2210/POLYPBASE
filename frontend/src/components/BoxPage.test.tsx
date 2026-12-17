@@ -929,11 +929,26 @@ describe('BoxPage measurement form', () => {
   }
 
   it('leaves empty count and salinity inputs blank', async () => {
+    const t = createTranslator('fr');
     layout = 'desktop';
     const { container } = await renderBoxPageView({
       box: emptyMeasurementBox(),
       zones: [],
     });
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: `${t('measurementEstimation')}: ${t('polypCountLabel')}`,
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: `${t('measurementEstimation')}: ${t('ephyraeCountLabel')}`,
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
     for (const id of [
       'measurement-polyps',
       'measurement-ephyrae',
@@ -943,6 +958,9 @@ describe('BoxPage measurement form', () => {
       expect(input).not.toBeNull();
       expect(input?.value).toBe('');
       expect(input?.getAttribute('placeholder')).toBeNull();
+    }
+    for (const label of screen.getAllByLabelText(t('measurementEstimation'))) {
+      expect((label as HTMLInputElement).disabled).toBe(true);
     }
   });
 
@@ -966,6 +984,7 @@ describe('BoxPage measurement form', () => {
   });
 
   it('submits an entered zero as a real zero', async () => {
+    const t = createTranslator('fr');
     layout = 'desktop';
     const onCreateMeasurement = vi.fn(async () => makeMeasurement());
     const { container } = await renderBoxPageView({
@@ -981,13 +1000,30 @@ describe('BoxPage measurement form', () => {
     ) as HTMLInputElement;
     fireEvent.change(polyps, { target: { value: '0' } });
     fireEvent.change(ephyrae, { target: { value: '0' } });
+    const estimationCheckboxes = [
+      screen.getByRole('checkbox', {
+        name: `${t('measurementEstimation')}: ${t('polypCountLabel')}`,
+      }),
+      screen.getByRole('checkbox', {
+        name: `${t('measurementEstimation')}: ${t('ephyraeCountLabel')}`,
+      }),
+    ];
+    for (const checkbox of estimationCheckboxes) {
+      expect((checkbox as HTMLInputElement).disabled).toBe(false);
+    }
+    fireEvent.click(estimationCheckboxes[0]);
     const form = container.querySelector<HTMLFormElement>('form.fake-form');
     expect(form).not.toBeNull();
     fireEvent.submit(form as HTMLFormElement);
     await waitFor(() =>
       expect(onCreateMeasurement).toHaveBeenCalledWith(
         17,
-        expect.objectContaining({ polyp_count: 0, ephyrae_count: 0 }),
+        expect.objectContaining({
+          polyp_count: 0,
+          ephyrae_count: 0,
+          polyp_count_estimated: true,
+          ephyrae_count_estimated: false,
+        }),
       ),
     );
   });

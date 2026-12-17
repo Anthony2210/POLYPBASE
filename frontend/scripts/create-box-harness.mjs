@@ -703,6 +703,7 @@ export function createBoxHarness(initialProps = {}, options = {}) {
     ...initialProps,
   };
   const component = env.load('../src/components/CreateBoxPanel.tsx').default;
+  env.renderNested('../src/components/Checkbox.tsx');
   env.renderNested('../src/components/StrainPicker.tsx');
   env.renderNested('../src/components/CreatedBoxIdentifier.tsx');
   let panel,

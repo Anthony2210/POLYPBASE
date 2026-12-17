@@ -4,7 +4,7 @@ import io
 import mimetypes
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 from wsgiref.simple_server import WSGIRequestHandler, make_server
@@ -85,6 +85,47 @@ def main():
         ]
         call_command("migrate", verbosity=0, interactive=False)
         call_command("seed_demo_data", volume=2, stdout=io.StringIO())
+        from apps.audit.models import AuditLog
+        from apps.cultures.models import Box
+        from apps.measurements.models import BiologicalMeasurement
+
+        chart_box = Box.objects.get(global_code="DEMO-VOL-0001")
+        chart_measurement = (
+            BiologicalMeasurement.objects.canonical()
+            .filter(box=chart_box)
+            .order_by("-measured_on", "-pk")
+            .first()
+        )
+        chart_measurement.polyp_count_estimated = True
+        chart_measurement.save(update_fields=["polyp_count_estimated"])
+
+        record_log = AuditLog.objects.filter(action=AuditLog.Action.ENTRY).first()
+        journal_measurement = (
+            BiologicalMeasurement.objects.canonical()
+            .filter(box__global_code=record_log.object_id)
+            .order_by("-measured_on", "-pk")
+            .first()
+        )
+        journal_measurement.polyp_count_estimated = True
+        journal_measurement.save(update_fields=["polyp_count_estimated"])
+        record_log.metadata = {
+            **record_log.metadata,
+            "measurement_id": journal_measurement.pk,
+            "valeurs": {
+                "date": journal_measurement.measured_on.isoformat(),
+                "polypes": journal_measurement.polyp_count,
+                "polypes_estime": True,
+                "ephyrules": journal_measurement.ephyrae_count,
+                "ephyrules_estime": journal_measurement.ephyrae_count_estimated,
+            },
+        }
+        record_log.save(update_fields=["metadata"])
+
+        new_record_box = Box.objects.get(global_code="DEMO-VOL-0002")
+        BiologicalMeasurement.objects.canonical().filter(
+            box=new_record_box,
+            week_start=now.date() - timedelta(days=now.date().weekday()),
+        ).delete()
         print("visual QA ready", flush=True)
         server.serve_forever()
 

@@ -40,6 +40,7 @@ const payload = () => ({
   entered_on: '2026-10-01',
   volume_liters: null,
   notes: '',
+  initial_polyp_count_estimated: false,
 });
 const visible = (h) =>
   h.panel.nodes

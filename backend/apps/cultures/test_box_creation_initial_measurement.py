@@ -206,10 +206,17 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
             )
 
     def test_zero_initial_polyps_is_a_real_count(self):
-        response = self.post({**self.payload, "initial_polyp_count": 0})
+        response = self.post(
+            {
+                **self.payload,
+                "initial_polyp_count": 0,
+                "initial_polyp_count_estimated": True,
+            }
+        )
         self.assertEqual(response.status_code, 201, response.content)
         measurement = BiologicalMeasurement.objects.get()
         self.assertEqual((measurement.polyp_count, measurement.ephyrae_count), (0, 0))
+        self.assertTrue(measurement.polyp_count_estimated)
         detail = self.client.get(
             reverse("api_box_measurements", args=[measurement.box_id]),
             HTTP_X_ORGANIZATION_ID=str(self.org.pk),
@@ -220,6 +227,8 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
             else detail
         )
         self.assertEqual((rows[0]["polyp_count"], rows[0]["ephyrae_count"]), (0, 0))
+        self.assertTrue(rows[0]["polyp_count_estimated"])
+        self.assertFalse(rows[0]["ephyrae_count_estimated"])
 
     def test_missing_or_invalid_initial_count_is_refused_without_writes(self):
         without = {

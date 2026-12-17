@@ -48,7 +48,9 @@ export type TrendMeasurement = {
   date: string;
   timelineOrder?: number;
   polypCount: number;
+  polypCountEstimated?: boolean | null;
   ephyraeCount: number;
+  ephyraeCountEstimated?: boolean | null;
   salinity?: string | number | null;
   enteredBy?: string | null;
   user_identity?: ReadableUserIdentity | null;
@@ -66,7 +68,9 @@ export type TrendPolypState = {
   date: string;
   timelineOrder?: number;
   polypCount: number;
+  polypCountEstimated?: boolean | null;
   ephyraeCount?: null;
+  ephyraeCountEstimated?: boolean | null;
   title: string;
   detailLines?: Array<{ label: string; value: string }>;
   enteredBy?: string | null;
@@ -149,6 +153,7 @@ type TrendLabels = {
   initialObservedBy?: string;
   // Type label of the bonus initial count; other readings keep the polyps label.
   initialMeasurement?: string;
+  estimated?: string;
   historicalUser?: string;
   location: string;
   sourceLocation?: string;
@@ -187,6 +192,7 @@ type ActiveDetail = {
   // Screen readers still get the exact event time; it is not shown in the visible tooltip.
   accessibleTitle?: string;
   lines: DetailLine[];
+  hasEstimate?: boolean;
 };
 
 type DetailLine = {
@@ -738,6 +744,10 @@ export default function BiologicalTrendChart({
         'kind' in measurement
           ? `${measurement.title} - ${formatDisplayDate(measurement.date)}`
           : formatDisplayDate(measurement.date),
+      hasEstimate:
+        measurement.polypCountEstimated === true ||
+        (!('kind' in measurement) &&
+          measurement.ephyraeCountEstimated === true),
       lines: buildMeasurementDetailLines(
         measurement,
         labels,
@@ -1482,6 +1492,11 @@ export default function BiologicalTrendChart({
         >
           <div className="bio-trend-tooltip-heading">
             <strong>{visibleDetail.title}</strong>
+            {visibleDetail.hasEstimate && labels.estimated ? (
+              <small className="bio-trend-tooltip-estimate">
+                * {labels.estimated}
+              </small>
+            ) : null}
           </div>
           {visibleDetail.id.startsWith('measurement-') ||
           visibleDetail.id.startsWith('biological-') ? (
@@ -1749,7 +1764,7 @@ function buildMeasurementDetailLines(
           {
             kind: 'polyps',
             label: labels.polyps,
-            value: String(measurement.polypCount),
+            value: `${measurement.polypCount}${measurement.polypCountEstimated === true ? '*' : ''}`,
           },
           ...(measurement.detailLines ?? []).map((item) => ({
             ...item,
