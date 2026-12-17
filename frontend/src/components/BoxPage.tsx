@@ -1103,6 +1103,7 @@ export default function BoxPage({
                     </div>
                     <Checkbox
                       label={t('measurementEstimation')}
+                      aria-label={`${t('measurementEstimation')}: ${t('polypCountLabel')}`}
                       checked={form.polypCountEstimated === true}
                       disabled={!form.polypCount.trim()}
                       onChange={(checked) =>
@@ -1181,6 +1182,7 @@ export default function BoxPage({
                     </div>
                     <Checkbox
                       label={t('measurementEstimation')}
+                      aria-label={`${t('measurementEstimation')}: ${t('ephyraeCountLabel')}`}
                       checked={form.ephyraeCountEstimated === true}
                       disabled={!form.ephyraeCount.trim()}
                       onChange={(checked) =>

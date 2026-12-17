@@ -915,6 +915,7 @@ export default function CreateBoxPanel({
             />
             <Checkbox
               label={t('measurementEstimation')}
+              aria-label={`${t('measurementEstimation')}: ${t('createBoxInitialPolyps')}`}
               checked={initialPolypsEstimated}
               disabled={!initialPolyps.trim()}
               onChange={setInitialPolypsEstimated}

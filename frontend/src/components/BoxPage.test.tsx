@@ -935,6 +935,20 @@ describe('BoxPage measurement form', () => {
       box: emptyMeasurementBox(),
       zones: [],
     });
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: `${t('measurementEstimation')}: ${t('polypCountLabel')}`,
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: `${t('measurementEstimation')}: ${t('ephyraeCountLabel')}`,
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
     for (const id of [
       'measurement-polyps',
       'measurement-ephyrae',
