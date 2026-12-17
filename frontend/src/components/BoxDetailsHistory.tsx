@@ -18,6 +18,7 @@ import { formatDisplayDate, formatDisplayDateTime } from '../utils/dateFormat';
 import styles from './BoxDetailsHistory.module.css';
 import FilterBar from './FilterBar';
 import { RowActionMenu } from './RowActionMenu';
+import { EmptyState, InlineError, LoadingState } from './states';
 
 const PAGE_SIZE = 24;
 const NOTE_LIMIT = 140;
@@ -182,25 +183,18 @@ export default function BoxDetailsHistory({
           </select>
         </label>
       </FilterBar>
-      {pending ? (
-        <div className="lineage-inline-status" role="status">
-          <p>
-            {t(
-              history.failed
-                ? 'boxDetailsMovesFailed'
-                : 'boxDetailsMovesLoading',
-            )}
-          </p>
-          {history.failed ? (
-            <button
-              type="button"
-              className="secondary-button compact-button"
-              onClick={history.retry}
-            >
-              {t('reloadAction')}
-            </button>
-          ) : null}
-        </div>
+      <LoadingState
+        isLoading={history.loading}
+        label={t('boxDetailsMovesLoading')}
+      />
+      {history.failed ? (
+        <InlineError
+          compact
+          title={t('movementLegend')}
+          message={t('boxDetailsMovesFailed')}
+          onRetry={history.retry}
+          retryLabel={t('reloadAction')}
+        />
       ) : null}
       {/* biome-ignore-start lint/a11y/useSemanticElements: Grid cells keep one observation per row, reflowed at smaller sizes. */}
       {/* biome-ignore-start lint/a11y/useFocusableInteractive: Headers and rows are static; only the controls inside them enter the tab order. */}
@@ -256,9 +250,11 @@ export default function BoxDetailsHistory({
       {/* biome-ignore-end lint/a11y/useFocusableInteractive: See the history table above. */}
       {/* biome-ignore-end lint/a11y/useSemanticElements: See the history table above. */}
       {!visible.length && (!pending || rows.length > 0) ? (
-        <p className={styles.empty} role="status">
-          {t(rows.length ? 'boxDetailsNoMatch' : 'boxDetailsEmpty')}
-        </p>
+        <EmptyState
+          compact
+          variant={rows.length ? 'filtered' : 'empty'}
+          title={t(rows.length ? 'boxDetailsNoMatch' : 'boxDetailsEmpty')}
+        />
       ) : null}
       {visible.length < matching.length ? (
         <button

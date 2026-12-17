@@ -139,11 +139,6 @@
     text-underline-offset: var(--space-half);
   }
 
-  .empty {
-    margin: 0;
-    color: var(--color-muted);
-  }
-
   .more {
     justify-self: center;
   }

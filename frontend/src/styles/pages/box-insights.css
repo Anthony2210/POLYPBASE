@@ -19,7 +19,6 @@
   font-style: italic;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: heading button follows the h2 rule in the same block */
 .insight-heading button {
   min-height: 38px;
   padding-inline: var(--space-3);
@@ -108,7 +107,7 @@
 .lineage-inline-status p {
   margin: 0;
 }
-/* biome-ignore lint/style/noDescendingSpecificity: status button follows the paragraph rule in the same block */
+
 .lineage-inline-status button {
   min-height: 38px;
   padding-inline: var(--space-3);

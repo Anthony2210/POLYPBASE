@@ -155,98 +155,115 @@ export default function BoxInsights({
           </button>
         ))}
       </div>
-      {tabOrder.map((tab) => (
+      {tabOrder
+        .filter((tab) => tab !== activeTab)
+        .map((tab) => (
+          <div
+            key={tab}
+            id={`${id}-${tab}-panel`}
+            role="tabpanel"
+            aria-labelledby={`${id}-${tab}-tab`}
+            hidden
+          />
+        ))}
+
+      {activeTab === 'chart' ? (
         <div
-          key={tab}
-          id={`${id}-${tab}-panel`}
-          ref={
-            activeTab === tab && tab !== 'details' ? insightPanelRef : undefined
-          }
+          id={`${id}-chart-panel`}
+          ref={insightPanelRef}
           role="tabpanel"
-          aria-labelledby={`${id}-${tab}-tab`}
-          hidden={activeTab !== tab}
+          aria-labelledby={`${id}-chart-tab`}
+          className="insight-panel"
+          style={insightPanelStyle}
         >
-          {activeTab === tab && tab === 'chart' ? (
-            <div className="insight-panel" style={insightPanelStyle}>
-              <BoxTrackingChart
-                boxId={boxId}
-                history={history}
-                biologicalTimeline={biologicalTimeline}
-                events={lifecycleEvents}
-                labels={labels}
-                language={language}
-                locations={locations}
-                measurements={measurements}
-                temperatures={temperatures}
-                historicalTemperatureRefreshKey={
-                  historicalTemperatureRefreshKey
-                }
-              />
+          <BoxTrackingChart
+            boxId={boxId}
+            history={history}
+            biologicalTimeline={biologicalTimeline}
+            events={lifecycleEvents}
+            labels={labels}
+            language={language}
+            locations={locations}
+            measurements={measurements}
+            temperatures={temperatures}
+            historicalTemperatureRefreshKey={historicalTemperatureRefreshKey}
+          />
+        </div>
+      ) : null}
+
+      {activeTab === 'details' ? (
+        <div
+          id={`${id}-details-panel`}
+          role="tabpanel"
+          aria-labelledby={`${id}-details-tab`}
+        >
+          <BoxDetailsHistory
+            key={boxId}
+            boxCode={boxCode}
+            history={history}
+            incoming={incomingSubcultures}
+            language={language}
+            locations={locations}
+            measurements={measurements}
+            timeline={biologicalTimeline}
+            correctableMovementIds={correctableMovementIds}
+            onCorrectMovement={onCorrectMovement}
+            onSelectBox={onSelectBox}
+          />
+        </div>
+      ) : null}
+
+      {activeTab === 'lineage' ? (
+        <div
+          id={`${id}-lineage-panel`}
+          ref={insightPanelRef}
+          role="tabpanel"
+          aria-labelledby={`${id}-lineage-tab`}
+          className="insight-panel"
+          style={insightPanelStyle}
+        >
+          <div className="insight-heading">
+            <h2>{labels.lineageTab}</h2>
+          </div>
+          {isGraphLoading ? (
+            <p className="lineage-inline-status">{labels.lineageLoading}</p>
+          ) : null}
+          {graphError ? (
+            <div className="lineage-inline-status is-error">
+              <p>{graphError}</p>
+              <button type="button" onClick={onLoadLineageGraph}>
+                {labels.retryLineage}
+              </button>
             </div>
           ) : null}
-          {activeTab === tab && tab === 'details' ? (
-            <BoxDetailsHistory
-              key={boxId}
-              boxCode={boxCode}
-              history={history}
-              incoming={incomingSubcultures}
-              language={language}
-              locations={locations}
-              measurements={measurements}
-              timeline={biologicalTimeline}
-              correctableMovementIds={correctableMovementIds}
-              onCorrectMovement={onCorrectMovement}
-              onSelectBox={onSelectBox}
-            />
-          ) : null}
-          {activeTab === tab && tab === 'lineage' ? (
-            <div className="insight-panel" style={insightPanelStyle}>
-              <div className="insight-heading">
-                <h2>{labels.lineageTab}</h2>
-              </div>
-              {isGraphLoading ? (
+          {graph ? (
+            <Suspense
+              fallback={
                 <p className="lineage-inline-status">{labels.lineageLoading}</p>
-              ) : null}
-              {graphError ? (
-                <div className="lineage-inline-status is-error">
-                  <p>{graphError}</p>
-                  <button type="button" onClick={onLoadLineageGraph}>
-                    {labels.retryLineage}
-                  </button>
-                </div>
-              ) : null}
-              {graph ? (
-                <Suspense
-                  fallback={
-                    <p className="lineage-inline-status">
-                      {labels.lineageLoading}
-                    </p>
-                  }
-                >
-                  <InteractiveLineageGraph
-                    graph={graph}
-                    language={language}
-                    onSelectBox={onSelectBox}
-                  />
-                </Suspense>
-              ) : null}
-              {!graph && !isGraphLoading && !graphError ? (
-                <div className="lineage-preview">
-                  <Metric
-                    label={labels.parents}
-                    value={String(lineage.parents.length)}
-                  />
-                  <Metric
-                    label={labels.children}
-                    value={String(lineage.children.length)}
-                  />
-                  <p>{labels.lineageEmptyGraph}</p>
-                </div>
-              ) : null}
+              }
+            >
+              <InteractiveLineageGraph
+                graph={graph}
+                language={language}
+                onSelectBox={onSelectBox}
+              />
+            </Suspense>
+          ) : null}
+          {!graph && !isGraphLoading && !graphError ? (
+            <div className="lineage-preview">
+              <Metric
+                label={labels.parents}
+                value={String(lineage.parents.length)}
+              />
+              <Metric
+                label={labels.children}
+                value={String(lineage.children.length)}
+              />
+              <p>{labels.lineageEmptyGraph}</p>
             </div>
           ) : null}
         </div>
-      ))}
+      ) : null}
     </div>
   );
 }
