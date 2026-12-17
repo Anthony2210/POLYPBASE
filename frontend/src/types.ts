@@ -512,6 +512,7 @@ export type BoxDetail = BoxItem & {
   movements: BoxMovement[];
   biological_measurements: BiologicalMeasurement[];
   biological_timeline: BiologicalTimelineEntry[];
+  incoming_subcultures?: IncomingSubculture[];
   readonly duplicate_measurements?: readonly BiologicalMeasurement[];
   readonly identity_history?: readonly BoxIdentityHistory[];
   readonly location_conflicts?: readonly LocationConflict[];
@@ -564,6 +565,16 @@ export type BoxMovement = {
   notes: string;
   user: string | null;
   user_identity: ReadableUserIdentity | null;
+};
+
+export type IncomingSubculture = {
+  id: number;
+  effective_date: string;
+  timestamp: string | null;
+  user_identity: ReadableUserIdentity | null;
+  allocated_polyps: number | null;
+  parent: { id: number; global_code: string };
+  notes: string;
 };
 
 export type LineageEvent = {

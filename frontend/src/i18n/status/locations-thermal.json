@@ -440,23 +440,6 @@
       "source_sha256": "8f58b9bd169a7e6f3489853f3feacf7072997194b3b8a41b9ff0fba4234b3c14"
     }
   },
-  "temperatureNoData": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "8dc1089c83913d42d323e78d001d699ce182ba0cc0dd2fed04155837da694e23",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "8dc1089c83913d42d323e78d001d699ce182ba0cc0dd2fed04155837da694e23",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "60eaf4990da4769d85cf3b217fd68247a392be729dcdc7cac0a00f615d5cf0ff",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "temperatureOutsideScale": {
     "fr": {
       "status": "validated",

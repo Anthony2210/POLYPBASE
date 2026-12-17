@@ -106,11 +106,6 @@ import {
 } from '../utils/qrLabels';
 
 const BoxInsights = lazy(() => import('./BoxInsights'));
-const MeasurementHistoryModal = lazy(() =>
-  import('./BoxInsights').then((module) => ({
-    default: module.MeasurementHistoryModal,
-  })),
-);
 
 // Biological buttons step by one while preserving the field's hundredths.
 // The field starts on the control
@@ -232,7 +227,7 @@ export default function BoxPage({
   const [isSaving, setIsSaving] = useState(false);
   const isDesktopApp = useIsDesktopApp();
   const isPhoneLayout = useIsPhoneLayout();
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
   const [movementCorrectionRequest, setMovementCorrectionRequest] =
     useState<MovementCorrectionRequest | null>(null);
   const [lineageGraph, setLineageGraph] = useState<LineageGraph | null>(null);
@@ -273,7 +268,7 @@ export default function BoxPage({
   const [subcultureSuccess, setSubcultureSuccess] =
     useState<SubcultureResult | null>(null);
   const [activeInsightTab, setActiveInsightTab] =
-    useState<BoxInsightTab>('measurements');
+    useState<BoxInsightTab>('chart');
   const [measurementReferenceDate, setMeasurementReferenceDate] =
     useState(getTodayDateValue);
   const measurements = box ? getMeasurementHistory(box) : [];
@@ -368,7 +363,7 @@ export default function BoxPage({
   // biome-ignore lint/correctness/useExhaustiveDependencies: Only changing boxes may reset the whole draft.
   useEffect(() => {
     setForm(getInitialMeasurementForm(defaultSalinity));
-    setIsHistoryOpen(false);
+
     setLineageGraph(null);
     setIsLineageGraphLoading(false);
     setLineageGraphError(null);
@@ -386,7 +381,7 @@ export default function BoxPage({
     setMeasurementReferenceDate(getTodayDateValue());
     setSubcultureError(null);
     setSubcultureSuccess(null);
-    setActiveInsightTab('measurements');
+    setActiveInsightTab('chart');
     setIsCorrectingFromHistory(false);
   }, [box?.id]);
 
@@ -1378,6 +1373,7 @@ export default function BoxPage({
           <section className="box-insights-section">
             <BoxInsights
               boxId={box.id}
+              boxCode={box.global_code}
               activeTab={activeInsightTab}
               graph={lineageGraph}
               graphError={lineageGraphError}
@@ -1401,30 +1397,20 @@ export default function BoxPage({
               }
               movements={getBoxMovements(box)}
               correctableMovementIds={correctableMovementIds}
-              correctMovementLabel={t('movementCorrect')}
+              incomingSubcultures={
+                'incoming_subcultures' in box
+                  ? box.incoming_subcultures
+                  : undefined
+              }
               onCorrectMovement={(movementId, returnFocus) =>
                 setMovementCorrectionRequest({ movementId, returnFocus })
               }
               onLoadLineageGraph={handleLoadLineageGraph}
-              onOpenHistory={() => setIsHistoryOpen(true)}
               onSelectBox={onOpenBox}
               onSelectTab={setActiveInsightTab}
             />
           </section>
         </div>
-
-        {isHistoryOpen ? (
-          <MeasurementHistoryModal
-            boxCode={box.global_code}
-            labels={getBoxInsightsLabels(t)}
-            language={language}
-            measurements={measurements}
-            biologicalTimeline={
-              'biological_timeline' in box ? box.biological_timeline : undefined
-            }
-            onClose={() => setIsHistoryOpen(false)}
-          />
-        ) : null}
 
         {isMoveOpen ? (
           <MoveBoxModal

@@ -1,18 +1,93 @@
 export const boxSheet = {
+  analysisTabChart: {
+    fr: 'Graphique',
+    en: 'Chart',
+    ja: 'グラフ',
+  },
+  analysisTabDetails: {
+    fr: 'Détails',
+    en: 'Details',
+    ja: '詳細',
+  },
   analysisTabLineage: {
     fr: 'Parenté',
     en: 'Lineage',
     ja: '系譜',
   },
-  analysisTabMeasurements: {
-    fr: 'Relevés',
-    en: 'Records',
-    ja: '測定記録',
+  boxDetailsAllAuthors: {
+    fr: 'Tous les auteurs',
+    en: 'All authors',
+    ja: 'すべての入力者',
   },
-  analysisTabMovements: {
-    fr: 'Mouvements',
-    en: 'Movements',
-    ja: '移動履歴',
+  boxDetailsAllEvents: {
+    fr: 'Tous les événements',
+    en: 'All events',
+    ja: 'すべてのイベント',
+  },
+  boxDetailsCorrectMove: {
+    fr: 'Corriger le déplacement',
+    en: 'Correct the move',
+    ja: '移動記録を修正',
+  },
+  boxDetailsEmpty: {
+    fr: 'Aucun événement pour cette boîte.',
+    en: 'No events for this box.',
+    ja: 'この容器のイベントはありません。',
+  },
+  boxDetailsEvent: {
+    fr: 'Événement',
+    en: 'Event',
+    ja: 'イベント',
+  },
+  boxDetailsHistoryLabel: {
+    fr: 'Historique de la boîte',
+    en: 'Box history',
+    ja: '容器の履歴',
+  },
+  boxDetailsMovesFailed: {
+    fr: 'Impossible de charger l’historique des déplacements.',
+    en: 'Could not load movement history.',
+    ja: '移動履歴を読み込めませんでした。',
+  },
+  boxDetailsMovesLoading: {
+    fr: 'Chargement des déplacements…',
+    en: 'Loading movements…',
+    ja: '移動履歴を読み込み中…',
+  },
+  boxDetailsNoMatch: {
+    fr: 'Aucun événement ne correspond à ces filtres.',
+    en: 'No events match these filters.',
+    ja: '条件に一致するイベントはありません。',
+  },
+  boxDetailsReadMore: {
+    fr: 'Voir plus',
+    en: 'Read more',
+    ja: '続きを読む',
+  },
+  boxDetailsSearchPlaceholder: {
+    fr: 'Observation, emplacement ou code de boîte',
+    en: 'Observation, location or box code',
+    ja: '観察メモ、設置場所、容器コード',
+  },
+  boxDetailsShowMore: {
+    fr: 'Afficher {count} événements de plus',
+    en: 'Show {count} more events',
+    ja: 'さらに{count}件のイベントを表示',
+  },
+  boxDetailsShown: {
+    fr: 'affichés',
+    en: 'shown',
+    ja: '件表示',
+  },
+  boxDetailsSubcultureFrom: {
+    fr: 'Repiquage : {count} polypes depuis {box}',
+    en: 'Transplant: {count} polyps from {box}',
+    ja: '移植：{box}からポリプ{count}個',
+  },
+  boxDetailsSubcultureTo: {
+    fr: '{count} polypes vers {box}',
+    en: '{count} polyps to {box}',
+    ja: '{box}にポリプ{count}個',
   },
   boxHeaderMoreActions: {
     fr: 'Plus d’actions',
@@ -124,11 +199,6 @@ export const boxSheet = {
     en: 'Week',
     ja: '週',
   },
-  historyButton: {
-    fr: 'Voir détails',
-    en: 'View details',
-    ja: '詳細を見る',
-  },
   historyEnteredBy: {
     fr: 'Saisi par',
     en: 'Entered by',
@@ -138,21 +208,6 @@ export const boxSheet = {
     fr: 'Réduire',
     en: 'Show less',
     ja: '折りたたむ',
-  },
-  historyReadComment: {
-    fr: 'Lire la suite',
-    en: 'Read more',
-    ja: '続きを読む',
-  },
-  historyShowMore: {
-    fr: 'Afficher davantage',
-    en: 'Show more',
-    ja: 'さらに表示',
-  },
-  historyVisibleCount: {
-    fr: '{visible} sur {total} entrées affichées',
-    en: '{visible} of {total} records shown',
-    ja: '{total}件中{visible}件を表示',
   },
   historyYearFilter: {
     fr: 'Année',
@@ -203,11 +258,6 @@ export const boxSheet = {
     fr: 'Ce compte ne peut pas créer de relevé. Merci de contacter un administrateur.',
     en: 'This account cannot create records. Please contact your administrator.',
     ja: 'このアカウントでは測定記録を作成できません。管理者にお問い合わせください。',
-  },
-  measurementHistory: {
-    fr: 'Historique des relevés',
-    en: 'Records history',
-    ja: '測定履歴',
   },
   measurementWeekConflict: {
     fr: 'Un relevé existe déjà pour cette boîte cette semaine. Les données affichées ont été actualisées.',

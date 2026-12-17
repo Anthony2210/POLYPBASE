@@ -278,7 +278,7 @@
       "z-index": ["1"]
     },
     "src/styles/pages/box-insights.css": {
-      "z-index": ["2", "5"]
+      "z-index": ["5"]
     },
     "src/styles/pages/exports-labels.css": {
       "--label-selection-clearance": [

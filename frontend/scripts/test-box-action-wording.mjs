@@ -96,7 +96,6 @@ const localKeys = [
   'moveForbidden',
   'moveLocationChanged',
   'movementEvent',
-  'movedTo',
 ];
 const localExpected = {
   fr: [
@@ -106,7 +105,6 @@ const localExpected = {
     'Ce compte ne peut pas déplacer de boîte. Merci de contacter un administrateur.',
     'L’emplacement de cette boîte a changé. Les informations ont été actualisées : vérifiez-les avant de relancer le déplacement.',
     'Déplacement',
-    'Déplacée vers',
   ],
   en: [
     'Move',
@@ -115,7 +113,6 @@ const localExpected = {
     'This account cannot move boxes. Please contact your administrator.',
     'This box location has changed. Its information has been refreshed: review it before moving the box again.',
     'Move',
-    'Moved to',
   ],
 };
 
@@ -130,13 +127,6 @@ for (const language of ['fr', 'en']) {
         localKeys.map((key) => catalogues.fr[key]).join(' '),
         /transf[ée]r/i,
       );
-    const getLabels = load(read('../src/utils/presentationLabels.ts'), {
-      '../i18n': i18n,
-    }).getBoxInsightsLabels;
-    assert.equal(
-      getLabels(translator(language)).historyButton,
-      language === 'fr' ? 'Voir détails' : 'View details',
-    );
   });
 
   test(`real MoveBoxModal renders local ${language} title/save without date and retains payload and close callbacks`, async () => {

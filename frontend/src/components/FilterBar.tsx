@@ -14,6 +14,7 @@ export type FilterBarProps = {
   className?: string;
   headerClassName?: string;
   fieldsClassName?: string;
+  headerAside?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 };
@@ -30,6 +31,7 @@ export default function FilterBar({
   className,
   headerClassName,
   fieldsClassName,
+  headerAside,
   footer,
   children,
 }: FilterBarProps) {
@@ -56,6 +58,7 @@ export default function FilterBar({
             </span>
           ) : null}
         </div>
+        {headerAside}
         {onReset && resetLabel ? (
           <button type="button" disabled={resetDisabled} onClick={onReset}>
             <span className="button-icon-label">

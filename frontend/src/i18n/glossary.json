@@ -1,6 +1,33 @@
 {
   "entries": [
     {
+      "id": "history-event",
+      "domain": "history",
+      "fr": "Événement",
+      "en": "Event",
+      "ja": "イベント",
+      "context": "One item in a box history, such as a biological record, a move, or a transplant.",
+      "usage": "Use for the event type filter and column. Do not equate history events with audit actions.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "81c7cdb0866e35398825360600337945dfc562687e1d00f95303fcae0862eeb8",
+          "text_sha256": "81c7cdb0866e35398825360600337945dfc562687e1d00f95303fcae0862eeb8"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "81c7cdb0866e35398825360600337945dfc562687e1d00f95303fcae0862eeb8",
+          "text_sha256": "4e1f49a9c8ae8a158434e647c0c410352d718984a4fcd144d26cca3c394caa02"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "4e1f49a9c8ae8a158434e647c0c410352d718984a4fcd144d26cca3c394caa02",
+          "text_sha256": "8092ea181101f1490818cf0373a616acb312537ac8b1774ffc0862c5b55b149d"
+        }
+      }
+    },
+    {
       "id": "institution",
       "domain": "institutions",
       "fr": "Structure",

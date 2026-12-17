@@ -14,36 +14,6 @@
       "source_sha256": "890bd5b57fc12382089ce1555caf839802959fbdd4a647da05d9b921eb7f5f1c"
     }
   },
-  "historyActorUnknown": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "5c7ddf5f7bbab89c7e92b267d7939ae3e822c4ce72ef350d2f8f9ebf3c931bb5",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "5c7ddf5f7bbab89c7e92b267d7939ae3e822c4ce72ef350d2f8f9ebf3c931bb5"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "30d126fe9383989d549827c48967dee753e593a7f2c1602d0a06a86ce46adf7b"
-    }
-  },
-  "historyAssessment": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "5a6ab3153ff550dfc977efefa2c50bc1b7cbe4fe15d64b675d83760815707ea3",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "5a6ab3153ff550dfc977efefa2c50bc1b7cbe4fe15d64b675d83760815707ea3"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "a5f28390621ca5086b2dc1dee054df9e494900ea1bea91f322e98e1eb3cd2849"
-    }
-  },
   "historyBetweenRecords": {
     "fr": {
       "status": "validated",
@@ -72,21 +42,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "efb12d6673f9fe9f0b16d29055663125c0b24bb6c882956971ffe75ccd07fa5b"
-    }
-  },
-  "historyCandidate": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "08ae22e1491b660605dfe4312f6bd37a054aeceefab72ccc34b1b2e3d1a1c682",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "08ae22e1491b660605dfe4312f6bd37a054aeceefab72ccc34b1b2e3d1a1c682"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "715de044f4368927804089150f103a1512197d489dd5a249ad744956fee18319"
     }
   },
   "historyDeactivation": {
@@ -237,21 +192,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "10634325b74e97e747002d6758094d35ff9e9c37bf1347d0328b553aa2cc6055"
-    }
-  },
-  "historyNoDestination": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "d55e8fa4ec3c286d95f9f79b328a6a0c305970b9c1318f6555a6c7ae73d6a33c",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "d55e8fa4ec3c286d95f9f79b328a6a0c305970b9c1318f6555a6c7ae73d6a33c"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "cbca1f1e7c1d77dadd43d6469f7aec2af3bf5fd9ec7d1103f6d9b8ceded77560"
     }
   },
   "historyPotentialAfterRecord": {

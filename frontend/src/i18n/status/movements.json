@@ -254,23 +254,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "movedTo": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "f6d83fa5c6bd7fe627bb686521211cae459981af381a711eede6dd18e2e6679c",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "f6d83fa5c6bd7fe627bb686521211cae459981af381a711eede6dd18e2e6679c",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "44f8b879ca32ca1b350f3576b23843b485b221db66c37356fd4b85b19a3e2f7d",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "movementAtPeriodBoundaryNote": {
     "fr": {
       "status": "validated",
@@ -676,23 +659,6 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "movementHistoryTitle": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "1aff15580c77ae3a842c32e48f34db400e3a282e8227c290ca47006eccc42685",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "1aff15580c77ae3a842c32e48f34db400e3a282e8227c290ca47006eccc42685",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "2f4f3d1fcb9b4f747397b3e5a388d711e5861e82b5485fd105bff881d7cd4a95",
-      "reviewer": "japanese-reviewer"
-    }
-  },
   "movementKindInitialLocation": {
     "fr": {
       "status": "validated",
@@ -972,23 +938,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "68c27be1a5344a41e25b5304a264e352d42d843782301cbe25bf955c5a9b94ad"
-    }
-  },
-  "noMovementHistory": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "d7983ac7ca574c3889d8ea68c8f34f382f22f71e6c4b6f8a3a49beb51a14bfdc",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "d7983ac7ca574c3889d8ea68c8f34f382f22f71e6c4b6f8a3a49beb51a14bfdc",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "3fed1591ed679d05c056663fcf054d3b8871461d230680729361d23626b7459e",
-      "reviewer": "japanese-reviewer"
     }
   }
 }

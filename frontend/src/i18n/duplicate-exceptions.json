@@ -63,10 +63,6 @@
       "reason": "Transfer form, shared destination, and audit metadata labels use the same domain term for their distinct destination contexts."
     },
     {
-      "keys": ["analysisTabMeasurements", "commonRecordsAuditLabel"],
-      "reason": "The box tab is limited to biological records; the audit label is also used for mixed measurement metadata."
-    },
-    {
       "keys": ["adminZoneProbes", "probes"],
       "reason": "adminZoneProbes is an explicit retention hold for the deferred probe phase (unused in source)."
     },

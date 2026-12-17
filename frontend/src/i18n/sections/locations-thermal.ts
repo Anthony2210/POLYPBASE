@@ -134,11 +134,6 @@ export const locationsThermal = {
     en: 'Multiple sources:',
     ja: '複数のソース：',
   },
-  temperatureNoData: {
-    fr: 'Aucune température disponible sur cette période.',
-    en: 'No temperature data for this period.',
-    ja: 'この期間の水温データはありません。',
-  },
   temperatureOutsideScale: {
     fr: 'Valeur hors de la plage habituelle 0–40 °C : échelle étendue.',
     en: 'Value outside the usual 0–40 °C range: expanded scale.',

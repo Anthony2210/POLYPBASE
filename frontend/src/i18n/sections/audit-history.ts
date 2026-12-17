@@ -1173,8 +1173,6 @@ export const auditHistory = {
     ja: '有効なアクセス権',
   },
   auditMetaActive: { fr: 'Actif', en: 'Active', ja: '有効' },
-  auditMetaAfter: { fr: 'Après', en: 'After', ja: '変更後' },
-  auditMetaBefore: { fr: 'Avant', en: 'Before', ja: '変更前' },
   auditMetaBoxCount: { fr: 'Nombre de boîtes', en: 'Box count', ja: '容器数' },
   auditMetaBoxId: { fr: 'Identifiant boîte', en: 'Box id', ja: '容器ID' },
   auditMetaBoxNumber: {
@@ -1221,11 +1219,6 @@ export const auditHistory = {
     fr: 'Inclure les autres emplacements',
     en: 'Include other locations',
     ja: '他の設置場所を含める',
-  },
-  auditMetaInitialPolypCounts: {
-    fr: 'Polypes initiaux',
-    en: 'Initial polyps',
-    ja: '初期ポリプ数',
   },
   auditMetaLocation: { fr: 'Emplacement', en: 'Location', ja: '設置場所' },
   auditMetaMeasuredTemperature: {

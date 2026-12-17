@@ -129,16 +129,6 @@ export const appNavigation = {
     en: 'No recent comment for this box.',
     ja: 'この容器には最近のコメントがありません。',
   },
-  oneMonth: {
-    fr: '1 mois',
-    en: '1 month',
-    ja: '1ヶ月',
-  },
-  oneYear: {
-    fr: '1 an',
-    en: '1 year',
-    ja: '1年',
-  },
   organizationChoiceIntro: {
     fr: 'Choisissez la structure dans laquelle vous souhaitez travailler. Les données affichées et vos droits dépendent de la structure sélectionnée.',
     en: 'Choose the institution you want to work in. The data you see and what you can do depend on the institution you choose.',
@@ -193,15 +183,5 @@ export const appNavigation = {
     fr: 'Agrandir le menu',
     en: 'Expand menu',
     ja: 'メニューを開く',
-  },
-  sixMonths: {
-    fr: '6 mois',
-    en: '6 months',
-    ja: '6ヶ月',
-  },
-  threeMonths: {
-    fr: '3 mois',
-    en: '3 months',
-    ja: '3ヶ月',
   },
 };

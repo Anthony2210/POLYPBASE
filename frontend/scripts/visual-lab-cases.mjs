@@ -128,14 +128,21 @@ async function captureBoxCases({ page, goBox, capture, layout }) {
   await capture('box-dna-evidence-dialog');
 
   await goBox();
-  await page
-    .locator('.measurement-chart .chart-window-action')
-    .getByRole('button', { name: 'Voir détails', exact: true })
-    .click();
-  await page
-    .locator('.measurement-history-modal .measurement-history-table')
-    .waitFor();
-  await capture('box-measurement-history-dialog');
+  const detailsTab = page.getByRole('tab', { name: 'Détails', exact: true });
+  if (await detailsTab.count()) {
+    await detailsTab.click();
+    await page.getByRole('table', { name: 'Historique de la boîte' }).waitFor();
+    await capture('box-details-history');
+  } else {
+    // The pixel harness also runs against older reference builds.
+    await page
+      .getByRole('button', { name: 'Voir détails', exact: true })
+      .click();
+    await page
+      .locator('.measurement-history-modal .measurement-history-table')
+      .waitFor();
+    await capture('box-details-history');
+  }
 
   // The pinned date falls in a seeded weekly record for the volume box, but
   // not in one for AAU-1.002-ATL. Both editors are inline on every layout.

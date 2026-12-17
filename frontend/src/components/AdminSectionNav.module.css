@@ -24,7 +24,16 @@
     color: var(--color-primary-hover);
   }
 
-  .link[aria-current="page"] {
+  button.link {
+    min-inline-size: 0;
+    border: 0;
+    border-block-end: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+
+  .link:is([aria-current="page"], [aria-selected="true"]) {
     border-block-end-color: var(--color-primary);
     color: var(--color-primary-hover);
   }

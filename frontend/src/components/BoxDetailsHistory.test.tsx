@@ -1,0 +1,470 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState, type ComponentProps } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTranslator } from '../i18n';
+import type { BiologicalMeasurement, IncomingSubculture } from '../types';
+import type { BiologicalTimelineEntry } from '../utils/biologicalTimeline';
+import type { HistoryEvent } from '../utils/boxHistory';
+import { getBoxInsightsLabels } from '../utils/presentationLabels';
+import BoxDetailsHistory from './BoxDetailsHistory';
+import BoxInsights, { type BoxInsightTab } from './BoxInsights';
+
+vi.mock('../hooks/useIsPhoneLayout', () => ({ useIsPhoneLayout: () => false }));
+vi.mock('../hooks/useIsTabletLayout', () => ({
+  useIsTabletLayout: () => false,
+}));
+vi.mock('./BoxTrackingChart', () => ({
+  default: () => <p>Chart fixture</p>,
+  buildLifecycleEvents: () => [],
+}));
+
+const operator = {
+  first_name: 'Nina',
+  last_name: 'Example',
+  email: 'nina@example.test',
+};
+const reader = {
+  first_name: 'Sam',
+  last_name: 'Fixture',
+  email: 'sam@example.test',
+};
+
+function record(
+  id: number,
+  overrides: Partial<BiologicalMeasurement> = {},
+): BiologicalMeasurement {
+  return {
+    id,
+    measured_on: '2026-10-30',
+    polyp_count: 8,
+    polyp_count_estimated: true,
+    ephyrae_count: 0,
+    ephyrae_count_estimated: false,
+    strobila_count: null,
+    salinity_psu: '0.00',
+    culture_status: null,
+    needs_attention: null,
+    notes: 'Contrôle sans anomalie',
+    user: null,
+    user_identity: operator,
+    created_at: '2026-10-30T12:00:00Z',
+    can_edit: false,
+    edit_deadline: null,
+    edit_restriction: null,
+    ...overrides,
+  };
+}
+
+function move(overrides: Partial<HistoryEvent> = {}): HistoryEvent {
+  return {
+    id: 'movement:17',
+    kind: 'ordinary',
+    temporal_precision: 'exact',
+    occurred_at: '2026-10-29T11:00:00Z',
+    iso_year: 2026,
+    iso_week: 44,
+    from_thermal_zone: { id: 1, name: 'Étagère Nord' },
+    to_thermal_zone: { id: 2, name: 'Caméra Sud' },
+    actor: operator,
+    provenance: 'box_movement',
+    evidence: {},
+    reconciliation_status: 'recorded',
+    recorded_movement_id: 17,
+    can_correct: true,
+    notes: 'Déplacée pour le contrôle',
+    ...overrides,
+  };
+}
+
+const transplant: BiologicalTimelineEntry = {
+  id: 42,
+  kind: 'subculture',
+  effective_date: '2025-11-15',
+  user_identity: reader,
+  notes: 'Suivi séparé',
+  allocations: [
+    {
+      child_box_id: 53,
+      child_global_code: 'QA-CORAL-053',
+      allocated_polyps: null,
+      position: 2,
+    },
+    {
+      child_box_id: 52,
+      child_global_code: 'QA-CORAL-052',
+      allocated_polyps: 0,
+      position: 1,
+    },
+  ],
+};
+
+const incoming: IncomingSubculture = {
+  id: 42,
+  effective_date: transplant.effective_date,
+  timestamp: '2025-11-15T10:00:00Z',
+  parent: { id: 51, global_code: 'QA-CORAL-051' },
+  allocated_polyps: 0,
+  notes: 'Origine documentée',
+  user_identity: reader,
+};
+
+function renderHistory(
+  overrides: Partial<ComponentProps<typeof BoxDetailsHistory>> = {},
+) {
+  const props: ComponentProps<typeof BoxDetailsHistory> = {
+    boxCode: 'QA-CORAL-051',
+    history: {
+      events: [move()],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    },
+    language: 'fr',
+    locations: [],
+    measurements: [record(1)],
+    timeline: [transplant],
+    onSelectBox: vi.fn(),
+    ...overrides,
+  };
+  return { ...render(<BoxDetailsHistory {...props} />), props };
+}
+
+const displayedRows = () =>
+  within(screen.getByRole('table')).getAllByRole('row').slice(1);
+const filter = (name: string) => screen.getByRole('combobox', { name });
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function Tabs({ language }: { language: 'fr' | 'en' | 'ja' }) {
+  const [tab, select] = useState<BoxInsightTab>('chart');
+  return (
+    <BoxInsights
+      boxCode="QA-CORAL-051"
+      activeTab={tab}
+      labels={getBoxInsightsLabels(createTranslator(language))}
+      graph={null}
+      graphError={null}
+      isGraphLoading={false}
+      language={language}
+      lineage={{ parents: [], children: [] }}
+      locations={[]}
+      movements={[]}
+      measurements={[]}
+      onSelectTab={select}
+      onLoadLineageGraph={vi.fn()}
+      onSelectBox={vi.fn()}
+    />
+  );
+}
+
+describe('box insights tabs', () => {
+  it.each([
+    ['fr', ['Graphique', 'Détails', 'Parenté']],
+    ['en', ['Chart', 'Details', 'Lineage']],
+    ['ja', ['グラフ', '詳細', '系譜']],
+  ] as const)(
+    'uses the localized order and supports arrow navigation (%s)',
+    async (language, names) => {
+      const user = userEvent.setup();
+      render(<Tabs language={language} />);
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(
+        names,
+      );
+      const chart = screen.getByRole('tab', { name: names[0] });
+      expect(chart.getAttribute('aria-selected')).toBe('true');
+      expect(
+        within(screen.getByRole('tabpanel')).queryByRole('button'),
+      ).toBeNull();
+      chart.focus();
+      await user.keyboard('{ArrowRight}');
+      const details = screen.getByRole('tab', { name: names[1] });
+      expect(document.activeElement).toBe(details);
+      expect(details.getAttribute('aria-selected')).toBe('true');
+      expect(screen.getByRole('table')).toBeDefined();
+    },
+  );
+});
+
+describe('box details history', () => {
+  it('filters by event, author, year, and their intersection', async () => {
+    const user = userEvent.setup();
+    renderHistory({
+      measurements: [
+        record(1),
+        record(2, {
+          measured_on: '2025-01-15',
+          user_identity: reader,
+          notes: 'Test ancien',
+        }),
+      ],
+    });
+    expect(displayedRows()).toHaveLength(4);
+    await user.selectOptions(filter('Événement'), 'move');
+    expect(displayedRows().map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Étagère Nord → Caméra Sud'),
+    ]);
+    await user.selectOptions(filter('Événement'), 'record');
+    expect(displayedRows()).toHaveLength(2);
+    await user.selectOptions(filter('Événement'), 'subculture');
+    expect(displayedRows().map((row) => row.textContent)).toEqual([
+      expect.stringContaining('QA-CORAL-052'),
+    ]);
+    await user.selectOptions(filter('Événement'), '');
+    await user.selectOptions(filter('Saisi par'), 'Sam FIXTURE');
+    expect(displayedRows()).toHaveLength(2);
+    await user.selectOptions(filter('Saisi par'), '');
+    await user.selectOptions(filter('Année'), '2025');
+    expect(displayedRows()).toHaveLength(2);
+    await user.selectOptions(filter('Événement'), 'record');
+    await user.selectOptions(filter('Saisi par'), 'Sam FIXTURE');
+    expect(displayedRows().map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Test ancien'),
+    ]);
+    await user.type(screen.getByRole('searchbox'), 'introuvable');
+    expect(displayedRows()).toHaveLength(0);
+    expect(
+      screen.getByText('Aucun événement ne correspond à ces filtres.'),
+    ).toBeDefined();
+  });
+
+  it.each([
+    ['controle sans anomalie', 'Contrôle sans anomalie'],
+    ['etagere sud', 'Étagère Nord → Caméra Sud'],
+    ['qa-coral-052', 'QA-CORAL-052'],
+  ])(
+    'searches notes, locations and related codes (%s)',
+    async (term, result) => {
+      renderHistory();
+      await userEvent.type(
+        screen.getByRole('searchbox', { name: 'Rechercher' }),
+        term,
+      );
+      expect(displayedRows().map((row) => row.textContent)).toEqual([
+        expect.stringContaining(result),
+      ]);
+    },
+  );
+
+  it('shows only flagged estimates, preserves zeroes, and does not infer a missing author', () => {
+    renderHistory({
+      measurements: [
+        record(1),
+        record(2, {
+          polyp_count: 0,
+          ephyrae_count: 3,
+          polyp_count_estimated: null,
+          ephyrae_count_estimated: true,
+          salinity_psu: null,
+          notes: null,
+          user_identity: null,
+          user: 'legacy-login',
+        }),
+      ],
+    });
+    const countsAndAuthor = (element: HTMLElement) =>
+      within(element)
+        .getAllByRole('cell')
+        .slice(2, 6)
+        .map(
+          (cell) =>
+            cell.querySelector('strong')?.textContent ?? cell.textContent,
+        );
+    expect(countsAndAuthor(displayedRows()[0])).toEqual([
+      '8*',
+      '0',
+      '0',
+      'Nina EXAMPLE',
+    ]);
+    expect(countsAndAuthor(displayedRows()[1])).toEqual(['0', '3*', '—', '—']);
+    expect(screen.queryByText('legacy-login')).toBeNull();
+    expect(screen.getByText('* Estimation')).toBeDefined();
+  });
+
+  it('opens the existing move callback only from an eligible row, with its stable trigger', async () => {
+    const user = userEvent.setup();
+    const onCorrectMovement = vi.fn();
+    renderHistory({
+      onCorrectMovement,
+      correctableMovementIds: [17, 18],
+      history: {
+        events: [
+          move(),
+          move({
+            id: 'movement:18',
+            recorded_movement_id: 18,
+            notes: 'Hidden by API',
+            can_correct: false,
+          }),
+          move({
+            id: 'movement:19',
+            recorded_movement_id: 19,
+            notes: 'Outside existing gate',
+          }),
+        ],
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+    });
+    for (const note of ['Hidden by API', 'Outside existing gate']) {
+      expect(
+        within(screen.getByRole('row', { name: new RegExp(note) })).queryByRole(
+          'button',
+        ),
+      ).toBeNull();
+    }
+    const trigger = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Plus d’actions',
+    });
+    await user.click(trigger);
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Corriger le déplacement' }),
+    );
+    expect(onCorrectMovement).toHaveBeenCalledExactlyOnceWith(17, trigger);
+  });
+
+  it('shows each parent allocation with a link, keeping unknown and zero distinct', async () => {
+    const onSelectBox = vi.fn();
+    renderHistory({ onSelectBox });
+    const row = within(screen.getByRole('row', { name: /QA-CORAL-052/ }));
+    const children = row.getAllByRole('link');
+    expect(children.map((link) => link.parentElement?.textContent)).toEqual([
+      '0 polypes vers QA-CORAL-052',
+      '— polypes vers QA-CORAL-053',
+    ]);
+    expect(children[0].getAttribute('href')).toBe('/boxes/QA-CORAL-052');
+    await userEvent.click(children[0]);
+    expect(onSelectBox).toHaveBeenCalledExactlyOnceWith(52, 'QA-CORAL-052');
+  });
+
+  it('shows an incoming event separately from the child bonus record, without doubling an initialization', () => {
+    const initialization: BiologicalTimelineEntry = {
+      ...incoming,
+      id: 2,
+      event_id: incoming.id,
+      kind: 'subculture_initialization',
+    };
+    renderHistory({
+      incoming: [incoming],
+      timeline: [initialization],
+      measurements: [record(3, { origin: 'box_creation' })],
+    });
+    expect(screen.getAllByRole('row', { name: /QA-CORAL-051/ })).toHaveLength(
+      1,
+    );
+    const parent = screen.getByRole('link', { name: 'QA-CORAL-051' });
+    expect(parent.parentElement?.textContent).toBe(
+      'Repiquage : 0 polypes depuis QA-CORAL-051',
+    );
+    expect(screen.getByText('Relevé')).toBeDefined();
+  });
+
+  it('pages in batches of 24 and resets paging when a filter changes', async () => {
+    const user = userEvent.setup();
+    renderHistory({
+      measurements: Array.from({ length: 50 }, (_, index) => record(index)),
+    });
+    expect(displayedRows()).toHaveLength(24);
+    expect(
+      screen.getByRole('region', { name: 'Rechercher et filtrer' }).textContent,
+    ).toContain('24/52 affichés');
+    await user.click(
+      screen.getByRole('button', { name: 'Afficher 24 événements de plus' }),
+    );
+    expect(displayedRows()).toHaveLength(48);
+    await user.click(
+      screen.getByRole('button', { name: 'Afficher 4 événements de plus' }),
+    );
+    expect(displayedRows()).toHaveLength(52);
+    expect(
+      screen.queryByRole('button', { name: /Afficher .* de plus/ }),
+    ).toBeNull();
+    await user.selectOptions(filter('Événement'), 'record');
+    expect(displayedRows()).toHaveLength(24);
+  });
+
+  it('searches the full observation even when collapsed, and expands it on demand', async () => {
+    const user = userEvent.setup();
+    const note = `${'Observation longue. '.repeat(11)}Mot de fin`;
+    renderHistory({ measurements: [record(1, { notes: note })] });
+    await user.type(screen.getByRole('searchbox'), 'Mot de fin');
+    expect(displayedRows()).toHaveLength(1);
+    expect(screen.queryByText(note)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Voir plus' }));
+    expect(screen.getByText(note)).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Réduire' }));
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it('keeps visible records on movement failure and exposes a retry', async () => {
+    const retry = vi.fn();
+    renderHistory({
+      history: { events: [], loading: false, failed: true, retry },
+    });
+    expect(screen.getByText('Relevé')).toBeDefined();
+    expect(
+      screen.getByText('Impossible de charger l’historique des déplacements.'),
+    ).toBeDefined();
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: createTranslator('fr')('reloadAction'),
+      }),
+    );
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('keeps historical week precision and only one row for a represented starting location', () => {
+    renderHistory({
+      history: {
+        events: [
+          move({ kind: 'initial_location' }),
+          move({
+            id: 'history:old',
+            kind: 'historical_reconstruction',
+            occurred_at: null,
+            iso_year: 2024,
+            iso_week: 12,
+            temporal_precision: 'iso_week',
+            reconciliation_status: 'accepted',
+            recorded_movement_id: null,
+            can_correct: false,
+          }),
+          move({
+            id: 'period:technical',
+            kind: 'location_evidence',
+            recorded_movement_id: null,
+            can_correct: false,
+            notes: 'Technical period boundary',
+          }),
+        ],
+        startingLocation: {
+          observed_on: '2024-01-01',
+          represented_movement_id: 17,
+          thermal_zone: { id: 2, name: 'Caméra Sud' },
+        },
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+    });
+    expect(displayedRows()).toHaveLength(4);
+    const reconstruction = screen.getByRole('row', {
+      name: /2024.*12|12.*2024/,
+    });
+    expect(reconstruction.querySelector('time')).toBeNull();
+    expect(screen.queryByText('Technical period boundary')).toBeNull();
+  });
+});
