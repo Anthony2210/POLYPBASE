@@ -1,13 +1,17 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
+import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import { createTranslator } from '../i18n';
 import type { ThermalZone, ThermalZoneMonitoring } from '../types';
 import { ZonesView } from './LocationsDirectory';
+import directoryStyles from './LocationsDirectory.module.css';
 import cardStyles from './LocationCard.module.css';
 import sparkline from './TemperatureSparkline.module.css';
 
-vi.mock('../hooks/useIsDesktopApp', () => ({ useIsDesktopApp: () => false }));
+vi.mock('../hooks/useIsDesktopApp', () => ({
+  useIsDesktopApp: vi.fn(() => false),
+}));
 
 const t = createTranslator('en');
 const north = { id: 21, name: 'North wing' };
@@ -140,6 +144,24 @@ it('groups blocks alphabetically, leaves unassigned last, and orders cards by se
     'Basalt',
   ]);
 });
+
+it.each([true, false])(
+  'uses the three-column grid only on desktop (%s)',
+  (isDesktop) => {
+    vi.mocked(useIsDesktopApp).mockReturnValueOnce(isDesktop);
+    render(<ZonesView {...props()} />);
+    const grids = screen
+      .getAllByRole('article')
+      .map((card) => card.parentElement);
+    expect(grids).toHaveLength(zones.length);
+    for (const grid of grids) {
+      expect(grid?.classList.contains(directoryStyles.grid)).toBe(true);
+      expect(grid?.classList.contains(directoryStyles.desktopGrid)).toBe(
+        isDesktop,
+      );
+    }
+  },
+);
 
 it('groups numeric setpoints, coalesces equal decimals, and puts missing setpoints last', () => {
   render(<ZonesView {...props({ grouping: 'temperature' })} />);
