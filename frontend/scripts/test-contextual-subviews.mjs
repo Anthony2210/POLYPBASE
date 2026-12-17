@@ -211,8 +211,10 @@ for (const desktop of [true, false]) {
         assert.equal(backs[0].props.onBack, onBack);
         const button = loaded.DetailBackButton(backs[0].props);
         assert.equal(button.props.onClick, onBack);
-        if (desktop) assert.match(button.props.className, /\btext-button\b/);
-        else
+        if (desktop) {
+          assert.match(button.props.className, /\btext-button\b/);
+          assert.match(button.props.className, /\bzone-back-button\b/);
+        } else
           assert.match(button.props.className, /\bdetail-back-button--icon\b/);
         if (missing)
           assert.ok(
