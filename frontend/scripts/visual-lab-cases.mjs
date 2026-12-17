@@ -187,12 +187,10 @@ async function captureZoneCases({
     }
     await page.mouse.move(0, 0);
     await frame(
-      page
-        .getByRole('dialog', {
-          name: mode === 'edit' ? name : 'Saisir une salinité',
-          exact: true,
-        })
-        .or(page.locator('.zone-salinity-editor-section')),
+      page.getByRole('dialog', {
+        name: mode === 'edit' ? name : 'Saisir une salinité',
+        exact: true,
+      }),
     );
     await capture(`zone-salinity-${mode}`);
   }
@@ -245,8 +243,12 @@ async function captureZoneCases({
         has: page.getByText('Cabinet 10 C', { exact: true }),
       }),
   );
-  await page.locator('.zone-temperature-action').click();
-  await page.locator('.zone-temperature-modal').waitFor();
+  await page
+    .getByRole('button', { name: 'Saisir une température', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: 'Saisir une température', exact: true })
+    .waitFor();
   await capture('zone-temperature-dialog');
 }
 

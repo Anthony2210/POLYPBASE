@@ -92,31 +92,33 @@ export default function LocationSalinityDialog({
             void submit(save);
           }}
         >
-          <label>
-            {t('commonDate')}
-            <input
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              required
-              disabled={isBusy || editing !== null}
-            />
-          </label>
-          <label>
-            {t('commonSalinityPsu')}
-            <input
-              ref={initialFocusRef}
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              value={salinity}
-              onChange={(event) => setSalinity(event.target.value)}
-              required
-              disabled={isBusy}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? errorId : undefined}
-            />
-          </label>
+          <div className={styles.measurementFields}>
+            <label>
+              {t('commonDate')}
+              <input
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                required
+                disabled={isBusy || editing !== null}
+              />
+            </label>
+            <label>
+              {t('commonSalinityPsu')}
+              <input
+                ref={initialFocusRef}
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                value={salinity}
+                onChange={(event) => setSalinity(event.target.value)}
+                required
+                disabled={isBusy}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
+              />
+            </label>
+          </div>
           <label>
             {t('commonComment')}
             <textarea

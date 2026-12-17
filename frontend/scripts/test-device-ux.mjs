@@ -47,67 +47,67 @@ function nodes(tree) {
     : [];
 }
 
-test('thermal modal initially focuses its dialog, not a native date segment', () => {
-  const effects = [];
-  const focusCalls = [];
-  const listeners = {};
-  const controls = [0, 1, 2, 3, 4].map((id) => ({
-    focus: () => focusCalls.push(id),
-  }));
-  const dialog = {
-    focus: (options) => focusCalls.push(options),
-    querySelectorAll: () => controls,
-    contains: (el) => controls.includes(el),
-  };
-  let refIndex = 0;
+test('thermal entry uses the shared sheet dialog and delegates save and cancel', async () => {
   const context = {
     React,
-    ModalPortal: 'portal',
-    PolypbaseIcon: 'icon',
-    useRef: (value) => ({ current: refIndex++ === 0 ? dialog : value }),
-    useLayoutEffect: (effect) => effects.push(effect),
-    useEffect: (effect) => effects.push(effect),
-    window: {
-      addEventListener: (name, callback) => {
-        listeners[name] = callback;
-      },
-      removeEventListener() {},
+    SheetDialog: 'sheet-dialog',
+    styles: {
+      form: 'form',
+      measurementFields: 'measurement-fields',
+      actions: 'actions',
     },
-    document: { activeElement: dialog },
+    useId: () => 'temperature-error',
   };
   evaluate(sourceFunction(zones, 'TemperatureEntryModal'), context);
   let cancelled = false;
+  let saved = false;
+  let submission;
   const tree = context.TemperatureEntryModal({
+    canSubmit: true,
     date: '2026-10-03',
-    value: '',
-    isSaving: false,
+    onDateChange() {},
+    value: '22.5',
+    onValueChange() {},
+    error: null,
     t: (key) => key,
     onCancel: () => {
       cancelled = true;
     },
+    onSubmit: async () => {
+      saved = true;
+    },
   });
-  for (const effect of effects) effect();
-  assert.equal(focusCalls.length, 1);
-  assert.equal(focusCalls[0].preventScroll, true);
-  const elements = nodes(tree);
-  assert.equal(
-    elements.find((el) => el.props.role === 'dialog').props.tabIndex,
-    -1,
-  );
+  assert.equal(tree.type, 'sheet-dialog');
+  assert.equal(tree.props.title, 'manualTemperatureAction');
+  const form = tree.children[0]({
+    initialFocusRef: { current: null },
+    isBusy: false,
+    close: () => {
+      cancelled = true;
+    },
+    submit: (handler) => {
+      submission = handler();
+    },
+  });
+  const elements = nodes(form);
   const date = elements.find((el) => el.props.type === 'date');
+  const value = elements.find((el) => el.props.type === 'number');
   assert.equal(date.props.value, '2026-10-03');
   assert.equal(date.props.autoFocus, undefined);
-  assert.equal(date.props.ref, undefined);
-  listeners.keydown({ key: 'Tab', preventDefault() {} });
-  assert.equal(focusCalls.at(-1), 0);
-  context.document.activeElement = controls.at(-1);
-  listeners.keydown({ key: 'Tab', preventDefault() {} });
-  assert.equal(focusCalls.at(-1), 0);
-  context.document.activeElement = controls[0];
-  listeners.keydown({ key: 'Tab', shiftKey: true, preventDefault() {} });
-  assert.equal(focusCalls.at(-1), 4);
-  listeners.keydown({ key: 'Escape' });
+  assert.equal(value.props.value, '22.5');
+  assert.equal(value.props.ref.current, null);
+  const buttons = elements.filter((el) => el.type === 'button');
+  assert.deepEqual(
+    buttons.map((button) => button.children[0]),
+    ['cancel', 'manualTemperatureSave'],
+  );
+  assert.equal(buttons[0].props.className, 'secondary-button');
+  assert.equal(buttons[1].props.className, 'primary-button');
+  buttons[0].props.onClick();
   assert.equal(cancelled, true);
+  form.props.onSubmit({ preventDefault() {} });
+  await submission;
+  assert.equal(saved, true);
 });
 
 test('tablet recent limit includes portrait and updates on media changes', () => {

@@ -1,9 +1,9 @@
 import {
-  type FormEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -35,14 +35,14 @@ import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import LocationSheetHeader from './LocationSheetHeader';
 import LocationSalinityDialog from './LocationSalinityDialog';
+import styles from './LocationSheetDialogs.module.css';
 import {
   ManageLocationProbesDialog,
   RenameLocationDialog,
+  SheetDialog,
   type ProbeAssignmentChange,
 } from './LocationSheetDialogs';
-import ModalPortal from './ModalPortal';
 import PageLoader from './PageLoader';
-import PolypbaseIcon from './PolypbaseIcon';
 import { useZoneChartReadings, ZoneProbeChart } from './ZoneProbeCharts';
 import { EmptyState, InlineError } from './states';
 import { ZoneRecentMovements } from './ZoneMovementHistory';
@@ -559,10 +559,7 @@ function TemperatureControlPanel({
     }
   }, [isEditingTemperature]);
 
-  async function handleManualTemperatureSubmit(
-    event: FormEvent<HTMLFormElement>,
-  ) {
-    event.preventDefault();
+  async function handleManualTemperatureSubmit() {
     if (!canEnterManually || isSavingTemperature || !manualTemperature.trim())
       return;
 
@@ -669,7 +666,6 @@ function TemperatureControlPanel({
         <TemperatureEntryModal
           onCancel={closeTemperatureEditor}
           canSubmit={canEnterManually}
-          isSaving={isSavingTemperature}
           onSubmit={handleManualTemperatureSubmit}
           date={temperatureDate}
           onDateChange={setTemperatureDate}
@@ -686,7 +682,6 @@ function TemperatureControlPanel({
 function TemperatureEntryModal({
   onCancel,
   canSubmit,
-  isSaving,
   onSubmit,
   date,
   onDateChange,
@@ -697,8 +692,7 @@ function TemperatureEntryModal({
 }: {
   onCancel: () => void;
   canSubmit: boolean;
-  isSaving: boolean;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onSubmit: () => Promise<void>;
   date: string;
   onDateChange: (value: string) => void;
   value: string;
@@ -706,140 +700,75 @@ function TemperatureEntryModal({
   error: string | null;
   t: Translator;
 }) {
-  const dialogRef = useRef<HTMLElement>(null);
-  const savingRef = useRef(isSaving);
-  savingRef.current = isSaving;
-
-  useLayoutEffect(() => {
-    dialogRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        if (!savingRef.current) onCancel();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const controls = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'input:not(:disabled), button:not(:disabled)',
-        ),
-      );
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      if (!first || !last) return;
-      if (
-        event.shiftKey &&
-        (document.activeElement === first ||
-          !dialog.contains(document.activeElement))
-      ) {
-        event.preventDefault();
-        last.focus();
-      } else if (
-        !event.shiftKey &&
-        (document.activeElement === last ||
-          !dialog.contains(document.activeElement))
-      ) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onCancel]);
-
+  const errorId = useId();
   return (
-    <ModalPortal>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is pointer-only; the dialog provides Cancel and Escape. */}
-      <div
-        className="modal-backdrop"
-        onMouseDown={() => {
-          if (!isSaving) onCancel();
-        }}
-      >
-        <section
-          ref={dialogRef}
-          className="zone-temperature-modal"
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="zone-temperature-modal-title"
-          onMouseDown={(event) => event.stopPropagation()}
+    <SheetDialog
+      title={t('manualTemperatureAction')}
+      onClose={onCancel}
+      t={t}
+    >
+      {({ initialFocusRef, isBusy, close, submit }) => (
+        <form
+          className={`fake-form ${styles.form}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit(onSubmit);
+          }}
         >
-          <div className="zone-temperature-modal-heading">
-            <h2 id="zone-temperature-modal-title">
-              {t('manualTemperatureTitle')}
-            </h2>
-            <button
-              className="modal-close-button"
-              type="button"
-              aria-label={t('cancel')}
-              onClick={onCancel}
-              disabled={isSaving}
-            >
-              <PolypbaseIcon name="close" size={18} />
-            </button>
-          </div>
-          <form className="zone-inline-editor" onSubmit={onSubmit}>
+          <div className={styles.measurementFields}>
             <label>
-              <span className="measurement-field-label">{t('commonDate')}</span>
+              {t('commonDate')}
               <input
                 type="date"
                 value={date}
                 onChange={(event) => onDateChange(event.target.value)}
-                aria-invalid={error ? 'true' : undefined}
-                aria-describedby={error ? 'zone-temperature-error' : undefined}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
                 required
+                disabled={isBusy}
               />
             </label>
             <label>
-              <span className="measurement-field-label">
-                {t('manualTemperatureValue')}
-              </span>
+              {t('manualTemperatureValue')}
               <input
+                ref={initialFocusRef}
                 type="number"
                 inputMode="decimal"
                 step="0.01"
                 value={value}
                 onChange={(event) => onValueChange(event.target.value)}
-                aria-invalid={error ? 'true' : undefined}
-                aria-describedby={error ? 'zone-temperature-error' : undefined}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
                 required
+                disabled={isBusy}
               />
             </label>
-            {error ? (
-              <p
-                className="inline-error"
-                id="zone-temperature-error"
-                role="alert"
-              >
-                {error}
-              </p>
-            ) : null}
-            <div className="zone-inline-editor-actions">
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={isSaving || !canSubmit}
-              >
-                {isSaving ? t('saving') : t('manualTemperatureSave')}
-              </button>
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={onCancel}
-                disabled={isSaving}
-              >
-                {t('cancel')}
-              </button>
-            </div>
-          </form>
-        </section>
-      </div>
-    </ModalPortal>
+          </div>
+          {error ? (
+            <p className="inline-error" id={errorId} role="alert">
+              {error}
+            </p>
+          ) : null}
+          <footer className={styles.actions}>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={isBusy}
+              onClick={close}
+            >
+              {t('cancel')}
+            </button>
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={isBusy || !canSubmit}
+            >
+              {isBusy ? t('saving') : t('manualTemperatureSave')}
+            </button>
+          </footer>
+        </form>
+      )}
+    </SheetDialog>
   );
 }
 

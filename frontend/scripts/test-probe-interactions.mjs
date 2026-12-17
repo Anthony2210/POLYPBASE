@@ -173,7 +173,28 @@ const stateStubs = {
   LoadingState: ({ label }) =>
     React.createElement('div', { role: 'status', 'aria-busy': true }, label),
 };
-const stateStubFns = new Set(Object.values(stateStubs));
+const SheetDialogStub = ({ title, onClose, t, children }) =>
+  React.createElement(
+    'section',
+    { role: 'dialog', 'aria-modal': true },
+    React.createElement(
+      'header',
+      null,
+      React.createElement('h2', null, title),
+      React.createElement(
+        'button',
+        { type: 'button', 'aria-label': t('close'), onClick: onClose },
+        t('close'),
+      ),
+    ),
+    children({
+      initialFocusRef: { current: null },
+      isBusy: false,
+      close: onClose,
+      submit: async (operation) => operation(),
+    }),
+  );
+const stateStubFns = new Set([...Object.values(stateStubs), SheetDialogStub]);
 
 const chartUtils = loadModule('../src/utils/probeChart.ts');
 const PROBE_TEST_NOW = Date.parse('2026-11-30T12:00:00Z');
@@ -334,7 +355,14 @@ function manualEntry({
     '../hooks/useIsDesktopApp': {},
     '../hooks/useLocationSheetResource': {},
     './LocationSheetHeader': {},
-    './LocationSheetDialogs': {},
+    './LocationSheetDialogs': { SheetDialog: SheetDialogStub },
+    './LocationSheetDialogs.module.css': {
+      default: {
+        actions: 'actions',
+        form: 'form',
+        measurementFields: 'measurement-fields',
+      },
+    },
     './LocationSalinityDialog': {},
     '../utils/dateFormat': {
       ...dateFormat,
@@ -381,7 +409,22 @@ function manualEntry({
   );
   const { translations } = loadI18n();
   const copy = translations.fr;
-  const zone = { id: 7, target_temperature_c: '22.50' };
+  const zone = {
+    id: 7,
+    target_temperature_c: '22.50',
+    probes: connected
+      ? [
+          {
+            id: 11,
+            code: 'QA-P11',
+            probe_type: 'temperature',
+            location: 'North',
+            is_active: true,
+            is_collected: true,
+          },
+        ]
+      : [],
+  };
   if (!omitMonitoring) zone.probe_monitoring = { ...capability.monitoring };
   panel.render({
     zone,
@@ -526,8 +569,8 @@ test('a zone payload without probe_monitoring is unknown, not "no connected prob
   assert.deepEqual(chartEnabled, [false]);
 });
 
-test('manual entry opens a focused dialog and Escape returns focus to its action', () => {
-  const { panel, modal, action, editor, listeners } = manualEntry({
+test('manual entry renders through the shared dialog and returns focus on cancel', () => {
+  const { panel, modal, action, editor } = manualEntry({
     connected: false,
   });
   action().props.onClick();
@@ -536,21 +579,21 @@ test('manual entry opens a focused dialog and Escape returns focus to its action
   assert.equal(action().props.disabled, true);
   modal.render(editor().props);
   const [dialog] = modal.find((node) => node.props.role === 'dialog');
-  assert.equal(dialog.props['aria-modal'], 'true');
-  let focused = false;
-  dialog.ref.current = {
-    focus: ({ preventScroll }) => {
-      focused = preventScroll;
-    },
-  };
-  modal.commit();
-  assert.equal(focused, true);
+  assert.equal(dialog.props['aria-modal'], true);
+  assert.equal(
+    dialog.props.children[0].props.children[0].props.children,
+    'Saisir une température',
+  );
   assert.ok(modal.find((node) => node.props.type === 'date')[0].props.value);
+  assert.ok(modal.find((node) => node.props.type === 'number')[0].ref);
   assert.equal(
     modal.find((node) => node.props.type === 'number')[0].props.value,
     '',
   );
-  listeners.get('keydown')({ key: 'Escape' });
+  const cancel = modal.find(
+    (node) => node.type === 'button' && node.props.children === 'Annuler',
+  )[0];
+  cancel.props.onClick();
   panel.render();
   assert.equal(editor(), undefined);
   let restored = false;

@@ -29,6 +29,8 @@ export const usageExceptions = Object.freeze({
     'B01 deferred transfer introduction (register T012); B03/B06 explicitly preserve it pending a transfer-screen decision.',
   manualTemperatureForbidden:
     'B02 deferred legacy temperature refusal with no source usage; B03/B06 explicitly preserve it pending permission-copy review.',
+  manualTemperatureTitle:
+    'Retain the approved catalog copy as glossary evidence for manual-temperature; the entry dialog now reuses the validated action key for its matching title and button.',
   ...Object.fromEntries(
     [
       'adminEnvironmentNoProbe',

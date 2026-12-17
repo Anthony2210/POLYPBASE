@@ -290,52 +290,6 @@
   color: var(--color-muted);
 }
 
-.zone-inline-editor {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: var(--space-3);
-}
-
-.zone-inline-editor label {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
-.zone-inline-editor-actions {
-  display: flex;
-  grid-column: 1 / -1;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.zone-inline-editor .inline-error {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-.zone-temperature-modal {
-  width: min(100%, 540px);
-  padding: var(--space-5);
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-float);
-}
-
-.zone-temperature-modal-heading {
-  display: flex;
-  margin-bottom: var(--space-4);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.zone-temperature-modal-heading h2 {
-  margin: 0;
-  font-size: var(--font-size-ui-110);
-}
 
 .zone-functional-section {
   padding: var(--space-3);
@@ -656,18 +610,6 @@
     padding: var(--space-3);
   }
 
-  .zone-inline-editor {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .zone-inline-editor-actions,
-  .zone-inline-editor .inline-error {
-    grid-column: 1;
-  }
-
-  .zone-temperature-modal {
-    padding: var(--space-4);
-  }
 
   .zone-recent-movement-columns {
     grid-template-columns: minmax(0, 1fr);
@@ -695,14 +637,6 @@
 }
 
 @media (max-width: 420px) {
-  .zone-inline-editor input {
-    font-size: var(--font-size-ui-100);
-  }
-
-  .zone-temperature-modal .zone-inline-editor {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .zone-directory-box-row {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);

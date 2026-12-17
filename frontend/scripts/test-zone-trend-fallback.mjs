@@ -278,6 +278,9 @@ function bench({
       '../hooks/useLocationSheetResource': {},
       './LocationSheetHeader': {},
       './LocationSheetDialogs': {},
+      './LocationSheetDialogs.module.css': {
+        default: new Proxy({}, { get: (_target, key) => String(key) }),
+      },
       './LocationSalinityDialog': {},
       '../hooks/useProbeMonitoring': {
         default: (...args) => {

@@ -92,6 +92,9 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     },
     './LocationSheetHeader': { default: Placeholder },
     './LocationSheetDialogs': {},
+    './LocationSheetDialogs.module.css': {
+      default: new Proxy({}, { get: (_target, key) => String(key) }),
+    },
     './LocationSalinityDialog': {},
     '../hooks/useProbeMonitoring': {
       default: (zone) => ({

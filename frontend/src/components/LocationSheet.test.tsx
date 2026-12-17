@@ -169,6 +169,83 @@ function openSalinity() {
   };
 }
 
+describe('manual temperature', () => {
+  function openTemperature() {
+    const trigger = screen.getByRole('button', {
+      name: t('manualTemperatureAction'),
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
+    return {
+      trigger,
+      dialog: within(
+        screen.getByRole('dialog', { name: t('manualTemperatureAction') }),
+      ),
+    };
+  }
+
+  it('uses the shared entry structure and saves a zero reading', async () => {
+    const props = sheetProps('tech');
+    render(<ZoneDetailPage {...props} />);
+    const { dialog, trigger } = openTemperature();
+    expect(
+      dialog.getByRole('heading', { name: t('manualTemperatureAction') }),
+    ).toBeTruthy();
+    const date = dialog.getByLabelText(t('commonDate')) as HTMLInputElement;
+    const reading = dialog.getByRole('spinbutton', {
+      name: t('manualTemperatureValue'),
+    }) as HTMLInputElement;
+    expect(date.closest('label')?.parentElement).toBe(
+      reading.closest('label')?.parentElement,
+    );
+    const cancel = dialog.getByRole('button', { name: t('cancel') });
+    const save = dialog.getByRole('button', {
+      name: t('manualTemperatureSave'),
+    });
+    const footer = cancel.closest('footer') as HTMLElement;
+    expect(within(footer).getAllByRole('button')).toEqual([cancel, save]);
+    expect(footer.parentElement?.lastElementChild).toBe(footer);
+    expect(cancel.className).toContain('secondary-button');
+    expect(save.className).toContain('primary-button');
+    expect(document.activeElement).toBe(reading);
+
+    fireEvent.change(date, { target: { value: '2026-03-20' } });
+    fireEvent.change(reading, { target: { value: '0' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(props.onRecordManualTemperature).toHaveBeenCalledWith(zone.id, {
+      measured_on: '2026-03-20',
+      temperature_c: '0',
+    });
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes on Escape and restores focus to the action', () => {
+    render(<ZoneDetailPage {...sheetProps('tech')} />);
+    const { trigger } = openTemperature();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('cancels without saving and clears the next entry', () => {
+    const props = sheetProps('tech');
+    render(<ZoneDetailPage {...props} />);
+    const first = openTemperature().dialog;
+    fireEvent.change(first.getByRole('spinbutton'), {
+      target: { value: '23.5' },
+    });
+    fireEvent.click(first.getByRole('button', { name: t('cancel') }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(props.onRecordManualTemperature).not.toHaveBeenCalled();
+
+    const reopened = openTemperature().dialog;
+    expect(
+      (reopened.getByRole('spinbutton') as HTMLInputElement).value,
+    ).toBe('');
+  });
+});
+
 describe('manual salinity', () => {
   it('opens a modal, saves zero to the create endpoint, and returns focus without rendering the old block', async () => {
     const props = sheetProps('tech');
@@ -178,10 +255,31 @@ describe('manual salinity', () => {
     expect(screen.queryByText(t('noComment'))).toBeNull();
     expect(screen.queryByText(latestSalinity.notes)).toBeNull();
     const { dialog, trigger } = openSalinity();
+    expect(
+      dialog.getByRole('heading', { name: t('zoneSheetRecordSalinity') }),
+    ).toBeTruthy();
     const date = dialog.getByLabelText(t('commonDate')) as HTMLInputElement;
     const reading = dialog.getByRole('spinbutton', {
       name: t('commonSalinityPsu'),
     }) as HTMLInputElement;
+    expect(date.closest('label')?.parentElement).toBe(
+      reading.closest('label')?.parentElement,
+    );
+    const comment = dialog.getByRole('textbox', {
+      name: t('commonComment'),
+    });
+    expect(comment.closest('label')?.parentElement).not.toBe(
+      date.closest('label')?.parentElement,
+    );
+    const cancel = dialog.getByRole('button', { name: t('cancel') });
+    const saveAction = dialog.getByRole('button', {
+      name: t('manualSalinitySave'),
+    });
+    const footer = cancel.closest('footer') as HTMLElement;
+    expect(within(footer).getAllByRole('button')).toEqual([cancel, saveAction]);
+    expect(footer.parentElement?.lastElementChild).toBe(footer);
+    expect(cancel.className).toContain('secondary-button');
+    expect(saveAction.className).toContain('primary-button');
     expect(date.value).not.toBe('');
     expect(reading.value).toBe('');
     expect(document.activeElement).toBe(reading);
