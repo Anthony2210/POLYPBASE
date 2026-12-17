@@ -7,6 +7,7 @@ import type { BiologicalMeasurement, IncomingSubculture } from '../types';
 import type { BiologicalTimelineEntry } from '../utils/biologicalTimeline';
 import type { HistoryEvent } from '../utils/boxHistory';
 import { getBoxInsightsLabels } from '../utils/presentationLabels';
+import styles from './BoxDetailsHistory.module.css';
 import BoxDetailsHistory from './BoxDetailsHistory';
 import BoxInsights, { type BoxInsightTab } from './BoxInsights';
 
@@ -285,12 +286,59 @@ describe('box details history', () => {
     expect(countsAndAuthor(displayedRows()[0])).toEqual([
       '8*',
       '0',
-      '0',
+      '0,0',
       'Nina EXAMPLE',
     ]);
     expect(countsAndAuthor(displayedRows()[1])).toEqual(['0', '3*', '—', '—']);
+    const counts = within(displayedRows()[0]).getAllByRole('cell');
+    expect(counts[2].classList.contains(styles.polyps)).toBe(true);
+    expect(counts[3].classList.contains(styles.ephyrae)).toBe(true);
     expect(screen.queryByText('legacy-login')).toBeNull();
     expect(screen.getByText('* Estimation')).toBeDefined();
+  });
+
+  it.each([
+    ['fr', '33,0'],
+    ['en', '33.0'],
+    ['ja', '33.0'],
+  ] as const)(
+    'formats salinity to one decimal in the active locale (%s)',
+    (language, value) => {
+      renderHistory({
+        language,
+        measurements: [record(1, { salinity_psu: '33' })],
+      });
+      expect(screen.getByText(value)).toBeDefined();
+    },
+  );
+
+  it('shows a first placement without an invented origin and bolds destinations', () => {
+    renderHistory({
+      history: {
+        events: [
+          move(),
+          move({
+            id: 'movement:first',
+            kind: 'initial_location',
+            from_thermal_zone: null,
+            to_thermal_zone: { id: 8, name: 'Étagère Ouest' },
+          }),
+        ],
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+    });
+    const first = screen.getByRole('cell', {
+      name: 'Placée dans Étagère Ouest',
+    });
+    expect(within(first).getByText('Étagère Ouest').tagName).toBe('STRONG');
+    const ordinary = screen.getByRole('cell', {
+      name: 'Étagère Nord → Caméra Sud',
+    });
+    expect(within(ordinary).getByText('Caméra Sud').tagName).toBe('STRONG');
+    expect(screen.getByText('Déplacement').querySelector('svg')).toBeNull();
+    expect(screen.getByText('Repiquage').querySelector('svg')).toBeNull();
   });
 
   it('opens the existing move callback only from an eligible row, with its stable trigger', async () => {

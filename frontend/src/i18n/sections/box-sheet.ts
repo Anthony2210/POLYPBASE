@@ -59,6 +59,11 @@ export const boxSheet = {
     en: 'No events match these filters.',
     ja: '条件に一致するイベントはありません。',
   },
+  boxDetailsPlacedIn: {
+    fr: 'Placée dans {destination}',
+    en: 'Placed in {destination}',
+    ja: '{destination}に設置',
+  },
   boxDetailsReadMore: {
     fr: 'Voir plus',
     en: 'Read more',

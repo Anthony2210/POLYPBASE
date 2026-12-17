@@ -170,6 +170,20 @@
       "source_sha256": "0a982116250ffeeb23f999582eebb669259500033d722281b6e8b64d7f1cd306"
     }
   },
+  "boxDetailsPlacedIn": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "af83ca8e7ad0c8dd4b587a62be0188a2dd356cff4eafe3d66c6b2d469a12468a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "af83ca8e7ad0c8dd4b587a62be0188a2dd356cff4eafe3d66c6b2d469a12468a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fc8366417518827a2518ca0490ee368f51c00fbf525ffe76d9efe21f78e39ce3"
+    }
+  },
   "boxDetailsReadMore": {
     "fr": {
       "status": "ai",

@@ -1,9 +1,13 @@
-import { ArrowRightLeft, GitFork } from 'lucide-react';
 import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { BoxHistoryState } from '../hooks/useBoxHistory';
 import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import { useIsTabletLayout } from '../hooks/useIsTabletLayout';
-import { createTranslator, type Language, type Translator } from '../i18n';
+import {
+  createTranslator,
+  getLanguageLocale,
+  type Language,
+  type Translator,
+} from '../i18n';
 import type {
   BiologicalMeasurement,
   BoxLocation,
@@ -60,6 +64,14 @@ export default function BoxDetailsHistory({
   onSelectBox: OpenBox;
 }) {
   const t = useMemo(() => createTranslator(language), [language]);
+  const salinityFormat = useMemo(
+    () =>
+      new Intl.NumberFormat(getLanguageLocale(language), {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }),
+    [language],
+  );
   const tablet = useIsTabletLayout();
   const phone = useIsPhoneLayout();
   const [search, setSearch] = useState('');
@@ -235,6 +247,7 @@ export default function BoxDetailsHistory({
             key={row.id}
             row={row}
             counts={counts}
+            salinityFormat={salinityFormat}
             t={t}
             onSelectBox={onSelectBox}
             onCorrect={
@@ -277,12 +290,14 @@ const numberColumns = [styles.polyps, styles.ephyrae, styles.salinity];
 function HistoryRow({
   row,
   counts,
+  salinityFormat,
   t,
   onSelectBox,
   onCorrect,
 }: {
   row: BoxDetailsRow;
   counts: string[];
+  salinityFormat: Intl.NumberFormat;
   t: Translator;
   onSelectBox: OpenBox;
   onCorrect?: CorrectMovement;
@@ -292,8 +307,11 @@ function HistoryRow({
   const note = row.note.trim();
   const isLong = note.length > NOTE_LIMIT;
   const record = row.kind === 'record' ? row.record : null;
+  const salinityValue = record?.salinity_psu?.trim();
   const salinity =
-    record?.salinity_psu == null ? missing : formatDecimal(record.salinity_psu);
+    salinityValue && Number.isFinite(Number(salinityValue))
+      ? salinityFormat.format(Number(salinityValue))
+      : missing;
 
   return (
     // biome-ignore-start lint/a11y/useSemanticElements: Cells follow the surrounding responsive history grid.
@@ -314,15 +332,9 @@ function HistoryRow({
         {row.kind === 'record' ? (
           <span className={styles.record}>{t('auditObjectMeasurement')}</span>
         ) : row.kind === 'move' ? (
-          <strong>
-            <ArrowRightLeft size={16} aria-hidden="true" />
-            {row.eventLabel}
-          </strong>
+          <strong>{row.eventLabel}</strong>
         ) : (
-          <strong>
-            <GitFork size={16} aria-hidden="true" />
-            {t('subcultureEvent')}
-          </strong>
+          <strong>{t('subcultureEvent')}</strong>
         )}
       </div>
       {record ? (
@@ -345,13 +357,7 @@ function HistoryRow({
       ) : (
         <div role="cell" aria-colspan={3} className={styles.summary}>
           {row.kind === 'move' ? (
-            row.id === 'starting-location' ? (
-              row.to
-            ) : (
-              <>
-                {row.from ?? missing} → {row.to ?? missing}
-              </>
-            )
+            <MovementPath from={row.from} to={row.to} t={t} />
           ) : row.kind === 'subculture' ? (
             <SubcultureSummary row={row} t={t} onSelectBox={onSelectBox} />
           ) : null}
@@ -390,6 +396,7 @@ function HistoryRow({
       <div role="cell" aria-colindex={8} className={styles.actions}>
         {row.kind === 'move' && row.correctionId != null && onCorrect ? (
           <RowActionMenu
+            compact
             ariaLabel={t('boxHeaderMoreActions')}
             actions={[{ action: 'correct', label: t('boxDetailsCorrectMove') }]}
             triggerRef={trigger}
@@ -453,8 +460,28 @@ function displayCount(value: number | null, estimated: boolean | null) {
   return value == null ? missing : `${value}${estimated === true ? '*' : ''}`;
 }
 
-function formatDecimal(value: string | number) {
-  const numeric = typeof value === 'number' ? value : Number.parseFloat(value);
-  if (!Number.isFinite(numeric)) return String(value);
-  return Number.isInteger(numeric) ? String(numeric) : numeric.toFixed(1);
+function MovementPath({
+  from,
+  to,
+  t,
+}: {
+  from?: string;
+  to?: string;
+  t: Translator;
+}) {
+  if (from)
+    return (
+      <>
+        {from} → {to ? <strong>{to}</strong> : missing}
+      </>
+    );
+  if (!to) return missing;
+  const [before, after] = t('boxDetailsPlacedIn').split('{destination}');
+  return (
+    <>
+      {before}
+      <strong>{to}</strong>
+      {after}
+    </>
+  );
 }

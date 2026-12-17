@@ -89,15 +89,15 @@
   }
 
   .event strong {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-1);
+    color: var(--color-ink);
   }
 
-  .event svg {
-    flex-shrink: 0;
-    align-self: flex-start;
-    color: var(--color-primary-hover);
+  .polyps strong {
+    color: var(--color-data-polyps);
+  }
+
+  .ephyrae strong {
+    color: var(--color-data-ephyrae);
   }
 
   .record,
@@ -113,6 +113,10 @@
 
   .actions {
     justify-self: end;
+  }
+
+  .row[data-kind] .actions {
+    min-block-size: var(--space-8);
   }
 
   .note p {
