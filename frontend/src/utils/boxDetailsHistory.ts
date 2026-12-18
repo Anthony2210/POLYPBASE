@@ -135,9 +135,10 @@ function moveRows(
         event.id !== assignment?.id &&
         !(
           event.provenance === 'lifecycle_audit' &&
-          event.temporal_precision === 'unresolved' &&
-          (['qualification', 'reactivation'].includes(event.kind) ||
-            (event.kind === 'deactivation' && !event.from_thermal_zone))
+          (event.kind === 'qualification' ||
+            (event.temporal_precision === 'unresolved' &&
+              (event.kind === 'reactivation' ||
+                (event.kind === 'deactivation' && !event.from_thermal_zone))))
         ),
     )
     .map((event) => {

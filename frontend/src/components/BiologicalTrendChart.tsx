@@ -330,7 +330,7 @@ function resolveLifecycleGaps(
       start: period.end,
       end: covered.find((next) => next.start > period.end)?.start ?? Infinity,
     }));
-  // A later stay bounds the event fallback even without a reactivation marker.
+  // A later stay only bounds a gap when dated reactivation evidence exists.
   for (const stopped of events.filter(
     (event) => event.kind === 'deactivation',
   )) {

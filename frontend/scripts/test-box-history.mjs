@@ -1605,6 +1605,24 @@ test('Details shows a dated unpaired reactivation, but keeps only its claimed li
   assert.equal(unpairedRows[0].dateTime, recordedAt);
   assert.equal(unpairedRows[0].to, undefined);
 
+  const qualification = event(
+    'lifecycle:8',
+    'qualification',
+    recordedAt,
+    {
+      lifecycle_date_source: 'audit_recorded_at',
+      recorded_at: recordedAt,
+      paired_movement_id: null,
+      lifecycle_pairing_reliable: false,
+    },
+    {
+      provenance: 'lifecycle_audit',
+      from_thermal_zone: null,
+      to_thermal_zone: null,
+    },
+  );
+  assert.equal(buildRows([qualification]).length, 0);
+
   const duplicateAudit = { ...audit, id: 'lifecycle:7' };
   for (const events of [
     [audit, movement],
