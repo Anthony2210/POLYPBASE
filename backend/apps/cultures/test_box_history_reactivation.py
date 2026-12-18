@@ -50,6 +50,18 @@ class ReactivationHistoryTests(TestCase):
         cls.warm = ThermalZone.objects.create(
             organization=cls.organization, name="Warm", target_temperature_c="20.0"
         )
+        for index, zone in enumerate((cls.cool, cls.warm), start=1):
+            mapping_box = Box.objects.create(
+                organization=cls.organization,
+                strain=cls.strain,
+                global_code=f"REA-TST-1.M{index:03d}",
+                box_number=f"M{index:03d}",
+            )
+            BoxLocation.objects.create(
+                box=mapping_box,
+                thermal_zone=zone,
+                starts_at=datetime(2022, 1, 3, tzinfo=timezone.utc),
+            )
 
     def setUp(self):
         self.client.force_login(self.user)
