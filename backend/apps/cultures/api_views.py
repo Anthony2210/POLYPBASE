@@ -85,7 +85,7 @@ from .location_deletion import (
     delete_unused_thermal_zone,
     thermal_zone_usage_reasons,
 )
-from .box_history import box_deactivation_events
+from .box_history import box_chart_lifecycle_events
 from .historical_location_transitions import (
     merge_zone_history,
     project_historical_transitions,
@@ -1044,7 +1044,7 @@ class OverviewActiveBoxesAPIView(APIView):
         # December 7, 2026: the Overview draws the box page's markers, including
         # deactivations. The box history projection itself runs for every box
         # in a fixed number of queries, never once per box.
-        lifecycle_by_box = box_deactivation_events(boxes=boxes)
+        lifecycle_by_box = box_chart_lifecycle_events(boxes=boxes)
         measurements_by_box = defaultdict(list)
         app_tracked_box_ids = set()
         earliest_measurement_by_box = {}

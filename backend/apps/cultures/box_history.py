@@ -35,8 +35,8 @@ def box_history(*, box, user):
         return _box_history(box=box, user=user)
 
 
-def box_deactivation_events(*, boxes):
-    """Return the box page deactivation events of many boxes, keyed by box id.
+def box_chart_lifecycle_events(*, boxes):
+    """Return deactivation and audit-only resumption events, keyed by box id.
 
     The query count is fixed, whatever the number of boxes: one read finds the
     boxes with a deactivation audit, then each source is read once for all of
@@ -45,7 +45,7 @@ def box_deactivation_events(*, boxes):
     ``global_code`` and ``previous_global_code``.
     """
     with read_only_snapshot():
-        return _box_deactivation_events(boxes)
+        return _box_chart_lifecycle_events(boxes)
 
 
 def _event_order(event):
@@ -66,7 +66,7 @@ def _matched_box(box_ids):
     )
 
 
-def _box_deactivation_events(boxes):
+def _box_chart_lifecycle_events(boxes):
     by_id = {box.pk: box for box in boxes}
     if not by_id:
         return {}
@@ -201,7 +201,17 @@ def _box_deactivation_events(boxes):
             event=event,
         )
         events_by_box[box_id] = sorted(
-            (event for event in events if event["kind"] == "deactivation"),
+            (
+                event
+                for event in events
+                if event["kind"] == "deactivation"
+                # Paired reactivations are already in the Overview movement list.
+                or (
+                    event["kind"] == "reactivation"
+                    and event["evidence"].get("lifecycle_date_source")
+                    == "audit_recorded_at"
+                )
+            ),
             key=_event_order,
             reverse=True,
         )
@@ -371,7 +381,17 @@ def _lifecycle_events(
             lifecycle_period_pairs.setdefault(closed[0].pk, []).append(
                 (audit.pk, changed_at)
             )
+        date_from_audit = (
+            not paired
+            and kind in ("reactivation", "qualification")
+            and audit.action == AuditLog.Action.UPDATE
+        )
         at = movement.moved_at if paired else changed_at
+        if date_from_audit:
+            at = audit.created_at
+        date_evidence = (
+            {"lifecycle_date_source": "audit_recorded_at"} if date_from_audit else {}
+        )
         events.append(
             event(
                 f"lifecycle:{audit.pk}",
@@ -385,6 +405,7 @@ def _lifecycle_events(
                     "audit_id": audit.pk,
                     "transition": transition,
                     "recorded_at": audit.created_at.isoformat(),
+                    **date_evidence,
                     "paired_movement_id": movement.pk if paired else None,
                     "lifecycle_pairing_reliable": paired,
                     "closed_location_ids": [p.pk for p in closed],

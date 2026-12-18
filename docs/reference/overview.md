@@ -43,10 +43,11 @@ the box page's "Deactivation" markers. One read finds the boxes with an
 `active->inactive` audit whose JSON `box_id` is an integer equal to the box id,
 in the same institution: it uses the typed `AuditBoxId` expression and its
 index, so a legacy text id is never a candidate. For those boxes,
-`box_deactivation_events()` (`backend/apps/cultures/box_history.py`) reads each
+`box_chart_lifecycle_events()` (`backend/apps/cultures/box_history.py`) reads each
 box history source once for all of them, then runs the box page's own lifecycle
-projection, and the server returns its `lifecycle_audit` deactivation events as
-`lifecycle_events`. The query count is fixed: one read without a candidate,
+projection. `lifecycle_events` contains deactivations and audit-only
+reactivations. Paired reactivations are already represented by their movement.
+The query count is fixed: one read without a candidate,
 seven more with one or with many. The frontend draws these events with
 `projectBoxHistory()`, the box page projection. A box without such an audit
 gets `[]`.

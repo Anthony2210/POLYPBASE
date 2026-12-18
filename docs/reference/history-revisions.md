@@ -20,8 +20,10 @@ draw a line across it. Redaction does not rewrite the recorded movements or
 location periods.
 
 **Starting location and reactivation (December 7, 2026 decision).** A
-reactivation is one entry in the location history: its movement and its
-lifecycle audit pair into one row. The history's `starting_location` is a
+paired reactivation is one entry in the location history: its movement and its
+lifecycle audit pair into one row. An unpaired reactivation or qualification
+uses the audit's recorded time (`lifecycle_date_source: audit_recorded_at`),
+not an inferred movement time or destination. The history's `starting_location` is a
 read-only projection of the first known location. It is returned only at the
 real start of the box's location history: when another stored stay began
 before the anchor ends (for example the first record after a reactivation),

@@ -16,7 +16,7 @@ from apps.audit.models import AuditLog
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
-from .box_history import box_deactivation_events, box_history
+from .box_history import box_chart_lifecycle_events, box_history
 from .models import Box, BoxLocation, ThermalZone
 from .services import deactivate_box, reactivate_box
 
@@ -155,10 +155,61 @@ class OverviewDeactivationMarkerTests(TestCase):
         for offset, box in enumerate(self.boxes, start=3):
             self.stop_and_resume(box, offset)
         with self.assertNumQueries(LOADED_QUERIES):
-            events = box_deactivation_events(boxes=self.boxes)
+            events = box_chart_lifecycle_events(boxes=self.boxes)
         self.assertEqual(
             events, {box.pk: self.box_page_deactivations(box) for box in self.boxes}
         )
+
+    def test_overview_batch_matches_box_history_for_dangling_reactivation(self):
+        box = self.boxes[0]
+        stopped_at = datetime(2026, 8, 12, 9, tzinfo=timezone.utc)
+        resumed_at = datetime(2026, 8, 12, 11, tzinfo=timezone.utc)
+        with patch("django.utils.timezone.now", return_value=stopped_at):
+            deactivate_box(box=box, user=self.user, reason="Synthetic stop")
+        BoxLocation.objects.create(
+            box=box, thermal_zone=self.zone, starts_at=resumed_at
+        )
+        Box.objects.filter(pk=box.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone
+        )
+        box.refresh_from_db()
+        for organization in (self.organization, self.foreign_organization):
+            audit = self.audit(box.pk, organization=organization)
+            AuditLog.objects.filter(pk=audit.pk).update(
+                created_at=resumed_at,
+                metadata={
+                    **audit.metadata,
+                    "transition": "inactive->active",
+                    "movement_id": 90001,
+                },
+            )
+
+        expected = [
+            event
+            for event in box_history(box=box, user=self.user)["events"]
+            if event["provenance"] == "lifecycle_audit"
+        ]
+        with patch(
+            "apps.cultures.api_views.timezone.localdate",
+            return_value=date(2026, 10, 3),
+        ):
+            batch = self.client.get(
+                reverse("api_overview_active_boxes"),
+                {
+                    "chart_batch": "1",
+                    "box_ids": str(box.pk),
+                    "projection": "charts",
+                    "reference_date": "2026-10-03",
+                    "temperature_format": "shared",
+                },
+                HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+            )
+        self.assertEqual(batch.status_code, 200)
+        self.assertEqual(batch.json()["results"][0]["lifecycle_events"], expected)
+        self.assertEqual(self.get_overview()[box.pk]["lifecycle_events"], expected)
+        self.assertEqual(len(expected), 2)
+        self.assertEqual(expected[0]["occurred_at"], resumed_at.isoformat())
+        self.assertFalse(expected[0]["evidence"]["lifecycle_pairing_reliable"])
 
     def test_only_an_integer_box_id_of_the_same_institution_is_a_candidate(self):
         box = self.boxes[0]
@@ -167,12 +218,12 @@ class OverviewDeactivationMarkerTests(TestCase):
         self.audit(True)
         self.audit(box.pk, organization=self.foreign_organization)
         with self.assertNumQueries(LOOKUP_QUERIES):
-            self.assertEqual(box_deactivation_events(boxes=self.boxes), {})
+            self.assertEqual(box_chart_lifecycle_events(boxes=self.boxes), {})
         self.assertEqual(self.get_overview()[box.pk]["lifecycle_events"], [])
 
         self.audit(box.pk)
         with self.assertNumQueries(LOADED_QUERIES):
-            events = box_deactivation_events(boxes=self.boxes)
+            events = box_chart_lifecycle_events(boxes=self.boxes)
         self.assertEqual(list(events), [box.pk])
         self.assertEqual(len(events[box.pk]), 1)
         self.assertEqual(events[box.pk], self.box_page_deactivations(box))
