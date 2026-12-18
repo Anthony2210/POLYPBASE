@@ -1398,7 +1398,12 @@ class HistoricalMovementsTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         for event in response.json()["events"]:
             if event["provenance"] == "lifecycle_audit":
-                self.assertEqual(event["temporal_precision"], "unresolved")
+                if event["kind"] == "reactivation":
+                    self.assertEqual(
+                        event["occurred_at"], event["evidence"]["recorded_at"]
+                    )
+                else:
+                    self.assertEqual(event["temporal_precision"], "unresolved")
                 self.assertFalse(event["evidence"]["lifecycle_pairing_reliable"])
 
     def test_lifecycle_event_blocks_week_reconstruction(self):
