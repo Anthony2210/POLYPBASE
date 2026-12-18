@@ -2139,7 +2139,11 @@ class HistoricalLocationTransitionTests(TestCase):
             row for row in history["events"] if row["provenance"] == "lifecycle_audit"
         )
         self.assertEqual(event["kind"], "qualification")
-        self.assertEqual(event["temporal_precision"], "unresolved")
+        self.assertEqual(event["occurred_at"], event["evidence"]["recorded_at"])
+        self.assertEqual(
+            event["evidence"]["lifecycle_date_source"], "audit_recorded_at"
+        )
+        self.assertFalse(event["evidence"]["lifecycle_pairing_reliable"])
         self.assertIsNone(event["to_thermal_zone"])
 
     def test_legacy_earliest_eligible_mapping_gap_never_uses_later_reading_or_period(
