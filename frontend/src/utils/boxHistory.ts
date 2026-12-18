@@ -573,6 +573,14 @@ function lifecyclePresentation(
   pairs: Map<HistoryEvent, HistoryEvent>,
 ): HistoryEvent {
   if (!isMovementLifecycleAudit(event) || pairs.has(event)) return event;
+  if (
+    event.evidence.lifecycle_date_source === 'audit_recorded_at' &&
+    event.evidence.lifecycle_pairing_reliable === false &&
+    event.occurred_at === event.evidence.recorded_at &&
+    Number.isFinite(exactInstant(event))
+  ) {
+    return event;
+  }
   // This is a display projection only. Keep the entire original source,
   // including any claimed occurrence, without certifying it on the timeline.
   return {
@@ -597,6 +605,18 @@ export function historyTimelineEntries(
     locations.find((location) => location.thermal_zone.id === id)
       ?.thermal_zone ?? null;
   const pairs = uniqueLifecyclePairs(events);
+  const recordedReactivationIds = new Set(
+    events
+      .filter(
+        (event) =>
+          event.provenance === 'box_movement' && event.kind === 'reactivation',
+      )
+      .map((event) => event.recorded_movement_id)
+      .filter(
+        (id): id is number =>
+          typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+      ),
+  );
   const pairedAudits = new Map(
     [...pairs].map(([audit, movement]) => [movement, audit]),
   );
@@ -606,6 +626,15 @@ export function historyTimelineEntries(
     .filter(
       (event) =>
         !pairs.has(event) &&
+        !(
+          event.provenance === 'lifecycle_audit' &&
+          event.kind === 'reactivation' &&
+          event.evidence.lifecycle_pairing_reliable === false &&
+          Number.isSafeInteger(event.evidence.claimed_movement_id) &&
+          recordedReactivationIds.has(
+            event.evidence.claimed_movement_id as number,
+          )
+        ) &&
         event.kind !== 'location_evidence' &&
         !['transition_candidate', 'transition_assessment'].includes(
           event.provenance,
@@ -921,8 +950,28 @@ export function projectBoxHistory(
   const pairs = uniqueLifecyclePairs(events);
   const chartEvents: TrendEvent[] = [];
   const recordedIds = new Set<number>();
+  const recordedReactivationIds = new Set(
+    events
+      .filter(
+        (event) =>
+          event.provenance === 'box_movement' && event.kind === 'reactivation',
+      )
+      .map((event) => event.recorded_movement_id)
+      .filter(
+        (id): id is number =>
+          typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+      ),
+  );
   for (const source of events) {
     if (pairs.has(source)) continue;
+    if (
+      source.provenance === 'lifecycle_audit' &&
+      source.kind === 'reactivation' &&
+      source.evidence.lifecycle_pairing_reliable === false &&
+      Number.isSafeInteger(source.evidence.claimed_movement_id) &&
+      recordedReactivationIds.has(source.evidence.claimed_movement_id as number)
+    )
+      continue;
     const event = lifecyclePresentation(source, pairs);
     const interval = establishedHistoryWeek(event);
     if (interval) {

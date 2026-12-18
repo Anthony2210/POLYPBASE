@@ -32,6 +32,10 @@ function load(path, imports = {}, globals = {}) {
   return exports;
 }
 const history = load('utils/boxHistory.ts');
+const details = load('utils/boxDetailsHistory.ts', {
+  './boxHistory': history,
+  './userIdentity': load('utils/userIdentity.ts'),
+});
 const { fr, en } = loadI18n().translations;
 const t = (key) => en[key];
 const origin = { id: 1, name: 'Origin' },
@@ -1510,6 +1514,129 @@ test('only explicitly paired reactivation sources collapse, never timestamp coin
     project([move, { ...audit, evidence: {} }], []).events.length,
     1,
   );
+});
+
+test('unpaired lifecycle audits preserve a date explicitly sourced from the audit receipt', () => {
+  for (const kind of ['reactivation', 'qualification']) {
+    const recordedAt = '2026-02-11T13:00:00Z';
+    const audit = event(
+      'lifecycle:6',
+      kind,
+      recordedAt,
+      {
+        lifecycle_date_source: 'audit_recorded_at',
+        recorded_at: recordedAt,
+        paired_movement_id: null,
+        lifecycle_pairing_reliable: false,
+      },
+      {
+        provenance: 'lifecycle_audit',
+        from_thermal_zone: null,
+        to_thermal_zone: null,
+      },
+    );
+    const [row] = history.historyTimelineEntries([audit], [], []);
+    assert.equal(row.occurred_at, recordedAt);
+    assert.equal(row.recorded_movement_id, null);
+    assert.equal(row.to_thermal_zone, null);
+    const chartEvents = project([audit], []).events;
+    if (kind === 'reactivation') {
+      assert.equal(chartEvents.length, 1);
+      assert.equal(chartEvents[0].instant, recordedAt);
+    } else {
+      assert.equal(chartEvents.length, 0, 'qualification is not a resumption');
+    }
+  }
+});
+
+test('Details shows a dated unpaired reactivation, but keeps only its claimed live movement row', () => {
+  const recordedAt = '2026-07-06T09:30:00Z';
+  const audit = event(
+    'lifecycle:6',
+    'reactivation',
+    recordedAt,
+    {
+      lifecycle_date_source: 'audit_recorded_at',
+      recorded_at: recordedAt,
+      claimed_movement_id: 5,
+      paired_movement_id: null,
+      lifecycle_pairing_reliable: false,
+    },
+    {
+      provenance: 'lifecycle_audit',
+      from_thermal_zone: null,
+      to_thermal_zone: null,
+    },
+  );
+  const movement = event(
+    'movement:5',
+    'reactivation',
+    recordedAt,
+    {},
+    {
+      recorded_movement_id: 5,
+      from_thermal_zone: null,
+      to_thermal_zone: null,
+    },
+  );
+  const historyState = (events) => ({
+    events,
+    candidates: [],
+    assessments: [],
+    historicalTransitions: [],
+    startingLocation: null,
+  });
+  const buildRows = (events) =>
+    details
+      .buildBoxDetailsRows({
+        measurements: [],
+        timeline: [],
+        incoming: [],
+        history: historyState(events),
+        locations: [],
+        language: 'en',
+        t,
+      })
+      .filter((row) => row.kind === 'move');
+  const unpairedRows = buildRows([audit]);
+  assert.equal(unpairedRows.length, 1);
+  assert.equal(unpairedRows[0].eventKind, 'reactivation');
+  assert.equal(unpairedRows[0].eventLabel, en.historyReactivation);
+  assert.equal(unpairedRows[0].dateTime, recordedAt);
+  assert.equal(unpairedRows[0].to, undefined);
+
+  const qualification = event(
+    'lifecycle:8',
+    'qualification',
+    recordedAt,
+    {
+      lifecycle_date_source: 'audit_recorded_at',
+      recorded_at: recordedAt,
+      paired_movement_id: null,
+      lifecycle_pairing_reliable: false,
+    },
+    {
+      provenance: 'lifecycle_audit',
+      from_thermal_zone: null,
+      to_thermal_zone: null,
+    },
+  );
+  assert.equal(buildRows([qualification]).length, 0);
+
+  const duplicateAudit = { ...audit, id: 'lifecycle:7' };
+  for (const events of [
+    [audit, movement],
+    [audit, duplicateAudit, movement],
+  ]) {
+    const duplicateRows = buildRows(events);
+    assert.equal(duplicateRows.length, 1);
+    assert.equal(duplicateRows[0].id, 'move:movement:5');
+    assert.equal(duplicateRows[0].eventKind, 'reactivation');
+    const chartMarkers = project(events, []).events;
+    assert.equal(chartMarkers.length, 1);
+    assert.equal(chartMarkers[0].id, movement.id);
+  }
+  assert.equal(audit.evidence.paired_movement_id, null);
 });
 
 test('timeline collapses unique explicit lifecycle pairs without losing correction or audit evidence', () => {

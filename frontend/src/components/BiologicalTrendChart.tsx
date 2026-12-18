@@ -330,17 +330,21 @@ function resolveLifecycleGaps(
       start: period.end,
       end: covered.find((next) => next.start > period.end)?.start ?? Infinity,
     }));
-  // Lifecycle evidence also preserves gaps when location periods are unavailable.
+  // A later stay only bounds a gap when dated reactivation evidence exists.
   for (const stopped of events.filter(
     (event) => event.kind === 'deactivation',
   )) {
     const start = instant(stopped.instant ?? stopped.date);
-    const end = Math.min(
+    const reactivation = Math.min(
       ...events
         .filter((event) => event.kind === 'reactivation')
         .map((event) => instant(event.instant ?? event.date))
         .filter((time) => time >= start),
     );
+    const nextLocation = periods.find((period) => period.start >= start)?.start;
+    const end = Number.isFinite(reactivation)
+      ? Math.min(reactivation, nextLocation ?? Infinity)
+      : Infinity;
     if (Number.isFinite(start) && end > start) gaps.push({ start, end });
   }
   return gaps;
