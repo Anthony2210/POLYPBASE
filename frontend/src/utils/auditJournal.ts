@@ -167,6 +167,7 @@ const FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
   probe: 'auditObjectProbe',
   role: 'commonMembershipRole',
   salinite_psu: 'commonSalinityPsu',
+  scientific_name: 'taxonomyScientificName',
   species_name: 'auditObjectSpecies',
   status: 'auditMetaStatus',
   statut: 'auditMetaStatus',
@@ -177,6 +178,7 @@ const FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
   temperature_watch_threshold_c: 'institutionSettingsWatchThresholdLabel',
   volume_litres: 'auditMetaVolumeLiters',
   week_count: 'auditMetaWeekCount',
+  worms_aphia_id: 'auditFieldWormsAphiaId',
 };
 
 const STATUS_VALUE_KEYS: Record<string, TranslationKey> = {

@@ -1067,6 +1067,20 @@
       "source_sha256": "33831ae24e4ce9b15ff7f18e1cf2d4959dd19bf758a79a45f3d4959d2a0db8e6"
     }
   },
+  "auditActionInstitutionSpeciesNameChangedText": {
+    "fr": {
+      "source_sha256": "27ec8e38c3c70a520d251b8aad1ea24f70bf8c2c6a6cc1d604fd09a990ffbff2",
+      "status": "ai"
+    },
+    "en": {
+      "source_sha256": "27ec8e38c3c70a520d251b8aad1ea24f70bf8c2c6a6cc1d604fd09a990ffbff2",
+      "status": "ai"
+    },
+    "ja": {
+      "source_sha256": "7a2064167ac6d556a97bbe87b800ff3cb460b75d2001fc51e1f3d9e681e7e624",
+      "status": "ai"
+    }
+  },
   "auditActionInstitutionSpeciesRegisteredText": {
     "fr": {
       "status": "ai",
@@ -1107,6 +1121,34 @@
     "ja": {
       "status": "ai",
       "source_sha256": "5d5bc45034a21580a0375628303269f4112ab4f74a7c48c5fe255b2ee8cb7d96"
+    }
+  },
+  "auditActionInstitutionSpeciesWormsChangedText": {
+    "fr": {
+      "source_sha256": "5decda96f33166cfcd233fa0acd787f5eb97322391563e06a1d8f1a0be5166bb",
+      "status": "ai"
+    },
+    "en": {
+      "source_sha256": "5decda96f33166cfcd233fa0acd787f5eb97322391563e06a1d8f1a0be5166bb",
+      "status": "ai"
+    },
+    "ja": {
+      "source_sha256": "55f1ff1c9aeef192d8dba16ff4d111126e5d0f308020301f7720862996c514a5",
+      "status": "ai"
+    }
+  },
+  "auditActionInstitutionSpeciesWormsLinkedText": {
+    "fr": {
+      "source_sha256": "6a9b6070eae34284da4d0af0db6d690c818689c34501eb2dec48b0f76862a511",
+      "status": "ai"
+    },
+    "en": {
+      "source_sha256": "6a9b6070eae34284da4d0af0db6d690c818689c34501eb2dec48b0f76862a511",
+      "status": "ai"
+    },
+    "ja": {
+      "source_sha256": "d336d4f243c999d9f47de79a318ddf3bec3732935739fa94b90e6f4481010fec",
+      "status": "ai"
     }
   },
   "auditActionInstitutionSpeciesWormsNameUpdatedFallbackText": {
@@ -1163,6 +1205,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "6fe172993735e1f0a20c0522ccb71e7e439bd912fc32e2ff9ab5bdb49df2d298"
+    }
+  },
+  "auditActionInstitutionSpeciesWormsRemovedText": {
+    "fr": {
+      "source_sha256": "73538f0f83cc0dc1760361e6c7c422d7754a81ba89ba6dce203145625240549c",
+      "status": "ai"
+    },
+    "en": {
+      "source_sha256": "73538f0f83cc0dc1760361e6c7c422d7754a81ba89ba6dce203145625240549c",
+      "status": "ai"
+    },
+    "ja": {
+      "source_sha256": "aabaae8cf33eeedca9834dbc58738b6d7380f824f91145b6a7b2cbfc15caece3",
+      "status": "ai"
     }
   },
   "auditActionLocationBlockCreatedText": {
@@ -2956,6 +3012,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "c417cb88e3fdd02c335b9b4a6b8a34268d5636e897f5436d5394ed79378a2fd1"
+    }
+  },
+  "auditFieldWormsAphiaId": {
+    "fr": {
+      "source_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0",
+      "status": "ai"
+    },
+    "en": {
+      "source_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0",
+      "status": "ai"
+    },
+    "ja": {
+      "source_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0",
+      "status": "ai"
     }
   },
   "auditInlineBoxActivated": {

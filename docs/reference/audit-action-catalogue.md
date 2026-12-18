@@ -53,6 +53,12 @@ For `box_location_recorded`, select the headline variant only from an explicit
 `reactivation`. Missing or `unclassified` uses the neutral headline. If the
 box code is missing, use the box-free fallback regardless of movement kind.
 
+For `institution_species_updated`, use only the allowlisted scientific-name
+and AphiaID pairs from `metadata.changes`. The name-only variant takes its two
+labels from the recorded pair; AphiaID-only variants distinguish linking,
+changing, and removing the reference. The paired profile association is hidden
+from journals, not removed from the audit log.
+
 ## Privacy and legacy evidence
 
 Build facts from an explicit allowlist of authorized domain values. A typed

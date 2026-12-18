@@ -180,6 +180,82 @@ describe('AuditJournalView', () => {
     expect(onOpenBoxByCode).toHaveBeenCalledWith('JRN-AAA-1.001');
   });
 
+  it.each<{
+    variant: string;
+    title: string;
+    facts?: JournalEntry['facts'];
+    details: JournalEntry['details'];
+    detailText?: RegExp;
+  }>([
+    {
+      variant: 'WormsLinked',
+      title: 'Référence WoRMS liée à Aurelia fixture',
+      details: { worms_aphia_id: 1001 },
+      detailText: /AphiaID 1001/u,
+    },
+    {
+      variant: 'WormsChanged',
+      title: 'Référence WoRMS changée pour Aurelia fixture',
+      details: { worms_aphia_id: { before: 1001, after: 1002 } },
+      detailText: /AphiaID.*1001.*→.*1002/u,
+    },
+    {
+      variant: 'WormsRemoved',
+      title: 'Référence WoRMS retirée de Aurelia fixture',
+      details: { worms_aphia_id: 1002 },
+      detailText: /AphiaID 1002/u,
+    },
+    {
+      variant: 'NameChanged',
+      title: "Nom de l'espèce changé : Fixture alpha → Fixture beta",
+      facts: { before: 'Fixture alpha', after: 'Fixture beta' },
+      details: {},
+    },
+    {
+      variant: 'Updated',
+      title: 'Fiche de l’espèce Aurelia fixture modifiée dans la structure',
+      details: {
+        scientific_name: { before: 'Fixture alpha', after: 'Aurelia fixture' },
+        worms_aphia_id: 1003,
+      },
+      detailText:
+        /Nom scientifique.*Fixture alpha.*→.*Aurelia fixture.*AphiaID 1003/u,
+    },
+  ])(
+    'renders the species edit $variant title and plain-text details',
+    async ({ variant, title, facts, details, detailText }) => {
+      vi.mocked(apiGet).mockResolvedValueOnce(
+        makeResponse({
+          results: [
+            makeEntry({
+              box: null,
+              location: null,
+              action_code: 'institution_species_updated',
+              group: 'references',
+              sentence_key: `auditActionInstitutionSpecies${variant}Text`,
+              facts: facts ?? { species: 'Aurelia fixture' },
+              details,
+            }),
+          ],
+        }),
+      );
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode="admin"
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+
+      const row = await screen.findByRole('article');
+      expect(row.textContent).toContain(title);
+      if (detailText) expect(row.textContent).toMatch(detailText);
+      expect(within(row).queryByRole('link')).toBeNull();
+    },
+  );
+
   it('offers correction only for rows carrying the scoped measurement handle', async () => {
     const editableMeasurement = {
       id: 12,

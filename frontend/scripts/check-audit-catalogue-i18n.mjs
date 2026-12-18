@@ -57,8 +57,17 @@ export function checkCatalogueTranslations(manifest, inventory) {
       const required = expected.filter((name) => facts[name].required === true);
       checkString(fallback_sentence_key, required, headline);
     }
-    for (const key of Object.values(sentence_variants))
-      checkString(key, expected, headline);
+    for (const variant of Object.values(sentence_variants)) {
+      if (typeof variant === 'string') {
+        checkString(variant, expected, headline);
+      } else {
+        checkString(
+          variant.sentence_key,
+          [...variant.sentence_facts].sort(),
+          headline,
+        );
+      }
+    }
   }
   for (const key of Object.values(manifest.labels)) checkString(key, []);
   for (const { label_key } of manifest.groups) checkString(label_key, []);
