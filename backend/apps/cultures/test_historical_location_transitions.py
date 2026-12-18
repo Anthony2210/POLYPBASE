@@ -317,6 +317,13 @@ class HistoricalLocationTransitionTests(TestCase):
             target_temperature_c=Decimal("20.0"),
         )
         self.box = self.make_box("TRS-LAB-1.001", "001")
+        for index, zone in enumerate((self.zone15, self.zone10, self.zone20), start=1):
+            mapping_box = self.make_box(f"TRS-LAB-1.M{index:03d}", f"M{index:03d}")
+            BoxLocation.objects.create(
+                box=mapping_box,
+                thermal_zone=zone,
+                starts_at=paris(2026, 2, 1),
+            )
 
     def make_box(self, code, number, organization=None, strain=None):
         return Box.objects.create(
@@ -440,10 +447,10 @@ class HistoricalLocationTransitionTests(TestCase):
         self.observe(8, "10")
         exits = self.zone_list(self.zone15, direction="departure")
         entries = self.zone_list(self.zone10, direction="arrival")
-        self.assertEqual((exits["count"], entries["count"]), (1, 1))
-        self.assertEqual(self.zone_list(self.zone15, direction="arrival")["count"], 0)
+        self.assertEqual((exits["count"], entries["count"]), (1, 2))
+        self.assertEqual(self.zone_list(self.zone15, direction="arrival")["count"], 1)
         self.assertEqual(self.zone_list(self.zone10, direction="departure")["count"], 0)
-        self.assertEqual(self.zone_list(self.zone20)["count"], 0)
+        self.assertEqual(self.zone_list(self.zone20)["count"], 1)
         exit_row, entry_row = exits["results"][0], entries["results"][0]
         self.assertEqual(exit_row["transition_id"], entry_row["transition_id"])
         self.assertEqual(exit_row["transition_id"], self.only()["id"])
@@ -498,10 +505,10 @@ class HistoricalLocationTransitionTests(TestCase):
             starts_at=paris(2026, 11, 2),
         )
         payload = self.zone_list(self.zone15, limit=1)
-        self.assertEqual(payload["count"], 2)
+        self.assertEqual(payload["count"], 3)
         self.assertIsNotNone(payload["results"][0]["occurred_at"])
         second = self.zone_list(self.zone15, limit=1, offset=1)
-        self.assertEqual(second["count"], 2)
+        self.assertEqual(second["count"], 3)
         self.assertIn("transition_id", second["results"][0])
 
     def test_07_existing_movement_absorbs_transition(self):
@@ -518,7 +525,7 @@ class HistoricalLocationTransitionTests(TestCase):
         self.assertEqual(row["status"], "already_represented")
         self.assertEqual(row["representation"]["event_id"], f"movement:{movement.pk}")
         self.assertFalse(row["adds_location_history"])
-        self.assertEqual(self.zone_list(self.zone15)["count"], 0)
+        self.assertEqual(self.zone_list(self.zone15)["count"], 1)
 
     def test_accepted_reconstruction_absorbs_transition(self):
         self.observe(7, "15")
@@ -686,15 +693,102 @@ class HistoricalLocationTransitionTests(TestCase):
             (row["from_environment_c"], row["to_environment_c"]), ("15", "25")
         )
         self.assertFalse(row["adds_location_history"])
-        self.assertEqual(self.zone_list(self.zone15)["count"], 0)
-        ThermalZone.objects.create(
+        self.assertEqual(self.zone_list(self.zone15)["count"], 1)
+        second = ThermalZone.objects.create(
             organization=self.org,
             name="Second 25",
             target_temperature_c=Decimal("25.0"),
         )
-        ThermalZone.objects.create(
+        third = ThermalZone.objects.create(
             organization=self.org, name="Third 25", target_temperature_c=Decimal("25.0")
         )
+        self._add_mapping_period(second)
+        self._add_mapping_period(third)
+        self.assertEqual(self.only()["blockers"], ["location_mapping_ambiguous"])
+
+    def _add_mapping_period(self, zone, *, box=None, start=None):
+        box = box or self.make_box(f"TRS-LAB-1.M{zone.pk}", f"M{zone.pk}")
+        return BoxLocation.objects.create(
+            box=box,
+            thermal_zone=zone,
+            starts_at=start or paris(2026, 2, 1),
+        )
+
+    def test_unique_pre_cutoff_period_mapping_establishes_and_lists_transition(self):
+        self._add_mapping_period(self.zone15)
+        self._add_mapping_period(self.zone10)
+        ThermalZone.objects.create(
+            organization=self.org,
+            name="New 15 degree zone",
+            target_temperature_c=Decimal("15.0"),
+        )
+        ThermalZone.objects.create(
+            organization=self.org,
+            name="New 10 degree zone",
+            target_temperature_c=Decimal("10.0"),
+        )
+        self.observe(7, "15")
+        self.observe(8, "10")
+
+        transition = self.only()
+        self.assertEqual(transition["status"], "established")
+        self.assertEqual(transition["from_thermal_zone"]["id"], self.zone15.pk)
+        self.assertEqual(transition["to_thermal_zone"]["id"], self.zone10.pk)
+        historical_rows = self.zone_list(self.zone15)["results"]
+        self.assertIn(
+            transition["id"],
+            [
+                row["transition_id"]
+                for row in historical_rows
+                if row.get("transition_id")
+            ],
+        )
+
+    def test_two_pre_cutoff_zones_for_same_setpoint_remain_ambiguous(self):
+        self._add_mapping_period(self.zone15)
+        second = ThermalZone.objects.create(
+            organization=self.org,
+            name="Second historical 15 degree zone",
+            target_temperature_c=Decimal("15.0"),
+        )
+        self._add_mapping_period(second)
+        self._add_mapping_period(self.zone10)
+        self.observe(7, "15")
+        self.observe(8, "10")
+
+        self.assertEqual(self.only()["blockers"], ["location_mapping_ambiguous"])
+
+    def test_post_cutoff_period_does_not_make_zone_a_historical_mapping(self):
+        self._add_mapping_period(self.zone15)
+        self._add_mapping_period(self.zone10)
+        created_later = ThermalZone.objects.create(
+            organization=self.org,
+            name="Later 15 degree zone",
+            target_temperature_c=Decimal("15.0"),
+        )
+        self._add_mapping_period(created_later, start=paris(2026, 10, 5))
+        self.observe(7, "15")
+        self.observe(8, "10")
+
+        self.assertEqual(self.only()["from_thermal_zone"]["id"], self.zone15.pk)
+
+    def test_other_institution_period_does_not_resolve_local_setpoint(self):
+        self._add_mapping_period(self.zone10)
+        foreign_zone = ThermalZone.objects.create(
+            organization=self.other,
+            name="Foreign 15 degree zone",
+            target_temperature_c=Decimal("15.0"),
+        )
+        BoxLocation.objects.filter(thermal_zone=self.zone15).delete()
+        foreign_box = self.make_box("TRS-OTHER-1.001", "001", organization=self.other)
+        BoxLocation.objects.create(
+            box=foreign_box,
+            thermal_zone=foreign_zone,
+            starts_at=paris(2026, 2, 1),
+        )
+        self.observe(7, "15")
+        self.observe(8, "10")
+
         self.assertEqual(self.only()["blockers"], ["location_mapping_ambiguous"])
 
     def test_hidden_evidence_adds_no_zone_rows_or_historical_counts(self):
@@ -738,14 +832,29 @@ class HistoricalLocationTransitionTests(TestCase):
                     self.assertEqual(len(transitions), 1)
                     self.assertTrue(transitions[0]["blockers"])
                 for zone in (self.zone15, self.zone10, self.zone20):
-                    self.assertEqual(self.zone_list(zone)["count"], 0)
+                    self.assertFalse(
+                        any(
+                            row.get("transition_id")
+                            for row in self.zone_list(zone)["results"]
+                        )
+                    )
                     summary = self.zone_summary(zone)
                     self.assertEqual(
                         summary["historical_counts"],
                         {"entry_count": 0, "exit_count": 0},
                     )
-                    self.assertEqual(summary["recent_arrivals"], [])
-                    self.assertEqual(summary["recent_departures"], [])
+                    self.assertFalse(
+                        any(
+                            row.get("transition_id")
+                            for row in summary["recent_arrivals"]
+                        )
+                    )
+                    self.assertFalse(
+                        any(
+                            row.get("transition_id")
+                            for row in summary["recent_departures"]
+                        )
+                    )
                 self.assertEqual(
                     before,
                     list(
@@ -777,7 +886,7 @@ class HistoricalLocationTransitionTests(TestCase):
         )
         source = foreign_reading.evidences.values().get()
 
-        with self.assertNumQueries(7):
+        with self.assertNumQueries(8):
             rows = self.transitions()
         history = self.box_history()
         for transitions in (rows, history["historical_transitions"]):
@@ -790,7 +899,7 @@ class HistoricalLocationTransitionTests(TestCase):
             self.assertEqual(
                 row["destination_observation"]["reading_id"], local_next.pk
             )
-        self.assertEqual(self.zone_list(self.zone20)["count"], 0)
+        self.assertEqual(self.zone_list(self.zone20)["count"], 1)
         self.assertEqual(
             history["starting_location"]["thermal_zone"]["id"], self.zone15.pk
         )
@@ -1021,13 +1130,13 @@ class HistoricalLocationTransitionTests(TestCase):
     def test_query_count_does_not_grow_with_boxes(self):
         self.observe(7, "15")
         self.observe(8, "10")
-        with self.assertNumQueries(7):
+        with self.assertNumQueries(8):
             self.transitions()
         for number in range(6, 10):
             box = self.make_box(f"TRS-LAB-1.{number:03d}", f"{number:03d}")
             self.observe(7, "15", box=box)
             self.observe(8, "10", box=box)
-        with self.assertNumQueries(7):
+        with self.assertNumQueries(8):
             self.assertEqual(len(self.transitions()), 5)
 
     def reference_rows(self, zone, direction=None):
@@ -1077,7 +1186,10 @@ class HistoricalLocationTransitionTests(TestCase):
         self.observe(8, "15.0", box=constant)
         spy = self.spy_projection()
         projection.zone_history_rows(zone=self.zone15)
-        spy.assert_called_once_with(organization_id=self.org.pk, box_ids=[self.box.pk])
+        call = spy.call_args
+        self.assertEqual(call.kwargs["organization_id"], self.org.pk)
+        self.assertEqual(call.kwargs["box_ids"], [self.box.pk])
+        self.assertIn("zones_by_temperature", call.kwargs)
 
     def test_no_reconstruction_without_candidates_or_with_ambiguous_setpoint(self):
         self.observe(7, "20")
@@ -1141,19 +1253,28 @@ class HistoricalLocationTransitionTests(TestCase):
         arrivals = self.zone_list(self.zone15, direction="arrival", limit=4)
         departures = self.zone_list(self.zone15, direction="departure", limit=4)
         summary = self.zone_summary(self.zone15)
+        historical_arrivals = [
+            row for row in arrivals["results"] if row.get("transition_id")
+        ]
+        historical_departures = [
+            row for row in departures["results"] if row.get("transition_id")
+        ]
         self.assertEqual(
             summary["historical_counts"],
-            {"entry_count": arrivals["count"], "exit_count": departures["count"]},
+            {"entry_count": 6, "exit_count": 6},
         )
-        self.assertEqual((arrivals["count"], departures["count"]), (6, 6))
+        self.assertEqual((len(historical_arrivals), len(historical_departures)), (4, 4))
+        self.assertEqual((arrivals["count"], departures["count"]), (7, 6))
         pages = [
             row
-            for offset in (0, 4)
+            for offset in (0, 4, 8)
             for row in self.zone_list(
                 self.zone15, direction="arrival", limit=4, offset=offset
             )["results"]
         ]
-        self.assertEqual(len({row["transition_id"] for row in pages}), 6)
+        self.assertEqual(
+            len({row["transition_id"] for row in pages if row.get("transition_id")}), 6
+        )
         self.assertEqual(
             [row["transition_id"] for row in summary["recent_arrivals"]],
             [row["transition_id"] for row in pages[:3]],
@@ -1332,6 +1453,7 @@ class HistoricalLocationTransitionTests(TestCase):
             name="Zero setpoint",
             target_temperature_c=Decimal("0"),
         )
+        self._add_mapping_period(zero)
         ThermalZone.objects.create(
             organization=self.other,
             name="Foreign zero",
@@ -1379,6 +1501,7 @@ class HistoricalLocationTransitionTests(TestCase):
             name="Another zero",
             target_temperature_c=Decimal("0"),
         )
+        self._add_mapping_period(competing)
         self.assertIsNone(self.box_history()["starting_location"])
         ThermalZone.objects.filter(pk__in=[zero.pk, competing.pk]).update(
             target_temperature_c=None
@@ -1830,9 +1953,10 @@ class HistoricalLocationTransitionTests(TestCase):
         BoxLocation.objects.create(
             box=self.box, thermal_zone=self.zone10, starts_at=paris(2026, 1, 1)
         )
-        ThermalZone.objects.create(
+        another = ThermalZone.objects.create(
             organization=self.org, name="Another 15", target_temperature_c=Decimal("15")
         )
+        self._add_mapping_period(another)
         self.assertIsNone(self.box_history()["starting_location"])
         self.zone15.target_temperature_c = None
         self.zone15.save()
@@ -2164,6 +2288,7 @@ class HistoricalLocationTransitionTests(TestCase):
         competing = ThermalZone.objects.create(
             organization=self.org, name="Another 15", target_temperature_c=Decimal("15")
         )
+        self._add_mapping_period(competing)
         self.assertIsNone(self.box_history()["starting_location"])
         ThermalZone.objects.filter(pk__in=[competing.pk, self.zone15.pk]).update(
             target_temperature_c=None
@@ -2834,11 +2959,12 @@ class HistoricalLocationTransitionTests(TestCase):
         with patch.object(
             projection, "_approved_starting_evidence_ids", return_value={evidence.pk}
         ):
-            ThermalZone.objects.create(
+            competing = ThermalZone.objects.create(
                 organization=self.org,
                 name="Another 15",
                 target_temperature_c=Decimal("15"),
             )
+            self._add_mapping_period(competing)
             self.assertIsNone(self.box_history()["starting_location"])
             ThermalZone.objects.filter(
                 organization=self.org, target_temperature_c=Decimal("15")
@@ -2983,9 +3109,10 @@ class HistoricalLocationTransitionTests(TestCase):
         )
 
     def test_ambiguous_mapping_with_invalid_source_keeps_recorded_conflict(self):
-        ThermalZone.objects.create(
+        competing = ThermalZone.objects.create(
             organization=self.org, name="Another 15", target_temperature_c=Decimal("15")
         )
+        self._add_mapping_period(competing)
         self.assert_mapping_gap_retains_recorded_conflict_with_invalid_source(
             "location_mapping_ambiguous"
         )

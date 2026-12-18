@@ -60,6 +60,7 @@ from .historical_location_transitions import (
     _approved_starting_evidence_ids,
     _before_cutoff,
     _observations,
+    _zones_by_temperature,
     _zone_for,
     rule_applies,
 )
@@ -111,6 +112,7 @@ def load_box_thermal_sources(
             .order_by("pk")
             .values(
                 "id",
+                "name",
                 "target_temperature_c",
             )
         )
@@ -461,10 +463,7 @@ def _historical_evidence(box, zones, start, end):
     # Only persisted reviewed proof can exempt an existing identity mismatch;
     # this never creates an alias or extends the approved institution/cutoff.
     approved = _approved_starting_evidence_ids(mismatched, using=sources.db)
-    by_temperature = defaultdict(list)
-    for zone in zones:
-        if zone["target_temperature_c"] is not None:
-            by_temperature[zone["target_temperature_c"]].append(zone)
+    by_temperature = _zones_by_temperature(box.organization_id, zones)
     for observation in _observations(
         eligible, by_reading, box.global_code, approved_evidence_ids=approved
     ):
