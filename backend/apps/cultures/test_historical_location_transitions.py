@@ -886,7 +886,7 @@ class HistoricalLocationTransitionTests(TestCase):
         )
         source = foreign_reading.evidences.values().get()
 
-        with self.assertNumQueries(8):
+        with self.assertNumQueries(7):
             rows = self.transitions()
         history = self.box_history()
         for transitions in (rows, history["historical_transitions"]):
@@ -1130,13 +1130,13 @@ class HistoricalLocationTransitionTests(TestCase):
     def test_query_count_does_not_grow_with_boxes(self):
         self.observe(7, "15")
         self.observe(8, "10")
-        with self.assertNumQueries(8):
+        with self.assertNumQueries(7):
             self.transitions()
         for number in range(6, 10):
             box = self.make_box(f"TRS-LAB-1.{number:03d}", f"{number:03d}")
             self.observe(7, "15", box=box)
             self.observe(8, "10", box=box)
-        with self.assertNumQueries(8):
+        with self.assertNumQueries(7):
             self.assertEqual(len(self.transitions()), 5)
 
     def reference_rows(self, zone, direction=None):
@@ -1397,7 +1397,7 @@ class HistoricalLocationTransitionTests(TestCase):
         self.assertEqual((small.call_count, large.call_count), (1, 1))
         self.assertEqual(len(large.call_args.args[0]), 2)
         self.assertEqual(len(large_queries), len(small_queries))
-        self.assertEqual(len(large_queries), 10)
+        self.assertEqual(len(large_queries), 9)
 
     def test_box_history_links_only_exact_period_candidates(self):
         self.observe(7, "15")

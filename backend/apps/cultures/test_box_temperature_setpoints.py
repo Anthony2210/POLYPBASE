@@ -741,7 +741,7 @@ class BoxTemperatureSetpointTests(TestCase):
         # A first request establishes the session outside the measurement.
         self.get()
         # The reconstructed-move projection adds a fixed number of queries.
-        with self.assertNumQueries(21):
+        with self.assertNumQueries(20):
             self.assertTrue(self.get().json()["results"])
         for index in range(3, 12):
             self.reading(date(2026, 1, 5) + timedelta(weeks=index), "15.0")
@@ -751,5 +751,5 @@ class BoxTemperatureSetpointTests(TestCase):
                 computed_from_probes=index % 2 == 0,
             )
         self.location(self.zero_zone, "2026-09-01T12:00:00", unknown=True)
-        with self.assertNumQueries(21):
+        with self.assertNumQueries(20):
             self.assertTrue(self.get().json()["results"])

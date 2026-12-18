@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
 from django.db import connections
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 
 from apps.measurements.historical_temperature_identity import temperature_source_matches
 from apps.measurements.historical_temperature_source import SOURCES, canonical_box
@@ -231,24 +231,32 @@ def _observation_payload(observation):
 
 def _zones_by_temperature(organization_id, zones=None):
     """Map setpoints to zones with pre-cutoff location periods in this institution."""
+    historical_periods = BoxLocation.objects.filter(
+        box__organization_id=organization_id,
+        thermal_zone_id=OuterRef("pk"),
+        starts_at__lt=_monday_instant(HISTORICAL_CUTOFF),
+    )
     if zones is None:
         zones = list(
             ThermalZone.objects.filter(
                 organization_id=organization_id, target_temperature_c__isnull=False
             )
+            .annotate(has_historical_period=Exists(historical_periods))
             .order_by("pk")
-            .values("id", "name", "target_temperature_c")
+            .values("id", "name", "target_temperature_c", "has_historical_period")
         )
-    historical_zone_ids = set(
-        BoxLocation.objects.filter(
-            box__organization_id=organization_id,
-            thermal_zone__organization_id=organization_id,
-            starts_at__lt=_monday_instant(HISTORICAL_CUTOFF),
+        historical_zone_ids = None
+    else:
+        historical_zone_ids = set(
+            BoxLocation.objects.filter(
+                box__organization_id=organization_id,
+                thermal_zone__organization_id=organization_id,
+                starts_at__lt=_monday_instant(HISTORICAL_CUTOFF),
+            )
+            .values("thermal_zone_id")
+            .annotate(period_count=Count("pk"))
+            .values_list("thermal_zone_id", flat=True)
         )
-        .values("thermal_zone_id")
-        .annotate(period_count=Count("pk"))
-        .values_list("thermal_zone_id", flat=True)
-    )
     zones_by_temperature = defaultdict(list)
     for zone in zones:
         temperature = zone["target_temperature_c"]
@@ -258,7 +266,11 @@ def _zones_by_temperature(organization_id, zones=None):
             {
                 "id": zone["id"],
                 "name": zone.get("name"),
-                "historical": zone["id"] in historical_zone_ids,
+                "historical": (
+                    zone["has_historical_period"]
+                    if historical_zone_ids is None
+                    else zone["id"] in historical_zone_ids
+                ),
             }
         )
     return zones_by_temperature
