@@ -1,0 +1,130 @@
+@layer pages {
+  .screen {
+    display: grid;
+    min-height: 100dvh;
+    padding: clamp(24px, 5vw, 72px);
+    place-items: center;
+    background: var(--color-page);
+  }
+
+  .content {
+    display: grid;
+    width: min(880px, 100%);
+    grid-template-columns: minmax(220px, 0.7fr) minmax(340px, 1fr);
+    align-items: center;
+    gap: clamp(32px, 7vw, 90px);
+  }
+
+  .brand {
+    display: grid;
+    align-content: center;
+    gap: var(--space-3);
+  }
+
+  .brand :global(.brand-mark) {
+    width: 62px;
+    height: 72px;
+  }
+
+  .brand strong {
+    font-size: var(--font-size-ui-250);
+    font-style: italic;
+    line-height: var(--line-height-single);
+  }
+
+  .form {
+    display: grid;
+    padding: clamp(24px, 4vw, 42px);
+    gap: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-top: 4px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+  }
+
+  .form header {
+    margin-bottom: var(--space-2);
+  }
+
+  .form h1 {
+    margin-bottom: var(--space-2);
+    font-size: var(--font-size-ui-200);
+  }
+
+  .form header p {
+    margin: 0;
+    color: var(--color-muted);
+  }
+
+  .form label {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .error,
+  .success {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+  }
+
+  .error {
+    color: var(--color-feedback-error);
+    background: var(--color-danger-soft);
+  }
+
+  .success {
+    color: var(--color-feedback-success);
+    background: var(--color-success-soft);
+  }
+
+  .link {
+    width: max-content;
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-bold);
+    text-decoration: none;
+  }
+
+  .link:hover {
+    text-decoration: underline;
+  }
+
+  .submit {
+    min-height: var(--control-height);
+    color: var(--color-on-solid);
+    font-weight: var(--font-weight-heavy);
+    background: var(--color-primary);
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .submit:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+
+  @media (max-width: 759px) {
+    .screen {
+      padding: var(--space-4);
+    }
+
+    .content {
+      grid-template-columns: 1fr;
+      gap: var(--space-5);
+    }
+
+    .brand {
+      justify-items: center;
+      text-align: center;
+    }
+
+    .brand strong {
+      font-size: var(--font-size-ui-200);
+    }
+
+    .form {
+      padding: var(--space-5);
+    }
+  }
+}

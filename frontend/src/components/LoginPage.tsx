@@ -1,7 +1,8 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ApiError, apiEnsureCsrfCookie, apiPost } from '../api/client';
 import { setStoredInterfaceLanguage, type Translator } from '../i18n';
+import styles from './AuthLayout.module.css';
 
 type SessionLoginResponse = {
   interface_language: string;
@@ -18,9 +19,13 @@ export default function LoginPage({
   t,
   skipOrganizationContext = false,
 }: Props) {
-  const requestOptions = skipOrganizationContext
-    ? { skipOrganizationContext: true, cache: 'no-store' as const }
-    : undefined;
+  const requestOptions = useMemo(
+    () =>
+      skipOrganizationContext
+        ? { skipOrganizationContext: true, cache: 'no-store' as const }
+        : undefined,
+    [skipOrganizationContext],
+  );
   const emailRef = useRef<HTMLInputElement | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +40,7 @@ export default function LoginPage({
   useEffect(() => {
     emailRef.current?.focus();
     void apiEnsureCsrfCookie(requestOptions).catch(() => undefined);
-  }, [skipOrganizationContext]);
+  }, [requestOptions]);
 
   async function handleForgotSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,9 +101,12 @@ export default function LoginPage({
   }
 
   return (
-    <main className="login-screen">
-      <section className="login-content" aria-labelledby="login-title">
-        <div className="login-brand">
+    <main className={`${styles.screen} login-screen`}>
+      <section
+        className={`${styles.content} login-content`}
+        aria-labelledby="login-title"
+      >
+        <div className={`${styles.brand} login-brand`}>
           <span className="brand-mark" aria-hidden="true">
             <img src="/jellyfish.svg" alt="" />
           </span>
@@ -109,7 +117,10 @@ export default function LoginPage({
         </div>
 
         {isForgotMode ? (
-          <form className="login-form" onSubmit={handleForgotSubmit}>
+          <form
+            className={`${styles.form} login-form`}
+            onSubmit={handleForgotSubmit}
+          >
             <header>
               <h1 id="login-title">{t('forgotPasswordTitle')}</h1>
               <p>{t('forgotPasswordIntro')}</p>
@@ -117,11 +128,11 @@ export default function LoginPage({
 
             {resetSent ? (
               <>
-                <p className="login-success" role="status">
+                <p className={`${styles.success} login-success`} role="status">
                   {t('forgotPasswordSent')}
                 </p>
                 <button
-                  className="login-submit"
+                  className={`${styles.submit} login-submit`}
                   type="button"
                   onClick={backToLogin}
                 >
@@ -143,13 +154,13 @@ export default function LoginPage({
                 </label>
 
                 {error ? (
-                  <p className="login-error" role="alert">
+                  <p className={`${styles.error} login-error`} role="alert">
                     {error}
                   </p>
                 ) : null}
 
                 <button
-                  className="login-submit"
+                  className={`${styles.submit} login-submit`}
                   type="submit"
                   disabled={isSubmitting}
                 >
@@ -158,7 +169,7 @@ export default function LoginPage({
                     : t('forgotPasswordSend')}
                 </button>
                 <button
-                  className="login-link"
+                  className={`${styles.link} login-link`}
                   type="button"
                   onClick={backToLogin}
                 >
@@ -168,7 +179,7 @@ export default function LoginPage({
             )}
           </form>
         ) : (
-          <form className="login-form" onSubmit={handleSubmit}>
+          <form className={`${styles.form} login-form`} onSubmit={handleSubmit}>
             <header>
               <h1 id="login-title">{t('loginTitle')}</h1>
               <p>{t('loginIntro')}</p>
@@ -200,13 +211,13 @@ export default function LoginPage({
             </label>
 
             {error ? (
-              <p className="login-error" role="alert">
+              <p className={`${styles.error} login-error`} role="alert">
                 {error}
               </p>
             ) : null}
 
             <button
-              className="login-submit"
+              className={`${styles.submit} login-submit`}
               type="submit"
               disabled={isSubmitting}
             >
@@ -214,7 +225,7 @@ export default function LoginPage({
             </button>
 
             <button
-              className="login-link"
+              className={`${styles.link} login-link`}
               type="button"
               onClick={() => {
                 setIsForgotMode(true);
