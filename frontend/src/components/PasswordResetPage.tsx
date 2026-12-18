@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { ApiError, apiEnsureCsrfCookie, apiPost } from '../api/client';
 import type { Translator } from '../i18n';
 import { getErrorMessage } from '../utils/errors';
+import styles from './AuthLayout.module.css';
 
 type Props = {
   uid: string;
@@ -59,9 +60,12 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
   }
 
   return (
-    <main className="login-screen">
-      <section className="login-content" aria-labelledby="reset-title">
-        <div className="login-brand">
+    <main className={`${styles.screen} login-screen`}>
+      <section
+        className={`${styles.content} login-content`}
+        aria-labelledby="reset-title"
+      >
+        <div className={`${styles.brand} login-brand`}>
           <span className="brand-mark" aria-hidden="true">
             <img src="/jellyfish.svg" alt="" />
           </span>
@@ -71,7 +75,7 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
           </div>
         </div>
 
-        <form className="login-form" onSubmit={handleSubmit}>
+        <form className={`${styles.form} login-form`} onSubmit={handleSubmit}>
           <header>
             <h1 id="reset-title">{t('commonNewPassword')}</h1>
             <p>{t('passwordResetIntro')}</p>
@@ -79,10 +83,14 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
 
           {isDone ? (
             <>
-              <p className="login-success" role="status">
+              <p className={`${styles.success} login-success`} role="status">
                 {t('passwordResetDone')}
               </p>
-              <button className="login-submit" type="button" onClick={onDone}>
+              <button
+                className={`${styles.submit} login-submit`}
+                type="button"
+                onClick={onDone}
+              >
                 {t('passwordResetGoToLogin')}
               </button>
             </>
@@ -114,19 +122,23 @@ export default function PasswordResetPage({ uid, token, onDone, t }: Props) {
               </label>
 
               {error ? (
-                <p className="login-error" role="alert">
+                <p className={`${styles.error} login-error`} role="alert">
                   {error}
                 </p>
               ) : null}
 
               <button
-                className="login-submit"
+                className={`${styles.submit} login-submit`}
                 type="submit"
                 disabled={isSubmitting}
               >
                 {isSubmitting ? t('saving') : t('passwordResetSave')}
               </button>
-              <button className="login-link" type="button" onClick={onDone}>
+              <button
+                className={`${styles.link} login-link`}
+                type="button"
+                onClick={onDone}
+              >
                 {t('backToLogin')}
               </button>
             </>
