@@ -96,6 +96,11 @@ class ThermalSourceTests(TestCase):
                 average_temperature_c=Decimal("15.00"),
             )
         self.box = self.make_box("001")
+        for index, zone in enumerate((self.a, self.b), start=1):
+            mapping_box = self.make_box(f"M{index:03d}")
+            BoxLocation.objects.create(
+                box=mapping_box, thermal_zone=zone, starts_at=paris(2026, 2, 1)
+            )
         self.start, self.end = paris(2026, 2, 9), paris(2026, 2, 16)
 
     def make_box(self, number, **kwargs):
@@ -567,8 +572,12 @@ class ThermalSourceTests(TestCase):
 
     def test_duplicate_target_mapping_is_explicitly_unknown(self):
         self.observe()
-        ThermalZone.objects.create(
+        competitor = ThermalZone.objects.create(
             organization=self.org, name="Another zero", target_temperature_c=0
+        )
+        mapping_box = self.make_box("M999")
+        BoxLocation.objects.create(
+            box=mapping_box, thermal_zone=competitor, starts_at=paris(2026, 2, 1)
         )
         (item,) = self.load().evidence
         self.assertEqual(item.temperature_c, Decimal("0"))
@@ -796,7 +805,7 @@ class ThermalSourceTests(TestCase):
                 for query in first_queries
             )
         )
-        self.assertEqual(len(first_queries), 7)
+        self.assertEqual(len(first_queries), 8)
         for number in range(15):
             self.raw(self.probe(f"probe-{number}", zone=self.b), value="-2.12")
         with CaptureQueriesContext(connection) as expanded_queries:
@@ -835,6 +844,10 @@ class ThermalSourceTests(TestCase):
     ):
         zone10 = ThermalZone.objects.create(
             organization=self.org, name="Ten", target_temperature_c=Decimal("10")
+        )
+        mapping_box = self.make_box("M010")
+        BoxLocation.objects.create(
+            box=mapping_box, thermal_zone=zone10, starts_at=paris(2026, 2, 1)
         )
         for number, value, destination in (("002", "0", self.b), ("003", "10", zone10)):
             with self.subTest(value=value):

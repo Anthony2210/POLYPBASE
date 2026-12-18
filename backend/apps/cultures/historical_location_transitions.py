@@ -13,7 +13,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 
 from django.db import connections
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 
 from apps.measurements.historical_temperature_identity import temperature_source_matches
 from apps.measurements.historical_temperature_source import SOURCES, canonical_box
@@ -229,11 +229,60 @@ def _observation_payload(observation):
     }
 
 
+def _zones_by_temperature(organization_id, zones=None):
+    """Map setpoints to zones with pre-cutoff location periods in this institution."""
+    historical_periods = BoxLocation.objects.filter(
+        box__organization_id=organization_id,
+        thermal_zone_id=OuterRef("pk"),
+        starts_at__lt=_monday_instant(HISTORICAL_CUTOFF),
+    )
+    if zones is None:
+        zones = list(
+            ThermalZone.objects.filter(
+                organization_id=organization_id, target_temperature_c__isnull=False
+            )
+            .annotate(has_historical_period=Exists(historical_periods))
+            .order_by("pk")
+            .values("id", "name", "target_temperature_c", "has_historical_period")
+        )
+        historical_zone_ids = None
+    else:
+        historical_zone_ids = set(
+            BoxLocation.objects.filter(
+                box__organization_id=organization_id,
+                thermal_zone__organization_id=organization_id,
+                starts_at__lt=_monday_instant(HISTORICAL_CUTOFF),
+            )
+            .values("thermal_zone_id")
+            .annotate(period_count=Count("pk"))
+            .values_list("thermal_zone_id", flat=True)
+        )
+    zones_by_temperature = defaultdict(list)
+    for zone in zones:
+        temperature = zone["target_temperature_c"]
+        if temperature is None:
+            continue
+        zones_by_temperature[temperature].append(
+            {
+                "id": zone["id"],
+                "name": zone.get("name"),
+                "historical": (
+                    zone["has_historical_period"]
+                    if historical_zone_ids is None
+                    else zone["id"] in historical_zone_ids
+                ),
+            }
+        )
+    return zones_by_temperature
+
+
 def _zone_for(temperature, zones_by_temperature):
-    """Resolve a setpoint only when exactly one institutional location has it."""
+    """Resolve only the unique institutional zone with a pre-cutoff period."""
     matches = zones_by_temperature.get(temperature, [])
-    if len(matches) == 1:
-        return matches[0], None
+    historical_matches = [zone for zone in matches if zone["historical"]]
+    if len(historical_matches) == 1:
+        zone = historical_matches[0]
+        return {key: zone[key] for key in ("id", "name")}, None
     return (
         None,
         "location_mapping_ambiguous" if matches else "location_mapping_unavailable",
@@ -546,13 +595,7 @@ def project_starting_location(*, box, periods, zones):
             approved_evidence_ids=approved_evidence_ids,
         )
         if reading is not None:
-            zones_by_temperature = defaultdict(list)
-            for candidate in ThermalZone.objects.filter(
-                organization_id=box.organization_id, target_temperature_c__isnull=False
-            ):
-                zones_by_temperature[candidate.target_temperature_c].append(
-                    {"id": candidate.pk, "name": candidate.name}
-                )
+            zones_by_temperature = _zones_by_temperature(box.organization_id)
             zone, _gap = _zone_for(
                 _temperature(reading["temperature_c"]), zones_by_temperature
             )
@@ -641,7 +684,9 @@ def project_starting_location(*, box, periods, zones):
     )
 
 
-def project_historical_transitions(*, organization_id, box_ids=None):
+def project_historical_transitions(
+    *, organization_id, box_ids=None, zones_by_temperature=None
+):
     """Return every observed change for the institution, or nothing outside its rule."""
     if not rule_applies(organization_id):
         return []
@@ -685,13 +730,8 @@ def project_historical_transitions(*, organization_id, box_ids=None):
         .values("reading_id", *_EVIDENCE_FIELDS)
     ):
         evidences_by_reading[evidence["reading_id"]].append(evidence)
-    zones_by_temperature = defaultdict(list)
-    for zone in ThermalZone.objects.filter(
-        organization_id=organization_id, target_temperature_c__isnull=False
-    ).order_by("pk"):
-        zones_by_temperature[zone.target_temperature_c].append(
-            {"id": zone.pk, "name": zone.name}
-        )
+    if zones_by_temperature is None:
+        zones_by_temperature = _zones_by_temperature(organization_id)
     grouped = {name: defaultdict(list) for name in ("movements", "receipts", "periods")}
     for row in BoxMovement.objects.filter(**scope).values(
         "id", "box_id", "from_thermal_zone_id", "to_thermal_zone_id", "moved_at"
@@ -731,7 +771,7 @@ def project_historical_transitions(*, organization_id, box_ids=None):
     return transitions
 
 
-def _zone_candidate_box_ids(zone):
+def _zone_candidate_box_ids(zone, zones_by_temperature=None):
     """Return Boxes whose sequence can hold a change into or out of this setpoint.
 
     A side of this zone needs a pre-cutoff observation equal to the setpoint and
@@ -740,14 +780,12 @@ def _zone_candidate_box_ids(zone):
     lexemes ("15", "15.0", "1.5e1") are resolved from the distinct stored values.
     """
     target = zone.target_temperature_c
-    if (
-        target is None
-        or ThermalZone.objects.filter(
-            organization_id=zone.organization_id,
-            target_temperature_c=target,
-        ).count()
-        != 1
-    ):
+    if target is None:
+        return []
+    if zones_by_temperature is None:
+        zones_by_temperature = _zones_by_temperature(zone.organization_id)
+    mapped, _gap = _zone_for(target, zones_by_temperature)
+    if mapped is None or mapped["id"] != zone.pk:
         return []
     # These predicates are implied by _before_cutoff; the projection rechecks them.
     readings = HistoricalTemperatureReading.objects.filter(
@@ -779,12 +817,15 @@ def zone_history_rows(*, zone, direction=None):
     """Return each location's side of the changes that add to its history."""
     if not rule_applies(zone.organization_id):
         return []
-    box_ids = _zone_candidate_box_ids(zone)
+    zones_by_temperature = _zones_by_temperature(zone.organization_id)
+    box_ids = _zone_candidate_box_ids(zone, zones_by_temperature)
     if not box_ids:
         return []
     return zone_sides_from_transitions(
         project_historical_transitions(
-            organization_id=zone.organization_id, box_ids=box_ids
+            organization_id=zone.organization_id,
+            box_ids=box_ids,
+            zones_by_temperature=zones_by_temperature,
         ),
         zone,
         direction,

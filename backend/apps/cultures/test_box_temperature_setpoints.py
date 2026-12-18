@@ -81,6 +81,17 @@ class BoxTemperatureSetpointTests(TestCase):
             name="Cabinet setpoint 20",
             target_temperature_c="20.0",
         )
+        mapping_box = Box.objects.create(
+            organization=cls.organization,
+            strain=strain,
+            global_code="SEP-TST-1.M001",
+            box_number="M001",
+        )
+        BoxLocation.objects.create(
+            box=mapping_box,
+            thermal_zone=cls.warm_zone,
+            starts_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        )
         cls.zero_zone = ThermalZone.objects.create(
             organization=cls.organization,
             name="Cabinet setpoint zero",
