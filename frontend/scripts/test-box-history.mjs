@@ -1512,6 +1512,39 @@ test('only explicitly paired reactivation sources collapse, never timestamp coin
   );
 });
 
+test('unpaired lifecycle audits preserve a date explicitly sourced from the audit receipt', () => {
+  for (const kind of ['reactivation', 'qualification']) {
+    const recordedAt = '2026-02-11T13:00:00Z';
+    const audit = event(
+      'lifecycle:6',
+      kind,
+      recordedAt,
+      {
+        lifecycle_date_source: 'audit_recorded_at',
+        recorded_at: recordedAt,
+        paired_movement_id: null,
+        lifecycle_pairing_reliable: false,
+      },
+      {
+        provenance: 'lifecycle_audit',
+        from_thermal_zone: null,
+        to_thermal_zone: null,
+      },
+    );
+    const [row] = history.historyTimelineEntries([audit], [], []);
+    assert.equal(row.occurred_at, recordedAt);
+    assert.equal(row.recorded_movement_id, null);
+    assert.equal(row.to_thermal_zone, null);
+    const chartEvents = project([audit], []).events;
+    if (kind === 'reactivation') {
+      assert.equal(chartEvents.length, 1);
+      assert.equal(chartEvents[0].instant, recordedAt);
+    } else {
+      assert.equal(chartEvents.length, 0, 'qualification is not a resumption');
+    }
+  }
+});
+
 test('timeline collapses unique explicit lifecycle pairs without losing correction or audit evidence', () => {
   for (const kind of ['reactivation', 'qualification']) {
     const move = event(

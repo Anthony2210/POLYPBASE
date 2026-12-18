@@ -851,7 +851,7 @@ function OverviewMiniChart({
       applyHistoricalTransitions(
         [
           ...projectRecordedMovements(history.movements, t),
-          // Same projection as the box page, so deactivations look identical.
+          // Use the box page projection for lifecycle audits.
           ...projectBoxHistory(lifecycleEvents ?? [], [], [], t).events,
         ],
         historicalTransitions ?? [],

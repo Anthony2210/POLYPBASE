@@ -3506,6 +3506,93 @@ test('temperature connectors never bridge unassigned periods, including short sa
   );
 });
 
+test('deactivation gaps preserve only the interrupted count and temperature connections', () => {
+  const dates = ['2026-01-07', '2026-01-08', '2026-01-09', '2026-01-10'];
+  const measurements = dates.map((date, index) =>
+    reading(index + 1, date, index, 0),
+  );
+  const temperatures = dates.map((date) => ({
+    date,
+    average_temperature_c: 20,
+    zone_id: 7,
+  }));
+  const stopped = {
+    id: 'stop',
+    kind: 'deactivation',
+    date: dates[1],
+    instant: `${dates[1]}T10:00:00Z`,
+  };
+  const resumed = {
+    id: 'resume',
+    kind: 'reactivation',
+    date: dates[1],
+    instant: `${dates[1]}T12:00:00Z`,
+  };
+  const previous = {
+    id: 1,
+    name: 'Synthetic zone',
+    startsAt: '2026-01-01',
+    endsAt: stopped.instant,
+  };
+  const next = { ...previous, id: 2, startsAt: resumed.instant, endsAt: null };
+  const cases = [
+    { name: 'next stay alone', stays: [previous, next], events: [stopped] },
+    {
+      name: 'next stay precedes audit',
+      stays: [previous, next],
+      events: [
+        stopped,
+        { ...resumed, date: dates[3], instant: `${dates[3]}T12:00:00Z` },
+      ],
+    },
+    { name: 'dated reactivation alone', stays: [], events: [stopped, resumed] },
+    {
+      name: 'dated reactivation precedes next stay',
+      stays: [{ ...next, startsAt: '2026-01-12T12:00:00Z' }],
+      events: [stopped, resumed],
+    },
+    {
+      name: 'no resumption evidence',
+      stays: [previous],
+      events: [stopped],
+      open: true,
+    },
+  ];
+  for (const { name, stays, events, open } of cases) {
+    const geometry = chart.buildGeometry(
+      measurements,
+      stays,
+      events,
+      '2026-01-01',
+      '2026-01-31',
+      false,
+      chart.resolveChartLayout(false),
+    );
+    assert.deepEqual(
+      Array.from(geometry.polypSegments, (segment) =>
+        Array.from(segment, (point) => point.date),
+      ),
+      open
+        ? [[dates[0], dates[1]], [dates[2]], [dates[3]]]
+        : [dates.slice(0, 2), dates.slice(2)],
+      name,
+    );
+    assert.deepEqual(
+      Array.from(
+        chart.buildTemperatureConnections(
+          temperatures,
+          new Map(),
+          stays,
+          events,
+        ),
+        ({ from, to }) => [from.date, to.date],
+      ),
+      open ? [] : [dates.slice(2)],
+      name,
+    );
+  }
+});
+
 test('event dates preserve exact seconds and offsets without inventing historical times', () => {
   const event = (instant) => ({
     id: 1,

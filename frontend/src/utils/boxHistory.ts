@@ -573,6 +573,14 @@ function lifecyclePresentation(
   pairs: Map<HistoryEvent, HistoryEvent>,
 ): HistoryEvent {
   if (!isMovementLifecycleAudit(event) || pairs.has(event)) return event;
+  if (
+    event.evidence.lifecycle_date_source === 'audit_recorded_at' &&
+    event.evidence.lifecycle_pairing_reliable === false &&
+    event.occurred_at === event.evidence.recorded_at &&
+    Number.isFinite(exactInstant(event))
+  ) {
+    return event;
+  }
   // This is a display projection only. Keep the entire original source,
   // including any claimed occurrence, without certifying it on the timeline.
   return {

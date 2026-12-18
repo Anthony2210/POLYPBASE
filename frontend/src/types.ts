@@ -414,7 +414,7 @@ export type OverviewBox = {
   movements: BoxMovement[];
   // Same projection as box history; drives the shared reconstructed markers.
   historical_transitions?: HistoricalTransition[];
-  // Box history deactivation events, drawn through the same projection.
+  // Box history deactivations and audit-only reactivations.
   lifecycle_events?: HistoryEvent[];
   measurements: OverviewMeasurementPoint[];
   temperatures: OverviewTemperaturePoint[];
