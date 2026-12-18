@@ -3,6 +3,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -319,7 +320,7 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
                     "apps.cultures.api_views.timezone.localdate",
                     return_value=date(2026, 9, 13),
                 ),
-                self.assertNumQueries(6),
+                self.assertNumQueries(5 if connection.vendor == "postgresql" else 6),
             ):
                 response = self.summary(self.zone)
                 self.assertEqual(response.status_code, 200)
