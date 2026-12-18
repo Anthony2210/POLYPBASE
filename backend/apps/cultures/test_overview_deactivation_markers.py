@@ -211,6 +211,37 @@ class OverviewDeactivationMarkerTests(TestCase):
         self.assertEqual(expected[0]["occurred_at"], resumed_at.isoformat())
         self.assertFalse(expected[0]["evidence"]["lifecycle_pairing_reliable"])
 
+    def test_overview_keeps_one_movement_marker_when_lifecycle_pairing_fails(self):
+        box = self.boxes[0]
+        self.stop_and_resume(box, 12)
+        audit = AuditLog.objects.get(metadata__transition="inactive->active")
+        AuditLog.objects.filter(pk=audit.pk).update(action=AuditLog.Action.CREATION)
+
+        with patch(
+            "apps.cultures.api_views.timezone.localdate",
+            return_value=date(2026, 10, 3),
+        ):
+            response = self.client.get(
+                reverse("api_overview_active_boxes"),
+                {
+                    "chart_batch": "1",
+                    "box_ids": str(box.pk),
+                    "projection": "charts",
+                    "reference_date": "2026-10-03",
+                    "temperature_format": "shared",
+                },
+                HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
+            )
+        self.assertEqual(response.status_code, 200)
+        row = response.json()["results"][0]
+        self.assertEqual(
+            [event["kind"] for event in row["lifecycle_events"]], ["deactivation"]
+        )
+        self.assertEqual(
+            [movement["kind"] for movement in row["movements"]].count("reactivation"),
+            1,
+        )
+
     def test_only_an_integer_box_id_of_the_same_institution_is_a_candidate(self):
         box = self.boxes[0]
         self.audit(str(box.pk))  # Legacy text id.

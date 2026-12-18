@@ -335,13 +335,16 @@ function resolveLifecycleGaps(
     (event) => event.kind === 'deactivation',
   )) {
     const start = instant(stopped.instant ?? stopped.date);
-    const end = Math.min(
-      periods.find((period) => period.start >= start)?.start ?? Infinity,
+    const reactivation = Math.min(
       ...events
         .filter((event) => event.kind === 'reactivation')
         .map((event) => instant(event.instant ?? event.date))
         .filter((time) => time >= start),
     );
+    const nextLocation = periods.find((period) => period.start >= start)?.start;
+    const end = Number.isFinite(reactivation)
+      ? Math.min(reactivation, nextLocation ?? Infinity)
+      : Infinity;
     if (Number.isFinite(start) && end > start) gaps.push({ start, end });
   }
   return gaps;

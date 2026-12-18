@@ -16,7 +16,7 @@ from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
-
+from .box_history import box_chart_lifecycle_events
 from .historical_movement_test_fixtures import record_reconstruction
 from .historical_movements import plan_historical_movements
 from .models import (
@@ -1000,6 +1000,47 @@ class HistoricalMovementsTests(TestCase):
         self.assertIsNone(event["recorded_movement_id"])
         self.assertIsNone(event["to_thermal_zone"])
         self.assertEqual(before, self.snapshot())
+
+    def test_unpaired_lifecycle_claim_with_live_movement_is_not_a_second_chart_event(
+        self,
+    ):
+        _, resumed_at = self.inactive_cycle()
+        audit = AuditLog.objects.get(metadata__transition="inactive->active")
+        movement = self.box.movements.get(kind=BoxMovement.Kind.REACTIVATION)
+        failure_cases = (
+            ("user mismatch", {"user": self.tech}, None),
+            ("action mismatch", {"action": AuditLog.Action.CREATION}, None),
+            ("foreign destination", {}, {"to_thermal_zone": self.foreign}),
+        )
+        for name, audit_changes, movement_changes in failure_cases:
+            with self.subTest(name=name):
+                AuditLog.objects.filter(pk=audit.pk).update(
+                    user=self.admin, action=AuditLog.Action.UPDATE
+                )
+                AuditLog.objects.filter(pk=audit.pk).update(**audit_changes)
+                if movement_changes:
+                    BoxMovement.objects.filter(pk=movement.pk).update(
+                        **movement_changes
+                    )
+
+                history_events = self.history().json()["events"]
+                reactivation_audit = next(
+                    event
+                    for event in history_events
+                    if event["kind"] == "reactivation"
+                    and event["provenance"] == "lifecycle_audit"
+                )
+                self.assertEqual(
+                    parse_datetime(reactivation_audit["occurred_at"]), resumed_at
+                )
+                self.assertIsNone(reactivation_audit["evidence"]["paired_movement_id"])
+                self.assertEqual(
+                    reactivation_audit["evidence"]["claimed_movement_id"], movement.pk
+                )
+                projected = box_chart_lifecycle_events(boxes=[self.box])[self.box.pk]
+                self.assertFalse(
+                    any(event["kind"] == "reactivation" for event in projected)
+                )
 
     def test_new_qualification_records_explicit_movement_pair(self):
         box = Box.objects.create(

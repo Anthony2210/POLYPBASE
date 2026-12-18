@@ -205,11 +205,16 @@ def _box_chart_lifecycle_events(boxes):
                 event
                 for event in events
                 if event["kind"] == "deactivation"
-                # Paired reactivations are already in the Overview movement list.
                 or (
                     event["kind"] == "reactivation"
                     and event["evidence"].get("lifecycle_date_source")
                     == "audit_recorded_at"
+                    and not (
+                        type(event["evidence"].get("claimed_movement_id")) is int
+                        and event["evidence"]["claimed_movement_id"] in by_movement
+                        and by_movement[event["evidence"]["claimed_movement_id"]].kind
+                        == "reactivation"
+                    )
                 )
             ),
             key=_event_order,
@@ -381,11 +386,7 @@ def _lifecycle_events(
             lifecycle_period_pairs.setdefault(closed[0].pk, []).append(
                 (audit.pk, changed_at)
             )
-        date_from_audit = (
-            not paired
-            and kind in ("reactivation", "qualification")
-            and audit.action == AuditLog.Action.UPDATE
-        )
+        date_from_audit = not paired and kind in ("reactivation", "qualification")
         at = movement.moved_at if paired else changed_at
         if date_from_audit:
             at = audit.created_at
@@ -405,6 +406,9 @@ def _lifecycle_events(
                     "audit_id": audit.pk,
                     "transition": transition,
                     "recorded_at": audit.created_at.isoformat(),
+                    "claimed_movement_id": movement_id
+                    if type(movement_id) is int
+                    else None,
                     **date_evidence,
                     "paired_movement_id": movement.pk if paired else None,
                     "lifecycle_pairing_reliable": paired,

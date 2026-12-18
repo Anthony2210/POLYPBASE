@@ -3536,14 +3536,24 @@ test('deactivation gaps preserve only the interrupted count and temperature conn
   };
   const next = { ...previous, id: 2, startsAt: resumed.instant, endsAt: null };
   const cases = [
-    { name: 'next stay alone', stays: [previous, next], events: [stopped] },
     {
-      name: 'next stay precedes audit',
+      name: 'next stay alone is not reactivation evidence',
+      stays: [previous, next],
+      events: [stopped],
+      open: true,
+    },
+    {
+      name: 'dated audit bounds gap at the earlier next stay',
       stays: [previous, next],
       events: [
         stopped,
         { ...resumed, date: dates[3], instant: `${dates[3]}T12:00:00Z` },
       ],
+    },
+    {
+      name: 'reported unpaired reactivation plus next stay reconnects',
+      stays: [previous, next],
+      events: [stopped, resumed],
     },
     { name: 'dated reactivation alone', stays: [], events: [stopped, resumed] },
     {
