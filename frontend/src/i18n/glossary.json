@@ -2795,6 +2795,33 @@
       }
     },
     {
+      "id": "aphia-id",
+      "domain": "taxonomy",
+      "fr": "AphiaID",
+      "en": "AphiaID",
+      "ja": "AphiaID",
+      "context": "The numeric identifier assigned to a taxon in WoRMS.",
+      "usage": "Use as the label for a WoRMS identifier. Write AphiaID without a space.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0",
+          "text_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0",
+          "text_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0",
+          "text_sha256": "7cc6643bb0320a1dd7c9db40f62c34c7df91506f855c1fc61850a0cbc12e4ff0"
+        }
+      }
+    },
+    {
       "id": "accepted-name",
       "domain": "taxonomy",
       "fr": "Nom accepté",

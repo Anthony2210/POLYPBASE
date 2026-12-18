@@ -101,7 +101,7 @@ class ManifestTests(unittest.TestCase):
 
     def test_reassignment_receipt_keeps_its_own_code(self):
         codes = {entry["code"]: entry for entry in self.manifest["actions"]}
-        self.assertEqual(len(codes), 90)
+        self.assertEqual(len(codes), 91)
         self.assertNotIn("historical_record_reassignment", codes)
         self.assertEqual(codes["historical_record_reassigned"]["object_type"], "box")
         self.assertEqual(
@@ -137,6 +137,18 @@ class ManifestTests(unittest.TestCase):
             "ordinary"
         )
         with self.assertRaisesRegex(ValueError, r"sentence_variants: expected exactly"):
+            validate_manifest(self.manifest)
+
+    def test_species_name_variant_requires_the_two_projected_labels(self):
+        entry = next(
+            entry
+            for entry in self.manifest["actions"]
+            if entry["code"] == "institution_species_updated"
+        )
+        entry["sentence_variants"]["name_changed"]["sentence_facts"] = ["species"]
+        with self.assertRaisesRegex(
+            ValueError, "name change requires before and after labels"
+        ):
             validate_manifest(self.manifest)
 
     def test_shared_probe_headline_keeps_distinct_actions_and_matching_slots(self):
