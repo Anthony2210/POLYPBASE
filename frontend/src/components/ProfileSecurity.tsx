@@ -18,6 +18,7 @@ import PolypbaseIcon from './PolypbaseIcon';
 import styles from './ProfileSecurity.module.css';
 import ProfileSessionDates from './ProfileSessionDates';
 import { ProfileSettingRow, ProfileSettingsCard } from './ProfileSettings';
+import pageStyles from './ProfileView.module.css';
 import { LoadingState } from './states';
 
 type Session = {
@@ -126,18 +127,18 @@ function PasswordLink({
 
   return (
     <ProfileSettingsCard title={t('password')}>
-      <div className="profile-search-defaults">
+      <div className={pageStyles.searchDefaults}>
         <ProfileSettingRow
           label={
             email ? (
               <div className={styles.copy}>
-                <p className="profile-search-device-label">
+                <p className={pageStyles.searchDeviceLabel}>
                   {t('profilePasswordLinkEmailText').replace(
                     '{email}',
                     () => email,
                   )}
                 </p>
-                <p className="profile-membership-role">
+                <p className={pageStyles.membershipRole}>
                   {duration
                     ? t('profilePasswordLinkValidityHelp').replace(
                         '{duration}',
@@ -148,7 +149,7 @@ function PasswordLink({
                 </p>
               </div>
             ) : (
-              <span className="profile-membership-role">
+              <span className={pageStyles.membershipRole}>
                 {t('profilePasswordNoEmailText')}
               </span>
             )
@@ -251,7 +252,7 @@ function Sessions({ t }: { t: Translator }) {
     <ProfileSettingsCard title={t('profileSessionsTitle')} titleRef={titleRef}>
       <ProfileSettingRow
         label={
-          <span className="profile-membership-role">
+          <span className={pageStyles.membershipRole}>
             {t('profileSessionsDescription')}
           </span>
         }
@@ -294,25 +295,25 @@ function Sessions({ t }: { t: Translator }) {
       )}
       {list.status === 'ready' &&
         (sessions.length === 0 ? (
-          <p className="profile-memberships-empty">
+          <p className={pageStyles.membershipsEmpty}>
             {t('profileSessionsEmpty')}
           </p>
         ) : (
           // Safari drops list semantics when the markers are hidden with CSS.
           // biome-ignore lint/a11y/noRedundantRoles: Preserve the list role in Safari.
-          <ul className="profile-memberships-list" role="list">
+          <ul className={pageStyles.membershipsList} role="list">
             {sessions.map((session) => (
-              <li className="profile-membership-item" key={session.id}>
+              <li className={pageStyles.membershipItem} key={session.id}>
                 <div className={styles.copy}>
                   <p className={styles.sessionIdentity}>
                     <span
-                      className="profile-search-device-label"
+                      className={pageStyles.searchDeviceLabel}
                       id={`profile-session-${session.id}`}
                     >
                       {sessionLabel(session, t)}
                     </span>
                     {session.current && (
-                      <span className="profile-membership-role">
+                      <span className={pageStyles.membershipRole}>
                         {t('profileSessionCurrent')}
                       </span>
                     )}

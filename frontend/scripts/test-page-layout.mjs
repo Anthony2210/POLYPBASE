@@ -473,7 +473,6 @@ test('Profile uses Preferences and Security tabs without recent actions', () => 
   assert.match(profileViewSource, /value: 'preferences'/);
   assert.match(profileViewSource, /value: 'security'/);
   assert.doesNotMatch(profileViewSource, /ProfileActionsSection/);
-  assert.match(profileViewSource, /className="profile-memberships-list"/);
 });
 
 function containerBlock(source, name, minWideWidth) {

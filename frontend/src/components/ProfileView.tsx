@@ -143,8 +143,8 @@ export default function ProfileView({
 
   return (
     <section className="profile-page">
-      <header className="profile-identity-card">
-        <div className={`profile-identity-main ${styles.identity}`}>
+      <header className={styles.identityCard}>
+        <div className={`${styles.identityMain} ${styles.identity}`}>
           <h2>{fullName || email || labels.profileNoEmail}</h2>
           {fullName && email && <span className="muted">{email}</span>}
         </div>
@@ -164,13 +164,13 @@ export default function ProfileView({
       {activeTab === 'preferences' ? (
         <div
           id="profile-panel-preferences"
-          className="profile-tab-panel"
+          className={styles.tabPanel}
           role="tabpanel"
           aria-labelledby="profile-tab-preferences"
         >
           <ProfileSettingsCard title={labels.profilePreferences}>
-            <div className="profile-preferences-grid">
-              <label className="profile-preference-field">
+            <div className={styles.preferencesGrid}>
+              <label className={styles.preferenceField}>
                 <span>{labels.profileLanguage}</span>
                 <select
                   value={profile.interface_language}
@@ -189,7 +189,7 @@ export default function ProfileView({
                 </select>
               </label>
 
-              <label className="profile-preference-field">
+              <label className={styles.preferenceField}>
                 <span>{t('profileOverviewGrouping')}</span>
                 <select
                   value={overviewGrouping}
@@ -209,7 +209,7 @@ export default function ProfileView({
               </label>
 
               {profile.memberships.length > 0 ? (
-                <label className="profile-preference-field">
+                <label className={styles.preferenceField}>
                   <span>{t('profileDefaultInstitution')}</span>
                   <select
                     value={defaultOrganizationValue}
@@ -237,16 +237,16 @@ export default function ProfileView({
               ) : null}
             </div>
 
-            <div className="profile-search-defaults">
-              <p className="profile-preference-group-label">
+            <div className={styles.searchDefaults}>
+              <p className={styles.preferenceGroupLabel}>
                 {t('profileBoxSearchDefault')}
               </p>
-              <div className="profile-search-device-list">
+              <div className={styles.searchDeviceList}>
                 {deviceSearchFilters.map((device) => (
                   <ProfileSettingRow
                     key={device.key}
                     label={
-                      <span className="profile-search-device-label">
+                      <span className={styles.searchDeviceLabel}>
                         {device.label}
                       </span>
                     }
@@ -274,19 +274,19 @@ export default function ProfileView({
             ) : null}
           </ProfileSettingsCard>
 
-          <section className="profile-block profile-memberships-card">
+          <section className={`profile-block ${styles.membershipsCard}`}>
             <div className="section-title">
               <h2>{labels.profileMemberships}</h2>
             </div>
             {profile.memberships.length > 0 ? (
-              <ul className="profile-memberships-list">
+              <ul className={styles.membershipsList}>
                 {profile.memberships.map((membership) => (
                   <li
                     key={membership.organization.id}
-                    className="profile-membership-item"
+                    className={styles.membershipItem}
                   >
                     <strong>{membership.organization.name}</strong>
-                    <span className="profile-membership-role">
+                    <span className={styles.membershipRole}>
                       {getAccountMemberRoleLabel(
                         membership,
                         labels.roleResponsable,
@@ -296,7 +296,7 @@ export default function ProfileView({
                 ))}
               </ul>
             ) : (
-              <p className="profile-memberships-empty">
+              <p className={styles.membershipsEmpty}>
                 {profile.is_superuser
                   ? labels.profileAllOrganizationsAccess
                   : labels.profileNoMembership}
@@ -307,7 +307,7 @@ export default function ProfileView({
       ) : (
         <div
           id="profile-panel-security"
-          className="profile-tab-panel"
+          className={styles.tabPanel}
           role="tabpanel"
           aria-labelledby="profile-tab-security"
         >
