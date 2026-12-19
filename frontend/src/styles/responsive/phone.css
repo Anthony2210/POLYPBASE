@@ -225,11 +225,6 @@
     --entity-areas: "identity";
   }
 
-  .profile-identity-card {
-    padding: var(--space-4);
-    align-items: flex-start;
-    flex-direction: column;
-  }
 
   .profile-block {
     padding: var(--space-4);
