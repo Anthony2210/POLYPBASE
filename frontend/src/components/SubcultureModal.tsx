@@ -19,7 +19,6 @@ import useSubcultureCodePreview from '../hooks/useSubcultureCodePreview';
 import BoxDialogIdentity from './BoxDialogIdentity';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
-import './quantitative-subculture.css';
 import styles from './SubcultureModal.module.css';
 
 type ChildDraft = {
