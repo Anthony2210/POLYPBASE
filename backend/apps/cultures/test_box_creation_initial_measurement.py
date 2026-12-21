@@ -121,7 +121,6 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
                 "2026-11-18",
                 1,
             ),  # Today locally, next day relative to UTC.
-            ("Europe/Paris", "2026-11-19", 1),  # Future dates remain accepted.
             ("Europe/Paris", "2026-03-29", 1),  # Midnight before the DST jump.
             ("Europe/Paris", "2026-03-30", 2),
             ("Europe/Paris", "2026-10-25", 2),  # Midnight before the DST fallback.
@@ -166,6 +165,38 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
                 # This field's default captures the original clock callable.
                 self.assertLessEqual(before, box.global_identity.created_at)
                 self.assertLessEqual(box.global_identity.created_at, timezone.now())
+
+    def test_future_entered_on_is_refused_on_direct_and_intent_paths(self):
+        with patch(
+            "apps.cultures.automatic_box_creation.timezone.localdate",
+            return_value=date(2026, 10, 1),
+        ):
+            direct = self.post({**self.payload, "entered_on": "2026-10-02"})
+            self.assertEqual(direct.status_code, 400)
+            self.assertEqual(direct.json()["code"], "box_entered_on_in_future")
+            self.assertIn("entered_on", direct.json())
+
+            intent_payload = {
+                **self.payload,
+                "request_id": str(uuid.uuid4()),
+                "resume_token": str(uuid.uuid4()),
+                "entered_on": "2026-10-02",
+            }
+            intent_resp = self.client.post(
+                reverse("api_box_automatic_intent"),
+                intent_payload,
+                content_type="application/json",
+                HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+            )
+            self.assertEqual(intent_resp.status_code, 200)
+            self.assertEqual(intent_resp.json()["status"], "rejected")
+            self.assertEqual(
+                intent_resp.json()["errors"]["error_code"],
+                "box_entered_on_in_future",
+            )
+            self.assertIn("entered_on", intent_resp.json()["errors"])
+        self.assertFalse(Box.objects.exists())
+        self.assertFalse(BiologicalMeasurement.objects.exists())
 
     def test_later_movement_and_retry_preserve_the_initial_history(self):
         with timezone.override("Europe/Paris"):

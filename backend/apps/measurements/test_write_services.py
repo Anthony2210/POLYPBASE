@@ -343,9 +343,12 @@ class MeasurementWriteServiceTests(TestCase):
         with self.assertRaises(MeasurementWriteInvalid):
             self.create({"measured_on": self.day + timedelta(days=7)})
         self.assertEqual(self.snapshot(), before)
-        # Existing weekly conflict takes precedence over inactive-box validation.
-        with self.assertRaises(MeasurementWeekConflict):
+        # Inactive box status takes precedence over date bounds and week conflict.
+        with self.assertRaises(MeasurementWriteInvalid) as caught:
             self.create()
+        self.assertEqual(
+            caught.exception.detail, "An inactive box cannot receive a new measurement."
+        )
         self.assertEqual(self.correct(row).polyp_count, 0)
         self.box.refresh_from_db()
         self.assertEqual(self.box.status, Box.Status.INACTIVE)
@@ -669,6 +672,26 @@ class MeasurementWriteServiceTests(TestCase):
             invalid.json(),
             {"polyp_count": ["Ensure this value is greater than or equal to 0."]},
         )
+        inactive_occupied = self.client.post(
+            url, {"measured_on": self.day}, content_type="application/json", **headers
+        )
+        self.assertEqual(inactive_occupied.status_code, 400)
+        self.assertEqual(
+            inactive_occupied.json(),
+            ["An inactive box cannot receive a new measurement."],
+        )
+        inactive = self.client.post(
+            url,
+            {"measured_on": self.day + timedelta(days=7)},
+            content_type="application/json",
+            **headers,
+        )
+        self.assertEqual(inactive.status_code, 400)
+        self.assertEqual(
+            inactive.json(), ["An inactive box cannot receive a new measurement."]
+        )
+        self.box.status = Box.Status.ACTIVE
+        self.box.save(update_fields=["status"])
         conflict = self.client.post(
             url, {"measured_on": self.day}, content_type="application/json", **headers
         )
@@ -681,16 +704,6 @@ class MeasurementWriteServiceTests(TestCase):
                 "measurement_id": row.pk,
                 "week_start": self.day.isoformat(),
             },
-        )
-        inactive = self.client.post(
-            url,
-            {"measured_on": self.day + timedelta(days=7)},
-            content_type="application/json",
-            **headers,
-        )
-        self.assertEqual(inactive.status_code, 400)
-        self.assertEqual(
-            inactive.json(), ["An inactive box cannot receive a new measurement."]
         )
 
     def test_http_error_precedence_and_shapes_are_unchanged_for_malformed_json(self):
@@ -1030,3 +1043,81 @@ class MeasurementCatchUpRulesTests(TestCase):
             **self.headers,
         )
         self.assertEqual(patch_resp.status_code, 404)
+
+    def test_inactive_box_takes_precedence_over_date_bounds_and_week_conflict(self):
+        create_biological_measurement(
+            box_id=self.box.pk,
+            organization_ids=[self.org.pk],
+            user=self.admin,
+            data={"measured_on": date(2026, 10, 12), "polyp_count": 10},
+        )
+        self.box.status = Box.Status.INACTIVE
+        self.box.save(update_fields=["status"])
+        before = self._snapshot()
+        for user, measured_on in (
+            (self.admin, "2026-10-15"),
+            (self.admin, "2025-01-09"),
+            (self.admin, "2026-10-13"),
+            (self.technician, "2026-09-01"),
+            (self.technician, "2026-10-13"),
+        ):
+            with self.subTest(user=user.username, measured_on=measured_on):
+                self.client.force_login(user)
+                resp = self.client.post(
+                    self.list_url,
+                    {"measured_on": measured_on, "polyp_count": 5, "ephyrae_count": 0},
+                    content_type="application/json",
+                    **self.headers,
+                )
+                self.assertEqual(resp.status_code, 400)
+                self.assertEqual(
+                    resp.json(),
+                    ["An inactive box cannot receive a new measurement."],
+                )
+        self.assertEqual(self._snapshot(), before)
+
+    def test_box_without_entered_on_has_no_lower_date_bound_for_admin(self):
+        legacy_box = Box.objects.create(
+            organization=self.org,
+            strain=self.strain,
+            thermal_zone=self.zone,
+            global_code="ACU-QA-1.004",
+            box_number="004",
+            entered_on=None,
+        )
+        self.client.force_login(self.admin)
+        old_resp = self.client.post(
+            reverse("api_box_measurements", args=[legacy_box.pk]),
+            {"measured_on": "2020-06-10", "polyp_count": 0, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(old_resp.status_code, 201)
+        future_resp = self.client.post(
+            reverse("api_box_measurements", args=[legacy_box.pk]),
+            {"measured_on": "2026-10-15", "polyp_count": 5, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(future_resp.status_code, 400)
+        self.assertEqual(future_resp.json()["code"], "measurement_date_in_future")
+
+    def test_create_box_creation_measurement_rejects_future_date(self):
+        fresh_box = Box.objects.create(
+            organization=self.org,
+            strain=self.strain,
+            thermal_zone=self.zone,
+            global_code="ACU-QA-1.005",
+            box_number="005",
+            entered_on=self.today,
+        )
+        before = self._snapshot()
+        with self.assertRaises(MeasurementWriteInvalid) as caught:
+            services.create_box_creation_measurement(
+                box=fresh_box,
+                user=self.admin,
+                measured_on=self.today + timedelta(days=1),
+                polyp_count=10,
+            )
+        self.assertEqual(caught.exception.error_code, "measurement_date_in_future")
+        self.assertEqual(self._snapshot(), before)

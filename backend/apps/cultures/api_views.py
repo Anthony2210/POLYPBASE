@@ -1403,11 +1403,28 @@ class AutomaticBoxCreateAPIView(APIView):
 
     def post(self, request):
         organization = get_required_active_organization_from_request(request)
-        box, created = create_automatic_box(
-            organization=organization,
-            actor=request.user,
-            data=request.data,
-        )
+        try:
+            box, created = create_automatic_box(
+                organization=organization,
+                actor=request.user,
+                data=request.data,
+            )
+        except DRFValidationError as error:
+            codes = error.get_codes()
+            if (
+                isinstance(codes, dict)
+                and isinstance(codes.get("entered_on"), list)
+                and "box_entered_on_in_future" in codes["entered_on"]
+            ):
+                payload = {
+                    field: [str(item) for item in items]
+                    if isinstance(items, list)
+                    else str(items)
+                    for field, items in error.detail.items()
+                }
+                payload["code"] = "box_entered_on_in_future"
+                return Response(payload, status=status.HTTP_400_BAD_REQUEST)
+            raise
         # Serialize only after the service's transaction has committed.
         box = get_object_or_404(
             box_queryset_for_user(request.user, organization_ids=[organization.pk]),

@@ -83,6 +83,16 @@ class AutomaticBoxCreateSerializer(AutomaticBoxRequestSerializer):
         trim_whitespace=False,
     )
 
+    def validate_entered_on(self, value):
+        if value > timezone.localdate():
+            raise serializers.ValidationError(
+                ErrorDetail(
+                    _("The entry date cannot be in the future."),
+                    code="box_entered_on_in_future",
+                )
+            )
+        return value
+
     def validate_dna_evidence_url(self, value):
         return None if value is None else validate_dna_evidence_url(value)
 
@@ -502,6 +512,18 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
     return box, True
 
 
+def _serialize_failure(errors):
+    payload = json.loads(json.dumps(errors))
+    if isinstance(errors, Mapping):
+        entered_on_errors = errors.get("entered_on")
+        if isinstance(entered_on_errors, list) and any(
+            getattr(item, "code", None) == "box_entered_on_in_future"
+            for item in entered_on_errors
+        ):
+            payload["error_code"] = "box_entered_on_in_future"
+    return payload
+
+
 def _location_id(value):
     """The location id a stored parameter would name, or None."""
     if type(value) is int:
@@ -594,7 +616,7 @@ def register_automatic_box_intent(*, organization, actor, data):
         ):
             parameters["thermal_zone"] = None
         intent = {"invalid_parameters": parameters}
-        failure = json.loads(json.dumps(serializer.errors))
+        failure = _serialize_failure(serializer.errors)
     previous = AutomaticBoxCreationRequest.objects.filter(
         organization=organization,
         actor=actor,
@@ -678,7 +700,7 @@ def execute_automatic_box_intent(*, organization, actor, data):
             )
     except serializers.ValidationError as error:
         receipt.cancelled = True
-        receipt.failure = json.loads(json.dumps(error.detail))
+        receipt.failure = _serialize_failure(error.detail)
         receipt.save(update_fields=["cancelled", "failure"])
     else:
         receipt.box = box

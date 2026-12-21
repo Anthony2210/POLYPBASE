@@ -173,8 +173,8 @@ def _validate_measurement_create_permission(*, user, box):
 
 
 def _box_creation_date(box):
-    """Return the box's recorded entry date, falling back to created_on."""
-    return box.entered_on or box.created_on
+    """Return the box's recorded entry date; None means no lower date bound."""
+    return box.entered_on
 
 
 def _validate_measurement_date_bounds(*, box, measured_on, today=None):
@@ -266,16 +266,16 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
             for_update=True,
         )
         role = _validate_measurement_create_permission(user=user, box=box)
+        if box.status == Box.Status.INACTIVE:
+            raise MeasurementWriteInvalid(
+                "An inactive box cannot receive a new measurement."
+            )
         _validate_measurement_create_date(
             box=box,
             measured_on=values["measured_on"],
             role=role,
         )
         _check_measurement_week(box=box, measured_on=values["measured_on"])
-        if box.status == Box.Status.INACTIVE:
-            raise MeasurementWriteInvalid(
-                "An inactive box cannot receive a new measurement."
-            )
         measurement = BiologicalMeasurement.objects.create(
             box=box,
             user=user,
@@ -352,6 +352,11 @@ def create_box_creation_measurement(
         if box.status != Box.Status.ACTIVE:
             raise MeasurementWriteInvalid(
                 "An inactive box cannot receive a new measurement."
+            )
+        if measured_on > timezone.localdate():
+            raise MeasurementWriteInvalid(
+                "A biological measurement cannot be dated in the future.",
+                error_code="measurement_date_in_future",
             )
         if BiologicalMeasurement.objects.filter(box=box).exists():
             # Never relabel or add to an existing history: the initial count
