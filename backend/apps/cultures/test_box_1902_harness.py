@@ -106,7 +106,7 @@ class Box1902HarnessTests(SimpleTestCase):
             "0024_biologicalmeasurement_ephyrae_count_estimated_and_more",
         )
         global_identity_link = ("cultures", "0029_link_global_box_identities")
-        cultures_leaf = ("cultures", "0033_location_block_organization_guard")
+        cultures_leaf = ("cultures", "0034_box_movement_history_revision")
         self.assertIn(later, loader.graph.leaf_nodes())
         self.assertIn(
             (

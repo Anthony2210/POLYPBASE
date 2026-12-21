@@ -49,6 +49,7 @@ CULTURES_0030 = ("cultures", "0030_boxlabelprintstate_boxlabelprintjob")
 CULTURES_0031 = ("cultures", "0031_boxlabelprintstate_label_language")
 CULTURES_0032 = ("cultures", "0032_locationblock_thermalzone_block_and_more")
 CULTURES_0033 = ("cultures", "0033_location_block_organization_guard")
+CULTURES_0034 = ("cultures", "0034_box_movement_history_revision")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -200,6 +201,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
+                "cultures.0034_box_movement_history_revision",
                 "cultures.0033_location_block_organization_guard",
                 "cultures.0032_locationblock_thermalzone_block_and_more",
                 "cultures.0031_boxlabelprintstate_label_language",
@@ -329,6 +331,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0034, True),
                 (*CULTURES_0033, True),
                 (*CULTURES_0032, True),
                 (*CULTURES_0031, True),
@@ -380,8 +383,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         )
 
     def test_planned_weekday_history_rollback_is_refused_with_a_dated_change(self):
-        self.rollback_identity_link_migrations()
         box = self.box()
+        self.rollback_identity_link_migrations()
         BoxPlannedWeekdayChange.objects.create(
             box=box, planned_weekday=2, effective_at=timezone.now()
         )
