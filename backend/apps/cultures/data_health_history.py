@@ -472,8 +472,17 @@ KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS = frozenset(
 )
 
 
+def _intentional_removal_audits(organization_id):
+    queryset = AuditLog.objects.filter(
+        object_type="box", metadata__event="box_movement_removed"
+    )
+    if organization_id is not None:
+        queryset = queryset.filter(organization_id=organization_id)
+    return queryset
+
+
 def audits_with_dangling_movement_reference(organization_id):
-    """Audit entries referencing a movement id that is not persisted.
+    """Audit entries referencing a movement that is neither present nor removed.
 
     The movement id list is one uncorrelated subquery of pks cast to text; the
     JSON key is compared as text (a ``jsonb = bigint`` comparison would be an
@@ -498,8 +507,15 @@ def check_audit_dangling_movement_reference(*, organization_id, example_limit):
     Source: location diagnostic AUDITED_MOVEMENT_NOT_FOUND. The known deleted
     test movements are legacy_audit_dangling_movement_reference.
     """
-    qs = audits_with_dangling_movement_reference(organization_id).exclude(
-        pk__in=KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS
+    removed_ids = (
+        _intentional_removal_audits(organization_id)
+        .annotate(removed_movement_key=_movement_key_text())
+        .values("removed_movement_key")
+    )
+    qs = (
+        audits_with_dangling_movement_reference(organization_id)
+        .exclude(pk__in=KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS)
+        .exclude(movement_key__in=removed_ids)
     )
     return _ids("audit_dangling_movement_reference", qs, example_limit)
 
@@ -557,6 +573,17 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
                   WHERE l.id = CASE WHEN {integer_guard}
                                     THEN (j.value #>> '{{}}')::bigint END
               )
+              AND NOT EXISTS (
+                  SELECT 1 FROM {audit_table} r,
+                  LATERAL jsonb_array_elements(
+                      CASE WHEN jsonb_typeof(r.metadata -> 'removed_period_ids') = 'array'
+                           THEN r.metadata -> 'removed_period_ids' ELSE '[]'::jsonb END
+                  ) AS d(value)
+                  WHERE r.organization_id = a.organization_id
+                    AND r.metadata ->> 'event' = 'box_movement_removed'
+                    AND jsonb_typeof(d.value) = 'number'
+                    AND d.value #>> '{{}}' = j.value #>> '{{}}'
+              )
         """
         skipped_sql = f"""
             SELECT count(*)
@@ -572,10 +599,26 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
             SELECT DISTINCT a.id FROM {audit_table} a, json_each(a.metadata -> 'closed_location_ids') j
             WHERE json_type(a.metadata -> 'closed_location_ids') = 'array' AND j.type = 'integer'{org_clause}
               AND NOT EXISTS (SELECT 1 FROM {location_table} l WHERE l.id = j.value)
+              AND NOT EXISTS (
+                  SELECT 1 FROM {audit_table} r,
+                  json_each(CASE WHEN json_type(r.metadata, '$.removed_period_ids') = 'array'
+                                 THEN json_extract(r.metadata, '$.removed_period_ids') ELSE '[]' END) d
+                  WHERE r.organization_id = a.organization_id
+                    AND json_extract(r.metadata, '$.event') = 'box_movement_removed'
+                    AND d.type = 'integer' AND d.value = j.value
+              )
             UNION
             SELECT DISTINCT a.id FROM {audit_table} a, json_each(a.metadata -> 'legacy_closed_location_ids') j
             WHERE json_type(a.metadata -> 'legacy_closed_location_ids') = 'array' AND j.type = 'integer'{org_clause}
               AND NOT EXISTS (SELECT 1 FROM {location_table} l WHERE l.id = j.value)
+              AND NOT EXISTS (
+                  SELECT 1 FROM {audit_table} r,
+                  json_each(CASE WHEN json_type(r.metadata, '$.removed_period_ids') = 'array'
+                                 THEN json_extract(r.metadata, '$.removed_period_ids') ELSE '[]' END) d
+                  WHERE r.organization_id = a.organization_id
+                    AND json_extract(r.metadata, '$.event') = 'box_movement_removed'
+                    AND d.type = 'integer' AND d.value = j.value
+              )
         """
         skipped_sql = f"""
             SELECT

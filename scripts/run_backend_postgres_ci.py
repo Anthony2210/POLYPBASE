@@ -19,6 +19,8 @@ SPECIES_LABELS = (
     "apps.taxonomy.test_provenance_location_migration",
 )
 MOVEMENT_LABELS = (
+    "apps.cultures.test_movement_removals",
+    "apps.cultures.test_movement_removal_history",
     "apps.cultures.test_historical_movements_postgres_ci",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",

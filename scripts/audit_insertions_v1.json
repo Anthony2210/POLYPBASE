@@ -238,6 +238,12 @@
         {"scope": "correct_box_movement", "operation": "create", "fingerprint": "5d087ea4b413c0f57dce5757324d267f8959fb5ff5c450758a427729ebadd476", "count": 1}
       ]
     },
+    "backend/apps/cultures/movement_removals.py": {
+      "reason": "Allow one append-only deletion audit per movement removed by the guarded operator workflow.",
+      "sites": [
+        {"scope": "apply_movement_removal_plan", "operation": "create", "fingerprint": "0e10ebe3027c21057fb8f4f93251aa51d9c99504b1c89bf57dfbc0f23d73d760", "count": 1}
+      ]
+    },
     "backend/apps/cultures/pca_test_fixtures.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
@@ -299,13 +305,21 @@
         {"scope": "WeeklyRecordGapTests._transition", "operation": "create", "fingerprint": "f942a3207f1514bb636aae3771af0350e16e2abb333275fbb305911d81291163", "count": 1}
       ]
     },
+    "backend/apps/cultures/test_movement_removals.py": {
+      "reason": "Allow the synthetic lifecycle-boundary fixture to create an audit row for plan refusal coverage.",
+      "sites": [
+        {"scope": "MovementRemovalPlanTests.test_lifecycle_event_inside_interval_is_refused", "operation": "create", "fingerprint": "746b4f2e88d0332fe30a5db09290c6a7c9c79cd30351d55edcb09c924b393cb9", "count": 1},
+        {"scope": "MovementRemovalPlanTests.test_plan_references_movement_and_all_period_reference_shapes", "operation": "create", "fingerprint": "5a97953fc35e6a9fd60bca94d9c44ad18ef73bda09cd3b2c6ec40e2861a1e73a", "count": 1},
+        {"scope": "MovementRemovalPlanTests.test_plan_references_movement_and_all_period_reference_shapes", "operation": "create", "fingerprint": "ec4f208f57bc17e5219617e5e45172d71c8c45f87c872eb4a3d2263f7c01a59e", "count": 1}
+      ]
+    },
     "backend/apps/cultures/test_data_health_history.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
         {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_location_reference", "operation": "create", "fingerprint": "ba534b65ea0c3b5e2fbf3357408fdbee33158d1bfe48f27e6b5d347a61358750", "count": 1},
         {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_location_reference", "operation": "create", "fingerprint": "ec90ca31b5a1c860262328e6d0d04701b288dace7de71fea496c02a46b731dc3", "count": 1},
         {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_movement_reference", "operation": "create", "fingerprint": "aab0ebcc74c8e11a2497bd0fc379b88524fec30c8e8f234e8f20b774ceaffbc7", "count": 1},
-        {"scope": "DataHealthHistoryCheckTests._movement_audit", "operation": "create", "fingerprint": "6574f7ec1d26a5314dfa52ea94e9fd212abf2f4ba146872a51c0d56f6f3975b7", "count": 1}
+        {"scope": "DataHealthHistoryCheckTests._movement_audit", "operation": "create", "fingerprint": "59d4b4826539248f105ef5297d189a5be936c2967a709f98187b6a19c55ac153", "count": 1}
       ]
     },
     "backend/apps/cultures/test_dna_validation_concurrency.py": {

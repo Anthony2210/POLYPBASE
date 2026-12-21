@@ -241,6 +241,7 @@ function JournalRow({
   const detailEntries = Object.entries(entry.details).filter(
     ([field]) => !field.endsWith('_estime'),
   );
+  const removedMovement = entry.movement_removed;
   const inlineFacts: Array<
     | { key: string; kind: 'location'; text: string }
     | {
@@ -306,6 +307,17 @@ function JournalRow({
               </a>
             ) : null}
           </p>
+
+          {removedMovement ? (
+            <p className={styles.inlineSummary}>
+              {fillTemplate(t('auditActionBoxMovementRemovedDetailText'), {
+                origin: removedMovement.origin,
+                destination: removedMovement.destination,
+                movedDate: removedMovement.moved_date,
+                reason: removedMovement.reason,
+              })}
+            </p>
+          ) : null}
 
           {entry.recorded_text ? (
             <p className={styles.recordedText}>
