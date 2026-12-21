@@ -593,3 +593,11 @@ test('Move sends the exact date-free modal payload to the API only after confirm
   await pending;
   h.unmount();
 });
+
+test('Move shared utility styles remain screen-only and scoped to both utility dialogs', () => {
+  const source = read('components/box-utility-dialogs.css');
+  assert.match(source, /@layer responsive\s*\{\s*@media screen/);
+  assert.match(source, /\.box-dialog--move/);
+  assert.match(source, /\.box-dialog--qr/);
+  assert.doesNotMatch(source, /utility-dialog-identity|utility-qr-|qr-label-selection/);
+});
