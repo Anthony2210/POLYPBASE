@@ -640,7 +640,8 @@ function cssRules(source, media = []) {
     const body = source.slice(opening + 1, end - 1);
     if (selector.startsWith('@media '))
       result.push(...cssRules(body, [...media, selector.slice(7)]));
-    else if (selector.startsWith('@')) result.push(...cssRules(body, media));
+    else if (selector.startsWith('@') || selector === ':global')
+      result.push(...cssRules(body, media));
     else
       result.push({
         selector,
@@ -699,8 +700,24 @@ const subcultureModuleRules = cssRules(
   read('components/SubcultureModal.module.css'),
 );
 const quantitativeRules = cssRules(
-  read('components/quantitative-subculture.css'),
-);
+  read('components/SubcultureModal.module.css'),
+)
+  .map((entry) => ({
+    ...entry,
+    selector: entry.selector
+      .replace(/:global\((\.[\w-]+)\)/g, '$1')
+      .replace(/\.dialog\b/g, '.quantitative-subculture')
+      .replace(/\.backdrop\b/g, '.box-dialog-backdrop')
+      .replace(/(?:\.[\w-]+){2,}/g, (classes) =>
+        classes
+          .split('.')
+          .filter(Boolean)
+          .sort()
+          .map((name) => `.${name}`)
+          .join(''),
+      ),
+  }))
+  .filter(({ selector }) => selector.includes('quantitative-subculture'));
 test('Subculture text inputs switch to 16px at 639px, excluding the checkbox', () => {
   const fieldSelector = ':is(input:not([type="checkbox"]), select, textarea)';
   const controls = [...quantitativeRules, ...subcultureModuleRules].filter(
@@ -708,6 +725,10 @@ test('Subculture text inputs switch to 16px at 639px, excluding the checkbox', (
       [
         `.dialog ${fieldSelector}`,
         `.quantitative-subculture ${fieldSelector}`,
+        '.dialog :is(input:not([type="checkbox"]), select)',
+        '.quantitative-subculture :is(input:not([type="checkbox"]), select)',
+        '.dialog textarea',
+        '.quantitative-subculture textarea',
       ].includes(selector.replaceAll("'", '"')) && declarations['font-size'],
   );
   for (const [width, isMobile] of [
@@ -963,7 +984,7 @@ test('local utility screen styling does not override physical print geometry or 
     );
   assert.match(
     read('components/SubcultureModal.tsx'),
-    /import '\.\/quantitative-subculture\.css';/,
+    /import styles from '\.\/SubcultureModal\.module\.css';/,
   );
   assert.match(
     read('components/MoveBoxModal.tsx'),
