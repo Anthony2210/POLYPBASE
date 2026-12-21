@@ -178,7 +178,7 @@ async function captureZoneCases({
   const zonePath = `/zones/${zoneId}`;
   for (const [mode, name] of [
     ['create', 'Ajouter un relevé de salinité'],
-    ['edit', 'Modifier le relevé de salinité'],
+    ['edit', 'Modifier la mesure de salinité'],
   ]) {
     await go(zonePath, zoneIdentity);
     await page
