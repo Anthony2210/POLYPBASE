@@ -228,19 +228,41 @@ async function captureZoneCases({
             exact: true,
           })
         : page.locator('.is-tablet-rail .tabbar .tab-zones');
-    await activate(locations);
-    if (layout === 'tablet')
-      await locations.and(page.locator('.is-active')).waitFor();
+    const failedResponses = [];
+    const pageErrors = [];
+    const recordResponse = (response) => {
+      if (response.status() >= 400) {
+        failedResponses.push(
+          `${response.status()} ${new URL(response.url()).pathname}`,
+        );
+      }
+    };
+    const recordPageError = (error) => pageErrors.push(error.message);
+    if (layout === 'tablet') {
+      page.on('response', recordResponse);
+      page.on('pageerror', recordPageError);
+    }
     try {
+      await activate(locations);
+      if (layout === 'tablet')
+        await locations.and(page.locator('.is-active')).waitFor();
       await page.locator('.zone-overview-shell').waitFor();
     } catch (error) {
       const message = ((await page.locator('body').textContent()) ?? '').slice(
         0,
         1000,
       );
-      throw new Error(`Zone tab did not render at ${page.url()}: ${message}`, {
-        cause: error,
-      });
+      throw new Error(
+        `Zone tab did not render at ${page.url()}: ${message}; ` +
+          `failed responses: ${failedResponses.join(', ') || 'none'}; ` +
+          `page errors: ${pageErrors.join(' | ') || 'none'}`,
+        { cause: error },
+      );
+    } finally {
+      if (layout === 'tablet') {
+        page.off('response', recordResponse);
+        page.off('pageerror', recordPageError);
+      }
     }
   }
   // The volume zone has recent probe readings; Cabinet 10 C has manual probes.
