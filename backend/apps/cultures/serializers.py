@@ -612,7 +612,9 @@ class BoxInventorySerializer(serializers.ModelSerializer):
         return (first_measurement_on or obj.created_on).isoformat()
 
     def get_latest_measurement(self, obj):
-        measurements = _prefetched_list(obj, "biological_measurements")
+        measurements = getattr(obj, "list_latest_measurements", None)
+        if measurements is None:
+            measurements = _prefetched_list(obj, "biological_measurements")
         if measurements is not None:
             measurement = next(
                 (m for m in measurements if m.duplicate_of_id is None), None

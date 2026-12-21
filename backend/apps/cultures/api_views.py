@@ -37,6 +37,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import (
     get_active_admin_organization_ids,
     get_active_organization_from_request,
@@ -373,7 +374,7 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
     first_measurement_on = Subquery(
         BiologicalMeasurement.objects.canonical()
         .filter(box_id=OuterRef("pk"))
-        .order_by("measured_on", "created_at")
+        .order_by("measured_on")
         .values("measured_on")[:1]
     )
 
@@ -388,34 +389,19 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
         output_field=DateField(),
     )
 
-    latest_measurement_id = Subquery(
-        BiologicalMeasurement.objects.canonical()
-        .filter(box_id=OuterRef("box_id"))
-        .order_by("-week_start", "-created_at", "-pk")
-        .values("id")[:1]
-    )
+    # PERF: Sliced prefetches use a per-box window query instead of re-running
+    # a correlated latest-ID subquery for every historical row on the page.
     latest_measurements = (
         BiologicalMeasurement.objects.canonical()
-        .filter(id__in=latest_measurement_id)
         .select_related("user", "original_observer", "imported_by")
-        .order_by("-week_start", "-created_at", "-pk")
-    )
-
-    latest_location_id = Subquery(
-        BoxLocation.objects.filter(
-            box_id=OuterRef("box_id"),
-            thermal_zone__organization_id=F("box__organization_id"),
-        )
-        .order_by("-starts_at", "-id")
-        .values("id")[:1]
+        .order_by("-week_start", "-created_at", "-pk")[:1]
     )
     latest_locations = (
         BoxLocation.objects.filter(
-            id__in=latest_location_id,
             thermal_zone__organization_id=F("box__organization_id"),
         )
         .select_related("thermal_zone")
-        .order_by("-starts_at", "-id")
+        .order_by("-starts_at", "-id")[:1]
     )
 
     return (
@@ -425,7 +411,6 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
             "thermal_zone",
         )
         .annotate(
-            first_measurement_on_annotation=first_measurement_on,
             inventory_created_on_annotation=Case(
                 When(
                     created_on=HISTORICAL_BOX_IMPORT_DATE,
@@ -434,17 +419,21 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
                 default=F("created_on"),
                 output_field=DateField(),
             ),
-            latest_measurement_on_annotation=latest_measurement_on,
             has_biological_measurement_annotation=has_biological_measurement,
         )
-        .annotate(
+        .alias(
+            latest_measurement_on_annotation=latest_measurement_on,
             inventory_created_year_annotation=ExtractYear(
                 "inventory_created_on_annotation",
             ),
         )
         .prefetch_related(
             *current_state_prefetches(),
-            Prefetch("biological_measurements", queryset=latest_measurements),
+            Prefetch(
+                "biological_measurements",
+                queryset=latest_measurements,
+                to_attr="list_latest_measurements",
+            ),
             Prefetch(
                 "locations",
                 queryset=latest_locations,
@@ -1779,6 +1768,7 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
         organization_ids = get_active_admin_organization_ids(self.request)
         if not organization_ids:
             raise PermissionDenied("This user cannot view this box inventory.")
+        self.inventory_organization_ids = organization_ids
 
         # Institution-wide counters, independent of the current page and filters.
         self.inventory_summary = Box.objects.filter(
@@ -1804,9 +1794,12 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
         self.inventory_filter_state = _box_inventory_filter_state(self.request)
         self.available_creation_years = list(
             queryset.order_by()
-            .values_list("inventory_created_year_annotation", flat=True)
+            .annotate(
+                inventory_created_year=ExtractYear("inventory_created_on_annotation"),
+            )
+            .values_list("inventory_created_year", flat=True)
             .distinct()
-            .order_by("inventory_created_year_annotation")
+            .order_by("inventory_created_year")
         )
         queryset = _apply_box_inventory_filters(
             queryset,
@@ -1818,6 +1811,26 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
             status=Box.Status.PENDING_REVIEW,
         ).count()
         return _order_box_inventory(queryset)
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        boxes = page if page is not None else list(queryset)
+        context = self.get_serializer_context()
+        # PERF: Batch-load source locations for merged measurements so the
+        # serializer never issues one BoxLocation query per box on the page.
+        context["box_list_environment_locations"] = (
+            BoxListAPIView._environment_locations(boxes)
+        )
+        if not request.user.is_superuser:
+            # get_active_admin_organization_ids already confirmed active ADMIN
+            # membership for every scoped organization.
+            context["measurement_role_by_organization"] = {
+                org_id: OrganizationMembership.Role.ADMIN
+                for org_id in self.inventory_organization_ids
+            }
+        data = self.get_serializer(boxes, many=True, context=context).data
+        return self.get_paginated_response(data) if page is not None else Response(data)
 
     def get_paginated_response(self, data):
         response = super().get_paginated_response(data)
