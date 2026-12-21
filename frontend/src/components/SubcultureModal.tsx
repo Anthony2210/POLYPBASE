@@ -194,7 +194,7 @@ export default function SubcultureModal({
     <ModalPortal>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is a presentation layer that closes the dialog on click. */}
       <div
-        className="modal-backdrop box-dialog-backdrop quantitative-subculture-backdrop"
+        className={`modal-backdrop box-dialog-backdrop quantitative-subculture-backdrop ${styles.backdrop}`}
         role="presentation"
         onClick={close}
       >

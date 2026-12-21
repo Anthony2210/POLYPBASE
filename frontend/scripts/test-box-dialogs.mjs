@@ -701,7 +701,23 @@ const subcultureModuleRules = cssRules(
 );
 const quantitativeRules = cssRules(
   read('components/SubcultureModal.module.css'),
-).filter(({ selector }) => selector.includes('quantitative-subculture'));
+)
+  .map((entry) => ({
+    ...entry,
+    selector: entry.selector
+      .replace(/:global\((\.[\w-]+)\)/g, '$1')
+      .replace(/\.dialog\b/g, '.quantitative-subculture')
+      .replace(/\.backdrop\b/g, '.box-dialog-backdrop')
+      .replace(/(?:\.[\w-]+){2,}/g, (classes) =>
+        classes
+          .split('.')
+          .filter(Boolean)
+          .sort()
+          .map((name) => `.${name}`)
+          .join(''),
+      ),
+  }))
+  .filter(({ selector }) => selector.includes('quantitative-subculture'));
 test('Subculture text inputs switch to 16px at 639px, excluding the checkbox', () => {
   const fieldSelector = ':is(input:not([type="checkbox"]), select, textarea)';
   const controls = [...quantitativeRules, ...subcultureModuleRules].filter(
