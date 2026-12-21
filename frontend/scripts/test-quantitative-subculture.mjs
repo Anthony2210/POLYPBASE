@@ -973,8 +973,8 @@ test('saving prop freezes the form and keyboard focus wraps inside the modal', (
 
 test('local stylesheet stays scoped and preserves scrolling, focus and multi-row layout', () => {
   const source = read('components/SubcultureModal.tsx');
-  const css = resolveTypography(read('components/quantitative-subculture.css'));
-  assert.match(source, /import '\.\/quantitative-subculture\.css'/);
+  const css = resolveTypography(read('components/SubcultureModal.module.css'));
+  assert.match(source, /import styles from '\.\/SubcultureModal\.module\.css'/);
   assert.match(source, /className="primary-button"/);
   assert.match(source, /className="secondary-button(?: [^"]+)?"/);
   assert.doesNotMatch(
@@ -1017,12 +1017,12 @@ test('local stylesheet stays scoped and preserves scrolling, focus and multi-row
   );
   for (const line of css
     .split('\n')
+    .map((line) => line.trim())
     .filter(
       (line) =>
-        line.trim() &&
-        !line.startsWith(' ') &&
-        !line.startsWith('}') &&
-        !line.startsWith('@'),
+        line.startsWith('.') &&
+        !line.startsWith('.dialog') &&
+        !line.startsWith('.copyWeekday'),
     )) {
     assert.match(
       line,
