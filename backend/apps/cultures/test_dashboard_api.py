@@ -1,6 +1,9 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -121,3 +124,51 @@ class DashboardApiTests(APITestCase):
                 "measured_polyps": 0, "measured_ephyrae": 0, "measured_strobilae": 0,
             },
         })
+
+    def test_recent_accesses_and_latest_entries_break_timestamp_ties_by_id(self):
+        first_box = self.box(1)
+        second_box = self.box(2)
+        with patch("django.utils.timezone.now", return_value=self.now):
+            first_access = self.client.post(
+                reverse("api_box_access", args=[first_box.pk]),
+                HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+            )
+            second_access = self.client.post(
+                reverse("api_box_access", args=[second_box.pk]),
+                HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+            )
+            first_entry = self.measurement(first_box, 10, days=0)
+            second_entry = self.measurement(second_box, 20, days=0)
+        self.assertEqual(first_access.status_code, 201)
+        self.assertEqual(second_access.status_code, 201)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                self.url, HTTP_X_ORGANIZATION_ID=str(self.org.pk)
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(
+            [row["object_id"] for row in data["recent_accesses"]],
+            [second_box.global_code, first_box.global_code],
+        )
+        self.assertEqual(
+            [row["id"] for row in data["latest_entries"]],
+            [second_entry.pk, first_entry.pk],
+        )
+        access_sql = [
+            query["sql"]
+            for query in queries
+            if "audit_auditlog" in query["sql"] and "ORDER BY" in query["sql"]
+        ]
+        self.assertEqual(len(access_sql), 1)
+        self.assertIn('"audit_auditlog"."id" DESC', access_sql[0])
+        entry_sql = [
+            query["sql"]
+            for query in queries
+            if "measurements_biologicalmeasurement" in query["sql"]
+            and "ORDER BY" in query["sql"]
+        ]
+        self.assertTrue(
+            any('"measurements_biologicalmeasurement"."id" DESC' in sql for sql in entry_sql)
+        )
