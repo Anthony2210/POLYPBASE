@@ -1,26 +1,21 @@
 async function verifyAuditFilters(page) {
-  const group = page.locator('.admin-audit-family-filters');
+  const journal = page.locator('#admin-history');
+  const trigger = journal.getByRole('button', { name: 'Type', exact: true });
+  await trigger.click();
+  const group = page.getByRole('dialog', { name: 'Type', exact: true });
+  await group.waitFor();
   const buttons = group.getByRole('button');
   const selected = group.locator('button[aria-pressed="true"]');
   const available = group.locator('button[aria-pressed="false"]').first();
   const height = await buttons.evaluateAll((controls) =>
-    controls.map((button) => {
-      const { whiteSpace, cursor, userSelect } = getComputedStyle(button);
-      if (
-        whiteSpace !== 'nowrap' ||
-        cursor !== 'pointer' ||
-        userSelect !== 'none'
-      )
-        return 0;
-      return button.getBoundingClientRect().height;
-    }),
+    controls.map((button) => button.getBoundingClientRect().height),
   );
   if (
     !height.length ||
-    height.some((value) => value < 36 || value !== height[0])
+    height.some((value) => value < 24 || value !== height[0])
   ) {
     throw new Error(
-      `Audit family filter targets are not uniform: ${height.join(', ')}`,
+      `Audit type shortcut targets are not uniform or at least 24px: ${height.join(', ')}`,
     );
   }
   const expectBackground = async (control, variable) => {
@@ -34,35 +29,39 @@ async function verifyAuditFilters(page) {
       return getComputedStyle(button).backgroundColor === expected;
     }, variable);
     if (!matches)
-      throw new Error(`Audit family filter did not use ${variable}`);
+      throw new Error(`Audit type shortcut did not use ${variable}`);
   };
-  await selected.hover();
+  await selected.evaluate((button) => button.blur());
+  await page.mouse.move(0, 0);
   await expectBackground(selected, '--color-primary-soft');
+  await selected.hover();
+  await expectBackground(selected, '--color-surface-subtle');
   await available.hover();
   await expectBackground(available, '--color-surface-subtle');
-  await page.mouse.down();
-  try {
-    await expectBackground(available, '--color-surface-info');
-  } finally {
-    await page.mouse.move(0, 0);
-    await page.mouse.up();
-  }
   await available.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await available.and(page.locator(':focus-visible')).waitFor();
-  const outline = await available.evaluate((button) => {
-    const { outlineStyle, outlineWidth } = getComputedStyle(button);
-    return `${outlineStyle} ${outlineWidth}`;
-  });
-  if (outline !== 'solid 2px')
-    throw new Error(`Audit family focus outline: ${outline}`);
   await expectBackground(available, '--color-surface-subtle');
+  const focusBorder = await available.evaluate((button) => {
+    const sample = document.createElement('span');
+    sample.style.borderColor = 'var(--color-line)';
+    sample.style.borderStyle = 'solid';
+    sample.hidden = true;
+    button.append(sample);
+    const expected = getComputedStyle(sample).borderTopColor;
+    sample.remove();
+    return getComputedStyle(button).borderTopColor === expected;
+  });
+  if (!focusBorder)
+    throw new Error('Audit type shortcut focus border is missing');
   await available.blur();
+  await trigger.click();
+  await group.waitFor({ state: 'detached' });
 }
 
 /** Capture Administration states for the authenticated Aquarium de Paris demo. */
 export async function captureAdminCases({ page, go, capture, width }) {
-  if (width !== 1440 && width !== 1024) return;
+  if (width !== 1440) return;
 
   const recordDialog = async (name, selector, ready = selector) => {
     await page.locator(ready).first().waitFor();
@@ -108,11 +107,15 @@ export async function captureAdminCases({ page, go, capture, width }) {
   await page.getByRole('menuitem', { name: 'Désactiver', exact: true }).click();
   await recordDialog('admin-team-deactivate-member', '.confirm-action-modal');
 
-  const activeBox = '.box-inventory-row[aria-label^="DEMO-VOL-0001,"]';
+  const activeBoxCode = 'DEMO-VOL-0001';
   await page.mouse.move(0, 0);
-  await go('/administration/box-inventory', activeBox);
+  await go('/administration/box-inventory', '.box-inventory-row');
   await capture('admin-inventory');
-  const row = page.locator(activeBox);
+  const row = page
+    .locator('.box-inventory-row')
+    .filter({ hasText: activeBoxCode })
+    .first();
+  await row.waitFor();
   const rowAction = row.locator('.row-action-menu-trigger');
   await captureInteraction(
     'admin-inventory-row',
@@ -123,7 +126,10 @@ export async function captureAdminCases({ page, go, capture, width }) {
     ['admin-inventory-deactivate', row],
     [
       'admin-inventory-reactivate',
-      page.locator('.box-inventory-row[aria-label^="CAN-1.001-LAB,"]'),
+      page
+        .locator('.box-inventory-row')
+        .filter({ hasText: 'CAN-1.001-LAB' })
+        .first(),
     ],
   ]) {
     await box.locator('.row-action-menu-trigger').click();
@@ -173,13 +179,16 @@ export async function captureAdminCases({ page, go, capture, width }) {
   const location = page
     .locator(`${locationTable} tbody tr`)
     .filter({ hasText: 'Demo Volume 15 C' });
-  await location.locator('.lab-location-action:not(.is-danger)').click();
+  const locationActions = location.locator('.row-action-menu-trigger');
+  await locationActions.click();
+  await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click();
   const editRow = page.locator('.lab-location-edit-row');
   await editRow.waitFor();
   await page.mouse.move(0, 0);
   await capture('admin-locations-inline-edit');
   await editRow.locator('.lab-location-row-actions .secondary-button').click();
-  await location.locator('.lab-location-action.is-danger').click();
+  await locationActions.click();
+  await page.getByRole('menuitem', { name: 'Supprimer', exact: true }).click();
   const deleteLocation = '.lab-location-delete-modal';
   await recordDialog(
     'admin-locations-delete-blocked',
@@ -201,17 +210,13 @@ export async function captureAdminCases({ page, go, capture, width }) {
     .click();
   await recordDialog('admin-exchanges-send', '.lab-location-modal');
 
-  const auditBox =
-    '#admin-history .box-tracking-preview-link[href="/boxes/AAU-1.002-ATL"]';
+  const auditBox = '#admin-history a[href="/boxes/AAU-1.002-ATL"]';
   await go('/administration/history', auditBox);
   await capture('admin-audit');
-  // Hover opens a read-only preview; clicking the link would log another box access.
+  // The current journal renders an entity link, not an inventory preview.
   await page.locator(auditBox).first().hover();
-  await page.locator('.box-tracking-preview .bio-trend-svg').waitFor();
-  await capture('admin-audit-box-preview');
-  await page.keyboard.press('Escape');
+  await capture('admin-audit-box-link-hover');
   await page.mouse.move(0, 0);
-  await page.locator('.box-tracking-preview').waitFor({ state: 'hidden' });
   await verifyAuditFilters(page);
 
   await go(

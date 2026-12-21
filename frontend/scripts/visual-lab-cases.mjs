@@ -104,7 +104,10 @@ async function assertDialogScrolling(dialog) {
 
 async function captureBoxCases({ page, goBox, capture, layout }) {
   for (const action of ['move', 'subculture', 'deactivate', 'reactivate']) {
-    await goBox(action === 'reactivate' ? pathForBox(inactiveBox) : undefined);
+    const reactivating = action === 'reactivate';
+    await goBox(reactivating ? pathForBox(inactiveBox) : undefined, {
+      waitForQrImage: !reactivating,
+    });
     const dialog = await openBoxAction(page, layout, action);
     if (action === 'subculture') {
       await dialog
@@ -175,7 +178,7 @@ async function captureZoneCases({
   const zonePath = `/zones/${zoneId}`;
   for (const [mode, name] of [
     ['create', 'Ajouter un relevé de salinité'],
-    ['edit', 'Modifier le relevé de salinité'],
+    ['edit', 'Modifier la mesure de salinité'],
   ]) {
     await go(zonePath, zoneIdentity);
     await page
@@ -194,7 +197,9 @@ async function captureZoneCases({
   }
 
   await go(zonePath, '.zone-probe-chart-section .probe-series-line');
-  await page.locator('.zone-probe-range-button').click();
+  const probeRangeButton = page.locator('.zone-probe-range-button');
+  await frame(probeRangeButton);
+  await probeRangeButton.click();
   await page.locator('.zone-probe-range-popover').waitFor();
   await capture('zone-probe-range-dialog');
 
@@ -225,8 +230,42 @@ async function captureZoneCases({
             exact: true,
           })
         : page.locator('.is-tablet-rail .tabbar .tab-zones');
-    await activate(locations);
-    await page.locator('.zone-overview-shell').waitFor();
+    const failedResponses = [];
+    const pageErrors = [];
+    const recordResponse = (response) => {
+      if (response.status() >= 400) {
+        failedResponses.push(
+          `${response.status()} ${new URL(response.url()).pathname}`,
+        );
+      }
+    };
+    const recordPageError = (error) => pageErrors.push(error.message);
+    if (layout === 'tablet') {
+      page.on('response', recordResponse);
+      page.on('pageerror', recordPageError);
+    }
+    try {
+      await activate(locations);
+      if (layout === 'tablet')
+        await locations.and(page.locator('.is-active')).waitFor();
+      await page.locator('.zone-overview-shell').waitFor();
+    } catch (error) {
+      const message = ((await page.locator('body').textContent()) ?? '').slice(
+        0,
+        1000,
+      );
+      throw new Error(
+        `Zone tab did not render at ${page.url()}: ${message}; ` +
+          `failed responses: ${failedResponses.join(', ') || 'none'}; ` +
+          `page errors: ${pageErrors.join(' | ') || 'none'}`,
+        { cause: error },
+      );
+    } finally {
+      if (layout === 'tablet') {
+        page.off('response', recordResponse);
+        page.off('pageerror', recordPageError);
+      }
+    }
   }
   // The volume zone has recent probe readings; Cabinet 10 C has manual probes.
   await activate(
@@ -246,14 +285,7 @@ async function captureZoneCases({
   await capture('zone-temperature-dialog');
 }
 
-async function captureScannerCases({
-  page,
-  go,
-  capture,
-  layout,
-  activate,
-  boxPath,
-}) {
+async function captureScannerCases({ page, go, capture, layout, activate }) {
   if (layout === 'desktop') return;
 
   if (layout === 'phone') {
@@ -299,7 +331,7 @@ async function captureScannerCases({
     });
     await result.waitFor();
     await capture('phone-scanner-search-result');
-    const boxUrl = new URL(boxPath, page.url()).href;
+    const boxUrl = new URL(pathForBox(volumeBox), page.url()).href;
     await activate(result);
     await page.waitForURL(boxUrl);
     await page.locator(boxIdentity).waitFor();
@@ -314,7 +346,6 @@ export async function captureLabCases({
   capture,
   width,
   hasTouch,
-  boxPath,
   zoneId,
   waitForImage,
 }) {
@@ -325,9 +356,13 @@ export async function captureLabCases({
       ? 'tablet'
       : 'desktop';
   const activate = (locator) => (hasTouch ? locator.tap() : locator.click());
-  const goBox = async (path = boxPath) => {
+  const goBox = async (
+    path = pathForBox(volumeBox),
+    { waitForQrImage = true } = {},
+  ) => {
     await go(path, boxIdentity);
-    if (layout !== 'phone') await waitForImage(page, '.box-hero-qr img');
+    if (layout !== 'phone' && waitForQrImage)
+      await waitForImage(page, '.box-hero-qr img');
   };
 
   try {
@@ -345,7 +380,7 @@ export async function captureLabCases({
 
     await captureBoxCases({ page, goBox, capture, layout });
     await captureZoneCases({ page, go, capture, layout, zoneId, activate });
-    await captureScannerCases({ page, go, capture, layout, activate, boxPath });
+    await captureScannerCases({ page, go, capture, layout, activate });
     await go('/', home);
   } catch (error) {
     throw new Error(`Lab visual cases failed at ${width}px (${layout})`, {

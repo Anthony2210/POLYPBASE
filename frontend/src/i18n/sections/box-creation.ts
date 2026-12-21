@@ -35,6 +35,11 @@ export const boxCreation = {
     en: 'DNA evidence (optional)',
     ja: 'DNAによる確認の根拠資料へのリンク（任意）',
   },
+  createBoxEnteredOnFutureError: {
+    fr: 'La date d’entrée ne peut pas être dans le futur.',
+    en: 'The entry date cannot be in the future.',
+    ja: '入所日に未来の日付は指定できません。',
+  },
   createBoxForbidden: {
     fr: 'Ce compte ne peut pas créer de boîte. Merci de contacter un administrateur.',
     en: 'This account cannot create boxes. Please contact your administrator.',

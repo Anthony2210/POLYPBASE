@@ -121,7 +121,6 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
                 "2026-11-18",
                 1,
             ),  # Today locally, next day relative to UTC.
-            ("Europe/Paris", "2026-11-19", 1),  # Future dates remain accepted.
             ("Europe/Paris", "2026-03-29", 1),  # Midnight before the DST jump.
             ("Europe/Paris", "2026-03-30", 2),
             ("Europe/Paris", "2026-10-25", 2),  # Midnight before the DST fallback.
@@ -166,6 +165,38 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
                 # This field's default captures the original clock callable.
                 self.assertLessEqual(before, box.global_identity.created_at)
                 self.assertLessEqual(box.global_identity.created_at, timezone.now())
+
+    def test_future_entered_on_is_refused_on_direct_and_intent_paths(self):
+        with patch(
+            "apps.cultures.automatic_box_creation.timezone.localdate",
+            return_value=date(2026, 10, 1),
+        ):
+            direct = self.post({**self.payload, "entered_on": "2026-10-02"})
+            self.assertEqual(direct.status_code, 400)
+            self.assertEqual(direct.json()["code"], "box_entered_on_in_future")
+            self.assertIn("entered_on", direct.json())
+
+            intent_payload = {
+                **self.payload,
+                "request_id": str(uuid.uuid4()),
+                "resume_token": str(uuid.uuid4()),
+                "entered_on": "2026-10-02",
+            }
+            intent_resp = self.client.post(
+                reverse("api_box_automatic_intent"),
+                intent_payload,
+                content_type="application/json",
+                HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+            )
+            self.assertEqual(intent_resp.status_code, 200)
+            self.assertEqual(intent_resp.json()["status"], "rejected")
+            self.assertEqual(
+                intent_resp.json()["errors"]["error_code"],
+                "box_entered_on_in_future",
+            )
+            self.assertIn("entered_on", intent_resp.json()["errors"])
+        self.assertFalse(Box.objects.exists())
+        self.assertFalse(BiologicalMeasurement.objects.exists())
 
     def test_later_movement_and_retry_preserve_the_initial_history(self):
         with timezone.override("Europe/Paris"):
@@ -296,30 +327,34 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
         )
         # The bonus initial count does not occupy the week's record slot: a
         # regular record is accepted in the same ISO week, on any day.
-        same_week = self.client.post(
-            url,
-            {"measured_on": "2026-10-02", "polyp_count": 3, "ephyrae_count": 0},
-            content_type="application/json",
-            **headers,
-        )
-        self.assertEqual(same_week.status_code, 201, same_week.content)
-        self.assertEqual(same_week.json()["origin"], "direct_entry")
-        # The regular record now occupies the slot: a second one conflicts.
-        duplicate_week = self.client.post(
-            url,
-            {"measured_on": "2026-10-04", "polyp_count": 5, "ephyrae_count": 0},
-            content_type="application/json",
-            **headers,
-        )
-        self.assertEqual(duplicate_week.status_code, 409, duplicate_week.content)
-        self.assertEqual(duplicate_week.json()["code"], "measurement_week_conflict")
-        later = self.client.post(
-            url,
-            {"measured_on": "2026-10-08", "polyp_count": 0, "ephyrae_count": 0},
-            content_type="application/json",
-            **headers,
-        )
-        self.assertEqual(later.status_code, 201, later.content)
+        with patch(
+            "apps.measurements.services.timezone.localdate",
+            return_value=date(2026, 10, 10),
+        ):
+            same_week = self.client.post(
+                url,
+                {"measured_on": "2026-10-02", "polyp_count": 3, "ephyrae_count": 0},
+                content_type="application/json",
+                **headers,
+            )
+            self.assertEqual(same_week.status_code, 201, same_week.content)
+            self.assertEqual(same_week.json()["origin"], "direct_entry")
+            # The regular record now occupies the slot: a second one conflicts.
+            duplicate_week = self.client.post(
+                url,
+                {"measured_on": "2026-10-04", "polyp_count": 5, "ephyrae_count": 0},
+                content_type="application/json",
+                **headers,
+            )
+            self.assertEqual(duplicate_week.status_code, 409, duplicate_week.content)
+            self.assertEqual(duplicate_week.json()["code"], "measurement_week_conflict")
+            later = self.client.post(
+                url,
+                {"measured_on": "2026-10-08", "polyp_count": 0, "ephyrae_count": 0},
+                content_type="application/json",
+                **headers,
+            )
+            self.assertEqual(later.status_code, 201, later.content)
         self.assertEqual(
             sorted(BiologicalMeasurement.objects.values_list("origin", flat=True)),
             ["box_creation", "direct_entry", "direct_entry"],
@@ -337,12 +372,16 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
         bonus = BiologicalMeasurement.objects.get()
         self.assertEqual((bonus.origin, bonus.polyp_count), ("box_creation", 0))
         # A regular record is accepted the very same day.
-        same_day = self.client.post(
-            url,
-            {"measured_on": "2026-10-01", "polyp_count": 0, "ephyrae_count": 0},
-            content_type="application/json",
-            **headers,
-        )
+        with patch(
+            "apps.measurements.services.timezone.localdate",
+            return_value=date(2026, 10, 1),
+        ):
+            same_day = self.client.post(
+                url,
+                {"measured_on": "2026-10-01", "polyp_count": 0, "ephyrae_count": 0},
+                content_type="application/json",
+                **headers,
+            )
         self.assertEqual(same_day.status_code, 201, same_day.content)
         self.assertEqual(
             sorted(BiologicalMeasurement.objects.values_list("origin", "polyp_count")),

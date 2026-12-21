@@ -401,7 +401,7 @@ describe('box details history', () => {
     expect(within(redacted).getByText('Étagère Ouest').tagName).toBe('STRONG');
   });
 
-  it('shows the specific movement label on the second line for lifecycle events', () => {
+  it('uses lifecycle labels as titles and keeps movement labels unchanged', () => {
     renderHistory({
       history: {
         events: [
@@ -417,6 +417,18 @@ describe('box details history', () => {
             from_thermal_zone: null,
             to_thermal_zone: { id: 2, name: 'Caméra Sud' },
           }),
+          move({
+            id: 'movement:deactivation-unknown',
+            kind: 'deactivation',
+            from_thermal_zone: null,
+            to_thermal_zone: null,
+          }),
+          move({
+            id: 'movement:ordinary',
+            kind: 'ordinary',
+            from_thermal_zone: { id: 3, name: 'Étagère Est' },
+            to_thermal_zone: { id: 4, name: 'Caméra Ouest' },
+          }),
         ],
         loading: false,
         failed: false,
@@ -424,18 +436,32 @@ describe('box details history', () => {
       },
     });
     const deactivation = screen.getByRole('cell', {
-      name: /Désactivation Sortie de Étagère Nord/,
+      name: 'Désactivation Sortie de Étagère Nord',
     });
-    expect(within(deactivation).getByText('Déplacement').tagName).toBe(
+    expect(within(deactivation).getByText('Désactivation').tagName).toBe(
       'STRONG',
     );
-    expect(deactivation.textContent).toContain('Désactivation');
+    expect(deactivation.textContent).not.toContain('Déplacement');
     expect(deactivation.textContent).toContain('Sortie de Étagère Nord');
     const reactivation = screen.getByRole('cell', {
-      name: /Réactivation Entrée en Caméra Sud/,
+      name: 'Réactivation Entrée en Caméra Sud',
     });
-    expect(reactivation.textContent).toContain('Réactivation');
+    expect(within(reactivation).getByText('Réactivation').tagName).toBe(
+      'STRONG',
+    );
+    expect(reactivation.textContent).not.toContain('Déplacement');
     expect(reactivation.textContent).toContain('Entrée en Caméra Sud');
+
+    const missingOrigin = screen.getByRole('cell', { name: 'Désactivation —' });
+    expect(within(missingOrigin).getByText('Désactivation').tagName).toBe(
+      'STRONG',
+    );
+    expect(missingOrigin.textContent).toContain('—');
+
+    const ordinary = screen.getByRole('cell', {
+      name: 'Déplacement Étagère Est → Caméra Ouest',
+    });
+    expect(within(ordinary).getByText('Déplacement').tagName).toBe('STRONG');
   });
 
   it('shows move and subculture event labels on the phone card summary line', () => {
@@ -462,6 +488,36 @@ describe('box details history', () => {
       .find((element) => element.closest('[aria-hidden="true"]'));
     expect(subcultureLabel).toBeDefined();
     expect(subculture.getByRole('cell', { name: 'Sam FIXTURE' })).toBeDefined();
+  });
+
+  it('uses lifecycle titles on the phone event line', () => {
+    phoneLayout.active = true;
+    renderHistory({
+      history: {
+        events: [
+          move({
+            id: 'movement:deactivation-phone',
+            kind: 'deactivation',
+            from_thermal_zone: { id: 1, name: 'Étagère Nord' },
+            to_thermal_zone: null,
+          }),
+        ],
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+    });
+
+    const row = screen.getByRole('row', { name: /Désactivation/ });
+    const phoneEvent = within(row)
+      .getAllByText('Désactivation')
+      .find((element) => element.closest('[aria-hidden="true"]'));
+    expect(phoneEvent).toBeDefined();
+    expect(
+      within(row).getByRole('cell', {
+        name: 'Désactivation Sortie de Étagère Nord',
+      }),
+    ).toBeDefined();
   });
 
   it('does not present a starting-location observation as a recorded placement', () => {

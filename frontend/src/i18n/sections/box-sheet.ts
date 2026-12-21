@@ -259,15 +259,35 @@ export const boxSheet = {
     en: 'Record date',
     ja: '測定日',
   },
+  measurementDateBeforeCreationError: {
+    fr: 'La date du relevé ne peut pas précéder la création de la boîte.',
+    en: 'The record date cannot precede the box creation date.',
+    ja: '測定記録の日付は容器の作成日より前にできません。',
+  },
+  measurementDateFutureError: {
+    fr: 'La date du relevé ne peut pas être dans le futur.',
+    en: 'The record date cannot be in the future.',
+    ja: '測定記録に未来の日付は指定できません。',
+  },
   measurementForbidden: {
     fr: 'Ce compte ne peut pas créer de relevé. Merci de contacter un administrateur.',
     en: 'This account cannot create records. Please contact your administrator.',
     ja: 'このアカウントでは測定記録を作成できません。管理者にお問い合わせください。',
   },
+  measurementWeekChangeForbidden: {
+    fr: 'Seul un administrateur peut déplacer un relevé vers une autre semaine. Merci de contacter un administrateur.',
+    en: 'Only an administrator can move a record to another week. Please contact your administrator.',
+    ja: '測定記録を別の週へ移動できるのは管理者のみです。管理者にお問い合わせください。',
+  },
   measurementWeekConflict: {
     fr: 'Un relevé existe déjà pour cette boîte cette semaine. Les données affichées ont été actualisées.',
     en: 'A record already exists for this box this week. The displayed data has been refreshed.',
     ja: 'この容器の今週の測定記録はすでに存在します。表示データを更新しました。',
+  },
+  measurementWeekTooOldForbidden: {
+    fr: 'Vous pouvez saisir un relevé uniquement pour la semaine en cours ou la semaine précédente. Merci de contacter un administrateur.',
+    en: 'You can only add a record for the current week or the previous week. Please contact your administrator.',
+    ja: '測定記録の追加は今週または先週分のみ可能です。管理者にお問い合わせください。',
   },
   modifyWeeklyMeasurement: {
     fr: 'Modifier le relevé',
