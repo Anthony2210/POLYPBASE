@@ -161,7 +161,13 @@ export function JournalSentence({
   t: Translator;
   compact?: boolean;
 }) {
-  const { tokens, hasBoxToken } = splitJournalSentence(entry, t);
+  const { tokens, hasBoxToken } = splitJournalSentence(
+    entry,
+    t,
+    entry.action_code === 'box_movement_removed'
+      ? t('auditActionBoxMovementRemovedText')
+      : undefined,
+  );
   const box = entry.box;
 
   function renderBoxInline() {
@@ -241,6 +247,7 @@ function JournalRow({
   const detailEntries = Object.entries(entry.details).filter(
     ([field]) => !field.endsWith('_estime'),
   );
+  const removedMovement = entry.movement_removed;
   const inlineFacts: Array<
     | { key: string; kind: 'location'; text: string }
     | {
@@ -306,6 +313,17 @@ function JournalRow({
               </a>
             ) : null}
           </p>
+
+          {removedMovement ? (
+            <p className={styles.inlineSummary}>
+              {fillTemplate(t('auditActionBoxMovementRemovedDetailText'), {
+                origin: removedMovement.origin,
+                destination: removedMovement.destination,
+                movedDate: removedMovement.moved_date,
+                reason: removedMovement.reason,
+              })}
+            </p>
+          ) : null}
 
           {entry.recorded_text ? (
             <p className={styles.recordedText}>

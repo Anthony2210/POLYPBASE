@@ -5779,5 +5779,33 @@
       "status": "ai",
       "source_sha256": "2729cc122e076a032eae6776bcae8091ed96d7d72c86118c92ce13a7343648a1"
     }
+  },
+  "auditActionBoxMovementRemovedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6b9edfaaa32021d00075391434a383e1e277f1ddb9a3478da82f8b42be589e9c"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6b9edfaaa32021d00075391434a383e1e277f1ddb9a3478da82f8b42be589e9c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6d485d0928cd38248792a739b08573aa4b03e5fae6fb3a9b740bba1ab3596224"
+    }
+  },
+  "auditActionBoxMovementRemovedDetailText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6b641878f7b92b2ceaa55bb111dec4a066a8bbd33d289f98e76a59c6ff3e1751"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6b641878f7b92b2ceaa55bb111dec4a066a8bbd33d289f98e76a59c6ff3e1751"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "459303b8d22d102b55085ecccc03c32531450ab80466d3d41fc73d6f06d743da"
+    }
   }
 }

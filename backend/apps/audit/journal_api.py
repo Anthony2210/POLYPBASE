@@ -98,6 +98,39 @@ def _facts_as_details(action, facts, *, has_box, location):
     return details
 
 
+def _movement_removal_details(log):
+    """Return only allowlisted, bounded facts for a removed movement event."""
+    metadata = log.metadata if isinstance(log.metadata, dict) else {}
+    values = metadata.get("valeurs")
+    values = values if isinstance(values, dict) else metadata
+
+    def location(*keys):
+        for key in keys:
+            value = _safe_text(values.get(key), maximum=120)
+            if value:
+                return value
+        return None
+
+    moved_date = values.get("date_deplacement", values.get("moved_date"))
+    parsed_date = None
+    if isinstance(moved_date, str):
+        try:
+            parsed_date = date.fromisoformat(moved_date)
+        except ValueError:
+            pass
+        if parsed_date is not None and parsed_date.isoformat() != moved_date:
+            parsed_date = None
+
+    reason = _safe_text(values.get("note", values.get("reason")), maximum=240)
+    result = {
+        "origin": location("ancienne_zone", "from_zone", "origin"),
+        "destination": location("nouvelle_zone", "to_zone", "destination"),
+        "moved_date": parsed_date.isoformat() if parsed_date else None,
+        "reason": reason,
+    }
+    return result if all(result.values()) else None
+
+
 def _required_date(value, name):
     try:
         parsed = date.fromisoformat(value)
@@ -380,6 +413,9 @@ def _row_projection(
     sentence_key = action["sentence_key"] if action else "auditActionLegacyGenericText"
     details = dict(projection.detail_facts or {})
     location = _safe_text(projection.location_name, maximum=120) or None
+    movement_details = (
+        _movement_removal_details(log) if code == "box_movement_removed" else None
+    )
     sentence_facts_missing = False
     if action:
         if missing_sentence_facts(code, facts):
@@ -462,6 +498,7 @@ def _row_projection(
         "sentence_facts_missing": sentence_facts_missing,
         "facts": facts,
         "details": details,
+        "movement_removed": movement_details,
         "box": box_payload,
         "location": location,
         "comparison": comparison,

@@ -13,6 +13,13 @@ export type JournalChangePair = {
 
 export type JournalDetailValue = JournalScalar | JournalChangePair;
 
+export type JournalRemovedMovement = {
+  origin: string;
+  destination: string;
+  moved_date: string;
+  reason: string;
+};
+
 export type JournalPerson = { name: string } | { label_key: TranslationKey };
 
 export type JournalBox = {
@@ -48,6 +55,7 @@ export type JournalEntry = {
   sentence_facts_missing?: boolean;
   facts: Record<string, JournalScalar>;
   details: Record<string, JournalDetailValue>;
+  movement_removed?: JournalRemovedMovement | null;
   box: JournalBox | null;
   location: string | null;
   comparison: JournalComparison | null;
@@ -531,13 +539,16 @@ export function groupJournalEntriesByDay(
 export function splitJournalSentence(
   entry: JournalEntry,
   t: Translator,
+  sentenceOverride?: string,
 ): { tokens: JournalSentenceToken[]; hasBoxToken: boolean } {
-  const template = entry.sentence_facts_missing
-    ? getJournalTypeLabel(
-        { code: entry.action_code, sentence_key: entry.sentence_key },
-        t,
-      )
-    : translateSafe(entry.sentence_key, t);
+  const template =
+    sentenceOverride ??
+    (entry.sentence_facts_missing
+      ? getJournalTypeLabel(
+          { code: entry.action_code, sentence_key: entry.sentence_key },
+          t,
+        )
+      : translateSafe(entry.sentence_key, t));
   const tokens: JournalSentenceToken[] = [];
   let hasBoxToken = false;
   const placeholderRegex = /\{([a-zA-Z0-9_]+)\}/g;

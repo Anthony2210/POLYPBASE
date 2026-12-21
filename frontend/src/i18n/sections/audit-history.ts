@@ -157,6 +157,16 @@ export const auditHistory = {
     en: 'Movement corrected for {boxCode}',
     ja: '{boxCode}の移動記録を修正しました',
   },
+  auditActionBoxMovementRemovedText: {
+    fr: 'Déplacement supprimé pour {boxCode}',
+    en: 'Movement removed for {boxCode}',
+    ja: '{boxCode}の移動記録を削除しました',
+  },
+  auditActionBoxMovementRemovedDetailText: {
+    fr: 'De {origin} vers {destination} le {movedDate}. Motif : {reason}',
+    en: 'From {origin} to {destination} on {movedDate}. Reason: {reason}',
+    ja: '{origin}から{destination}へ、{movedDate}に移動しました。理由：{reason}',
+  },
   auditActionBoxOpenedText: {
     fr: 'Fiche ouverte pour {boxCode}',
     en: 'Details opened for {boxCode}',

@@ -1474,6 +1474,43 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(counts["biological_measurement_recorded"], 1)
         self.assertEqual(counts[GENERIC_ACTION], 0)
 
+    def test_removed_movement_details_are_allowlisted_and_bounded(self):
+        log = self._log(
+            action=AuditLog.Action.DELETION,
+            description="Raw untrusted movement prose must not be used",
+            metadata={
+                "valeurs": {
+                    "ancienne_zone": "Origin cabinet",
+                    "nouvelle_zone": "Destination shelf",
+                    "date_deplacement": "2026-12-20",
+                    "note": "Approved bounded reason",
+                    "unrelated": "Do not expose",
+                }
+            },
+        )
+        AuditJournalProjection.objects.create(
+            audit=log,
+            action_code="box_movement_removed",
+            group_code="boxes",
+            author_name="Mina Member",
+            facts={"boxCode": self.box.global_code},
+        )
+
+        row = self._results(self._admin_get("?period=all"))[0]
+
+        self.assertEqual(row["sentence_key"], "auditActionBoxMovementRemovedText")
+        self.assertEqual(
+            row["movement_removed"],
+            {
+                "origin": "Origin cabinet",
+                "destination": "Destination shelf",
+                "moved_date": "2026-12-20",
+                "reason": "Approved bounded reason",
+            },
+        )
+        self.assertNotIn("Raw untrusted", json.dumps(row))
+        self.assertNotIn("unrelated", json.dumps(row))
+
     def test_missing_sentence_fact_keeps_the_available_facts_as_details(self):
         log = self._log(object_type="probe", object_id="PRB-7", description="")
         AuditJournalProjection.objects.create(
