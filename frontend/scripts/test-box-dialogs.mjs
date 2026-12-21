@@ -725,6 +725,10 @@ test('Subculture text inputs switch to 16px at 639px, excluding the checkbox', (
       [
         `.dialog ${fieldSelector}`,
         `.quantitative-subculture ${fieldSelector}`,
+        '.dialog :is(input:not([type="checkbox"]), select)',
+        '.quantitative-subculture :is(input:not([type="checkbox"]), select)',
+        '.dialog textarea',
+        '.quantitative-subculture textarea',
       ].includes(selector.replaceAll("'", '"')) && declarations['font-size'],
   );
   for (const [width, isMobile] of [

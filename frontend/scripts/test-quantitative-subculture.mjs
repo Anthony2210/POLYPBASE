@@ -1008,7 +1008,11 @@ test('local stylesheet stays scoped and preserves scrolling, focus and multi-row
   assert.match(moduleCss, /\.dialog\b[^{}]*label[^{}]*\{[^}]*display: grid/);
   assert.match(
     moduleCss,
-    /\.dialog[^{}]*:is\(input:not\(\[type=["']checkbox["']\]\), select, textarea\)\s*\{[^}]*min-height:/,
+    /\.dialog[^{}]*:is\(input:not\(\[type=["']checkbox["']\]\), select\)\s*\{[^}]*min-height:/,
+  );
+  assert.match(
+    moduleCss,
+    /\.dialog textarea\s*\{[^}]*min-height: 72px;[^}]*font-size: 0\.9rem;/,
   );
   assert.match(
     moduleCss,

@@ -7,7 +7,7 @@
     font-weight: var(--font-weight-semibold-strong);
   }
 
-  .dialog :is(input:not([type="checkbox"]), select, textarea) {
+  .dialog :is(input:not([type="checkbox"]), select) {
     min-height: var(--control-height-base);
     font-size: var(--font-size-ui-090);
   }
@@ -148,6 +148,7 @@
   .dialog textarea {
     min-height: 72px;
     resize: vertical;
+    font-size: var(--font-size-ui-090);
   }
 
   .dialog input[aria-invalid="true"] {
