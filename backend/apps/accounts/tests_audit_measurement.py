@@ -28,8 +28,12 @@ class AuditLogMeasurementLinkTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
 
-        self.organization = Organization.objects.create(name="Aquarium de Paris", slug="paris")
-        self.admin = user_model.objects.create_user(username="org_admin", email="org_admin@example.org",password="secret")
+        self.organization = Organization.objects.create(
+            name="Aquarium de Paris", slug="paris"
+        )
+        self.admin = user_model.objects.create_user(
+            username="org_admin", email="org_admin@example.org", password="secret"
+        )
         OrganizationMembership.objects.create(
             user=self.admin,
             organization=self.organization,
@@ -61,8 +65,12 @@ class AuditLogMeasurementLinkTests(TestCase):
             role=OrganizationMembership.Role.VIEWER,
         )
 
-        species = Species.objects.create(scientific_name="Aurelia aurita", genus_species_code="AAU")
-        strain = Strain.objects.create(species=species, code="1-ATL", number=1, origin_code="ATL")
+        species = Species.objects.create(
+            scientific_name="Aurelia aurita", genus_species_code="AAU"
+        )
+        strain = Strain.objects.create(
+            species=species, code="1-ATL", number=1, origin_code="ATL"
+        )
         zone = ThermalZone.objects.create(
             organization=self.organization,
             name="Cabinet-15",
@@ -74,6 +82,7 @@ class AuditLogMeasurementLinkTests(TestCase):
             box_number="001",
             strain=strain,
             thermal_zone=zone,
+            entered_on=date(2026, 1, 1),
         )
         self.measurement = BiologicalMeasurement.objects.create(
             box=self.box,
@@ -354,10 +363,7 @@ class AuditLogMeasurementLinkTests(TestCase):
         ]
         self.assertEqual(len(measurement_queries), 1)
         self.assertEqual(
-            {
-                entry["metadata"]["valeurs"]["date"]
-                for entry in entries
-            },
+            {entry["metadata"]["valeurs"]["date"] for entry in entries},
             {"2026-06-15", "2026-06-22", "2026-06-29"},
         )
 
@@ -588,7 +594,9 @@ class AuditLogMeasurementLinkTests(TestCase):
         recorded_at = first.created_at
 
         self.client.patch(
-            reverse("api_box_measurement_detail", args=[self.box.id, self.measurement.id]),
+            reverse(
+                "api_box_measurement_detail", args=[self.box.id, self.measurement.id]
+            ),
             data={"polyp_count": 77},
             content_type="application/json",
         )
@@ -625,7 +633,9 @@ class AuditLogMeasurementLinkTests(TestCase):
         self.client.login(username="org_admin", password="secret")
 
         self.client.patch(
-            reverse("api_box_measurement_detail", args=[self.box.id, self.measurement.id]),
+            reverse(
+                "api_box_measurement_detail", args=[self.box.id, self.measurement.id]
+            ),
             data={"polyp_count": 90},
             content_type="application/json",
         )
@@ -662,7 +672,9 @@ class AuditLogMeasurementLinkTests(TestCase):
         self.client.login(username="org_admin", password="secret")
 
         response = self.client.patch(
-            reverse("api_box_measurement_detail", args=[self.box.id, self.measurement.id]),
+            reverse(
+                "api_box_measurement_detail", args=[self.box.id, self.measurement.id]
+            ),
             data={"polyp_count": 50, "notes": "Comptage corrige"},
             content_type="application/json",
         )
@@ -842,10 +854,17 @@ class AuditLogMeasurementLinkTests(TestCase):
         self.assertTrue(all(entry["related_action_count"] == 2 for entry in results))
         self.assertEqual(
             [entry["user_display"] for entry in results],
-            ["org_admin@example.org", "second_user@example.org", "third_user@example.org"],
+            [
+                "org_admin@example.org",
+                "second_user@example.org",
+                "third_user@example.org",
+            ],
         )
         self.assertTrue(
-            all(entry["editable_measurement"]["id"] == self.measurement.id for entry in results)
+            all(
+                entry["editable_measurement"]["id"] == self.measurement.id
+                for entry in results
+            )
         )
         self.assertNotIn(unrelated.id, [entry["id"] for entry in results])
         self.assertNotIn(foreign.id, [entry["id"] for entry in results])

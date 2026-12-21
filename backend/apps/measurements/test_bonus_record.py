@@ -53,15 +53,19 @@ class BonusRecordTests(TestCase):
             organization=self.org, species=species, code="BON-QA-1"
         )
         self.zone = ThermalZone.objects.create(organization=self.org, name="Bonus zone")
+        # Monday of the previous ISO week so every day of the week is in the
+        # past and within a technician's catch-up window.
+        self.monday = BiologicalMeasurement.week_start_for(
+            timezone.localdate()
+        ) - timedelta(weeks=1)
         self.box = Box.objects.create(
             organization=self.org,
             strain=self.strain,
             thermal_zone=self.zone,
             global_code="BON-QA-1.001",
             box_number="001",
+            entered_on=self.monday - timedelta(days=14),
         )
-        # Monday of the ISO week used by the tests.
-        self.monday = date(2026, 9, 28)
 
     def create_bonus(self, *, measured_on=None, polyp_count=12):
         return create_box_creation_measurement(
@@ -379,7 +383,10 @@ class BonusRecordTests(TestCase):
         headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
         trend = self.client.get(
             reverse("api_export_box_trend", args=[self.box.pk]),
-            {"date_from": "2026-09-01", "date_to": "2026-10-31"},
+            {
+                "date_from": (self.monday - timedelta(days=7)).isoformat(),
+                "date_to": (self.monday + timedelta(days=7)).isoformat(),
+            },
             **headers,
         )
         self.assertEqual(trend.status_code, 200, trend.content)
@@ -407,5 +414,8 @@ class BonusRecordTests(TestCase):
         # the regular record does not double count the week.
         self.assertEqual(
             [(point["date"], point["polyp_count"]) for point in points],
-            [("2026-09-28", 12), ("2026-09-29", 3)],
+            [
+                (self.monday.isoformat(), 12),
+                ((self.monday + timedelta(days=1)).isoformat(), 3),
+            ],
         )

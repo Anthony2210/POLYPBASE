@@ -14,6 +14,7 @@ import {
   getLanguageLocale,
   selectPluralForm,
   type Language,
+  type TranslationKey,
   type Translator,
 } from '../i18n';
 import type {
@@ -75,6 +76,7 @@ import {
   findMeasurementForWeek,
   formatMeasurementCount,
   getMeasurementEditorMode,
+  getMeasurementErrorCode,
   getMeasurementFormValues,
   isMeasurementEditWindowExpired,
   isMeasurementPayloadUnchanged,
@@ -1644,12 +1646,24 @@ function decrementCountValue(currentValue: string) {
   return String(Math.max(parsed - 1, 0));
 }
 
+const MEASUREMENT_ERROR_KEYS: Record<string, TranslationKey> = {
+  measurement_date_in_future: 'measurementDateFutureError',
+  measurement_date_before_box_creation: 'measurementDateBeforeCreationError',
+  measurement_week_too_old: 'measurementWeekTooOldForbidden',
+  measurement_week_change_forbidden: 'measurementWeekChangeForbidden',
+};
+
 function getMeasurementSaveError(error: unknown, t: TFunction) {
   if (isMeasurementWeekConflict(error)) {
     return t('measurementWeekConflict');
   }
   if (isMeasurementEditWindowExpired(error)) {
     return t('weeklyMeasurementWindowExpired');
+  }
+  const code = getMeasurementErrorCode(error);
+  const key = code ? MEASUREMENT_ERROR_KEYS[code] : undefined;
+  if (key) {
+    return t(key);
   }
   if (error instanceof ApiError && error.status === 403) {
     return t('measurementForbidden');

@@ -56,7 +56,7 @@ class RecordPeriodTemperatureTests(TestCase):
         OrganizationMembership.objects.create(
             user=cls.lab_user,
             organization=cls.organization,
-            role=OrganizationMembership.Role.LAB_TECHNICIAN,
+            role=OrganizationMembership.Role.ADMIN,
         )
         species = Species.objects.create(
             scientific_name="Period Aurelia", genus_species_code="PDT"
@@ -81,6 +81,7 @@ class RecordPeriodTemperatureTests(TestCase):
             strain=cls.strain,
             global_code="PDT-ABC-1.001",
             box_number="001",
+            entered_on=date(2024, 1, 1),
         )
         cls.other_box = Box.objects.create(
             organization=cls.other,
