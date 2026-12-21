@@ -82,6 +82,25 @@ type InventoryBatchState = {
   boxes: BoxInventorySelectionItem[];
 };
 
+type BoxInventoryPageResponse = Omit<
+  BoxInventoryResponse,
+  'summary' | 'filter_options'
+> & {
+  summary?: BoxInventoryResponse['summary'];
+  filter_options: Omit<
+    BoxInventoryResponse['filter_options'],
+    'creation_years'
+  > & {
+    creation_years?: number[];
+  };
+};
+
+type CachedFilterMeta = {
+  key: string;
+  summary: BoxInventoryResponse['summary'];
+  creationYears: number[];
+};
+
 export default function BoxInventoryAdminSection({
   language,
   onAssignLocation,
@@ -121,6 +140,7 @@ export default function BoxInventoryAdminSection({
     loadedAt: Date;
   } | null>(null);
   const inventoryHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const filterMetaRef = useRef<CachedFilterMeta | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [creationYearFilter, setCreationYearFilter] = useState('');
@@ -169,18 +189,28 @@ export default function BoxInventoryAdminSection({
         ),
     [zones],
   );
-  const query = buildBoxInventoryQuery(
-    {
-      ageMonths,
-      creationYear: creationYearFilter,
-      location: locationFilter,
-      measurementFilter: activeMeasurementFilter,
-      referenceDate,
-      search: deferredSearch,
-      status: statusFilter,
-    },
-    { limit: INVENTORY_PAGE_SIZE, offset },
-  );
+  const filters = {
+    ageMonths,
+    creationYear: creationYearFilter,
+    location: locationFilter,
+    measurementFilter: activeMeasurementFilter,
+    referenceDate,
+    search: deferredSearch,
+    status: statusFilter,
+  };
+  const filterQuery = buildBoxInventoryQuery(filters);
+  const query = buildBoxInventoryQuery(filters, {
+    limit: INVENTORY_PAGE_SIZE,
+    offset,
+  });
+  const activeOrganizationId = profile?.active_organization?.id ?? null;
+  // SECURITY: Scope cached per-filter metadata to the active organization so
+  // pagination can never reuse another institution's counters or year options.
+  const filterMetaKey = JSON.stringify([
+    activeOrganizationId,
+    filterQuery,
+    refreshVersion,
+  ]);
   const requestKey = JSON.stringify([query, refreshVersion]);
   // Deferred search must not make the previous scope actionable in the urgent render.
   const isCurrentRequest =
@@ -198,8 +228,16 @@ export default function BoxInventoryAdminSection({
   );
   useEffect(() => {
     let isCurrent = true;
-    setRequestState({ key: requestKey, response: null, error: null });
-    void apiGet<BoxInventoryResponse>(`/api/admin/box-inventory/?${query}`)
+    // PERF: Reuse summary and creation years across pages of the same filter
+    // state so pagination skips repeated institution-wide aggregates.
+    const cachedMeta =
+      filterMetaRef.current?.key === filterMetaKey
+        ? filterMetaRef.current
+        : null;
+    const requestUrl = cachedMeta
+      ? `/api/admin/box-inventory/?${query}&include_meta=0`
+      : `/api/admin/box-inventory/?${query}`;
+    void apiGet<BoxInventoryPageResponse>(requestUrl)
       .then(async (nextResponse) => {
         if (!isCurrent) return;
         if (
@@ -213,12 +251,43 @@ export default function BoxInventoryAdminSection({
           setOffset(lastOffset);
           return;
         }
-        const counters = await getBoxInventoryCounters(nextResponse);
-        if (!isCurrent) return;
-        setCreationYears(nextResponse.filter_options.creation_years);
+        let summary: BoxInventoryResponse['summary'];
+        let nextCreationYears: number[];
+        if (cachedMeta) {
+          summary = nextResponse.summary ?? cachedMeta.summary;
+          nextCreationYears =
+            nextResponse.filter_options.creation_years ??
+            cachedMeta.creationYears;
+        } else {
+          const inlineSummary = nextResponse.summary;
+          const counters =
+            inlineSummary?.pending_review_count != null &&
+            inlineSummary?.active_without_location_count != null
+              ? inlineSummary
+              : await getBoxInventoryCounters(nextResponse);
+          if (!isCurrent) return;
+          summary = {
+            pending_review_count: counters.pending_review_count,
+            active_without_location_count:
+              counters.active_without_location_count,
+            pending_without_location_count:
+              inlineSummary?.pending_without_location_count ?? 0,
+          };
+          nextCreationYears = nextResponse.filter_options.creation_years ?? [];
+          filterMetaRef.current = {
+            key: filterMetaKey,
+            summary,
+            creationYears: nextCreationYears,
+          };
+          setCreationYears(nextCreationYears);
+        }
         const enrichedResponse: BoxInventoryResponse = {
           ...nextResponse,
-          summary: { ...nextResponse.summary, ...counters },
+          summary,
+          filter_options: {
+            ...nextResponse.filter_options,
+            creation_years: nextCreationYears,
+          },
         };
         setLastSuccessful({
           response: enrichedResponse,
@@ -243,7 +312,7 @@ export default function BoxInventoryAdminSection({
     return () => {
       isCurrent = false;
     };
-  }, [offset, query, requestKey]);
+  }, [filterMetaKey, offset, query, requestKey]);
 
   function clearSelectionAfterFilterChange() {
     setLifecycleState(null);

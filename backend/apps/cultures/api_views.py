@@ -37,6 +37,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import (
     get_active_admin_organization_ids,
     get_active_organization_from_request,
@@ -373,7 +374,7 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
     first_measurement_on = Subquery(
         BiologicalMeasurement.objects.canonical()
         .filter(box_id=OuterRef("pk"))
-        .order_by("measured_on", "created_at")
+        .order_by("measured_on")
         .values("measured_on")[:1]
     )
 
@@ -388,34 +389,19 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
         output_field=DateField(),
     )
 
-    latest_measurement_id = Subquery(
-        BiologicalMeasurement.objects.canonical()
-        .filter(box_id=OuterRef("box_id"))
-        .order_by("-week_start", "-created_at", "-pk")
-        .values("id")[:1]
-    )
+    # PERF: Sliced prefetches use a per-box window query instead of re-running
+    # a correlated latest-ID subquery for every historical row on the page.
     latest_measurements = (
         BiologicalMeasurement.objects.canonical()
-        .filter(id__in=latest_measurement_id)
         .select_related("user", "original_observer", "imported_by")
-        .order_by("-week_start", "-created_at", "-pk")
-    )
-
-    latest_location_id = Subquery(
-        BoxLocation.objects.filter(
-            box_id=OuterRef("box_id"),
-            thermal_zone__organization_id=F("box__organization_id"),
-        )
-        .order_by("-starts_at", "-id")
-        .values("id")[:1]
+        .order_by("-week_start", "-created_at", "-pk")[:1]
     )
     latest_locations = (
         BoxLocation.objects.filter(
-            id__in=latest_location_id,
             thermal_zone__organization_id=F("box__organization_id"),
         )
         .select_related("thermal_zone")
-        .order_by("-starts_at", "-id")
+        .order_by("-starts_at", "-id")[:1]
     )
 
     return (
@@ -425,7 +411,6 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
             "thermal_zone",
         )
         .annotate(
-            first_measurement_on_annotation=first_measurement_on,
             inventory_created_on_annotation=Case(
                 When(
                     created_on=HISTORICAL_BOX_IMPORT_DATE,
@@ -434,17 +419,21 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
                 default=F("created_on"),
                 output_field=DateField(),
             ),
-            latest_measurement_on_annotation=latest_measurement_on,
             has_biological_measurement_annotation=has_biological_measurement,
         )
-        .annotate(
+        .alias(
+            latest_measurement_on_annotation=latest_measurement_on,
             inventory_created_year_annotation=ExtractYear(
                 "inventory_created_on_annotation",
             ),
         )
         .prefetch_related(
             *current_state_prefetches(),
-            Prefetch("biological_measurements", queryset=latest_measurements),
+            Prefetch(
+                "biological_measurements",
+                queryset=latest_measurements,
+                to_attr="list_latest_measurements",
+            ),
             Prefetch(
                 "locations",
                 queryset=latest_locations,
@@ -1648,6 +1637,15 @@ class BoxInventoryPagination(LimitOffsetPagination):
     default_limit = 24
     max_limit = 96
 
+    def paginate_queryset(self, queryset, request, view=None):
+        self._prefetched_count = getattr(view, "inventory_filtered_count", None)
+        return super().paginate_queryset(queryset, request, view=view)
+
+    def get_count(self, queryset):
+        if self._prefetched_count is not None:
+            return self._prefetched_count
+        return super().get_count(queryset)
+
 
 def _subtract_calendar_months(value, months):
     month_index = value.year * 12 + value.month - 1 - months
@@ -1769,6 +1767,20 @@ def _order_box_inventory(queryset):
     ).order_by("inventory_status_order", "global_code")
 
 
+def _count_filtered_inventory(queryset, status_filter):
+    """Return (filtered_total, pending_review_eligible_count) in one query."""
+    if status_filter == Box.Status.PENDING_REVIEW:
+        total = queryset.order_by().count()
+        return total, total
+    if status_filter in (Box.Status.ACTIVE, Box.Status.INACTIVE):
+        return queryset.order_by().count(), 0
+    counts = queryset.order_by().aggregate(
+        total_count=Count("pk"),
+        eligible_count=Count("pk", filter=Q(status=Box.Status.PENDING_REVIEW)),
+    )
+    return counts["total_count"], counts["eligible_count"]
+
+
 class AdminBoxInventoryListAPIView(generics.ListAPIView):
     """Paginated inventory for administrators of the active organization."""
 
@@ -1779,53 +1791,114 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
         organization_ids = get_active_admin_organization_ids(self.request)
         if not organization_ids:
             raise PermissionDenied("This user cannot view this box inventory.")
+        self.inventory_organization_ids = organization_ids
+        self.include_inventory_meta = self.request.query_params.get(
+            "include_meta", "1"
+        ).strip().lower() not in {"0", "false"}
+        self.inventory_filter_state = _box_inventory_filter_state(self.request)
 
-        # Institution-wide counters, independent of the current page and filters.
-        self.inventory_summary = Box.objects.filter(
-            organization_id__in=organization_ids,
-            merged_into__isnull=True,
-        ).aggregate(
-            pending_review_count=Count(
-                "pk", filter=Q(status=Box.Status.PENDING_REVIEW)
-            ),
-            active_without_location_count=Count(
-                "pk",
-                filter=Q(status=Box.Status.ACTIVE, thermal_zone__isnull=True),
-            ),
-            pending_without_location_count=Count(
-                "pk",
-                filter=Q(status=Box.Status.PENDING_REVIEW, thermal_zone__isnull=True),
-            ),
-        )
-        queryset = box_inventory_queryset_for_user(
+        base_queryset = box_inventory_queryset_for_user(
             self.request.user,
             organization_ids=organization_ids,
         )
-        self.inventory_filter_state = _box_inventory_filter_state(self.request)
-        self.available_creation_years = list(
-            queryset.order_by()
-            .values_list("inventory_created_year_annotation", flat=True)
-            .distinct()
-            .order_by("inventory_created_year_annotation")
-        )
-        queryset = _apply_box_inventory_filters(
-            queryset,
+        filtered_queryset = _apply_box_inventory_filters(
+            base_queryset,
             self.request,
             organization_ids,
             self.inventory_filter_state,
         )
-        self.selection_eligible_count = queryset.filter(
-            status=Box.Status.PENDING_REVIEW,
-        ).count()
-        return _order_box_inventory(queryset)
+        status_filter = self.request.query_params.get("status", "").strip()
+        has_filters = bool(
+            status_filter
+            or self.request.query_params.get("location", "").strip()
+            or self.request.query_params.get("q", "").strip()
+            or self.inventory_filter_state["creation_year"] is not None
+            or self.inventory_filter_state["measurement_filter"]
+        )
+
+        if self.include_inventory_meta:
+            # Institution-wide counters, independent of the current page and filters.
+            summary_counts = Box.objects.filter(
+                organization_id__in=organization_ids,
+                merged_into__isnull=True,
+            ).aggregate(
+                total_count=Count("pk"),
+                pending_review_count=Count(
+                    "pk", filter=Q(status=Box.Status.PENDING_REVIEW)
+                ),
+                active_without_location_count=Count(
+                    "pk",
+                    filter=Q(status=Box.Status.ACTIVE, thermal_zone__isnull=True),
+                ),
+                pending_without_location_count=Count(
+                    "pk",
+                    filter=Q(
+                        status=Box.Status.PENDING_REVIEW, thermal_zone__isnull=True
+                    ),
+                ),
+            )
+            unfiltered_total = summary_counts.pop("total_count")
+            self.inventory_summary = summary_counts
+            self.available_creation_years = list(
+                base_queryset.order_by()
+                .annotate(
+                    inventory_created_year=ExtractYear(
+                        "inventory_created_on_annotation"
+                    ),
+                )
+                .values_list("inventory_created_year", flat=True)
+                .distinct()
+                .order_by("inventory_created_year")
+            )
+            if not has_filters:
+                self.inventory_filtered_count = unfiltered_total
+                self.selection_eligible_count = self.inventory_summary[
+                    "pending_review_count"
+                ]
+            else:
+                (
+                    self.inventory_filtered_count,
+                    self.selection_eligible_count,
+                ) = _count_filtered_inventory(filtered_queryset, status_filter)
+        else:
+            self.inventory_summary = None
+            self.available_creation_years = None
+            (
+                self.inventory_filtered_count,
+                self.selection_eligible_count,
+            ) = _count_filtered_inventory(filtered_queryset, status_filter)
+
+        return _order_box_inventory(filtered_queryset)
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        boxes = page if page is not None else list(queryset)
+        context = self.get_serializer_context()
+        # PERF: Batch-load source locations for merged measurements so the
+        # serializer never issues one BoxLocation query per box on the page.
+        context["box_list_environment_locations"] = (
+            BoxListAPIView._environment_locations(boxes)
+        )
+        if not request.user.is_superuser:
+            # get_active_admin_organization_ids already confirmed active ADMIN
+            # membership for every scoped organization.
+            context["measurement_role_by_organization"] = {
+                org_id: OrganizationMembership.Role.ADMIN
+                for org_id in self.inventory_organization_ids
+            }
+        data = self.get_serializer(boxes, many=True, context=context).data
+        return self.get_paginated_response(data) if page is not None else Response(data)
 
     def get_paginated_response(self, data):
         response = super().get_paginated_response(data)
-        response.data["summary"] = self.inventory_summary
-        response.data["filter_options"] = {
-            "creation_years": self.available_creation_years,
+        filter_options = {
             "reference_date": self.inventory_filter_state["reference_date"].isoformat(),
         }
+        if self.include_inventory_meta:
+            response.data["summary"] = self.inventory_summary
+            filter_options["creation_years"] = self.available_creation_years
+        response.data["filter_options"] = filter_options
         response.data["selection"] = {
             "eligible_count": self.selection_eligible_count,
             "max_count": BOX_INVENTORY_BATCH_MAX_ITEMS,

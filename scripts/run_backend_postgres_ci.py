@@ -17,6 +17,7 @@ SPECIES_LABELS = (
     "apps.taxonomy.test_existing_species_actions",
     "apps.taxonomy.test_institution_strains.InstitutionStrainConcurrencyTests",
     "apps.taxonomy.test_provenance_location_migration",
+    "apps.taxonomy.test_species_code_change_apply.SpeciesCodeChangePostgresTests",
 )
 MOVEMENT_LABELS = (
     "apps.cultures.test_movement_removals",
@@ -96,6 +97,14 @@ SPECIES_REQUIRED = {
             "test_concurrent_first_association_creates_one_profile_and_one_registration",
             "test_concurrent_retries_of_one_request_create_one_strain",
             "test_concurrent_edit_and_strain_creation_never_overwrite_or_duplicate",
+        )
+    ),
+    *(
+        f"{SPECIES_LABELS[4]}.{method}"
+        for method in (
+            "test_duplicate_submit_same_key_commits_once_and_replays",
+            "test_concurrent_apply_and_automatic_box_creation_stay_consistent",
+            "test_concurrent_apply_and_strain_edit_stay_consistent",
         )
     ),
 }

@@ -560,7 +560,7 @@ class BoxListSerializer(serializers.ModelSerializer):
 
 
 class BoxInventorySerializer(serializers.ModelSerializer):
-    species = serializers.SerializerMethodField()
+    species = SpeciesSummarySerializer(source="strain.species", read_only=True)
     thermal_zone = BoxThermalZoneSummarySerializer(read_only=True, allow_null=True)
     inventory_created_on = serializers.SerializerMethodField()
     latest_measurement = serializers.SerializerMethodField()
@@ -586,8 +586,15 @@ class BoxInventorySerializer(serializers.ModelSerializer):
             "current_polyp_state",
         ]
 
-    def get_species(self, obj):
-        return SpeciesSummarySerializer(obj.strain.species).data
+    # PERF: Reuse nested serializers across rows on a page so DRF builds their
+    # field maps once per request instead of once per box.
+    @cached_property
+    def _latest_measurement_serializer(self):
+        return BiologicalMeasurementSerializer(context=self.context)
+
+    @cached_property
+    def _last_location_serializer(self):
+        return BoxLocationSerializer()
 
     def get_inventory_created_on(self, obj):
         annotated_date = getattr(obj, "inventory_created_on_annotation", None)
@@ -612,7 +619,9 @@ class BoxInventorySerializer(serializers.ModelSerializer):
         return (first_measurement_on or obj.created_on).isoformat()
 
     def get_latest_measurement(self, obj):
-        measurements = _prefetched_list(obj, "biological_measurements")
+        measurements = getattr(obj, "list_latest_measurements", None)
+        if measurements is None:
+            measurements = _prefetched_list(obj, "biological_measurements")
         if measurements is not None:
             measurement = next(
                 (m for m in measurements if m.duplicate_of_id is None), None
@@ -628,7 +637,7 @@ class BoxInventorySerializer(serializers.ModelSerializer):
                 .first()
             )
         return (
-            BiologicalMeasurementSerializer(measurement, context=self.context).data
+            self._latest_measurement_serializer.to_representation(measurement)
             if measurement
             else None
         )
@@ -652,7 +661,7 @@ class BoxInventorySerializer(serializers.ModelSerializer):
             or visible_zone(location.thermal_zone, obj.organization_id) is None
         ):
             return None
-        return BoxLocationSerializer(location).data
+        return self._last_location_serializer.to_representation(location)
 
 
 class BoxTemperatureHistoryQuerySerializer(serializers.Serializer):
