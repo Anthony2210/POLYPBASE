@@ -197,6 +197,14 @@ async function captureZoneCases({
   }
 
   await go(zonePath, '.zone-probe-chart-section .probe-series-line');
+  await page.locator('.zone-probe-last-reading').waitFor();
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
   const probeRangeButton = page.locator('.zone-probe-range-button');
   await frame(probeRangeButton);
   await probeRangeButton.click();
@@ -360,7 +368,18 @@ export async function captureLabCases({
     path = pathForBox(volumeBox),
     { waitForQrImage = true } = {},
   ) => {
-    await go(path, boxIdentity);
+    const [access] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          /^\/api\/boxes\/\d+\/access\/$/.test(
+            new URL(response.url()).pathname,
+          ),
+      ),
+      go(path, boxIdentity),
+    ]);
+    if (!access.ok())
+      throw new Error(`Box access logging failed: ${access.status()}`);
     if (layout !== 'phone' && waitForQrImage)
       await waitForImage(page, '.box-hero-qr img');
   };

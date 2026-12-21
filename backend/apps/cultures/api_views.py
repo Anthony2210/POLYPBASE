@@ -605,7 +605,7 @@ class DashboardAPIView(APIView):
                 object_type="box",
             )
             .select_related("user")
-            .order_by("-created_at")[:40]
+            .order_by("-created_at", "-id")[:40]
         )
         recent_accesses = []
         accessed_box_codes = set()
@@ -624,7 +624,7 @@ class DashboardAPIView(APIView):
         latest_entries = list(
             measurements.select_related(
                 "box", "user", "original_observer", "imported_by"
-            ).order_by("-measured_on", "-created_at")[:8]
+            ).order_by("-measured_on", "-created_at", "-id")[:8]
         )
         measurement_totals = measurements.aggregate(
             polyps=Sum("polyp_count"),

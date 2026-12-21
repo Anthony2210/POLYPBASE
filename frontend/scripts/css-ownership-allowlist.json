@@ -9,35 +9,25 @@
       "border-radius": ["calc(var(--radius-sm) - 1px)"]
     },
     "src/components/box-utility-dialogs.css": {
-      "--box-dialog-width": ["620px"],
       "--control-height": ["44px"],
       "@global": [
-        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--move .move-destination select",
-        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--move label",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-modal-actions button",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-modal-actions button:last-child",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-selection-actions button",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-selection-actions button:not(:disabled):hover",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-actions button",
-        "@media (max-width: 639px) >> @media screen >> .box-dialog--move :is(input, select, textarea)",
-        "@media screen >> .box-dialog--move .box-dialog-actions button",
-        "@media screen >> .box-dialog--move .box-dialog-heading h2",
-        "@media screen >> .box-dialog--move :is(input, textarea)",
-        "@media screen >> .box-dialog--move label",
-        "@media screen >> .box-dialog--move textarea",
+        "@media screen >> .box-dialog--qr .box-dialog-heading h2",
         "@media screen >> .box-dialog--qr .qr-label-modal-actions button",
         "@media screen >> .box-dialog--qr .qr-label-selection-actions button",
         "@media screen >> .box-dialog--qr .qr-label-selection-panel > div:first-child span",
         "@media screen >> .box-dialog--qr .qr-label-selection-panel > div:first-child strong",
         "@media screen >> .utility-dialog-identity small",
         "@media screen >> .utility-dialog-identity strong",
-        "@media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-heading h2",
         "@media screen >> :is(.box-dialog--move, .box-dialog--qr) :is(button, input, select, textarea):disabled",
         "@media screen >> :is(.box-dialog--move, .box-dialog--qr) :is(button, input, select, textarea, summary):focus-visible"
       ],
       "@layer": [
         "@media (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-body",
-        "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--move .move-fields",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-modal-status:empty",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-selection-actions",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> .box-dialog--qr .qr-label-selection-panel",
@@ -46,24 +36,14 @@
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-actions",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-body",
         "@media (max-width: 1023px), (pointer: coarse), (max-height: 600px) >> @media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-heading",
-        "@media (max-width: 639px) >> @media screen >> .box-dialog--move .box-dialog-location-flow",
-        "@media (max-width: 639px) >> @media screen >> .box-dialog--move .move-fields",
-        "@media screen >> .box-dialog--move",
-        "@media screen >> .box-dialog--move .box-dialog-actions",
-        "@media screen >> .box-dialog--move .box-dialog-body",
-        "@media screen >> .box-dialog--move .box-dialog-close",
-        "@media screen >> .box-dialog--move .box-dialog-heading",
-        "@media screen >> .box-dialog--move .box-dialog-location-flow",
-        "@media screen >> .box-dialog--move .inline-error",
-        "@media screen >> .box-dialog--move .move-fields",
+        "@media screen >> .box-dialog--qr .box-dialog-body",
         "@media screen >> .box-dialog--qr .qr-label-selection-actions",
         "@media screen >> .box-dialog--qr .qr-label-selection-panel",
         "@media screen >> .box-dialog-backdrop:has(> :is(.box-dialog--move, .box-dialog--qr))",
         "@media screen >> .utility-dialog-identity",
         "@media screen >> .utility-qr-error",
         "@media screen >> .utility-qr-error .inline-error",
-        "@media screen >> .utility-qr-physical",
-        "@media screen >> :is(.box-dialog--move, .box-dialog--qr) .box-dialog-body"
+        "@media screen >> .utility-qr-physical"
       ]
     },
     "src/labo/colors.css": {
@@ -159,10 +139,6 @@
       ],
       "box-shadow": ["inset 0 -2px 0 var(--color-primary)"],
       "z-index": ["1000"]
-    },
-    "src/styles/components/popovers.css": {
-      "font-size": ["0.95rem"],
-      "z-index": ["180"]
     },
     "src/styles/components/probe-charts.css": {
       "--series-color": [

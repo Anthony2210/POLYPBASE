@@ -7,6 +7,7 @@ import BoxDialogIdentity from './BoxDialogIdentity';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import './box-utility-dialogs.css';
+import styles from './MoveBoxModal.module.css';
 
 type Props = {
   box: BoxItem | BoxDetail;
@@ -76,7 +77,7 @@ export default function MoveBoxModal({
           ref={dialogRef}
           tabIndex={-1}
           aria-busy={isBusy}
-          className="move-modal box-dialog box-dialog--move"
+          className={`move-modal box-dialog box-dialog--move ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="move-title"
@@ -108,8 +109,10 @@ export default function MoveBoxModal({
                   value: box.thermal_zone?.name ?? t('noZone'),
                 }}
               />
-              <div className="box-dialog-location-flow">
-                <label className="move-destination">
+              <div
+                className={`box-dialog-location-flow ${styles.locationFlow}`}
+              >
+                <label className={`move-destination ${styles.destination}`}>
                   {t('moveDialogNewZone')}
                   <select
                     ref={initialFocusRef}
@@ -131,7 +134,7 @@ export default function MoveBoxModal({
                 </label>
               </div>
 
-              <div className="move-fields">
+              <div className={`move-fields ${styles.fields}`}>
                 <label className="move-notes">
                   {t('moveDialogNote')}
                   <textarea

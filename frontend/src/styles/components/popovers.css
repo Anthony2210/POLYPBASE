@@ -1,6 +1,6 @@
 .anchored-popover {
   position: fixed;
-  z-index: 180;
+  z-index: var(--z-popover);
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px);
   overflow: auto;
@@ -227,7 +227,7 @@
 }
 .box-tracking-preview-heading strong {
   color: var(--color-primary-hover);
-  font-size: 0.95rem;
+  font-size: var(--font-size-ui-095);
 }
 .box-tracking-preview-heading span {
   color: var(--color-muted);

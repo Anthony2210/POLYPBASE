@@ -4,12 +4,12 @@
     overflow: hidden;
   }
 
-  :is(.box-dialog--move, .box-dialog--qr) .box-dialog-heading h2 {
+  .box-dialog--qr .box-dialog-heading h2 {
     font-style: normal;
     font-size: var(--font-size-ui-120);
   }
 
-  :is(.box-dialog--move, .box-dialog--qr) .box-dialog-body {
+  .box-dialog--qr .box-dialog-body {
     gap: var(--space-4);
   }
 
@@ -40,59 +40,6 @@
     :is(button, input, select, textarea):disabled {
     opacity: 0.55;
     cursor: not-allowed;
-  }
-
-  .box-dialog--move {
-    --box-dialog-width: 620px;
-    --control-height: 44px;
-  }
-  .box-dialog--move .box-dialog-heading {
-    align-items: center;
-    border-bottom: 0;
-    padding-block: var(--space-3) var(--space-2);
-  }
-  .box-dialog--move .box-dialog-heading h2 {
-    font-style: italic;
-  }
-  .box-dialog--move .box-dialog-close {
-    border-radius: var(--radius-circle);
-  }
-  .box-dialog--move .box-dialog-body {
-    gap: var(--space-3);
-  }
-  .box-dialog--move .box-dialog-actions {
-    padding-block: var(--space-2);
-  }
-  .box-dialog--move .box-dialog-actions button {
-    flex: 0 1 auto;
-  }
-
-  .box-dialog--move .box-dialog-location-flow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-    align-items: start;
-  }
-
-  .box-dialog--move .move-fields {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-3);
-  }
-
-  .box-dialog--move :is(input, textarea) {
-    font-size: var(--font-size-ui-090);
-  }
-  .box-dialog--move textarea {
-    min-height: 72px;
-    padding: var(--space-2) var(--space-3);
-  }
-  .box-dialog--move label {
-    gap: var(--space-1);
-    font-size: var(--font-size-ui-080);
-  }
-  .box-dialog--move .inline-error {
-    margin: 0;
   }
 
   /* The screen preview is the rotated physical label (see the
@@ -164,18 +111,6 @@
       gap: 0;
     }
 
-    .box-dialog--move .move-destination select {
-      min-height: 44px;
-    }
-    .box-dialog--move .move-fields {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-3);
-    }
-
-    .box-dialog--move label {
-      gap: var(--space-1);
-      font-size: var(--font-size-ui-080);
-    }
     .box-dialog--qr .qr-label-selection-panel {
       padding-top: var(--space-2);
     }
@@ -204,21 +139,6 @@
     }
     .box-dialog--qr .qr-label-modal-status:empty {
       display: none;
-    }
-  }
-
-  @media (max-width: 639px) {
-    .box-dialog--move .box-dialog-location-flow {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-2);
-    }
-
-    .box-dialog--move .move-fields {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-2);
-    }
-    .box-dialog--move :is(input, select, textarea) {
-      font-size: var(--font-size-mobile-input);
     }
   }
 
