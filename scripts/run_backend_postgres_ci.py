@@ -17,6 +17,7 @@ SPECIES_LABELS = (
     "apps.taxonomy.test_existing_species_actions",
     "apps.taxonomy.test_institution_strains.InstitutionStrainConcurrencyTests",
     "apps.taxonomy.test_provenance_location_migration",
+    "apps.taxonomy.test_species_code_change_apply.SpeciesCodeChangePostgresTests",
 )
 MOVEMENT_LABELS = (
     "apps.cultures.test_movement_insertions",
@@ -106,6 +107,14 @@ SPECIES_REQUIRED = {
             "test_concurrent_edit_and_strain_creation_never_overwrite_or_duplicate",
         )
     ),
+    *(
+        f"{SPECIES_LABELS[4]}.{method}"
+        for method in (
+            "test_duplicate_submit_same_key_commits_once_and_replays",
+            "test_concurrent_apply_and_automatic_box_creation_stay_consistent",
+            "test_concurrent_apply_and_strain_edit_stay_consistent",
+        )
+    ),
 }
 BOX_REQUIRED = {
     f"{BOX_LABELS[0]}.Box1902CorrectionV2PostgreSQLTests.{method}"
@@ -165,6 +174,20 @@ IDENTITY_LINK_REQUIRED = {
         "EnrollmentLinkPostgresTests."
         "test_concurrent_chains_for_one_physical_box_are_serialized",
     )
+}
+# Migration 0034: one Box row per institution, reused when the Box returns;
+# rows kept forward and reverse, guarded reverse, serialized concurrent returns.
+OWNERSHIP_REUSE_LABELS = (
+    "apps.cultures.test_box_ownership_reuse",
+    "apps.cultures.test_box_ownership_reuse_migrations",
+)
+OWNERSHIP_REUSE_REQUIRED = {
+    f"{OWNERSHIP_REUSE_LABELS[0]}.ConcurrentReturnPostgresTests."
+    "test_concurrent_returns_append_one_episode_on_the_former_row",
+    f"{OWNERSHIP_REUSE_LABELS[1]}.EpisodeRowReuseMigrationTests."
+    "test_forward_and_reverse_keep_every_existing_row",
+    f"{OWNERSHIP_REUSE_LABELS[1]}.EpisodeRowReuseMigrationTests."
+    "test_reverse_is_refused_once_a_row_is_reused",
 }
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:5],
@@ -482,6 +505,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="identity_link",
                     required=IDENTITY_LINK_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    OWNERSHIP_REUSE_LABELS,
+                    template=template,
+                    suffix="ownership_reuse",
+                    required=OWNERSHIP_REUSE_REQUIRED,
                 )
                 test_suite(
                     service,

@@ -27,6 +27,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.models import OrganizationMembership, UserPreference
 from apps.audit.models import AuditLog
+from apps.cultures.automatic_box_creation import create_automatic_box
 from apps.cultures.box_codes import allocate_box_codes
 from apps.cultures.identity_resolution import resolve_box_local_id
 from apps.cultures.models import (
@@ -50,6 +51,7 @@ from apps.measurements.models import (
 from apps.organizations.models import Organization
 
 from . import species_code_change_apply as service
+from .institution_strain_edit import update_institution_strain
 from .institution_species_services import (
     InstitutionSpeciesConflict,
     InstitutionSpeciesInvalid,
@@ -999,7 +1001,7 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
         self.assertEqual(receipt.result["new_code"], "AUR")
         self.assertEqual(SpeciesCodeChangeRequest.objects.count(), 1)
 
-    def test_no_apply_route_and_existing_http_code_paths_stay_immutable(self):
+    def test_apply_route_exposed_and_other_http_code_paths_stay_immutable(self):
         self.client.force_login(self.admin)
         # Initialize session activity before snapshotting all database rows.
         self.assertEqual(self.client.get(reverse("api_profile")).status_code, 200)
@@ -1045,21 +1047,26 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
                     routes.append(route)
 
         collect(get_resolver().url_patterns)
-        change_routes = [route for route in routes if "code-change" in route]
-        self.assertEqual(len(change_routes), 1, change_routes)
-        self.assertIn("code-change-preview/", change_routes[0])
+        change_routes = sorted(route for route in routes if "code-change" in route)
+        self.assertEqual(
+            change_routes,
+            [
+                "api/admin/institution-species/<int:pk>/code-change-preview/",
+                "api/admin/institution-species/<int:pk>/code-change/",
+            ],
+        )
         preview = reverse(
             "api_admin_institution_species_code_change_preview", args=[self.profile.pk]
+        )
+        apply_url = reverse(
+            "api_admin_institution_species_code_change_apply", args=[self.profile.pk]
         )
         before = _snapshot()
         response = self.client.get(
             preview, {"proposed_code": "AUR"}, **self.headers(self.a)
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            (response.json()["advisory_only"], response.json()["mutation_available"]),
-            (True, False),
-        )
+        self.assertTrue(response.json()["advisory_only"])
         self.assertEqual(_snapshot(), before)
         endpoints = (
             (preview, (405, 405)),
@@ -1071,10 +1078,6 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
             (
                 reverse("api_admin_institution_species_detail", args=[self.profile.pk]),
                 (405, 400),
-            ),
-            (
-                f"/api/admin/institution-species/{self.profile.pk}/code-change/",
-                (404, 404),
             ),
             (
                 f"/api/admin/institution-species/{self.profile.pk}/code-change-apply/",
@@ -1104,6 +1107,15 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
                             response.status_code, expected, response.content
                         )
                         self.assertEqual(_snapshot(), before)
+            # The apply route accepts POST only.
+            for method in ("get", "patch"):
+                with self.subTest(endpoint=apply_url, method=method):
+                    before = _snapshot()
+                    response = getattr(self.client, method)(
+                        apply_url, **self.headers(self.a)
+                    )
+                    self.assertEqual(response.status_code, 405, response.content)
+                    self.assertEqual(_snapshot(), before)
             apply.assert_not_called()
 
 
@@ -1484,3 +1496,133 @@ class SpeciesCodeChangePostgresTests(SpeciesCodeChangeTransactionBase):
         with self.assertRaises(IrreversibleError), transaction.atomic():
             with connection.schema_editor(atomic=False) as editor:
                 migration.refuse_receipt_loss(apps, editor)
+
+    def test_concurrent_apply_and_automatic_box_creation_stay_consistent(self):
+        zone = ThermalZone.objects.create(organization=self.a, name="Race zone")
+        barrier = Barrier(2)
+
+        def run_apply():
+            barrier.wait(timeout=10)
+            return self.apply()
+
+        def run_create():
+            barrier.wait(timeout=10)
+            box, created = create_automatic_box(
+                organization=self.a,
+                actor=self.admin,
+                data={
+                    "strain": self.strain.pk,
+                    "thermal_zone": zone.pk,
+                    "entered_on": "2026-10-01",
+                    "request_id": str(uuid.uuid4()),
+                    "initial_polyp_count": 5,
+                },
+            )
+            return box.pk, created, box.global_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            apply_future = pool.submit(self.worker, run_apply)
+            create_future = pool.submit(self.worker, run_create)
+            apply_result = apply_future.result(timeout=15)
+            created_pk, created_flag, created_code = create_future.result(timeout=15)
+
+        self.assertTrue(created_flag)
+        self.aaa.refresh_from_db()
+        self.strain.refresh_from_db()
+        self.active.refresh_from_db()
+        new_box = Box.objects.get(pk=created_pk)
+        self.assertEqual(Box.objects.filter(organization=self.a).count(), 2)
+        if isinstance(apply_result, tuple):
+            self.assertTrue(apply_result[1])
+            self.assertEqual(
+                (
+                    self.aaa.code,
+                    self.strain.code,
+                    self.active.global_code,
+                    new_box.global_code,
+                ),
+                ("AUR", "AUR-BRE-1", "AUR-BRE-1.001", "AUR-BRE-1.002"),
+            )
+            self.assertEqual(created_code, "AUR-BRE-1.002")
+            self.assertTrue(
+                BoxLocalIdAlias.objects.filter(
+                    code="AAU-BRE-1.001", box=self.active
+                ).exists()
+            )
+            self.assertEqual(SpeciesCodeChangeRequest.objects.count(), 1)
+        else:
+            self.assertIn(
+                apply_result,
+                {"species_code_change_plan_changed", "species_code_change_busy"},
+            )
+            self.assertEqual(
+                (
+                    self.aaa.code,
+                    self.strain.code,
+                    self.active.global_code,
+                    new_box.global_code,
+                ),
+                ("AAU", "AAU-BRE-1", "AAU-BRE-1.001", "AAU-BRE-1.002"),
+            )
+            self.assertEqual(created_code, "AAU-BRE-1.002")
+            self.assertEqual(BoxLocalIdAlias.objects.count(), 0)
+            self.assertEqual(SpeciesCodeChangeRequest.objects.count(), 0)
+
+    def test_concurrent_apply_and_strain_edit_stay_consistent(self):
+        barrier = Barrier(2)
+        expected_revision = self.strain.revision
+
+        def run_apply():
+            barrier.wait(timeout=10)
+            return self.apply()
+
+        def run_edit():
+            barrier.wait(timeout=10)
+            strain, changed = update_institution_strain(
+                user=self.admin,
+                organization=self.a,
+                strain_id=self.strain.pk,
+                data={
+                    "expected_revision": expected_revision,
+                    "notes": "Concurrent strain edit",
+                },
+            )
+            return strain.pk, changed, strain.notes, strain.revision
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            apply_future = pool.submit(self.worker, run_apply)
+            edit_future = pool.submit(self.worker, run_edit)
+            apply_result = apply_future.result(timeout=15)
+            edit_pk, changed, notes, revision = edit_future.result(timeout=15)
+
+        self.assertEqual(
+            (edit_pk, changed, notes, revision),
+            (self.strain.pk, True, "Concurrent strain edit", expected_revision + 1),
+        )
+        self.aaa.refresh_from_db()
+        self.strain.refresh_from_db()
+        self.active.refresh_from_db()
+        self.assertEqual(
+            (self.strain.notes, self.strain.revision),
+            ("Concurrent strain edit", expected_revision + 1),
+        )
+        if isinstance(apply_result, tuple):
+            self.assertTrue(apply_result[1])
+            self.assertEqual(
+                (self.aaa.code, self.strain.code, self.active.global_code),
+                ("AUR", "AUR-BRE-1", "AUR-BRE-1.001"),
+            )
+            self.assertTrue(
+                BoxLocalIdAlias.objects.filter(
+                    code="AAU-BRE-1.001", box=self.active
+                ).exists()
+            )
+            self.assertEqual(SpeciesCodeChangeRequest.objects.count(), 1)
+        else:
+            self.assertEqual(apply_result, "species_code_change_busy")
+            self.assertEqual(
+                (self.aaa.code, self.strain.code, self.active.global_code),
+                ("AAU", "AAU-BRE-1", "AAU-BRE-1.001"),
+            )
+            self.assertEqual(BoxLocalIdAlias.objects.count(), 0)
+            self.assertEqual(SpeciesCodeChangeRequest.objects.count(), 0)

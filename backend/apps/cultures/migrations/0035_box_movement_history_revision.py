@@ -64,7 +64,7 @@ def remove_revision_triggers(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("cultures", "0033_location_block_organization_guard")]
+    dependencies = [("cultures", "0034_ownership_episode_row_reuse")]
     operations = [
         # The constant default takes PostgreSQL's fast ADD COLUMN path. Direct
         # SQL also avoids Django rebuilding SQLite's Box table under its guards.

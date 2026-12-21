@@ -500,8 +500,8 @@ class MovementInsertionPostgresTests(
     def test_add_column_forward_is_no_rewrite_and_reverse_preserves_history(self):
         latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
-        before = ("cultures", "0033_location_block_organization_guard")
-        after = ("cultures", "0034_box_movement_history_revision")
+        before = ("cultures", "0034_ownership_episode_row_reuse")
+        after = ("cultures", "0035_box_movement_history_revision")
         self.following_move()
 
         def storage():
