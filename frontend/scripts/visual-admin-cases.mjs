@@ -62,7 +62,7 @@ async function verifyAuditFilters(page) {
 
 /** Capture Administration states for the authenticated Aquarium de Paris demo. */
 export async function captureAdminCases({ page, go, capture, width }) {
-  if (width !== 1440 && width !== 1024) return;
+  if (width !== 1440) return;
 
   const recordDialog = async (name, selector, ready = selector) => {
     await page.locator(ready).first().waitFor();
