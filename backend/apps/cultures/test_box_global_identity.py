@@ -688,11 +688,17 @@ class BoxGlobalIdentityMigrationTests(
                 {
                     key: value
                     for key, value in after[pk].items()
-                    if key not in {"global_identity_id", "planned_weekday"}
+                    if key
+                    not in {
+                        "global_identity_id",
+                        "planned_weekday",
+                        "movement_history_revision",
+                    }
                 },
                 row,
             )
             self.assertIsNone(after[pk]["planned_weekday"])
+            self.assertEqual(after[pk]["movement_history_revision"], 0)
         identities = {pk: row["global_identity_id"] for pk, row in after.items()}
         Identity = apps.get_model("cultures", "BoxGlobalIdentity")
         self.assertEqual(
