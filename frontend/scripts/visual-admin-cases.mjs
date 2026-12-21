@@ -108,11 +108,15 @@ export async function captureAdminCases({ page, go, capture, width }) {
   await page.getByRole('menuitem', { name: 'Désactiver', exact: true }).click();
   await recordDialog('admin-team-deactivate-member', '.confirm-action-modal');
 
-  const activeBox = '.box-inventory-row[aria-label^="DEMO-VOL-0001,"]';
+  const activeBoxCode = 'DEMO-VOL-0001';
   await page.mouse.move(0, 0);
-  await go('/administration/box-inventory', activeBox);
+  await go('/administration/box-inventory', '.box-inventory-row');
   await capture('admin-inventory');
-  const row = page.locator(activeBox);
+  const row = page
+    .locator('.box-inventory-row')
+    .filter({ hasText: activeBoxCode })
+    .first();
+  await row.waitFor();
   const rowAction = row.locator('.row-action-menu-trigger');
   await captureInteraction(
     'admin-inventory-row',
@@ -123,7 +127,10 @@ export async function captureAdminCases({ page, go, capture, width }) {
     ['admin-inventory-deactivate', row],
     [
       'admin-inventory-reactivate',
-      page.locator('.box-inventory-row[aria-label^="CAN-1.001-LAB,"]'),
+      page
+        .locator('.box-inventory-row')
+        .filter({ hasText: 'CAN-1.001-LAB' })
+        .first(),
     ],
   ]) {
     await box.locator('.row-action-menu-trigger').click();
