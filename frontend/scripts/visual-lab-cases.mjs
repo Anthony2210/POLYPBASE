@@ -229,6 +229,8 @@ async function captureZoneCases({
           })
         : page.locator('.is-tablet-rail .tabbar .tab-zones');
     await activate(locations);
+    if (layout === 'tablet')
+      await locations.and(page.locator('.is-active')).waitFor();
     await page.locator('.zone-overview-shell').waitFor();
   }
   // The volume zone has recent probe readings; Cabinet 10 C has manual probes.
