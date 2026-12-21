@@ -72,6 +72,7 @@ from apps.cultures.api_views import (
     BoxMeasurementListCreateAPIView,
     BoxMoveAPIView,
     BoxMovementDetailAPIView,
+    BoxMovementInsertAPIView,
     BoxPlannedWeekdayAPIView,
     BoxQualifyAPIView,
     BoxScanAPIView,
@@ -447,6 +448,11 @@ urlpatterns = [
         "boxes/<int:box_id>/move/",
         BoxMoveAPIView.as_view(),
         name="api_box_move",
+    ),
+    path(
+        "boxes/<int:box_id>/movements/",
+        BoxMovementInsertAPIView.as_view(),
+        name="api_box_movement_insert",
     ),
     path(
         "boxes/<int:box_id>/movements/<int:pk>/",

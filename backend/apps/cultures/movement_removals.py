@@ -15,6 +15,7 @@ from apps.audit.journal_projection import ensure_journal_projections
 from apps.audit.models import AuditLog
 
 from .box_codes import lock_local_id_registry
+from .movement_history_locks import lock_movement_history
 from .movement_removal_history import (
     MAX_MOVEMENT_REMOVAL_REASON_LENGTH,
     audit_references_removed_history,
@@ -366,16 +367,7 @@ def apply_movement_removal_plan(
         actor = _get_actor(actor_id)
         _authorize(actor=actor, box=box)
 
-        locked_movements = list(
-            BoxMovement.objects.select_for_update(of=("self",))
-            .filter(box=box)
-            .order_by("moved_at", "pk")
-        )
-        locked_periods = list(
-            BoxLocation.objects.select_for_update(of=("self",))
-            .filter(box=box)
-            .order_by("pk")
-        )
+        locked_movements, locked_periods = lock_movement_history(box)
         current = build_movement_removal_plan(
             box_id=box.pk,
             movement_ids=movement_ids,

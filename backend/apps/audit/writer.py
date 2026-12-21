@@ -90,6 +90,41 @@ def prepare_audit_action(code, *, action, object_type, facts):
     }
 
 
+def write_box_movement_inserted(*, box, actor, metadata):
+    """Record and project the scoped movement receipt in its domain transaction."""
+    from .journal_projection import ensure_journal_projections
+
+    code = "box_movement_inserted"
+    action = AuditLog.Action.UPDATE
+    envelope = prepare_audit_action(
+        code, action=action, object_type="box", facts={"boxCode": box.global_code}
+    )
+    audit = AuditLog.objects.create(
+        organization_id=box.organization_id,
+        user=actor,
+        action=action,
+        object_type="box",
+        object_id=box.global_code,
+        description=f"Past box movement recorded: {box.global_code}",
+        metadata={
+            **metadata,
+            "event": code,
+            "box_id": box.pk,
+            "catalogue_action": envelope,
+        },
+    )
+    if (
+        ensure_journal_projections(
+            organization_id=box.organization_id, actor=actor, audit_ids=[audit.pk]
+        )
+        != 1
+    ):
+        raise RuntimeError(
+            "The inserted movement could not be projected into the audit journal."
+        )
+    return audit
+
+
 def write_account_security_action(code, *, actor):
     """Record an account-only event without request, credential or device details.
 

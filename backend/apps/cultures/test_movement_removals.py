@@ -328,7 +328,9 @@ class MovementRemovalPlanTests(TestCase):
 
     def test_apply_merges_periods_keeps_current_location_and_refreshes_audits(self):
         plan = self._plan()
+        self.box.refresh_from_db()
         original_box_zone_id = self.box.thermal_zone_id
+        original_revision = self.box.movement_history_revision
         original_movement_audits = list(
             AuditLog.objects.filter(
                 metadata__movement_id__in=[self.first.pk, self.second.pk]
@@ -345,6 +347,7 @@ class MovementRemovalPlanTests(TestCase):
         )
         self.box.refresh_from_db()
         self.assertEqual(self.box.thermal_zone_id, original_box_zone_id)
+        self.assertGreater(self.box.movement_history_revision, original_revision)
         self.assertFalse(
             BoxMovement.objects.filter(pk__in=[self.first.pk, self.second.pk]).exists()
         )

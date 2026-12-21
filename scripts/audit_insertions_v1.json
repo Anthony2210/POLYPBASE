@@ -540,9 +540,10 @@
       ]
     },
     "backend/apps/audit/writer.py": {
-      "reason": "Write catalogue-validated account security events with no credential or device facts.",
+      "reason": "Write narrowly scoped, catalogue-validated account security events and movement insertion receipts.",
       "sites": [
-        {"scope": "write_account_security_action", "operation": "create", "fingerprint": "26f337855f18d01ad2bf1eace04dac3b22f910de5324d0ecee272e352b5078a0", "count": 1}
+        {"scope": "write_account_security_action", "operation": "create", "fingerprint": "26f337855f18d01ad2bf1eace04dac3b22f910de5324d0ecee272e352b5078a0", "count": 1},
+        {"scope": "write_box_movement_inserted", "operation": "create", "fingerprint": "cfb99cf1c7bde657f9d19e9a5086f7fd39c30a464a41d20ba212bfd38b999ff3", "count": 1}
       ]
     },
     "backend/apps/organizations/temperature_thresholds.py": {

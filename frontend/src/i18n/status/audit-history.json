@@ -5892,6 +5892,20 @@
       "source_sha256": "2729cc122e076a032eae6776bcae8091ed96d7d72c86118c92ce13a7343648a1"
     }
   },
+  "auditActionBoxMovementInsertedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "98227b02fea6080de8e246936b160bf7489fbe75bde3619228f30c50a82b5678"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "98227b02fea6080de8e246936b160bf7489fbe75bde3619228f30c50a82b5678"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "04a76249ad0ea55da9c4c1dc53fe7847017e56b31a5b0d6871c592890446da20"
+    }
+  },
   "auditActionBoxMovementRemovedText": {
     "fr": {
       "status": "ai",

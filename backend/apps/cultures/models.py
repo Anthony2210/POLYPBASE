@@ -252,6 +252,9 @@ class Box(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(7)],
     )
     polyp_state_revision = models.PositiveBigIntegerField(default=0, editable=False)
+    movement_history_revision = models.BigIntegerField(
+        default=0, db_default=0, editable=False
+    )
     merged_into = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
@@ -355,6 +358,7 @@ class Box(models.Model):
                     and field.name
                     not in {
                         "polyp_state_revision",
+                        "movement_history_revision",
                         "global_identity",
                         "planned_weekday",
                     }

@@ -262,3 +262,45 @@ msgstr "容器の識別情報が変更されました。ページを再読み込
 
 msgid "À vérifier"
 msgstr "要確認"
+
+msgid "Only an institution admin can insert a past movement."
+msgstr "過去の移動を追加できるのは、この施設の管理者のみです。"
+
+msgid "The box lifecycle cannot be established."
+msgstr "この箱の過去の追跡状態を確認できません。"
+
+msgid "This ISO week already contains a movement."
+msgstr "このISO週にはすでに移動が記録されています。"
+
+msgid "The location period or its boundary cannot be established."
+msgstr "設置期間またはその境界を確認できません。"
+
+msgid "The insertion would cross a box lifecycle event."
+msgstr "追加すると箱の追跡状態の変更をまたぎます。"
+
+msgid "The movement date is in the future."
+msgstr "移動日が未来の日付です。"
+
+msgid "The movement date is before the first box record."
+msgstr "移動日がこの箱の最初の記録より前です。"
+
+msgid "The box was not active on the movement date."
+msgstr "移動日時点ではこの箱の追跡は有効ではありませんでした。"
+
+msgid "The insertion would alter reconstructed movement evidence."
+msgstr "追加すると復元された移動の根拠が変わります。"
+
+msgid "The next movement already goes to this location."
+msgstr "次の移動はすでにこの設置場所を行き先としています。"
+
+msgid "The destination must differ from the origin zone."
+msgstr "移動先は出発時の設置場所と異なる必要があります。"
+
+msgid "The movement history has changed. Refresh the box."
+msgstr "移動履歴が変更されました。箱の詳細を更新してください。"
+
+msgid "The current destination must be active."
+msgstr "現在の移動先には有効な設置場所を指定してください。"
+
+msgid "Unexpected field."
+msgstr "指定できない項目です。"

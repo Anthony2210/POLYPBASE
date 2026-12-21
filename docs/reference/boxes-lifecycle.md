@@ -99,6 +99,39 @@ New movements reference the periods they wrote (`origin_location`, `destination_
 
 `409` rejections: `box_movement_changed`, `box_movement_week_conflict`, `movement_provenance_unresolved`, `movement_date_not_correctable`, `movement_period_link_missing`, `movement_period_mismatch`, `movement_period_overlap`, `movement_chronology_conflict`, `movement_not_terminal`. `400` rejections: validation, `movement_same_zone`, `movement_date_in_future`, `movement_correction_no_change`. The generic Django admin is read-only for `BoxMovement` and `BoxLocation`, and `Box.thermal_zone` cannot be edited there for an existing box.
 
+## Inserting a past movement
+
+`POST /api/boxes/<box_id>/movements/` is available only to active institution
+admins. Send a local ISO `date` (`YYYY-MM-DD`), `to_thermal_zone_id`, optional
+`notes`, and `expected_revision` from the Box detail's `movement_history_revision`.
+The response is the refreshed Box detail plus `current_location_changed`.
+An inaccessible box or destination returns `404`; technicians and viewers
+receive `403` for a box in their active institution.
+
+The date is stored at noon Europe/Paris. A recorded movement of any kind in
+that ISO week, including one with unestablished provenance, blocks insertion.
+Both the date and the affected period must have sufficient lifecycle evidence.
+The transaction has three possible outcomes:
+
+- Before a proven next movement: split the period, replace only the next
+  movement's departure and origin link, and leave the current zone unchanged.
+- In the active open period without a later movement: open the destination
+  period and update the current zone. The response flag is `true` only here.
+- In the inactive box's last closed period: keep the exact audited deactivation
+  endpoint on the destination period, with no change to the status or pointer.
+  The insertion receipt records this endpoint's provenance; no return is inferred.
+
+Conflicts return `409` with a stable `code`. A stale token is
+`box_movement_history_changed`, with `expected_revision` and `current_revision`.
+An occupied week is `box_movement_week_conflict`, with the conflicting movement
+and ISO week. `movement_same_destination_as_next` returns `next_movement`
+(`id`, `date`, `destination`) without writing. Other codes distinguish future
+or pre-creation dates, inactive or unproven lifecycle, lifecycle barriers,
+unproven period boundaries, protected historical evidence, and invalid location
+transitions. The token is opaque and can advance more than once per transaction.
+The insertion, period split, and linked departure change are recorded in an
+immutable audit receipt; older audits are not updated.
+
 ## Historical movements at Aquarium de Paris
 
 This product decision applies only to institution 1 and observations strictly before 2026-10-05: the temperature in historical tracking identifies the location, and a change between two consecutive reliable observations establishes a movement. `historical_location_transitions.py` makes this a read-only projection, with no `BoxMovement`, `BoxLocation`, receipt, audit, or timestamp. The zone is resolved only if exactly one `ThermalZone` in the institution has that setpoint; otherwise only the temperature category is retained. A transition without an existing representation adds an exit and an entry sharing the same `transition_id` to location history, outside the weekly bars. Both sides are sorted by the destination observation's week, a positioning convention never shown as a date. A zone query reconstructs only Boxes whose sequence includes that setpoint and another value. A matching movement, receipt, or pair of periods prevents double counting; any contradiction is retained in the backend. The UI shows new history rows only for established, unblocked transitions with both locations resolved. Temperature changes without a matching location, insufficient evidence, planner candidates, and technical period boundaries add neither a row in Box > Details nor a generic uncertainty banner. Recorded movements and already accepted reconstructions are kept with their existing actions. Unresolved source evidence does not hide them. Location lists, totals, and links continue to count only the sides added by the read model, without inventing an exact date.

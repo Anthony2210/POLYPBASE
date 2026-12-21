@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -107,7 +107,7 @@ def _close_current_locations(*, box, ended_at=None, end_date_unknown=False):
     current_locations = list(
         BoxLocation.objects.select_for_update()
         .filter(box=box, ends_at__isnull=True, end_date_unknown=False)
-        .order_by("-starts_at")
+        .order_by("pk")
     )
     if ended_at is not None:
         future_location = next(
@@ -214,6 +214,10 @@ def qualify_pending_box(
             "deactivated_on",
         ]
     )
+    if not closed_location_ids and qualification_movement is None:
+        Box.objects.filter(pk=box.pk).update(
+            movement_history_revision=F("movement_history_revision") + 1
+        )
     after_values = _status_values(box)
     AuditLog.objects.create(
         organization=box.organization,
@@ -284,6 +288,10 @@ def deactivate_box(*, box, user, reason):
             "deactivated_on",
         ]
     )
+    if not closed_locations:
+        Box.objects.filter(pk=box.pk).update(
+            movement_history_revision=F("movement_history_revision") + 1
+        )
     after_values = _status_values(box)
     AuditLog.objects.create(
         organization=box.organization,
@@ -738,12 +746,12 @@ def move_box_to_thermal_zone(
     active_locations = list(
         BoxLocation.objects.select_for_update()
         .filter(box=box, ends_at__isnull=True, end_date_unknown=False)
-        .order_by("-starts_at")
+        .order_by("pk")
     )
 
     # A zero-length period is never valid (BoxLocation.clean), so a movement at
     # the current period start is refused like one before it.
-    if active_locations and active_locations[0].starts_at >= moved_at:
+    if any(location.starts_at >= moved_at for location in active_locations):
         raise ValidationError(
             "The movement date must be after the current location start."
         )
