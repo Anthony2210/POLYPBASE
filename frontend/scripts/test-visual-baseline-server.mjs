@@ -23,7 +23,8 @@ test('visual QA server buffers queued requests without threading', () => {
     'module = importlib.util.module_from_spec(spec)',
     'spec.loader.exec_module(module)',
     'server = module.VisualQAServer',
-    'print(server.request_queue_size, issubclass(server, socketserver.ThreadingMixIn))',
+    'handler = module.QuietHandler',
+    'print(server.request_queue_size, issubclass(server, socketserver.ThreadingMixIn), handler.timeout)',
   ].join('; ');
   const python =
     process.env.PYTHON ??
@@ -34,5 +35,5 @@ test('visual QA server buffers queued requests without threading', () => {
 
   assert.equal(result.error, undefined, result.error?.message);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), '64 False');
+  assert.equal(result.stdout.trim(), '64 False 2');
 });

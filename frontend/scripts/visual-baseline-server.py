@@ -14,8 +14,16 @@ class VisualQAServer(WSGIServer):
     # Keep SQLite access serialized while buffering parallel browser connections.
     request_queue_size = 64
 
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], TimeoutError):
+            return
+        super().handle_error(request, client_address)
+
 
 class QuietHandler(WSGIRequestHandler):
+    # Prevent idle browser preconnect sockets from blocking the single-threaded server.
+    timeout = 2
+
     def log_request(self, *args):
         pass
 
