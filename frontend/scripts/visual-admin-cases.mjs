@@ -204,17 +204,13 @@ export async function captureAdminCases({ page, go, capture, width }) {
     .click();
   await recordDialog('admin-exchanges-send', '.lab-location-modal');
 
-  const auditBox =
-    '#admin-history .box-tracking-preview-link[href="/boxes/AAU-1.002-ATL"]';
+  const auditBox = '#admin-history a[href="/boxes/AAU-1.002-ATL"]';
   await go('/administration/history', auditBox);
   await capture('admin-audit');
-  // Hover opens a read-only preview; clicking the link would log another box access.
+  // The current journal renders an entity link, not an inventory preview.
   await page.locator(auditBox).first().hover();
-  await page.locator('.box-tracking-preview .bio-trend-svg').waitFor();
-  await capture('admin-audit-box-preview');
-  await page.keyboard.press('Escape');
+  await capture('admin-audit-box-link-hover');
   await page.mouse.move(0, 0);
-  await page.locator('.box-tracking-preview').waitFor({ state: 'hidden' });
   await verifyAuditFilters(page);
 
   await go(
