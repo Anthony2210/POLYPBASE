@@ -2,6 +2,9 @@
   "version": 1,
   "note": "Legacy CSS debt keyed by file + property + value (never line numbers). Regenerate with `node scripts/check-css.mjs --update-allowlist` after moving styles to their owner; the check fails only on new violations.",
   "entries": {
+    "src/components/ProfileView.module.css": {
+      "font-size": ["1.45rem"]
+    },
     "src/components/SegmentedControl.module.css": {
       "border-radius": ["calc(var(--radius-sm) - 1px)"]
     },
@@ -313,9 +316,6 @@
       "box-shadow": ["0 0 14px rgb(41 171 205 / 90%)"],
       "outline": ["2px solid rgb(13 120 144 / 34%)"],
       "z-index": ["1", "2", "220", "221", "230", "3"]
-    },
-    "src/styles/pages/profile.css": {
-      "font-size": ["1.45rem"]
     },
     "src/styles/pages/zones.css": {
       "background": ["rgb(255 255 255 / 88%)"],

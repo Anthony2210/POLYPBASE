@@ -1,4 +1,5 @@
 import { type ReactNode, type Ref, useId } from 'react';
+import styles from './ProfileView.module.css';
 
 export function ProfileSettingsCard({
   title,
@@ -12,7 +13,7 @@ export function ProfileSettingsCard({
   const id = useId();
   return (
     <section
-      className="profile-block profile-preferences-card"
+      className={`profile-block ${styles.preferencesCard}`}
       aria-labelledby={id}
     >
       <div className="section-title">
@@ -33,7 +34,7 @@ export function ProfileSettingRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="profile-search-device-row">
+    <div className={styles.searchDeviceRow}>
       {label}
       {children}
     </div>
