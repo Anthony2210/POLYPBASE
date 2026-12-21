@@ -180,7 +180,6 @@ describe('AuditJournalView', () => {
     expect(onOpenBoxByCode).toHaveBeenCalledWith('JRN-AAA-1.001');
   });
 
-
   it('renders the removed movement detail from typed facts', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({
@@ -293,7 +292,6 @@ describe('AuditJournalView', () => {
       expect(within(row).queryByRole('link')).toBeNull();
     },
   );
-
 
   it('offers correction only for rows carrying the scoped measurement handle', async () => {
     const editableMeasurement = {
