@@ -87,7 +87,7 @@ class AutomaticBoxCreateSerializer(AutomaticBoxRequestSerializer):
         if value > timezone.localdate():
             raise serializers.ValidationError(
                 ErrorDetail(
-                    _("The entry date cannot be in the future."),
+                    "The entry date cannot be in the future.",
                     code="box_entered_on_in_future",
                 )
             )
