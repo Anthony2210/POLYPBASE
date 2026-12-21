@@ -999,7 +999,7 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
         self.assertEqual(receipt.result["new_code"], "AUR")
         self.assertEqual(SpeciesCodeChangeRequest.objects.count(), 1)
 
-    def test_no_apply_route_and_existing_http_code_paths_stay_immutable(self):
+    def test_apply_route_exposed_and_other_http_code_paths_stay_immutable(self):
         self.client.force_login(self.admin)
         # Initialize session activity before snapshotting all database rows.
         self.assertEqual(self.client.get(reverse("api_profile")).status_code, 200)
@@ -1045,21 +1045,26 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
                     routes.append(route)
 
         collect(get_resolver().url_patterns)
-        change_routes = [route for route in routes if "code-change" in route]
-        self.assertEqual(len(change_routes), 1, change_routes)
-        self.assertIn("code-change-preview/", change_routes[0])
+        change_routes = sorted(route for route in routes if "code-change" in route)
+        self.assertEqual(
+            change_routes,
+            [
+                "api/admin/institution-species/<int:pk>/code-change-preview/",
+                "api/admin/institution-species/<int:pk>/code-change/",
+            ],
+        )
         preview = reverse(
             "api_admin_institution_species_code_change_preview", args=[self.profile.pk]
+        )
+        apply_url = reverse(
+            "api_admin_institution_species_code_change_apply", args=[self.profile.pk]
         )
         before = _snapshot()
         response = self.client.get(
             preview, {"proposed_code": "AUR"}, **self.headers(self.a)
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            (response.json()["advisory_only"], response.json()["mutation_available"]),
-            (True, False),
-        )
+        self.assertTrue(response.json()["advisory_only"])
         self.assertEqual(_snapshot(), before)
         endpoints = (
             (preview, (405, 405)),
@@ -1071,10 +1076,6 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
             (
                 reverse("api_admin_institution_species_detail", args=[self.profile.pk]),
                 (405, 400),
-            ),
-            (
-                f"/api/admin/institution-species/{self.profile.pk}/code-change/",
-                (404, 404),
             ),
             (
                 f"/api/admin/institution-species/{self.profile.pk}/code-change-apply/",
@@ -1104,6 +1105,15 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
                             response.status_code, expected, response.content
                         )
                         self.assertEqual(_snapshot(), before)
+            # The apply route accepts POST only.
+            for method in ("get", "patch"):
+                with self.subTest(endpoint=apply_url, method=method):
+                    before = _snapshot()
+                    response = getattr(self.client, method)(
+                        apply_url, **self.headers(self.a)
+                    )
+                    self.assertEqual(response.status_code, 405, response.content)
+                    self.assertEqual(_snapshot(), before)
             apply.assert_not_called()
 
 
