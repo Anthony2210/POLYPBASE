@@ -1,4 +1,4 @@
-@layer responsive {
+@layer components {
   @media screen {
     .box-dialog-backdrop:has(> :is(.box-dialog--move, .box-dialog--qr)) {
       overflow: hidden;
@@ -15,7 +15,11 @@
       opacity: 0.55;
       cursor: not-allowed;
     }
+  }
+}
 
+@layer responsive {
+  @media screen {
     @media (max-width: 1023px), (pointer: coarse), (max-height: 600px) {
       :is(.box-dialog--move, .box-dialog--qr) {
         --box-dialog-inset: var(--space-4);
