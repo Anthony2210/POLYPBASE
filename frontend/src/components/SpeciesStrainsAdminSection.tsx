@@ -704,13 +704,7 @@ function SpeciesDetail({
     });
   }, [boxOffer, state, onCreateBox]);
 
-  const back = (
-    <DetailBackButton
-      label={t('back')}
-      onBack={onBack}
-      desktopClassName="species-back-button"
-    />
-  );
+  const back = <DetailBackButton label={t('back')} onBack={onBack} />;
 
   if (state.status === 'loading') {
     return (

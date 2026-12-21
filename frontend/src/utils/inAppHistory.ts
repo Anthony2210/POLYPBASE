@@ -20,8 +20,9 @@ export type InAppBackResult = 'back' | 'fallback' | 'pending';
 const STATE_KEY = '__polypbaseInAppHistory';
 let sessionSequence = 0;
 
-interface Entry extends InAppHistoryContext {
+interface Entry<Data> extends InAppHistoryContext {
   id: number;
+  data?: Data;
 }
 
 interface Marker {
@@ -36,7 +37,7 @@ interface Marker {
  * popstate. All History writes must use this instance; it never installs listeners.
  * isAppPath must positively recognize allowed routes (not a parser's '/' fallback).
  */
-export function createInAppHistory(
+export function createInAppHistory<Data = never>(
   history: InAppHistoryAdapter,
   initial: InAppHistoryContext,
   isAppPath: (path: string) => boolean,
@@ -45,7 +46,7 @@ export function createInAppHistory(
   // marker alone, proves that an entry was visited during this instance's lifetime.
   const session = `${Date.now()}-${++sessionSequence}-${Math.random().toString(36).slice(2)}`;
   let nextId = 0;
-  let entries: Entry[] = [];
+  let entries: Entry<Data>[] = [];
   let cursor = 0;
   let pendingBack = false;
 
@@ -95,7 +96,7 @@ export function createInAppHistory(
       : null;
   }
 
-  function stateFor(entry: Entry, preserve: boolean) {
+  function stateFor(entry: Entry<Data>, preserve: boolean) {
     const owned: Marker = { session, id: entry.id };
     const state = preserve ? history.state : null;
     if (
@@ -122,7 +123,7 @@ export function createInAppHistory(
     return { [STATE_KEY]: owned };
   }
 
-  function sameContext(entry: Entry, context: InAppHistoryContext) {
+  function sameContext(entry: Entry<Data>, context: InAppHistoryContext) {
     return (
       entry.path === context.path && entry.organization === context.organization
     );
@@ -147,7 +148,7 @@ export function createInAppHistory(
   }
 
   /** Use the live location and active org, never an event's stale state snapshot. */
-  function sync(context: InAppHistoryContext): void {
+  function sync(context: InAppHistoryContext): Data | undefined {
     checkPath(context.path);
     const index = verifiedIndex(context);
     if (index < 0) {
@@ -157,6 +158,7 @@ export function createInAppHistory(
     }
     cursor = index;
     pendingBack = false;
+    return entries[cursor].data;
   }
 
   /** Undo a declined traversal without replacing its destination. */
@@ -187,7 +189,11 @@ export function createInAppHistory(
     );
   }
 
-  function push(context: InAppHistoryContext): InAppNavigationResult {
+  /** Optionally retain view state on the entry being left, in memory only. */
+  function push(
+    context: InAppHistoryContext,
+    departureData?: Data,
+  ): InAppNavigationResult {
     if (!recognized(context.path))
       throw new Error('Cannot push an unrecognized app route');
     if (pendingBack) return 'pending';
@@ -205,6 +211,7 @@ export function createInAppHistory(
     if (sameContext(current, context)) return 'noop';
     const entry = { ...context, id: ++nextId };
     history.pushState(stateFor(entry, false), '', entry.path);
+    current.data = departureData;
     // A push after browser back destroys the old forward branch.
     entries = [...entries.slice(0, cursor + 1), entry];
     cursor += 1;
@@ -232,7 +239,7 @@ export function createInAppHistory(
       return 'replace';
     }
     if (sameContext(current, context)) return 'noop';
-    const entry = { ...context, id: ++nextId };
+    const entry = { ...current, ...context, id: ++nextId };
     history.replaceState(stateFor(entry, true), '', entry.path);
     entries[cursor] = entry;
     return 'replace';

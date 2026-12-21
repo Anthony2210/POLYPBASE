@@ -13,6 +13,7 @@ import type {
 import type { BoxCollectionState } from '../utils/boxCollection';
 import {
   type BoxSearchFilter,
+  type BoxSearchSnapshot,
   DEFAULT_BOX_SEARCH_FILTER,
   filterBoxSearchResults,
 } from '../utils/boxLookup';
@@ -44,6 +45,7 @@ export default function PilotageView({
   isPhoneLayout,
   isOptionsLoading,
   defaultSearchFilter = DEFAULT_BOX_SEARCH_FILTER,
+  restoredSearchFilter,
   profile,
   recentBoxes,
   pendingRecentBoxCount = 0,
@@ -57,6 +59,7 @@ export default function PilotageView({
   t,
   onSearch,
   onSelectBox,
+  onSelectSearchResult = onSelectBox,
   onOpenBoxByCode,
   onOpenZone,
   onOpenOverview,
@@ -73,6 +76,7 @@ export default function PilotageView({
   isPhoneLayout: boolean;
   isOptionsLoading: boolean;
   defaultSearchFilter?: BoxSearchFilter;
+  restoredSearchFilter?: BoxSearchFilter;
   profile: UserProfile | null;
   recentBoxes: BoxItem[];
   pendingRecentBoxCount?: number;
@@ -86,6 +90,7 @@ export default function PilotageView({
   t: Translator;
   onSearch: (value: string) => void;
   onSelectBox: (id: number) => void;
+  onSelectSearchResult?: (id: number, search: BoxSearchSnapshot) => void;
   onOpenBoxByCode: (code: string) => void;
   onOpenZone: (id: number) => void;
   onOpenOverview: () => void;
@@ -94,7 +99,7 @@ export default function PilotageView({
   const hasSearch = Boolean(search.trim());
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
   const [manualStatusFilter, setManualStatusFilter] =
-    useState<BoxSearchFilter | null>(null);
+    useState<BoxSearchFilter | null>(restoredSearchFilter ?? null);
   const statusFilter = manualStatusFilter ?? defaultSearchFilter;
   // A partial collection cannot answer typed search or validate its status filter.
   const filteredResults = useMemo(
@@ -109,7 +114,7 @@ export default function PilotageView({
     isPhoneLayout ? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT,
   );
   const [tabletLookupMode, setTabletLookupMode] = useState<'qr' | 'search'>(
-    'qr',
+    restoredSearchFilter ? 'search' : 'qr',
   );
   const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] =
     useState(0);
@@ -127,10 +132,14 @@ export default function PilotageView({
     statusFilter === 'all' ? 'searchNoResults' : 'searchNoFilteredResults',
   );
 
+  function selectSearchResult(id: number) {
+    onSelectSearchResult(id, { query: search, filter: statusFilter });
+  }
+
   function selectFirstSuggestion() {
     const selectedSuggestion =
       visibleSuggestions[highlightedSuggestionIndex] ?? visibleSuggestions[0];
-    if (selectedSuggestion) onSelectBox(selectedSuggestion.id);
+    if (selectedSuggestion) selectSearchResult(selectedSuggestion.id);
   }
 
   function handleStatusChange(value: BoxSearchFilter) {
@@ -235,7 +244,7 @@ export default function PilotageView({
                 heading={t('searchResults')}
                 isPhoneLayout={false}
                 onClear={() => handleSearchChange('')}
-                onSelectBox={onSelectBox}
+                onSelectBox={selectSearchResult}
                 t={t}
               />
             ) : null}
@@ -319,7 +328,7 @@ export default function PilotageView({
                   heading={t('suggestions')}
                   isPhoneLayout
                   onClear={() => handleSearchChange('')}
-                  onSelectBox={onSelectBox}
+                  onSelectBox={selectSearchResult}
                   t={t}
                 />
               ) : null}

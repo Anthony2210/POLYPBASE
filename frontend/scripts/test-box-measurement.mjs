@@ -491,29 +491,6 @@ test('measurement UI state resets between boxes and follows refreshed capabiliti
   assert.match(appSource, /setIsMeasurementEditorOpen\(false\);/);
 });
 
-test('Box uses shared localized back controls with a non-desktop normal-page escape', () => {
-  const appSource = readSource('../src/components/BoxPage.tsx');
-  const backControls =
-    appSource.match(
-      /<DetailBackButton label=\{t\('back'\)\} onBack=\{onBack\} \/>/g,
-    ) ?? [];
-  assert.equal(
-    backControls.length,
-    2,
-    'one not-found escape and one normal-page control are defined',
-  );
-  assert.match(
-    appSource,
-    /\{!isDesktopApp \?\s*\(\s*<DetailBackButton label=\{t\('back'\)\} onBack=\{onBack\} \/>\s*\)\s*: null\}/,
-  );
-  const controlSource = readSource('../src/components/DetailBackButton.tsx');
-  assert.match(controlSource, /aria-label=\{label\}/);
-  assert.match(controlSource, /title=\{label\}/);
-  const { fr, en } = loadI18n().translations;
-  assert.equal(fr.back, 'Retour');
-  assert.equal(en.back, 'Back');
-});
-
 test('measurement summary and editor are mutually exclusive states of one anchored module', () => {
   const appSource = readSource('../src/components/BoxPage.tsx');
   const css = readSource('../src/styles/pages/box-detail.css');

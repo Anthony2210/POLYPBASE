@@ -208,19 +208,6 @@ button {
   color: var(--color-primary);
 }
 
-.detail-back-button {
-  justify-self: start;
-}
-
-.detail-back-button--icon {
-  width: var(--control-height-base);
-  min-width: var(--control-height-base);
-  height: var(--control-height-base);
-  padding: 0;
-  border-radius: var(--radius-circle);
-  color: var(--color-primary-hover);
-}
-
 /* Destructive counterpart of the secondary button: same size and shape, with
    the danger palette, for actions that stop or remove something. */
 :where(.danger-button) {

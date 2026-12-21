@@ -10,9 +10,6 @@
 }
 
 /* Zone sheet */
-.zone-back-button {
-  justify-self: start;
-}
 
 .zone-sheet-hero {
   --entity-columns: minmax(0, 1fr);

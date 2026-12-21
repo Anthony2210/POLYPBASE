@@ -266,30 +266,24 @@ export function ZoneBoxesPage({
     [collator, zoneBoxes],
   );
 
-  if (isLoading) {
-    return <PageLoader variant="zone" label={t('zoneBoxesDirectoryTitle')} />;
-  }
+  const back = <DetailBackButton label={t('back')} onBack={onBack} />;
 
-  if (!zone) {
+  if (isLoading || !zone) {
     return (
       <section className="zone-page">
-        <DetailBackButton
-          label={t('back')}
-          onBack={onBack}
-          desktopClassName="zone-back-button"
-        />
-        <p className="muted compact-text">{t('noZone')}</p>
+        {back}
+        {isLoading ? (
+          <PageLoader variant="zone" label={t('zoneBoxesDirectoryTitle')} />
+        ) : (
+          <p className="muted compact-text">{t('noZone')}</p>
+        )}
       </section>
     );
   }
 
   return (
     <section className="zone-page zone-box-directory-page">
-      <DetailBackButton
-        label={t('back')}
-        onBack={onBack}
-        desktopClassName="zone-back-button"
-      />
+      {back}
 
       <header className="entity-header entity-header--zone zone-sheet-hero zone-directory-hero">
         <div className="entity-header__identity zone-sheet-title">

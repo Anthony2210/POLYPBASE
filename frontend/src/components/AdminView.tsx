@@ -76,6 +76,7 @@ import InstitutionSettingsAdminSection from './InstitutionSettingsAdminSection';
 import InstitutionalExchangesPage from './sharing/InstitutionalExchangesPage';
 import { useConfirmAction } from './ConfirmActionModal';
 import LabConfigurationAdminSection from './LabConfigurationAdminSection';
+import DetailBackButton from './DetailBackButton';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
@@ -1026,15 +1027,22 @@ export default function AdminView({
   if (!profile || !userCanAccessAdministration(profile, activeOrganizationId))
     return null;
 
-  if (isLoading) {
-    return <PageLoader variant="admin" label={t('admin')} />;
-  }
-
-  const activeOrganizationName = profile.active_organization?.name ?? '-';
-
   // A Species page is a full entity page, like a Box or a Location: the
   // Administration section list returns with the catalog.
   const isSpeciesPage = activeSection === 'species' && speciesTarget !== null;
+
+  if (isLoading) {
+    return (
+      <>
+        {isSpeciesPage ? (
+          <DetailBackButton label={t('back')} onBack={onCloseSpecies} />
+        ) : null}
+        <PageLoader variant="admin" label={t('admin')} />
+      </>
+    );
+  }
+
+  const activeOrganizationName = profile.active_organization?.name ?? '-';
 
   return (
     <section className="admin-panel">

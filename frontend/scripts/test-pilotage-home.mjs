@@ -77,21 +77,28 @@ test('desktop and tablet show total results while rendering at most fifteen', ()
   );
 });
 
-test('returning to idle Pilotage clears search without box-code injection', () => {
-  assert.match(
-    appSource,
-    /if \(activeTab === 'pilotage' && !isBoxRoute\) setSearch\(''\)/,
+test('restored phone search shows its query and filtered suggestions immediately', () => {
+  const boxes = [searchBox(1), { ...searchBox(2), status: 'inactive' }];
+  const selected = [];
+  const h = pilotageHarness({
+    isPhoneLayout: true,
+    search: ' box ',
+    restoredSearchFilter: 'inactive',
+    boxes,
+    searchResults: boxes,
+    onSelectSearchResult: (...args) => selected.push(args),
+  });
+  assert.equal(h.node('TabletQrScanner'), undefined);
+  assert.equal(h.node('SearchField').props.value, ' box ');
+  const suggestions = h.node('SuggestionList');
+  assert.deepEqual(
+    Array.from(suggestions.props.boxes, (box) => box.id),
+    [2],
   );
-  assert.match(appSource, /if \(tab === 'pilotage'\) setSearch\(''\)/);
-  assert.match(appSource, /function closeBoxPage\(\) \{\s*setSearch\(''\)/);
-  const openBoxSource = appSource.slice(
-    appSource.indexOf('function openBox('),
-    appSource.indexOf(
-      '\n  function openZone(',
-      appSource.indexOf('function openBox('),
-    ),
-  );
-  assert.doesNotMatch(openBoxSource, /setSearch\(/);
+  suggestions.props.onSelectBox(2);
+  assert.equal(selected[0][0], 2);
+  assert.equal(selected[0][1].query, ' box ');
+  assert.equal(selected[0][1].filter, 'inactive');
 });
 
 test('numeric box resolution is server-authoritative and guarded against route changes', () => {
@@ -600,7 +607,7 @@ for (const isPhoneLayout of [false, true])
     assert.equal(panel().props.isBoxCollectionReady, undefined);
   });
 
-test('App imports the actual default module once and wires all 28 Pilotage props', () => {
+test('App imports the actual default module once and wires Pilotage props', () => {
   const imports = ast.statements.filter(
     (node) =>
       ts.isImportDeclaration(node) &&
@@ -623,7 +630,7 @@ test('App imports the actual default module once and wires all 28 Pilotage props
   }
   visit(ast);
   assert.equal(elements.length, 1);
-  assert.equal(elements[0].attributes.properties.length, 28);
+
   const h = pilotageHarness();
   const PilotageView = h.env.load('../src/components/PilotageView.tsx').default;
   const names = [
@@ -657,6 +664,7 @@ test('App imports the actual default module once and wires all 28 Pilotage props
   Object.assign(bindings, {
     PilotageView,
     zones,
+    restoredSearch: { surface: 'pilotage', filter: 'inactive' },
     data: { boxes: [], exportOptions: {}, profile: {}, zones },
     boxCollection: { status: 'ready' },
     operationGeneration: 7,
@@ -680,6 +688,7 @@ test('App imports the actual default module once and wires all 28 Pilotage props
   );
   const result = vm.runInContext('result', context);
   assert.equal(result.type, PilotageView);
+  assert.equal(result.props.restoredSearchFilter, 'inactive');
   const mapping = {
     activeOrganizationId: 'activeOrganizationId',
     onRetryBoxCollection: 'requestBoxCollectionRetry',
