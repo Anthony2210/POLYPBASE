@@ -231,7 +231,17 @@ async function captureZoneCases({
     await activate(locations);
     if (layout === 'tablet')
       await locations.and(page.locator('.is-active')).waitFor();
-    await page.locator('.zone-overview-shell').waitFor();
+    try {
+      await page.locator('.zone-overview-shell').waitFor();
+    } catch (error) {
+      const message = ((await page.locator('body').textContent()) ?? '').slice(
+        0,
+        1000,
+      );
+      throw new Error(`Zone tab did not render at ${page.url()}: ${message}`, {
+        cause: error,
+      });
+    }
   }
   // The volume zone has recent probe readings; Cabinet 10 C has manual probes.
   await activate(
