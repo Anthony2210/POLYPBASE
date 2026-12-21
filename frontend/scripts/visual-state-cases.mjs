@@ -93,7 +93,15 @@ export async function capturePrintCases({ page, capture, capturePage, go }) {
   } finally {
     await popup.close();
   }
+  const confirmation = page.getByRole('dialog');
+  await confirmation.waitFor();
+  await capture('label-print-confirmation');
+  await confirmation.getByRole('button', { name: 'Non', exact: true }).click();
+  await confirmation.waitFor({ state: 'detached' });
   await page.locator('.label-selection-clear').click();
+  await page
+    .locator('.label-box-row.is-selected')
+    .waitFor({ state: 'detached' });
 }
 
 export async function captureStateCases({
@@ -122,8 +130,11 @@ export async function captureStateCases({
   await row.and(page.locator('.is-selected')).waitFor();
   await capture('labels-selected');
   await page.locator('.label-selection-clear').click();
+  await page
+    .locator('.label-box-row.is-selected')
+    .waitFor({ state: 'detached' });
   await search.fill('no-matching-demo-label');
-  await page.locator('.label-empty, .label-empty-state').waitFor();
+  await page.locator('.labels-empty').waitFor();
   await capture('labels-empty');
 
   const collection = (url) =>

@@ -77,12 +77,14 @@ class ObserverOriginTests(TestCase):
             strain=strain,
             global_code="AOB-QA-1.001",
             box_number="001",
+            entered_on=date(2026, 1, 1),
         )
         self.foreign_box = Box.objects.create(
             organization=self.foreign_org,
             strain=foreign_strain,
             global_code="AOB-QA-2.001",
             box_number="001",
+            entered_on=date(2026, 1, 1),
         )
         self.day = date(2026, 9, 14)
         self.list_url = reverse("api_box_measurements", args=[self.box.pk])

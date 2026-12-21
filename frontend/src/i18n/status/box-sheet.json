@@ -804,6 +804,34 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "measurementDateBeforeCreationError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "9bf078e58438f988dcea00f01043140ba78f7c26b87ac003e3103a187f286d92"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "9bf078e58438f988dcea00f01043140ba78f7c26b87ac003e3103a187f286d92"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "eec678e1afe4c0df4efd397f096f34454f8a20e9fc7ac05ba8a5c60d132ffa0b"
+    }
+  },
+  "measurementDateFutureError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cac0b1a3f6b4d18e3540c02ffe6af776389b5a30391c2fa5359794169b4f5088"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cac0b1a3f6b4d18e3540c02ffe6af776389b5a30391c2fa5359794169b4f5088"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bc4284c72a5adab8a5ecd2af0e8a630a4e3b8332222ee95447f522fec6c3c806"
+    }
+  },
   "measurementForbidden": {
     "fr": {
       "status": "validated",
@@ -821,6 +849,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "measurementWeekChangeForbidden": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "bac71e4206ceb06140d803767717a787baafbfbfd3adf1d2af884bdbc675f4f8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "bac71e4206ceb06140d803767717a787baafbfbfd3adf1d2af884bdbc675f4f8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d748fda89ef20557985e828bd71d08b9149915400c215604cddfa1e2ef7e6f27"
+    }
+  },
   "measurementWeekConflict": {
     "fr": {
       "status": "validated",
@@ -834,6 +876,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "8b504f673533f86ae0d41c296b4268ef7eaae400356a6045429c3428805c3a62"
+    }
+  },
+  "measurementWeekTooOldForbidden": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "bd7f97644f0248d349d7b4ba94dead36151ecb387cf5081736bd5432f1cd154a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "bd7f97644f0248d349d7b4ba94dead36151ecb387cf5081736bd5432f1cd154a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d34ce8f2a7a9e83b42d60eda16bff48f3d4287deb1d4f5536a55a23bfb35739f"
     }
   },
   "modifyWeeklyMeasurement": {

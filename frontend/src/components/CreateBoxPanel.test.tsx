@@ -1,9 +1,10 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../api/client';
 import { createTranslator } from '../i18n';
 import type { BoxDetail, ExportOptions } from '../types';
-import CreateBoxPanel from './CreateBoxPanel';
+import CreateBoxPanel, { getCreateBoxFieldError } from './CreateBoxPanel';
 
 afterEach(cleanup);
 
@@ -32,4 +33,26 @@ describe('CreateBoxPanel', () => {
       }),
     ).toBeTruthy();
   });
+
+  it.each(['fr', 'en', 'ja'] as const)(
+    'translates box_entered_on_in_future in %s',
+    (language) => {
+      const t = createTranslator(language);
+      const settledError = new ApiError(422, 'Rejected', {
+        entered_on: ['The entry date cannot be in the future.'],
+        error_code: 'box_entered_on_in_future',
+        code: 'box_creation_intent_settled',
+      });
+      expect(getCreateBoxFieldError(settledError, t)).toBe(
+        t('createBoxEnteredOnFutureError'),
+      );
+      const directError = new ApiError(400, 'Rejected', {
+        entered_on: ['The entry date cannot be in the future.'],
+        code: 'box_entered_on_in_future',
+      });
+      expect(getCreateBoxFieldError(directError, t)).toBe(
+        t('createBoxEnteredOnFutureError'),
+      );
+    },
+  );
 });

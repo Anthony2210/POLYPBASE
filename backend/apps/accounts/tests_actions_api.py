@@ -1,4 +1,5 @@
 from datetime import date
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -92,6 +93,7 @@ class ActionApiTests(TestCase):
             box_number="001",
             strain=strain,
             thermal_zone=zone,
+            entered_on=date(2026, 1, 1),
         )
 
     def _create_member(self, username, organization, role):
@@ -151,7 +153,13 @@ class ActionApiTests(TestCase):
             object_type="salinity_measurement",
             object_id="42",
             description="Manual salinity recorded: Cabinet-15",
-            metadata={"valeurs": {"date": "2026-09-15", "salinite_psu": "0.00", "note": "Initial"}},
+            metadata={
+                "valeurs": {
+                    "date": "2026-09-15",
+                    "salinite_psu": "0.00",
+                    "note": "Initial",
+                }
+            },
         )
         corrected = AuditLog.objects.create(
             organization=self.organization,
@@ -182,13 +190,19 @@ class ActionApiTests(TestCase):
             self.assertEqual(response.status_code, 200)
             rows = response.json()["results"]
             self.assertEqual([row["id"] for row in rows], [corrected.id, recorded.id])
-            self.assertEqual([row["family"] for row in rows], ["environment", "environment"])
+            self.assertEqual(
+                [row["family"] for row in rows], ["environment", "environment"]
+            )
             self.assertEqual(
                 rows[0]["business_details"]["changes"]["salinite_psu"],
                 {"before": "0.00", "after": "35.00"},
             )
-            self.assertEqual(rows[1]["business_details"]["values"]["salinite_psu"], "0.00")
-            self.assertEqual(rows[1]["business_details"]["values"]["date"], "2026-09-15")
+            self.assertEqual(
+                rows[1]["business_details"]["values"]["salinite_psu"], "0.00"
+            )
+            self.assertEqual(
+                rows[1]["business_details"]["values"]["date"], "2026-09-15"
+            )
             self.assertEqual(rows[1]["business_details"]["values"]["note"], "Initial")
             if "resource" in rows[0]:
                 self.assertIsNone(rows[0]["resource"]["identifier"])
@@ -421,16 +435,20 @@ class ActionApiTests(TestCase):
         measurement_url = reverse("api_box_measurements", args=[self.box.id])
 
         self.client.login(username=self.alice.username, password="secret")
-        creation_response = self.client.post(
-            measurement_url,
-            data={
-                "measured_on": measurement_date.isoformat(),
-                "polyp_count": 12,
-                "ephyrae_count": 3,
-            },
-            content_type="application/json",
-            HTTP_X_ORGANIZATION_ID=str(self.organization.id),
-        )
+        with patch(
+            "apps.measurements.services.timezone.localdate",
+            return_value=measurement_date,
+        ):
+            creation_response = self.client.post(
+                measurement_url,
+                data={
+                    "measured_on": measurement_date.isoformat(),
+                    "polyp_count": 12,
+                    "ephyrae_count": 3,
+                },
+                content_type="application/json",
+                HTTP_X_ORGANIZATION_ID=str(self.organization.id),
+            )
         self.assertEqual(creation_response.status_code, 201)
         measurement_id = creation_response.json()["id"]
         detail_url = reverse(
@@ -589,7 +607,8 @@ class ActionApiTests(TestCase):
             last_name="Durand",
         )
         OrganizationMembership.objects.create(
-            user=named, organization=self.organization,
+            user=named,
+            organization=self.organization,
             role=OrganizationMembership.Role.VIEWER,
         )
         named_action = AuditLog.objects.create(
@@ -609,7 +628,8 @@ class ActionApiTests(TestCase):
             email="sans-nom@example.org",
         )
         OrganizationMembership.objects.create(
-            user=email_only, organization=self.organization,
+            user=email_only,
+            organization=self.organization,
             role=OrganizationMembership.Role.VIEWER,
         )
         email_action = AuditLog.objects.create(
@@ -621,7 +641,10 @@ class ActionApiTests(TestCase):
             description="Member access updated",
             metadata={
                 "user_id": email_only.id,
-                "valeurs": {"nom": email_only.get_username(), "email": "sans-nom@example.org"},
+                "valeurs": {
+                    "nom": email_only.get_username(),
+                    "email": "sans-nom@example.org",
+                },
             },
         )
 
@@ -654,9 +677,14 @@ class ActionApiTests(TestCase):
             item for item in response.json()["results"] if item["id"] == action.id
         )
         self.assertEqual(entry["resource"]["label"], self.alice.email)
-        self.assertEqual(entry["resource"]["account_identity"], {
-            "first_name": "", "last_name": "", "email": self.alice.email,
-        })
+        self.assertEqual(
+            entry["resource"]["account_identity"],
+            {
+                "first_name": "",
+                "last_name": "",
+                "email": self.alice.email,
+            },
+        )
 
     def test_personal_alert_actions_expose_no_database_identifier(self):
         AuditLog.objects.create(

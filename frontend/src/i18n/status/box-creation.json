@@ -119,6 +119,20 @@
       "source_sha256": "9a79838f5361dd41048144d57279be5c932bd753b736af2293f6f97299fc1f5e"
     }
   },
+  "createBoxEnteredOnFutureError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "737c436382fad2c1b21664652c3219e4f67857d38d6874edf93223d8414b46b7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "737c436382fad2c1b21664652c3219e4f67857d38d6874edf93223d8414b46b7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "288584cf4f1de83213fbf95cc8693ff8415c64ac89fcdb44cc374f6567a73a4a"
+    }
+  },
   "createBoxForbidden": {
     "fr": {
       "status": "validated",
