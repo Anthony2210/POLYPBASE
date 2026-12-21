@@ -549,7 +549,7 @@ def _detail_facts(log, group_code, action_code):
     changes = metadata.get("modifications")
     changes = changes if isinstance(changes, dict) else {}
     details = {}
-    for field in allowed:
+    for field in sorted(allowed):
         raw = changes.get(field)
         if isinstance(raw, dict):
             before = raw.get("avant", raw.get("before"))
@@ -660,7 +660,7 @@ def _comparison(log, action_code):
                 "global_code": ("global_code", "code_global"),
                 "code_global": ("code_global", "global_code"),
             }
-            for field in allowed:
+            for field in sorted(allowed):
                 before_key = next(
                     (
                         key
