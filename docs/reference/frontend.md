@@ -253,6 +253,7 @@ The table tracks the public tokens in [`tokens.css`](../../frontend/src/styles/t
 | `--font-size-ui-088` | 0.88rem | semantic scale | keep `--font-size-ui-088` | phase B: merge onto a small type scale |
 | `--font-size-ui-090` | 0.9rem | semantic scale | keep `--font-size-ui-090` | phase B: merge onto a small type scale |
 | `--font-size-ui-092` | 0.92rem | semantic scale | keep `--font-size-ui-092` | phase B: merge onto a small type scale |
+| `--font-size-ui-095` | 0.95rem | semantic scale | keep `--font-size-ui-095` | phase B: merge onto a small type scale |
 | `--font-size-ui-100` | 1rem | semantic scale | keep `--font-size-ui-100` | phase B: merge onto a small type scale |
 | `--font-size-ui-105` | 1.05rem | semantic scale | keep `--font-size-ui-105` | phase B: merge onto a small type scale |
 | `--font-size-ui-110` | 1.1rem | semantic scale | keep `--font-size-ui-110` | phase B: merge onto a small type scale |
@@ -320,6 +321,7 @@ The table tracks the public tokens in [`tokens.css`](../../frontend/src/styles/t
 | `--shadow-float` | 0 18px 45px rgb(16 35 45 / 16%) | semantic | keep `--shadow-float` | phase B: review consolidating the 3 shadow roles |
 | `--shadow-focus` | 0 0 0 3px rgb(13 120 144 / 16%) | semantic | keep `--shadow-focus` | phase B: review consolidating the 3 shadow roles |
 | `--shadow-selected-inset` | inset 3px 0 0 var(--color-primary) | semantic | keep `--shadow-selected-inset` | phase B: review consolidating the 3 shadow roles |
+| `--z-popover` | 180 | semantic (stacking) | keep `--z-popover` | phase B: consolidate the overlay layers onto one stacking scale |
 | `--space-half` | 2px | semantic scale | keep `--space-half` | phase B: compress the 12 steps onto a smaller scale |
 | `--space-1` | 4px | semantic scale | keep `--space-1` | phase B: compress the 12 steps onto a smaller scale |
 | `--space-1-5` | 6px | semantic scale | keep `--space-1-5` | phase B: compress the 12 steps onto a smaller scale |

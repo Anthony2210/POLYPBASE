@@ -192,10 +192,6 @@
       "box-shadow": ["inset 0 -2px 0 var(--color-primary)"],
       "z-index": ["1000"]
     },
-    "src/styles/components/popovers.css": {
-      "font-size": ["0.95rem"],
-      "z-index": ["180"]
-    },
     "src/styles/components/probe-charts.css": {
       "--series-color": [
         "#008300",
