@@ -7,7 +7,7 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.core import signing
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -24,6 +24,7 @@ from apps.accounts.permissions import (
 )
 
 from apps.measurements.services import get_measurement_editability
+from apps.cultures.models import BoxLocalIdAlias
 from apps.cultures.movement_removal_history import MAX_MOVEMENT_REMOVAL_REASON_LENGTH
 
 from .catalogue import load_manifest
@@ -219,12 +220,18 @@ def _apply_period(queryset, start, end):
     return queryset
 
 
-def _apply_search(queryset, search):
+def _apply_search(queryset, search, *, organization_id):
     for term in search.split():
+        alias_match = BoxLocalIdAlias.objects.filter(
+            Q(box_id=OuterRef("box_id")) | Q(box__merged_into_id=OuterRef("box_id")),
+            box__organization_id=organization_id,
+            code__icontains=term,
+        )
         condition = (
             Q(search_text__icontains=term)
             | Q(box__global_code__icontains=term)
             | Q(box__previous_global_code__icontains=term)
+            | Exists(alias_match)
             | Q(box__strain__species__scientific_name__icontains=term)
             | Q(location_name__icontains=term)
             | Q(author_name__icontains=term)
@@ -587,7 +594,7 @@ def _journal_response(request, *, organization_id, journal, actor=None):
     base = _apply_period(base, start, end)
     base = _apply_shortcut(base, shortcut)
     if search:
-        base = _apply_search(base, search)
+        base = _apply_search(base, search, organization_id=organization_id)
 
     people_queryset = base
     selected_person = params.get("person", "").strip()

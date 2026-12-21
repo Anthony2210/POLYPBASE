@@ -242,6 +242,47 @@ class SpeciesCodeChangeApplyAPITests(SpeciesCodeChangePreviewBase):
         )
         self.assertEqual(entries[0]["facts"], {"species": self.profile.scientific_name})
 
+        # Post-apply box activity (whose own search_text carries only the new code)
+        # must still be found when searching the journal by the old box code alias.
+        weekday = self.client.patch(
+            reverse("api_box_planned_weekday", args=[self.active.pk]),
+            json.dumps({"planned_weekday": 2}),
+            content_type="application/json",
+            **self.headers(self.a),
+        )
+        self.assertEqual(weekday.status_code, 200, weekday.content)
+
+        journal_by_old_code = self.client.get(
+            reverse("api_account_audit_journal"),
+            {"search": "AAU-BRE-1.001"},
+            **self.headers(self.a),
+        )
+        self.assertEqual(
+            journal_by_old_code.status_code, 200, journal_by_old_code.content
+        )
+        matched_actions = [
+            row["action_code"] for row in journal_by_old_code.json()["results"]
+        ]
+        self.assertIn("box_planned_weekday_updated", matched_actions)
+
+        # Searching in another institution must not match this institution's alias.
+        other_admin = get_user_model().objects.create_user(
+            username="other-admin-journal", email="other-admin-journal@example.org"
+        )
+        OrganizationMembership.objects.create(
+            organization=self.b,
+            user=other_admin,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        self.client.force_login(other_admin)
+        foreign_journal = self.client.get(
+            reverse("api_account_audit_journal"),
+            {"search": "AAU-BRE-1.001"},
+            **self.headers(self.b),
+        )
+        self.assertEqual(foreign_journal.status_code, 200)
+        self.assertEqual(foreign_journal.json()["results"], [])
+
     def test_conflicting_replay_of_same_request_id_returns_409(self):
         self.client.force_login(self.admin)
         preview = self.fetch_preview("AUR")
