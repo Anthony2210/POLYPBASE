@@ -35,6 +35,7 @@ function readPublicationPlan(root, summaryPath) {
   if (!Array.isArray(rows)) throw new Error('Invalid import summary.');
 
   const pairs = new Set();
+  const propagatedPairs = new Map();
   const removals = new Set();
   const allowedPaths = new Set();
   for (const row of rows) {
@@ -42,8 +43,12 @@ function readPublicationPlan(root, summaryPath) {
     const removal = action === 'request-removal' && language === 'fr';
     if (
       !row ||
-      Object.keys(row).length !== (removal ? 3 : 2) ||
+      Object.keys(row).length !==
+        (removal ? 3 : row?.propagatedFrom === undefined ? 2 : 3) ||
       (action !== undefined && !removal) ||
+      (row?.propagatedFrom !== undefined &&
+        (typeof row.propagatedFrom !== 'string' ||
+          !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(row.propagatedFrom))) ||
       typeof key !== 'string' ||
       !/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(key) ||
       typeof language !== 'string' ||
@@ -66,12 +71,14 @@ function readPublicationPlan(root, summaryPath) {
     const pair = `${key} (${language})`;
     if (pairs.has(pair)) throw new Error('Duplicate import summary entry.');
     pairs.add(pair);
+    if (row.propagatedFrom !== undefined)
+      propagatedPairs.set(pair, row.propagatedFrom);
     allowedPaths.add(`frontend/${entry.path}`);
     allowedPaths.add(
       `frontend/${statusDirectory}/${posix.basename(entry.path, '.ts')}.json`,
     );
   }
-  return { pairs, allowedPaths, removals, inventory };
+  return { pairs, propagatedPairs, allowedPaths, removals, inventory };
 }
 
 function changedPaths(status, allowedPaths) {
@@ -89,7 +96,7 @@ function changedPaths(status, allowedPaths) {
   });
 }
 
-function prBody(reportUrl, pairList, removalList) {
+function prBody(reportUrl, pairList, propagatedList, removalList) {
   return `## Summary
 
 Propose translation and review-status changes from the i18n sheet.
@@ -98,6 +105,10 @@ See the [import report](${reportUrl}) for the publication run.
 ## Reviewed keys and languages
 
 ${pairList || 'None.'}
+
+## Propagated twin corrections
+
+${propagatedList || 'None.'}
 
 ## French removal requests
 
@@ -187,10 +198,8 @@ export function publishImport({
       'Publication requires a main Actions run and an absolute import summary path.',
     );
 
-  const { pairs, allowedPaths, removals, inventory } = readPublicationPlan(
-    root,
-    summaryPath,
-  );
+  const { pairs, propagatedPairs, allowedPaths, removals, inventory } =
+    readPublicationPlan(root, summaryPath);
   const paths = changedPaths(
     git(
       'Could not inspect the import diff.',
@@ -247,7 +256,14 @@ export function publishImport({
       );
     })
     .join('\n');
-  const body = prBody(reportUrl, pairList, removalList);
+  const propagatedList = [...propagatedPairs]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([pair, original]) => {
+      const language = pair.slice(pair.lastIndexOf('(') + 1, -1);
+      return `- \`${original} (${language})\` → \`${pair}\``;
+    })
+    .join('\n');
+  const body = prBody(reportUrl, pairList, propagatedList, removalList);
   if (body.length > 65_536) {
     throw new Error(
       'The review list exceeds GitHub’s PR body limit. No branch was pushed.',

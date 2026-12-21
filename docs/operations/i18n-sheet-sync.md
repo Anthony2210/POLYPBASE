@@ -91,14 +91,20 @@ The protected notes on the screen column store the key, language, and the exact
 source and target hashes from export. English approval requires the current French
 source. Japanese approval requires the current English source and unchanged French
 context. A French correction resets both dependent reviews. Approvals against an old
-baseline or against a source changing in the same import are skipped.
+baseline or against a source changing in the same import are skipped. A corrected
+text propagates to other keys only when language, previous text, and French source
+all match. Explicitly corrected twins with different replacement text are reported
+as conflicts and are not overwritten. Propagated corrections keep the corrected
+entry's review status, including validated Japanese only when this exact twin rule
+matches.
 
 1. **i18n sheet import** runs Mondays at 07:23 UTC and on manual dispatch. The
    read-only Sheets request fetches decisions, row identity, and target text from the
    three reviewer tabs. A refused entry prevents publication.
 2. The bot opens a draft against `main` for eligible translation changes or valid
-   removal requests. The draft summary includes keys and languages and, for removals,
-   repository usage locations. **Accepted replacement text is public in the PR diff.**
+   removal requests. The draft summary includes keys and languages, lists propagated twin keys
+   beside their originating correction, and includes repository usage locations
+   for removals. **Accepted replacement text is public in the PR diff.**
    If a dated or earlier open import PR exists, the bot leaves it alone.
 3. The product owner reviews the diff and confirms exact-head bot provenance before
    marking the draft ready. Edits to previously validated wording still require the
@@ -156,7 +162,8 @@ node --test scripts/test-i18n-sheet-sync*.mjs scripts/test-i18n-sheet-import-pr.
 npm run i18n:sheet-sync -- export --dry-run
 ```
 
-The export dry run prints headers, group counts, and row counts. Add
+The export dry run prints headers, group counts, and row counts. Import planning
+uses synthetic fixtures for twin propagation and does not require live Sheet access. Add
 `--previous <snapshot.json>` for a local main-tab snapshot with `values`,
 `reviewNotes`, and the `archiveTitle` of the archive tab, or a migrated workbook
 snapshot with the same reference fields and a `reviewers` object keyed by

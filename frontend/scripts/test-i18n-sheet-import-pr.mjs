@@ -314,6 +314,17 @@ test('publishes the fixture diff as a dated draft after validating its actual co
   }
 });
 
+test('lists propagated twin keys and their original correction in the draft body', (t) => {
+  const { publish, calls, summaryPath } = scenario(t);
+  const rows = JSON.parse(readFileSync(summaryPath, 'utf8'));
+  const propagated = rows.find((row) => row.key === 'demoWidgetNotice');
+  propagated.propagatedFrom = 'demoWidgetHint';
+  writeFileSync(summaryPath, JSON.stringify(rows));
+  publish();
+  const body = calls.find((args) => args.includes('--body')).at(-1);
+  assert.ok(body.includes('- `demoWidgetHint (en)` → `demoWidgetNotice (en)`'));
+});
+
 test('publishes a French pair with only its owning section and sidecar, including dependent resets', (t) => {
   const { publish, calls, report } = scenario(t, { french: true });
   publish();

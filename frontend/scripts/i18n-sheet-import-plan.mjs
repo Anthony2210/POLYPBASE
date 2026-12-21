@@ -229,5 +229,57 @@ export function planImport(
       });
     }
   }
+  const corrections = plans.filter((plan) => plan.action === 'correction');
+  const explicitByPair = new Map(
+    corrections.map((plan) => [`${plan.key}\u0000${plan.language}`, plan]),
+  );
+  const propagated = [];
+  for (const correction of corrections) {
+    const sourceEntry = inventory.entries.get(correction.key);
+    for (const candidate of inventory.entries.values()) {
+      if (
+        candidate.key === correction.key ||
+        candidate.values[correction.language] !== correction.oldValue ||
+        candidate.values.fr !== sourceEntry.values.fr
+      )
+        continue;
+      const pair = `${candidate.key}\u0000${correction.language}`;
+      const explicit = explicitByPair.get(pair);
+      if (explicit) {
+        if (explicit.newValue !== correction.newValue) {
+          skipped.push({
+            id: `${candidate.key} ${correction.language}`,
+            reason: `conflicting twin corrections for ${correction.key}`,
+          });
+        }
+        continue;
+      }
+      const oldStatus = candidate.statuses[correction.language];
+      const error = correctionError(correction.newValue, candidate.values.fr);
+      if (error) continue;
+      const section = posix.basename(candidate.path, '.ts');
+      propagated.push({
+        section,
+        sectionPath: candidate.path,
+        statusPath: `${statusDirectory}/${section}.json`,
+        key: candidate.key,
+        language: correction.language,
+        action: 'correction',
+        oldValue: candidate.values[correction.language],
+        newValue: correction.newValue,
+        oldStatus,
+        newStatus: {
+          ...correction.newStatus,
+          source_sha256: sha256(
+            candidate.values[sourceLanguages[correction.language]],
+          ),
+        },
+        propagatedFrom: correction.key,
+      });
+    }
+  }
+  plans.push(
+    ...propagated.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+  );
   return { plans, refused, skipped };
 }

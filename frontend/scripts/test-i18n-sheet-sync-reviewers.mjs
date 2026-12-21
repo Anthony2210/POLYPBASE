@@ -319,7 +319,11 @@ test('imports explicit decisions only, skips stale sources and routes removals s
       language,
       newValue,
     ]),
-    [['boxKey', 'en', 'Approved edit']],
+    [
+      ['boxKey', 'en', 'Approved edit'],
+      ['adminKey', 'en', 'Approved edit'],
+      ['boxHelp', 'en', 'Approved edit'],
+    ],
   );
   assert.deepEqual(result.removals, [{ key: 'adminKey', language: 'fr' }]);
   assert.equal(result.skipped.length, 2);
@@ -328,6 +332,74 @@ test('imports explicit decisions only, skips stale sources and routes removals s
   assert.equal(reviewerRow(rebuilt, 'en', 'adminKey')[3], 'Pending edit');
   assert.equal(reviewerRow(rebuilt, 'en', 'rareKey')[0], false);
   assert.equal(reviewerRow(rebuilt, 'ja', 'boxKey')[5], 'Private note');
+});
+
+test('propagates corrections only to same-language twins with the same French source', () => {
+  const data = fixture();
+  const original = data.inventory.entries.get('boxKey');
+  const twin = entry('boxTwin', 'box-sheet');
+  twin.values = { ...original.values };
+  twin.statuses.ja = { status: 'validated' };
+  const differentSource = entry('differentSourceTwin', 'box-sheet');
+  differentSource.values = { ...original.values, fr: 'Autre source' };
+  data.inventory.entries.set(twin.key, twin);
+  data.inventory.entries.set(differentSource.key, differentSource);
+  data.inventory.sections.get('box-sheet').entries.set(twin.key, twin);
+  data.inventory.sections
+    .get('box-sheet')
+    .entries.set(differentSource.key, differentSource);
+  const workbook = build(data);
+  const row = reviewerRow(workbook, 'ja', 'boxKey');
+  row[0] = true;
+  row[3] = '修正された訳';
+  const result = planImport(
+    { reviewers: workbook.reviewerLayouts },
+    data.inventory,
+  );
+  const propagated = result.plans.find((plan) => plan.key === 'boxTwin');
+  assert.equal(propagated.newValue, '修正された訳');
+  assert.equal(propagated.propagatedFrom, 'boxKey');
+  assert.equal(propagated.newStatus.status, 'validated');
+  assert.ok(!result.plans.some((plan) => plan.key === 'differentSourceTwin'));
+  assert.equal(
+    result.plans.find((plan) => plan.key === 'boxKey').language,
+    'ja',
+  );
+});
+
+test('reports conflicting explicit twin corrections without propagating either value', () => {
+  const data = fixture();
+  const original = data.inventory.entries.get('boxKey');
+  const twin = entry('boxTwin', 'box-sheet');
+  twin.values = { ...original.values };
+  data.inventory.entries.set(twin.key, twin);
+  data.inventory.sections.get('box-sheet').entries.set(twin.key, twin);
+  const workbook = build(data);
+  for (const [key, value] of [
+    ['boxKey', 'First correction'],
+    ['boxTwin', 'Other correction'],
+  ]) {
+    const row = reviewerRow(workbook, 'en', key);
+    row[0] = true;
+    row[3] = value;
+  }
+  const result = planImport(
+    { reviewers: workbook.reviewerLayouts },
+    data.inventory,
+  );
+  assert.ok(
+    result.skipped.some(({ reason }) =>
+      reason.includes('conflicting twin corrections'),
+    ),
+  );
+  assert.equal(
+    result.plans.filter((plan) => ['boxKey', 'boxTwin'].includes(plan.key))
+      .length,
+    2,
+  );
+  assert.ok(
+    !result.plans.some((plan) => plan.key === 'boxTwin' && plan.propagatedFrom),
+  );
 });
 
 test('merged approvals leave the queue, notes reappear on re-review, and retired work stays private', () => {
