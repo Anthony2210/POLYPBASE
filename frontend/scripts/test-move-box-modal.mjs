@@ -599,5 +599,8 @@ test('Move shared utility styles remain screen-only and scoped to both utility d
   assert.match(source, /@layer responsive\s*\{\s*@media screen/);
   assert.match(source, /\.box-dialog--move/);
   assert.match(source, /\.box-dialog--qr/);
-  assert.doesNotMatch(source, /utility-dialog-identity|utility-qr-|qr-label-selection/);
+  assert.doesNotMatch(
+    source,
+    /utility-dialog-identity|utility-qr-|qr-label-selection/,
+  );
 });

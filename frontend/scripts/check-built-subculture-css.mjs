@@ -59,12 +59,7 @@ for (const [label, localClass, globalClass, property, value] of [
 
 for (const [label, globalClass, property, value] of [
   ['QR hidden print sheet', '.utility-qr-physical', 'display', 'none'],
-  [
-    'QR selection wrapping',
-    '.qr-label-selection-panel',
-    'flex-wrap',
-    'wrap',
-  ],
+  ['QR selection wrapping', '.qr-label-selection-panel', 'flex-wrap', 'wrap'],
   [
     'QR modal action color',
     '.qr-label-modal-actions',

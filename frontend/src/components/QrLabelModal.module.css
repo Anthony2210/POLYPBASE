@@ -27,7 +27,6 @@
       font-style: italic;
     }
 
-
     .dialog :global(.utility-qr-physical) {
       display: none;
     }
@@ -55,13 +54,16 @@
       justify-content: start;
     }
 
-    .dialog :global(.box-dialog--qr) :global(.qr-label-selection-actions) button {
+    .dialog
+      :global(.box-dialog--qr)
+      :global(.qr-label-selection-actions)
+      button {
       font-size: var(--font-size-ui-080);
       font-weight: var(--font-weight-semibold);
       color: var(--color-ink-soft);
     }
 
-    .dialog :global(.qr-label-modal-actions) button {
+    .dialog :global(.box-dialog--qr) :global(.qr-label-modal-actions) button {
       color: var(--color-ink-soft);
       font-weight: var(--font-weight-semibold-strong);
     }
@@ -94,16 +96,17 @@
         gap: var(--space-1);
       }
 
-      .dialog :global(.box-dialog--qr) :global(.qr-label-selection-actions) button {
+      .dialog
+        :global(.box-dialog--qr)
+        :global(.qr-label-selection-actions)
+        button {
         min-height: var(--control-height-base);
         padding-inline: var(--space-2);
         background: transparent;
         border-color: transparent;
       }
 
-      .dialog
-        :global(.qr-label-selection-actions)
-        button:not(:disabled):hover {
+      .dialog :global(.qr-label-selection-actions) button:not(:disabled):hover {
         background: var(--color-surface-subtle);
       }
 
@@ -113,7 +116,10 @@
         font-size: var(--font-size-ui-086);
       }
 
-      .dialog :global(.box-dialog--qr) :global(.qr-label-modal-actions) button:last-child {
+      .dialog
+        :global(.box-dialog--qr)
+        :global(.qr-label-modal-actions)
+        button:last-child {
         color: var(--color-primary);
         border-color: var(--color-primary);
       }

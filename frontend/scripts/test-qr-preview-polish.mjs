@@ -59,7 +59,7 @@ const QrLabelModal = loadModule('components/QrLabelModal.tsx', {
   './PolypbaseIcon': { default: () => null },
   './LabelPrintConfirmationDialog': { default: () => null },
   './box-utility-dialogs.css': {},
-    './QrLabelModal.module.css': { default: { dialog: 'qr-dialog' } },
+  './QrLabelModal.module.css': { default: { dialog: 'qr-dialog' } },
 }).default;
 
 const box = {

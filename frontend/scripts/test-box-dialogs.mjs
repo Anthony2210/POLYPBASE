@@ -964,11 +964,16 @@ for (const viewport of [
     );
 
     assert.equal(
-      rule('.dialog :global(.utility-qr-physical)', viewport, qrModuleRules).display,
+      rule('.dialog :global(.utility-qr-physical)', viewport, qrModuleRules)
+        .display,
       'none',
     );
     assert.equal(
-      rule('.dialog :global(.utility-dialog-identity)', viewport, qrModuleRules)['overflow-wrap'],
+      rule(
+        '.dialog :global(.utility-dialog-identity)',
+        viewport,
+        qrModuleRules,
+      )['overflow-wrap'],
       'anywhere',
     );
     assert.equal(
