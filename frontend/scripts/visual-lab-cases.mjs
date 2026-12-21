@@ -104,7 +104,10 @@ async function assertDialogScrolling(dialog) {
 
 async function captureBoxCases({ page, goBox, capture, layout }) {
   for (const action of ['move', 'subculture', 'deactivate', 'reactivate']) {
-    await goBox(action === 'reactivate' ? pathForBox(inactiveBox) : undefined);
+    const reactivating = action === 'reactivate';
+    await goBox(reactivating ? pathForBox(inactiveBox) : undefined, {
+      waitForQrImage: !reactivating,
+    });
     const dialog = await openBoxAction(page, layout, action);
     if (action === 'subculture') {
       await dialog
@@ -325,9 +328,10 @@ export async function captureLabCases({
       ? 'tablet'
       : 'desktop';
   const activate = (locator) => (hasTouch ? locator.tap() : locator.click());
-  const goBox = async (path = boxPath) => {
+  const goBox = async (path = boxPath, { waitForQrImage = true } = {}) => {
     await go(path, boxIdentity);
-    if (layout !== 'phone') await waitForImage(page, '.box-hero-qr img');
+    if (layout !== 'phone' && waitForQrImage)
+      await waitForImage(page, '.box-hero-qr img');
   };
 
   try {
