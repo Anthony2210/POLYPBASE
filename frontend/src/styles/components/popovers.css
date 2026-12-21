@@ -80,20 +80,6 @@
   line-height: var(--line-height-body);
 }
 
-.audit-linked-actions-heading button {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  flex: 0 0 auto;
-  place-items: center;
-  color: var(--color-muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-}
-
 .audit-linked-actions-list {
   display: grid;
   gap: 0;
@@ -235,6 +221,7 @@
   font-style: italic;
 }
 
+.audit-linked-actions-heading button,
 .box-tracking-preview-heading button {
   display: grid;
   width: 32px;
