@@ -360,7 +360,18 @@ export async function captureLabCases({
     path = pathForBox(volumeBox),
     { waitForQrImage = true } = {},
   ) => {
-    await go(path, boxIdentity);
+    const [access] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          /^\/api\/boxes\/\d+\/access\/$/.test(
+            new URL(response.url()).pathname,
+          ),
+      ),
+      go(path, boxIdentity),
+    ]);
+    if (!access.ok())
+      throw new Error(`Box access logging failed: ${access.status()}`);
     if (layout !== 'phone' && waitForQrImage)
       await waitForImage(page, '.box-hero-qr img');
   };

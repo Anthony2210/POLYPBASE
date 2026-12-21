@@ -221,6 +221,19 @@ async function go(page, path, selector, expected = path) {
   await page.locator(selector).first().waitFor();
 }
 
+async function goBoxAccess(page, path, selector = '.box-sheet-identity') {
+  const [access] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        /^\/api\/boxes\/\d+\/access\/$/.test(new URL(response.url()).pathname),
+    ),
+    go(page, path, selector),
+  ]);
+  if (!access.ok())
+    throw new Error(`Box access logging failed: ${access.status()}`);
+}
+
 async function settledScreenshot(page) {
   // Image decoding and layout can finish before Chromium paints refreshed tiles.
   // Stabilize against the current render only, never against the reference.
@@ -294,18 +307,7 @@ async function captureDevice(browser, device, save, options) {
       'box',
       'zone',
     ]);
-    const [access] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          /^\/api\/boxes\/\d+\/access\/$/.test(
-            new URL(response.url()).pathname,
-          ),
-      ),
-      go(page, boxPath, '.box-sheet-identity'),
-    ]);
-    if (!access.ok())
-      throw new Error(`Box access logging failed: ${access.status()}`);
+    await goBoxAccess(page, boxPath);
     const record = page.locator('[data-measurement-index]').last();
     const temperature = page.locator('[data-temperature-index]').first();
     await record.waitFor();
@@ -362,7 +364,7 @@ async function captureDevice(browser, device, save, options) {
     await capture('probe-chart');
     await go(page, '/labels', '.labels-page .label-species-group');
     await capture('labels');
-    await go(page, boxPath, '.box-sheet-identity');
+    await goBoxAccess(page, boxPath);
     if (width === 390) {
       await page.locator('.box-header-tools .row-action-menu-trigger').click();
       await page.getByText('Étiquette QR code', { exact: true }).click();
