@@ -197,7 +197,9 @@ async function captureZoneCases({
   }
 
   await go(zonePath, '.zone-probe-chart-section .probe-series-line');
-  await page.locator('.zone-probe-range-button').click();
+  const probeRangeButton = page.locator('.zone-probe-range-button');
+  await frame(probeRangeButton);
+  await probeRangeButton.click();
   await page.locator('.zone-probe-range-popover').waitFor();
   await capture('zone-probe-range-dialog');
 
