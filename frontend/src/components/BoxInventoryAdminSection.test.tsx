@@ -274,3 +274,54 @@ it('never hides a box with 0 polyps and 0 ephyrae behind an empty state', async 
   expect(screen.queryByText('Aucune boîte dans l’inventaire')).toBeNull();
   expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(2);
 });
+
+it('reuses filter metadata with include_meta=0 on pagination and reloads it on filter change', async () => {
+  const page1Response: BoxInventoryResponse = {
+    ...response,
+    count: 25,
+    next: '?limit=24&offset=24',
+    filter_options: {
+      creation_years: [2021, 2024],
+      reference_date: '2026-01-01',
+    },
+  };
+  const page2SlimResponse = {
+    count: 25,
+    next: null,
+    previous: '?limit=24&offset=0',
+    results: [
+      {
+        ...response.results[0],
+        id: 18,
+        global_code: 'DEMO-AAU-1.002',
+      },
+    ],
+    filter_options: { reference_date: '2026-01-01' },
+    selection: { eligible_count: 0, max_count: 0 },
+  };
+  vi.mocked(apiGet)
+    .mockResolvedValueOnce(page1Response)
+    .mockResolvedValueOnce(page2SlimResponse)
+    .mockResolvedValueOnce(response);
+
+  renderInventory();
+  expect(await screen.findByText('DEMO-AAU-1.001')).toBeDefined();
+  expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(apiGet).mock.calls[0][0]).not.toContain('include_meta=0');
+  expect(screen.getByRole('option', { name: '2021' })).toBeDefined();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Page suivante' }));
+  expect(await screen.findByText('DEMO-AAU-1.002')).toBeDefined();
+  expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(apiGet).mock.calls[1][0]).toContain('offset=24');
+  expect(vi.mocked(apiGet).mock.calls[1][0]).toContain('include_meta=0');
+  expect(screen.getByRole('option', { name: '2021' })).toBeDefined();
+
+  fireEvent.change(screen.getByLabelText('Statut'), {
+    target: { value: 'inactive' },
+  });
+  expect(await screen.findByText('DEMO-AAU-1.001')).toBeDefined();
+  expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(apiGet).mock.calls[2][0]).toContain('status=inactive');
+  expect(vi.mocked(apiGet).mock.calls[2][0]).not.toContain('include_meta=0');
+});
