@@ -693,6 +693,7 @@ function matchesMedia(query, { width, height, pointer = 'fine' }) {
 }
 const labRules = cssRules(read('styles/components/lab-dialogs.css'));
 const utilityRules = cssRules(read('components/box-utility-dialogs.css'));
+const moveModuleRules = cssRules(read('components/MoveBoxModal.module.css'));
 const identityRules = cssRules(read('components/BoxDialogIdentity.module.css'));
 const subcultureModuleRules = cssRules(
   read('components/SubcultureModal.module.css'),
@@ -901,9 +902,7 @@ for (const viewport of [
         '0 1 auto',
       );
       assert.equal(
-        rule('.box-dialog--move textarea', viewport, utilityRules)[
-          'min-height'
-        ],
+        rule('.dialog textarea', viewport, moveModuleRules)['min-height'],
         '72px',
       );
       assert.equal(
@@ -935,11 +934,9 @@ for (const viewport of [
         'var(--space-3)',
       );
     assert.equal(
-      rule(
-        '.box-dialog--move .box-dialog-location-flow',
-        viewport,
-        utilityRules,
-      )['grid-template-columns'],
+      rule('.dialog .locationFlow', viewport, moveModuleRules)[
+        'grid-template-columns'
+      ],
       'minmax(0, 1fr)',
     );
 
@@ -968,12 +965,21 @@ test('local utility screen styling does not override physical print geometry or 
     read('components/SubcultureModal.tsx'),
     /import '\.\/quantitative-subculture\.css';/,
   );
+  assert.match(
+    read('components/MoveBoxModal.tsx'),
+    /import styles from '\.\/MoveBoxModal\.module\.css';/,
+  );
   assert.ok(
     utilityRules.every((entry) => entry.media.includes('screen')),
     'Utility overrides are screen-only',
   );
+  assert.ok(
+    moveModuleRules.every((entry) => entry.media.includes('screen')),
+    'Move dialog module overrides are screen-only',
+  );
   for (const rules of [
     utilityRules,
+    moveModuleRules,
     quantitativeRules,
     identityRules,
     subcultureModuleRules,

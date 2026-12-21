@@ -135,6 +135,14 @@ function harness(overrides = {}) {
     './ModalPortal': { default: 'portal' },
     './PolypbaseIcon': { default: 'icon' },
     './box-utility-dialogs.css': {},
+    './MoveBoxModal.module.css': {
+      default: {
+        dialog: 'dialog',
+        locationFlow: 'locationFlow',
+        destination: 'destination',
+        fields: 'fields',
+      },
+    },
   }).default;
   const organization = { id: 1, name: 'Lab' };
   props = {
