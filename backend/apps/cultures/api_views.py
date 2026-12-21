@@ -1637,6 +1637,15 @@ class BoxInventoryPagination(LimitOffsetPagination):
     default_limit = 24
     max_limit = 96
 
+    def paginate_queryset(self, queryset, request, view=None):
+        self._prefetched_count = getattr(view, "inventory_filtered_count", None)
+        return super().paginate_queryset(queryset, request, view=view)
+
+    def get_count(self, queryset):
+        if self._prefetched_count is not None:
+            return self._prefetched_count
+        return super().get_count(queryset)
+
 
 def _subtract_calendar_months(value, months):
     month_index = value.year * 12 + value.month - 1 - months
@@ -1758,6 +1767,20 @@ def _order_box_inventory(queryset):
     ).order_by("inventory_status_order", "global_code")
 
 
+def _count_filtered_inventory(queryset, status_filter):
+    """Return (filtered_total, pending_review_eligible_count) in one query."""
+    if status_filter == Box.Status.PENDING_REVIEW:
+        total = queryset.order_by().count()
+        return total, total
+    if status_filter in (Box.Status.ACTIVE, Box.Status.INACTIVE):
+        return queryset.order_by().count(), 0
+    counts = queryset.order_by().aggregate(
+        total_count=Count("pk"),
+        eligible_count=Count("pk", filter=Q(status=Box.Status.PENDING_REVIEW)),
+    )
+    return counts["total_count"], counts["eligible_count"]
+
+
 class AdminBoxInventoryListAPIView(generics.ListAPIView):
     """Paginated inventory for administrators of the active organization."""
 
@@ -1769,48 +1792,83 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
         if not organization_ids:
             raise PermissionDenied("This user cannot view this box inventory.")
         self.inventory_organization_ids = organization_ids
+        self.include_inventory_meta = self.request.query_params.get(
+            "include_meta", "1"
+        ).strip().lower() not in {"0", "false"}
+        self.inventory_filter_state = _box_inventory_filter_state(self.request)
 
-        # Institution-wide counters, independent of the current page and filters.
-        self.inventory_summary = Box.objects.filter(
-            organization_id__in=organization_ids,
-            merged_into__isnull=True,
-        ).aggregate(
-            pending_review_count=Count(
-                "pk", filter=Q(status=Box.Status.PENDING_REVIEW)
-            ),
-            active_without_location_count=Count(
-                "pk",
-                filter=Q(status=Box.Status.ACTIVE, thermal_zone__isnull=True),
-            ),
-            pending_without_location_count=Count(
-                "pk",
-                filter=Q(status=Box.Status.PENDING_REVIEW, thermal_zone__isnull=True),
-            ),
-        )
-        queryset = box_inventory_queryset_for_user(
+        base_queryset = box_inventory_queryset_for_user(
             self.request.user,
             organization_ids=organization_ids,
         )
-        self.inventory_filter_state = _box_inventory_filter_state(self.request)
-        self.available_creation_years = list(
-            queryset.order_by()
-            .annotate(
-                inventory_created_year=ExtractYear("inventory_created_on_annotation"),
-            )
-            .values_list("inventory_created_year", flat=True)
-            .distinct()
-            .order_by("inventory_created_year")
-        )
-        queryset = _apply_box_inventory_filters(
-            queryset,
+        filtered_queryset = _apply_box_inventory_filters(
+            base_queryset,
             self.request,
             organization_ids,
             self.inventory_filter_state,
         )
-        self.selection_eligible_count = queryset.filter(
-            status=Box.Status.PENDING_REVIEW,
-        ).count()
-        return _order_box_inventory(queryset)
+        status_filter = self.request.query_params.get("status", "").strip()
+        has_filters = bool(
+            status_filter
+            or self.request.query_params.get("location", "").strip()
+            or self.request.query_params.get("q", "").strip()
+            or self.inventory_filter_state["creation_year"] is not None
+            or self.inventory_filter_state["measurement_filter"]
+        )
+
+        if self.include_inventory_meta:
+            # Institution-wide counters, independent of the current page and filters.
+            summary_counts = Box.objects.filter(
+                organization_id__in=organization_ids,
+                merged_into__isnull=True,
+            ).aggregate(
+                total_count=Count("pk"),
+                pending_review_count=Count(
+                    "pk", filter=Q(status=Box.Status.PENDING_REVIEW)
+                ),
+                active_without_location_count=Count(
+                    "pk",
+                    filter=Q(status=Box.Status.ACTIVE, thermal_zone__isnull=True),
+                ),
+                pending_without_location_count=Count(
+                    "pk",
+                    filter=Q(
+                        status=Box.Status.PENDING_REVIEW, thermal_zone__isnull=True
+                    ),
+                ),
+            )
+            unfiltered_total = summary_counts.pop("total_count")
+            self.inventory_summary = summary_counts
+            self.available_creation_years = list(
+                base_queryset.order_by()
+                .annotate(
+                    inventory_created_year=ExtractYear(
+                        "inventory_created_on_annotation"
+                    ),
+                )
+                .values_list("inventory_created_year", flat=True)
+                .distinct()
+                .order_by("inventory_created_year")
+            )
+            if not has_filters:
+                self.inventory_filtered_count = unfiltered_total
+                self.selection_eligible_count = self.inventory_summary[
+                    "pending_review_count"
+                ]
+            else:
+                (
+                    self.inventory_filtered_count,
+                    self.selection_eligible_count,
+                ) = _count_filtered_inventory(filtered_queryset, status_filter)
+        else:
+            self.inventory_summary = None
+            self.available_creation_years = None
+            (
+                self.inventory_filtered_count,
+                self.selection_eligible_count,
+            ) = _count_filtered_inventory(filtered_queryset, status_filter)
+
+        return _order_box_inventory(filtered_queryset)
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
@@ -1834,11 +1892,13 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
 
     def get_paginated_response(self, data):
         response = super().get_paginated_response(data)
-        response.data["summary"] = self.inventory_summary
-        response.data["filter_options"] = {
-            "creation_years": self.available_creation_years,
+        filter_options = {
             "reference_date": self.inventory_filter_state["reference_date"].isoformat(),
         }
+        if self.include_inventory_meta:
+            response.data["summary"] = self.inventory_summary
+            filter_options["creation_years"] = self.available_creation_years
+        response.data["filter_options"] = filter_options
         response.data["selection"] = {
             "eligible_count": self.selection_eligible_count,
             "max_count": BOX_INVENTORY_BATCH_MAX_ITEMS,
