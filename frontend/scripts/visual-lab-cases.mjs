@@ -328,7 +328,10 @@ export async function captureLabCases({
       ? 'tablet'
       : 'desktop';
   const activate = (locator) => (hasTouch ? locator.tap() : locator.click());
-  const goBox = async (path = boxPath, { waitForQrImage = true } = {}) => {
+  const goBox = async (
+    path = pathForBox(volumeBox),
+    { waitForQrImage = true } = {},
+  ) => {
     await go(path, boxIdentity);
     if (layout !== 'phone' && waitForQrImage)
       await waitForImage(page, '.box-hero-qr img');
