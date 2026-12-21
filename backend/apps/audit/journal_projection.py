@@ -447,7 +447,7 @@ def _taxonomy_code(action, kind, description):
 
 
 DETAIL_FIELDS = {
-    "measurements": {
+    "measurements": (
         "date",
         "polypes",
         "polypes_estime",
@@ -456,9 +456,9 @@ DETAIL_FIELDS = {
         "salinite_psu",
         "note",
         "notes",
-    },
-    "boxes": {"statut", "status", "volume_litres", "planned_weekday", "box_count"},
-    "environment": {
+    ),
+    "boxes": ("statut", "status", "volume_litres", "planned_weekday", "box_count"),
+    "environment": (
         "date",
         "temperature_c",
         "salinite_psu",
@@ -466,16 +466,16 @@ DETAIL_FIELDS = {
         "capacite",
         "temperature_watch_threshold_c",
         "temperature_out_threshold_c",
-    },
-    "accounts": {"role", "acces_actif", "is_responsable"},
-    "exports": {"box_count", "measurement_count", "week_count"},
-    "subcultures": {
+    ),
+    "accounts": ("role", "acces_actif", "is_responsable"),
+    "exports": ("box_count", "measurement_count", "week_count"),
+    "subcultures": (
         "polypes",
         "parent_polyp_count_before",
         "allocated_polyp_count",
         "parent_polyp_count_after",
-    },
-    "transfers": {"polypes", "date"},
+    ),
+    "transfers": ("polypes", "date"),
 }
 
 
@@ -549,7 +549,7 @@ def _detail_facts(log, group_code, action_code):
     changes = metadata.get("modifications")
     changes = changes if isinstance(changes, dict) else {}
     details = {}
-    for field in sorted(allowed):
+    for field in allowed:
         raw = changes.get(field)
         if isinstance(raw, dict):
             before = raw.get("avant", raw.get("before"))
@@ -586,7 +586,7 @@ def _comparison(log, action_code):
         return {}
     kind = ACTIONS[action_code]["comparison_kind"]
     allowed = {
-        "measurement": {
+        "measurement": (
             "date",
             "polypes",
             "polypes_estime",
@@ -595,11 +595,11 @@ def _comparison(log, action_code):
             "salinite_psu",
             "note",
             "notes",
-        },
-        "movement": {"date_deplacement", "ancienne_zone", "nouvelle_zone", "note"},
-        "salinity": {"date", "salinite_psu", "note"},
-        "box_identity": {"global_code", "code_global", "strain_code", "species_name"},
-        "historical_reassignment": {
+        ),
+        "movement": ("date_deplacement", "ancienne_zone", "nouvelle_zone", "note"),
+        "salinity": ("date", "salinite_psu", "note"),
+        "box_identity": ("global_code", "code_global", "strain_code", "species_name"),
+        "historical_reassignment": (
             "date",
             "measured_on",
             "polypes",
@@ -609,8 +609,8 @@ def _comparison(log, action_code):
             "salinite_psu",
             "note",
             "global_code",
-        },
-    }.get(kind, set())
+        ),
+    }.get(kind, ())
     changes = _changes(log)
     before, after = {}, {}
     for field, pair in changes.items():
@@ -660,7 +660,7 @@ def _comparison(log, action_code):
                 "global_code": ("global_code", "code_global"),
                 "code_global": ("code_global", "global_code"),
             }
-            for field in sorted(allowed):
+            for field in allowed:
                 before_key = next(
                     (
                         key

@@ -256,6 +256,11 @@ class AuditJournalApiTests(TestCase):
             "note": {"avant": "old note", "apres": "new note"},
             "polypes": {"avant": 1, "apres": 2},
             "date": {"avant": "2026-01-01", "apres": "2026-01-02"},
+            "polypes_estime": {"avant": False, "apres": True},
+            "ephyrules": {"avant": 3, "apres": 4},
+            "ephyrules_estime": {"avant": False, "apres": True},
+            "salinite_psu": {"avant": 32, "apres": 33},
+            "notes": {"avant": "older note", "apres": "latest note"},
         }
         forward = SimpleNamespace(
             metadata={"modifications": fields}, original_values={}
@@ -272,8 +277,18 @@ class AuditJournalApiTests(TestCase):
             reverse, "measurements", "biological_measurement_corrected"
         )
 
+        expected_order = [
+            "date",
+            "polypes",
+            "polypes_estime",
+            "ephyrules",
+            "ephyrules_estime",
+            "salinite_psu",
+            "note",
+            "notes",
+        ]
         self.assertEqual(forward_details, reverse_details)
-        self.assertEqual(list(forward_details), sorted(forward_details))
+        self.assertEqual(list(forward_details), expected_order)
 
     def test_existing_profile_edits_choose_titles_and_details_from_changes(self):
         species = self.box.strain.species
