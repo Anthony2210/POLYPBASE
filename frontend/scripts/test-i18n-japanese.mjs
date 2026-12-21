@@ -23,7 +23,6 @@ const NEUTRAL_VALUES = new Set([
   'auditMetaIdentifier',
   'auditValueCsv',
   'auditRelationTransfer',
-  'taxonomyAphiaId',
 ]);
 const ADMIN_INVITATION = /管理者に(?:お問い合わせください|連絡してください)/;
 const PERMISSION_KEYS = [
@@ -51,6 +50,14 @@ test('explicit Japanese values display Japanese rather than copied FR/EN text', 
     if (key === 'profileSessionDeviceText') {
       // Both inserted labels are localized separately; the separator is Japanese punctuation.
       assert.equal(value, '{device}、{details}');
+      continue;
+    }
+    if (key === 'auditFieldWormsAphiaId') {
+      // WoRMS uses the same identifier label in every locale.
+      assert.deepEqual(
+        [fr[key], en[key], value],
+        ['AphiaID', 'AphiaID', 'AphiaID'],
+      );
       continue;
     }
     if (NEUTRAL_VALUES.has(key)) continue;

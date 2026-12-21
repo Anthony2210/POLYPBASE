@@ -146,6 +146,43 @@ test('catalogue guard accepts projected primary, fallback and variant headlines'
   checkCatalogueTranslations(movement, auditHistoryEntries(movementEntries));
 });
 
+test('catalogue guard checks an object variant against its own sentence facts', () => {
+  const nameKey = 'auditFixtureNameChangedText';
+  const withNameVariant = {
+    ...example,
+    actions: [
+      {
+        ...example.actions[0],
+        sentence_variants: {
+          name_changed: {
+            sentence_key: nameKey,
+            sentence_facts: ['before', 'after'],
+          },
+        },
+      },
+    ],
+  };
+  const entries = {
+    [exampleKey]: values,
+    [nameKey]: {
+      fr: 'Nom changé : {before} → {after}',
+      en: 'Name changed: {before} → {after}',
+      ja: '学名を変更：{before} → {after}',
+    },
+  };
+  checkCatalogueTranslations(withNameVariant, auditHistoryEntries(entries));
+  entries[nameKey] = {
+    fr: 'Nom changé : {before}',
+    en: 'Name changed: {before}',
+    ja: '学名を変更：{before}',
+  };
+  assert.throws(
+    () =>
+      checkCatalogueTranslations(withNameVariant, auditHistoryEntries(entries)),
+    /auditFixtureNameChangedText\.fr: expected placeholders \[after,before\], got \[before\]/,
+  );
+});
+
 test('catalogue guard accepts an empty sentence_facts array for a fact-free headline', () => {
   const action = { ...example.actions[0], sentence_facts: [] };
   const inventory = auditHistory({
