@@ -317,7 +317,6 @@
       "outline": ["2px solid rgb(13 120 144 / 34%)"],
       "z-index": ["1", "2", "220", "221", "230", "3"]
     },
-
     "src/styles/pages/zones.css": {
       "background": ["rgb(255 255 255 / 88%)"],
       "border-radius": ["calc(var(--radius-sm) - 2px)"],
