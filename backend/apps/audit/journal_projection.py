@@ -200,7 +200,7 @@ def _classification(log):
             if transition.startswith("pending_review->"):
                 return (
                     "box_qualified_active"
-                    if transition.endswith("active")
+                    if transition == "pending_review->active"
                     else "box_qualified_inactive"
                 )
             if transition == "active->inactive":

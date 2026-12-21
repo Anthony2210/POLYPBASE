@@ -1335,10 +1335,75 @@ class AuditJournalApiTests(TestCase):
             "legacy-correction-box-row": "historical_record_reassigned",
             "transfer-v1-import": "box_transfer_imported",
             "legacy-alert-resolved": "alert_resolved",
+            "inventory-qualify-active-with-movement": "box_qualified_active",
+            "inventory-qualify-active-without-movement": "box_qualified_active",
+            "inventory-qualify-inactive": "box_qualified_inactive",
         }
         for label, code in expected.items():
             with self.subTest(label=label):
                 self.assertEqual(outcomes[label], code)
+
+    def test_pending_review_qualification_projects_the_exact_target(self):
+        inactive = self._log(
+            description=f"Historical box qualified as inactive: {self.box.global_code}",
+            metadata={
+                "box_id": self.box.pk,
+                "transition": "pending_review->inactive",
+                "before": {"status": "pending_review"},
+                "after": {"status": "inactive"},
+                "closed_location_ids": [self.location.pk],
+            },
+        )
+        active = self._log(
+            description=f"Historical box qualified as active: {self.box.global_code}",
+            metadata={
+                "box_id": self.box.pk,
+                "transition": "pending_review->active",
+                "before": {"status": "pending_review"},
+                "after": {"status": "active"},
+                "closed_location_ids": [],
+                "movement_id": 9404,
+            },
+        )
+
+        response = self._admin_get("?period=all").json()
+        rows = {row["created_at"]: row for row in response["results"]}
+        inactive_row = rows[inactive.created_at.isoformat()]
+        active_row = rows[active.created_at.isoformat()]
+        self.assertEqual(inactive_row["action_code"], "box_qualified_inactive")
+        self.assertEqual(
+            inactive_row["sentence_key"], "auditActionBoxQualifiedInactiveText"
+        )
+        self.assertEqual(active_row["action_code"], "box_qualified_active")
+        self.assertEqual(
+            active_row["sentence_key"], "auditActionBoxQualifiedActiveText"
+        )
+
+        counts = {item["code"]: item["count"] for item in response["types"]}
+        self.assertEqual(counts.get("box_qualified_inactive"), 1)
+        self.assertEqual(counts.get("box_qualified_active"), 1)
+
+        inactive_type = self._admin_get(
+            "?period=all&type=box_qualified_inactive"
+        ).json()
+        self.assertEqual(inactive_type["total_count"], 1)
+        self.assertEqual(
+            inactive_type["results"][0]["action_code"], "box_qualified_inactive"
+        )
+
+    def test_unknown_pending_review_transition_keeps_the_inactive_fallback(self):
+        self._log(
+            description=f"Historical box transition recorded: {self.box.global_code}",
+            metadata={
+                "box_id": self.box.pk,
+                "transition": "pending_review->archived",
+                "before": {"status": "pending_review"},
+                "after": {"status": "archived"},
+            },
+        )
+        rows = self._results(self._admin_get("?period=all"))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["action_code"], "box_qualified_inactive")
 
     def test_location_block_actions_project_to_environment_sentences(self):
         expected = {
