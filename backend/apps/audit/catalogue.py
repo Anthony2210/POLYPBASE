@@ -123,7 +123,36 @@ def validate_sentences(entry, label_keys, sentence_contracts, path):
         )
         sentences.append((entry["fallback_sentence_key"], required_signature))
     movement_fact = facts.get("movementKind", {})
-    if "sentence_variants" in entry:
+    if entry["code"] == "institution_species_updated":
+        variants = entry.get("sentence_variants")
+        variant_path = f"{path}.sentence_variants"
+        fields(
+            variants,
+            {"worms_linked", "worms_changed", "worms_removed", "name_changed"},
+            variant_path,
+        )
+        name_variant = variants["name_changed"]
+        fields(
+            name_variant,
+            {"sentence_key", "sentence_facts"},
+            f"{variant_path}.name_changed",
+        )
+        # These labels are derived from the validated change pair, not writer facts.
+        require(
+            name_variant["sentence_facts"] == ["before", "after"],
+            variant_path,
+            "name change requires before and after labels",
+        )
+        sentences.append(
+            (
+                name_variant["sentence_key"],
+                frozenset({("before", "species"), ("after", "species")}),
+            )
+        )
+        sentences.extend(
+            (key, signature) for kind, key in variants.items() if kind != "name_changed"
+        )
+    elif "sentence_variants" in entry:
         require(
             movement_fact == {"type": "movement_kind", "required": False},
             path,

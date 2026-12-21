@@ -394,6 +394,10 @@ def _row_projection(
         variants = action.get("sentence_variants", {})
         if movement in variants and not sentence_facts_missing:
             sentence_key = variants[movement]
+        if code == "institution_species_updated":
+            sentence_key = (
+                _species_edit_sentence(variants, facts, details) or sentence_key
+            )
 
     person_name = projection.author_name or None
     if projection.legacy_import:
@@ -473,6 +477,30 @@ def _row_projection(
     if editable_measurement is not None:
         result["editable_measurement"] = editable_measurement
     return result
+
+
+def _species_edit_sentence(variants, facts, details):
+    name = details.get("scientific_name")
+    aphia = details.get("worms_aphia_id")
+    if name is not None and aphia is not None:
+        return None
+    if aphia is not None:
+        before, after = aphia["before"], aphia["after"]
+        if before is None:
+            details["worms_aphia_id"] = after
+            variant = "worms_linked"
+        elif after is None:
+            details["worms_aphia_id"] = before
+            variant = "worms_removed"
+        else:
+            variant = "worms_changed"
+        if "species" in facts:
+            return variants[variant]
+    elif name is not None:
+        # The name pair is already part of this headline.
+        facts.update(details.pop("scientific_name"))
+        return variants["name_changed"]["sentence_key"]
+    return None
 
 
 def _journal_response(request, *, organization_id, journal, actor=None):

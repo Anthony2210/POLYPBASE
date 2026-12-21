@@ -1423,7 +1423,7 @@ export const auditActionCatalogue = {
       "correction": false,
       "comparison_kind": "none",
       "journals": [
-        "admin"
+        "none"
       ],
       "hide_in_all_except_recorded_measurements": false
     },
@@ -1479,6 +1479,18 @@ export const auditActionCatalogue = {
         }
       },
       "fallback_sentence_key": "auditActionInstitutionSpeciesUpdatedFallbackText",
+      "sentence_variants": {
+        "worms_linked": "auditActionInstitutionSpeciesWormsLinkedText",
+        "worms_changed": "auditActionInstitutionSpeciesWormsChangedText",
+        "worms_removed": "auditActionInstitutionSpeciesWormsRemovedText",
+        "name_changed": {
+          "sentence_key": "auditActionInstitutionSpeciesNameChangedText",
+          "sentence_facts": [
+            "before",
+            "after"
+          ]
+        }
+      },
       "correction": false,
       "comparison_kind": "none",
       "journals": [
@@ -1648,6 +1660,26 @@ export const auditActionCatalogue = {
       "journals": [
         "admin",
         "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "institution_species_enabled_legacy",
+      "group": "references",
+      "order": 17,
+      "sentence_key": "auditActionInstitutionSpeciesEnabledLegacyText",
+      "fact_schema_version": 1,
+      "facts": {
+        "species": {
+          "type": "species",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionInstitutionSpeciesEnabledLegacyFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin"
       ],
       "hide_in_all_except_recorded_measurements": false
     },
