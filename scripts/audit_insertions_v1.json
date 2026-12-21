@@ -238,6 +238,12 @@
         {"scope": "correct_box_movement", "operation": "create", "fingerprint": "5d087ea4b413c0f57dce5757324d267f8959fb5ff5c450758a427729ebadd476", "count": 1}
       ]
     },
+    "backend/apps/cultures/movement_removals.py": {
+      "reason": "Allow one append-only deletion audit per movement removed by the guarded operator workflow.",
+      "sites": [
+        {"scope": "apply_movement_removal_plan", "operation": "create", "fingerprint": "0e10ebe3027c21057fb8f4f93251aa51d9c99504b1c89bf57dfbc0f23d73d760", "count": 1}
+      ]
+    },
     "backend/apps/cultures/pca_test_fixtures.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
@@ -297,6 +303,12 @@
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
         {"scope": "WeeklyRecordGapTests._transition", "operation": "create", "fingerprint": "f942a3207f1514bb636aae3771af0350e16e2abb333275fbb305911d81291163", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_movement_removals.py": {
+      "reason": "Allow the synthetic lifecycle-boundary fixture to create an audit row for plan refusal coverage.",
+      "sites": [
+        {"scope": "MovementRemovalPlanTests.test_lifecycle_event_inside_interval_is_refused", "operation": "create", "fingerprint": "746b4f2e88d0332fe30a5db09290c6a7c9c79cd30351d55edcb09c924b393cb9", "count": 1}
       ]
     },
     "backend/apps/cultures/test_data_health_history.py": {

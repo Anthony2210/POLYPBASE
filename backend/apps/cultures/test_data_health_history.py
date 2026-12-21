@@ -248,27 +248,28 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
         self.assertEqual(result["count"], 1)
         self.assertEqual(result["examples"], [audit.pk])
 
-    def _movement_audit(self, movement_id, **kwargs):
+    def _movement_audit(
+        self, movement_id, *, action=AuditLog.Action.UPDATE, metadata=None, **kwargs
+    ):
+        audit_metadata = {"movement_id": movement_id}
+        audit_metadata.update(metadata or {})
         return AuditLog.objects.create(
             organization=self.org,
-            action=AuditLog.Action.UPDATE,
+            action=action,
             object_type="box",
             object_id=self.box.global_code,
-            metadata={"movement_id": movement_id},
+            metadata=audit_metadata,
             **kwargs,
         )
 
     def test_intentional_movement_removal_is_not_a_dangling_audit(self):
         movement_audit = self._movement_audit(987654)
-        removal = AuditLog.objects.create(
-            organization=self.org,
+        removal = self._movement_audit(
+            987654,
             action=AuditLog.Action.DELETION,
-            object_type="box",
-            object_id=self.box.global_code,
             metadata={
                 "event": "box_movement_removed",
                 "box_id": self.box.pk,
-                "movement_id": 987654,
                 "removed_period_ids": [987650, 987651],
             },
         )
@@ -366,21 +367,12 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
         self.assertEqual(result["skipped_non_integer_values"], 1)
 
     def test_intentionally_removed_period_is_not_a_dangling_audit(self):
-        AuditLog.objects.create(
-            organization=self.org,
-            action=AuditLog.Action.UPDATE,
-            object_type="box",
-            object_id=self.box.global_code,
-            metadata={"closed_location_ids": [987650]},
-        )
-        AuditLog.objects.create(
-            organization=self.org,
+        self._movement_audit(987654, metadata={"closed_location_ids": [987650]})
+        self._movement_audit(
+            987654,
             action=AuditLog.Action.DELETION,
-            object_type="box",
-            object_id=self.box.global_code,
             metadata={
                 "event": "box_movement_removed",
-                "movement_id": 987654,
                 "removed_period_ids": [987650],
             },
         )

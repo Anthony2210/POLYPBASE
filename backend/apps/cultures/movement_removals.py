@@ -4,14 +4,23 @@ import hashlib
 import json
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from apps.accounts.permissions import user_can_write_lab_data
+from apps.audit.journal_projection import ensure_journal_projections
 from apps.audit.models import AuditLog
 
-from .models import Box, BoxLocation, BoxMovement, HistoricalBoxMovement
+from .box_codes import lock_local_id_registry
+from .models import (
+    MOVEMENT_WEEK_TIME_ZONE,
+    Box,
+    BoxLocation,
+    BoxMovement,
+    HistoricalBoxMovement,
+)
 
 MAX_MOVEMENTS = 20
 MAX_REASON_LENGTH = 500
@@ -360,3 +369,145 @@ def build_movement_removal_plan(*, box_id, movement_ids, reason, actor_id):
     }
     payload["fingerprint"] = _fingerprint(payload)
     return payload
+
+
+def apply_movement_removal_plan(
+    *, box_id, movement_ids, reason, actor_id, expected_fingerprint
+):
+    """Apply a freshly revalidated plan atomically and project its new audit rows."""
+    movement_ids = parse_movement_ids([str(value) for value in movement_ids])
+    with transaction.atomic():
+        lock_local_id_registry()
+        box = (
+            Box.objects.select_for_update(of=("self",))
+            .select_related("organization")
+            .filter(pk=box_id, merged_into__isnull=True)
+            .first()
+        )
+        if box is None:
+            raise MovementRemovalRefused("The box does not exist or is merged.")
+        actor = _get_actor(actor_id)
+        _authorize(actor=actor, box=box)
+
+        locked_movements = list(
+            BoxMovement.objects.select_for_update(of=("self",))
+            .filter(box=box)
+            .order_by("moved_at", "pk")
+        )
+        locked_periods = list(
+            BoxLocation.objects.select_for_update(of=("self",))
+            .filter(box=box)
+            .order_by("pk")
+        )
+        current = build_movement_removal_plan(
+            box_id=box.pk,
+            movement_ids=movement_ids,
+            reason=reason,
+            actor_id=actor.pk,
+        )
+        if current["fingerprint"] != expected_fingerprint:
+            raise MovementRemovalRefused(
+                "The plan fingerprint is wrong or stale. Run the read-only plan again."
+            )
+        locked_by_id = {movement.pk: movement for movement in locked_movements}
+        selected = [
+            locked_by_id[movement_id] for movement_id in current["movement_ids"]
+        ]
+        locations_by_id = {period.pk: period for period in locked_periods}
+        origin_period = locations_by_id[selected[0].origin_location_id]
+        destination_periods = [
+            locations_by_id[movement.destination_location_id] for movement in selected
+        ]
+        movement_ids_to_remove = [movement.pk for movement in selected]
+        movement_snapshots_by_id = {
+            snapshot["id"]: snapshot for snapshot in current["movements"]
+        }
+        removed_period_ids = [period.pk for period in destination_periods]
+        period_changes = []
+        for before in current["periods_before"]:
+            if before["id"] == origin_period.pk:
+                after = dict(current["periods_after"][0])
+                period_changes.append(
+                    {
+                        "period_id": origin_period.pk,
+                        "operation": "extended",
+                        "before": before,
+                        "after": after,
+                    }
+                )
+            else:
+                period_changes.append(
+                    {
+                        "period_id": before["id"],
+                        "operation": "deleted",
+                        "before": before,
+                        "after": None,
+                    }
+                )
+
+        for movement in selected:
+            movement.delete()
+        final_period = destination_periods[-1]
+        origin_period.ends_at = final_period.ends_at
+        origin_period.end_date_unknown = final_period.end_date_unknown
+        origin_period.save(update_fields=["ends_at", "end_date_unknown"])
+        BoxLocation.objects.filter(pk__in=removed_period_ids).delete()
+
+        zone_map = {
+            zone.pk: zone
+            for movement in selected
+            for zone in (movement.from_thermal_zone, movement.to_thermal_zone)
+            if zone is not None
+        }
+        audit_rows = []
+        for movement, movement_id in zip(selected, movement_ids_to_remove):
+            movement_snapshot = movement_snapshots_by_id[movement_id]
+            origin_zone = zone_map[movement.from_thermal_zone_id]
+            destination_zone = zone_map[movement.to_thermal_zone_id]
+            moved_date = (
+                movement.moved_at.astimezone(MOVEMENT_WEEK_TIME_ZONE).date().isoformat()
+            )
+            audit_rows.append(
+                AuditLog.objects.create(
+                    organization=box.organization,
+                    user=actor,
+                    action=AuditLog.Action.DELETION,
+                    object_type="box",
+                    object_id=box.global_code,
+                    description=f"Box movement removed: {box.global_code}",
+                    metadata={
+                        "event": "box_movement_removed",
+                        "box_id": box.pk,
+                        "movement_id": movement_id,
+                        "movement_kind": movement_snapshot["kind"],
+                        "removed_period_ids": removed_period_ids,
+                        "movement_snapshot": movement_snapshot,
+                        "period_changes": period_changes,
+                        "reason": reason.strip(),
+                        "plan_fingerprint": expected_fingerprint,
+                        "valeurs": {
+                            "ancienne_zone": origin_zone.name,
+                            "nouvelle_zone": destination_zone.name,
+                            "date_deplacement": moved_date,
+                            "note": reason.strip(),
+                        },
+                    },
+                )
+            )
+        projected = ensure_journal_projections(
+            organization_id=box.organization_id,
+            actor=actor,
+            audit_ids=[audit.pk for audit in audit_rows],
+        )
+        if projected != len(audit_rows):
+            raise MovementRemovalRefused(
+                "The audit journal projection could not be refreshed for every removal."
+            )
+        return {
+            "box_id": box.pk,
+            "movement_ids": movement_ids_to_remove,
+            "removed_period_ids": removed_period_ids,
+            "audit_ids": [audit.pk for audit in audit_rows],
+            "projected_count": projected,
+            "plan_fingerprint": expected_fingerprint,
+        }

@@ -5797,15 +5797,15 @@
   "auditActionBoxMovementRemovedDetailText": {
     "fr": {
       "status": "ai",
-      "source_sha256": "6b641878f7b92b2ceaa55bb111dec4a066a8bbd33d289f98e76a59c6ff3e1751"
+      "source_sha256": "162bfdcd08dac55650d186276419f710cee57fa27519fcdfa609e12018adac99"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "6b641878f7b92b2ceaa55bb111dec4a066a8bbd33d289f98e76a59c6ff3e1751"
+      "source_sha256": "162bfdcd08dac55650d186276419f710cee57fa27519fcdfa609e12018adac99"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "459303b8d22d102b55085ecccc03c32531450ab80466d3d41fc73d6f06d743da"
+      "source_sha256": "80903b60f519031df4ede3ffeb34f58d500dfd6fe695563af3741803ffd53c78"
     }
   }
 }

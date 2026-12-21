@@ -1359,8 +1359,12 @@ def rebuild_journal_projections(*, organization_id, batch_size=500):
             return counts
 
 
-def ensure_journal_projections(*, organization_id, actor=None):
-    """Fill missing projections in the caller's already authorized audit scope."""
+def ensure_journal_projections(*, organization_id, actor=None, audit_ids=None):
+    """Fill missing projections in the caller's authorized audit scope.
+
+    ``audit_ids`` restricts projection to a known batch of newly written rows,
+    so a domain transaction never projects unrelated legacy audit history.
+    """
     pending = []
     projected_count = 0
     from .models import AuditLog
@@ -1373,6 +1377,8 @@ def ensure_journal_projections(*, organization_id, actor=None):
     )
     if actor is not None:
         logs = logs.filter(user=actor)
+    if audit_ids is not None:
+        logs = logs.filter(pk__in=audit_ids)
     for batch in iter_log_batches(logs):
         for log, projected, flags in build_batch_projections(batch, organization_id):
             pending.append(

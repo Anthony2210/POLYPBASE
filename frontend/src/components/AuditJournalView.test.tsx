@@ -212,7 +212,7 @@ describe('AuditJournalView', () => {
 
     expect(
       await screen.findByText(
-        'De Origin cabinet vers Destination shelf le 2026-12-20. Motif : Moved in error',
+        'Origin cabinet → Destination shelf, le 2026-12-20 / Motif : Moved in error',
       ),
     ).toBeTruthy();
   });

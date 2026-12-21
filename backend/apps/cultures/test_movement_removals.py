@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from apps.accounts.models import OrganizationMembership
-from apps.audit.models import AuditLog
+from apps.audit.models import AuditJournalProjection, AuditLog
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
@@ -18,7 +18,17 @@ from .models import (
     HistoricalBoxMovement,
     ThermalZone,
 )
-from .movement_removals import MovementRemovalRefused, build_movement_removal_plan
+from .box_history import box_history
+from .effective_history_sources import load_box_source_history
+from .data_health_history import (
+    check_audit_dangling_location_reference,
+    check_audit_dangling_movement_reference,
+)
+from .movement_removals import (
+    MovementRemovalRefused,
+    apply_movement_removal_plan,
+    build_movement_removal_plan,
+)
 from .services import move_box_to_thermal_zone
 
 
@@ -219,6 +229,118 @@ class MovementRemovalPlanTests(TestCase):
         )
         with self.assertRaisesMessage(MovementRemovalRefused, "actor must"):
             self._plan(box_id=foreign_box.pk)
+
+    def test_apply_merges_periods_keeps_current_location_and_refreshes_audits(self):
+        plan = self._plan()
+        original_box_zone_id = self.box.thermal_zone_id
+        original_movement_audits = list(
+            AuditLog.objects.filter(
+                metadata__movement_id__in=[self.first.pk, self.second.pk]
+            )
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        result = apply_movement_removal_plan(
+            box_id=self.box.pk,
+            movement_ids=[self.first.pk, self.second.pk],
+            reason="Synthetic entry was recorded in error",
+            actor_id=self.actor.pk,
+            expected_fingerprint=plan["fingerprint"],
+        )
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.thermal_zone_id, original_box_zone_id)
+        self.assertFalse(
+            BoxMovement.objects.filter(pk__in=[self.first.pk, self.second.pk]).exists()
+        )
+        self.assertEqual(BoxLocation.objects.filter(box=self.box).count(), 1)
+        merged = BoxLocation.objects.get(box=self.box)
+        self.assertEqual(merged.pk, self.initial_period.pk)
+        self.assertIsNone(merged.ends_at)
+        self.assertEqual(result["projected_count"], 2)
+        self.assertEqual(
+            AuditJournalProjection.objects.filter(
+                audit_id__in=result["audit_ids"]
+            ).count(),
+            2,
+        )
+        removal_audits = list(
+            AuditLog.objects.filter(pk__in=result["audit_ids"]).order_by("pk")
+        )
+        self.assertEqual(
+            [audit.metadata["movement_id"] for audit in removal_audits],
+            [self.first.pk, self.second.pk],
+        )
+        self.assertTrue(
+            all(audit.metadata["movement_snapshot"] for audit in removal_audits)
+        )
+        self.assertTrue(
+            all(audit.metadata["period_changes"] for audit in removal_audits)
+        )
+        self.assertTrue(
+            all(
+                audit.metadata["plan_fingerprint"] == plan["fingerprint"]
+                for audit in removal_audits
+            )
+        )
+        self.assertTrue(
+            AuditLog.objects.filter(pk__in=original_movement_audits).exists()
+        )
+        history = box_history(box=self.box, user=self.actor)
+        self.assertFalse(
+            any(event["kind"] == "movement" for event in history["events"])
+        )
+        source = load_box_source_history(
+            organization_id=self.organization.pk, box_id=self.box.pk
+        )
+        self.assertFalse(
+            any(
+                source_ref.source == "box_movement"
+                for event in source.events
+                for source_ref in event.sources
+            )
+        )
+        self.assertEqual(
+            check_audit_dangling_movement_reference(
+                organization_id=self.organization.pk, example_limit=10
+            ).count,
+            0,
+        )
+        self.assertEqual(
+            check_audit_dangling_location_reference(
+                organization_id=self.organization.pk, example_limit=10
+            ).count,
+            0,
+        )
+
+    def test_wrong_fingerprint_is_refused_without_deleting_rows(self):
+        plan = self._plan()
+        with self.assertRaisesMessage(MovementRemovalRefused, "wrong or stale"):
+            apply_movement_removal_plan(
+                box_id=self.box.pk,
+                movement_ids=[self.first.pk, self.second.pk],
+                reason="Synthetic entry was recorded in error",
+                actor_id=self.actor.pk,
+                expected_fingerprint="0" * 64,
+            )
+        self.assertTrue(
+            BoxMovement.objects.filter(pk__in=plan["movement_ids"]).exists()
+        )
+
+    def test_stale_fingerprint_is_refused_without_deleting_rows(self):
+        plan = self._plan()
+        self.first.notes = "Changed after the plan"
+        self.first.save(update_fields=["notes"])
+        with self.assertRaisesMessage(MovementRemovalRefused, "wrong or stale"):
+            apply_movement_removal_plan(
+                box_id=self.box.pk,
+                movement_ids=[self.first.pk, self.second.pk],
+                reason="Synthetic entry was recorded in error",
+                actor_id=self.actor.pk,
+                expected_fingerprint=plan["fingerprint"],
+            )
+        self.assertTrue(
+            BoxMovement.objects.filter(pk__in=plan["movement_ids"]).exists()
+        )
 
     def test_management_command_defaults_to_a_read_only_plan(self):
         output = StringIO()

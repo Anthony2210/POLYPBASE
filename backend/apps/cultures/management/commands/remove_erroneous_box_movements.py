@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.cultures.movement_removals import (
     MovementRemovalRefused,
+    apply_movement_removal_plan,
     build_movement_removal_plan,
     parse_movement_ids,
 )
@@ -13,8 +14,8 @@ from apps.cultures.movement_removals import (
 
 class Command(BaseCommand):
     help = (
-        "Print a read-only plan for removing consecutive round-trip movements. "
-        "Apply mode is not available until the plan is explicitly reviewed."
+        "Plan or apply removal of consecutive round-trip movements. Apply mode "
+        "requires the fingerprint from a reviewed read-only plan."
     )
 
     def add_arguments(self, parser):
@@ -32,9 +33,37 @@ class Command(BaseCommand):
             "--actor", type=int, required=True, help="Existing user primary key."
         )
 
+        parser.add_argument(
+            "--apply", action="store_true", help="Apply the revalidated plan."
+        )
+        parser.add_argument(
+            "--plan-fingerprint",
+            help="Fingerprint printed by the reviewed read-only plan.",
+        )
+
     def handle(self, *args, **options):
+        if options["apply"] and not options["plan_fingerprint"]:
+            raise CommandError("--plan-fingerprint is required with --apply.")
+        if not options["apply"] and options["plan_fingerprint"]:
+            raise CommandError("--plan-fingerprint is only valid with --apply.")
         try:
             movement_ids = parse_movement_ids(options["movements"])
+            if options["apply"]:
+                result = apply_movement_removal_plan(
+                    box_id=options["box"],
+                    movement_ids=movement_ids,
+                    reason=options["reason"],
+                    actor_id=options["actor"],
+                    expected_fingerprint=options["plan_fingerprint"],
+                )
+                self.stdout.write(
+                    self.style.SUCCESS(
+                        f"Removed {len(result['movement_ids'])} movement(s); "
+                        f"audit entries {result['audit_ids']}; journal projections "
+                        f"refreshed: {result['projected_count']}."
+                    )
+                )
+                return
             plan = build_movement_removal_plan(
                 box_id=options["box"],
                 movement_ids=movement_ids,
