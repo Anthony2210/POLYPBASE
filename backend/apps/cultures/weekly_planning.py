@@ -1,5 +1,6 @@
 """Weekly record status for the active Overview inventory."""
 
+from bisect import bisect_right
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 
@@ -27,18 +28,17 @@ def _week_id(monday):
 
 def _recent_transitions(*, organization_id, box_ids, since, today, tz):
     transitions = defaultdict(list)
-    rows = (
-        box_audits(organization_id=organization_id, box_ids=box_ids)
-        .filter(
-            action=AuditLog.Action.UPDATE,
-            metadata__transition__in=tuple(TRANSITIONS),
-            created_at__gte=datetime.combine(since, time.min, tzinfo=tz),
-            created_at__lt=datetime.combine(
-                today + timedelta(days=1), time.min, tzinfo=tz
-            ),
+    queryset = box_audits(organization_id=organization_id, box_ids=box_ids).filter(
+        action=AuditLog.Action.UPDATE,
+        metadata__transition__in=tuple(TRANSITIONS),
+        created_at__lt=datetime.combine(today + timedelta(days=1), time.min, tzinfo=tz),
+    )
+    if since is not None:
+        queryset = queryset.filter(
+            created_at__gte=datetime.combine(since, time.min, tzinfo=tz)
         )
-        .order_by("-created_at", "-pk")
-        .values_list("metadata__box_id", "metadata__transition", "created_at")
+    rows = queryset.order_by("-created_at", "-pk").values_list(
+        "metadata__box_id", "metadata__transition", "created_at"
     )
     for box_id, transition, created_at in rows:
         transitions[box_id].append(
@@ -47,12 +47,20 @@ def _recent_transitions(*, organization_id, box_ids, since, today, tz):
     return transitions
 
 
-def _was_active(box, planned_date, transitions):
-    if box.created_on > planned_date:
+def _was_active(
+    box,
+    planned_date,
+    transitions,
+    *,
+    start_date=None,
+    current_status=Box.Status.ACTIVE,
+):
+    first_day = box.created_on if start_date is None else start_date
+    if first_day > planned_date:
         return False
     # Roll back later lifecycle transitions from the known current state. Use
     # the end of the planned local day; that day's changes have taken effect.
-    status = Box.Status.ACTIVE
+    status = current_status
     for changed_on, (before, after) in transitions:
         if changed_on <= planned_date:
             break
@@ -91,28 +99,55 @@ def weekly_record_annotations(today, tz=None):
 
 def _recent_weekday_changes(*, box_ids, since, tz):
     changes = defaultdict(list)
-    rows = (
-        BoxPlannedWeekdayChange.objects.filter(
-            box_id__in=box_ids, effective_at__gte=_window_start(since, tz)
-        )
-        .order_by("effective_at", "pk")
-        .values_list("box_id", "effective_at", "previous_weekday")
+    queryset = BoxPlannedWeekdayChange.objects.filter(box_id__in=box_ids)
+    if since is not None:
+        queryset = queryset.filter(effective_at__gte=_window_start(since, tz))
+    else:
+        queryset = queryset.filter(effective_at__isnull=False)
+    rows = queryset.order_by("effective_at", "pk").values_list(
+        "box_id", "effective_at", "previous_weekday"
     )
     for box_id, effective_at, previous_weekday in rows:
         changes[box_id].append((timezone.localdate(effective_at, tz), previous_weekday))
     return changes
 
 
-def _weekday_in_force(box, day, changes):
+def _weekday_in_force(box, day, changes, *, change_dates=None):
     """Return the planned weekday in force at the end of the local ``day``.
 
     Roll back from the current value: the first change dated after ``day``
     replaced the value that was in force then (DM-026).
     """
+    if change_dates is not None:
+        index = bisect_right(change_dates, day)
+        return changes[index][1] if index < len(changes) else box.planned_weekday
     for changed_on, previous_weekday in changes:
         if changed_on > day:
             return previous_weekday
     return box.planned_weekday
+
+
+def _week_obligation_days(
+    box,
+    week_start,
+    changes,
+    *,
+    start_date,
+    end_exclusive,
+    change_dates=None,
+):
+    """Return days D of ``week_start`` with a planned-weekday obligation (DM-026)."""
+    days = []
+    for offset in range(7):
+        day = week_start + timedelta(days=offset)
+        if not start_date <= day < end_exclusive:
+            continue
+        if (
+            _weekday_in_force(box, day, changes, change_dates=change_dates)
+            == day.isoweekday()
+        ):
+            days.append(day)
+    return days
 
 
 def overview_weekly_status(*, boxes, organization_ids, today, tz):
@@ -141,12 +176,14 @@ def overview_weekly_status(*, boxes, organization_ids, today, tz):
         ):
             if recorded:
                 continue
-            for offset in range(7):
-                day = week + timedelta(days=offset)
-                if not box.created_on <= day < today:
-                    continue
-                if _weekday_in_force(box, day, box_changes) == day.isoweekday():
-                    candidates[box.pk].append((week, day))
+            for day in _week_obligation_days(
+                box,
+                week,
+                box_changes,
+                start_date=box.created_on,
+                end_exclusive=today,
+            ):
+                candidates[box.pk].append((week, day))
 
     transitions = {}
     if candidates:

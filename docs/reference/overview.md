@@ -388,3 +388,20 @@ location order, with unlocated boxes last. Each cell lists sorted box codes,
 and unscheduled boxes are omitted. On additional pages, the day header repeats
 and rows that fit on a page stay together. The print date appears at the same
 position at the bottom of every page.
+
+### Missing measurement weeks API
+
+`GET /api/boxes/<box_id>/missing-measurement-weeks/` returns, for one box
+readable in the explicitly selected active institution (`X-Organization-Id`),
+the past ISO weeks from the box creation week (`entered_on` when known,
+otherwise the earliest same-institution recorded event) through the previous
+ISO week that have no ordinary canonical measurement (`weekly_slot()`). A
+`0/0` ordinary measurement counts as recorded; a bonus `box_creation` record or
+retained duplicate does not. Expected weeks, planned weekday history (DM-026),
+and lifecycle activity (deactivation, reactivation, inactive intervals) reuse
+`weekly_planning.py` directly. The current ISO week is returned separately with
+`status: "current"`. Each week reports `week_start`, `iso_week`,
+`has_bonus_record`, `can_fill`, and `cannot_fill_reason` (`role_read_only`,
+`inactive`, `before_creation`, `too_old_for_technician`, `already_recorded`, or
+`null`) using the catch-up and date-bound rules of `apps.measurements.services`
+in a fixed number of queries.
