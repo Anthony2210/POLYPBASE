@@ -31,8 +31,11 @@ async function verifyAuditFilters(page) {
     if (!matches)
       throw new Error(`Audit type shortcut did not use ${variable}`);
   };
-  await selected.hover();
+  await selected.evaluate((button) => button.blur());
+  await page.mouse.move(0, 0);
   await expectBackground(selected, '--color-primary-soft');
+  await selected.hover();
+  await expectBackground(selected, '--color-surface-subtle');
   await available.hover();
   await expectBackground(available, '--color-surface-subtle');
   await available.press('Shift+Tab');
