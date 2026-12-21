@@ -372,6 +372,16 @@ export const auditHistory = {
     en: 'Institutional species code changed for {species}',
     ja: '{species}の機関内コードを変更しました',
   },
+  auditActionInstitutionSpeciesEnabledLegacyFallbackText: {
+    fr: 'Informations d’espèce activées dans la structure',
+    en: 'Species information enabled in the institution',
+    ja: '機関内で種の情報を有効にしました',
+  },
+  auditActionInstitutionSpeciesEnabledLegacyText: {
+    fr: 'Informations de {species} activées dans la structure',
+    en: 'Information for {species} enabled in the institution',
+    ja: '機関内で{species}の情報を有効にしました',
+  },
   auditActionInstitutionSpeciesEnabledOnEditText: {
     fr: 'Fiche ajoutée à la structure pour {species} (modification)',
     en: 'Institutional profile for {species} added during an edit',
@@ -381,6 +391,11 @@ export const auditHistory = {
     fr: 'Fiche ajoutée à la structure pour {species} (nouvelle souche)',
     en: 'Institutional profile for {species} added during strain creation',
     ja: '系統の作成時に{species}の機関内情報を登録しました',
+  },
+  auditActionInstitutionSpeciesNameChangedText: {
+    fr: "Nom de l'espèce changé : {before} → {after}",
+    en: 'Species name changed: {before} → {after}',
+    ja: '種の学名を変更：{before} → {after}',
   },
   auditActionInstitutionSpeciesRegisteredText: {
     fr: 'Espèce {species} enregistrée dans la structure',
@@ -396,6 +411,21 @@ export const auditHistory = {
     fr: 'Fiche de l’espèce {species} modifiée dans la structure',
     en: 'Institutional profile for {species} updated',
     ja: '{species}の機関内情報を変更しました',
+  },
+  auditActionInstitutionSpeciesWormsChangedText: {
+    fr: 'Référence WoRMS changée pour {species}',
+    en: 'WoRMS reference changed for {species}',
+    ja: '{species}のWoRMS参照を変更しました',
+  },
+  auditActionInstitutionSpeciesWormsLinkedText: {
+    fr: 'Référence WoRMS liée à {species}',
+    en: 'WoRMS reference linked to {species}',
+    ja: '{species}にWoRMS参照を紐づけました',
+  },
+  auditActionInstitutionSpeciesWormsRemovedText: {
+    fr: 'Référence WoRMS retirée de {species}',
+    en: 'WoRMS reference removed from {species}',
+    ja: '{species}のWoRMS参照を解除しました',
   },
   auditActionLocationBlockCreatedText: {
     fr: 'Bloc d’emplacement créé',
@@ -967,6 +997,7 @@ export const auditHistory = {
     ja: '技術イベント',
   },
   auditFamilyTransfers: { fr: 'Transferts', en: 'Transfers', ja: '移管' },
+  auditFieldWormsAphiaId: { fr: 'AphiaID', en: 'AphiaID', ja: 'AphiaID' },
   auditInlineBoxActivated: {
     fr: '{box} activée',
     en: '{box} activated',
@@ -1571,6 +1602,7 @@ export const auditHistory = {
   auditValueManual: { fr: 'Saisie manuelle', en: 'Manual entry', ja: '手入力' },
   auditValueMedium: { fr: 'Moyen', en: 'Medium', ja: '普通' },
   auditValueNo: { fr: 'Non', en: 'No', ja: 'いいえ' },
+  auditValueNoAphiaId: { fr: 'aucun', en: 'none', ja: 'なし' },
   auditValueNotSpecified: {
     fr: 'Non précisé',
     en: 'Not specified',

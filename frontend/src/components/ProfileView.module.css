@@ -1,4 +1,11 @@
 @layer components {
+  :where(.identityCard) {
+    min-width: 0;
+    background: var(--panel-background, var(--color-surface));
+    border: 1px solid var(--panel-border, var(--color-line));
+    border-radius: var(--panel-radius, var(--radius-md));
+  }
+
   .identity {
     max-inline-size: 100%;
     overflow-wrap: anywhere;
@@ -13,5 +20,169 @@
   .logout > button {
     min-height: var(--control-height-base);
     padding-inline: var(--space-3);
+  }
+}
+
+@layer pages {
+  .identityMain {
+    display: grid;
+  }
+
+  .identityCard {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding: var(--space-5);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .identityMain {
+    flex: 1;
+    gap: var(--space-half);
+    min-width: 0;
+  }
+
+  .identityCard h2 {
+    font-size: 1.45rem;
+  }
+
+  .tabPanel {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .preferencesCard,
+  .membershipsCard {
+    gap: var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .preferencesGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--space-4);
+  }
+
+  .preferenceField {
+    display: grid;
+    gap: var(--space-2);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .preferenceField select {
+    width: 100%;
+    min-height: var(--control-height-base);
+  }
+
+  .searchDefaults {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .preferenceGroupLabel {
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .searchDeviceList {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .searchDeviceRow {
+    --segmented-control-height: calc(
+      var(--control-height-base) +
+      var(--space-half)
+    );
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .searchDeviceLabel {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-088);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .membershipsList {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .membershipItem {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--color-line-soft);
+    color: var(--color-ink);
+  }
+
+  .membershipItem:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .membershipRole {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-082);
+  }
+
+  .membershipsEmpty {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-086);
+  }
+
+  @media (max-width: 759px) {
+    .identityCard {
+      align-items: stretch;
+      flex-wrap: wrap;
+    }
+
+    .preferencesGrid {
+      grid-template-columns: 1fr;
+    }
+
+    .searchDeviceRow {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-2);
+    }
+
+    .membershipItem {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-1);
+    }
+  }
+}
+
+@layer responsive {
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    .identityCard {
+      padding: var(--space-4);
+      align-items: flex-start;
+      flex-direction: column;
+    }
   }
 }

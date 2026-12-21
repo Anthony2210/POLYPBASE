@@ -14,10 +14,12 @@ from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit import journal_api
+from apps.audit.box_lookup import box_audits
 from apps.cultures.models import Box, BoxDnaValidation, BoxLineage, ThermalZone
 from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
-from apps.taxonomy.models import Species, Strain
+from apps.taxonomy import institution_species_services as species_services
+from apps.taxonomy.models import InstitutionSpecies, Species, Strain
 
 from .journal_projection import ACTIONS, GENERIC_ACTION, _classification
 from .legacy_audit_fixtures import load_legacy_audit_cases
@@ -152,6 +154,260 @@ class AuditJournalApiTests(TestCase):
     def _results(self, response):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()["results"]
+
+    def test_first_species_edit_shows_one_row_and_rebuild_preserves_author(self):
+        species = self.box.strain.species
+        with patch.object(species_services, "_verify_reference"):
+            profile, changed = species_services.edit_existing_species(
+                user=self.admin,
+                organization=self.organization,
+                species_id=species.pk,
+                data={
+                    "scientific_name": species.scientific_name,
+                    "worms_aphia_id": 1001,
+                },
+            )
+        self.assertTrue(changed)
+        audits = AuditLog.objects.filter(
+            organization=self.organization,
+            object_type="institution_species",
+            object_id=profile.pk,
+        ).order_by("pk")
+        original = list(audits.values())
+        self.assertEqual([row["action"] for row in original], ["creation", "update"])
+        self.assertEqual(original[0]["metadata"]["source"], "institution_species_edit")
+
+        update_code = "institution_species_updated"
+        hidden_code = "institution_species_enabled_on_edit"
+        query = "?period=all"
+        admin = self._admin_get(query)
+        rows = self._results(admin)
+        self.assertEqual(admin.json()["total_count"], 1)
+        self.assertEqual([row["action_code"] for row in rows], [update_code])
+        self.assertEqual(
+            rows[0]["sentence_key"], "auditActionInstitutionSpeciesWormsLinkedText"
+        )
+        self.assertEqual(rows[0]["details"], {"worms_aphia_id": 1001})
+        self.assertIsNone(rows[0]["box"])
+        self.assertFalse(
+            box_audits(
+                organization_id=self.organization.pk,
+                box_ids=[self.box.pk],
+                codes=[self.box.global_code],
+            )
+            .filter(pk=original[0]["id"])
+            .exists()
+        )
+        self.assertEqual(rows[0]["person"], {"name": "Ari Admin"})
+        counts = {option["code"]: option["count"] for option in admin.json()["types"]}
+        self.assertEqual(counts[update_code], 1)
+        self.assertNotIn(hidden_code, counts)
+        personal = self._personal_get(query, user=self.admin)
+        self.assertEqual(personal.json()["total_count"], 1)
+        personal_rows = self._results(personal)
+        self.assertEqual([row["action_code"] for row in personal_rows], [update_code])
+        self.assertNotIn(
+            hidden_code, {option["code"] for option in personal.json()["types"]}
+        )
+        self.assertEqual(
+            self._results(
+                self._personal_get(query + "&search=Aurelia", user=self.admin)
+            ),
+            personal_rows,
+        )
+        self.assertEqual(
+            self._results(self._admin_get(query + "&search=Aurelia")), rows
+        )
+        self.assertEqual(self._results(self._admin_get(query + "&search=1001")), rows)
+        self.assertEqual(
+            self._admin_get(query + f"&type={hidden_code}").status_code, 400
+        )
+
+        # Simulate projections stored before the rollout, then rename the author.
+        AuditJournalProjection.objects.filter(
+            audit_id=original[0]["id"]
+        ).replace_derived_fields(admin_visible=True)
+        AuditJournalProjection.objects.filter(
+            audit_id=original[1]["id"]
+        ).replace_derived_fields(detail_facts={})
+        self.admin.first_name = "Renamed"
+        self.admin.save(update_fields=["first_name"])
+        call_command(
+            "project_audit_journal",
+            rebuild=True,
+            organization_id=self.organization.pk,
+            stdout=StringIO(),
+        )
+        self.assertEqual(self._results(self._admin_get(query)), rows)
+        self.assertEqual(
+            self._results(self._personal_get(query, user=self.admin)),
+            self._results(personal),
+        )
+        self.assertEqual(list(audits.values()), original)
+
+    def test_existing_profile_edits_choose_titles_and_details_from_changes(self):
+        species = self.box.strain.species
+        old_name, new_name, final_name = (
+            species.scientific_name,
+            "Fixture alpha",
+            "Fixture beta",
+        )
+        profile = InstitutionSpecies.objects.create(
+            organization=self.organization,
+            species=species,
+            scientific_name=old_name,
+            worms_aphia_id=1001,
+        )
+        InstitutionSpecies.objects.create(
+            organization=self.other_organization,
+            species=species,
+            scientific_name="Foreign fixture",
+        )
+        cases = (
+            (
+                old_name,
+                1002,
+                "WormsChanged",
+                {"worms_aphia_id": {"before": 1001, "after": 1002}},
+                {"species": old_name},
+            ),
+            (
+                old_name,
+                None,
+                "WormsRemoved",
+                {"worms_aphia_id": 1002},
+                {"species": old_name},
+            ),
+            (
+                new_name,
+                None,
+                "NameChanged",
+                {},
+                {"before": old_name, "after": new_name},
+            ),
+            (
+                final_name,
+                1003,
+                "Updated",
+                {
+                    "scientific_name": {"before": new_name, "after": final_name},
+                    "worms_aphia_id": {"before": None, "after": 1003},
+                },
+                {"species": final_name},
+            ),
+            (
+                final_name,
+                1004,
+                "WormsChanged",
+                {"worms_aphia_id": {"before": 1003, "after": 1004}},
+                {"species": final_name},
+            ),
+            (
+                "Fixture gamma",
+                None,
+                "Updated",
+                {
+                    "scientific_name": {"before": final_name, "after": "Fixture gamma"},
+                    "worms_aphia_id": {"before": 1004, "after": None},
+                },
+                {"species": "Fixture gamma"},
+            ),
+        )
+        with patch.object(species_services, "_verify_reference"):
+            for count, (name, aphia, variant, details, facts) in enumerate(
+                cases, start=1
+            ):
+                with self.subTest(variant=variant):
+                    profile, changed = species_services.update_institution_species(
+                        user=self.admin,
+                        organization=self.organization,
+                        pk=profile.pk,
+                        data={
+                            "scientific_name": name,
+                            "worms_aphia_id": aphia,
+                            "expected_revision": profile.revision,
+                        },
+                    )
+                    self.assertTrue(changed)
+                    rows = self._results(
+                        self._admin_get("?period=all&type=institution_species_updated")
+                    )
+                    self.assertEqual(len(rows), count)
+                    self.assertEqual(
+                        rows[0]["sentence_key"],
+                        f"auditActionInstitutionSpecies{variant}Text",
+                    )
+                    self.assertEqual(rows[0]["details"], details)
+                    for key, value in facts.items():
+                        self.assertEqual(rows[0]["facts"][key], value)
+
+    def test_species_fallback_and_legacy_association_stay_visible(self):
+        species = self.box.strain.species
+        InstitutionSpecies.objects.create(
+            organization=self.organization,
+            species=species,
+            scientific_name=species.scientific_name,
+        )
+        self._log(
+            action=AuditLog.Action.CREATION,
+            object_type="institution_species",
+            object_id="999",
+            metadata={
+                "source": "institution_species_resolution",
+                "species_id": species.pk,
+            },
+        )
+        self._log(
+            object_type="institution_species",
+            object_id="999",
+            metadata={
+                "species_id": species.pk,
+                "changes": {
+                    "scientific_name": {
+                        "before": "Fixture alpha",
+                        "after": "Fixture alpha",
+                    },
+                    "worms_aphia_id": {"after": 1001},
+                    "private_note": {"before": None, "after": "Not for the journal"},
+                },
+            },
+        )
+        response = self._admin_get("?period=all")
+        admin = self._results(response)
+        types = {row["code"]: row["sentence_key"] for row in response.json()["types"]}
+        self.assertNotEqual(
+            types["institution_species_enabled_legacy"],
+            types["institution_species_registered"],
+        )
+        self.assertEqual(
+            admin[1]["sentence_key"], "auditActionInstitutionSpeciesEnabledLegacyText"
+        )
+        self.assertEqual(
+            [row["action_code"] for row in admin],
+            ["institution_species_updated", "institution_species_enabled_legacy"],
+        )
+        self.assertEqual(
+            admin[0]["sentence_key"], "auditActionInstitutionSpeciesUpdatedText"
+        )
+        self.assertEqual(admin[0]["details"], {})
+        self.assertEqual(self._results(self._personal_get("?period=all")), admin[:1])
+
+    def test_invalid_aphia_ids_are_not_projected(self):
+        for invalid in (0, -1, "", "1001", True, 1001.0):
+            self._log(
+                object_type="institution_species",
+                object_id="999",
+                metadata={
+                    "changes": {"worms_aphia_id": {"before": 1002, "after": invalid}}
+                },
+            )
+        rows = self._results(self._admin_get("?period=all"))
+        self.assertEqual(len(rows), 6)
+        for row in rows:
+            self.assertEqual(row["details"], {})
+            self.assertEqual(
+                row["sentence_key"], "auditActionInstitutionSpeciesUpdatedFallbackText"
+            )
 
     def test_admin_journal_exposes_only_currently_eligible_measurements(self):
         measurement = BiologicalMeasurement.objects.create(
@@ -1335,10 +1591,75 @@ class AuditJournalApiTests(TestCase):
             "legacy-correction-box-row": "historical_record_reassigned",
             "transfer-v1-import": "box_transfer_imported",
             "legacy-alert-resolved": "alert_resolved",
+            "inventory-qualify-active-with-movement": "box_qualified_active",
+            "inventory-qualify-active-without-movement": "box_qualified_active",
+            "inventory-qualify-inactive": "box_qualified_inactive",
         }
         for label, code in expected.items():
             with self.subTest(label=label):
                 self.assertEqual(outcomes[label], code)
+
+    def test_pending_review_qualification_projects_the_exact_target(self):
+        inactive = self._log(
+            description=f"Historical box qualified as inactive: {self.box.global_code}",
+            metadata={
+                "box_id": self.box.pk,
+                "transition": "pending_review->inactive",
+                "before": {"status": "pending_review"},
+                "after": {"status": "inactive"},
+                "closed_location_ids": [self.location.pk],
+            },
+        )
+        active = self._log(
+            description=f"Historical box qualified as active: {self.box.global_code}",
+            metadata={
+                "box_id": self.box.pk,
+                "transition": "pending_review->active",
+                "before": {"status": "pending_review"},
+                "after": {"status": "active"},
+                "closed_location_ids": [],
+                "movement_id": 9404,
+            },
+        )
+
+        response = self._admin_get("?period=all").json()
+        rows = {row["created_at"]: row for row in response["results"]}
+        inactive_row = rows[inactive.created_at.isoformat()]
+        active_row = rows[active.created_at.isoformat()]
+        self.assertEqual(inactive_row["action_code"], "box_qualified_inactive")
+        self.assertEqual(
+            inactive_row["sentence_key"], "auditActionBoxQualifiedInactiveText"
+        )
+        self.assertEqual(active_row["action_code"], "box_qualified_active")
+        self.assertEqual(
+            active_row["sentence_key"], "auditActionBoxQualifiedActiveText"
+        )
+
+        counts = {item["code"]: item["count"] for item in response["types"]}
+        self.assertEqual(counts.get("box_qualified_inactive"), 1)
+        self.assertEqual(counts.get("box_qualified_active"), 1)
+
+        inactive_type = self._admin_get(
+            "?period=all&type=box_qualified_inactive"
+        ).json()
+        self.assertEqual(inactive_type["total_count"], 1)
+        self.assertEqual(
+            inactive_type["results"][0]["action_code"], "box_qualified_inactive"
+        )
+
+    def test_unknown_pending_review_transition_keeps_the_inactive_fallback(self):
+        self._log(
+            description=f"Historical box transition recorded: {self.box.global_code}",
+            metadata={
+                "box_id": self.box.pk,
+                "transition": "pending_review->archived",
+                "before": {"status": "pending_review"},
+                "after": {"status": "archived"},
+            },
+        )
+        rows = self._results(self._admin_get("?period=all"))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["action_code"], "box_qualified_inactive")
 
     def test_location_block_actions_project_to_environment_sentences(self):
         expected = {

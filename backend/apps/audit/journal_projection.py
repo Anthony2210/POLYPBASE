@@ -200,7 +200,7 @@ def _classification(log):
             if transition.startswith("pending_review->"):
                 return (
                     "box_qualified_active"
-                    if transition.endswith("active")
+                    if transition == "pending_review->active"
                     else "box_qualified_inactive"
                 )
             if transition == "active->inactive":
@@ -326,13 +326,20 @@ def _classification(log):
         if description in account_codes:
             return account_codes[description]
 
-    if description.startswith("Institution species information enabled:"):
-        return (
-            "institution_species_enabled_on_strain_creation"
-            if metadata.get("source") == "institution_strain_creation"
-            or type(metadata.get("strain_id")) is int
-            else "institution_species_enabled_on_edit"
-        )
+    if (action, kind) == ("creation", "institution_species"):
+        source = metadata.get("source")
+        if source == "institution_species_edit":
+            return "institution_species_enabled_on_edit"
+        if source == "institution_strain_creation" or (
+            type(metadata.get("strain_id")) is int
+            and description.startswith("Institution species information enabled:")
+        ):
+            return "institution_species_enabled_on_strain_creation"
+        if source == "institution_species_resolution" or description.startswith(
+            "Institution species information enabled:"
+        ):
+            # The retired resolve endpoint could enable a profile without editing it.
+            return "institution_species_enabled_legacy"
 
     if kind in {"thermal_zone", "salinity_measurement"}:
         if description.startswith("Thermal zone created: "):
@@ -510,9 +517,33 @@ def _measurement_snapshot_pair(log, field):
     return {"before": safe_before, "after": safe_after}
 
 
-def _detail_facts(log, group_code):
-    allowed = DETAIL_FIELDS.get(group_code, set())
+def _species_edit_details(metadata):
+    changes = metadata.get("changes")
+    if not isinstance(changes, dict):
+        return {}
+    details = {}
+    name = changes.get("scientific_name")
+    if isinstance(name, dict):
+        before = _safe_text(name.get("before"))
+        after = _safe_text(name.get("after"))
+        if before and after and before != after:
+            details["scientific_name"] = {"before": before, "after": after}
+    aphia = changes.get("worms_aphia_id")
+    if isinstance(aphia, dict) and {"before", "after"} <= aphia.keys():
+        before, after = aphia["before"], aphia["after"]
+        if before != after and all(
+            value is None or (type(value) is int and value >= 1)
+            for value in (before, after)
+        ):
+            details["worms_aphia_id"] = {"before": before, "after": after}
+    return details
+
+
+def _detail_facts(log, group_code, action_code):
     metadata = _metadata(log)
+    if action_code == "institution_species_updated":
+        return _species_edit_details(metadata)
+    allowed = DETAIL_FIELDS.get(group_code, set())
     values = metadata.get("valeurs")
     values = values if isinstance(values, dict) else {}
     changes = metadata.get("modifications")
@@ -929,9 +960,12 @@ def _build_projection(
     person=None,
     author_name="",
     species_name=None,
+    profile_name=None,
     strain_code=None,
 ):
     action_code = _classification(log)
+    if action_code == "institution_species_updated" and profile_name:
+        species_name = profile_name
     group_code = _group_for(log, action_code)
     if group_code not in GROUPS:
         group_code = "references"
@@ -944,7 +978,9 @@ def _build_projection(
         species_name=species_name,
         strain_code=strain_code,
     )
-    detail_facts = _detail_facts(log, group_code)
+    detail_facts = _detail_facts(log, group_code, action_code)
+    if name_change := detail_facts.get("scientific_name"):
+        facts["species"] = name_change["after"]
     search_parts = [
         str(value) for value in facts.values() if isinstance(value, (str, int, float))
     ]
@@ -1131,7 +1167,9 @@ def _resolver_maps(logs, organization_id):
     )
     species_by_id = {}
     reference_species_by_id = {}
+    profiles_by_id = {}
     for row in species_rows:
+        profiles_by_id[row.pk] = row.scientific_name
         species_by_id[row.id] = row.species.scientific_name
         species_by_id[row.species_id] = row.species.scientific_name
         reference_species_by_id[row.species_id] = row.species.scientific_name
@@ -1149,6 +1187,7 @@ def _resolver_maps(logs, organization_id):
         species_by_id,
         strain_codes_by_id,
         reference_species_by_id,
+        profiles_by_id,
     )
 
 
@@ -1224,6 +1263,7 @@ def build_batch_projections(batch, organization_id, *, snapshots=None):
         species_by_id,
         strain_codes_by_id,
         reference_species_by_id,
+        profiles_by_id,
     ) = _resolver_maps(batch, organization_id)
     for log in batch:
         stored_author, stored_location = snapshots.get(log.pk, ("", ""))
@@ -1247,6 +1287,7 @@ def build_batch_projections(batch, organization_id, *, snapshots=None):
             person=target_user,
             author_name=stored_author or author_names_by_id.get(log.user_id) or "",
             species_name=species_name,
+            profile_name=profiles_by_id.get(_object_pk(log, "institution_species")),
             strain_code=strain_code,
         )
         yield log, projected, flags

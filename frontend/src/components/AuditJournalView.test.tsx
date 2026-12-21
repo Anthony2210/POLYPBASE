@@ -180,6 +180,7 @@ describe('AuditJournalView', () => {
     expect(onOpenBoxByCode).toHaveBeenCalledWith('JRN-AAA-1.001');
   });
 
+
   it('renders the removed movement detail from typed facts', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({
@@ -216,6 +217,83 @@ describe('AuditJournalView', () => {
       ),
     ).toBeTruthy();
   });
+
+  it.each<{
+    variant: string;
+    title: string;
+    facts?: JournalEntry['facts'];
+    details: JournalEntry['details'];
+    detailText?: RegExp;
+  }>([
+    {
+      variant: 'WormsLinked',
+      title: 'Référence WoRMS liée à Aurelia fixture',
+      details: { worms_aphia_id: 1001 },
+      detailText: /AphiaID 1001/u,
+    },
+    {
+      variant: 'WormsChanged',
+      title: 'Référence WoRMS changée pour Aurelia fixture',
+      details: { worms_aphia_id: { before: 1001, after: 1002 } },
+      detailText: /AphiaID.*1001.*→.*1002/u,
+    },
+    {
+      variant: 'WormsRemoved',
+      title: 'Référence WoRMS retirée de Aurelia fixture',
+      details: { worms_aphia_id: 1002 },
+      detailText: /AphiaID 1002/u,
+    },
+    {
+      variant: 'NameChanged',
+      title: "Nom de l'espèce changé : Fixture alpha → Fixture beta",
+      facts: { before: 'Fixture alpha', after: 'Fixture beta' },
+      details: {},
+    },
+    {
+      variant: 'Updated',
+      title: 'Fiche de l’espèce Aurelia fixture modifiée dans la structure',
+      details: {
+        scientific_name: { before: 'Fixture alpha', after: 'Aurelia fixture' },
+        worms_aphia_id: { before: 1003, after: null },
+      },
+      detailText:
+        /Nom scientifique.*Fixture alpha.*→.*Aurelia fixture.*AphiaID.*1003.*→.*aucun/u,
+    },
+  ])(
+    'renders the species edit $variant title and plain-text details',
+    async ({ variant, title, facts, details, detailText }) => {
+      vi.mocked(apiGet).mockResolvedValueOnce(
+        makeResponse({
+          results: [
+            makeEntry({
+              box: null,
+              location: null,
+              action_code: 'institution_species_updated',
+              group: 'references',
+              sentence_key: `auditActionInstitutionSpecies${variant}Text`,
+              facts: facts ?? { species: 'Aurelia fixture' },
+              details,
+            }),
+          ],
+        }),
+      );
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode="admin"
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+
+      const row = await screen.findByRole('article');
+      expect(row.textContent).toContain(title);
+      if (detailText) expect(row.textContent).toMatch(detailText);
+      expect(within(row).queryByRole('link')).toBeNull();
+    },
+  );
+
 
   it('offers correction only for rows carrying the scoped measurement handle', async () => {
     const editableMeasurement = {
@@ -432,6 +510,48 @@ describe('AuditJournalView', () => {
     expect(within(list).queryAllByRole('button')).toHaveLength(0);
     expect(list.querySelector('.is-expanded')).toBeNull();
     expect(list.querySelector('[aria-controls]')).toBeNull();
+  });
+
+  it('distinguishes legacy species associations from registrations in the Type filter', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        types: [
+          {
+            code: 'institution_species_registered',
+            group: 'references',
+            sentence_key: 'auditActionInstitutionSpeciesRegisteredText',
+            count: 1,
+          },
+          {
+            code: 'institution_species_enabled_legacy',
+            group: 'references',
+            sentence_key: 'auditActionInstitutionSpeciesEnabledLegacyText',
+            count: 1,
+          },
+        ],
+      }),
+    );
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+      />,
+    );
+    await screen.findByRole('article');
+    fireEvent.click(screen.getByRole('button', { name: /Type/i }));
+    const options = within(screen.getByRole('dialog', { name: 'Type' }));
+    expect(
+      options.getByRole('checkbox', {
+        name: /Espèce enregistrée dans la structure/u,
+      }),
+    ).toBeTruthy();
+    expect(
+      options.getByRole('checkbox', {
+        name: /Informations d’espèce activées dans la structure/u,
+      }),
+    ).toBeTruthy();
   });
 
   it('supports Type dropdown shortcuts, greyed 0-count types, Personne filter, Period presets, and custom date validation', async () => {
