@@ -131,6 +131,7 @@ PLANNING_STATUS_LABELS = (
     "apps.cultures.test_overview_weekly_planning",
     "apps.cultures.test_box_planned_weekday_bulk",
     "apps.cultures.test_planned_weekday_history",
+    "apps.cultures.test_missing_measurement_weeks",
 )
 # Migration 0020: the weekly slot frees bonus initial counts on PostgreSQL, and
 # its rollback guard refuses a week mixing a bonus and a regular record.

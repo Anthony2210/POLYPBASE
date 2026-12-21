@@ -30,6 +30,9 @@ from apps.cultures.box_donation_api import (
     BoxDonationPreflightAPIView,
 )
 from apps.cultures.history_api import BoxHistoryAPIView
+from apps.cultures.missing_measurement_weeks_api import (
+    BoxMissingMeasurementWeeksAPIView,
+)
 from apps.cultures.label_printing_api import BoxLabelPrintConfirmationAPIView
 from apps.cultures.dna_validation_api import (
     BoxDnaValidationAPIView,
@@ -424,6 +427,11 @@ urlpatterns = [
         "boxes/<int:box_id>/measurements/<int:pk>/",
         BoxMeasurementDetailAPIView.as_view(),
         name="api_box_measurement_detail",
+    ),
+    path(
+        "boxes/<int:box_id>/missing-measurement-weeks/",
+        BoxMissingMeasurementWeeksAPIView.as_view(),
+        name="api_box_missing_measurement_weeks",
     ),
     path(
         "boxes/<int:box_id>/subcultures/code-preview/",
