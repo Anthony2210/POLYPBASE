@@ -249,14 +249,7 @@ async function captureZoneCases({
   await capture('zone-temperature-dialog');
 }
 
-async function captureScannerCases({
-  page,
-  go,
-  capture,
-  layout,
-  activate,
-  boxPath,
-}) {
+async function captureScannerCases({ page, go, capture, layout, activate }) {
   if (layout === 'desktop') return;
 
   if (layout === 'phone') {
@@ -302,7 +295,7 @@ async function captureScannerCases({
     });
     await result.waitFor();
     await capture('phone-scanner-search-result');
-    const boxUrl = new URL(boxPath, page.url()).href;
+    const boxUrl = new URL(pathForBox(volumeBox), page.url()).href;
     await activate(result);
     await page.waitForURL(boxUrl);
     await page.locator(boxIdentity).waitFor();
@@ -317,7 +310,6 @@ export async function captureLabCases({
   capture,
   width,
   hasTouch,
-  boxPath,
   zoneId,
   waitForImage,
 }) {
@@ -352,7 +344,7 @@ export async function captureLabCases({
 
     await captureBoxCases({ page, goBox, capture, layout });
     await captureZoneCases({ page, go, capture, layout, zoneId, activate });
-    await captureScannerCases({ page, go, capture, layout, activate, boxPath });
+    await captureScannerCases({ page, go, capture, layout, activate });
     await go('/', home);
   } catch (error) {
     throw new Error(`Lab visual cases failed at ${width}px (${layout})`, {

@@ -411,7 +411,6 @@ async function captureDevice(browser, device, save, options) {
         capture,
         width,
         hasTouch,
-        boxPath,
         zoneId,
         waitForImage,
       };
