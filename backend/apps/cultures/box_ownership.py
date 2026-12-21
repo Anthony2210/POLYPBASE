@@ -1,11 +1,13 @@
 """Global biological Box identity and institutional ownership episodes.
 
-Internal foundation (Transfer v2 milestone 1). There is no ownership
-transition, no destination materialization and no cross-institution read
-access here. The donation proposal workflow (milestone 2) enrolls origin Boxes
+Internal foundation (Transfer v2 milestone 1). Each institution holds an
+identity through one Box row; a return reuses that row. There is no reception
+workflow, no destination materialization and no cross-institution read access
+here. The donation proposal workflow (milestone 2) enrolls origin Boxes
 through ``enroll_origin_box_as_admin``; future acceptance consumes the rest.
 """
 
+from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import connection, transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -64,7 +66,7 @@ def _enroll_origin_box(*, organization, box):
     )
     if locked is None:
         _refuse("Box is not in the active institution.", code="box_not_in_organization")
-    existing = BoxOwnershipEpisode.objects.filter(local_box_id=locked.pk).first()
+    existing = latest_episode_of_box(locked)
     if existing is not None:
         if existing.organization_id != organization.pk:
             _refuse("Box ownership history contradicts its institution.")
@@ -188,9 +190,107 @@ def verify_ownership_chain(identity):
             problems.append("same_institution_succession")
         if previous.ended_at is None or previous.ended_at != following.started_at:
             problems.append("discontinuous_succession")
+    rows_by_institution = {}
+    for episode in episodes:
+        rows_by_institution.setdefault(episode.organization_id, set()).add(
+            episode.local_box_id
+        )
+    if any(len(rows) > 1 for rows in rows_by_institution.values()):
+        problems.append("representation_not_reused")
     for episode in episodes:
         if episode.local_box.organization_id != episode.organization_id:
             problems.append("representation_institution_mismatch")
         if episode.local_box.global_identity_id != identity.box_identity_id:
             problems.append("identity_mismatch")
     return problems
+
+
+def latest_episode_of_box(box):
+    """The Box row's most recent episode (current or ended), or None.
+
+    A reused row represents several episodes of one chain; only the latest
+    tells whether this row holds the Box now.
+    """
+    return (
+        BoxOwnershipEpisode.objects.filter(local_box_id=box.pk)
+        .order_by("-sequence")
+        .first()
+    )
+
+
+def former_representation(identity, organization):
+    """``organization``'s own Box row for ``identity``, or None.
+
+    Scoped to one institution: it never returns another holder's row, so it
+    grants no cross-institution access.
+    """
+    episode = (
+        BoxOwnershipEpisode.objects.filter(
+            identity=identity, organization_id=organization.pk
+        )
+        .select_related("local_box")
+        .order_by("-sequence")
+        .first()
+    )
+    return episode.local_box if episode is not None else None
+
+
+@transaction.atomic
+def append_ownership_episode(
+    *,
+    identity,
+    organization,
+    handoff_at,
+    local_box=None,
+    arrival_proposal=None,
+    arrival_transfer_id=None,
+    arrival_item_id=None,
+):
+    """Close the current episode and open the next one at ``handoff_at``.
+
+    Internal building block for a future reception: it authorizes nobody,
+    writes no audit, and changes no Box field, status, location, record or
+    Local ID. Callers must already have authorized both institutions and
+    must audit in the same transaction.
+
+    On a return, ``organization``'s former row is reused (``local_box`` may be
+    omitted; a different row is refused), so its Local ID comes back with it.
+    A first arrival needs the receiver's own row, already carrying the
+    chain's Global ID. The model save enforces the chain rules again.
+    """
+    locked = GlobalBoxIdentity.objects.select_for_update().get(pk=identity.pk)
+    current = BoxOwnershipEpisode.objects.filter(
+        identity=locked, ended_at__isnull=True
+    ).first()
+    if current is None:
+        _refuse("This Box has no current owner.")
+    if current.organization_id == organization.pk:
+        _refuse("This institution already holds the Box.")
+    former = former_representation(locked, organization)
+    if former is not None:
+        if local_box is not None and local_box.pk != former.pk:
+            _refuse(
+                "A returning Box must reuse the institution's former representation.",
+                code="box_representation_not_reused",
+            )
+        local_box = former
+    elif local_box is None:
+        _refuse(
+            "A first arrival needs the receiving institution's own Box row.",
+            code="box_representation_required",
+        )
+    try:
+        current.ended_at = handoff_at
+        current.save(update_fields=["ended_at"])
+        return BoxOwnershipEpisode.objects.create(
+            identity=locked,
+            sequence=current.sequence + 1,
+            organization_id=organization.pk,
+            local_box=local_box,
+            started_at=handoff_at,
+            arrival_proposal=arrival_proposal,
+            arrival_transfer_id=arrival_transfer_id,
+            arrival_item_id=arrival_item_id,
+        )
+    except ModelValidationError as error:
+        _refuse(" ".join(error.messages))

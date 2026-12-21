@@ -154,34 +154,21 @@ class ChainTests(BoxOwnershipTestCase):
             box.refresh_from_db()
             self.assertEqual((box.organization_id, box.global_code), (org.pk, code))
 
-    def test_return_to_a_appends_new_representation_without_overwriting_a1(self):
+    def test_return_to_a_reuses_a1_without_rebinding_its_first_episode(self):
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
         b1 = self.succeed(a1, self.org_b, self.b1)
-        returned_box = Box.objects.create(
-            organization=self.org_a,
-            strain=self.strain,
-            global_code="OWN-A.003",
-            box_number="003",
-        )
-        # One unmerged row per institution can hold the Global ID. Keep the
-        # first episode on its historical row and retire that row in this fixture.
-        Box.objects.filter(pk=self.a1.pk).update(
-            merged_into=returned_box, status=Box.Status.INACTIVE, thermal_zone=None
-        )
-        Box.objects.filter(pk=returned_box.pk).update(
-            global_identity_id=self.a1.global_identity_id
-        )
-        returned_box.refresh_from_db()
-        a2 = self.succeed(b1, self.org_a, returned_box)
+        a3 = self.succeed(b1, self.org_a, self.a1)
         a1 = self.refresh(a1)
         self.assertEqual((a1.local_box_id, a1.sequence), (self.a1.pk, 1))
         self.assertIsNotNone(a1.ended_at)
         self.assertEqual(
-            (a2.local_box_id, a2.sequence, a2.organization_id),
-            (returned_box.pk, 3, self.org_a.pk),
+            (a3.local_box_id, a3.sequence, a3.organization_id),
+            (self.a1.pk, 3, self.org_a.pk),
         )
         self.assertEqual(verify_ownership_chain(a1.identity), [])
-        self.assertEqual(self.a1.ownership_episode.pk, a1.pk)
+        self.assertEqual(
+            list(self.a1.ownership_episodes.order_by("sequence")), [a1, a3]
+        )
 
     def test_chronological_provenance_is_preserved(self):
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
@@ -259,10 +246,10 @@ class InvalidRelationshipTests(BoxOwnershipTestCase):
                 local_box=self.b1,
             )
 
-    def test_box_cannot_represent_two_episodes(self):
+    def test_box_cannot_represent_two_chains(self):
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
         other = GlobalBoxIdentity.objects.create()
-        with self.assertRaises(IntegrityError), transaction.atomic():
+        with self.assertRaises(ModelValidationError), transaction.atomic():
             self.create(
                 identity=other, sequence=1, organization=self.org_a, local_box=self.a1
             )
@@ -366,6 +353,7 @@ class InvalidRelationshipTests(BoxOwnershipTestCase):
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
         b1 = self.succeed(a1, self.org_b, self.b1)
         other = enroll_origin_box(organization=self.org_a, box=self.a2)
+        c2 = self.box(self.org_c, "OWN-C.002", global_identity=self.a2.global_identity)
         at = timezone.now() + timedelta(days=3)
         other.ended_at = at
         other.save(update_fields=["ended_at"])
@@ -374,7 +362,7 @@ class InvalidRelationshipTests(BoxOwnershipTestCase):
                 identity=other.identity,
                 sequence=2,
                 organization=self.org_c,
-                local_box=self.c1,
+                local_box=c2,
                 started_at=at,
                 arrival_transfer_id=b1.arrival_transfer_id,
                 arrival_item_id=b1.arrival_item_id,
@@ -554,7 +542,7 @@ class LegacyBoxCompatibilityTests(BoxOwnershipTestCase):
         box_before = list(box_before)
         a1 = enroll_origin_box(organization=self.org_a, box=self.a1)
         b1 = self.succeed(a1, self.org_b, self.b1)
-        self.succeed(b1, self.org_a, self.a2)
+        self.succeed(b1, self.org_a, self.a1)  # a return reuses A's row
         after = {
             model: list(model.objects.order_by("pk").values()) for model in tracked
         }

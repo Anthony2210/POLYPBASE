@@ -1465,13 +1465,17 @@ class ProtectedOwnershipEpisodeQuerySet(models.QuerySet):
 
 
 class BoxOwnershipEpisode(models.Model):
-    """One institution's local representation of a GlobalBoxIdentity.
+    """One institution's holding period of a GlobalBoxIdentity.
 
-    Episodes form a gapless chronological sequence per identity. A return to a
-    previous institution appends a new episode with a new local Box; earlier
-    episodes are never rebound. Sequence 1 is the origin representation and has
-    no arrival provenance; later episodes cite the Transfer v2 item that carried
-    the Box. The current operational owner is the single episode without end.
+    Episodes form a gapless chronological sequence per identity. Each
+    institution holds the identity through one local Box row: a return to a
+    previous institution appends a new episode on that institution's former
+    row (same row, same Local ID), never on a second row, and a row never moves
+    to another institution. Earlier episodes are never rebound. Sequence 1 is
+    the origin representation and has no arrival provenance; later episodes
+    cite either the Transfer v2 item or the in-installation donation proposal
+    that carried the Box. The current operational owner is the single episode
+    without end.
     """
 
     identity = models.ForeignKey(
@@ -1487,10 +1491,11 @@ class BoxOwnershipEpisode(models.Model):
         related_name="box_ownership_episodes",
         editable=False,
     )
-    local_box = models.OneToOneField(
+    # Not one-to-one: a returning identity reuses its institution's row.
+    local_box = models.ForeignKey(
         Box,
         on_delete=models.PROTECT,
-        related_name="ownership_episode",
+        related_name="ownership_episodes",
         editable=False,
     )
     # NULL means unknown, never reconstructed: an origin episode recorded for
@@ -1502,6 +1507,15 @@ class BoxOwnershipEpisode(models.Model):
     # another installation.
     arrival_transfer_id = models.UUIDField(null=True, blank=True, editable=False)
     arrival_item_id = models.UUIDField(null=True, blank=True, editable=False)
+    # In-installation provenance: the donation proposal that carried the Box.
+    arrival_proposal = models.ForeignKey(
+        "BoxDonationProposal",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="arrival_episodes",
+        editable=False,
+    )
     recorded_at = models.DateTimeField(default=timezone.now, editable=False)
 
     objects = ProtectedOwnershipEpisodeQuerySet.as_manager()
@@ -1524,6 +1538,16 @@ class BoxOwnershipEpisode(models.Model):
                 condition=Q(arrival_transfer_id__isnull=False),
                 name="box_ownership_arrival_unique",
             ),
+            models.UniqueConstraint(
+                fields=["arrival_proposal"],
+                condition=Q(arrival_proposal__isnull=False),
+                name="box_ownership_arrival_proposal_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["local_box"],
+                condition=Q(ended_at__isnull=True),
+                name="box_ownership_single_current_per_box",
+            ),
             models.CheckConstraint(
                 condition=Q(sequence__gte=1),
                 name="box_ownership_sequence_positive",
@@ -1534,11 +1558,20 @@ class BoxOwnershipEpisode(models.Model):
                         sequence=1,
                         arrival_transfer_id__isnull=True,
                         arrival_item_id__isnull=True,
+                        arrival_proposal__isnull=True,
                     )
                     | Q(
                         sequence__gt=1,
                         arrival_transfer_id__isnull=False,
                         arrival_item_id__isnull=False,
+                        arrival_proposal__isnull=True,
+                        started_at__isnull=False,
+                    )
+                    | Q(
+                        sequence__gt=1,
+                        arrival_transfer_id__isnull=True,
+                        arrival_item_id__isnull=True,
+                        arrival_proposal__isnull=False,
                         started_at__isnull=False,
                     )
                 ),
@@ -1571,7 +1604,7 @@ class BoxOwnershipEpisode(models.Model):
     def _validate_new_episode(self):
         box = (
             Box.objects.select_for_update()
-            .only("organization_id", "merged_into_id")
+            .only("organization_id", "merged_into_id", "global_identity_id")
             .get(pk=self.local_box_id)
         )
         if box.organization_id != self.organization_id:
@@ -1597,6 +1630,7 @@ class BoxOwnershipEpisode(models.Model):
             raise ValidationError(
                 "Ownership episodes must extend the chain without gaps."
             )
+        self._validate_representation(box)
         if previous is None:
             return
         if previous.organization_id == self.organization_id:
@@ -1604,6 +1638,56 @@ class BoxOwnershipEpisode(models.Model):
         if previous.ended_at is None or previous.ended_at != self.started_at:
             raise ValidationError(
                 "The previous owner must end exactly when the next owner starts."
+            )
+        if self.arrival_proposal_id is not None:
+            self._validate_arrival_proposal(previous)
+
+    def _validate_representation(self, box):
+        """One row per institution and identity; one chain per row.
+
+        Runs under the identity and Box locks taken by ``save``, so two
+        writers cannot both pass these reads for the same chain or row.
+        """
+        box_identity_id = (
+            GlobalBoxIdentity.objects.filter(pk=self.identity_id)
+            .values_list("box_identity_id", flat=True)
+            .get()
+        )
+        if box_identity_id is None and self.sequence > 1:
+            raise ValidationError(
+                "Only a chain linked to a Global ID can change institution."
+            )
+        if box_identity_id is not None and box.global_identity_id != box_identity_id:
+            raise ValidationError(
+                "A local representation must carry the chain's Global ID."
+            )
+        episodes = type(self).objects.filter(local_box_id=self.local_box_id)
+        if episodes.exclude(identity_id=self.identity_id).exists():
+            raise ValidationError("A Box represents a single ownership chain.")
+        if (
+            type(self)
+            .objects.filter(
+                identity_id=self.identity_id, organization_id=self.organization_id
+            )
+            .exclude(local_box_id=self.local_box_id)
+            .exists()
+        ):
+            raise ValidationError(
+                "A returning Box must reuse the institution's former representation."
+            )
+
+    def _validate_arrival_proposal(self, previous):
+        proposal = BoxDonationProposal.objects.only(
+            "identity_id", "destination_organization_id", "source_episode_id"
+        ).get(pk=self.arrival_proposal_id)
+        if (
+            proposal.identity_id != self.identity_id
+            or proposal.destination_organization_id != self.organization_id
+            or proposal.source_episode_id != previous.pk
+        ):
+            raise ValidationError(
+                "The arrival proposal must donate this chain's previous episode "
+                "to this institution."
             )
 
     def _validate_closing(self, update_fields):

@@ -418,11 +418,19 @@ class OwnershipIdentityHealthTests(IdentityLinkTestCase):
         ):
             box = self.box(org, number, box_identity)
             Box.objects.filter(pk=box.pk).update(status=Box.Status.INACTIVE)
-            episode = BoxOwnershipEpisode.objects.create(
-                identity=GlobalBoxIdentity.objects.create(box_identity=chain_identity),
-                sequence=1,
-                organization=org,
-                local_box=box,
+            # bulk_create bypasses the save guard that now refuses a mismatch:
+            # these rows stand for legacy data the health check must report.
+            (episode,) = BoxOwnershipEpisode.objects.bulk_create(
+                [
+                    BoxOwnershipEpisode(
+                        identity=GlobalBoxIdentity.objects.create(
+                            box_identity=chain_identity
+                        ),
+                        sequence=1,
+                        organization=org,
+                        local_box=box,
+                    )
+                ]
             )
             self.assertEqual(verify_ownership_chain(episode.identity), problems)
 
