@@ -930,7 +930,7 @@ for (const viewport of [
       );
       assert.equal(
         rule(
-          '.dialog :global(.box-dialog--qr) :global(.qr-label-selection-actions) button',
+          '.dialog:global(.box-dialog--qr) :global(.qr-label-selection-actions) button',
           viewport,
           qrModuleRules,
         ).background,
@@ -939,7 +939,7 @@ for (const viewport of [
       assert.equal(
         resolveControlSizes(
           rule(
-            '.dialog :global(.box-dialog--qr) :global(.qr-label-modal-actions) button',
+            '.dialog:global(.box-dialog--qr) :global(.qr-label-modal-actions) button',
             viewport,
             qrModuleRules,
           )['min-height'],

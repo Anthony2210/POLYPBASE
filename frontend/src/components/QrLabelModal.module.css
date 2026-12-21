@@ -1,11 +1,11 @@
 @layer components {
   @media screen {
-    .dialog :global(.box-dialog--qr) :global(.box-dialog-heading) h2 {
+    .dialog:global(.box-dialog--qr) :global(.box-dialog-heading) h2 {
       font-style: normal;
       font-size: var(--font-size-ui-120);
     }
 
-    .dialog :global(.box-dialog--qr) :global(.box-dialog-body) {
+    .dialog:global(.box-dialog--qr) :global(.box-dialog-body) {
       gap: var(--space-4);
     }
 
@@ -69,8 +69,7 @@
       justify-content: start;
     }
 
-    .dialog
-      :global(.box-dialog--qr)
+    .dialog:global(.box-dialog--qr)
       :global(.qr-label-selection-actions)
       button {
       font-size: var(--font-size-ui-080);
@@ -78,7 +77,7 @@
       color: var(--color-ink-soft);
     }
 
-    .dialog :global(.box-dialog--qr) :global(.qr-label-modal-actions) button {
+    .dialog:global(.box-dialog--qr) :global(.qr-label-modal-actions) button {
       color: var(--color-ink-soft);
       font-weight: var(--font-weight-semibold-strong);
     }
@@ -96,8 +95,7 @@
         gap: var(--space-1);
       }
 
-      .dialog
-        :global(.box-dialog--qr)
+      .dialog:global(.box-dialog--qr)
         :global(.qr-label-selection-actions)
         button {
         min-height: var(--control-height-base);
@@ -110,14 +108,13 @@
         background: var(--color-surface-subtle);
       }
 
-      .dialog :global(.box-dialog--qr) :global(.qr-label-modal-actions) button {
+      .dialog:global(.box-dialog--qr) :global(.qr-label-modal-actions) button {
         min-height: var(--control-height-base);
         padding-inline: var(--space-2);
         font-size: var(--font-size-ui-086);
       }
 
-      .dialog
-        :global(.box-dialog--qr)
+      .dialog:global(.box-dialog--qr)
         :global(.qr-label-modal-actions)
         button:last-child {
         color: var(--color-primary);
