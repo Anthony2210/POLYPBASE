@@ -173,13 +173,16 @@ export async function captureAdminCases({ page, go, capture, width }) {
   const location = page
     .locator(`${locationTable} tbody tr`)
     .filter({ hasText: 'Demo Volume 15 C' });
-  await location.locator('.lab-location-action:not(.is-danger)').click();
+  const locationActions = location.locator('.row-action-menu-trigger');
+  await locationActions.click();
+  await page.getByRole('menuitem', { name: 'Modifier', exact: true }).click();
   const editRow = page.locator('.lab-location-edit-row');
   await editRow.waitFor();
   await page.mouse.move(0, 0);
   await capture('admin-locations-inline-edit');
   await editRow.locator('.lab-location-row-actions .secondary-button').click();
-  await location.locator('.lab-location-action.is-danger').click();
+  await locationActions.click();
+  await page.getByRole('menuitem', { name: 'Supprimer', exact: true }).click();
   const deleteLocation = '.lab-location-delete-modal';
   await recordDialog(
     'admin-locations-delete-blocked',
