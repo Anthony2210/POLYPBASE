@@ -56,7 +56,9 @@ box code is missing, use the box-free fallback regardless of movement kind.
 `box_movement_inserted` projects to both journals with the scoped box code and
 an FR/EN/JA headline. Its receipt records the new movement, period split, any
 change to the next movement's departure or the current zone, and the original
-deactivation audit ID when it proves the destination period's endpoint. These
+deactivation audit ID when it proves the destination period's endpoint. The
+departure change distinguishes previously stored links, links proved before
+the split, and the persisted links after it. These
 internal details are not public journal facts, and previous audits are unchanged.
 
 For `institution_species_updated`, use only the allowlisted scientific-name

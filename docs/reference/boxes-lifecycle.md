@@ -86,7 +86,7 @@ At most one `ordinary` movement is allowed per box and Europe/Paris ISO week (Mo
 
 `QuerySet.update()` and `bulk_update()` through the normal manager reject `moved_at`, `kind`, and `iso_week_start`. `bulk_create()` does not compute the key: the caller must supply a consistent key for `ordinary`, or the database rejects the write. The PostgreSQL `CHECK` and uniqueness constraint also cover upserts, fixtures (`save_base(raw=True)`), the base manager, and direct SQL writes. These paths bypass the service and do not guarantee permissions, period links, or audits. They do not replace the service. `ignore_conflicts=True` can skip an invalid row on SQLite; on PostgreSQL it does not hide a `CHECK` failure. `0014` repairs no data and fails if an inconsistent ordinary row already exists. `ParisMovementWeekStart` is retained for migration serialization.
 
-New movements reference the periods they wrote (`origin_location`, `destination_location`). An ambiguous origin stays `NULL`. Historical links are never reconstructed.
+New movements reference the periods they wrote (`origin_location`, `destination_location`). An ambiguous origin stays `NULL`. There is no bulk backfill of historical links; past insertion can persist exact links on the one next movement it rewrites.
 
 ## Correcting a movement
 
@@ -113,8 +113,14 @@ that ISO week, including one with unestablished provenance, blocks insertion.
 Both the date and the affected period must have sufficient lifecycle evidence.
 The transaction has three possible outcomes:
 
-- Before a proven next movement: split the period, replace only the next
-  movement's departure and origin link, and leave the current zone unchanged.
+- Before a proven next movement: split the period, replace the next movement's
+  departure and origin link, and leave its date, destination zone, and current
+  box location unchanged. An absent link can be proved only by a unique period
+  in the same box and zone ending (origin) or starting (destination) exactly
+  at the next movement's stored instant. Refuse mismatches, ambiguity, unknown
+  ends, and non-positive periods. An inconsistent stored link is never replaced
+  by a fallback match. The operation stores both links on the rewritten
+  movement and audits the stored, proven, and resulting links.
 - In the active open period without a later movement: open the destination
   period and update the current zone. The response flag is `true` only here.
 - In the inactive box's last closed period: keep the exact audited deactivation

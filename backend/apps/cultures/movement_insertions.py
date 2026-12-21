@@ -31,6 +31,7 @@ from .movement_corrections import (
     _zone_ref,
 )
 from .movement_history_locks import lock_movement_history
+from .movement_period_proof import prove_movement_period_links
 
 PARIS = MOVEMENT_WEEK_TIME_ZONE
 DEACTIVATION = f"{Box.Status.ACTIVE}->{Box.Status.INACTIVE}"
@@ -166,16 +167,10 @@ def _prove_split(box, origin, next_movement, periods, transitions, audits, at):
             BoxMovement.Kind.UNCLASSIFIED,
         ):
             raise _lifecycle_barrier()
-        next_period = periods.get(next_movement.destination_location_id)
-        if (
-            next_movement.moved_at != end
-            or next_movement.origin_location_id != origin.pk
-            or next_movement.from_thermal_zone_id != origin.thermal_zone_id
-            or next_period is None
-            or next_period.starts_at != end
-            or next_period.thermal_zone_id != next_movement.to_thermal_zone_id
-        ):
+        proof = prove_movement_period_links(next_movement, periods)
+        if proof is None or proof[0].pk != origin.pk:
             raise _period_conflict()
+        _, next_period = proof
     elif end is not None:
         deactivation_id = _deactivation_proof(box, origin, barriers, audits)
         if deactivation_id is None:
@@ -293,6 +288,11 @@ def _plan(box, movements, periods, day, destination):
         audits,
         at,
     )
+    if next_period is not None and any(
+        m != next_movement and m.destination_location_id == next_period.pk
+        for m in movements
+    ):
+        raise _period_conflict()
     touched_period_ids = (
         [origin.pk] if next_period is None else [origin.pk, next_period.pk]
     )
@@ -325,19 +325,20 @@ def _plan(box, movements, periods, day, destination):
             _("The destination must differ from the origin zone."),
             error_code="movement_same_zone",
         )
-    return at, origin, next_movement, deactivation_id
+    return at, origin, next_movement, next_period, deactivation_id
 
 
 def _departure(movement):
     return {
         "from_thermal_zone_id": movement.from_thermal_zone_id,
         "origin_location_id": movement.origin_location_id,
+        "destination_location_id": movement.destination_location_id,
         "revision": movement.revision,
     }
 
 
 def _apply_insertion(box, user, destination, notes, plan):
-    at, origin, next_movement, deactivation_id = plan
+    at, origin, next_movement, next_period, deactivation_id = plan
     previous_end = origin.ends_at
     current_changed = previous_end is None
     origin_before = _period_values(origin, box.organization_id)
@@ -355,13 +356,23 @@ def _apply_insertion(box, user, destination, notes, plan):
         before = _departure(next_movement)
         next_movement.from_thermal_zone = destination
         next_movement.origin_location = destination_period
+        next_movement.destination_location = next_period
         next_movement.revision += 1
         next_movement.save(
-            update_fields=["from_thermal_zone", "origin_location", "revision"]
+            update_fields=[
+                "from_thermal_zone",
+                "origin_location",
+                "destination_location",
+                "revision",
+            ]
         )
         departure_change = {
             "movement_id": next_movement.pk,
             "before": before,
+            "proven_periods_before": {
+                "origin_location_id": origin.pk,
+                "destination_location_id": next_period.pk,
+            },
             "after": _departure(next_movement),
         }
     # The next departure must release its unique origin link first.

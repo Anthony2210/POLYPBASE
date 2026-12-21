@@ -194,11 +194,17 @@ class MovementInsertionTests(MovementFixture, TestCase):
                 "before": {
                     "from_thermal_zone_id": self.a.pk,
                     "origin_location_id": self.origin.pk,
+                    "destination_location_id": following.destination_location_id,
                     "revision": 0,
+                },
+                "proven_periods_before": {
+                    "origin_location_id": self.origin.pk,
+                    "destination_location_id": following.destination_location_id,
                 },
                 "after": {
                     "from_thermal_zone_id": self.b.pk,
                     "origin_location_id": movement.destination_location_id,
+                    "destination_location_id": following.destination_location_id,
                     "revision": 1,
                 },
             },
@@ -339,11 +345,83 @@ class MovementInsertionTests(MovementFixture, TestCase):
             reactivate_box(box=self.box, thermal_zone=self.c, user=self.actor)
         self.assert_conflict("movement_lifecycle_barrier")
 
-    def test_missing_link_does_not_get_reconstructed(self):
+    def test_legacy_unlinked_movement_gets_exact_links_and_audit(self):
+        following = self.following_move()
+        original_audit = AuditLog.objects.get(metadata__movement_id=following.pk)
+        original_destination = following.destination_location_id
+        following.origin_location = None
+        following.destination_location = None
+        following.kind = BoxMovement.Kind.UNCLASSIFIED
+        following.save(
+            update_fields=["origin_location", "destination_location", "kind"]
+        )
+
+        movement, audit = self.successful_insert(changed=False)
+        following.refresh_from_db()
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.thermal_zone_id, self.c.pk)
+        self.assertEqual(following.kind, BoxMovement.Kind.UNCLASSIFIED)
+        self.assertEqual(following.moved_at, instant(date(2026, 4, 7)))
+        self.assertEqual(following.to_thermal_zone_id, self.c.pk)
+        self.assertEqual(following.from_thermal_zone_id, self.b.pk)
+        self.assertEqual(following.origin_location_id, movement.destination_location_id)
+        self.assertEqual(following.destination_location_id, original_destination)
+        self.assertEqual(
+            AuditLog.objects.get(pk=original_audit.pk).metadata, original_audit.metadata
+        )
+        change = audit.metadata["next_departure_change"]
+        self.assertIsNone(change["before"]["origin_location_id"])
+        self.assertIsNone(change["before"]["destination_location_id"])
+        self.assertEqual(
+            change["proven_periods_before"],
+            {
+                "origin_location_id": self.origin.pk,
+                "destination_location_id": original_destination,
+            },
+        )
+        self.assertEqual(
+            change["after"]["origin_location_id"], movement.destination_location_id
+        )
+        self.assertEqual(
+            change["after"]["destination_location_id"], original_destination
+        )
+
+    def test_legacy_movement_accepts_one_missing_link(self):
         following = self.following_move()
         following.origin_location = None
         following.save(update_fields=["origin_location"])
+        self.successful_insert(changed=False)
+
+    def test_ambiguous_legacy_destination_is_refused(self):
+        following = self.following_move()
+        following.destination_location = None
+        following.save(update_fields=["destination_location"])
+        BoxLocation.objects.create(
+            box=self.box, thermal_zone=self.c, starts_at=following.moved_at
+        )
         self.assert_conflict("movement_period_unproven")
+
+    def test_inconsistent_stored_link_cannot_fall_back_to_an_exact_period(self):
+        following = self.following_move()
+        following.destination_location = BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.c,
+            starts_at=following.moved_at + timedelta(hours=1),
+        )
+        following.save(update_fields=["destination_location"])
+        self.assert_conflict("movement_period_unproven")
+
+    def test_exact_legacy_destination_requires_a_valid_period_end(self):
+        following = self.following_move()
+        period = following.destination_location
+        following.destination_location = None
+        following.save(update_fields=["destination_location"])
+        for end_unknown, end in ((True, None), (False, period.starts_at)):
+            with self.subTest(end_unknown=end_unknown):
+                period.end_date_unknown = end_unknown
+                period.ends_at = end
+                period.save(update_fields=["end_date_unknown", "ends_at"])
+                self.assert_conflict("movement_period_unproven")
 
     def test_import_evidence_refused(self):
         following = self.following_move()
