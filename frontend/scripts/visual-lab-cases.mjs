@@ -197,6 +197,14 @@ async function captureZoneCases({
   }
 
   await go(zonePath, '.zone-probe-chart-section .probe-series-line');
+  await page.locator('.zone-probe-last-reading').waitFor();
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
   const probeRangeButton = page.locator('.zone-probe-range-button');
   await frame(probeRangeButton);
   await probeRangeButton.click();
