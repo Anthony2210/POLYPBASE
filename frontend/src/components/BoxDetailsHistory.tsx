@@ -347,7 +347,10 @@ function HistoryRow({
         <span className={styles.phoneEvent} aria-hidden="true">
           <span className={styles.record}>
             {row.kind === 'move'
-              ? t('movementEvent')
+              ? row.eventKind === 'deactivation' ||
+                row.eventKind === 'reactivation'
+                ? row.eventLabel
+                : t('movementEvent')
               : row.kind === 'subculture'
                 ? t('subcultureEvent')
                 : null}
@@ -438,29 +441,33 @@ function movementAccessibleLabel(
   t: Translator,
 ) {
   const eventWord = t('movementEvent');
-  const specific = row.eventLabel !== eventWord ? `${row.eventLabel} ` : '';
+  const lifecycle =
+    row.eventKind === 'deactivation' || row.eventKind === 'reactivation';
+  const title = lifecycle ? row.eventLabel : eventWord;
+  const specific =
+    !lifecycle && row.eventLabel !== eventWord ? `${row.eventLabel} ` : '';
   let summary: string;
 
   if (row.observationAnchor) {
-    summary = `${eventWord} ${specific}${row.to ?? missing}`;
+    summary = `${title} ${specific}${row.to ?? missing}`;
   } else if (row.eventKind === 'deactivation') {
-    summary = `${eventWord} ${specific}${
+    summary = `${title} ${specific}${
       row.from ? t('historyLocationExit').replace('{zone}', row.from) : missing
     }`;
   } else if (row.eventKind === 'reactivation') {
-    summary = `${eventWord} ${specific}${
+    summary = `${title} ${specific}${
       row.to ? t('historyLocationEntry').replace('{zone}', row.to) : missing
     }`;
   } else if (row.from) {
-    summary = `${eventWord} ${specific}${row.from} → ${row.to ?? missing}`;
+    summary = `${title} ${specific}${row.from} → ${row.to ?? missing}`;
   } else if (row.to) {
     const key =
       row.eventKind === 'initial_location'
         ? 'boxDetailsPlacedIn'
         : 'boxDetailsMovedTo';
-    summary = `${eventWord} ${specific}${t(key).replace('{destination}', row.to)}`;
+    summary = `${title} ${specific}${t(key).replace('{destination}', row.to)}`;
   } else {
-    summary = `${eventWord} ${specific}${missing}`;
+    summary = `${title} ${specific}${missing}`;
   }
 
   return row.context ? `${summary} ${row.context}` : summary;
@@ -495,7 +502,11 @@ function MovementSummary({
   t: Translator;
 }) {
   const eventWord = t('movementEvent');
-  const specificLabel = row.eventLabel !== eventWord ? row.eventLabel : null;
+  const lifecycle =
+    row.eventKind === 'deactivation' || row.eventKind === 'reactivation';
+  const title = lifecycle ? row.eventLabel : eventWord;
+  const specificLabel =
+    !lifecycle && row.eventLabel !== eventWord ? row.eventLabel : null;
   let details: ReactNode;
 
   if (row.observationAnchor) {
@@ -533,7 +544,7 @@ function MovementSummary({
 
   return (
     <>
-      <strong className={styles.summaryEvent}>{eventWord}</strong>
+      <strong className={styles.summaryEvent}>{title}</strong>
       <span className={styles.summaryDetails}>
         {specificLabel ? `${specificLabel} ` : null}
         {details}

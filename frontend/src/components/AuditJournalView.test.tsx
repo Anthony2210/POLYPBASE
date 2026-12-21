@@ -180,6 +180,43 @@ describe('AuditJournalView', () => {
     expect(onOpenBoxByCode).toHaveBeenCalledWith('JRN-AAA-1.001');
   });
 
+  it('renders the removed movement detail from typed facts', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            action_code: 'box_movement_removed',
+            group: 'boxes',
+            sentence_key: 'auditActionBoxMovementRemovedText',
+            details: {},
+            movement_removed: {
+              origin: 'Origin cabinet',
+              destination: 'Destination shelf',
+              moved_date: '2026-12-20',
+              reason: 'Moved in error',
+            },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    expect(
+      await screen.findByText(
+        'Origin cabinet → Destination shelf, le 2026-12-20 / Motif : Moved in error',
+      ),
+    ).toBeTruthy();
+  });
+
   it.each<{
     variant: string;
     title: string;

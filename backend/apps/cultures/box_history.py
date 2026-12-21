@@ -18,6 +18,7 @@ from .historical_location_transitions import (
     project_historical_transitions,
     project_starting_location,
 )
+from .movement_removal_history import without_intentionally_removed_references
 from .historical_movements import PROVENANCE, _plan
 from .read_only_snapshot import read_only_snapshot
 from .models import (
@@ -293,6 +294,7 @@ def _lifecycle_events(
     marker is the same wherever it is drawn.
     """
     # Numeric identity establishes lifecycle facts; legacy codes remain barriers.
+    audits = without_intentionally_removed_references(audits)
     audits = [
         audit
         for audit in audits
@@ -454,10 +456,12 @@ def _box_history(*, box, user):
     )
     by_movement = {m.pk: m for m in movements}
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
-    audits = list(
-        box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
-        .select_related("user")
-        .order_by("created_at", "pk")
+    audits = without_intentionally_removed_references(
+        list(
+            box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
+            .select_related("user")
+            .order_by("created_at", "pk")
+        )
     )
     recorded_movement_ids = _service_recorded_movement_ids(
         box=box, audits=audits, by_movement=by_movement, zones=zones, codes=codes

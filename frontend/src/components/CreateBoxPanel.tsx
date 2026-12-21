@@ -48,6 +48,20 @@ type PendingIntent =
 const DIALOG_FOCUSABLE_SELECTOR =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
+export function getCreateBoxFieldError(error: unknown, t: TFunction) {
+  const data = error instanceof ApiError ? error.data : null;
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const record = data as Record<string, unknown>;
+    if (
+      record.error_code === 'box_entered_on_in_future' ||
+      record.code === 'box_entered_on_in_future'
+    ) {
+      return t('createBoxEnteredOnFutureError');
+    }
+  }
+  return getErrorMessage(error, t('createBoxNotCreated'));
+}
+
 function hasFieldError(error: unknown) {
   const data = error instanceof ApiError ? error.data : null;
   return Boolean(
@@ -279,7 +293,7 @@ export default function CreateBoxPanel({
     if (refusal instanceof ApiError && refusal.status === 403)
       setError(t('createBoxForbidden'));
     else if (hasFieldError(refusal))
-      setError(getErrorMessage(refusal, t('createBoxNotCreated')));
+      setError(getCreateBoxFieldError(refusal, t));
     else setError(t('createBoxNotCreated'));
   }
 

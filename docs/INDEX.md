@@ -38,6 +38,7 @@ straight to the canonical page rather than through a compatibility stub.
 | Restore an anonymized production backup locally to test with real volumes | [Local production copy](operations/local-prod-copy.md) |
 | Release, backups, migration broker, dedicated migrator, or VM-side iMinilide collection | [Deployment and operations](operations/deployment-operations.md) |
 | Nightly read-only data health check | [Data health checks](operations/data-health.md) |
+| Operator plan and apply for erroneous round-trip movement removal | [Erroneous movement removal](operations/erroneous-movement-removal.md) |
 | Rebuild audit journal projections after a catalogue change, or check legacy coverage | [Audit journal maintenance](operations/audit-journal-maintenance.md) |
 | Alert emails for failed VM services, stale probes, and external uptime monitoring | [Ops alerts](operations/ops-alerts.md) |
 | Demo and isolation requirements | [Isolated demo](operations/isolated-demo.md) |

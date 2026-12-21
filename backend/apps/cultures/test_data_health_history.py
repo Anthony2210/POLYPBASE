@@ -248,14 +248,40 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
         self.assertEqual(result["count"], 1)
         self.assertEqual(result["examples"], [audit.pk])
 
-    def _movement_audit(self, movement_id, **kwargs):
+    def _movement_audit(
+        self, movement_id, *, action=AuditLog.Action.UPDATE, metadata=None, **kwargs
+    ):
+        audit_metadata = {"movement_id": movement_id}
+        audit_metadata.update(metadata or {})
         return AuditLog.objects.create(
             organization=self.org,
-            action=AuditLog.Action.UPDATE,
+            action=action,
             object_type="box",
             object_id=self.box.global_code,
-            metadata={"movement_id": movement_id},
+            metadata=audit_metadata,
             **kwargs,
+        )
+
+    def test_intentional_movement_removal_is_not_a_dangling_audit(self):
+        movement_audit = self._movement_audit(987654)
+        removal = self._movement_audit(
+            987654,
+            action=AuditLog.Action.DELETION,
+            metadata={
+                "event": "box_movement_removed",
+                "box_id": self.box.pk,
+                "removed_period_ids": [987650, 987651],
+            },
+        )
+        code, report = self.run_json()
+        self.assert_clean(report, "audit_dangling_movement_reference")
+        self.assertNotIn(
+            movement_audit.pk,
+            self.check(report, "audit_dangling_movement_reference")["examples"],
+        )
+        self.assertNotIn(
+            removal.pk,
+            self.check(report, "audit_dangling_movement_reference")["examples"],
         )
 
     def test_known_deleted_test_movement_audits_are_a_warning(self):
@@ -339,6 +365,19 @@ class DataHealthHistoryCheckTests(DataHealthTestCase):
         self.assertEqual(result["count"], 1)
         self.assertEqual(result["examples"], [audit.pk])
         self.assertEqual(result["skipped_non_integer_values"], 1)
+
+    def test_intentionally_removed_period_is_not_a_dangling_audit(self):
+        self._movement_audit(987654, metadata={"closed_location_ids": [987650]})
+        self._movement_audit(
+            987654,
+            action=AuditLog.Action.DELETION,
+            metadata={
+                "event": "box_movement_removed",
+                "removed_period_ids": [987650],
+            },
+        )
+        _, report = self.run_json()
+        self.assert_clean(report, "audit_dangling_location_reference")
 
     def test_global_identity_multiple_species(self):
         code, report = self.run_json()

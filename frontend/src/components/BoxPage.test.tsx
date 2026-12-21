@@ -1033,4 +1033,47 @@ describe('BoxPage measurement form', () => {
       ),
     );
   });
+
+  it.each([
+    [400, 'measurement_date_in_future', 'measurementDateFutureError'],
+    [
+      400,
+      'measurement_date_before_box_creation',
+      'measurementDateBeforeCreationError',
+    ],
+    [403, 'measurement_week_too_old', 'measurementWeekTooOldForbidden'],
+    [
+      403,
+      'measurement_week_change_forbidden',
+      'measurementWeekChangeForbidden',
+    ],
+  ] as const)(
+    'displays translated error for %i %s',
+    async (status, code, translationKey) => {
+      const t = createTranslator('fr');
+      layout = 'desktop';
+      const onCreateMeasurement = vi.fn(async () => {
+        throw new ApiError(status, 'Rejected', { detail: 'Rejected', code });
+      });
+      const { container } = await renderBoxPageView({
+        box: emptyMeasurementBox(),
+        zones: [],
+        onCreateMeasurement,
+      });
+      const polyps = container.querySelector<HTMLInputElement>(
+        '#measurement-polyps',
+      ) as HTMLInputElement;
+      const ephyrae = container.querySelector<HTMLInputElement>(
+        '#measurement-ephyrae',
+      ) as HTMLInputElement;
+      fireEvent.change(polyps, { target: { value: '0' } });
+      fireEvent.change(ephyrae, { target: { value: '0' } });
+      const form = container.querySelector<HTMLFormElement>('form.fake-form');
+      expect(form).not.toBeNull();
+      fireEvent.submit(form as HTMLFormElement);
+      await waitFor(() =>
+        expect(screen.getByText(t(translationKey))).toBeTruthy(),
+      );
+    },
+  );
 });

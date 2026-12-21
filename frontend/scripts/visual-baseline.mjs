@@ -168,6 +168,8 @@ function startBackend(dist, source) {
       ),
     ),
   );
+  // Projected audit details iterate a set; a fixed seed keeps each visual run ordered identically.
+  env.PYTHONHASHSEED = '0';
   const child = spawn(
     python,
     [
@@ -411,7 +413,6 @@ async function captureDevice(browser, device, save, options) {
         capture,
         width,
         hasTouch,
-        boxPath,
         zoneId,
         waitForImage,
       };

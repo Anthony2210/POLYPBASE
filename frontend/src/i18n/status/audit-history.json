@@ -5891,5 +5891,33 @@
       "status": "ai",
       "source_sha256": "2729cc122e076a032eae6776bcae8091ed96d7d72c86118c92ce13a7343648a1"
     }
+  },
+  "auditActionBoxMovementRemovedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6b9edfaaa32021d00075391434a383e1e277f1ddb9a3478da82f8b42be589e9c"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6b9edfaaa32021d00075391434a383e1e277f1ddb9a3478da82f8b42be589e9c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6d485d0928cd38248792a739b08573aa4b03e5fae6fb3a9b740bba1ab3596224"
+    }
+  },
+  "auditActionBoxMovementRemovedDetailText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "162bfdcd08dac55650d186276419f710cee57fa27519fcdfa609e12018adac99"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "162bfdcd08dac55650d186276419f710cee57fa27519fcdfa609e12018adac99"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "80903b60f519031df4ede3ffeb34f58d500dfd6fe695563af3741803ffd53c78"
+    }
   }
 }
