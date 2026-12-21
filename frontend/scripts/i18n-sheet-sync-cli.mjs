@@ -212,7 +212,11 @@ async function importCommand(args) {
     writeFileSync(
       args.prSummary,
       JSON.stringify([
-        ...plans.map(({ key, language }) => ({ key, language })),
+        ...plans.map(({ key, language, propagatedFrom }) => ({
+          key,
+          language,
+          ...(propagatedFrom ? { propagatedFrom } : {}),
+        })),
         ...removals.map(({ key, language }) => ({
           key,
           language,
