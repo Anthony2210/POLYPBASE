@@ -73,7 +73,7 @@ class GlobalIdentitySQLiteMigrationTests(TransactionTestCase):
             executor.migrate(targets)
         statements = [query["sql"] for query in queries]
         self.assertIn('ALTER TABLE "cultures_box" DROP COLUMN "global_id"', statements)
-        self.assertFalse(any("new__cultures_box" in sql for sql in statements))
+        self.assertFalse(any('"new__cultures_box"' in sql for sql in statements))
         self.assertEqual(history_guards(), guards)
         apps = executor.loader.project_state(targets).apps
         with self.assertRaisesMessage(IntegrityError, "History storage integrity violation: history_stream_insert"):

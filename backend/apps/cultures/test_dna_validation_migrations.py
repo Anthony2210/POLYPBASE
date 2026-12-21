@@ -113,5 +113,5 @@ class DnaValidationMigrationTests(TransactionTestCase):
                 )
         self.assertEqual(
             executor.loader.graph.leaf_nodes("cultures"),
-            [("cultures", "0033_location_block_organization_guard")],
+            [("cultures", "0034_ownership_episode_row_reuse")],
         )

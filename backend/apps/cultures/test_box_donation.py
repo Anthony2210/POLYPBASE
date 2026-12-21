@@ -425,6 +425,13 @@ class PreflightTests(DonationTestCase):
 
     def test_former_representation_is_not_the_current_owner(self):
         episode = enroll_origin_box(organization=self.org_a, box=self.box_a)
+        box_c = Box.objects.create(
+            organization=self.org_c,
+            strain=self.strain_c,
+            global_code="DON-CCC-1.002",
+            box_number="002",
+            global_identity=self.box_a.global_identity,
+        )
         at = timezone.now()
         with transaction.atomic():
             episode.ended_at = at
@@ -433,7 +440,7 @@ class PreflightTests(DonationTestCase):
                 identity=episode.identity,
                 sequence=2,
                 organization=self.org_c,
-                local_box=self.box_c,
+                local_box=box_c,
                 started_at=at,
                 arrival_transfer_id=uuid4(),
                 arrival_item_id=uuid4(),
