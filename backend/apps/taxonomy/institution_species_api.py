@@ -7,6 +7,7 @@ reference kept by Strains, Boxes and transfers. The Administration Species
 workspace (pending approval) is their only frontend consumer.
 """
 
+from collections.abc import Mapping
 import logging
 
 from django.db.models import Count, Prefetch, Q
@@ -49,6 +50,7 @@ from .models import InstitutionSpecies, Species, StrainTranslation
 from .scoping import eligible_strains
 from .species_box_table import species_box_table
 from .species_code_change import plan_species_code_change
+from .species_code_change_apply import apply_species_code_change
 from .species_codes import SpeciesCodeError
 from .worms_refresh import apply_worms_name, check_worms_name, code_change_suggestion
 
@@ -433,6 +435,44 @@ class InstitutionSpeciesCodeChangePreviewAPIView(APIView):
                 )
             )
         )
+
+
+class InstitutionSpeciesCodeChangeApplyAPIView(APIView):
+    """Apply an institutional Species code (AAA) change under locks.
+
+    ``POST`` with ``request_id``, ``proposed_code``, and
+    ``expected_plan_fingerprint``. The active institution always comes from
+    server authorization, never from the request body. Preview and apply are
+    separate calls; a preview never authorizes a write by itself. Replaying
+    the same ``request_id`` with the same intent returns the stored result
+    (200); a new applied change returns 201.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        organization, _profiles = _authorized(request)
+        data = request.data
+        if not isinstance(data, Mapping):
+            return Response(
+                {"non_field_errors": ["invalid"]}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        def apply():
+            receipt, created = apply_species_code_change(
+                user=request.user,
+                organization=organization,
+                profile_pk=pk,
+                proposed_code=data.get("proposed_code"),
+                expected_plan_fingerprint=data.get("expected_plan_fingerprint"),
+                request_id=data.get("request_id"),
+            )
+            return Response(
+                {**receipt.result, "replayed": not created},
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
+
+        return _service_errors(apply)
 
 
 class CollectionLocationListAPIView(APIView):
