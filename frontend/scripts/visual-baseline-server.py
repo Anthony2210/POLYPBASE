@@ -7,7 +7,12 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
-from wsgiref.simple_server import WSGIRequestHandler, make_server
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
+
+
+class VisualQAServer(WSGIServer):
+    # Keep SQLite access serialized while buffering parallel browser connections.
+    request_queue_size = 64
 
 
 class QuietHandler(WSGIRequestHandler):
@@ -74,7 +79,11 @@ def main():
         patch("django.utils.timezone.now", return_value=now),
         patch.object(DateField, "pre_save", fixture_date_pre_save),
         make_server(
-            "127.0.0.1", port, get_wsgi_application(), handler_class=QuietHandler
+            "127.0.0.1",
+            port,
+            get_wsgi_application(),
+            server_class=VisualQAServer,
+            handler_class=QuietHandler,
         ) as server,
     ):
         from config.urls import urlpatterns as backend_urls
