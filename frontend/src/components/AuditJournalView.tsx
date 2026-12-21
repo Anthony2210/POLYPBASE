@@ -161,13 +161,7 @@ export function JournalSentence({
   t: Translator;
   compact?: boolean;
 }) {
-  const { tokens, hasBoxToken } = splitJournalSentence(
-    entry,
-    t,
-    entry.action_code === 'box_movement_removed'
-      ? t('auditActionBoxMovementRemovedText')
-      : undefined,
-  );
+  const { tokens, hasBoxToken } = splitJournalSentence(entry, t);
   const box = entry.box;
 
   function renderBoxInline() {

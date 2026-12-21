@@ -10,10 +10,15 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from apps.accounts.permissions import user_can_write_lab_data
+from apps.audit.box_lookup import box_audits
 from apps.audit.journal_projection import ensure_journal_projections
 from apps.audit.models import AuditLog
 
 from .box_codes import lock_local_id_registry
+from .movement_removal_history import (
+    MAX_MOVEMENT_REMOVAL_REASON_LENGTH,
+    audit_references_removed_history,
+)
 from .models import (
     MOVEMENT_WEEK_TIME_ZONE,
     Box,
@@ -23,7 +28,7 @@ from .models import (
 )
 
 MAX_MOVEMENTS = 20
-MAX_REASON_LENGTH = 500
+MAX_REASON_LENGTH = MAX_MOVEMENT_REMOVAL_REASON_LENGTH
 
 
 class MovementRemovalRefused(ValueError):
@@ -106,39 +111,11 @@ def _period_snapshot(period, zones):
     }
 
 
-def _audit_period_references(metadata):
-    if not isinstance(metadata, dict):
-        return set()
-    result = set()
-    for key in ("closed_location_ids", "legacy_closed_location_ids"):
-        values = metadata.get(key)
-        if isinstance(values, list):
-            result.update(value for value in values if type(value) is int)
-    for key in ("origin_location_id", "destination_location_id"):
-        value = metadata.get(key)
-        if type(value) is int:
-            result.add(value)
-    return result
-
-
-def _referencing_audits(*, box, movement_ids, period_ids):
-    audits = AuditLog.objects.filter(
-        organization_id=box.organization_id, object_type="box"
+def _referencing_audits(*, audits, movement_ids, period_ids):
+    matching = audit_references_removed_history(
+        audits, movement_ids=movement_ids, period_ids=period_ids
     )
-    codes = {box.global_code, box.previous_global_code} - {None, ""}
-    matches = []
-    for audit in audits.order_by("pk"):
-        metadata = audit.metadata if isinstance(audit.metadata, dict) else {}
-        box_id = metadata.get("box_id")
-        if box_id != box.pk and audit.object_id not in codes:
-            continue
-        movement_id = metadata.get("movement_id")
-        if type(movement_id) is int and movement_id in movement_ids:
-            matches.append(audit.pk)
-            continue
-        if _audit_period_references(metadata) & period_ids:
-            matches.append(audit.pk)
-    return matches
+    return list(matching.order_by("pk").values_list("pk", flat=True))
 
 
 def _lifecycle_barrier(*, audits, box_id, start, end):
@@ -298,13 +275,11 @@ def build_movement_removal_plan(*, box_id, movement_ids, reason, actor_id):
                     "Another location-period boundary lies inside the interval."
                 )
     box_codes = [code for code in (box.global_code, box.previous_global_code) if code]
-    audits = list(
-        AuditLog.objects.filter(organization_id=box.organization_id, object_type="box")
-        .filter(Q(metadata__box_id=box.pk) | Q(object_id__in=box_codes))
-        .order_by("pk")
-    )
+    audits = box_audits(
+        organization_id=box.organization_id, box_ids=[box.pk], codes=box_codes
+    ).order_by("pk")
     lifecycle_audit_id = _lifecycle_barrier(
-        audits=audits, box_id=box.pk, start=first.moved_at, end=last.moved_at
+        audits=list(audits), box_id=box.pk, start=first.moved_at, end=last.moved_at
     )
     if lifecycle_audit_id is not None:
         raise MovementRemovalRefused(
@@ -353,11 +328,13 @@ def build_movement_removal_plan(*, box_id, movement_ids, reason, actor_id):
     merged_after["end_date_unknown"] = destination_periods[-1].end_date_unknown
     after_periods = [merged_after]
     referencing_audit_ids = _referencing_audits(
-        box=box, movement_ids=selected_ids, period_ids=period_ids
+        audits=audits, movement_ids=selected_ids, period_ids=period_ids
     )
     payload = {
         "box_id": box.pk,
         "organization_id": box.organization_id,
+        "global_code": box.global_code,
+        "previous_global_code": box.previous_global_code,
         "actor_id": actor.pk,
         "reason": reason.strip(),
         "movement_ids": [movement.pk for movement in selected],

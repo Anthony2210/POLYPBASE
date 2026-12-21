@@ -4,6 +4,7 @@ import json
 
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.cultures.movement_removal_history import MAX_MOVEMENT_REMOVAL_REASON_LENGTH
 from apps.cultures.movement_removals import (
     MovementRemovalRefused,
     apply_movement_removal_plan,
@@ -27,7 +28,12 @@ class Command(BaseCommand):
             help="Movement IDs as comma-separated values or separate arguments.",
         )
         parser.add_argument(
-            "--reason", required=True, help="Operator reason, maximum 500 characters."
+            "--reason",
+            required=True,
+            help=(
+                "Operator reason, maximum "
+                f"{MAX_MOVEMENT_REMOVAL_REASON_LENGTH} characters."
+            ),
         )
         parser.add_argument(
             "--actor", type=int, required=True, help="Existing user primary key."

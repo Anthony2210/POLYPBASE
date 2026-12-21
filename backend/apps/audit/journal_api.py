@@ -24,6 +24,7 @@ from apps.accounts.permissions import (
 )
 
 from apps.measurements.services import get_measurement_editability
+from apps.cultures.movement_removal_history import MAX_MOVEMENT_REMOVAL_REASON_LENGTH
 
 from .catalogue import load_manifest
 from .models import AuditJournalProjection
@@ -121,14 +122,26 @@ def _movement_removal_details(log):
         if parsed_date is not None and parsed_date.isoformat() != moved_date:
             parsed_date = None
 
-    reason = _safe_text(values.get("note", values.get("reason")), maximum=240)
+    raw_reason = values.get("note", values.get("reason"))
+    reason = (
+        _safe_text(
+            raw_reason[:MAX_MOVEMENT_REMOVAL_REASON_LENGTH],
+            maximum=MAX_MOVEMENT_REMOVAL_REASON_LENGTH,
+        )
+        if isinstance(raw_reason, str)
+        else None
+    )
     result = {
         "origin": location("ancienne_zone", "from_zone", "origin"),
         "destination": location("nouvelle_zone", "to_zone", "destination"),
         "moved_date": parsed_date.isoformat() if parsed_date else None,
-        "reason": reason,
+        "reason": reason or "",
     }
-    return result if all(result.values()) else None
+    return (
+        result
+        if result["origin"] and result["destination"] and result["moved_date"]
+        else None
+    )
 
 
 def _required_date(value, name):

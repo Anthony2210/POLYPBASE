@@ -1804,7 +1804,7 @@ class AuditJournalApiTests(TestCase):
                     "ancienne_zone": "Origin cabinet",
                     "nouvelle_zone": "Destination shelf",
                     "date_deplacement": "2026-12-20",
-                    "note": "Approved bounded reason",
+                    "note": "r" * 300,
                     "unrelated": "Do not expose",
                 }
             },
@@ -1826,11 +1826,12 @@ class AuditJournalApiTests(TestCase):
                 "origin": "Origin cabinet",
                 "destination": "Destination shelf",
                 "moved_date": "2026-12-20",
-                "reason": "Approved bounded reason",
+                "reason": "r" * 240,
             },
         )
         self.assertNotIn("Raw untrusted", json.dumps(row))
         self.assertNotIn("unrelated", json.dumps(row))
+        self.assertEqual(len(row["movement_removed"]["reason"]), 240)
 
     def test_missing_sentence_fact_keeps_the_available_facts_as_details(self):
         log = self._log(object_type="probe", object_id="PRB-7", description="")

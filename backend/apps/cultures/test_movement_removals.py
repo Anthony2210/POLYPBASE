@@ -1,6 +1,7 @@
 from datetime import datetime
 from datetime import timezone as dt_timezone
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -141,6 +142,37 @@ class MovementRemovalPlanTests(TestCase):
             },
         )
 
+    def test_plan_references_movement_and_all_period_reference_shapes(self):
+        movement_audit = AuditLog.objects.create(
+            organization=self.organization,
+            action=AuditLog.Action.UPDATE,
+            object_type="box",
+            object_id=self.box.global_code,
+            metadata={"movement_id": self.first.pk},
+        )
+        period_audits = [
+            AuditLog.objects.create(
+                organization=self.organization,
+                action=AuditLog.Action.UPDATE,
+                object_type="box",
+                object_id=self.box.global_code,
+                metadata=metadata,
+            )
+            for metadata in (
+                {"origin_location_id": self.initial_period.pk},
+                {"destination_location_id": self.first.destination_location_id},
+                {"closed_location_ids": [self.initial_period.pk]},
+                {"legacy_closed_location_ids": [self.first.destination_location_id]},
+            )
+        ]
+
+        plan = self._plan()
+
+        self.assertTrue(
+            {movement_audit.pk, *(audit.pk for audit in period_audits)}
+            <= set(plan["referencing_audit_ids"])
+        )
+
     def test_nonconsecutive_selection_is_refused(self):
         self._move(self.zone_c, 2026, 7, 21)
         fourth = self._move(self.zone_a, 2026, 7, 31)
@@ -229,6 +261,70 @@ class MovementRemovalPlanTests(TestCase):
         )
         with self.assertRaisesMessage(MovementRemovalRefused, "actor must"):
             self._plan(box_id=foreign_box.pk)
+
+    def test_reason_uses_the_shared_240_character_limit(self):
+        valid = build_movement_removal_plan(
+            box_id=self.box.pk,
+            movement_ids=[self.first.pk, self.second.pk],
+            reason="r" * 240,
+            actor_id=self.actor.pk,
+        )
+        self.assertEqual(len(valid["reason"]), 240)
+        with self.assertRaisesMessage(MovementRemovalRefused, "at most 240"):
+            build_movement_removal_plan(
+                box_id=self.box.pk,
+                movement_ids=[self.first.pk, self.second.pk],
+                reason="r" * 241,
+                actor_id=self.actor.pk,
+            )
+
+    def test_apply_failure_after_writes_rolls_back_everything(self):
+        before = {
+            "box": list(Box.objects.filter(pk=self.box.pk).values()),
+            "periods": list(
+                BoxLocation.objects.filter(box=self.box).order_by("pk").values()
+            ),
+            "movements": list(
+                BoxMovement.objects.filter(box=self.box).order_by("pk").values()
+            ),
+            "audits": list(
+                AuditLog.objects.filter(organization=self.organization)
+                .order_by("pk")
+                .values()
+            ),
+            "journal": list(AuditJournalProjection.objects.order_by("pk").values()),
+        }
+        plan = self._plan()
+
+        with patch(
+            "apps.cultures.movement_removals.ensure_journal_projections",
+            side_effect=RuntimeError("synthetic projection failure"),
+        ):
+            with self.assertRaisesMessage(RuntimeError, "synthetic projection failure"):
+                apply_movement_removal_plan(
+                    box_id=self.box.pk,
+                    movement_ids=[self.first.pk, self.second.pk],
+                    reason="Synthetic entry was recorded in error",
+                    actor_id=self.actor.pk,
+                    expected_fingerprint=plan["fingerprint"],
+                )
+
+        after = {
+            "box": list(Box.objects.filter(pk=self.box.pk).values()),
+            "periods": list(
+                BoxLocation.objects.filter(box=self.box).order_by("pk").values()
+            ),
+            "movements": list(
+                BoxMovement.objects.filter(box=self.box).order_by("pk").values()
+            ),
+            "audits": list(
+                AuditLog.objects.filter(organization=self.organization)
+                .order_by("pk")
+                .values()
+            ),
+            "journal": list(AuditJournalProjection.objects.order_by("pk").values()),
+        }
+        self.assertEqual(after, before)
 
     def test_apply_merges_periods_keeps_current_location_and_refreshes_audits(self):
         plan = self._plan()
@@ -340,6 +436,22 @@ class MovementRemovalPlanTests(TestCase):
             )
         self.assertTrue(
             BoxMovement.objects.filter(pk__in=plan["movement_ids"]).exists()
+        )
+
+    def test_box_code_change_after_plan_is_stale(self):
+        plan = self._plan()
+        Box.objects.filter(pk=self.box.pk).update(previous_global_code="SRS-OLD-1.001")
+
+        with self.assertRaisesMessage(MovementRemovalRefused, "wrong or stale"):
+            apply_movement_removal_plan(
+                box_id=self.box.pk,
+                movement_ids=[self.first.pk, self.second.pk],
+                reason="Synthetic entry was recorded in error",
+                actor_id=self.actor.pk,
+                expected_fingerprint=plan["fingerprint"],
+            )
+        self.assertTrue(
+            BoxMovement.objects.filter(pk__in=[self.first.pk, self.second.pk]).exists()
         )
 
     def test_management_command_defaults_to_a_read_only_plan(self):

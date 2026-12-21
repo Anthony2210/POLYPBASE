@@ -308,7 +308,9 @@
     "backend/apps/cultures/test_movement_removals.py": {
       "reason": "Allow the synthetic lifecycle-boundary fixture to create an audit row for plan refusal coverage.",
       "sites": [
-        {"scope": "MovementRemovalPlanTests.test_lifecycle_event_inside_interval_is_refused", "operation": "create", "fingerprint": "746b4f2e88d0332fe30a5db09290c6a7c9c79cd30351d55edcb09c924b393cb9", "count": 1}
+        {"scope": "MovementRemovalPlanTests.test_lifecycle_event_inside_interval_is_refused", "operation": "create", "fingerprint": "746b4f2e88d0332fe30a5db09290c6a7c9c79cd30351d55edcb09c924b393cb9", "count": 1},
+        {"scope": "MovementRemovalPlanTests.test_plan_references_movement_and_all_period_reference_shapes", "operation": "create", "fingerprint": "5a97953fc35e6a9fd60bca94d9c44ad18ef73bda09cd3b2c6ec40e2861a1e73a", "count": 1},
+        {"scope": "MovementRemovalPlanTests.test_plan_references_movement_and_all_period_reference_shapes", "operation": "create", "fingerprint": "ec4f208f57bc17e5219617e5e45172d71c8c45f87c872eb4a3d2263f7c01a59e", "count": 1}
       ]
     },
     "backend/apps/cultures/test_data_health_history.py": {

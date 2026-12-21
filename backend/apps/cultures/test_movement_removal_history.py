@@ -36,6 +36,25 @@ class MovementRemovalHistoryTests(SimpleTestCase):
             without_intentionally_removed_references(audits), [unrelated_audit]
         )
 
+    def test_origin_and_destination_period_references_are_not_projected(self):
+        removal = SimpleNamespace(
+            metadata={
+                "event": "box_movement_removed",
+                "movement_id": 42,
+                "removed_period_ids": [51, 52],
+            }
+        )
+        origin_only = SimpleNamespace(metadata={"origin_location_id": 51})
+        destination_only = SimpleNamespace(metadata={"destination_location_id": 52})
+        unrelated = SimpleNamespace(metadata={"origin_location_id": 53})
+
+        self.assertEqual(
+            without_intentionally_removed_references(
+                [removal, origin_only, destination_only, unrelated]
+            ),
+            [unrelated],
+        )
+
     def test_malformed_removal_receipt_does_not_hide_unrelated_audits(self):
         malformed = SimpleNamespace(
             metadata={
