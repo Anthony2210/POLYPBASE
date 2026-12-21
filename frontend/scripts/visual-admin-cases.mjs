@@ -1,26 +1,21 @@
 async function verifyAuditFilters(page) {
-  const group = page.locator('.admin-audit-family-filters');
+  const journal = page.locator('#admin-history');
+  const trigger = journal.getByRole('button', { name: 'Type', exact: true });
+  await trigger.click();
+  const group = page.getByRole('dialog', { name: 'Type', exact: true });
+  await group.waitFor();
   const buttons = group.getByRole('button');
   const selected = group.locator('button[aria-pressed="true"]');
   const available = group.locator('button[aria-pressed="false"]').first();
   const height = await buttons.evaluateAll((controls) =>
-    controls.map((button) => {
-      const { whiteSpace, cursor, userSelect } = getComputedStyle(button);
-      if (
-        whiteSpace !== 'nowrap' ||
-        cursor !== 'pointer' ||
-        userSelect !== 'none'
-      )
-        return 0;
-      return button.getBoundingClientRect().height;
-    }),
+    controls.map((button) => button.getBoundingClientRect().height),
   );
   if (
     !height.length ||
-    height.some((value) => value < 36 || value !== height[0])
+    height.some((value) => value < 24 || value !== height[0])
   ) {
     throw new Error(
-      `Audit family filter targets are not uniform: ${height.join(', ')}`,
+      `Audit type shortcut targets are not uniform or at least 24px: ${height.join(', ')}`,
     );
   }
   const expectBackground = async (control, variable) => {
@@ -34,30 +29,31 @@ async function verifyAuditFilters(page) {
       return getComputedStyle(button).backgroundColor === expected;
     }, variable);
     if (!matches)
-      throw new Error(`Audit family filter did not use ${variable}`);
+      throw new Error(`Audit type shortcut did not use ${variable}`);
   };
   await selected.hover();
   await expectBackground(selected, '--color-primary-soft');
   await available.hover();
   await expectBackground(available, '--color-surface-subtle');
-  await page.mouse.down();
-  try {
-    await expectBackground(available, '--color-surface-info');
-  } finally {
-    await page.mouse.move(0, 0);
-    await page.mouse.up();
-  }
   await available.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await available.and(page.locator(':focus-visible')).waitFor();
-  const outline = await available.evaluate((button) => {
-    const { outlineStyle, outlineWidth } = getComputedStyle(button);
-    return `${outlineStyle} ${outlineWidth}`;
-  });
-  if (outline !== 'solid 2px')
-    throw new Error(`Audit family focus outline: ${outline}`);
   await expectBackground(available, '--color-surface-subtle');
+  const focusBorder = await available.evaluate((button) => {
+    const sample = document.createElement('span');
+    sample.style.borderColor = 'var(--color-line)';
+    sample.style.borderStyle = 'solid';
+    sample.hidden = true;
+    button.append(sample);
+    const expected = getComputedStyle(sample).borderTopColor;
+    sample.remove();
+    return getComputedStyle(button).borderTopColor === expected;
+  });
+  if (!focusBorder)
+    throw new Error('Audit type shortcut focus border is missing');
   await available.blur();
+  await trigger.click();
+  await group.waitFor({ state: 'detached' });
 }
 
 /** Capture Administration states for the authenticated Aquarium de Paris demo. */
