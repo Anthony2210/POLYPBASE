@@ -530,11 +530,9 @@ def _species_edit_details(metadata):
             details["scientific_name"] = {"before": before, "after": after}
     aphia = changes.get("worms_aphia_id")
     if isinstance(aphia, dict) and {"before", "after"} <= aphia.keys():
-        before, after = (
-            None if aphia[side] == "" else aphia[side] for side in ("before", "after")
-        )
+        before, after = aphia["before"], aphia["after"]
         if before != after and all(
-            value is None or (type(value) is int and value >= 0)
+            value is None or (type(value) is int and value >= 1)
             for value in (before, after)
         ):
             details["worms_aphia_id"] = {"before": before, "after": after}

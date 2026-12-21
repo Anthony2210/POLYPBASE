@@ -362,6 +362,16 @@ export const auditHistory = {
     en: 'Institutional species code changed for {species}',
     ja: '{species}の機関内コードを変更しました',
   },
+  auditActionInstitutionSpeciesEnabledLegacyFallbackText: {
+    fr: 'Informations d’espèce activées dans la structure',
+    en: 'Species information enabled in the institution',
+    ja: '機関内で種の情報を有効にしました',
+  },
+  auditActionInstitutionSpeciesEnabledLegacyText: {
+    fr: 'Informations de {species} activées dans la structure',
+    en: 'Information for {species} enabled in the institution',
+    ja: '機関内で{species}の情報を有効にしました',
+  },
   auditActionInstitutionSpeciesEnabledOnEditText: {
     fr: 'Fiche ajoutée à la structure pour {species} (modification)',
     en: 'Institutional profile for {species} added during an edit',
@@ -1582,6 +1592,7 @@ export const auditHistory = {
   auditValueManual: { fr: 'Saisie manuelle', en: 'Manual entry', ja: '手入力' },
   auditValueMedium: { fr: 'Moyen', en: 'Medium', ja: '普通' },
   auditValueNo: { fr: 'Non', en: 'No', ja: 'いいえ' },
+  auditValueNoAphiaId: { fr: 'aucun', en: 'none', ja: 'なし' },
   auditValueNotSpecified: {
     fr: 'Non précisé',
     en: 'Not specified',

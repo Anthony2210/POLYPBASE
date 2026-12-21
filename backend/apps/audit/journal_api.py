@@ -482,6 +482,8 @@ def _row_projection(
 def _species_edit_sentence(variants, facts, details):
     name = details.get("scientific_name")
     aphia = details.get("worms_aphia_id")
+    if name is not None and aphia is not None:
+        return None
     if aphia is not None:
         before, after = aphia["before"], aphia["after"]
         if before is None:
@@ -492,7 +494,7 @@ def _species_edit_sentence(variants, facts, details):
             variant = "worms_removed"
         else:
             variant = "worms_changed"
-        if name is None and "species" in facts:
+        if "species" in facts:
             return variants[variant]
     elif name is not None:
         # The name pair is already part of this headline.

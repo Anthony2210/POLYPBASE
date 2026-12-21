@@ -216,10 +216,10 @@ describe('AuditJournalView', () => {
       title: 'Fiche de l’espèce Aurelia fixture modifiée dans la structure',
       details: {
         scientific_name: { before: 'Fixture alpha', after: 'Aurelia fixture' },
-        worms_aphia_id: 1003,
+        worms_aphia_id: { before: 1003, after: null },
       },
       detailText:
-        /Nom scientifique.*Fixture alpha.*→.*Aurelia fixture.*AphiaID 1003/u,
+        /Nom scientifique.*Fixture alpha.*→.*Aurelia fixture.*AphiaID.*1003.*→.*aucun/u,
     },
   ])(
     'renders the species edit $variant title and plain-text details',
@@ -471,6 +471,48 @@ describe('AuditJournalView', () => {
     expect(within(list).queryAllByRole('button')).toHaveLength(0);
     expect(list.querySelector('.is-expanded')).toBeNull();
     expect(list.querySelector('[aria-controls]')).toBeNull();
+  });
+
+  it('distinguishes legacy species associations from registrations in the Type filter', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        types: [
+          {
+            code: 'institution_species_registered',
+            group: 'references',
+            sentence_key: 'auditActionInstitutionSpeciesRegisteredText',
+            count: 1,
+          },
+          {
+            code: 'institution_species_enabled_legacy',
+            group: 'references',
+            sentence_key: 'auditActionInstitutionSpeciesEnabledLegacyText',
+            count: 1,
+          },
+        ],
+      }),
+    );
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+      />,
+    );
+    await screen.findByRole('article');
+    fireEvent.click(screen.getByRole('button', { name: /Type/i }));
+    const options = within(screen.getByRole('dialog', { name: 'Type' }));
+    expect(
+      options.getByRole('checkbox', {
+        name: /Espèce enregistrée dans la structure/u,
+      }),
+    ).toBeTruthy();
+    expect(
+      options.getByRole('checkbox', {
+        name: /Informations d’espèce activées dans la structure/u,
+      }),
+    ).toBeTruthy();
   });
 
   it('supports Type dropdown shortcuts, greyed 0-count types, Personne filter, Period presets, and custom date validation', async () => {

@@ -595,6 +595,7 @@ export function formatJournalScalar(
 ): string {
   if (value === null || value === undefined || value === '') {
     if (field === 'planned_weekday') return t('plannedWeekdayValueNone');
+    if (field === 'worms_aphia_id') return t('auditValueNoAphiaId');
     return t('auditValueNotSpecified');
   }
   if (typeof value === 'boolean') {

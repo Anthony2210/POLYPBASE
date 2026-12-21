@@ -1667,14 +1667,15 @@ export const auditActionCatalogue = {
       "code": "institution_species_enabled_legacy",
       "group": "references",
       "order": 17,
-      "sentence_key": "auditActionInstitutionSpeciesRegisteredText",
+      "sentence_key": "auditActionInstitutionSpeciesEnabledLegacyText",
       "fact_schema_version": 1,
       "facts": {
         "species": {
           "type": "species",
-          "required": true
+          "required": false
         }
       },
+      "fallback_sentence_key": "auditActionInstitutionSpeciesEnabledLegacyFallbackText",
       "correction": false,
       "comparison_kind": "none",
       "journals": [

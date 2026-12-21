@@ -291,7 +291,7 @@ class AuditJournalApiTests(TestCase):
                 "Updated",
                 {
                     "scientific_name": {"before": new_name, "after": final_name},
-                    "worms_aphia_id": 1003,
+                    "worms_aphia_id": {"before": None, "after": 1003},
                 },
                 {"species": final_name},
             ),
@@ -301,6 +301,16 @@ class AuditJournalApiTests(TestCase):
                 "WormsChanged",
                 {"worms_aphia_id": {"before": 1003, "after": 1004}},
                 {"species": final_name},
+            ),
+            (
+                "Fixture gamma",
+                None,
+                "Updated",
+                {
+                    "scientific_name": {"before": final_name, "after": "Fixture gamma"},
+                    "worms_aphia_id": {"before": 1004, "after": None},
+                },
+                {"species": "Fixture gamma"},
             ),
         )
         with patch.object(species_services, "_verify_reference"):
@@ -362,7 +372,16 @@ class AuditJournalApiTests(TestCase):
                 },
             },
         )
-        admin = self._results(self._admin_get("?period=all"))
+        response = self._admin_get("?period=all")
+        admin = self._results(response)
+        types = {row["code"]: row["sentence_key"] for row in response.json()["types"]}
+        self.assertNotEqual(
+            types["institution_species_enabled_legacy"],
+            types["institution_species_registered"],
+        )
+        self.assertEqual(
+            admin[1]["sentence_key"], "auditActionInstitutionSpeciesEnabledLegacyText"
+        )
         self.assertEqual(
             [row["action_code"] for row in admin],
             ["institution_species_updated", "institution_species_enabled_legacy"],
@@ -372,6 +391,23 @@ class AuditJournalApiTests(TestCase):
         )
         self.assertEqual(admin[0]["details"], {})
         self.assertEqual(self._results(self._personal_get("?period=all")), admin[:1])
+
+    def test_invalid_aphia_ids_are_not_projected(self):
+        for invalid in (0, -1, "", "1001", True, 1001.0):
+            self._log(
+                object_type="institution_species",
+                object_id="999",
+                metadata={
+                    "changes": {"worms_aphia_id": {"before": 1002, "after": invalid}}
+                },
+            )
+        rows = self._results(self._admin_get("?period=all"))
+        self.assertEqual(len(rows), 6)
+        for row in rows:
+            self.assertEqual(row["details"], {})
+            self.assertEqual(
+                row["sentence_key"], "auditActionInstitutionSpeciesUpdatedFallbackText"
+            )
 
     def test_admin_journal_exposes_only_currently_eligible_measurements(self):
         measurement = BiologicalMeasurement.objects.create(
