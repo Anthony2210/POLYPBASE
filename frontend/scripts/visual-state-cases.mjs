@@ -96,9 +96,7 @@ export async function capturePrintCases({ page, capture, capturePage, go }) {
   const confirmation = page.getByRole('dialog');
   await confirmation.waitFor();
   await capture('label-print-confirmation');
-  await confirmation
-    .getByRole('button', { name: 'Non', exact: true })
-    .click();
+  await confirmation.getByRole('button', { name: 'Non', exact: true }).click();
   await confirmation.waitFor({ state: 'detached' });
   await page.locator('.label-selection-clear').click();
   await page
