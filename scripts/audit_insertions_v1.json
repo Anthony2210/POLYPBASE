@@ -305,7 +305,7 @@
         {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_location_reference", "operation": "create", "fingerprint": "ba534b65ea0c3b5e2fbf3357408fdbee33158d1bfe48f27e6b5d347a61358750", "count": 1},
         {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_location_reference", "operation": "create", "fingerprint": "ec90ca31b5a1c860262328e6d0d04701b288dace7de71fea496c02a46b731dc3", "count": 1},
         {"scope": "DataHealthHistoryCheckTests.test_audit_dangling_movement_reference", "operation": "create", "fingerprint": "aab0ebcc74c8e11a2497bd0fc379b88524fec30c8e8f234e8f20b774ceaffbc7", "count": 1},
-        {"scope": "DataHealthHistoryCheckTests._movement_audit", "operation": "create", "fingerprint": "6574f7ec1d26a5314dfa52ea94e9fd212abf2f4ba146872a51c0d56f6f3975b7", "count": 1}
+        {"scope": "DataHealthHistoryCheckTests._movement_audit", "operation": "create", "fingerprint": "59d4b4826539248f105ef5297d189a5be936c2967a709f98187b6a19c55ac153", "count": 1}
       ]
     },
     "backend/apps/cultures/test_dna_validation_concurrency.py": {
