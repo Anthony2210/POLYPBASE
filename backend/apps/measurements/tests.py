@@ -88,6 +88,7 @@ class MeasurementEditingApiTests(TestCase):
             box_number="001",
             strain=self.strain,
             thermal_zone=self.zone,
+            entered_on=date(2026, 1, 1),
         )
         self.other_box = Box.objects.create(
             organization=self.organization,
@@ -95,9 +96,16 @@ class MeasurementEditingApiTests(TestCase):
             box_number="002",
             strain=self.strain,
             thermal_zone=self.zone,
+            entered_on=date(2026, 1, 1),
         )
 
         self.today = date(2026, 9, 16)
+        localdate_patch = patch(
+            "apps.measurements.services.timezone.localdate",
+            return_value=date(2026, 9, 21),
+        )
+        localdate_patch.start()
+        self.addCleanup(localdate_patch.stop)
 
     def patch_measurement(self, box, measurement, payload):
         return self.client.patch(

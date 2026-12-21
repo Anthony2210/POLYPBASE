@@ -322,7 +322,11 @@ class HistoricalTemperatureCorrectionTests(HistoricalTemperatureFixture, TestCas
                 )
                 transaction.set_rollback(True)
 
-    def test_cross_week_correction_keeps_source_week_and_never_relinks(self):
+    @patch(
+        "apps.measurements.services.timezone.localdate",
+        return_value=date(2027, 1, 10),
+    )
+    def test_cross_week_correction_keeps_source_week_and_never_relinks(self, _today):
         for day in ("2026-01-05", "2027-01-04"):
             with self.subTest(day=day), transaction.atomic():
                 corrected = self.correct({"measured_on": day})

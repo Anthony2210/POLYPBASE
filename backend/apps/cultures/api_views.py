@@ -2437,6 +2437,11 @@ def _measurement_write_error_response(error):
             error.detail, error_code=error.error_code
         ) from error
     if isinstance(error, MeasurementWriteInvalid):
+        if error.error_code is not None:
+            return Response(
+                {"detail": error.detail, "code": error.error_code},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         raise DRFValidationError(error.detail) from error
     if isinstance(error, MeasurementWeekConflict):
         return Response(

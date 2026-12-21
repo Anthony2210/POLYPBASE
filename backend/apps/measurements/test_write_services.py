@@ -66,20 +66,24 @@ class MeasurementWriteServiceTests(TestCase):
         self.zone = ThermalZone.objects.create(
             organization=self.org, name="Service zone"
         )
+        self.day = BiologicalMeasurement.week_start_for(
+            timezone.localdate()
+        ) - timedelta(weeks=1)
         self.box = Box.objects.create(
             organization=self.org,
             strain=self.strain,
             thermal_zone=self.zone,
             global_code="AMS-QA-1.001",
             box_number="001",
+            entered_on=self.day - timedelta(days=28),
         )
         self.foreign_box = Box.objects.create(
             organization=self.foreign_org,
             strain=self.strain,
             global_code="AMS-QA-1.002",
             box_number="002",
+            entered_on=self.day - timedelta(days=28),
         )
-        self.day = date(2026, 9, 14)
 
     def create(self, data=None, **kwargs):
         arguments = dict(
@@ -319,12 +323,12 @@ class MeasurementWriteServiceTests(TestCase):
     def test_correction_into_occupied_week_rolls_back_everything(self):
         row = self.create()
         occupied = self.create(
-            {"measured_on": self.day + timedelta(days=7), "polyp_count": 0}
+            {"measured_on": self.day - timedelta(days=7), "polyp_count": 0}
         )
         before = self.snapshot()
         with self.assertRaises(MeasurementWeekConflict) as caught:
             self.correct(
-                row, {"measured_on": self.day + timedelta(days=8), "polyp_count": 10}
+                row, {"measured_on": self.day - timedelta(days=6), "polyp_count": 10}
             )
         self.assertEqual(caught.exception.measurement_id, occupied.pk)
         self.assertEqual(self.snapshot(), before)
@@ -527,7 +531,7 @@ class MeasurementWriteServiceTests(TestCase):
             self.correct(
                 row,
                 {"polyp_count": 0, "measured_on": self.day + timedelta(days=7)},
-                user=self.technician,
+                user=self.admin,
             )
         self.assertEqual(self.snapshot(), before)
 
@@ -536,7 +540,7 @@ class MeasurementWriteServiceTests(TestCase):
     ):
         today = timezone.localdate()
         row = self.create(
-            {"measured_on": today - timedelta(days=7), "polyp_count": 100}
+            {"measured_on": today - timedelta(days=14), "polyp_count": 100}
         )
         self.box.refresh_from_db()
         event, children = create_subculture(
@@ -551,7 +555,9 @@ class MeasurementWriteServiceTests(TestCase):
         snapshot = list(SubcultureEvent.objects.values())
         allocations = list(SubcultureAllocation.objects.values())
         revision = self.revision()
-        corrected = self.correct(row, {"polyp_count": 5, "measured_on": today})
+        corrected = self.correct(
+            row, {"polyp_count": 5, "measured_on": today - timedelta(days=7)}
+        )
         self.assertEqual(corrected.temporal_precision, "exact_date")
         self.box.refresh_from_db()
         state = resolve_current_polyp_state(self.box)
@@ -560,7 +566,7 @@ class MeasurementWriteServiceTests(TestCase):
         self.assertEqual(self.revision(), revision + 1)
         self.assertEqual(list(SubcultureEvent.objects.values()), snapshot)
         self.assertEqual(list(SubcultureAllocation.objects.values()), allocations)
-        new = self.create({"measured_on": today + timedelta(days=7), "polyp_count": 0})
+        new = self.create({"measured_on": today, "polyp_count": 0})
         self.assertEqual(new.temporal_precision, "exact_date")
         self.assertGreater(new.polyp_state_sequence, event.parent_state_sequence)
         self.box.refresh_from_db()
@@ -735,3 +741,292 @@ class MeasurementWriteServiceTests(TestCase):
         )
         self.assertEqual(foreign.status_code, 404)
         self.assertEqual(foreign.json(), {"detail": "No Box matches the given query."})
+
+
+class MeasurementCatchUpRulesTests(TestCase):
+    """Catch-up window, date bounds, and cross-week correction rules."""
+
+    def setUp(self):
+        self.org = Organization.objects.create(name="Catch-up laboratory")
+        self.foreign_org = Organization.objects.create(
+            name="Foreign catch-up laboratory"
+        )
+        users = get_user_model()
+        self.admin = users.objects.create_user(
+            username="catchup-admin", email="catchup-admin@example.org"
+        )
+        self.technician = users.objects.create_user(
+            username="catchup-tech", email="catchup-tech@example.org"
+        )
+        for user, role in (
+            (self.admin, OrganizationMembership.Role.ADMIN),
+            (self.technician, OrganizationMembership.Role.LAB_TECHNICIAN),
+        ):
+            OrganizationMembership.objects.create(
+                user=user, organization=self.org, role=role
+            )
+        species = Species.objects.create(
+            scientific_name="Aurelia catchup", genus_species_code="ACU"
+        )
+        self.strain = Strain.objects.create(
+            organization=self.org, species=species, code="ACU-QA-1"
+        )
+        self.zone = ThermalZone.objects.create(
+            organization=self.org, name="Catch-up zone"
+        )
+        # Wednesday 2026-10-14 (ISO week 42): Monday is 2026-10-12,
+        # previous ISO week is 2026-10-05..2026-10-11, two weeks ago ends 2026-10-04.
+        self.today = date(2026, 10, 14)
+        self.box = Box.objects.create(
+            organization=self.org,
+            strain=self.strain,
+            thermal_zone=self.zone,
+            global_code="ACU-QA-1.001",
+            box_number="001",
+            entered_on=date(2025, 1, 10),
+        )
+        self.foreign_box = Box.objects.create(
+            organization=self.foreign_org,
+            strain=self.strain,
+            global_code="ACU-QA-1.002",
+            box_number="002",
+            entered_on=date(2025, 1, 10),
+        )
+        localdate_patch = patch(
+            "apps.measurements.services.timezone.localdate",
+            return_value=self.today,
+        )
+        localdate_patch.start()
+        self.addCleanup(localdate_patch.stop)
+        self.headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
+        self.list_url = reverse("api_box_measurements", args=[self.box.pk])
+
+    def _snapshot(self):
+        return (
+            list(BiologicalMeasurement.objects.order_by("pk").values()),
+            list(AuditLog.objects.order_by("pk").values()),
+        )
+
+    def test_technician_current_and_previous_iso_week_allowed(self):
+        self.client.force_login(self.technician)
+        # Current ISO week (Monday and today, distinct boxes/weeks checked)
+        prev_resp = self.client.post(
+            self.list_url,
+            {"measured_on": "2026-10-05", "polyp_count": 0, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(prev_resp.status_code, 201)
+        curr_resp = self.client.post(
+            self.list_url,
+            {"measured_on": "2026-10-14", "polyp_count": 12, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(curr_resp.status_code, 201)
+        self.assertEqual(
+            AuditLog.objects.filter(action=AuditLog.Action.ENTRY).count(), 2
+        )
+
+    def test_technician_two_weeks_ago_future_and_before_creation_refused(self):
+        # Use a recently created box to test before-creation within previous week too.
+        recent_box = Box.objects.create(
+            organization=self.org,
+            strain=self.strain,
+            thermal_zone=self.zone,
+            global_code="ACU-QA-1.003",
+            box_number="003",
+            entered_on=date(2026, 10, 10),
+        )
+        self.client.force_login(self.technician)
+        before = self._snapshot()
+
+        # Sunday of 2 weeks ago (2026-10-04) is outside previous ISO week.
+        too_old = self.client.post(
+            self.list_url,
+            {"measured_on": "2026-10-04", "polyp_count": 5, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(too_old.status_code, 403)
+        self.assertEqual(too_old.json()["code"], "measurement_week_too_old")
+
+        # Future date (tomorrow) refused.
+        future = self.client.post(
+            self.list_url,
+            {"measured_on": "2026-10-15", "polyp_count": 5, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(future.status_code, 400)
+        self.assertEqual(future.json()["code"], "measurement_date_in_future")
+
+        # Before box creation date refused (even within previous ISO week).
+        before_creation = self.client.post(
+            reverse("api_box_measurements", args=[recent_box.pk]),
+            {"measured_on": "2026-10-09", "polyp_count": 5, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(before_creation.status_code, 400)
+        self.assertEqual(
+            before_creation.json()["code"], "measurement_date_before_box_creation"
+        )
+        self.assertEqual(self._snapshot(), before)
+
+        # On the exact box creation date is allowed.
+        on_creation = self.client.post(
+            reverse("api_box_measurements", args=[recent_box.pk]),
+            {"measured_on": "2026-10-10", "polyp_count": 0, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(on_creation.status_code, 201)
+
+    def test_admin_old_past_week_allowed_and_bounds_and_conflict_enforced(self):
+        self.client.force_login(self.admin)
+        # Old past week (more than a year ago, after box creation) is allowed.
+        old_resp = self.client.post(
+            self.list_url,
+            {"measured_on": "2025-01-10", "polyp_count": 0, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(old_resp.status_code, 201)
+
+        before = self._snapshot()
+        # Occupied week refused without overwriting.
+        occupied = self.client.post(
+            self.list_url,
+            {"measured_on": "2025-01-12", "polyp_count": 99, "ephyrae_count": 1},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(occupied.status_code, 409)
+        self.assertEqual(occupied.json()["code"], "measurement_week_conflict")
+
+        # Future date refused.
+        future = self.client.post(
+            self.list_url,
+            {"measured_on": "2026-10-15", "polyp_count": 10, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(future.status_code, 400)
+        self.assertEqual(future.json()["code"], "measurement_date_in_future")
+
+        # Before box creation date refused.
+        before_creation = self.client.post(
+            self.list_url,
+            {"measured_on": "2025-01-09", "polyp_count": 10, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(before_creation.status_code, 400)
+        self.assertEqual(
+            before_creation.json()["code"], "measurement_date_before_box_creation"
+        )
+        self.assertEqual(self._snapshot(), before)
+
+    def test_date_correction_into_another_week_admin_only_and_bounded(self):
+        row = create_biological_measurement(
+            box_id=self.box.pk,
+            organization_ids=[self.org.pk],
+            user=self.technician,
+            data={"measured_on": date(2026, 10, 12), "polyp_count": 10},
+        )
+        occupied = create_biological_measurement(
+            box_id=self.box.pk,
+            organization_ids=[self.org.pk],
+            user=self.admin,
+            data={"measured_on": date(2026, 9, 14), "polyp_count": 20},
+        )
+        detail_url = reverse("api_box_measurement_detail", args=[self.box.pk, row.pk])
+
+        # Technician cannot move to another ISO week.
+        self.client.force_login(self.technician)
+        before = self._snapshot()
+        tech_move = self.client.patch(
+            detail_url,
+            {"measured_on": "2026-10-08"},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(tech_move.status_code, 403)
+        self.assertEqual(tech_move.json()["code"], "measurement_week_change_forbidden")
+        self.assertEqual(self._snapshot(), before)
+
+        # Technician can change date within the same ISO week if within bounds,
+        # but not to a future date in the same week.
+        tech_future_same_week = self.client.patch(
+            detail_url,
+            {"measured_on": "2026-10-15"},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(tech_future_same_week.status_code, 400)
+        self.assertEqual(
+            tech_future_same_week.json()["code"], "measurement_date_in_future"
+        )
+        tech_same_week = self.client.patch(
+            detail_url,
+            {"measured_on": "2026-10-13"},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(tech_same_week.status_code, 200)
+
+        # Admin can move into another free ISO week within bounds.
+        self.client.force_login(self.admin)
+        admin_move = self.client.patch(
+            detail_url,
+            {"measured_on": "2025-06-04"},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(admin_move.status_code, 200)
+        self.assertEqual(admin_move.json()["measured_on"], "2025-06-04")
+
+        # Admin is still bounded by future, creation date, and occupied week.
+        before = self._snapshot()
+        for target_date, expected_status, expected_code in (
+            ("2026-10-15", 400, "measurement_date_in_future"),
+            ("2025-01-09", 400, "measurement_date_before_box_creation"),
+            ("2026-09-16", 409, "measurement_week_conflict"),
+        ):
+            with self.subTest(target_date=target_date):
+                resp = self.client.patch(
+                    detail_url,
+                    {"measured_on": target_date},
+                    content_type="application/json",
+                    **self.headers,
+                )
+                self.assertEqual(resp.status_code, expected_status)
+                self.assertEqual(resp.json()["code"], expected_code)
+        self.assertEqual(self._snapshot(), before)
+        self.assertEqual(occupied.pk, occupied.pk)
+
+    def test_institution_isolation_unchanged_for_catch_up_and_correction(self):
+        foreign_row = BiologicalMeasurement.objects.create(
+            box=self.foreign_box,
+            measured_on=date(2026, 10, 12),
+            polyp_count=5,
+        )
+        self.client.force_login(self.admin)
+        create_resp = self.client.post(
+            reverse("api_box_measurements", args=[self.foreign_box.pk]),
+            {"measured_on": "2026-10-14", "polyp_count": 5, "ephyrae_count": 0},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(create_resp.status_code, 404)
+        patch_resp = self.client.patch(
+            reverse(
+                "api_box_measurement_detail",
+                args=[self.foreign_box.pk, foreign_row.pk],
+            ),
+            {"measured_on": "2026-10-08"},
+            content_type="application/json",
+            **self.headers,
+        )
+        self.assertEqual(patch_resp.status_code, 404)

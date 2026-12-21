@@ -88,30 +88,34 @@ export function formatMeasurementCount(
   return value == null ? '-' : String(value);
 }
 
+export function getMeasurementErrorCode(error: unknown): string | null {
+  if (!error || typeof error !== 'object') return null;
+  const candidate = error as { data?: unknown };
+  if (
+    !candidate.data ||
+    typeof candidate.data !== 'object' ||
+    Array.isArray(candidate.data)
+  ) {
+    return null;
+  }
+  const code = (candidate.data as { code?: unknown }).code;
+  return typeof code === 'string' ? code : null;
+}
+
 export function isMeasurementWeekConflict(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
-  const candidate = error as { status?: unknown; data?: unknown };
-  if (
-    candidate.status !== 409 ||
-    !candidate.data ||
-    typeof candidate.data !== 'object'
-  ) {
-    return false;
-  }
+  const candidate = error as { status?: unknown };
   return (
-    (candidate.data as { code?: unknown }).code === 'measurement_week_conflict'
+    candidate.status === 409 &&
+    getMeasurementErrorCode(error) === 'measurement_week_conflict'
   );
 }
 
 export function isMeasurementEditWindowExpired(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
-  const candidate = error as { status?: unknown; data?: unknown };
-  if (
-    candidate.status !== 403 ||
-    !candidate.data ||
-    typeof candidate.data !== 'object'
-  ) {
-    return false;
-  }
-  return (candidate.data as { code?: unknown }).code === 'edit_window_expired';
+  const candidate = error as { status?: unknown };
+  return (
+    candidate.status === 403 &&
+    getMeasurementErrorCode(error) === 'edit_window_expired'
+  );
 }

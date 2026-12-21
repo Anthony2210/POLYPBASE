@@ -296,30 +296,34 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
         )
         # The bonus initial count does not occupy the week's record slot: a
         # regular record is accepted in the same ISO week, on any day.
-        same_week = self.client.post(
-            url,
-            {"measured_on": "2026-10-02", "polyp_count": 3, "ephyrae_count": 0},
-            content_type="application/json",
-            **headers,
-        )
-        self.assertEqual(same_week.status_code, 201, same_week.content)
-        self.assertEqual(same_week.json()["origin"], "direct_entry")
-        # The regular record now occupies the slot: a second one conflicts.
-        duplicate_week = self.client.post(
-            url,
-            {"measured_on": "2026-10-04", "polyp_count": 5, "ephyrae_count": 0},
-            content_type="application/json",
-            **headers,
-        )
-        self.assertEqual(duplicate_week.status_code, 409, duplicate_week.content)
-        self.assertEqual(duplicate_week.json()["code"], "measurement_week_conflict")
-        later = self.client.post(
-            url,
-            {"measured_on": "2026-10-08", "polyp_count": 0, "ephyrae_count": 0},
-            content_type="application/json",
-            **headers,
-        )
-        self.assertEqual(later.status_code, 201, later.content)
+        with patch(
+            "apps.measurements.services.timezone.localdate",
+            return_value=date(2026, 10, 10),
+        ):
+            same_week = self.client.post(
+                url,
+                {"measured_on": "2026-10-02", "polyp_count": 3, "ephyrae_count": 0},
+                content_type="application/json",
+                **headers,
+            )
+            self.assertEqual(same_week.status_code, 201, same_week.content)
+            self.assertEqual(same_week.json()["origin"], "direct_entry")
+            # The regular record now occupies the slot: a second one conflicts.
+            duplicate_week = self.client.post(
+                url,
+                {"measured_on": "2026-10-04", "polyp_count": 5, "ephyrae_count": 0},
+                content_type="application/json",
+                **headers,
+            )
+            self.assertEqual(duplicate_week.status_code, 409, duplicate_week.content)
+            self.assertEqual(duplicate_week.json()["code"], "measurement_week_conflict")
+            later = self.client.post(
+                url,
+                {"measured_on": "2026-10-08", "polyp_count": 0, "ephyrae_count": 0},
+                content_type="application/json",
+                **headers,
+            )
+            self.assertEqual(later.status_code, 201, later.content)
         self.assertEqual(
             sorted(BiologicalMeasurement.objects.values_list("origin", flat=True)),
             ["box_creation", "direct_entry", "direct_entry"],
@@ -337,12 +341,16 @@ class BoxCreationInitialMeasurementTests(AutomaticBoxFixture, TestCase):
         bonus = BiologicalMeasurement.objects.get()
         self.assertEqual((bonus.origin, bonus.polyp_count), ("box_creation", 0))
         # A regular record is accepted the very same day.
-        same_day = self.client.post(
-            url,
-            {"measured_on": "2026-10-01", "polyp_count": 0, "ephyrae_count": 0},
-            content_type="application/json",
-            **headers,
-        )
+        with patch(
+            "apps.measurements.services.timezone.localdate",
+            return_value=date(2026, 10, 1),
+        ):
+            same_day = self.client.post(
+                url,
+                {"measured_on": "2026-10-01", "polyp_count": 0, "ephyrae_count": 0},
+                content_type="application/json",
+                **headers,
+            )
         self.assertEqual(same_day.status_code, 201, same_day.content)
         self.assertEqual(
             sorted(BiologicalMeasurement.objects.values_list("origin", "polyp_count")),

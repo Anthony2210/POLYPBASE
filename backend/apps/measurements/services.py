@@ -86,8 +86,9 @@ class MeasurementWriteForbidden(MeasurementWriteError):
 
 
 class MeasurementWriteInvalid(MeasurementWriteError):
-    def __init__(self, detail):
+    def __init__(self, detail, *, error_code=None):
         self.detail = detail
+        self.error_code = error_code
         super().__init__(detail)
 
 
@@ -168,6 +169,43 @@ def _validate_measurement_create_permission(*, user, box):
             "This account cannot create biological measurements.",
             error_code="measurement_write_forbidden",
         )
+    return role
+
+
+def _box_creation_date(box):
+    """Return the box's recorded entry date, falling back to created_on."""
+    return box.entered_on or box.created_on
+
+
+def _validate_measurement_date_bounds(*, box, measured_on, today=None):
+    """Enforce universal date bounds (not future, not before box creation)."""
+    today = today or timezone.localdate()
+    if measured_on > today:
+        raise MeasurementWriteInvalid(
+            "A biological measurement cannot be dated in the future.",
+            error_code="measurement_date_in_future",
+        )
+    creation_date = _box_creation_date(box)
+    if creation_date is not None and measured_on < creation_date:
+        raise MeasurementWriteInvalid(
+            "A biological measurement cannot precede the box creation date.",
+            error_code="measurement_date_before_box_creation",
+        )
+
+
+def _validate_measurement_create_date(*, box, measured_on, role, today=None):
+    """Enforce creation date bounds and the technician catch-up window."""
+    today = today or timezone.localdate()
+    _validate_measurement_date_bounds(box=box, measured_on=measured_on, today=today)
+    if role == OrganizationMembership.Role.LAB_TECHNICIAN:
+        min_allowed_week = BiologicalMeasurement.week_start_for(today) - timedelta(
+            weeks=1
+        )
+        if BiologicalMeasurement.week_start_for(measured_on) < min_allowed_week:
+            raise MeasurementWriteForbidden(
+                "Lab technicians can only create biological measurements for the current or previous ISO week.",
+                error_code="measurement_week_too_old",
+            )
 
 
 def _validated_measurement_data(*, data, measurement=None):
@@ -227,7 +265,12 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
             organization_ids=organization_ids,
             for_update=True,
         )
-        _validate_measurement_create_permission(user=user, box=box)
+        role = _validate_measurement_create_permission(user=user, box=box)
+        _validate_measurement_create_date(
+            box=box,
+            measured_on=values["measured_on"],
+            role=role,
+        )
         _check_measurement_week(box=box, measured_on=values["measured_on"])
         if box.status == Box.Status.INACTIVE:
             raise MeasurementWriteInvalid(
@@ -378,9 +421,18 @@ def correct_biological_measurement(
         )
 
     values = _validated_measurement_data(data=data, measurement=measurement)
-    corrected_week = BiologicalMeasurement.week_start_for(
-        values.get("measured_on", measurement.measured_on)
-    )
+    new_measured_on = values.get("measured_on", measurement.measured_on)
+    corrected_week = BiologicalMeasurement.week_start_for(new_measured_on)
+    if new_measured_on != measurement.measured_on:
+        if (
+            corrected_week != measurement.week_start
+            and role != OrganizationMembership.Role.ADMIN
+        ):
+            raise MeasurementWriteForbidden(
+                "Only an administrator can move a biological measurement to another ISO week.",
+                error_code="measurement_week_change_forbidden",
+            )
+        _validate_measurement_date_bounds(box=box, measured_on=new_measured_on)
     if (
         corrected_week != measurement.week_start
         and measurement.duplicate_measurements.exists()
@@ -390,7 +442,7 @@ def correct_biological_measurement(
         )
     _check_measurement_week(
         box=box,
-        measured_on=values.get("measured_on", measurement.measured_on),
+        measured_on=new_measured_on,
         measurement=measurement,
     )
     historical = (

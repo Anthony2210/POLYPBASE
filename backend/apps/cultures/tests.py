@@ -119,6 +119,7 @@ class PolypbaseApiTests(TestCase):
             origin=self.origin,
             thermal_zone=self.zone,
             volume_liters=Decimal("0.30"),
+            entered_on=date(2026, 1, 1),
         )
         Box.objects.create(
             organization=self.other_organization,
@@ -745,21 +746,25 @@ class PolypbaseApiTests(TestCase):
     def test_drf_measurement_endpoint_creates_a_measurement(self):
         self.client.login(username="tech", password="secret")
 
-        response = self.client.post(
-            reverse("api_box_measurements", args=[self.box.id]),
-            data=json.dumps(
-                {
-                    "measured_on": "2026-05-05",
-                    "polyp_count": 55,
-                    "ephyrae_count": 6,
-                    "strobila_count": 3,
-                    "culture_status": BiologicalMeasurement.CultureStatus.GOOD,
-                    "needs_attention": False,
-                    "notes": "Clean API entry",
-                }
-            ),
-            content_type="application/json",
-        )
+        with patch(
+            "apps.measurements.services.timezone.localdate",
+            return_value=date(2026, 5, 5),
+        ):
+            response = self.client.post(
+                reverse("api_box_measurements", args=[self.box.id]),
+                data=json.dumps(
+                    {
+                        "measured_on": "2026-05-05",
+                        "polyp_count": 55,
+                        "ephyrae_count": 6,
+                        "strobila_count": 3,
+                        "culture_status": BiologicalMeasurement.CultureStatus.GOOD,
+                        "needs_attention": False,
+                        "notes": "Clean API entry",
+                    }
+                ),
+                content_type="application/json",
+            )
 
         self.assertEqual(response.status_code, 201)
         measurement = BiologicalMeasurement.objects.get(
@@ -801,18 +806,23 @@ class PolypbaseApiTests(TestCase):
             before = self._historical_alerts() if history else []
             first_date = date(2026, 6, 8) if history else date(2026, 5, 8)
             for week, count in enumerate((65, 0, 82)):
-                measured_on = (first_date + timedelta(weeks=week)).isoformat()
-                response = self.client.post(
-                    reverse("api_box_measurements", args=[self.box.id]),
-                    data=json.dumps(
-                        {
-                            "measured_on": measured_on,
-                            "polyp_count": count,
-                            "ephyrae_count": 0,
-                        }
-                    ),
-                    content_type="application/json",
-                )
+                day = first_date + timedelta(weeks=week)
+                measured_on = day.isoformat()
+                with patch(
+                    "apps.measurements.services.timezone.localdate",
+                    return_value=day,
+                ):
+                    response = self.client.post(
+                        reverse("api_box_measurements", args=[self.box.id]),
+                        data=json.dumps(
+                            {
+                                "measured_on": measured_on,
+                                "polyp_count": count,
+                                "ephyrae_count": 0,
+                            }
+                        ),
+                        content_type="application/json",
+                    )
                 self.assertEqual(response.status_code, 201)
                 measurement = BiologicalMeasurement.objects.get(
                     pk=response.json()["id"]
