@@ -1,0 +1,104 @@
+/* Local screen composition for the Move dialog; physical label geometry stays in print styles. */
+@layer components {
+  @media screen {
+    .dialog {
+      --box-dialog-width: 620px;
+      --control-height: var(--control-height-base);
+    }
+
+    .dialog :global(.box-dialog-heading) {
+      align-items: center;
+      border-bottom: 0;
+      padding-block: var(--space-3) var(--space-2);
+    }
+
+    .dialog :global(.box-dialog-heading) h2 {
+      font-style: italic;
+      font-size: var(--font-size-ui-120);
+    }
+
+    .dialog :global(.box-dialog-close) {
+      border-radius: var(--radius-circle);
+    }
+
+    .dialog :global(.box-dialog-body) {
+      gap: var(--space-3);
+    }
+
+    .dialog :global(.box-dialog-actions) {
+      padding-block: var(--space-2);
+    }
+
+    .dialog :global(.box-dialog-actions) button {
+      flex: 0 1 auto;
+    }
+
+    .dialog .locationFlow {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3);
+      align-items: start;
+    }
+
+    .dialog .fields {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+      gap: var(--space-3);
+    }
+
+    .dialog :is(input, textarea) {
+      font-size: var(--font-size-ui-090);
+    }
+
+    .dialog textarea {
+      min-height: 72px;
+      padding: var(--space-2) var(--space-3);
+    }
+
+    .dialog label {
+      gap: var(--space-1);
+      font-size: var(--font-size-ui-080);
+    }
+
+    .dialog :global(.inline-error) {
+      margin: 0;
+    }
+  }
+}
+
+@layer responsive {
+  @media screen {
+    /* Coarse pointers include wide laboratory tablets without shrinking desktop utilities. */
+    @media (max-width: 1023px), (pointer: coarse), (max-height: 600px) {
+      .dialog .destination select {
+        min-height: var(--control-height-base);
+      }
+
+      .dialog .fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+      }
+
+      .dialog label {
+        gap: var(--space-1);
+        font-size: var(--font-size-ui-080);
+      }
+    }
+
+    @media (max-width: 639px) {
+      .dialog .locationFlow {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+      }
+
+      .dialog .fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+      }
+
+      .dialog :is(input, select, textarea) {
+        font-size: var(--font-size-mobile-input);
+      }
+    }
+  }
+}
