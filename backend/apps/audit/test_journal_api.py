@@ -2,6 +2,7 @@ import json
 from datetime import date, datetime, timedelta, timezone as datetime_timezone
 from io import StringIO
 from time import perf_counter
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import urlencode
 
@@ -21,7 +22,12 @@ from apps.organizations.models import Organization
 from apps.taxonomy import institution_species_services as species_services
 from apps.taxonomy.models import InstitutionSpecies, Species, Strain
 
-from .journal_projection import ACTIONS, GENERIC_ACTION, _classification
+from .journal_projection import (
+    ACTIONS,
+    GENERIC_ACTION,
+    _classification,
+    _detail_facts,
+)
 from .legacy_audit_fixtures import load_legacy_audit_cases
 from .models import AuditJournalProjection, AuditLog
 
@@ -244,6 +250,45 @@ class AuditJournalApiTests(TestCase):
             self._results(personal),
         )
         self.assertEqual(list(audits.values()), original)
+
+    def test_detail_projection_order_is_stable_across_input_order(self):
+        fields = {
+            "note": {"avant": "old note", "apres": "new note"},
+            "polypes": {"avant": 1, "apres": 2},
+            "date": {"avant": "2026-01-01", "apres": "2026-01-02"},
+            "polypes_estime": {"avant": False, "apres": True},
+            "ephyrules": {"avant": 3, "apres": 4},
+            "ephyrules_estime": {"avant": False, "apres": True},
+            "salinite_psu": {"avant": 32, "apres": 33},
+            "notes": {"avant": "older note", "apres": "latest note"},
+        }
+        forward = SimpleNamespace(
+            metadata={"modifications": fields}, original_values={}
+        )
+        reversed_fields = dict(reversed(list(fields.items())))
+        reverse = SimpleNamespace(
+            metadata={"modifications": reversed_fields}, original_values={}
+        )
+
+        forward_details = _detail_facts(
+            forward, "measurements", "biological_measurement_corrected"
+        )
+        reverse_details = _detail_facts(
+            reverse, "measurements", "biological_measurement_corrected"
+        )
+
+        expected_order = [
+            "date",
+            "polypes",
+            "polypes_estime",
+            "ephyrules",
+            "ephyrules_estime",
+            "salinite_psu",
+            "note",
+            "notes",
+        ]
+        self.assertEqual(forward_details, reverse_details)
+        self.assertEqual(list(forward_details), expected_order)
 
     def test_existing_profile_edits_choose_titles_and_details_from_changes(self):
         species = self.box.strain.species
