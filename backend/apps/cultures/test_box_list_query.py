@@ -27,7 +27,15 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
 from .api_views import BoxListAPIView, box_list_queryset_for_user, box_queryset_for_user
-from .models import Box, BoxLocation, SubcultureAllocation, SubcultureEvent, ThermalZone
+from .box_aliases import register_box_local_id_alias
+from .models import (
+    Box,
+    BoxLocalIdAlias,
+    BoxLocation,
+    SubcultureAllocation,
+    SubcultureEvent,
+    ThermalZone,
+)
 from .polyp_state import (
     MEASUREMENT_STATE_ORDER,
     _measurement_candidates,
@@ -177,6 +185,12 @@ def legacy_box_list_queryset_for_user(user, organization_ids=None):
         .prefetch_related(
             *legacy_current_state_prefetches(),
             Prefetch("biological_measurements", queryset=latest_measurements),
+            Prefetch(
+                "local_id_aliases",
+                queryset=BoxLocalIdAlias.objects.filter(
+                    box__organization_id__in=organization_ids
+                ).order_by("pk"),
+            ),
         )
         .filter(organization_id__in=organization_ids)
     )
@@ -935,7 +949,7 @@ class BoxListQueryTests(TestCase):
         large_count, payload = self.serialized_query_count()
         self.assertEqual(len(payload), 12)
         self.assertEqual(large_count, small_count)
-        self.assertLessEqual(large_count, 6)
+        self.assertLessEqual(large_count, 7)
         self.assert_equivalent()
 
     def test_collection_batches_environment_locations_for_the_returned_page(self):
@@ -976,11 +990,11 @@ class BoxListQueryTests(TestCase):
         client.force_authenticate(self.user)
         headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
 
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(11):
             one = client.get("/api/boxes/", {"limit": 1}, **headers)
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(11):
             full = client.get("/api/boxes/", {"limit": 100}, **headers)
-        with self.assertNumQueries(9):
+        with self.assertNumQueries(10):
             last = client.get("/api/boxes/", {"limit": 100, "offset": 100}, **headers)
         for response in (one, full, last):
             self.assertEqual(response.status_code, 200)
@@ -1046,7 +1060,7 @@ class BoxListQueryTests(TestCase):
                             page, many=True, context=context
                         ).data
                         envelope = paginator.get_paginated_response(payload).data
-                    self.assertLessEqual(len(queries), 7)
+                    self.assertLessEqual(len(queries), 8)
                     self.assertEqual(len(page), min(3, len(expected_ids) - offset))
                     for box in page:
                         self.assertLessEqual(len(box.polyp_state_measurements), 1)
@@ -1062,3 +1076,49 @@ class BoxListQueryTests(TestCase):
                 self.assertEqual(envelopes[1]["count"], len(expected_ids))
                 seen.extend(row["id"] for row in envelopes[1]["results"])
         self.assertEqual(seen, expected_ids)
+
+    def test_former_codes_are_scoped_deduplicated_and_fixed_query_count(self):
+        first = self.box(previous_global_code="OLD-PREV-1")
+        register_box_local_id_alias(
+            box=first, code="OLD-ALIAS-1A", organization_id=self.org.pk
+        )
+        register_box_local_id_alias(
+            box=first, code="OLD-ALIAS-1B", organization_id=self.org.pk
+        )
+        register_box_local_id_alias(
+            box=first, code="OLD-PREV-1", organization_id=self.org.pk
+        )
+        plain = self.box()
+        foreign = self.box(foreign=True, previous_global_code="FOREIGN-PREV")
+        register_box_local_id_alias(
+            box=foreign, code="FOREIGN-ALIAS", organization_id=self.foreign_org.pk
+        )
+
+        client = APIClient()
+        client.force_authenticate(self.user)
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
+
+        with CaptureQueriesContext(connection) as small_queries:
+            small_response = client.get("/api/boxes/", {"limit": 1}, **headers)
+        self.assertEqual(small_response.status_code, 200)
+
+        for idx in range(10):
+            extra = self.box(previous_global_code=f"EXTRA-PREV-{idx}")
+            register_box_local_id_alias(
+                box=extra, code=f"EXTRA-ALIAS-{idx}", organization_id=self.org.pk
+            )
+
+        with self.assertNumQueries(len(small_queries)):
+            full_response = client.get("/api/boxes/", {"limit": 100}, **headers)
+        self.assertEqual(full_response.status_code, 200)
+
+        by_id = {row["id"]: row for row in full_response.data["results"]}
+        self.assertNotIn(foreign.pk, by_id)
+        self.assertEqual(
+            by_id[first.pk]["former_codes"],
+            ["OLD-PREV-1", "OLD-ALIAS-1A", "OLD-ALIAS-1B"],
+        )
+        self.assertEqual(by_id[plain.pk]["former_codes"], [])
+        all_codes = {code for row in by_id.values() for code in row["former_codes"]}
+        self.assertNotIn("FOREIGN-PREV", all_codes)
+        self.assertNotIn("FOREIGN-ALIAS", all_codes)

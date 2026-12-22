@@ -211,6 +211,7 @@ export type BoxItem = {
   // Institutional Local ID, despite its technical name.
   global_code: string;
   readonly previous_global_code?: string;
+  readonly former_codes?: readonly string[];
   local_code: string;
   box_number: string;
   status: string;

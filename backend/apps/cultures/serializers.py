@@ -428,6 +428,7 @@ class BoxListSerializer(serializers.ModelSerializer):
     latest_salinity_psu = serializers.SerializerMethodField()
     current_location_started_at = serializers.SerializerMethodField()
     current_polyp_state = serializers.SerializerMethodField()
+    former_codes = serializers.SerializerMethodField()
     # Permanent physical identity; NULL until initialized. Read-only: no API
     # accepts a Global ID as input to create, reassign or merge a Box.
     global_id = serializers.UUIDField(source="global_identity_id", read_only=True)
@@ -441,6 +442,7 @@ class BoxListSerializer(serializers.ModelSerializer):
             "global_id",
             "global_code",
             "previous_global_code",
+            "former_codes",
             "local_code",
             "box_number",
             "status",
@@ -492,6 +494,25 @@ class BoxListSerializer(serializers.ModelSerializer):
 
     def get_current_polyp_state(self, obj):
         return resolve_current_polyp_state(obj)
+
+    def get_former_codes(self, obj):
+        aliases = getattr(obj, "list_local_id_aliases", None)
+        if aliases is None:
+            aliases = _prefetched_list(obj, "local_id_aliases")
+        if aliases is None:
+            aliases = obj.local_id_aliases.filter(
+                box__organization_id=obj.organization_id
+            ).order_by("pk")
+        codes = []
+        seen = {obj.global_code} if obj.global_code else set()
+        if obj.previous_global_code and obj.previous_global_code not in seen:
+            seen.add(obj.previous_global_code)
+            codes.append(obj.previous_global_code)
+        for alias in aliases:
+            if alias.code and alias.code not in seen:
+                seen.add(alias.code)
+                codes.append(alias.code)
+        return codes
 
     def get_current_location_started_at(self, obj):
         if hasattr(obj, "current_location_started_at_annotation"):
