@@ -296,6 +296,20 @@
       "source_sha256": "5a5bc36ef98e9caf01d3084c6f6d6903d87fc42bfb1ee06d4385b15ba3a95a4a"
     }
   },
+  "institutionSettingsTimeZone": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d32a29719827bbbc9252bd7a3aca769244afd9bf58faf8abadb5fa7a87a2eeed"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d32a29719827bbbc9252bd7a3aca769244afd9bf58faf8abadb5fa7a87a2eeed"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b9fe1464783e1c0d3a12dbde2686e883482a4fa03f33351af3e576d7a9d32fe0"
+    }
+  },
   "institutionSettingsUnsavedLeave": {
     "fr": {
       "status": "ai",

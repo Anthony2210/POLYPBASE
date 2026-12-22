@@ -74,15 +74,6 @@ def validate_temperature_thresholds(data):
     return values
 
 
-def serialize_temperature_thresholds(organization, *, can_edit):
-    """Expose the thresholds as exact decimal strings, never binary floats."""
-    return {
-        WATCH_FIELD: format(organization.temperature_watch_threshold_c, "f"),
-        OUT_FIELD: format(organization.temperature_out_threshold_c, "f"),
-        "can_edit": can_edit,
-    }
-
-
 def update_temperature_thresholds(*, organization_id, actor, values):
     """Save validated thresholds for an institution administered by ``actor``.
 

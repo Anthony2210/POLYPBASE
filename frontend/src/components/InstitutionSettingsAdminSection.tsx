@@ -75,7 +75,7 @@ function ExampleCurve({ level }: { level: TemperatureLevel }) {
 }
 
 /**
- * Administration tab for the active institution's temperature thresholds.
+ * Administration tab for the active institution's settings.
  * Django authorizes and validates every save; this form mirrors its rules
  * only to show errors while typing.
  */
@@ -351,6 +351,12 @@ export default function InstitutionSettingsAdminSection({
         >
           {renderBody()}
         </SettingsGroup>
+
+        {settings?.time_zone && (
+          <SettingsGroup title={t('institutionSettingsTimeZone')}>
+            <p className={styles.timeZoneValue}>{settings.time_zone}</p>
+          </SettingsGroup>
+        )}
 
         {isLoaded && (!canEdit || saveFailure === 'forbidden') ? (
           <p className="inline-error" role="alert">

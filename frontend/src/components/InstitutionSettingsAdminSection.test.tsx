@@ -21,6 +21,7 @@ import { renderWithLocale } from '../test/renderWithLocale';
 import InstitutionSettingsAdminSection from './InstitutionSettingsAdminSection';
 
 const SETTINGS = {
+  time_zone: 'Asia/Tokyo',
   temperature_watch_threshold_c: '0.5',
   temperature_out_threshold_c: '1.5',
   can_edit: true,
@@ -75,6 +76,16 @@ describe('InstitutionSettingsAdminSection', () => {
     ]) {
       expect(within(row).getByText(label)).toBeTruthy();
     }
+    expectNoSaveBar();
+  });
+
+  it('shows the institution time zone as text, not an editable field', async () => {
+    renderSection();
+    const zone = await screen.findByRole('region', { name: 'Fuseau horaire' });
+    expect(within(zone).getByText('Asia/Tokyo')).toBeTruthy();
+    expect(within(zone).queryByRole('textbox')).toBeNull();
+    expect(within(zone).queryByRole('combobox')).toBeNull();
+    expect(within(zone).queryByRole('button')).toBeNull();
     expectNoSaveBar();
   });
 
