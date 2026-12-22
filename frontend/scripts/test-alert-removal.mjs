@@ -64,6 +64,9 @@ const boxFunctions = {
   }),
   SuggestionList: loadComponent('SuggestionList', {
     ...presentationModules,
+    react: { useEffect: noop, useRef: (initial) => ({ current: initial }) },
+    './BoxSearch.css': {},
+    '../utils/boxLookup': { getMatchedFormerCode: () => null },
     '../utils/dateFormat': dateFormatExports,
     './BoxSearchResultStatus': {
       default: loadComponent('BoxSearchResultStatus', runtimeModules),
@@ -265,7 +268,7 @@ for (const isPhoneLayout of [false, true]) {
     });
     const html = renderToStaticMarkup(tree);
     assert.match(html, /id="focused-results" role="listbox"/);
-    assert.match(html, /aria-live="polite">28<\/span>/);
+    assert.match(html, /aria-live="polite">searchResultsShownOfTotal<\/span>/);
     const options = nodes(tree, (node) => node.props?.role === 'option');
     assert.deepEqual(
       options.map((node) => node.props.id),

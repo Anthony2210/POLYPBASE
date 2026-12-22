@@ -147,9 +147,19 @@ function harness() {
           },
         }),
       },
-      './BoxSearchResultStatus': {
-        default: loadComponent('BoxSearchResultStatus', {
+      './SuggestionList': {
+        default: loadComponent('SuggestionList', {
+          react: hooks,
           'react/jsx-runtime': runtime,
+          './BoxSearch.css': {},
+          './PolypbaseIcon': { default: 'icon' },
+          '../utils/boxLookup': lookupExports,
+          '../utils/dateFormat': { formatDisplayDate: (value) => value },
+          './BoxSearchResultStatus': {
+            default: loadComponent('BoxSearchResultStatus', {
+              'react/jsx-runtime': runtime,
+            }),
+          },
         }),
       },
       './BoxSearchStatus': {

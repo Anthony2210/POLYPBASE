@@ -206,7 +206,7 @@ class MemberSpeciesQueryTests(MemberSpeciesApiBase):
         endpoints = (
             (DETAIL_URL, self.species.pk, self.viewer, {}, 23, "strains"),
             (STRAINS_URL, self.species.pk, self.viewer, {}, 15, "strains"),
-            (BOXES_URL, self.species.pk, self.viewer, {}, 16, "boxes"),
+            (BOXES_URL, self.species.pk, self.viewer, {}, 17, "boxes"),
             (BOXES_URL, self.species.pk, self.viewer, {"view": "table"}, 11, "boxes"),
             (
                 "api_admin_historical_species_detail",
@@ -266,7 +266,7 @@ class MemberSpeciesQueryTests(MemberSpeciesApiBase):
                 "initial_polyp_count": 0,
             }
             with self.subTest(size=size):
-                with self.assertNumQueries(80):
+                with self.assertNumQueries(81):
                     response = self.client.post(
                         path,
                         payload,

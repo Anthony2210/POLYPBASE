@@ -26,7 +26,6 @@ function makeMeasurement(
     polyp_count_estimated: false,
     ephyrae_count: ephyraeCount,
     ephyrae_count_estimated: false,
-    strobila_count: null,
     salinity_psu: null,
     culture_status: null,
     needs_attention: false,
@@ -37,7 +36,7 @@ function makeMeasurement(
     can_edit: false,
     edit_deadline: null,
     edit_restriction: null,
-  };
+  } as BiologicalMeasurement;
 }
 
 function makeBox(
