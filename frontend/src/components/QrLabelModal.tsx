@@ -32,6 +32,7 @@ import LabelPrintConfirmationDialog, {
 } from './LabelPrintConfirmationDialog';
 
 import './box-utility-dialogs.css';
+import styles from './QrLabelModal.module.css';
 
 type QrLabelModalLabels = QrLabelPreparationLabels & {
   addToSelection: string;
@@ -213,7 +214,7 @@ export default function QrLabelModal({
         <section
           ref={dialogRef}
           tabIndex={-1}
-          className="qr-label-modal box-dialog box-dialog--qr"
+          className={`${styles.dialog} qr-label-modal box-dialog box-dialog--qr`}
           role="dialog"
           aria-modal="true"
           aria-busy={isPreparing}
