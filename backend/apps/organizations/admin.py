@@ -24,6 +24,12 @@ class PartnerInstitutionAdmin(admin.ModelAdmin):
 
 @admin.register(SharingAgreement)
 class SharingAgreementAdmin(admin.ModelAdmin):
-    list_display = ("owner_organization", "partner_organization", "status", "starts_on", "ends_on")
+    list_display = (
+        "owner_organization",
+        "partner_organization",
+        "status",
+        "starts_on",
+        "ends_on",
+    )
     list_filter = ("status", "owner_organization", "partner_organization")
     search_fields = ("owner_organization__name", "partner_organization__name")

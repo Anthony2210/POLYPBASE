@@ -628,9 +628,14 @@ for (const width of [1440, 1024]) {
           checkSectionHeadings(page, panel, section),
         );
         if (section.path === 'settings') {
-          const timeZone = panel.getByRole('region', { name: 'Fuseau horaire' });
+          const timeZone = panel.getByRole('region', {
+            name: 'Fuseau horaire',
+          });
           await timeZone.getByText('Europe/Paris', exact).waitFor();
-          assert.equal(await timeZone.locator('input, select, button').count(), 0);
+          assert.equal(
+            await timeZone.locator('input, select, button').count(),
+            0,
+          );
         }
         if (section.path === 'laboratory') {
           await sectionTest.test(

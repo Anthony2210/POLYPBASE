@@ -74,7 +74,6 @@ def validate_temperature_thresholds(data):
     return values
 
 
-
 def update_temperature_thresholds(*, organization_id, actor, values):
     """Save validated thresholds for an institution administered by ``actor``.
 
