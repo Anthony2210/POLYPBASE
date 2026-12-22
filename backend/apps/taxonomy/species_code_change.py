@@ -11,9 +11,9 @@ soon as it is returned. A future mutation service must recompute it inside its
 own transaction, under its own locks, and compare ``plan_fingerprint``; a
 preview is never an authorization to mutate.
 
-Scope and disclosure: only the active institution's records are enumerated.
-Identifiers are globally unique, so a collision with another institution is
-reported as ``scope: "outside_institution"`` without naming its record or owner.
+Scope and disclosure: only the active institution's records are enumerated and
+checked for identifier collisions. Local IDs, aliases, code namespaces and
+Strain codes are unique per institution.
 
 What the plan refuses to decide (reported as blockers, never resolved here):
 
@@ -135,12 +135,13 @@ def _fingerprint(payload):
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _identity_history(box_ids, proposed_prefix):
-    """Read relevant claims globally; keep their graph snapshot internal only.
+def _identity_history(box_ids, proposed_prefix, organization):
+    """Read relevant claims inside the active institution; keep merge checks intact.
 
-    Include incoming merge sources, even from other Species, so renaming a
-    terminal cannot silently invalidate an older donor's Local IDs. Legacy
-    conflicts skipped by migration 0023 still live in the previous field.
+    Include incoming merge sources, even from other Species or corrupted foreign
+    links, so renaming a terminal cannot silently invalidate an older donor's
+    Local IDs. Legacy conflicts skipped by migration 0023 still live in the
+    previous field.
     """
     fields = (
         "pk",
@@ -165,7 +166,8 @@ def _identity_history(box_ids, proposed_prefix):
     }
     aliases = list(
         BoxLocalIdAlias.objects.filter(
-            Q(box_id__in=related) | Q(code__startswith=proposed_prefix),
+            Q(box_id__in=related)
+            | Q(organization=organization, code__startswith=proposed_prefix),
         )
         .order_by("code")
         .values("code", "box_id")
@@ -180,16 +182,19 @@ def _identity_history(box_ids, proposed_prefix):
     rows.update(
         {
             row["pk"]: row
-            for row in Box.objects.filter(
+            for row in Box.objects.filter(organization=organization)
+            .filter(
                 Q(global_code__in=codes)
                 | Q(previous_global_code__in=codes)
                 | Q(global_code__startswith=proposed_prefix)
                 | Q(previous_global_code__startswith=proposed_prefix),
-            ).values(*fields)
+            )
+            .values(*fields)
         }
     )
     aliases = list(
-        BoxLocalIdAlias.objects.filter(
+        BoxLocalIdAlias.objects.filter(organization=organization)
+        .filter(
             Q(code__in=codes) | Q(code__startswith=proposed_prefix),
         )
         .order_by("code")
@@ -223,6 +228,8 @@ def _identity_history(box_ids, proposed_prefix):
 
     claims = defaultdict(set)
     for row in rows.values():
+        if row["organization_id"] != organization.pk:
+            continue
         for code in (row["global_code"], row["previous_global_code"]):
             if code:
                 claims[code].add(row["pk"])
@@ -441,17 +448,26 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
                     strain_id, "strain_code_collision_in_batch", identifier=code
                 )
     if proposed_strain_codes:
-        for existing in Strain.objects.filter(
-            code__in=set(proposed_strain_codes.values())
-        ).order_by("pk"):
+        for existing in (
+            Strain.objects.filter(
+                code__in=set(proposed_strain_codes.values()),
+            )
+            .filter(
+                Q(organization=organization)
+                | Q(organization__isnull=True, boxes__organization=organization)
+            )
+            .distinct()
+            .order_by("pk")
+        ):
             scope = _scope(organization, existing.organization_id)
             for strain_id in strains_by_proposed[existing.code]:
                 details = {"identifier": existing.code, "scope": scope}
                 if scope == "this_institution":
                     details["conflicting_strain_id"] = existing.pk
                 block_strain(strain_id, "strain_code_collision", **details)
-        # A Strain code is also the global Box namespace.
+        # A Strain code is also the institutional Box namespace.
         for namespace in BoxCodeNamespace.objects.filter(
+            organization=organization,
             namespace__in=set(proposed_strain_codes.values()),
         ).order_by("namespace"):
             for strain_id in strains_by_proposed[namespace.namespace]:
@@ -520,7 +536,7 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
         block(code, category, box_id=box_id, **details)
 
     related, history_rows, aliases, claims, canonical = _identity_history(
-        box_by_id, proposed_prefix
+        box_by_id, proposed_prefix, organization
     )
     # Never assume the registry backfill certified every legacy previous ID.
     # Every retained claim must still resolve to the same authorized terminal.
@@ -578,7 +594,8 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
     if boxes_by_proposed:
         proposed_ids = set(boxes_by_proposed)
         for existing in (
-            Box.objects.filter(
+            Box.objects.filter(organization=organization)
+            .filter(
                 Q(global_code__in=proposed_ids)
                 | Q(previous_global_code__in=proposed_ids),
             )
@@ -605,14 +622,15 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
                 box_id, "box_local_id_historically_reserved", COLLISION, **details
             )
 
-    # Any other Box already numbered in a proposed namespace, in any institution.
+    # Any other Box already numbered in a proposed namespace in this institution.
     if proposed_strain_codes and plannable:
         namespaces = {
             f"{code}.": strain_id for strain_id, code in proposed_strain_codes.items()
         }
         seen = set()
         for existing in (
-            Box.objects.filter(
+            Box.objects.filter(organization=organization)
+            .filter(
                 Q(global_code__startswith=proposed_prefix)
                 | Q(previous_global_code__startswith=proposed_prefix),
             )
@@ -745,7 +763,8 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
             "kind": "box_code_namespaces",
             "effect": "requires_carry_over",
             "count": BoxCodeNamespace.objects.filter(
-                namespace__in=renamed_strain_codes
+                organization=organization,
+                namespace__in=renamed_strain_codes,
             ).count(),
         },
         {
@@ -805,6 +824,7 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
     source_names = sorted({strain_codes[pk] for pk in proposed_strain_codes})
     stored_floors = dict(
         BoxCodeNamespace.objects.filter(
+            organization=organization,
             namespace__in=source_names,
         ).values_list("namespace", "high_water")
     )
@@ -814,7 +834,7 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
             "exists": name in stored_floors,
             "stored_high_water": stored_floors.get(name),
             "effective_high_water": _reconciled_high_water(
-                name, stored_floors.get(name, 0)
+                name, stored_floors.get(name, 0), organization=organization
             ),
         }
         for name in source_names

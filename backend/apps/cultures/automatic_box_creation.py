@@ -419,7 +419,9 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
         )
 
     try:
-        code, number = allocate_box_codes(identity["prefix"], 1)[0]
+        code, number = allocate_box_codes(
+            identity["prefix"], 1, organization=organization
+        )[0]
         box = Box.objects.create(
             organization=organization,
             strain=strain,

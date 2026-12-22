@@ -2663,7 +2663,9 @@ class BoxSubcultureCodePreviewAPIView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             codes = preview_box_codes(
-                parent_box.strain.code, serializer.validated_data["count"]
+                parent_box.strain.code,
+                serializer.validated_data["count"],
+                organization=parent_box.organization_id,
             )
         except DjangoValidationError as error:
             raise DRFValidationError(error.messages) from error

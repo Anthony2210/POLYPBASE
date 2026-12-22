@@ -46,11 +46,11 @@ def _is_replay_constraint_error(error):
     )
 
 
-def _next_unique_box_identity(strain, *, reserve=True):
-    """Use the shared Box allocator, including concurrent namespace first use."""
+def _next_unique_box_identity(strain, *, organization, reserve=True):
+    """Use the shared per-institution Box allocator, including concurrent first use."""
     if reserve:
-        return allocate_box_codes(strain.code, 1)[0]
-    row = locked_namespace(strain.code)
+        return allocate_box_codes(strain.code, 1, organization=organization)[0]
+    row = locked_namespace(strain.code, organization=organization)
     number = str(row.high_water + 1).zfill(3)
     return f"{strain.code}.{number}", number
 
@@ -96,12 +96,17 @@ def import_transfer_v1(*, source, organization, zone, user, global_code=""):
         with transaction.atomic():
             lock_local_id_registry()
             return _import_transfer_v1(
-                source=source, organization=organization, zone=zone,
-                user=user, global_code=global_code,
+                source=source,
+                organization=organization,
+                zone=zone,
+                user=user,
+                global_code=global_code,
             )
     except IntegrityError as error:
         if _is_replay_constraint_error(error):
-            raise TransferV1ValidationError("Ce transfert a déjà été importé.") from error
+            raise TransferV1ValidationError(
+                "Ce transfert a déjà été importé."
+            ) from error
         raise
 
 
@@ -110,9 +115,13 @@ def _import_transfer_v1(*, source, organization, zone, user, global_code):
     try:
         polyp_count = int(source["transferred_polyp_count"])
     except (TypeError, ValueError) as error:
-        raise TransferV1ValidationError({"source_data": "Le nombre de polypes est invalide."}) from error
+        raise TransferV1ValidationError(
+            {"source_data": "Le nombre de polypes est invalide."}
+        ) from error
     if polyp_count < 1:
-        raise TransferV1ValidationError({"source_data": "Le nombre de polypes doit être positif."})
+        raise TransferV1ValidationError(
+            {"source_data": "Le nombre de polypes doit être positif."}
+        )
 
     species, _ = Species.objects.get_or_create(
         scientific_name=str(source["species_scientific_name"]).strip(),
@@ -126,8 +135,19 @@ def _import_transfer_v1(*, source, organization, zone, user, global_code):
     # An identical import may have committed while this request waited for the lock.
     _reject_replay(source)
     strain_code = str(source["strain_code"]).strip()
-    strains = Strain.objects.filter(species=species, code=strain_code)
-    if strains.exclude(organization=organization).exists():
+    owned_strain = Strain.objects.filter(
+        species=species,
+        code=strain_code,
+        organization=organization,
+    ).first()
+    if (
+        owned_strain is None
+        and Strain.objects.filter(
+            species=species,
+            code=strain_code,
+            organization__isnull=True,
+        ).exists()
+    ):
         raise StrainOwnershipError()
     strain, _ = Strain.objects.get_or_create(
         species=species,
@@ -136,20 +156,32 @@ def _import_transfer_v1(*, source, organization, zone, user, global_code):
         defaults={"origin_code": str(source.get("strain_origin_code", "")).strip()},
     )
     requested_global_code = str(global_code).strip()
-    suggested_global_code, suggested_box_number = _next_unique_box_identity(strain, reserve=not requested_global_code)
+    suggested_global_code, suggested_box_number = _next_unique_box_identity(
+        strain,
+        organization=organization,
+        reserve=not requested_global_code,
+    )
     if requested_global_code:
-        code_match = re.fullmatch(rf"{re.escape(strain.code)}\.(\d+)", requested_global_code)
+        code_match = re.fullmatch(
+            rf"{re.escape(strain.code)}\.(\d+)", requested_global_code
+        )
         if not code_match:
-            raise TransferV1ValidationError({
-                "global_code": (
-                    f"Le code doit commencer par {strain.code}. et finir par un numéro. "
-                    f"Suggestion : {suggested_global_code}"
-                )
-            })
-        if Box.objects.filter(global_code=requested_global_code).exists():
-            raise TransferV1ValidationError({
-                "global_code": f"Ce code existe déjà. Suggestion : {suggested_global_code}"
-            })
+            raise TransferV1ValidationError(
+                {
+                    "global_code": (
+                        f"Le code doit commencer par {strain.code}. et finir par un numéro. "
+                        f"Suggestion : {suggested_global_code}"
+                    )
+                }
+            )
+        if Box.objects.filter(
+            organization=organization, global_code=requested_global_code
+        ).exists():
+            raise TransferV1ValidationError(
+                {
+                    "global_code": f"Ce code existe déjà. Suggestion : {suggested_global_code}"
+                }
+            )
         global_code = requested_global_code
         box_number = code_match.group(1)
     else:

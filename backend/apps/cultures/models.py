@@ -216,7 +216,7 @@ class Box(models.Model):
         on_delete=models.PROTECT,
         related_name="boxes",
     )
-    global_code = models.CharField(max_length=100, unique=True)
+    global_code = models.CharField(max_length=100)
     local_code = models.CharField(max_length=100, blank=True)
     box_number = models.CharField(max_length=80)
     strain = models.ForeignKey(
@@ -419,8 +419,14 @@ class Box(models.Model):
                         )
             if adding or "global_code" in update_fields:
                 if adding or self.global_code != current.global_code:
-                    reserve_reconciled_box_identity(self.global_code)
-                register_box_code(self.global_code, namespace=self.strain.code)
+                    reserve_reconciled_box_identity(
+                        self.global_code, organization_id=self.organization_id
+                    )
+                register_box_code(
+                    self.global_code,
+                    namespace=self.strain.code,
+                    organization=self.organization_id,
+                )
                 if adding or self.global_code != current.global_code:
                     from .box_aliases import validate_local_id_claim
 
@@ -472,6 +478,11 @@ class Box(models.Model):
                 fields=["organization", "global_identity"],
                 condition=Q(merged_into__isnull=True, global_identity__isnull=False),
                 name="unique_live_box_global_identity_per_organization",
+            ),
+            # Local IDs are unique within an institution, never globally.
+            models.UniqueConstraint(
+                fields=["organization", "global_code"],
+                name="unique_box_global_code_per_organization",
             ),
         ]
         indexes = [
@@ -600,12 +611,22 @@ class BoxLocalIdAliasQuerySet(models.QuerySet):
 class BoxLocalIdAlias(models.Model):
     """An explicitly confirmed old Local ID, attached permanently to its source.
 
-    Organization is derived from box. Resolution of merged sources belongs to
-    the resolver, not this registry. A shared physical Global ID is not evidence
-    that two institutional records may share a Local ID.
+    Local IDs and their aliases are unique within an institution only.
+    ``organization`` mirrors ``box.organization`` so PostgreSQL can enforce
+    per-institution uniqueness directly, and SQL triggers require both to agree.
+    Resolution of merged sources belongs to the resolver, not this registry. A
+    shared physical Global ID is not evidence that two institutional records
+    may share a Local ID.
     """
 
-    code = models.CharField(max_length=100, unique=True, editable=False)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.PROTECT,
+        related_name="box_local_id_aliases",
+        editable=False,
+        db_index=False,
+    )
+    code = models.CharField(max_length=100, editable=False)
     box = models.ForeignKey(
         Box, on_delete=models.PROTECT, related_name="local_id_aliases", editable=False
     )
@@ -618,15 +639,34 @@ class BoxLocalIdAlias(models.Model):
             models.CheckConstraint(
                 condition=~Q(code=""), name="box_local_id_alias_not_empty"
             ),
+            models.UniqueConstraint(
+                fields=["organization", "code"],
+                name="unique_box_local_id_alias_per_organization",
+            ),
         ]
 
-    @property
-    def organization_id(self):
-        return self.box.organization_id
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.organization_id is None:
+            box = self.__dict__.get("box")
+            if box is not None and box.organization_id is not None:
+                self.organization_id = box.organization_id
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
             raise ValidationError("Box Local ID aliases are immutable.")
+        box_organization_id = (
+            self.box.organization_id if self.box_id is not None else None
+        )
+        if self.organization_id is None and box_organization_id is not None:
+            self.organization_id = box_organization_id
+        elif (
+            box_organization_id is not None
+            and self.organization_id != box_organization_id
+        ):
+            raise ValidationError(
+                "A Box Local ID alias must belong to its source box's institution."
+            )
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
@@ -1106,8 +1146,22 @@ class SubcultureAllocation(models.Model):
 
 
 class BoxCodeNamespace(models.Model):
-    namespace = models.CharField(max_length=100, unique=True)
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.PROTECT,
+        related_name="box_code_namespaces",
+        db_index=False,
+    )
+    namespace = models.CharField(max_length=100)
     high_water = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "namespace"],
+                name="unique_box_code_namespace_per_organization",
+            ),
+        ]
 
 
 class BoxLineage(models.Model):
@@ -1271,10 +1325,16 @@ class IdentificationTag(models.Model):
         NFC = "nfc", "NFC"
         RFID = "rfid", "RFID"
 
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.PROTECT,
+        related_name="identification_tags",
+        db_index=False,
+    )
     tag_type = models.CharField(
         max_length=20, choices=TagType.choices, default=TagType.QR
     )
-    code = models.CharField(max_length=160, unique=True)
+    code = models.CharField(max_length=160)
     url = models.URLField(blank=True)
     box = models.ForeignKey(
         Box,
@@ -1301,8 +1361,51 @@ class IdentificationTag(models.Model):
                     | Q(box__isnull=True, thermal_zone__isnull=False)
                 ),
                 name="identification_tag_targets_one_object",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["organization", "code"],
+                name="unique_identification_tag_code_per_organization",
+            ),
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.organization_id is None:
+            target = self.__dict__.get("box") or self.__dict__.get("thermal_zone")
+            if target is not None and target.organization_id is not None:
+                self.organization_id = target.organization_id
+
+    def _target_organization_id(self):
+        if self.box_id is not None and self.thermal_zone_id is None:
+            return self.box.organization_id
+        if self.thermal_zone_id is not None and self.box_id is None:
+            return self.thermal_zone.organization_id
+        return None
+
+    def clean(self):
+        super().clean()
+        target_organization_id = self._target_organization_id()
+        if (
+            target_organization_id is not None
+            and self.organization_id is not None
+            and self.organization_id != target_organization_id
+        ):
+            raise ValidationError(
+                "An identification tag must belong to its target's institution."
+            )
+
+    def save(self, *args, **kwargs):
+        target_organization_id = self._target_organization_id()
+        if self.organization_id is None and target_organization_id is not None:
+            self.organization_id = target_organization_id
+        elif (
+            target_organization_id is not None
+            and self.organization_id != target_organization_id
+        ):
+            raise ValidationError(
+                "An identification tag must belong to its target's institution."
+            )
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.get_tag_type_display()} {self.code}"

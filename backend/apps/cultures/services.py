@@ -570,7 +570,9 @@ def create_subculture(
             _("Each child requires an active zone in the parent organization."),
             error_code="subculture_invalid_zone",
         )
-    identities = allocate_box_codes(parent_box.strain.code, len(children))
+    identities = allocate_box_codes(
+        parent_box.strain.code, len(children), organization=organization
+    )
     occurred_at = timezone.now()
     event_date = timezone.localdate(occurred_at)
     parent_box.polyp_state_revision += 1
