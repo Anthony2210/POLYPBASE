@@ -1324,12 +1324,15 @@ class InstitutionStrainConcurrencyTests(SpeciesReviewTransactionTestCase):
             1,
         )
 
-    def test_identical_prefixes_across_institutions_never_share_a_code(self):
+    def test_identical_prefixes_across_institutions_allocate_independently(self):
         results = self.run_parallel([(self.a, self.lagoon()), (self.b, self.lagoon())])
         self.assertEqual(
-            sorted(code for code, _created in results), ["RAC-LAG-1", "RAC-LAG-2"]
+            sorted(code for code, _created in results), ["RAC-LAG-1", "RAC-LAG-1"]
         )
-        self.assertEqual(len(set(Strain.objects.values_list("code", flat=True))), 2)
+        self.assertEqual(
+            set(Strain.objects.values_list("organization_id", "code")),
+            {(self.a.pk, "RAC-LAG-1"), (self.b.pk, "RAC-LAG-1")},
+        )
 
     def test_concurrent_identical_submissions_create_exactly_one_strain(self):
         payload = self.lagoon()

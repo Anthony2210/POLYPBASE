@@ -351,9 +351,10 @@ class BoxLocalIdAliasMigrationTests(DisposablePostgresFlushMixin, TransactionTes
                     cursor.execute("SET LOCAL lock_timeout = '250ms'")
                     if table == "alias":
                         cursor.execute(
-                            "INSERT INTO cultures_boxlocalidalias (code, box_id, created_at) "
-                            "VALUES (%s, %s, CURRENT_TIMESTAMP)",
-                            ["late-extra", box.pk],
+                            "INSERT INTO cultures_boxlocalidalias "
+                            "(organization_id, code, box_id, created_at) "
+                            "VALUES (%s, %s, %s, CURRENT_TIMESTAMP)",
+                            [box.organization_id, "late-extra", box.pk],
                         )
                     else:
                         cursor.execute(

@@ -1225,7 +1225,7 @@ class SpeciesCodeChangeMigrationTests(SpeciesCodeChangeTransactionBase):
     old = ("taxonomy", "0013_institutionstraincreationrequest")
     new = ("taxonomy", "0014_speciescodechangerequest")
     # Later additive migrations are unapplied with 0014 and must be reapplied.
-    latest = ("taxonomy", "0018_strain_revision")
+    latest = ("taxonomy", "0019_per_institution_strain_code_namespace")
 
     def setUp(self):
         super().setUp()
@@ -1324,11 +1324,17 @@ class SpeciesCodeChangePostgresTests(SpeciesCodeChangeTransactionBase):
         self.assertEqual(self.apply(), "species_code_change_plan_changed")
         self.assertEqual(_snapshot(), before)
 
-    def test_raw_other_species_insert_after_authorization_invalidates_plan(self):
+    def test_raw_other_species_collision_after_authorization_invalidates_plan(self):
         competitor_species = Species.objects.create(
             scientific_name="Cassiopea andromeda"
         )
-        competitor_org = Organization.objects.create(name="Raw insert competitor")
+        competitor = Strain.objects.create(
+            organization=self.a,
+            species=competitor_species,
+            code="CAS-BRE-1",
+            number=1,
+            origin_code="BRE",
+        )
         authorized, release = Event(), Event()
         original = service._fence_identity_writers
 
@@ -1350,17 +1356,12 @@ class SpeciesCodeChangePostgresTests(SpeciesCodeChangeTransactionBase):
             future = pool.submit(self.worker, self.apply)
             try:
                 self.assertTrue(authorized.wait(timeout=10))
-                # Strain alone does not take the Box registry gate. Use another
-                # organization so its FK check cannot wait on the worker's
-                # authorized organization row. Codes still collide globally.
+                # Update only code on an existing same-institution Strain of
+                # another species so PostgreSQL's FK check does not wait on the
+                # worker's authorized organization row, while still colliding
+                # inside the institution's code namespace.
                 with transaction.atomic():
-                    competitor = Strain.objects.create(
-                        organization=competitor_org,
-                        species=competitor_species,
-                        code="AUR-BRE-1",
-                        number=1,
-                        origin_code="BRE",
-                    )
+                    Strain.objects.filter(pk=competitor.pk).update(code="AUR-BRE-1")
                 before_rejection = _snapshot()
             finally:
                 release.set()
