@@ -7,6 +7,7 @@ import * as scales from 'd3-scale';
 import * as shapes from 'd3-shape';
 import { resourceClient } from './resource-test-harness.mjs';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 function compile(source, dependencies = {}, globals = {}) {
@@ -218,6 +219,7 @@ const chart = compile(chartSource, {
     './environmentFormat': compile(read('../src/utils/environmentFormat.ts')),
   }),
   '../utils/chartLocations': compile(read('../src/utils/chartLocations.ts')),
+  './BiologicalTrendChart.module.css': { default: { root: 'root' } },
   '../utils/temperatureGeometry': compile(
     read('../src/utils/temperatureGeometry.ts'),
   ),
@@ -399,7 +401,9 @@ test('weekly and daily points share visibility while preserving ids and scale ha
     ),
     /\{!compact/,
   );
-  const css = read('../src/styles/components/biological-trend-chart.css');
+  const css = globalSelectorText(
+    read('../src/components/BiologicalTrendChart.module.css'),
+  );
   assert.doesNotMatch(css, /\.bio-trend-legend button\.is-weekly::before/);
   const tracking = read('../src/components/BoxTrackingChart.tsx');
   assert.match(tracking, /temperatureStatus=\{\s*boxId != null/);

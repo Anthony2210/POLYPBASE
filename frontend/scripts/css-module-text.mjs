@@ -1,0 +1,34 @@
+import postcss from 'postcss';
+
+const ANCHOR = /^:where\(\.root\) ?:global\(/;
+
+function unwrapSelector(selector) {
+  const flat = selector.replace(/\s+/g, ' ').trim();
+  const anchor = flat.match(ANCHOR);
+  if (!anchor) return flat;
+  let depth = 1;
+  let cursor = anchor[0].length;
+  while (depth > 0) {
+    if (cursor >= flat.length)
+      throw new Error(`Unbalanced :global() in ${selector}`);
+    if (flat[cursor] === '(') depth += 1;
+    if (flat[cursor] === ')') depth -= 1;
+    cursor += 1;
+  }
+  return (
+    flat.slice(anchor[0].length, cursor - 1).trim() + flat.slice(cursor)
+  ).trim();
+}
+
+/**
+ * Returns a CSS Module source with its `:where(.root)` anchors and their
+ * `:global(...)` wrappers removed, one selector per line, so source tests can
+ * match the global selectors that the module styles.
+ */
+export function globalSelectorText(source) {
+  const root = postcss.parse(source);
+  root.walkRules((rule) => {
+    rule.selector = rule.selectors.map(unwrapSelector).join(',\n');
+  });
+  return root.toString();
+}

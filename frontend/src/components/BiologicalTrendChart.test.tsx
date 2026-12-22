@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
-import chartStyles from '../styles/components/biological-trend-chart.css?raw';
 
 import BiologicalTrendChart, {
   type TrendEvent,
@@ -194,7 +193,6 @@ describe('BiologicalTrendChart movement legend', () => {
     const user = userEvent.setup();
     const { container } = render(
       <>
-        <style>{chartStyles}</style>
         <BiologicalTrendChart
           endDate="2026-01-31"
           events={[
@@ -692,7 +690,6 @@ describe('BiologicalTrendChart temperature step line', () => {
   it('draws weekly and isolated daily readings as dots and keeps connected zero visible', () => {
     const { container } = render(
       <>
-        <style>{chartStyles}</style>
         <BiologicalTrendChart
           endDate="2026-01-31"
           labels={labels}
@@ -819,7 +816,6 @@ describe('BiologicalTrendChart temperature step line', () => {
     });
     const view = render(
       <>
-        <style>{chartStyles}</style>
         <BiologicalTrendChart
           endDate="2026-01-31"
           events={[

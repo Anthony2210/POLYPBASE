@@ -42,6 +42,7 @@ import {
   resolveChartLocationPeriods,
   type ChartLocation,
 } from '../utils/chartLocations';
+import styles from './BiologicalTrendChart.module.css';
 
 export type TrendMeasurement = {
   id: number | string;
@@ -1042,7 +1043,7 @@ export default function BiologicalTrendChart({
 
   return (
     <div
-      className={`bio-trend${compact ? ' is-compact' : ''}${layout.responsive ? ' is-responsive' : ''}`}
+      className={`bio-trend ${styles.root}${compact ? ' is-compact' : ''}${layout.responsive ? ' is-responsive' : ''}`}
     >
       <div ref={canvasRef} className="bio-trend-canvas">
         {/* biome-ignore lint/a11y/useSemanticElements: The SVG groups the named plot controls; a fieldset cannot replace the SVG root. */}

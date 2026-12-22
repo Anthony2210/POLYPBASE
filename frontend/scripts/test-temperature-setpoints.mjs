@@ -101,6 +101,7 @@ const chart = compile(read('../src/components/BiologicalTrendChart.tsx'), {
     './environmentFormat': environmentFormat,
   }),
   '../utils/chartLocations': utility('chartLocations'),
+  './BiologicalTrendChart.module.css': { default: { root: 'root' } },
   '../utils/temperatureGeometry': utility('temperatureGeometry'),
   '../utils/environmentFormat': environmentFormat,
 });
