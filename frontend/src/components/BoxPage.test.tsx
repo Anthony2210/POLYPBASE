@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, Suspense } from 'react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api/client';
@@ -179,6 +179,7 @@ async function renderBoxPageView({
   onDeactivateBox = vi.fn(async () => {}),
   onReactivateBox = vi.fn(async () => {}),
   onOpenSpecies = vi.fn(),
+  onBack = vi.fn(),
   onUpdatePlannedWeekday = vi.fn(),
 }: {
   box?: BoxItem | null;
@@ -189,48 +190,45 @@ async function renderBoxPageView({
   onDeactivateBox?: ComponentProps<typeof BoxPage>['onDeactivateBox'];
   onReactivateBox?: ComponentProps<typeof BoxPage>['onReactivateBox'];
   onOpenSpecies?: ComponentProps<typeof BoxPage>['onOpenSpecies'];
+  onBack?: () => void;
   onUpdatePlannedWeekday?: ComponentProps<
     typeof BoxPage
   >['onUpdatePlannedWeekday'];
 } = {}) {
-  const page = (box: BoxItem | null) => (
-    // App mounts BoxPage inside a Suspense boundary for its lazy insights
-    // panel; without one the whole tree suspends on that dynamic import.
-    <Suspense fallback={null}>
-      <BoxPage
-        box={box}
-        zones={zones}
-        profile={profile}
-        language="fr"
-        qrLabelSelection={[]}
-        isLoading={false}
-        onCreateMeasurement={onCreateMeasurement}
-        isOperationCurrent={() => true}
-        onUpdateMeasurement={vi.fn()}
-        onRefreshMeasurementState={vi.fn(async () => makeBoxDetail())}
-        onCorrectMovement={vi.fn()}
-        onRefreshMovementState={vi.fn(async () => makeBoxDetail())}
-        onMutateDnaValidation={vi.fn()}
-        onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
-        onUpdatePlannedWeekday={onUpdatePlannedWeekday}
-        onCreateSubculture={vi.fn()}
-        onMoveBox={vi.fn(async () => makeBoxDetail())}
-        onDeactivateBox={onDeactivateBox}
-        onReactivateBox={onReactivateBox}
-        onLoadLineageGraph={vi.fn()}
-        measurementPrefill={measurementPrefill}
-        onMeasurementPrefillConsumed={vi.fn()}
-        onOpenBox={vi.fn()}
-        onOpenZone={vi.fn()}
-        onOpenSpecies={onOpenSpecies}
-        onAddQrLabel={vi.fn()}
-        onBack={vi.fn()}
-        onOpenQrLabelSelection={vi.fn()}
-        onConfirmPrintedLabels={vi.fn(async () => true)}
-        confirmAction={vi.fn(async () => true)}
-        t={createTranslator('fr')}
-      />
-    </Suspense>
+  const page = (box: BoxItem | null, isLoading = false) => (
+    <BoxPage
+      box={box}
+      zones={zones}
+      profile={profile}
+      language="fr"
+      qrLabelSelection={[]}
+      isLoading={isLoading}
+      onCreateMeasurement={onCreateMeasurement}
+      isOperationCurrent={() => true}
+      onUpdateMeasurement={vi.fn()}
+      onRefreshMeasurementState={vi.fn(async () => makeBoxDetail())}
+      onCorrectMovement={vi.fn()}
+      onRefreshMovementState={vi.fn(async () => makeBoxDetail())}
+      onMutateDnaValidation={vi.fn()}
+      onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
+      onUpdatePlannedWeekday={onUpdatePlannedWeekday}
+      onCreateSubculture={vi.fn()}
+      onMoveBox={vi.fn(async () => makeBoxDetail())}
+      onDeactivateBox={onDeactivateBox}
+      onReactivateBox={onReactivateBox}
+      onLoadLineageGraph={vi.fn()}
+      measurementPrefill={measurementPrefill}
+      onMeasurementPrefillConsumed={vi.fn()}
+      onOpenBox={vi.fn()}
+      onOpenZone={vi.fn()}
+      onOpenSpecies={onOpenSpecies}
+      onAddQrLabel={vi.fn()}
+      onBack={onBack}
+      onOpenQrLabelSelection={vi.fn()}
+      onConfirmPrintedLabels={vi.fn(async () => true)}
+      confirmAction={vi.fn(async () => true)}
+      t={createTranslator('fr')}
+    />
   );
   const { container, rerender } = render(page(box));
   const header = await waitFor(
@@ -246,7 +244,8 @@ async function renderBoxPageView({
   return {
     container,
     header,
-    refreshBox: (next: BoxItem) => rerender(page(next)),
+    refreshBox: (next: BoxItem | null, isLoading = false) =>
+      rerender(page(next, isLoading)),
   };
 }
 
@@ -255,6 +254,34 @@ async function renderBoxPage(
 ) {
   return (await renderBoxPageView(options)).header;
 }
+
+it('keeps Back first and focused on desktop while the box loads or is missing', async () => {
+  const user = userEvent.setup();
+  const onBack = vi.fn();
+  const t = createTranslator('fr');
+  layout = 'desktop';
+  try {
+    const { refreshBox } = await renderBoxPageView({ onBack });
+    const back = screen.getByRole('button', { name: t('back') });
+    await user.tab();
+    expect(document.activeElement).toBe(back);
+
+    refreshBox(null, true);
+    expect(screen.getByText(t('boxSheet'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('back') })).toBe(back);
+    await user.keyboard('{Enter}');
+
+    refreshBox(null);
+    expect(
+      screen.getByRole('heading', { name: t('boxNotFound') }),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(back);
+    await user.keyboard('{Enter}');
+    expect(onBack).toHaveBeenCalledTimes(2);
+  } finally {
+    layout = 'tablet';
+  }
+});
 
 it('keeps recorded movements hidden when the same box receives new chart data', async () => {
   const movedAt = '2026-11-07T10:00:00Z';

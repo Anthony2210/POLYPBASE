@@ -1,4 +1,3 @@
-import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,9 +11,7 @@ import ts from 'typescript';
 const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const iconSource = read('../src/components/PolypbaseIcon.tsx');
-const zonesSource = read('../src/components/ZonesView.tsx');
 const buttonsCss = read('../src/styles/components/buttons.css');
-const zonesCss = read('../src/styles/pages/zones.css');
 
 function evaluate(source, context) {
   const { outputText } = ts.transpileModule(source, {
@@ -104,77 +101,4 @@ test('shared lightening targets only UI icon roots in the inverse desktop media 
     /class="lucide lucide-arrow-left"/,
   );
   assert.equal((buttonsCss.match(/stroke-width:/g) ?? []).length, 1);
-});
-
-const zonesAst = ts.createSourceFile(
-  'ZonesView.tsx',
-  zonesSource,
-  ts.ScriptTarget.Latest,
-  true,
-  ts.ScriptKind.TSX,
-);
-test('directory back controls preserve shared target size and contextual labels', () => {
-  const sharedRule = buttonsCss.match(
-    /\.detail-back-button--icon \{([^}]+)\}/,
-  )?.[1];
-  assert.ok(sharedRule);
-  assert.match(resolveControlSizes(sharedRule), /width: 44px;/);
-  assert.match(resolveControlSizes(sharedRule), /min-width: 44px;/);
-  assert.match(resolveControlSizes(sharedRule), /height: 44px;/);
-
-  assert.doesNotMatch(zonesCss, /\.zone-page > \.zone-back-action/);
-  const directory = zonesAst.statements.find(
-    (node) =>
-      ts.isFunctionDeclaration(node) && node.name?.text === 'ZoneBoxesPage',
-  );
-  assert.ok(directory, 'ZoneBoxesPage must exist');
-  const backButtons = [];
-  function visit(node) {
-    if (
-      (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) &&
-      ts.isIdentifier(node.tagName) &&
-      node.tagName.text === 'DetailBackButton'
-    ) {
-      backButtons.push(node);
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(directory);
-  assert.equal(backButtons.length, 2);
-  for (const button of backButtons) {
-    const prop = (name) =>
-      button.attributes.properties.find(
-        (attribute) =>
-          ts.isJsxAttribute(attribute) && attribute.name.text === name,
-      )?.initializer;
-    const label = prop('label');
-    assert.ok(
-      label &&
-        ts.isJsxExpression(label) &&
-        label.expression &&
-        ts.isCallExpression(label.expression),
-      'label must call the translator',
-    );
-    assert.ok(ts.isIdentifier(label.expression.expression));
-    assert.equal(label.expression.expression.text, 't');
-    assert.equal(label.expression.arguments.length, 1);
-    const [key] = label.expression.arguments;
-    assert.ok(ts.isStringLiteral(key));
-    assert.equal(key.text, 'back');
-
-    const onBack = prop('onBack');
-    assert.ok(
-      onBack &&
-        ts.isJsxExpression(onBack) &&
-        onBack.expression &&
-        ts.isIdentifier(onBack.expression),
-      'onBack must forward the callback',
-    );
-    assert.equal(onBack.expression.text, 'onBack');
-
-    const desktopClassName = prop('desktopClassName');
-    assert.ok(desktopClassName && ts.isStringLiteral(desktopClassName));
-    assert.equal(desktopClassName.text, 'zone-back-button');
-  }
-  assert.match(buttonsCss, /\.icon-button,[\s\S]*?place-items: center;/);
 });

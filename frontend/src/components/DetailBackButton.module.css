@@ -1,0 +1,10 @@
+@layer components {
+  .button {
+    justify-self: start;
+    min-block-size: var(--control-height-base);
+  }
+
+  .arrow {
+    flex: none;
+  }
+}

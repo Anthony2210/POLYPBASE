@@ -154,7 +154,7 @@ function createView(kind = 'history', overrides = {}) {
     {
       'react/jsx-runtime': jsxRuntime,
       'lucide-react': { ArrowLeft: EmptyIcon },
-      '../hooks/useIsDesktopApp': { useIsDesktopApp: () => true },
+      './DetailBackButton.module.css': { default: {} },
     },
   );
   const components = loadModule('../src/components/ZoneMovementHistory.tsx', {
