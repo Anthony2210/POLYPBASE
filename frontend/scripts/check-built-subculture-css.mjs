@@ -57,4 +57,20 @@ for (const [label, localClass, globalClass, property, value] of [
   );
 }
 
-console.log('Built CSS contains the scoped Subculture dialog rules.');
+for (const [label, globalClass, property, value] of [
+  ['QR hidden print sheet', '.utility-qr-physical', 'display', 'none'],
+  ['QR selection wrapping', '.qr-label-selection-panel', 'flex-wrap', 'wrap'],
+  [
+    'QR modal action color',
+    '.qr-label-modal-actions',
+    'color',
+    'var(--color-ink-soft)',
+  ],
+]) {
+  assert.ok(
+    hasBuiltDeclaration('._dialog_', globalClass, property, value),
+    `Built CSS is missing the scoped QR ${label} rule`,
+  );
+}
+
+console.log('Built CSS contains the scoped Subculture and QR dialog rules.');
