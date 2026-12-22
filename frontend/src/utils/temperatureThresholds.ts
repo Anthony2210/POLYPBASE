@@ -3,6 +3,7 @@ import type { TranslationKey } from '../i18n';
 export const INSTITUTION_SETTINGS_PATH = '/api/institution/settings/';
 
 export type InstitutionSettings = {
+  time_zone: string;
   temperature_watch_threshold_c: string;
   temperature_out_threshold_c: string;
   can_edit: boolean;

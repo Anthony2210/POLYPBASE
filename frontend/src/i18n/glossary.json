@@ -1,6 +1,33 @@
 {
   "entries": [
     {
+      "id": "time-zone",
+      "domain": "institutions",
+      "fr": "Fuseau horaire",
+      "en": "Time zone",
+      "ja": "タイムゾーン",
+      "context": "IANA time zone selected when an institution is created.",
+      "usage": "Use for the institution setting, not for the display time zone of the viewer’s device.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d32a29719827bbbc9252bd7a3aca769244afd9bf58faf8abadb5fa7a87a2eeed",
+          "text_sha256": "d32a29719827bbbc9252bd7a3aca769244afd9bf58faf8abadb5fa7a87a2eeed"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d32a29719827bbbc9252bd7a3aca769244afd9bf58faf8abadb5fa7a87a2eeed",
+          "text_sha256": "b9fe1464783e1c0d3a12dbde2686e883482a4fa03f33351af3e576d7a9d32fe0"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "b9fe1464783e1c0d3a12dbde2686e883482a4fa03f33351af3e576d7a9d32fe0",
+          "text_sha256": "ec8924e34a0f0daf4556bebe66e79ea7548f9a9a931cd89898d2e628fa0b8fc9"
+        }
+      }
+    },
+    {
       "id": "history-event",
       "domain": "history",
       "fr": "Événement",

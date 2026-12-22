@@ -105,6 +105,11 @@ export const institutions = {
     en: 'Deviation from target',
     ja: '設定値との差',
   },
+  institutionSettingsTimeZone: {
+    fr: 'Fuseau horaire',
+    en: 'Time zone',
+    ja: 'タイムゾーン',
+  },
   institutionSettingsUnsavedLeave: {
     fr: 'Quitter sans enregistrer',
     en: 'Leave without saving',
