@@ -23,10 +23,10 @@ def _strains(organization_id):
 
 
 def check_box_global_code_duplicate(*, organization_id, example_limit):
-    """Boxes sharing one global_code (the institutional Local ID).
+    """Boxes sharing one (organization, global_code) (institutional Local ID).
 
     Source: taxonomy.diagnostics BOX_GLOBAL_CODE_DUPLICATES and the unique
-    constraint on Box.global_code.
+    constraint unique_box_global_code_per_organization.
 
     Unit: one affected box, counted identically with and without
     --organization-id.
@@ -35,9 +35,10 @@ def check_box_global_code_duplicate(*, organization_id, example_limit):
         _boxes(organization_id)
         .annotate(
             duplicated=Exists(
-                Box.objects.filter(global_code=OuterRef("global_code")).exclude(
-                    pk=OuterRef("pk")
-                )
+                Box.objects.filter(
+                    organization_id=OuterRef("organization_id"),
+                    global_code=OuterRef("global_code"),
+                ).exclude(pk=OuterRef("pk"))
             )
         )
         .filter(duplicated=True)
@@ -50,10 +51,11 @@ def check_box_global_code_duplicate(*, organization_id, example_limit):
 
 
 def check_strain_species_code_duplicate(*, organization_id, example_limit):
-    """Strains sharing one (species, code).
+    """Strains violating per-institution or unowned (species, code) uniqueness.
 
-    Source: taxonomy.diagnostics CURRENT_SPECIES_CODE_DUPLICATES and the unique
-    constraint unique_strain_per_species.
+    Source: taxonomy.diagnostics CURRENT_SPECIES_CODE_DUPLICATES and the partial
+    unique constraints unique_owned_strain_per_organization_species_code and
+    unique_unowned_strain_per_species.
 
     Unit: one affected strain, counted identically with and without
     --organization-id.
@@ -61,13 +63,25 @@ def check_strain_species_code_duplicate(*, organization_id, example_limit):
     qs = (
         _strains(organization_id)
         .annotate(
-            duplicated=Exists(
+            owned_duplicated=Exists(
                 Strain.objects.filter(
-                    species_id=OuterRef("species_id"), code=OuterRef("code")
+                    organization_id=OuterRef("organization_id"),
+                    species_id=OuterRef("species_id"),
+                    code=OuterRef("code"),
                 ).exclude(pk=OuterRef("pk"))
-            )
+            ),
+            unowned_duplicated=Exists(
+                Strain.objects.filter(
+                    organization__isnull=True,
+                    species_id=OuterRef("species_id"),
+                    code=OuterRef("code"),
+                ).exclude(pk=OuterRef("pk"))
+            ),
         )
-        .filter(duplicated=True)
+        .filter(
+            Q(organization__isnull=False, owned_duplicated=True)
+            | Q(organization__isnull=True, unowned_duplicated=True)
+        )
     )
     examples = [
         {"id": row["pk"], "species_id": row["species_id"], "code": row["code"]}

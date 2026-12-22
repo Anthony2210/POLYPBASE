@@ -186,8 +186,15 @@ class BoxLineageAdmin(admin.ModelAdmin):
 
 @admin.register(IdentificationTag)
 class IdentificationTagAdmin(admin.ModelAdmin):
-    list_display = ("code", "tag_type", "box", "thermal_zone", "is_active")
-    list_filter = ("tag_type", "is_active")
+    list_display = (
+        "organization",
+        "code",
+        "tag_type",
+        "box",
+        "thermal_zone",
+        "is_active",
+    )
+    list_filter = ("organization", "tag_type", "is_active")
     search_fields = ("code", "box__global_code", "thermal_zone__name")
 
 

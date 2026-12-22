@@ -82,10 +82,12 @@ def resolve_box_global_id(queryset, global_id):
 def _resolve_box_local_id_targets(queryset, codes):
     """Map exact current/previous/registered Local IDs to authorized terminal IDs.
 
-    Claims are checked globally before authorization: an inaccessible conflicting
-    claim must not turn an ambiguous identifier into a seemingly unique one.
-    Multiple claims are valid only when all explicitly reach the same terminal.
-    No historical code, alias source or audit row is rewritten.
+    Claims are checked within the organizations present in ``queryset`` before
+    status/operational filtering: an inaccessible conflicting claim inside the
+    same institution still fails closed, while another institution's identical
+    Local ID never interferes. Multiple claims are valid only when all
+    explicitly reach the same terminal. No historical code, alias source or
+    audit row is rewritten.
     """
     codes = {
         code
@@ -94,15 +96,21 @@ def _resolve_box_local_id_targets(queryset, codes):
     }
     if not codes:
         return {}
+    org_ids = Subquery(queryset.values("organization_id").distinct())
     aliases = list(
-        BoxLocalIdAlias.objects.filter(code__in=codes).values_list("code", "box_id")
+        BoxLocalIdAlias.objects.filter(
+            organization_id__in=org_ids,
+            code__in=codes,
+        ).values_list("code", "box_id")
     )
     claims = defaultdict(set)
     for code, source in aliases:
         claims[code].add(source)
-    rows = Box.objects.filter(
-        Q(global_code__in=codes) | Q(previous_global_code__in=codes)
-    ).values_list("pk", "global_code", "previous_global_code")
+    rows = (
+        Box.objects.filter(organization_id__in=org_ids)
+        .filter(Q(global_code__in=codes) | Q(previous_global_code__in=codes))
+        .values_list("pk", "global_code", "previous_global_code")
+    )
     for source, current, previous in rows:
         for code in (current, previous):
             if code in codes:
@@ -141,7 +149,11 @@ def box_local_id_search_ids(queryset, search):
     claims and their explicit merge paths are loaded; unrelated Boxes are not.
     The final list/inventory queryset still owns operational and status filters.
     """
-    aliases = BoxLocalIdAlias.objects.filter(code__icontains=search)
+    org_ids = Subquery(queryset.values("organization_id").distinct())
+    aliases = BoxLocalIdAlias.objects.filter(
+        organization_id__in=org_ids,
+        code__icontains=search,
+    )
     candidates = queryset.filter(
         Q(global_code__icontains=search)
         | Q(previous_global_code__icontains=search)
