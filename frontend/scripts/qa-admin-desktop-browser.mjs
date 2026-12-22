@@ -524,6 +524,7 @@ async function checkInstitutionSettings(page, width) {
       json: {
         temperature_watch_threshold_c: '0.5',
         temperature_out_threshold_c: '2.5',
+        time_zone: 'Europe/Paris',
         can_edit: true,
       },
     });
@@ -587,20 +588,25 @@ test('Institution settings confirm leaving via tabs and browser Back', async (t)
   assert.equal(await dialog.count(), 0);
 });
 
-test('Institution settings redirects on a landscape touch tablet', async (t) => {
-  const page = await openPage(t, 960, 0, { hasTouch: true });
-  const settings = sections.find(({ path }) => path === 'settings');
-  const settingsRequests = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/institution/settings/')
-      settingsRequests.push(request.url());
+for (const [device, width] of [
+  ['landscape touch tablet', 960],
+  ['touch phone', 390],
+]) {
+  test(`Institution settings redirects on a ${device}`, async (t) => {
+    const page = await openPage(t, width, 0, { hasTouch: true });
+    const settings = sections.find(({ path }) => path === 'settings');
+    const settingsRequests = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/institution/settings/')
+        settingsRequests.push(request.url());
+    });
+    await page.goto(`${origin}${href(settings)}`);
+    await page.waitForURL(`${origin}/`);
+    assert.equal(await adminNav(page).count(), 0);
+    assert.equal(await page.locator(`#${settings.id}`).count(), 0);
+    assert.deepEqual(settingsRequests, []);
   });
-  await page.goto(`${origin}${href(settings)}`);
-  await page.waitForURL(`${origin}/`);
-  assert.equal(await adminNav(page).count(), 0);
-  assert.equal(await page.locator(`#${settings.id}`).count(), 0);
-  assert.deepEqual(settingsRequests, []);
-});
+}
 
 for (const width of [1440, 1024]) {
   test(`Administration header and section controls at ${width} px`, {
@@ -621,6 +627,11 @@ for (const width of [1440, 1024]) {
         await sectionTest.test('section headings', () =>
           checkSectionHeadings(page, panel, section),
         );
+        if (section.path === 'settings') {
+          const timeZone = panel.getByRole('region', { name: 'Fuseau horaire' });
+          await timeZone.getByText('Europe/Paris', exact).waitFor();
+          assert.equal(await timeZone.locator('input, select, button').count(), 0);
+        }
         if (section.path === 'laboratory') {
           await sectionTest.test(
             'location groups and stable membership dialog',
