@@ -454,7 +454,7 @@ class BoxAliasResolutionTests(TestCase):
             action="update",
             object_type="box",
             object_id=self.box.global_code,
-            description="Stored historical code",
+            description="Unresolved historical code",
         )
         # Another institution's claim never breaks this institution's audit link.
         self.assertEqual(
