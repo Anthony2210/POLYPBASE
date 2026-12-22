@@ -143,8 +143,10 @@ PostgreSQL the model compares the stored value under the institution row lock
 in the same transaction as the save. If the row is absent, a save that allows
 insertion can only insert, never overwrite a concurrent insert.
 
-Only the institution Responsable may choose a zone at creation. The
-Responsable-facing creation flow is a separate project. `import_bdd_csv` and
+Only the institution creation privilege holder chooses it at creation
+(December 22, 2026 decision); until institution creation exists, new
+institutions get Europe/Paris. The institution creation flow is a separate
+project. `import_bdd_csv` and
 `seed_demo_data` use the validated default on creation and preserve the stored
 value on reuse. The
 registered Django `OrganizationAdmin` uses the same default and records it in
