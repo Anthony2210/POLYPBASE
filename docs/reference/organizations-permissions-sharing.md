@@ -124,11 +124,15 @@ For other compound writes, determine whether the data and its `AuditLog` must sh
 `zoneinfo`. Migration `organizations.0004` gives existing institutions
 `Europe/Paris` and keeps that database default so older code can still insert
 rows between migration and deployment. The model rejects invalid identifiers as
-`invalid_time_zone` and refuses changes after creation (`time_zone_locked`).
+`invalid_time_zone` and refuses changes after creation (`time_zone_locked`). On
+PostgreSQL the model compares the stored value under the institution row lock
+in the same transaction as the save. If the row is absent, a save that allows
+insertion can only insert, never overwrite a concurrent insert.
 
-Only the institution Responsable may choose a zone at creation; no existing
-creation flow has that actor. `import_bdd_csv` and `seed_demo_data` use the
-validated default on creation and preserve the stored value on reuse. The
+Only the institution Responsable may choose a zone at creation. The
+Responsable-facing creation flow is a separate project. `import_bdd_csv` and
+`seed_demo_data` use the validated default on creation and preserve the stored
+value on reuse. The
 registered Django `OrganizationAdmin` uses the same default and records it in
 its standard addition log if mounted; it is not routed by the application.
 There is no creation endpoint, platform creation UI, or shipped Organization

@@ -3,7 +3,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.core.exceptions import ValidationError
-from django.db import models, router
+from django.db import models, router, transaction
 from django.utils.translation import gettext_lazy as _
 
 DEFAULT_TEMPERATURE_WATCH_THRESHOLD_C = Decimal("0.5")
@@ -111,30 +111,40 @@ class Organization(models.Model):
     def save(
         self, *, force_insert=False, force_update=False, using=None, update_fields=None
     ):
+        if update_fields is not None:
+            update_fields = frozenset(update_fields)
         if self._state.adding and not force_update and update_fields is None:
             # An explicit primary key must not turn creation into an update.
-            validate_institution_time_zone(self.time_zone)
             force_insert = True
-        elif (
-            update_fields is None and "time_zone" not in self.get_deferred_fields()
-        ) or (update_fields is not None and "time_zone" in update_fields):
-            using = using or router.db_for_write(type(self), instance=self)
+        save_options = {
+            "force_insert": force_insert,
+            "force_update": force_update,
+            "update_fields": update_fields,
+        }
+        if force_insert:
+            validate_institution_time_zone(self.time_zone)
+            return super().save(using=using, **save_options)
+        if update_fields is not None and "time_zone" not in update_fields:
+            return super().save(using=using, **save_options)
+
+        using = using or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
             stored = (
                 Organization.objects.using(using)
+                .select_for_update()
                 .filter(pk=self.pk)
                 .values_list("time_zone", flat=True)
                 .first()
             )
-            if stored is not None and self.time_zone != stored:
-                raise _time_zone_locked()
             if stored is None:
+                # No row could be locked. Never update a row inserted after this lookup.
+                if force_update or update_fields is not None:
+                    raise Organization.DoesNotExist
                 validate_institution_time_zone(self.time_zone)
-        return super().save(
-            force_insert=force_insert,
-            force_update=force_update,
-            using=using,
-            update_fields=update_fields,
-        )
+                save_options["force_insert"] = True
+            elif self.time_zone != stored:
+                raise _time_zone_locked()
+            return super().save(using=using, **save_options)
 
     def __str__(self):
         return self.name
