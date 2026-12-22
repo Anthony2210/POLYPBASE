@@ -262,12 +262,3 @@ msgstr "容器の識別情報が変更されました。ページを再読み込
 
 msgid "À vérifier"
 msgstr "要確認"
-
-msgid "Time zone"
-msgstr "タイムゾーン"
-
-msgid "Enter a valid IANA time zone."
-msgstr "有効なIANAタイムゾーンを入力してください。"
-
-msgid "The time zone cannot be changed after creation."
-msgstr "作成後はタイムゾーンを変更できません。"
