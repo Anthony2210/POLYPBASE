@@ -8,6 +8,7 @@ import * as d3Scale from 'd3-scale';
 import * as d3Shape from 'd3-shape';
 import ts from 'typescript';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
 
 function load(path, imports = {}, globals = {}) {
   const { outputText } = ts.transpileModule(
@@ -94,11 +95,20 @@ const steady = (id, count = 5, step = MINUTE, value = 22) =>
   );
 const window = { start: 0, end: 10 * MINUTE };
 
+// The shared series palette plus both chart modules, read as global selectors.
+const probeChartCss = () =>
+  [
+    '../src/styles/components/probe-charts.css',
+    '../src/components/ProbeSeriesChart.module.css',
+    '../src/components/ZoneProbeCharts.module.css',
+  ]
+    .map((path) =>
+      globalSelectorText(readFileSync(new URL(path, import.meta.url), 'utf8')),
+    )
+    .join('\n');
+
 test('the average hue is the perceptual mix of the probe hues, legible and in sync with the stylesheet', () => {
-  const css = readFileSync(
-    new URL('../src/styles/components/probe-charts.css', import.meta.url),
-    'utf8',
-  );
+  const css = probeChartCss();
   series.SERIES_COLORS.forEach((color, slot) => {
     assert.match(
       css,
@@ -291,6 +301,7 @@ function renderChart(data, overrides = {}) {
       '../utils/probeChart': chart,
       '../utils/probeSeries': series,
       '../utils/probeGestures': gestures,
+      './ProbeSeriesChart.module.css': { default: { root: 'root' } },
     },
     {
       ResizeObserver: class {
@@ -359,10 +370,7 @@ for (const count of [1, 2, 10]) {
 }
 
 test('every series style has a solid curve: eight hues, then a marker for repeated hues', () => {
-  const css = readFileSync(
-    new URL('../src/styles/components/probe-charts.css', import.meta.url),
-    'utf8',
-  );
+  const css = probeChartCss();
   const looks = [];
   const colors = [];
   for (let slot = 1; slot <= series.SERIES_STYLE_COUNT; slot += 1) {
@@ -739,10 +747,7 @@ test('the target line uses the provided value and disappears without a target', 
 });
 
 test('curves, condensed means and the target are solid strokes in the stylesheet', () => {
-  const css = readFileSync(
-    new URL('../src/styles/components/probe-charts.css', import.meta.url),
-    'utf8',
-  );
+  const css = probeChartCss();
   assert.doesNotMatch(css, /dasharray|--series-dash|dashed|dotted|double/);
   const view = renderChart(
     readings(
@@ -952,10 +957,7 @@ test('a read-only trend has no zoom gesture', () => {
 });
 
 test('a page-level chart lets vertical swipes scroll and has no wheel capture', () => {
-  const css = readFileSync(
-    new URL('../src/styles/components/probe-charts.css', import.meta.url),
-    'utf8',
-  );
+  const css = probeChartCss();
   assert.match(
     css.match(/\.probe-series-svg \{([^}]+)\}/)[1],
     /touch-action: pan-y/,
@@ -1259,6 +1261,7 @@ function zoneCharts({ state = {}, language = 'fr' } = {}) {
         averageSeriesStyle: () => undefined,
       },
       './states': mockStateComponents,
+      './ZoneProbeCharts.module.css': { default: { root: 'root' } },
     },
     { document: { documentElement: { lang: language } } },
     (name, next, component) => {
@@ -1752,6 +1755,7 @@ test('range parsing keeps the bounds the server accepts', () => {
     './PolypbaseIcon': {},
     './ProbeSeriesChart': {},
     './states': {},
+    './ZoneProbeCharts.module.css': { default: { root: 'root' } },
   });
   assert.equal(parseRangeInputs('', '2026-11-09T10:00', now), null);
   assert.equal(

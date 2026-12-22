@@ -48,7 +48,7 @@ function hasBuiltRule(layer, selector, property, value) {
 }
 
 for (const [label, layer, selector, property, value] of [
-  ['root grid', 'components', '.bio-trend', 'display', 'grid'],
+  ['trend root grid', 'components', '.bio-trend', 'display', 'grid'],
   [
     'movement line',
     'components',
@@ -65,17 +65,80 @@ for (const [label, layer, selector, property, value] of [
     'inline-flex',
   ],
   [
-    'phone canvas overflow',
+    'trend phone canvas overflow',
     'responsive',
     '.bio-trend-canvas',
     'overflow-x',
     'hidden',
   ],
+  [
+    'probe canvas root',
+    'components',
+    '.probe-series-canvas',
+    'position',
+    'relative',
+  ],
+  [
+    'probe swipe scrolling',
+    'components',
+    '.probe-series-svg',
+    'touch-action',
+    'pan-y',
+  ],
+  [
+    'probe tooltip stacking',
+    'components',
+    '.probe-series-tooltip',
+    'z-index',
+    '2',
+  ],
+  [
+    'zero-specificity probe state',
+    'components',
+    ':where(.probe-series-state)',
+    'pointer-events',
+    'none',
+  ],
+  [
+    'zero-specificity probe status',
+    'components',
+    ':where(.probe-series-status)',
+    'display',
+    'flex',
+  ],
+  [
+    'probe legend phone time',
+    'responsive',
+    '.probe-series-legend td time',
+    'display',
+    'block',
+  ],
 ]) {
   assert.ok(
     hasBuiltRule(layer, selector, property, value),
-    `Built CSS is missing the biological trend chart ${label} rule`,
+    `Built CSS is missing the chart ${label} rule`,
   );
 }
+
+// The progress animation must name the keyframes the module emitted.
+const progress = rules.find(
+  (rule) =>
+    rule.selectors.some((selector) =>
+      selector.endsWith('.probe-series-progress.is-loading:after'),
+    ) && rule.declarations.animation,
+);
+assert.ok(progress, 'Built CSS is missing the probe progress animation');
+const animationName = progress.declarations.animation
+  .split(/\s+/)
+  .find((part) => part.includes('probe-series-progress'));
+assert.ok(
+  animationName &&
+    cssFiles.some((filename) =>
+      readFileSync(join(assets, filename), 'utf8').includes(
+        `@keyframes ${animationName}`,
+      ),
+    ),
+  'Built CSS progress animation does not match its keyframes',
+);
 
 console.log('Built CSS contains the scoped chart module rules.');

@@ -33,6 +33,7 @@ import {
   type RawReading,
 } from '../utils/probeSeries';
 import { zoomProbeAt } from '../utils/probeGestures';
+import styles from './ProbeSeriesChart.module.css';
 
 const MARGIN = { top: 22, right: 16, bottom: 26, left: 44 };
 const MIN_TIME_TICK_SPACING_PX = 56;
@@ -447,7 +448,7 @@ export default function ProbeSeriesChart({
 
   return (
     <div
-      className="probe-series-canvas"
+      className={`probe-series-canvas ${styles.root}`}
       ref={canvasRef}
       style={{ minHeight: height }}
     >

@@ -11,11 +11,18 @@
       "stroke": ["rgb(16 25 35 / 30%)"],
       "z-index": ["3"]
     },
+    "src/components/ProbeSeriesChart.module.css": {
+      "border-radius": ["2px"],
+      "z-index": ["2"]
+    },
     "src/components/ProfileView.module.css": {
       "font-size": ["1.45rem"]
     },
     "src/components/SegmentedControl.module.css": {
       "border-radius": ["calc(var(--radius-sm) - 1px)"]
+    },
+    "src/components/ZoneProbeCharts.module.css": {
+      "border-radius": ["50%"]
     },
     "src/components/box-utility-dialogs.css": {
       "--control-height": ["44px"],
@@ -149,9 +156,7 @@
         "#e87ba4",
         "#eb6834",
         "#eda100"
-      ],
-      "border-radius": ["2px", "50%"],
-      "z-index": ["2"]
+      ]
     },
     "src/styles/components/qr-label.css": {
       "--qr-label-border": ["#111"],
