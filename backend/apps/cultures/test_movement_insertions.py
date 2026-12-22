@@ -242,8 +242,7 @@ class MovementInsertionTests(MovementFixture, TestCase):
             for row in history["events"]
             if row["id"] == f"location:{movement.destination_location_id}:end"
         )
-        # The legacy reader has not yet learned to follow the immutable split receipt.
-        self.assertFalse(end["evidence"]["lifecycle_pairing_reliable"])
+        self.assertTrue(end["evidence"]["lifecycle_pairing_reliable"])
         second = self.post(date(2026, 4, 8), to_thermal_zone_id=self.c.pk)
         self.assertEqual(second.status_code, 200, second.content)
         self.assertEqual(
@@ -263,11 +262,25 @@ class MovementInsertionTests(MovementFixture, TestCase):
         }
         self.assertEqual(details[movement.pk]["to_thermal_zone"]["id"], self.b.pk)
         self.assertEqual(details[following.pk]["from_thermal_zone"]["id"], self.b.pk)
+        self.assertTrue(details[movement.pk]["evidence"]["recorded_via_polypbase"])
+        self.assertTrue(details[following.pk]["evidence"]["recorded_via_polypbase"])
+        from .effective_history_sources import load_box_source_history
+
+        source = load_box_source_history(
+            organization_id=self.org.pk, box_id=self.box.pk
+        )
+        source_movements = {
+            ref.source_id: event
+            for event in source.events
+            for ref in event.sources
+            if ref.source == "box_movement"
+        }
+        self.assertTrue(source_movements[movement.pk].details["recorded_via_polypbase"])
+        self.assertTrue(
+            source_movements[following.pk].details["recorded_via_polypbase"]
+        )
         for row in details.values():
             self.assertTrue(row["evidence"]["period_pairing_reliable"])
-            # Reader adaptation is separate: its original/correction receipt
-            # matcher does not yet attest either side of an insertion receipt.
-            self.assertFalse(row["evidence"]["recorded_via_polypbase"])
         preview = self.client.get(
             reverse("api_export_box_trend", args=[self.box.pk]),
             {"date_from": "2026-03-20", "date_to": "2026-04-15"},
