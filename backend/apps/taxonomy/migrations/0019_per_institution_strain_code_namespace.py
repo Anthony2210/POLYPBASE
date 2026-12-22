@@ -10,6 +10,32 @@ avoiding long write locks on taxonomy_strain.
 
 from django.db import migrations, models
 from django.db.migrations.exceptions import IrreversibleError
+from django.db.migrations.operations.base import Operation
+
+
+class _SqliteSchemaOp(Operation):
+    """Apply a standard Django schema op on SQLite; state-only on PostgreSQL."""
+
+    reversible = True
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def state_forwards(self, app_label, state):
+        self.inner.state_forwards(app_label, state)
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        if schema_editor.connection.vendor != "sqlite":
+            return
+        self.inner.database_forwards(app_label, schema_editor, from_state, to_state)
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        if schema_editor.connection.vendor != "sqlite":
+            return
+        self.inner.database_backwards(app_label, schema_editor, from_state, to_state)
+
+    def describe(self):
+        return f"SQLite schema {self.inner.describe()}"
 
 
 def _owned_constraint():
@@ -25,13 +51,6 @@ def _unowned_constraint():
         fields=["species", "code"],
         condition=models.Q(organization__isnull=True),
         name="unique_unowned_strain_per_species",
-    )
-
-
-def _legacy_constraint():
-    return models.UniqueConstraint(
-        fields=["species", "code"],
-        name="unique_strain_per_species",
     )
 
 
@@ -98,9 +117,6 @@ def add_owned_index(apps, schema_editor):
             'ON "taxonomy_strain" ("organization_id", "species_id", "code") '
             'WHERE "organization_id" IS NOT NULL'
         )
-    else:
-        Strain = apps.get_model("taxonomy", "Strain")
-        schema_editor.add_constraint(Strain, _owned_constraint())
 
 
 def remove_owned_index(apps, schema_editor):
@@ -109,9 +125,6 @@ def remove_owned_index(apps, schema_editor):
             "DROP INDEX CONCURRENTLY IF EXISTS "
             '"unique_owned_strain_per_organization_species_code"'
         )
-    else:
-        Strain = apps.get_model("taxonomy", "Strain")
-        schema_editor.remove_constraint(Strain, _owned_constraint())
 
 
 def add_unowned_index(apps, schema_editor):
@@ -122,9 +135,6 @@ def add_unowned_index(apps, schema_editor):
             'ON "taxonomy_strain" ("species_id", "code") '
             'WHERE "organization_id" IS NULL'
         )
-    else:
-        Strain = apps.get_model("taxonomy", "Strain")
-        schema_editor.add_constraint(Strain, _unowned_constraint())
 
 
 def remove_unowned_index(apps, schema_editor):
@@ -132,9 +142,6 @@ def remove_unowned_index(apps, schema_editor):
         schema_editor.execute(
             'DROP INDEX CONCURRENTLY IF EXISTS "unique_unowned_strain_per_species"'
         )
-    else:
-        Strain = apps.get_model("taxonomy", "Strain")
-        schema_editor.remove_constraint(Strain, _unowned_constraint())
 
 
 def drop_legacy_constraint(apps, schema_editor):
@@ -143,9 +150,6 @@ def drop_legacy_constraint(apps, schema_editor):
             'ALTER TABLE "taxonomy_strain" '
             'DROP CONSTRAINT IF EXISTS "unique_strain_per_species"'
         )
-    else:
-        Strain = apps.get_model("taxonomy", "Strain")
-        schema_editor.remove_constraint(Strain, _legacy_constraint())
 
 
 def restore_legacy_constraint(apps, schema_editor):
@@ -159,9 +163,6 @@ def restore_legacy_constraint(apps, schema_editor):
             'ADD CONSTRAINT "unique_strain_per_species" '
             'UNIQUE USING INDEX "unique_strain_per_species"'
         )
-    else:
-        Strain = apps.get_model("taxonomy", "Strain")
-        schema_editor.add_constraint(Strain, _legacy_constraint())
 
 
 class Migration(migrations.Migration):
@@ -173,32 +174,26 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.RunPython(verify_no_per_org_duplicates, migrations.RunPython.noop),
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunPython(add_owned_index, remove_owned_index),
-                migrations.RunPython(add_unowned_index, remove_unowned_index),
-            ],
-            state_operations=[
-                migrations.AddConstraint(
-                    model_name="strain",
-                    constraint=_owned_constraint(),
-                ),
-                migrations.AddConstraint(
-                    model_name="strain",
-                    constraint=_unowned_constraint(),
-                ),
-            ],
+        migrations.RunPython(add_owned_index, remove_owned_index),
+        _SqliteSchemaOp(
+            migrations.AddConstraint(
+                model_name="strain",
+                constraint=_owned_constraint(),
+            )
         ),
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunPython(drop_legacy_constraint, restore_legacy_constraint),
-            ],
-            state_operations=[
-                migrations.RemoveConstraint(
-                    model_name="strain",
-                    name="unique_strain_per_species",
-                ),
-            ],
+        migrations.RunPython(add_unowned_index, remove_unowned_index),
+        _SqliteSchemaOp(
+            migrations.AddConstraint(
+                model_name="strain",
+                constraint=_unowned_constraint(),
+            )
+        ),
+        migrations.RunPython(drop_legacy_constraint, restore_legacy_constraint),
+        _SqliteSchemaOp(
+            migrations.RemoveConstraint(
+                model_name="strain",
+                name="unique_strain_per_species",
+            )
         ),
         # Last so it runs first on rollback before any DDL executes.
         migrations.RunPython(migrations.RunPython.noop, refuse_lossy_reverse),

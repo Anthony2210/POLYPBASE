@@ -15,14 +15,76 @@ indexes with CREATE UNIQUE INDEX CONCURRENTLY and attach them via ADD
 CONSTRAINT ... UNIQUE USING INDEX, avoiding long table write locks.
 """
 
+from contextlib import contextmanager
 from importlib import import_module
+import re
 
 import django.db.models.deletion
 from django.db import migrations, models
 from django.db.migrations.exceptions import IrreversibleError
+from django.db.migrations.operations.base import Operation
 
 
 FUNCTION_CONFIG = "SET search_path = pg_catalog, pg_temp"
+
+
+@contextmanager
+def _sqlite_suspend_triggers(schema_editor):
+    """Preserve unrelated SQLite triggers across Django table rebuilds.
+
+    SQLite re-validates every database trigger during ALTER TABLE ... RENAME TO
+    and drops triggers attached to a rebuilt table. Saving and replaying their
+    exact definitions keeps every trigger from earlier migrations intact.
+    """
+    if schema_editor.connection.vendor != "sqlite":
+        yield
+        return
+    with schema_editor.connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT name, sql FROM sqlite_master "
+            "WHERE type = 'trigger' AND sql IS NOT NULL ORDER BY name"
+        )
+        saved = list(cursor.fetchall())
+    for name, _ in saved:
+        schema_editor.execute(f'DROP TRIGGER IF EXISTS "{name}"')
+    try:
+        yield
+    finally:
+        for _, sql in saved:
+            schema_editor.execute(sql)
+
+
+class _SqliteSchemaOp(Operation):
+    """Apply a standard Django schema op on SQLite; state-only on PostgreSQL.
+
+    PostgreSQL DDL is executed separately with non-blocking CONCURRENTLY and
+    NOT VALID steps in the accompanying RunPython operations.
+    """
+
+    reversible = True
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    def state_forwards(self, app_label, state):
+        self.inner.state_forwards(app_label, state)
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        if schema_editor.connection.vendor != "sqlite":
+            return
+        with _sqlite_suspend_triggers(schema_editor):
+            self.inner.database_forwards(app_label, schema_editor, from_state, to_state)
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        if schema_editor.connection.vendor != "sqlite":
+            return
+        with _sqlite_suspend_triggers(schema_editor):
+            self.inner.database_backwards(
+                app_label, schema_editor, from_state, to_state
+            )
+
+    def describe(self):
+        return f"SQLite schema {self.inner.describe()}"
 
 
 def _graph_sql(*, qualified):
@@ -390,6 +452,84 @@ def _box_constraint():
     )
 
 
+def _sqlite_rebuild_box_table(schema_editor, *, global_unique):
+    """Rebuild cultures_box on SQLite without rewriting inline column CHECKs.
+
+    Django's SQLite _remake_table turns 0026's inline planned_weekday CHECK
+    into a table-level constraint, which breaks 0026's native DROP COLUMN on
+    rollback. Replaying sqlite_master's exact CREATE TABLE DDL with only the
+    global_code UNIQUE toggle keeps every other column and constraint intact.
+    """
+    with _sqlite_suspend_triggers(schema_editor):
+        with schema_editor.connection.cursor() as cursor:
+            cursor.execute("PRAGMA foreign_keys")
+            fk_was_on = bool(cursor.fetchone()[0])
+            cursor.execute(
+                "SELECT sql FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'cultures_box'"
+            )
+            create_sql = cursor.fetchone()[0]
+            cursor.execute(
+                "SELECT name, sql FROM sqlite_master "
+                "WHERE type = 'index' AND tbl_name = 'cultures_box' "
+                "AND sql IS NOT NULL ORDER BY name"
+            )
+            indexes = list(cursor.fetchall())
+            cursor.execute("PRAGMA table_info(cultures_box)")
+            columns = [row[1] for row in cursor.fetchall()]
+
+        if global_unique:
+            old_col = '"global_code" varchar(100) NOT NULL'
+            new_col = '"global_code" varchar(100) NOT NULL UNIQUE'
+            if new_col not in create_sql:
+                if old_col not in create_sql:
+                    raise RuntimeError(f"Unexpected cultures_box DDL: {create_sql}")
+                create_sql = create_sql.replace(old_col, new_col, 1)
+        else:
+            old_col = '"global_code" varchar(100) NOT NULL UNIQUE'
+            new_col = '"global_code" varchar(100) NOT NULL'
+            if old_col not in create_sql:
+                raise RuntimeError(f"Unexpected cultures_box DDL: {create_sql}")
+            create_sql = create_sql.replace(old_col, new_col, 1)
+
+        temp_create_sql, count = re.subn(
+            r'CREATE\s+TABLE\s+"?cultures_box"?',
+            'CREATE TABLE "new__cultures_box"',
+            create_sql,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+        if count != 1:
+            raise RuntimeError(f"Unexpected cultures_box table header: {create_sql}")
+
+        quoted_cols = ", ".join(schema_editor.quote_name(col) for col in columns)
+        if fk_was_on:
+            schema_editor.execute("PRAGMA foreign_keys = OFF")
+        try:
+            schema_editor.execute("PRAGMA legacy_alter_table = OFF")
+            schema_editor.execute(temp_create_sql)
+            schema_editor.execute(
+                f'INSERT INTO "new__cultures_box" ({quoted_cols}) '
+                f'SELECT {quoted_cols} FROM "cultures_box"'
+            )
+            schema_editor.execute('DROP TABLE "cultures_box"')
+            schema_editor.execute(
+                'ALTER TABLE "new__cultures_box" RENAME TO "cultures_box"'
+            )
+            for idx_name, idx_sql in indexes:
+                if idx_name == "unique_box_global_code_per_organization":
+                    continue
+                schema_editor.execute(idx_sql)
+            if not global_unique:
+                schema_editor.execute(
+                    'CREATE UNIQUE INDEX "unique_box_global_code_per_organization" '
+                    'ON "cultures_box" ("organization_id", "global_code")'
+                )
+        finally:
+            if fk_was_on:
+                schema_editor.execute("PRAGMA foreign_keys = ON")
+
+
 def migrate_box_global_code_forward(apps, schema_editor):
     alias = schema_editor.connection.alias
     Box = apps.get_model("cultures", "Box")
@@ -422,18 +562,10 @@ def migrate_box_global_code_forward(apps, schema_editor):
             _pg_drop_unique_constraint(schema_editor, "cultures_box", name)
         _pg_drop_like_indexes(schema_editor, "cultures_box", "global_code")
     else:
-        old_field = models.CharField(max_length=100, unique=True)
-        old_field.set_attributes_from_name("global_code")
-        old_field.model = Box
-        new_field = models.CharField(max_length=100)
-        new_field.set_attributes_from_name("global_code")
-        new_field.model = Box
-        schema_editor.alter_field(Box, old_field, new_field)
-        schema_editor.add_constraint(Box, _box_constraint())
+        _sqlite_rebuild_box_table(schema_editor, global_unique=False)
 
 
 def migrate_box_global_code_reverse(apps, schema_editor):
-    Box = apps.get_model("cultures", "Box")
     if schema_editor.connection.vendor == "postgresql":
         _pg_add_unique_concurrently(
             schema_editor,
@@ -445,14 +577,7 @@ def migrate_box_global_code_reverse(apps, schema_editor):
             schema_editor, "cultures_box", "unique_box_global_code_per_organization"
         )
     else:
-        schema_editor.remove_constraint(Box, _box_constraint())
-        old_field = models.CharField(max_length=100)
-        old_field.set_attributes_from_name("global_code")
-        old_field.model = Box
-        new_field = models.CharField(max_length=100, unique=True)
-        new_field.set_attributes_from_name("global_code")
-        new_field.model = Box
-        schema_editor.alter_field(Box, old_field, new_field)
+        _sqlite_rebuild_box_table(schema_editor, global_unique=True)
 
 
 # --- BoxLocalIdAlias ---
@@ -466,8 +591,6 @@ def _alias_constraint():
 
 
 def migrate_box_local_id_alias_forward(apps, schema_editor):
-    Alias = apps.get_model("cultures", "BoxLocalIdAlias")
-    Organization = apps.get_model("organizations", "Organization")
     if schema_editor.connection.vendor == "postgresql":
         _pg_add_fk_not_valid(
             schema_editor,
@@ -540,17 +663,6 @@ def migrate_box_local_id_alias_forward(apps, schema_editor):
             _pg_drop_unique_constraint(schema_editor, "cultures_boxlocalidalias", name)
         _pg_drop_like_indexes(schema_editor, "cultures_boxlocalidalias", "code")
     else:
-        nullable_org = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            null=True,
-            editable=False,
-            db_index=False,
-            related_name="box_local_id_aliases",
-        )
-        nullable_org.set_attributes_from_name("organization")
-        nullable_org.model = Alias
-        schema_editor.add_field(Alias, nullable_org)
         schema_editor.execute(
             """
             UPDATE cultures_boxlocalidalias
@@ -568,29 +680,24 @@ def migrate_box_local_id_alias_forward(apps, schema_editor):
                 raise RuntimeError(
                     "BoxLocalIdAlias backfill left a NULL organization_id."
                 )
-        non_null_org = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            editable=False,
-            db_index=False,
-            related_name="box_local_id_aliases",
-        )
-        non_null_org.set_attributes_from_name("organization")
-        non_null_org.model = Alias
-        schema_editor.alter_field(Alias, nullable_org, non_null_org)
-        old_code = models.CharField(max_length=100, unique=True, editable=False)
-        old_code.set_attributes_from_name("code")
-        old_code.model = Alias
-        new_code = models.CharField(max_length=100, editable=False)
-        new_code.set_attributes_from_name("code")
-        new_code.model = Alias
-        schema_editor.alter_field(Alias, old_code, new_code)
-        schema_editor.add_constraint(Alias, _alias_constraint())
+            cursor.execute(
+                """
+                SELECT organization_id, code, count(*)
+                FROM cultures_boxlocalidalias
+                GROUP BY organization_id, code
+                HAVING count(*) > 1
+                LIMIT 1
+                """
+            )
+            dup = cursor.fetchone()
+            if dup is not None:
+                raise RuntimeError(
+                    "Cannot add unique_box_local_id_alias_per_organization: "
+                    f"organization_id={dup[0]}, code={dup[1]!r} has {dup[2]} rows."
+                )
 
 
 def migrate_box_local_id_alias_reverse(apps, schema_editor):
-    Alias = apps.get_model("cultures", "BoxLocalIdAlias")
-    Organization = apps.get_model("organizations", "Organization")
     if schema_editor.connection.vendor == "postgresql":
         _pg_add_unique_concurrently(
             schema_editor,
@@ -610,25 +717,6 @@ def migrate_box_local_id_alias_reverse(apps, schema_editor):
         schema_editor.execute(
             'ALTER TABLE "cultures_boxlocalidalias" DROP COLUMN "organization_id"'
         )
-    else:
-        schema_editor.remove_constraint(Alias, _alias_constraint())
-        old_code = models.CharField(max_length=100, editable=False)
-        old_code.set_attributes_from_name("code")
-        old_code.model = Alias
-        new_code = models.CharField(max_length=100, unique=True, editable=False)
-        new_code.set_attributes_from_name("code")
-        new_code.model = Alias
-        schema_editor.alter_field(Alias, old_code, new_code)
-        org_field = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            editable=False,
-            db_index=False,
-            related_name="box_local_id_aliases",
-        )
-        org_field.set_attributes_from_name("organization")
-        org_field.model = Alias
-        schema_editor.remove_field(Alias, org_field)
 
 
 # --- BoxCodeNamespace ---
@@ -703,9 +791,7 @@ def _namespace_owner_map(apps, alias):
 
 def migrate_box_code_namespace_forward(apps, schema_editor):
     alias = schema_editor.connection.alias
-    Namespace = apps.get_model("cultures", "BoxCodeNamespace")
-    Organization = apps.get_model("organizations", "Organization")
-    namespaces, assignments = _namespace_owner_map(apps, alias)
+    _namespaces, assignments = _namespace_owner_map(apps, alias)
 
     if schema_editor.connection.vendor == "postgresql":
         _pg_add_fk_not_valid(
@@ -770,23 +856,6 @@ def migrate_box_code_namespace_forward(apps, schema_editor):
             ("organization_id", "namespace"),
         )
     else:
-        nullable_org = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            null=True,
-            db_index=False,
-            related_name="box_code_namespaces",
-        )
-        nullable_org.set_attributes_from_name("organization")
-        nullable_org.model = Namespace
-        schema_editor.add_field(Namespace, nullable_org)
-        old_ns = models.CharField(max_length=100, unique=True)
-        old_ns.set_attributes_from_name("namespace")
-        old_ns.model = Namespace
-        new_ns = models.CharField(max_length=100)
-        new_ns.set_attributes_from_name("namespace")
-        new_ns.model = Namespace
-        schema_editor.alter_field(Namespace, old_ns, new_ns)
         with schema_editor.connection.cursor() as cursor:
             for pk, (ns, high_water, org_ids) in assignments.items():
                 cursor.execute(
@@ -799,21 +868,31 @@ def migrate_box_code_namespace_forward(apps, schema_editor):
                         "VALUES (%s, %s, %s)",
                         [extra_org_id, ns, high_water],
                     )
-        non_null_org = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            db_index=False,
-            related_name="box_code_namespaces",
-        )
-        non_null_org.set_attributes_from_name("organization")
-        non_null_org.model = Namespace
-        schema_editor.alter_field(Namespace, nullable_org, non_null_org)
-        schema_editor.add_constraint(Namespace, _namespace_constraint())
+            cursor.execute(
+                "SELECT 1 FROM cultures_boxcodenamespace WHERE organization_id IS NULL LIMIT 1"
+            )
+            if cursor.fetchone() is not None:
+                raise RuntimeError(
+                    "BoxCodeNamespace backfill left a NULL organization_id."
+                )
+            cursor.execute(
+                """
+                SELECT organization_id, namespace, count(*)
+                FROM cultures_boxcodenamespace
+                GROUP BY organization_id, namespace
+                HAVING count(*) > 1
+                LIMIT 1
+                """
+            )
+            dup = cursor.fetchone()
+            if dup is not None:
+                raise RuntimeError(
+                    "Cannot add unique_box_code_namespace_per_organization: "
+                    f"organization_id={dup[0]}, namespace={dup[1]!r} has {dup[2]} rows."
+                )
 
 
 def migrate_box_code_namespace_reverse(apps, schema_editor):
-    Namespace = apps.get_model("cultures", "BoxCodeNamespace")
-    Organization = apps.get_model("organizations", "Organization")
     if schema_editor.connection.vendor == "postgresql":
         _pg_add_unique_concurrently(
             schema_editor,
@@ -833,24 +912,6 @@ def migrate_box_code_namespace_reverse(apps, schema_editor):
         schema_editor.execute(
             'ALTER TABLE "cultures_boxcodenamespace" DROP COLUMN "organization_id"'
         )
-    else:
-        schema_editor.remove_constraint(Namespace, _namespace_constraint())
-        old_ns = models.CharField(max_length=100)
-        old_ns.set_attributes_from_name("namespace")
-        old_ns.model = Namespace
-        new_ns = models.CharField(max_length=100, unique=True)
-        new_ns.set_attributes_from_name("namespace")
-        new_ns.model = Namespace
-        schema_editor.alter_field(Namespace, old_ns, new_ns)
-        org_field = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            db_index=False,
-            related_name="box_code_namespaces",
-        )
-        org_field.set_attributes_from_name("organization")
-        org_field.model = Namespace
-        schema_editor.remove_field(Namespace, org_field)
 
 
 # --- IdentificationTag ---
@@ -864,8 +925,6 @@ def _tag_constraint():
 
 
 def migrate_identification_tag_forward(apps, schema_editor):
-    Tag = apps.get_model("cultures", "IdentificationTag")
-    Organization = apps.get_model("organizations", "Organization")
     if schema_editor.connection.vendor == "postgresql":
         _pg_add_fk_not_valid(
             schema_editor,
@@ -927,16 +986,6 @@ def migrate_identification_tag_forward(apps, schema_editor):
             )
         _pg_drop_like_indexes(schema_editor, "cultures_identificationtag", "code")
     else:
-        nullable_org = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            null=True,
-            db_index=False,
-            related_name="identification_tags",
-        )
-        nullable_org.set_attributes_from_name("organization")
-        nullable_org.model = Tag
-        schema_editor.add_field(Tag, nullable_org)
         schema_editor.execute(
             """
             UPDATE cultures_identificationtag
@@ -954,28 +1003,24 @@ def migrate_identification_tag_forward(apps, schema_editor):
                 raise RuntimeError(
                     "IdentificationTag backfill left a NULL organization_id."
                 )
-        non_null_org = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            db_index=False,
-            related_name="identification_tags",
-        )
-        non_null_org.set_attributes_from_name("organization")
-        non_null_org.model = Tag
-        schema_editor.alter_field(Tag, nullable_org, non_null_org)
-        old_code = models.CharField(max_length=160, unique=True)
-        old_code.set_attributes_from_name("code")
-        old_code.model = Tag
-        new_code = models.CharField(max_length=160)
-        new_code.set_attributes_from_name("code")
-        new_code.model = Tag
-        schema_editor.alter_field(Tag, old_code, new_code)
-        schema_editor.add_constraint(Tag, _tag_constraint())
+            cursor.execute(
+                """
+                SELECT organization_id, code, count(*)
+                FROM cultures_identificationtag
+                GROUP BY organization_id, code
+                HAVING count(*) > 1
+                LIMIT 1
+                """
+            )
+            dup = cursor.fetchone()
+            if dup is not None:
+                raise RuntimeError(
+                    "Cannot add unique_identification_tag_code_per_organization: "
+                    f"organization_id={dup[0]}, code={dup[1]!r} has {dup[2]} rows."
+                )
 
 
 def migrate_identification_tag_reverse(apps, schema_editor):
-    Tag = apps.get_model("cultures", "IdentificationTag")
-    Organization = apps.get_model("organizations", "Organization")
     if schema_editor.connection.vendor == "postgresql":
         _pg_add_unique_concurrently(
             schema_editor,
@@ -995,24 +1040,6 @@ def migrate_identification_tag_reverse(apps, schema_editor):
         schema_editor.execute(
             'ALTER TABLE "cultures_identificationtag" DROP COLUMN "organization_id"'
         )
-    else:
-        schema_editor.remove_constraint(Tag, _tag_constraint())
-        old_code = models.CharField(max_length=160)
-        old_code.set_attributes_from_name("code")
-        old_code.model = Tag
-        new_code = models.CharField(max_length=160, unique=True)
-        new_code.set_attributes_from_name("code")
-        new_code.model = Tag
-        schema_editor.alter_field(Tag, old_code, new_code)
-        org_field = models.ForeignKey(
-            to=Organization,
-            on_delete=django.db.models.deletion.PROTECT,
-            db_index=False,
-            related_name="identification_tags",
-        )
-        org_field.set_attributes_from_name("organization")
-        org_field.model = Tag
-        schema_editor.remove_field(Tag, org_field)
 
 
 def refuse_lossy_reverse(apps, schema_editor):
@@ -1055,6 +1082,7 @@ class Migration(migrations.Migration):
             _drop_sqlite_triggers_before_rebuild,
             _restore_global_guards,
         ),
+        # Box.global_code -> unique per (organization, global_code)
         migrations.SeparateDatabaseAndState(
             database_operations=[
                 migrations.RunPython(
@@ -1074,93 +1102,136 @@ class Migration(migrations.Migration):
                 ),
             ],
         ),
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunPython(
-                    migrate_box_local_id_alias_forward,
-                    migrate_box_local_id_alias_reverse,
+        # BoxLocalIdAlias -> add organization, unique per (organization, code)
+        _SqliteSchemaOp(
+            migrations.AddField(
+                model_name="boxlocalidalias",
+                name="organization",
+                field=models.ForeignKey(
+                    db_index=False,
+                    editable=False,
+                    null=True,
+                    on_delete=django.db.models.deletion.PROTECT,
+                    related_name="box_local_id_aliases",
+                    to="organizations.organization",
                 ),
-            ],
-            state_operations=[
-                migrations.AddField(
-                    model_name="boxlocalidalias",
-                    name="organization",
-                    field=models.ForeignKey(
-                        db_index=False,
-                        editable=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="box_local_id_aliases",
-                        to="organizations.organization",
-                    ),
-                ),
-                migrations.AlterField(
-                    model_name="boxlocalidalias",
-                    name="code",
-                    field=models.CharField(editable=False, max_length=100),
-                ),
-                migrations.AddConstraint(
-                    model_name="boxlocalidalias",
-                    constraint=_alias_constraint(),
-                ),
-            ],
+            )
         ),
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunPython(
-                    migrate_box_code_namespace_forward,
-                    migrate_box_code_namespace_reverse,
-                ),
-            ],
-            state_operations=[
-                migrations.AddField(
-                    model_name="boxcodenamespace",
-                    name="organization",
-                    field=models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="box_code_namespaces",
-                        to="organizations.organization",
-                    ),
-                ),
-                migrations.AlterField(
-                    model_name="boxcodenamespace",
-                    name="namespace",
-                    field=models.CharField(max_length=100),
-                ),
-                migrations.AddConstraint(
-                    model_name="boxcodenamespace",
-                    constraint=_namespace_constraint(),
-                ),
-            ],
+        migrations.RunPython(
+            migrate_box_local_id_alias_forward,
+            migrate_box_local_id_alias_reverse,
         ),
-        migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunPython(
-                    migrate_identification_tag_forward,
-                    migrate_identification_tag_reverse,
+        _SqliteSchemaOp(
+            migrations.AlterField(
+                model_name="boxlocalidalias",
+                name="organization",
+                field=models.ForeignKey(
+                    db_index=False,
+                    editable=False,
+                    on_delete=django.db.models.deletion.PROTECT,
+                    related_name="box_local_id_aliases",
+                    to="organizations.organization",
                 ),
-            ],
-            state_operations=[
-                migrations.AddField(
-                    model_name="identificationtag",
-                    name="organization",
-                    field=models.ForeignKey(
-                        db_index=False,
-                        on_delete=django.db.models.deletion.PROTECT,
-                        related_name="identification_tags",
-                        to="organizations.organization",
-                    ),
+            )
+        ),
+        _SqliteSchemaOp(
+            migrations.AlterField(
+                model_name="boxlocalidalias",
+                name="code",
+                field=models.CharField(editable=False, max_length=100),
+            )
+        ),
+        _SqliteSchemaOp(
+            migrations.AddConstraint(
+                model_name="boxlocalidalias",
+                constraint=_alias_constraint(),
+            )
+        ),
+        # BoxCodeNamespace -> add organization, unique per (organization, namespace)
+        _SqliteSchemaOp(
+            migrations.AddField(
+                model_name="boxcodenamespace",
+                name="organization",
+                field=models.ForeignKey(
+                    db_index=False,
+                    null=True,
+                    on_delete=django.db.models.deletion.PROTECT,
+                    related_name="box_code_namespaces",
+                    to="organizations.organization",
                 ),
-                migrations.AlterField(
-                    model_name="identificationtag",
-                    name="code",
-                    field=models.CharField(max_length=160),
+            )
+        ),
+        _SqliteSchemaOp(
+            migrations.AlterField(
+                model_name="boxcodenamespace",
+                name="namespace",
+                field=models.CharField(max_length=100),
+            )
+        ),
+        migrations.RunPython(
+            migrate_box_code_namespace_forward,
+            migrate_box_code_namespace_reverse,
+        ),
+        _SqliteSchemaOp(
+            migrations.AlterField(
+                model_name="boxcodenamespace",
+                name="organization",
+                field=models.ForeignKey(
+                    db_index=False,
+                    on_delete=django.db.models.deletion.PROTECT,
+                    related_name="box_code_namespaces",
+                    to="organizations.organization",
                 ),
-                migrations.AddConstraint(
-                    model_name="identificationtag",
-                    constraint=_tag_constraint(),
+            )
+        ),
+        _SqliteSchemaOp(
+            migrations.AddConstraint(
+                model_name="boxcodenamespace",
+                constraint=_namespace_constraint(),
+            )
+        ),
+        # IdentificationTag -> add organization, unique per (organization, code)
+        _SqliteSchemaOp(
+            migrations.AddField(
+                model_name="identificationtag",
+                name="organization",
+                field=models.ForeignKey(
+                    db_index=False,
+                    null=True,
+                    on_delete=django.db.models.deletion.PROTECT,
+                    related_name="identification_tags",
+                    to="organizations.organization",
                 ),
-            ],
+            )
+        ),
+        migrations.RunPython(
+            migrate_identification_tag_forward,
+            migrate_identification_tag_reverse,
+        ),
+        _SqliteSchemaOp(
+            migrations.AlterField(
+                model_name="identificationtag",
+                name="organization",
+                field=models.ForeignKey(
+                    db_index=False,
+                    on_delete=django.db.models.deletion.PROTECT,
+                    related_name="identification_tags",
+                    to="organizations.organization",
+                ),
+            )
+        ),
+        _SqliteSchemaOp(
+            migrations.AlterField(
+                model_name="identificationtag",
+                name="code",
+                field=models.CharField(max_length=160),
+            )
+        ),
+        _SqliteSchemaOp(
+            migrations.AddConstraint(
+                model_name="identificationtag",
+                constraint=_tag_constraint(),
+            )
         ),
         migrations.RunPython(
             _install_scoped_guards,

@@ -648,7 +648,7 @@ class BoxLocalIdAlias(models.Model):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.organization_id is None:
-            box = self.__dict__.get("box")
+            box = self._state.fields_cache.get("box")
             if box is not None and box.organization_id is not None:
                 self.organization_id = box.organization_id
 
@@ -1371,7 +1371,9 @@ class IdentificationTag(models.Model):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.organization_id is None:
-            target = self.__dict__.get("box") or self.__dict__.get("thermal_zone")
+            target = self._state.fields_cache.get(
+                "box"
+            ) or self._state.fields_cache.get("thermal_zone")
             if target is not None and target.organization_id is not None:
                 self.organization_id = target.organization_id
 
