@@ -1258,28 +1258,6 @@
     border-radius: var(--radius-sm);
   }
 
-  .suggestion-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-1);
-    min-height: 58px;
-    padding: var(--space-2) var(--space-3);
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid var(--color-line-soft);
-    border-radius: 0;
-  }
-
-  .suggestion-reading {
-    display: none;
-  }
-  .suggestion-location {
-    grid-column: 1;
-    text-align: left;
-  }
-  .suggestion-chevron {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
   .suggestion-row :is(strong, small) {
     overflow: hidden;
     text-overflow: ellipsis;

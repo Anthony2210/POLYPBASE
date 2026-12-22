@@ -11,6 +11,7 @@ export default function SegmentedControl<Value extends string>({
   inline = false,
   manual = false,
   disabled = false,
+  variant = 'default',
 }: {
   label: string;
   options: readonly { value: Value; label: string; ariaLabel?: string }[];
@@ -20,6 +21,8 @@ export default function SegmentedControl<Value extends string>({
   inline?: boolean;
   manual?: boolean;
   disabled?: boolean;
+  /** 'embedded' integrates the tray inside a search surface with a soft well and elevated active pill. */
+  variant?: 'default' | 'embedded';
 }) {
   const tabStop = Math.max(
     0,
@@ -62,6 +65,7 @@ export default function SegmentedControl<Value extends string>({
         styles.control,
         compact && styles.compact,
         inline && styles.inline,
+        variant === 'embedded' && styles.embedded,
       ]
         .filter(Boolean)
         .join(' ')}

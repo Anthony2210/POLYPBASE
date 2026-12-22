@@ -109,10 +109,19 @@ export default function PilotageView({
         : [],
     [hasSearch, isBoxCollectionReady, searchResults, statusFilter],
   );
-  const visibleSuggestions = filteredResults.slice(
-    0,
-    isPhoneLayout ? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT,
-  );
+  const [pagination, setPagination] = useState({
+    key: `${search}\0${statusFilter}`,
+    pages: 1,
+  });
+  const paginationKey = `${search}\0${statusFilter}`;
+  const visiblePages = pagination.key === paginationKey ? pagination.pages : 1;
+  const resultLimit =
+    visiblePages * (isPhoneLayout ? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT);
+  const visibleSuggestions = filteredResults.slice(0, resultLimit);
+  const handleLoadMore =
+    filteredResults.length > visibleSuggestions.length
+      ? () => setPagination({ key: paginationKey, pages: visiblePages + 1 })
+      : undefined;
   const [tabletLookupMode, setTabletLookupMode] = useState<'qr' | 'search'>(
     restoredSearchFilter ? 'search' : 'qr',
   );
@@ -234,6 +243,7 @@ export default function PilotageView({
             ) : hasSearch ? (
               <SuggestionList
                 boxes={visibleSuggestions}
+                query={search}
                 listId={resultListId}
                 resultIdPrefix={resultIdPrefix}
                 selectedBoxId={
@@ -244,6 +254,7 @@ export default function PilotageView({
                 heading={t('searchResults')}
                 isPhoneLayout={false}
                 onClear={() => handleSearchChange('')}
+                onLoadMore={handleLoadMore}
                 onSelectBox={selectSearchResult}
                 t={t}
               />
@@ -318,6 +329,7 @@ export default function PilotageView({
               ) : tabletLookupMode === 'search' && hasSearch ? (
                 <SuggestionList
                   boxes={visibleSuggestions}
+                  query={search}
                   listId={resultListId}
                   resultIdPrefix={resultIdPrefix}
                   selectedBoxId={
@@ -328,6 +340,7 @@ export default function PilotageView({
                   heading={t('suggestions')}
                   isPhoneLayout
                   onClear={() => handleSearchChange('')}
+                  onLoadMore={handleLoadMore}
                   onSelectBox={selectSearchResult}
                   t={t}
                 />

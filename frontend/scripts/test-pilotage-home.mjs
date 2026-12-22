@@ -64,17 +64,12 @@ test('zero results render explicit feedback and a clear action', () => {
   assert.match(suggestionSource, /t\('searchClear'\)/);
 });
 
-test('desktop and tablet show total results while rendering at most fifteen', () => {
+test('desktop and tablet show total results while rendering fifteen initially with load more', () => {
   assert.match(pilotageSource, /const PILOTAGE_RESULT_LIMIT = 15/);
-  assert.match(
-    pilotageSource,
-    /filteredResults\.slice\(\s*0,\s*isPhoneLayout \? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT,?\s*\)/,
-  );
+  assert.match(pilotageSource, /filteredResults\.slice\(0, resultLimit\)/);
   assert.match(pilotageSource, /totalCount=\{filteredResults\.length\}/);
-  assert.doesNotMatch(
-    pilotageSource + suggestionSource,
-    /searchMoreResults|search-results-overflow/,
-  );
+  assert.match(suggestionSource, /searchResultsShownOfTotal/);
+  assert.match(suggestionSource, /searchShowMore/);
 });
 
 test('restored phone search shows its query and filtered suggestions immediately', () => {
