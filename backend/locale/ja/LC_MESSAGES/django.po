@@ -304,3 +304,6 @@ msgstr "現在の移動先には有効な設置場所を指定してください
 
 msgid "Unexpected field."
 msgstr "指定できない項目です。"
+
+msgid "Transferred"
+msgstr "移管済み"

@@ -481,3 +481,6 @@ msgstr "The current destination must be active."
 
 msgid "Unexpected field."
 msgstr "Unexpected field."
+
+msgid "Transferred"
+msgstr "Transferred"

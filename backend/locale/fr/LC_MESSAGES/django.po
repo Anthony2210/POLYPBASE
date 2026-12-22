@@ -391,3 +391,6 @@ msgstr "L’emplacement actuel de destination doit être actif."
 
 msgid "Unexpected field."
 msgstr "Champ inattendu."
+
+msgid "Transferred"
+msgstr "Transférée"
