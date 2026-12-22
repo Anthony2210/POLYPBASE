@@ -149,7 +149,7 @@ test('read-only and status permissions independently gate every action', () => {
   );
 });
 
-test('Box preserves capability expressions, shared back control and QR modal resource', () => {
+test('Box preserves capability expressions and QR modal resource', () => {
   assert.match(
     body,
     /const isDesktopApp = useIsDesktopApp\(\);\s*const isPhoneLayout = useIsPhoneLayout\(\);/,
@@ -158,14 +158,6 @@ test('Box preserves capability expressions, shared back control and QR modal res
   assert.match(
     body,
     /const\s+canShowStatusButton\s+=\s+canChangeBoxStatus\s+&&\s+\['active',\s+'inactive'\]\.includes\(box\.status\)/,
-  );
-  assert.equal(
-    (
-      body.match(
-        /<DetailBackButton label=\{t\('back'\)\} onBack=\{onBack\} \/>/g,
-      ) ?? []
-    ).length,
-    2,
   );
   assert.match(
     body,

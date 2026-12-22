@@ -75,7 +75,15 @@ function harness(initialPath = '/zones', organization = 1) {
       context.routeWrites++;
     },
     routeWrites: 0,
-    setSearch() {},
+    setSearch(value) {
+      context.search = value;
+    },
+    setRestoredSearch(value) {
+      context.restoredSearch = value;
+    },
+    setIsPhoneQrOpen(value) {
+      context.isPhoneQrOpen = value;
+    },
     setIsBoxLoading() {},
     setIsLoading() {},
     setNeedsOrganizationChoice() {},
@@ -455,6 +463,62 @@ test('actual async openBox resolves identity before adding one history entry', a
   h.context.closeBoxPage();
   h.flush();
   assert.equal(h.path, '/zones/3/history?direction=departure');
+});
+
+test('Back restores the selected box search on its original Pilotage entry', async () => {
+  const h = harness('/');
+  const snapshot = { surface: 'pilotage', query: 'demo', filter: 'inactive' };
+  h.context.openBox(42, undefined, undefined, snapshot);
+  h.requests[0].resolve({ id: 42, global_code: 'DEMO' });
+  await tick();
+  assert.equal(h.path, '/boxes/DEMO');
+  assert.equal(h.context.search, '');
+  h.context.replaceRoute(boxRoute('CANONICAL'), '/boxes/CANONICAL');
+  h.context.closeBoxPage();
+  h.flush();
+  assert.equal(h.path, '/');
+  assert.equal(h.context.search, 'demo');
+  assert.equal(h.context.restoredSearch, snapshot);
+  h.context.openBox(42);
+  h.requests[1].resolve({ id: 42, global_code: 'DEMO' });
+  await tick();
+  h.context.closeBoxPage();
+  h.flush();
+  assert.equal(h.context.search, '');
+  assert.equal(h.context.restoredSearch, undefined);
+});
+
+test('Back reopens the phone search dialog only for a typed result', async () => {
+  const h = harness('/zones');
+  const snapshot = { surface: 'qr', query: 'demo', filter: 'all' };
+  h.context.openBox(42, undefined, undefined, snapshot);
+  h.requests[0].resolve({ id: 42, global_code: 'DEMO' });
+  await tick();
+  h.context.closeBoxPage();
+  h.flush();
+  assert.equal(h.path, '/zones');
+  assert.equal(h.context.isPhoneQrOpen, true);
+  assert.equal(h.context.restoredSearch, snapshot);
+  h.travel(1);
+  assert.equal(h.context.isPhoneQrOpen, false);
+});
+
+test('a QR handoff without in-app history falls back to home after canonicalization', () => {
+  const h = harness('/bac/42/');
+  assert.equal(h.context.route.scanBoxId, 42);
+  h.context.replaceRoute(boxRoute('DEMO'), '/boxes/DEMO');
+  h.context.closeBoxPage();
+  assert.equal(h.path, '/');
+  assert.equal(h.backCalls, 0);
+  assert.equal(h.context.restoredSearch, undefined);
+});
+
+test('the direct box fallback clears an error from the detail route', () => {
+  const h = harness('/boxes/DEMO');
+  h.context.error = { message: 'Unavailable', requiresAuthentication: false };
+  h.context.closeBoxPage();
+  assert.equal(h.path, '/');
+  assert.equal(h.context.error, null);
 });
 
 test('same-path noop explicitly updates enriched route, pending push/replace do not', () => {

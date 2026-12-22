@@ -9,6 +9,7 @@ type Props = {
   onGoHome: () => void;
   onRetry?: () => void;
   t: Translator;
+  errorLead?: ReactNode;
   children: ReactNode;
 };
 
@@ -56,14 +57,17 @@ export class RouteErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.error) {
       return (
-        <PageError
-          title={this.props.t('pageLoadErrorTitle')}
-          message={this.props.t('commonPageErrorText')}
-          onRetry={this.handleRetry}
-          onGoHome={this.handleGoHome}
-          technicalDetails={this.state.error.message}
-          t={this.props.t}
-        />
+        <>
+          {this.props.errorLead}
+          <PageError
+            title={this.props.t('pageLoadErrorTitle')}
+            message={this.props.t('commonPageErrorText')}
+            onRetry={this.handleRetry}
+            onGoHome={this.handleGoHome}
+            technicalDetails={this.state.error.message}
+            t={this.props.t}
+          />
+        </>
       );
     }
 

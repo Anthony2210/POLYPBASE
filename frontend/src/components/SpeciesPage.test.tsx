@@ -524,6 +524,9 @@ describe('SpeciesPage (member-facing species page)', () => {
 
   it('a 403 shows the member-access denial copy, not the administrator one', async () => {
     failure = new (await import('../api/client')).ApiError(403, 'no');
+    const t = createTranslator('fr');
+    const user = userEvent.setup();
+    const onBack = vi.fn();
     render(
       <SpeciesPage
         speciesId={7}
@@ -531,16 +534,22 @@ describe('SpeciesPage (member-facing species page)', () => {
         language="fr"
         onOpenBox={vi.fn()}
         onOpenZone={vi.fn()}
-        onBack={vi.fn()}
-        t={createTranslator('fr')}
+        onBack={onBack}
+        t={t}
       />,
     );
+    expect(screen.getByText(t('loading'))).toBeTruthy();
+    const back = screen.getByRole('button', { name: t('back') });
     expect(
       await screen.findByText(
         'Accès refusé. Merci de contacter un administrateur.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/réservée aux administrateurs/)).toBeNull();
+    await user.tab();
+    expect(document.activeElement).toBe(back);
+    await user.keyboard('{Enter}');
+    expect(onBack).toHaveBeenCalledOnce();
   });
 });
 

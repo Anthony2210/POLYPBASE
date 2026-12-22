@@ -54,6 +54,7 @@ import {
   type OverviewPlanningWrites,
 } from './utils/overviewPlanningWrites';
 import BoxPage from './components/BoxPage';
+import DetailBackButton from './components/DetailBackButton';
 
 import { useConfirmAction } from './components/ConfirmActionModal';
 import {
@@ -145,7 +146,7 @@ import {
   upsertBoxes,
   type BoxCollectionState,
 } from './utils/boxCollection';
-import { filterBoxes } from './utils/boxLookup';
+import { type BoxSearchSnapshot, filterBoxes } from './utils/boxLookup';
 import {
   isMeasurementEditWindowExpired,
   isMeasurementWeekConflict,
@@ -282,6 +283,8 @@ type ApplicationError = {
   requiresAuthentication: boolean;
 };
 
+type SearchDeparture = BoxSearchSnapshot & { surface: 'pilotage' | 'qr' };
+
 type RouteState = {
   tab: TabId;
   boxCode: string | null;
@@ -361,6 +364,7 @@ export default function App() {
     getPasswordResetRoute(window.location.pathname),
   );
   const [search, setSearch] = useState('');
+  const [restoredSearch, setRestoredSearch] = useState<SearchDeparture>();
   const [recentBoxIds, setRecentBoxIds] = useState<number[]>([]);
   const [failedRecentBoxIds, setFailedRecentBoxIds] = useState<number[]>([]);
   const [qrLabelSelection, setQrLabelSelection] = useState<QrLabelItem[]>([]);
@@ -389,9 +393,9 @@ export default function App() {
   const [isOrganizationMenuOpen, setIsOrganizationMenuOpen] = useState(false);
   const lastRecordedBoxIdRef = useRef<number | null>(null);
   const navigationGenerationRef = useRef(0);
-  const inAppHistoryRef = useRef<ReturnType<typeof createInAppHistory> | null>(
-    null,
-  );
+  const inAppHistoryRef = useRef<ReturnType<
+    typeof createInAppHistory<SearchDeparture>
+  > | null>(null);
   const navigationOrganizationRef = useRef(activeOrganizationId);
   const organizationRequestGenerationRef = useRef(0);
   const openBoxRequestGenerationRef = useRef(0);
@@ -1057,7 +1061,6 @@ export default function App() {
     setActiveOrganizationId(organizationId);
     setIsLoading(true);
     setError(null);
-    setSearch('');
     setRecentBoxIds([]);
     setQrLabelSelection([]);
     setMeasurementPrefill(null);
@@ -1117,10 +1120,13 @@ export default function App() {
       if (isPublicAuthPath(window.location.pathname)) {
         resetNavigation(path, null);
       } else {
-        getInAppHistory().sync({
+        const departure = getInAppHistory().sync({
           path,
           organization: navigationOrganizationRef.current,
         });
+        setRestoredSearch(departure);
+        setSearch(departure?.surface === 'pilotage' ? departure.query : '');
+        setIsPhoneQrOpen(departure?.surface === 'qr');
         navigationGenerationRef.current += 1;
       }
       setIsTabletScannerOpen(false);
@@ -1663,10 +1669,6 @@ export default function App() {
     [data.boxes, isBoxCollectionReady, search],
   );
 
-  useEffect(() => {
-    if (activeTab === 'pilotage' && !isBoxRoute) setSearch('');
-  }, [activeTab, isBoxRoute]);
-
   const isBoxCodeResolved =
     resolvedBoxCode != null &&
     resolvedBoxCode.organizationId === activeOrganizationId &&
@@ -2058,6 +2060,7 @@ export default function App() {
     boxId: number,
     _fallbackCode?: string,
     onFailure?: () => void,
+    searchDeparture?: SearchDeparture,
   ) {
     const organizationGeneration = organizationRequestGenerationRef.current;
     const requestGeneration = ++openBoxRequestGenerationRef.current;
@@ -2086,6 +2089,7 @@ export default function App() {
         navigateTo(
           { tab: 'pilotage', boxCode: detail.global_code, boxId: detail.id },
           `/boxes/${encodeURIComponent(detail.global_code)}`,
+          searchDeparture,
         );
       })
       .catch(async (requestError) => {
@@ -2346,7 +2350,7 @@ export default function App() {
 
   function getInAppHistory() {
     if (!inAppHistoryRef.current) {
-      inAppHistoryRef.current = createInAppHistory(
+      inAppHistoryRef.current = createInAppHistory<SearchDeparture>(
         window.history,
         {
           path: getCurrentAppPath(),
@@ -2366,6 +2370,9 @@ export default function App() {
     organization = navigationOrganizationRef.current,
   ) {
     getInAppHistory().reset({ path, organization });
+    setSearch('');
+    setRestoredSearch(undefined);
+    setIsPhoneQrOpen(false);
     navigationOrganizationRef.current = organization;
     navigationGenerationRef.current += 1;
   }
@@ -2388,11 +2395,16 @@ export default function App() {
     if (result === 'pending') return;
     // Invalidate async box enrichment immediately, not only when popstate arrives.
     navigationGenerationRef.current += 1;
-    if (result === 'fallback') setRoute(getCurrentRoute());
+    if (result === 'fallback') {
+      setError(null);
+      setSearch('');
+      setRestoredSearch(undefined);
+      setIsPhoneQrOpen(false);
+      setRoute(getCurrentRoute());
+    }
   }
 
   function closeBoxPage() {
-    setSearch('');
     goBack('/');
   }
 
@@ -2400,30 +2412,42 @@ export default function App() {
     goBack(`/zones/${zoneId}`);
   }
 
-  function navigateTo(nextRoute: RouteState, path: string) {
+  function navigateTo(
+    nextRoute: RouteState,
+    path: string,
+    searchDeparture?: SearchDeparture,
+  ) {
     const draftPath = settingsDraftPathRef.current;
     if (draftPath && draftPath !== path) {
       void confirmSettingsLeave().then((leave) => {
         if (leave && settingsDraftPathRef.current === draftPath) {
-          commitNavigation(nextRoute, path);
+          commitNavigation(nextRoute, path, searchDeparture);
         }
       });
       return;
     }
-    commitNavigation(nextRoute, path);
+    commitNavigation(nextRoute, path, searchDeparture);
   }
 
-  function commitNavigation(nextRoute: RouteState, path: string) {
+  function commitNavigation(
+    nextRoute: RouteState,
+    path: string,
+    searchDeparture?: SearchDeparture,
+  ) {
     const { isDesktopApp, canUseAdmin } = navigationPolicyRef.current;
     if (!isRecognizedAppPath(path, isDesktopApp, canUseAdmin)) {
       replaceRoute({ tab: 'pilotage', boxCode: null, boxId: null }, '/', true);
       return;
     }
-    const result = getInAppHistory().push({
-      path,
-      organization: navigationOrganizationRef.current,
-    });
+    const result = getInAppHistory().push(
+      { path, organization: navigationOrganizationRef.current },
+      searchDeparture,
+    );
     if (result === 'pending') return;
+    if (result !== 'noop') {
+      setSearch('');
+      setRestoredSearch(undefined);
+    }
     navigationGenerationRef.current += 1;
     setError(null);
     // A same-path noop can still refresh the resolved box identity.
@@ -3735,6 +3759,27 @@ export default function App() {
       ? currentRouteCollection.counts
       : null;
 
+  // Routes normally render Back themselves. Keep it available when the shell
+  // replaces a detail view with a loader or an error.
+  const onDetailBack =
+    isBoxRoute && activeTab === 'pilotage'
+      ? closeBoxPage
+      : isSpeciesRoute
+        ? closeSpeciesPage
+        : activeTab === 'admin' &&
+            isDesktopApp &&
+            canUseAdmin &&
+            route.adminSpecies
+          ? closeAdminSpecies
+          : activeTab === 'zones' &&
+              route.zoneId != null &&
+              (route.zoneHistory || route.zoneBoxes)
+            ? () => closeZoneSubview(route.zoneId as number)
+            : null;
+  const detailFallbackBack = onDetailBack ? (
+    <DetailBackButton label={t('back')} onBack={onDetailBack} />
+  ) : null;
+
   const brandIdentity = (
     <>
       <span className="brand-mark" aria-hidden="true">
@@ -3948,13 +3993,16 @@ export default function App() {
                 t={t}
               />
             ) : (
-              <PageError
-                title={t('pageLoadErrorTitle')}
-                message={error.message}
-                onRetry={handleRetryPageError}
-                onGoHome={handleGoHome}
-                t={t}
-              />
+              <>
+                {detailFallbackBack}
+                <PageError
+                  title={t('pageLoadErrorTitle')}
+                  message={error.message}
+                  onRetry={handleRetryPageError}
+                  onGoHome={handleGoHome}
+                  t={t}
+                />
+              </>
             )}
           </div>
         ) : null}
@@ -3963,20 +4011,24 @@ export default function App() {
           <div className="workspace-page" key={workspacePageKey}>
             <RouteErrorBoundary
               resetKey={workspacePageKey}
+              errorLead={detailFallbackBack}
               onGoHome={handleGoHome}
               onRetry={() => setRouteRetryVersion((version) => version + 1)}
               t={t}
             >
               <Suspense
                 fallback={
-                  <PageLoader
-                    label={t('pageLoading')}
-                    variant={getRouteLoaderVariant(
-                      activeTab,
-                      isBoxRoute,
-                      isZoneRoute,
-                    )}
-                  />
+                  <>
+                    {detailFallbackBack}
+                    <PageLoader
+                      label={t('pageLoading')}
+                      variant={getRouteLoaderVariant(
+                        activeTab,
+                        isBoxRoute,
+                        isZoneRoute,
+                      )}
+                    />
+                  </>
                 }
               >
                 {activeTab === 'pilotage' && isBoxRoute && (
@@ -4058,6 +4110,11 @@ export default function App() {
                     isPhoneLayout={isPhoneLayout}
                     isOptionsLoading={isExportOptionsLoading}
                     defaultSearchFilter={defaultBoxSearchFilter}
+                    restoredSearchFilter={
+                      restoredSearch?.surface === 'pilotage'
+                        ? restoredSearch.filter
+                        : undefined
+                    }
                     profile={data.profile}
                     search={search}
                     searchResults={filteredBoxes}
@@ -4073,6 +4130,12 @@ export default function App() {
                     onRequestOptions={() => setExportOptionsRequested(true)}
                     onSearch={setSearch}
                     onSelectBox={openBox}
+                    onSelectSearchResult={(boxId, snapshot) =>
+                      openBox(boxId, undefined, undefined, {
+                        ...snapshot,
+                        surface: 'pilotage',
+                      })
+                    }
                     onOpenBoxByCode={openBoxByCode}
                     onOpenZone={openZone}
                     onOpenOverview={() => openTab('overview')}
@@ -4120,7 +4183,12 @@ export default function App() {
                         t={t}
                       />
                     ) : route.zoneBoxes ? (
-                      (boxCollectionError ?? (
+                      boxCollectionError ? (
+                        <>
+                          {detailFallbackBack}
+                          {boxCollectionError}
+                        </>
+                      ) : (
                         <ZoneBoxesPage
                           boxes={data.boxes}
                           isLoading={isLoading || isBoxCollectionLoading}
@@ -4132,7 +4200,7 @@ export default function App() {
                           onOpenBox={openBox}
                           t={t}
                         />
-                      ))
+                      )
                     ) : (
                       (routeCollectionError ?? (
                         <ZoneDetailPage
@@ -4398,11 +4466,24 @@ export default function App() {
           onRetryBoxCollection={requestBoxCollectionRetry}
           onResolveBoxCode={findBoxIdByCode}
           defaultSearchFilter={defaultBoxSearchFilter}
+          initialSearch={
+            restoredSearch?.surface === 'qr' ? restoredSearch : undefined
+          }
           t={t}
-          onClose={() => setIsPhoneQrOpen(false)}
+          onClose={() => {
+            setIsPhoneQrOpen(false);
+            setRestoredSearch(undefined);
+          }}
           onSelectBox={(boxId) => {
             setIsPhoneQrOpen(false);
             openBox(boxId);
+          }}
+          onSelectSearchResult={(boxId, snapshot) => {
+            setIsPhoneQrOpen(false);
+            openBox(boxId, undefined, undefined, {
+              ...snapshot,
+              surface: 'qr',
+            });
           }}
         />
       ) : null}

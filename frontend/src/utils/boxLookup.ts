@@ -1,6 +1,7 @@
 import type { BoxItem } from '../types';
 
 export type BoxSearchFilter = 'active' | 'inactive' | 'all';
+export type BoxSearchSnapshot = { query: string; filter: BoxSearchFilter };
 export const DEFAULT_BOX_SEARCH_FILTER: BoxSearchFilter = 'active';
 
 function getStatusRank(status: string): number {

@@ -12,6 +12,7 @@ import type { BoxItem } from '../types';
 import type { BoxCollectionState } from '../utils/boxCollection';
 import {
   type BoxSearchFilter,
+  type BoxSearchSnapshot,
   DEFAULT_BOX_SEARCH_FILTER,
   filterBoxes,
   filterBoxSearchResults,
@@ -31,9 +32,11 @@ export default function QrSearchModal({
   onRetryBoxCollection,
   onResolveBoxCode,
   defaultSearchFilter = DEFAULT_BOX_SEARCH_FILTER,
+  initialSearch,
   t,
   onClose,
   onSelectBox,
+  onSelectSearchResult = onSelectBox,
 }: {
   boxes: BoxItem[];
   boxCollectionStatus: BoxCollectionState['status'];
@@ -41,17 +44,19 @@ export default function QrSearchModal({
   onRetryBoxCollection: () => void;
   onResolveBoxCode: (code: string) => Promise<number | null>;
   defaultSearchFilter?: BoxSearchFilter;
+  initialSearch?: BoxSearchSnapshot;
   t: Translator;
   onClose: () => void;
   onSelectBox: (boxId: number) => void;
+  onSelectSearchResult?: (boxId: number, search: BoxSearchSnapshot) => void;
 }) {
   const dialogRef = useRef<HTMLElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const focusGenerationRef = useRef(0);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [manualStatusFilter, setManualStatusFilter] =
-    useState<BoxSearchFilter | null>(null);
+    useState<BoxSearchFilter | null>(initialSearch?.filter ?? null);
   const statusFilter = manualStatusFilter ?? defaultSearchFilter;
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
   const hasQuery = query.trim() !== '';
@@ -133,9 +138,13 @@ export default function QrSearchModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  function selectSearchResult(boxId: number) {
+    onSelectSearchResult(boxId, { query, filter: statusFilter });
+  }
+
   function selectHighlightedResult() {
     const selected = results[highlightedIndex] ?? results[0];
-    if (selected) onSelectBox(selected.id);
+    if (selected) selectSearchResult(selected.id);
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -182,7 +191,7 @@ export default function QrSearchModal({
 
           <div className="qr-search-content">
             <TabletQrScanner
-              autoStart
+              autoStart={!initialSearch}
               boxes={boxes}
               labels={{
                 found: t('qrScannerFound'),
@@ -254,7 +263,7 @@ export default function QrSearchModal({
                       data-box-status={box.status}
                       role="option"
                       aria-selected={index === highlightedIndex}
-                      onClick={() => onSelectBox(box.id)}
+                      onClick={() => selectSearchResult(box.id)}
                     >
                       <span>
                         <strong>{box.global_code}</strong>
