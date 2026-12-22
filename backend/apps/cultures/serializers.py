@@ -499,16 +499,12 @@ class BoxListSerializer(serializers.ModelSerializer):
         aliases = getattr(obj, "list_local_id_aliases", None)
         if aliases is None:
             aliases = _prefetched_list(obj, "local_id_aliases")
-        if aliases is None:
-            aliases = obj.local_id_aliases.filter(
-                box__organization_id=obj.organization_id
-            ).order_by("pk")
         codes = []
         seen = {obj.global_code} if obj.global_code else set()
         if obj.previous_global_code and obj.previous_global_code not in seen:
             seen.add(obj.previous_global_code)
             codes.append(obj.previous_global_code)
-        for alias in aliases:
+        for alias in aliases or ():
             if alias.code and alias.code not in seen:
                 seen.add(alias.code)
                 codes.append(alias.code)

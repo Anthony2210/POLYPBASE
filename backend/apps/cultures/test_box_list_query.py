@@ -41,7 +41,11 @@ from .polyp_state import (
     _measurement_candidates,
     resolve_current_polyp_state,
 )
-from .serializers import BoxDetailSerializer, BoxListSerializer
+from .serializers import (
+    BoxDetailSerializer,
+    BoxListSerializer,
+    SubcultureEventSerializer,
+)
 from .services import create_subculture
 
 
@@ -1122,3 +1126,27 @@ class BoxListQueryTests(TestCase):
         all_codes = {code for row in by_id.values() for code in row["former_codes"]}
         self.assertNotIn("FOREIGN-PREV", all_codes)
         self.assertNotIn("FOREIGN-ALIAS", all_codes)
+
+    def test_subculture_children_serialization_never_queries_aliases_per_box(self):
+        parent = self.box()
+        self.measurement(parent, polyp_count=50)
+        event, _ = self.operation(parent, (10, 10, 10))
+        child_boxes = [
+            allocation.child_box
+            for allocation in event.allocations.select_related(
+                "child_box",
+                "child_box__organization",
+                "child_box__strain",
+                "child_box__strain__species",
+                "child_box__thermal_zone",
+            ).order_by("position")
+        ]
+        with CaptureQueriesContext(connection) as queries:
+            payload = SubcultureEventSerializer(
+                event, context={"child_boxes": child_boxes}
+            ).data
+        self.assertEqual(len(payload["children"]), 3)
+        self.assertFalse(
+            any("cultures_boxlocalidalias" in q["sql"] for q in queries),
+            "Subculture children serialization must not issue per-box alias queries",
+        )
