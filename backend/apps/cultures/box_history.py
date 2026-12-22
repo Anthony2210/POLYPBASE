@@ -746,9 +746,9 @@ def _audit_movement_state(values, *, kind, zones):
 
 
 def _original_movement_state(
-    *, movement, original, corrections, box, zones, correction_revision_count=None
+    *, movement, original, corrections, insertion_changes, box, zones
 ):
-    """Walk every revision back to the original receipt; gaps never certify provenance."""
+    """Walk the complete revision chain back to its original receipt."""
     state = {
         "moved_at": movement.moved_at,
         "from_thermal_zone": movement.from_thermal_zone_id,
@@ -757,15 +757,11 @@ def _original_movement_state(
         if movement.iso_week_start
         else None,
         "notes": movement.notes,
+        "origin_location_id": movement.origin_location_id,
+        "destination_location_id": movement.destination_location_id,
+        "revision": movement.revision,
     }
-    correction_revision_count = (
-        movement.revision
-        if correction_revision_count is None
-        else correction_revision_count
-    )
-    if len(corrections) != correction_revision_count:
-        return None
-    by_revision = {}
+    steps = {}
     for audit in corrections:
         metadata = audit.metadata
         revision = metadata.get("revision")
@@ -781,22 +777,9 @@ def _original_movement_state(
             or type(revision.get("before")) is not int
             or type(revision.get("after")) is not int
             or revision["after"] != revision["before"] + 1
-            or revision["after"] in by_revision
+            or revision["after"] in steps
         ):
             return None
-        by_revision[revision["after"]] = audit
-    following_order = None
-    for revision in range(correction_revision_count, 0, -1):
-        audit = by_revision.get(revision)
-        if audit is None:
-            return None
-        order = (audit.created_at, audit.pk)
-        if order <= (original.created_at, original.pk) or (
-            following_order is not None and order >= following_order
-        ):
-            return None
-        following_order = order
-        metadata = audit.metadata
         before = _audit_movement_state(
             metadata.get("movement_before"), kind=movement.kind, zones=zones
         )
@@ -806,7 +789,7 @@ def _original_movement_state(
         fields = metadata.get("changed_fields")
         if (
             before is None
-            or after != state
+            or after is None
             or not isinstance(fields, list)
             or not fields
             or not all(isinstance(field, str) for field in fields)
@@ -821,7 +804,62 @@ def _original_movement_state(
             or ("moved_at" in changed and movement.kind != BoxMovement.Kind.ORDINARY)
         ):
             return None
-        state = before
+        steps[revision["after"]] = (
+            "correction",
+            revision["before"],
+            before,
+            after,
+            audit,
+        )
+    for audit, change in insertion_changes:
+        before, after = change.get("before"), change.get("after")
+        if (
+            not isinstance(before, dict)
+            or not isinstance(after, dict)
+            or type(before.get("revision")) is not int
+            or after.get("revision") != before["revision"] + 1
+            or after["revision"] in steps
+        ):
+            return None
+        steps[after["revision"]] = (
+            "insertion",
+            before["revision"],
+            before,
+            after,
+            audit,
+        )
+
+    if set(steps) != set(range(1, movement.revision + 1)):
+        return None
+    while state["revision"] > 0:
+        step = steps.get(state["revision"])
+        if step is None:
+            return None
+        kind, before_revision, before, after, audit = step
+        if before_revision != state["revision"] - 1:
+            return None
+        if kind == "correction":
+            if any(state[key] != after[key] for key in after):
+                return None
+            state.update(before)
+            state["revision"] = before_revision
+        else:
+            if any(
+                state[key] != after[field]
+                for key, field in (
+                    ("from_thermal_zone", "from_thermal_zone_id"),
+                    ("origin_location_id", "origin_location_id"),
+                    ("destination_location_id", "destination_location_id"),
+                    ("revision", "revision"),
+                )
+            ):
+                return None
+            state["from_thermal_zone"] = before.get("from_thermal_zone_id")
+            state["origin_location_id"] = before.get("origin_location_id")
+            state["destination_location_id"] = before.get("destination_location_id")
+            state["revision"] = before_revision
+        if (audit.created_at, audit.pk) <= (original.created_at, original.pk):
+            return None
     return state
 
 
@@ -882,43 +920,19 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
         ):
             continue
         departure_changes = inserted_receipts.get(movement_id, [])
-        if len(departure_changes) > 1:
-            continue
         state = _original_movement_state(
             movement=movement,
             original=receipts[0],
             corrections=corrections.get(movement_id, []),
+            insertion_changes=departure_changes,
             box=box,
             zones=zones,
-            correction_revision_count=movement.revision - len(departure_changes),
         )
         if state is None:
             continue
         metadata = receipts[0].metadata
-        departure_change = departure_changes[0][1] if departure_changes else None
         original_from_zone = state["from_thermal_zone"]
-        original_origin_id = movement.origin_location_id
-        if departure_change:
-            before = departure_change.get("before")
-            after = departure_change.get("after")
-            if (
-                not isinstance(before, dict)
-                or not isinstance(after, dict)
-                or before.get("from_thermal_zone_id")
-                != metadata.get("from_thermal_zone_id")
-                or before.get("origin_location_id")
-                != metadata.get("origin_location_id")
-                or after.get("from_thermal_zone_id") != state["from_thermal_zone"]
-                or after.get("origin_location_id") != movement.origin_location_id
-                or after.get("destination_location_id")
-                != movement.destination_location_id
-                or after.get("revision") != movement.revision
-                or before.get("destination_location_id")
-                != after.get("destination_location_id")
-            ):
-                continue
-            original_from_zone = before["from_thermal_zone_id"]
-            original_origin_id = before["origin_location_id"]
+        original_origin_id = state["origin_location_id"]
         # Legacy receipts lack kind and period IDs, but still prove these exact facts.
         if any(
             key not in metadata
@@ -936,7 +950,7 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
             "movement_kind": movement.kind,
             "iso_week_start": state["iso_week_start"],
             "origin_location_id": original_origin_id,
-            "destination_location_id": movement.destination_location_id,
+            "destination_location_id": state["destination_location_id"],
         }
         if any(
             key in metadata

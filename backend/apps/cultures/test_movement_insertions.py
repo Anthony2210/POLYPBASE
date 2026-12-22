@@ -211,6 +211,66 @@ class MovementInsertionTests(MovementFixture, TestCase):
         )
         self.assert_readers(movement, following)
 
+    def following_recording_evidence(self, movement):
+        history = self.client.get(
+            reverse("api_box_history", args=[self.box.pk]), **self.headers
+        ).json()
+        row = next(
+            event
+            for event in history["events"]
+            if event.get("recorded_movement_id") == movement.pk
+        )
+        return row["evidence"]["recorded_via_polypbase"]
+
+    def correct_following_notes(self, movement):
+        return correct_box_movement(
+            box_id=self.box.pk,
+            movement_id=movement.pk,
+            organization_ids=[self.org.pk],
+            user=self.actor,
+            data={"expected_revision": movement.revision, "notes": "Corrected note"},
+        )
+
+    def test_two_insertions_keep_following_movement_evidence(self):
+        following = self.following_move(day=date(2026, 4, 30))
+        for day, zone in ((date(2026, 3, 16), self.b), (date(2026, 3, 23), self.a)):
+            response = self.post(day, to_thermal_zone_id=zone.pk)
+            self.assertEqual(response.status_code, 200, response.content)
+        following.refresh_from_db()
+        self.assertEqual(following.revision, 2)
+        self.assertTrue(self.following_recording_evidence(following))
+
+    def test_correction_then_insertion_keeps_following_movement_evidence(self):
+        following = self.following_move(day=date(2026, 4, 30))
+        corrected = self.correct_following_notes(following)
+        following.refresh_from_db()
+        self.assertEqual(corrected.revision, 1)
+        response = self.post(date(2026, 3, 16), to_thermal_zone_id=self.b.pk)
+        self.assertEqual(response.status_code, 200, response.content)
+        following.refresh_from_db()
+        self.assertEqual(following.revision, 2)
+        self.assertTrue(self.following_recording_evidence(following))
+
+    def test_insertion_then_correction_keeps_following_movement_evidence(self):
+        following = self.following_move(day=date(2026, 4, 30))
+        response = self.post(date(2026, 3, 16), to_thermal_zone_id=self.b.pk)
+        self.assertEqual(response.status_code, 200, response.content)
+        following.refresh_from_db()
+        corrected = self.correct_following_notes(following)
+        following.refresh_from_db()
+        self.assertEqual(corrected.revision, 2)
+        self.assertTrue(self.following_recording_evidence(following))
+
+    def test_unproved_revision_step_remains_unrecorded(self):
+        following = self.following_move(day=date(2026, 4, 30))
+        self.post(date(2026, 3, 16), to_thermal_zone_id=self.b.pk)
+        following.refresh_from_db()
+        BoxMovement.objects.filter(pk=following.pk).update(
+            revision=following.revision + 1
+        )
+        following.refresh_from_db()
+        self.assertFalse(self.following_recording_evidence(following))
+
     def test_inserts_into_current_open_period_and_changes_current_location(self):
         moved = self.following_move(day=date(2026, 3, 10), destination=self.c)
         self.origin = moved.destination_location
