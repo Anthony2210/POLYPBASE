@@ -31,7 +31,7 @@ from apps.audit.models import AuditLog
 from apps.measurements.scientific_snapshot import SELECTORS, canonical_json
 from apps.organizations.models import Organization
 
-from .box_ownership import enroll_origin_box_as_admin
+from .box_ownership import enroll_origin_box_as_admin, latest_episode_of_box
 from .models import Box, BoxDonationProposal, BoxOwnershipEpisode, BoxTransferImport
 from .scientific_projection import project_verified_source_box_snapshot
 from .transfer_v2_protocol import (
@@ -314,6 +314,7 @@ def preflight_proposal(*, actor, organization, data):
     episode = (
         BoxOwnershipEpisode.objects.filter(local_box_id=box.pk)
         .select_related("identity")
+        .order_by("-sequence")
         .first()
     )
     problem = _current_episode_problem(source, episode)
@@ -402,7 +403,7 @@ def create_proposal(*, actor, organization, data):
 
         destination = _destination(source, values["destination_institution_id"])
         box = _source_box(source, values["source_box_id"], lock=True)
-        existing = BoxOwnershipEpisode.objects.filter(local_box_id=box.pk).first()
+        existing = latest_episode_of_box(box)
         problem = _current_episode_problem(source, existing)
         if problem is not None:
             raise problem
