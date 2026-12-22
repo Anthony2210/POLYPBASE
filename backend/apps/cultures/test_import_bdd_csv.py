@@ -123,7 +123,7 @@ class HistoricalStrainOwnershipImportTests(HistoricalImportTestBase):
             self.assertEqual(Strain.objects.filter(species=self.species).count(), 1)
             self.assertEqual(Box.objects.filter(organization=self.target).count(), 1)
 
-    def test_foreign_strain_collision_rolls_back_earlier_strain_creation(self):
+    def test_foreign_strain_with_same_code_is_untouched_and_target_gets_its_own(self):
         foreign = Strain.objects.create(
             species=self.species,
             code="HIS-LAB-2",
@@ -132,17 +132,22 @@ class HistoricalStrainOwnershipImportTests(HistoricalImportTestBase):
             origin_code="KEEP",
         )
         with TemporaryDirectory() as directory:
-            with self.assertRaisesRegex(CommandError, "another organization"):
-                self.import_csv(
-                    directory,
-                    strain_rows="1,1,HIS-LAB-1,1,NEW\n2,1,HIS-LAB-2,9,CHANGE\n",
-                )
+            self.import_csv(
+                directory,
+                strain_rows="1,1,HIS-LAB-1,1,NEW\n2,1,HIS-LAB-2,9,CHANGE\n",
+            )
         foreign.refresh_from_db()
         self.assertEqual(
             (foreign.organization, foreign.number, foreign.origin_code),
             (self.other, 2, "KEEP"),
         )
-        self.assertEqual(Strain.objects.count(), 1)
+        target_strain = Strain.objects.get(
+            species=self.species, code="HIS-LAB-2", organization=self.target
+        )
+        self.assertEqual(
+            (target_strain.number, target_strain.origin_code), (9, "CHANGE")
+        )
+        self.assertEqual(Strain.objects.count(), 3)
 
     def test_unlinked_legacy_strain_is_not_reused(self):
         legacy = Strain.objects.create(

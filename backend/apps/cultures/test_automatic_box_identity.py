@@ -442,7 +442,8 @@ class AutomaticBoxIdentityApiTests(AutomaticBoxFixture, TestCase):
         )
         with transaction.atomic():
             self.assertEqual(
-                allocate_box_codes("AUT-LAB-1", 1), [("AUT-LAB-1.008", "008")]
+                allocate_box_codes("AUT-LAB-1", 1, organization=self.org),
+                [("AUT-LAB-1.008", "008")],
             )
         response = self.post(self.payload)
         self.assertEqual(response.status_code, 201, response.content)

@@ -51,6 +51,7 @@ CULTURES_0032 = ("cultures", "0032_locationblock_thermalzone_block_and_more")
 CULTURES_0033 = ("cultures", "0033_location_block_organization_guard")
 CULTURES_0034 = ("cultures", "0034_ownership_episode_row_reuse")
 CULTURES_0035 = ("cultures", "0035_box_movement_history_revision")
+CULTURES_0036 = ("cultures", "0036_per_institution_code_namespaces")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -202,6 +203,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
+                "cultures.0036_per_institution_code_namespaces",
                 "cultures.0035_box_movement_history_revision",
                 "cultures.0034_ownership_episode_row_reuse",
                 "cultures.0033_location_block_organization_guard",
@@ -225,6 +227,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(TAXONOMY_0012),
             [
+                "taxonomy.0019_per_institution_strain_code_namespace",
                 "taxonomy.0018_strain_revision",
                 "taxonomy.0017_institutionspeciespreviousname",
                 "taxonomy.0016_provenance_locations",
@@ -333,6 +336,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0036, True),
                 (*CULTURES_0035, True),
                 (*CULTURES_0034, True),
                 (*CULTURES_0033, True),
@@ -518,8 +522,12 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
     def test_single_guarded_rollback_is_still_allowed_without_its_evidence(self):
         box, identity = self.assigned_global_id()
         before = self.snapshot()
-        # One migration per plan: the later additive revision column and empty history table first.
+        # One migration per plan: the later namespace migration, additive revision column, and empty history table first.
         for target, unapplied in (
+            (
+                ("taxonomy", "0018_strain_revision"),
+                ("taxonomy", "0019_per_institution_strain_code_namespace"),
+            ),
             (
                 ("taxonomy", "0017_institutionspeciespreviousname"),
                 ("taxonomy", "0018_strain_revision"),

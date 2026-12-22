@@ -189,6 +189,28 @@ OWNERSHIP_REUSE_REQUIRED = {
     f"{OWNERSHIP_REUSE_LABELS[1]}.EpisodeRowReuseMigrationTests."
     "test_reverse_is_refused_once_a_row_is_reused",
 }
+# Migrations cultures.0036 + taxonomy.0019: per-institution code namespaces;
+# two-institution workflows, backfill/rollback guard, and PostgreSQL triggers/concurrency.
+CODE_NAMESPACES_LABELS = (
+    "apps.cultures.test_per_institution_code_namespaces",
+    "apps.cultures.test_local_id_guard_search_path",
+)
+CODE_NAMESPACES_REQUIRED = {
+    f"{CODE_NAMESPACES_LABELS[0]}.TwoInstitutionCodeNamespacesTests."
+    "test_end_to_end_workflows_with_identical_aaa_and_bbb_codes",
+    f"{CODE_NAMESPACES_LABELS[0]}.TwoInstitutionCodeNamespacesTests."
+    "test_donated_box_keeps_former_local_code_reserved_at_departed_institution",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_forward_backfills_preserves_zero_values_and_reverses_when_single_org",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_refused_when_two_institutions_share_codes",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_postgresql_constraints_indexes_and_trigger_search_path",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_concurrent_cross_org_same_code_succeeds_while_same_org_conflicts",
+    f"{CODE_NAMESPACES_LABELS[1]}.LocalIdGuardSearchPathTests."
+    "test_guards_accept_valid_and_refuse_invalid_writes_under_restricted_search_path",
+}
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:5],
     (
@@ -512,6 +534,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="ownership_reuse",
                     required=OWNERSHIP_REUSE_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    CODE_NAMESPACES_LABELS,
+                    template=template,
+                    suffix="code_namespaces",
+                    required=CODE_NAMESPACES_REQUIRED,
                 )
                 test_suite(
                     service,

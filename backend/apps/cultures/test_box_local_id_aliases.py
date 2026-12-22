@@ -31,6 +31,9 @@ from .box_codes import allocate_box_codes, lock_local_id_registry, preview_box_c
 from .models import Box, BoxLocalIdAlias
 
 migration = import_module("apps.cultures.migrations.0023_box_local_id_alias")
+namespace_migration = import_module(
+    "apps.cultures.migrations.0036_per_institution_code_namespaces"
+)
 
 
 class BoxLocalIdAliasTests(TestCase):
@@ -101,11 +104,12 @@ class BoxLocalIdAliasTests(TestCase):
             with self.subTest(code=code), self.assertRaises(ValidationError):
                 self.register(code)
         foreign = self.make_box("foreign", organization=self.other_org)
-        with self.assertRaises(ValidationError) as error:
-            self.register(foreign.global_code)
-        self.assertNotIn("foreign", str(error.exception))
+        # Another institution's Local ID does not block this institution's own alias.
+        own_alias = self.register(foreign.global_code)
+        self.assertEqual(own_alias.organization_id, self.org.pk)
+        self.assertEqual(own_alias.box_id, self.box.pk)
 
-    def test_collisions_with_current_previous_and_other_alias_are_global(self):
+    def test_collisions_with_current_previous_and_other_alias_are_per_institution(self):
         other = self.make_box("ALS-LAB-1.002", previous_global_code="old-previous")
         self.register("registered")
         for code in (self.box.global_code, "old-previous", "registered"):
@@ -124,14 +128,22 @@ class BoxLocalIdAliasTests(TestCase):
             Box.objects.bulk_create(
                 [
                     Box(
-                        organization=self.other_org,
+                        organization=self.org,
                         strain=self.strain,
                         global_code="registered",
                         box_number="0",
                     )
                 ]
             )
-        # Previous-vs-current conflicts are guarded even without a registry row.
+        # Another institution may independently hold the same Local ID.
+        foreign = Box.objects.create(
+            organization=self.other_org,
+            strain=self.strain,
+            global_code="registered",
+            box_number="0",
+        )
+        self.assertEqual(foreign.global_code, "registered")
+        # Previous-vs-current conflicts are guarded within the institution even without a registry row.
         with self.assertRaises(DatabaseError), transaction.atomic():
             Box.objects.filter(pk=other.pk).update(
                 previous_global_code=self.box.global_code
@@ -226,7 +238,7 @@ class BoxLocalIdAliasTests(TestCase):
             lambda: self.box.save(update_fields=["notes"]),
             lambda: self.register("numeric-old.200"),
             lambda: self.register("nonnumeric-old"),
-            lambda: allocate_box_codes("numeric-old", 1),
+            lambda: allocate_box_codes("numeric-old", 1, organization=self.org),
         )
         for operation in operations:
             events.clear()
@@ -278,15 +290,17 @@ class BoxLocalIdAliasTests(TestCase):
             previous_global_code="retired-name.105-old"
         )
         self.assertEqual(
-            preview_box_codes("retired-name", 1), [("retired-name.106", "106")]
+            preview_box_codes("retired-name", 1, organization=self.org),
+            [("retired-name.106", "106")],
         )
         with transaction.atomic():
             self.assertEqual(
-                allocate_box_codes("retired-name", 2),
+                allocate_box_codes("retired-name", 2, organization=self.org),
                 [("retired-name.106", "106"), ("retired-name.107", "107")],
             )
         self.assertEqual(
-            preview_box_codes("retired-name", 1), [("retired-name.108", "108")]
+            preview_box_codes("retired-name", 1, organization=self.org),
+            [("retired-name.108", "108")],
         )
 
 
@@ -297,14 +311,14 @@ class BoxLocalIdAliasMigrationTests(DisposablePostgresFlushMixin, TransactionTes
         # suppresses triggers for this cleanup transaction only.
         if connection.vendor == "postgresql":
             return super()._fixture_teardown()
-        # SQLite: restore every trigger immediately after isolated cleanup.
+        # SQLite: restore every scoped trigger immediately after isolated cleanup.
         with connection.schema_editor() as editor:
             migration.remove_guards(None, editor)
         try:
             super()._fixture_teardown()
         finally:
             with connection.schema_editor() as editor:
-                migration.install_guards(None, editor)
+                namespace_migration._install_scoped_guards(None, editor)
 
     def postgres_box(self):
         org = Organization.objects.create(name="PostgreSQL alias laboratory")
@@ -457,7 +471,11 @@ class BoxLocalIdAliasMigrationTests(DisposablePostgresFlushMixin, TransactionTes
                                     [box.pk],
                                 )
                         else:
-                            allocate_box_codes("retired-lock-order", 1)
+                            allocate_box_codes(
+                                "retired-lock-order",
+                                1,
+                                organization=box.organization_id,
+                            )
                 finally:
                     connection.close()
 
@@ -528,9 +546,10 @@ class BoxLocalIdAliasMigrationTests(DisposablePostgresFlushMixin, TransactionTes
                         with connection.cursor() as cursor:
                             if kind == "alias":
                                 cursor.execute(
-                                    "INSERT INTO cultures_boxlocalidalias (code, box_id, created_at) "
-                                    "VALUES (%s, %s, CURRENT_TIMESTAMP)",
-                                    [code, box.pk],
+                                    "INSERT INTO cultures_boxlocalidalias "
+                                    "(organization_id, code, box_id, created_at) "
+                                    "VALUES (%s, %s, %s, CURRENT_TIMESTAMP)",
+                                    [box.organization_id, code, box.pk],
                                 )
                             else:
                                 field = (
@@ -640,7 +659,7 @@ class BoxLocalIdAliasMigrationTests(DisposablePostgresFlushMixin, TransactionTes
         HistoricalBox.objects.filter(pk=conflict.pk).update(notes="review pending")
         with self.assertRaises(DatabaseError), transaction.atomic():
             HistoricalBox.objects.filter(pk=clean.pk).update(
-                previous_global_code="ambiguous"
+                previous_global_code="older-official"
             )
         # A harmless write of the same legacy value must not erase/reject it.
         HistoricalBox.objects.filter(pk=conflict.pk).update(
@@ -653,7 +672,9 @@ class BoxLocalIdAliasMigrationTests(DisposablePostgresFlushMixin, TransactionTes
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             MigrationExecutor(connection).migrate(latest)
-        Alias.objects.create(code="explicit-extra", box_id=clean.pk)
+        Alias.objects.create(
+            organization_id=org.pk, code="explicit-extra", box_id=clean.pk
+        )
         with self.assertRaises(IrreversibleError):
             MigrationExecutor(connection).migrate(before)
         # Refusal occurs before removing guards.
