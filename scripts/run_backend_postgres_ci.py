@@ -70,6 +70,14 @@ PROBE_ASSIGNMENT_LABELS = (
     "apps.measurements.test_probe_assignments",
     "apps.measurements.test_probe_assignment_api",
 )
+INSTITUTION_TIME_ZONE_CONCURRENCY = "apps.organizations.test_time_zone_postgres"
+INSTITUTION_TIME_ZONE_REQUIRED = {
+    f"{INSTITUTION_TIME_ZONE_CONCURRENCY}.InstitutionTimeZoneConcurrencyTests.{method}"
+    for method in (
+        "test_existing_row_is_locked_from_comparison_until_save",
+        "test_missing_row_cannot_turn_stale_save_into_update_of_concurrent_insert",
+    )
+}
 ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
 ACCOUNTS_REQUIRED = {
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
@@ -541,6 +549,17 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="code_namespaces",
                     required=CODE_NAMESPACES_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    (
+                        "apps.organizations.test_time_zone",
+                        "apps.organizations.test_temperature_thresholds.InstitutionSettingsAPITests",
+                        INSTITUTION_TIME_ZONE_CONCURRENCY,
+                    ),
+                    template=template,
+                    suffix="institution_time_zone",
+                    required=INSTITUTION_TIME_ZONE_REQUIRED,
                 )
                 test_suite(
                     service,

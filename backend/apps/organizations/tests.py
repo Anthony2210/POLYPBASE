@@ -260,6 +260,7 @@ class OrganizationPortableIdentityMigrationTests(TransactionTestCase):
                 for row in rows
             }
             self.assertEqual(thresholds, {(Decimal("0.5"), Decimal("1.5"))})
+            self.assertEqual({row.pop("time_zone") for row in rows}, {"Europe/Paris"})
             self.assertEqual(rows, original_values)
             self.assertEqual(len(set(identities)), 2)
             self.assertTrue(

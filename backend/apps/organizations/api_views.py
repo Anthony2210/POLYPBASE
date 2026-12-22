@@ -14,7 +14,6 @@ from .models import Organization
 from .serializers import OrganizationCreateSerializer
 from .temperature_thresholds import (
     TemperatureThresholdsInvalid,
-    serialize_temperature_thresholds,
     update_temperature_thresholds,
     validate_temperature_thresholds,
 )
@@ -32,11 +31,24 @@ class OrganizationDetailAPIView(generics.RetrieveAPIView):
             raise PermissionDenied("Ce compte ne peut pas modifier une structure.")
 
 
+def _serialize_institution_settings(organization, *, can_edit):
+    return {
+        "time_zone": organization.time_zone,
+        "temperature_watch_threshold_c": format(
+            organization.temperature_watch_threshold_c, "f"
+        ),
+        "temperature_out_threshold_c": format(
+            organization.temperature_out_threshold_c, "f"
+        ),
+        "can_edit": can_edit,
+    }
+
+
 @method_decorator(never_cache, name="dispatch")
 class InstitutionSettingsAPIView(APIView):
-    """Temperature thresholds of the explicitly selected active institution.
+    """Read settings for the explicitly selected active institution.
 
-    Every active member reads them; only its administrators replace them. The
+    Every active member can read them; only its administrators replace thresholds. The
     institution always comes from the authorized ``X-Organization-Id`` context,
     never from the payload.
     """
@@ -44,7 +56,7 @@ class InstitutionSettingsAPIView(APIView):
     def get(self, request):
         organization = get_required_active_organization_from_request(request)
         return Response(
-            serialize_temperature_thresholds(
+            _serialize_institution_settings(
                 organization,
                 can_edit=user_can_administer_organization(request.user, organization),
             )
@@ -56,6 +68,10 @@ class InstitutionSettingsAPIView(APIView):
             raise PermissionDenied(
                 "This account cannot change the institution settings."
             )
+        if isinstance(request.data, dict) and "time_zone" in request.data:
+            return Response(
+                {"code": "time_zone_locked"}, status=status.HTTP_400_BAD_REQUEST
+            )
         try:
             values = validate_temperature_thresholds(request.data)
         except TemperatureThresholdsInvalid as error:
@@ -66,4 +82,4 @@ class InstitutionSettingsAPIView(APIView):
         organization = update_temperature_thresholds(
             organization_id=organization.pk, actor=request.user, values=values
         )
-        return Response(serialize_temperature_thresholds(organization, can_edit=True))
+        return Response(_serialize_institution_settings(organization, can_edit=True))

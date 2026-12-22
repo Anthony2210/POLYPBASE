@@ -97,6 +97,7 @@ class InstitutionSettingsAPITests(TestCase):
         self.organization = Organization.objects.create(name="Institution")
         self.other = Organization.objects.create(
             name="Other institution",
+            time_zone="Asia/Tokyo",
             temperature_watch_threshold_c=D("0.7"),
             temperature_out_threshold_c=D("2.5"),
         )
@@ -148,7 +149,13 @@ class InstitutionSettingsAPITests(TestCase):
                 response = self._request("get", user)
                 self.assertEqual(response.status_code, 200, response.data)
                 self.assertEqual(
-                    response.data, {WATCH: "0.5", OUT: "1.5", "can_edit": can_edit}
+                    response.data,
+                    {
+                        WATCH: "0.5",
+                        OUT: "1.5",
+                        "can_edit": can_edit,
+                        "time_zone": "Europe/Paris",
+                    },
                 )
                 self.assertIn("no-store", response["Cache-Control"])
 
@@ -161,6 +168,33 @@ class InstitutionSettingsAPITests(TestCase):
                 self.assertEqual(response.status_code, 403)
         self.other.refresh_from_db()
         self.assertEqual(self.other.temperature_watch_threshold_c, D("0.7"))
+        self.assertFalse(AuditLog.objects.exists())
+
+    def test_switching_institution_returns_the_selected_time_zone(self):
+        OrganizationMembership.objects.create(
+            user=self.admin,
+            organization=self.other,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        response = self._request("get", self.admin, self.other)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["time_zone"], "Asia/Tokyo")
+        self.assertFalse(response.data["can_edit"])
+
+    def test_put_refuses_time_zone_even_for_a_responsable(self):
+        OrganizationMembership.objects.filter(user=self.admin).update(
+            is_responsable=True
+        )
+        response = self._request(
+            "put",
+            self.admin,
+            data={WATCH: "0.8", OUT: "2.0", "time_zone": "Asia/Tokyo"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data, {"code": "time_zone_locked"})
+        self.organization.refresh_from_db()
+        self.assertEqual(self.organization.time_zone, "Europe/Paris")
+        self.assertEqual(self.organization.temperature_watch_threshold_c, D("0.5"))
         self.assertFalse(AuditLog.objects.exists())
 
     def test_explicit_institution_context_is_required(self):
@@ -213,7 +247,10 @@ class InstitutionSettingsAPITests(TestCase):
     def test_admin_update_saves_and_audits_old_and_new_values(self):
         response = self._request("put", self.admin, data={WATCH: "0.8", OUT: 2})
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data, {WATCH: "0.8", OUT: "2.0", "can_edit": True})
+        self.assertEqual(
+            response.data,
+            {WATCH: "0.8", OUT: "2.0", "can_edit": True, "time_zone": "Europe/Paris"},
+        )
         self.organization.refresh_from_db()
         self.assertEqual(
             (

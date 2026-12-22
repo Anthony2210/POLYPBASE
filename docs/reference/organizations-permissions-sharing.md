@@ -114,11 +114,38 @@ A sensitive action must check the following, in this logical order:
 4. the action is valid under the business rules;
 5. the audit entry is written in the correct institution when an audit trail is part of the operation.
 
-Creating an Organization and writing its required audit entry share a transaction; the same applies to an update and its required audit entry. An audit failure rolls back the corresponding mutation. A no-op update preserves the existing behavior: no UPDATE audit entry. This guarantee does not change deletion behavior and does not implicitly extend to every audit write in the application.
-
-The institution temperature thresholds follow the same rule: every active member of the selected institution reads them, only its administrators replace them through `PUT /api/institution/settings/`, and the change and its `institution_temperature_thresholds_updated` audit row share a transaction with the institution row locked. An unchanged submission writes nothing.
+For an institution settings write that requires an audit entry, the write and audit share a transaction; an audit failure rolls back the mutation. The institution temperature thresholds are one example: every active member of the selected institution reads them, only its administrators replace them through `PUT /api/institution/settings/`, and the change and its `institution_temperature_thresholds_updated` audit row share a transaction with the institution row locked. An unchanged submission writes nothing.
 
 For other compound writes, determine whether the data and its `AuditLog` must share a transaction. Do not generalize a convention from another view without inspecting the service in question.
+
+## Institution time zone
+
+`Organization.time_zone` stores a non-null IANA identifier validated by Python's
+`zoneinfo`. Migration `organizations.0004` gives existing institutions
+`Europe/Paris` and keeps that database default so older code can still insert
+rows between migration and deployment. The model rejects invalid identifiers as
+`invalid_time_zone` and refuses changes after creation (`time_zone_locked`). On
+PostgreSQL the model compares the stored value under the institution row lock
+in the same transaction as the save. If the row is absent, a save that allows
+insertion can only insert, never overwrite a concurrent insert.
+
+Only the institution Responsable may choose a zone at creation. The
+Responsable-facing creation flow is a separate project. `import_bdd_csv` and
+`seed_demo_data` use the validated default on creation and preserve the stored
+value on reuse. The
+registered Django `OrganizationAdmin` uses the same default and records it in
+its standard addition log if mounted; it is not routed by the application.
+There is no creation endpoint, platform creation UI, or shipped Organization
+fixture. Neither command records an institution creation event in the product
+audit journal. No new audit action is introduced.
+
+`GET /api/institution/settings/` returns `time_zone` for the explicitly selected,
+authorized active institution alongside the temperature thresholds. Active
+members can read it; the desktop Administration settings screen displays it as
+text. Threshold saves return the zone but do not accept it as input: submitting
+`time_zone` in `PUT` returns HTTP 400 with `{"code": "time_zone_locked"}` for
+otherwise authorized callers. The zone is not used in calendar or display
+calculations yet.
 
 ## Profile security
 

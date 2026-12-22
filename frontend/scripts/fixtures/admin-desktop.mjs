@@ -186,6 +186,7 @@ export function adminFixtures(count) {
       ],
     },
     '/api/institution/settings/': {
+      time_zone: 'Europe/Paris',
       temperature_watch_threshold_c: '0.5',
       temperature_out_threshold_c: '1.5',
       can_edit: true,
