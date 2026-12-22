@@ -188,6 +188,7 @@ from .movement_corrections import (
     BoxMovementNotFound,
     correct_box_movement,
 )
+from .movement_insertions import insert_box_movement
 from .services import (
     BoxMovementWeekConflict,
     SubcultureInvalid,
@@ -2804,6 +2805,47 @@ class BoxMovementValidationError(DRFValidationError):
         if error_code is not None and isinstance(detail, dict):
             detail = {**detail, "code": error_code}
         super().__init__(detail)
+
+
+@method_decorator(never_cache, name="dispatch")
+class BoxMovementInsertAPIView(generics.GenericAPIView):
+    """Record an ordinary movement on a proven date in the active institution."""
+
+    def post(self, request, box_id):
+        organization_ids = get_active_organization_ids(request)
+        try:
+            current_location_changed = insert_box_movement(
+                box_id=box_id,
+                organization_ids=organization_ids,
+                user=request.user,
+                data=lambda: request.data,
+            )
+        except BoxMovementNotFound as error:
+            raise Http404(error.detail) from error
+        except BoxMovementForbidden as error:
+            raise BoxMovementPermissionDenied(
+                error.detail, error_code=error.error_code
+            ) from error
+        except BoxMovementInvalid as error:
+            raise BoxMovementValidationError(
+                error.detail, error_code=error.error_code
+            ) from error
+        except BoxMovementConflict as error:
+            return Response(
+                {"code": error.error_code, "detail": error.detail, **error.extra},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        box = get_object_or_404(
+            box_queryset_for_user(request.user, organization_ids=organization_ids),
+            id=box_id,
+        )
+        return Response(
+            {
+                **BoxDetailSerializer(box, context={"request": request}).data,
+                "current_location_changed": current_location_changed,
+            }
+        )
 
 
 @method_decorator(never_cache, name="dispatch")

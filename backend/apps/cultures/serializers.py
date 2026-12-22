@@ -863,6 +863,7 @@ class BoxDetailSerializer(BoxListSerializer):
             "lineage",
             "locations",
             "movements",
+            "movement_history_revision",
             "biological_measurements",
             "duplicate_measurements",
             "identity_history",
@@ -1154,6 +1155,21 @@ class BoxMoveCreateSerializer(serializers.Serializer):
                 "The thermal zone must belong to the box organization."
             )
         return thermal_zone
+
+
+class BoxMovementInsertionSerializer(serializers.Serializer):
+    date = serializers.DateField(input_formats=["iso-8601"])
+    to_thermal_zone_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    expected_revision = serializers.IntegerField(min_value=0, max_value=2**63 - 1)
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        unknown = set(self.initial_data) - set(self.fields)
+        if unknown:
+            raise serializers.ValidationError(
+                {field: [_("Unexpected field.")] for field in sorted(unknown)}
+            )
+        return attrs
 
 
 class BoxMovementCorrectionSerializer(serializers.Serializer):

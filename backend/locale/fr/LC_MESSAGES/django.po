@@ -349,3 +349,45 @@ msgstr "Une sonde ayant des mesures ne peut pas changer de zone thermique. Utili
 #: apps/accounts/api_views.py
 msgid "Trop de tentatives. Réessayez plus tard."
 msgstr "Trop de tentatives. Réessayez plus tard."
+
+msgid "Only an institution admin can insert a past movement."
+msgstr "Seuls les administrateurs de cet établissement peuvent ajouter un déplacement passé."
+
+msgid "The box lifecycle cannot be established."
+msgstr "Le statut historique de la boîte ne peut pas être établi."
+
+msgid "This ISO week already contains a movement."
+msgstr "Un déplacement est déjà enregistré pour cette semaine ISO."
+
+msgid "The location period or its boundary cannot be established."
+msgstr "La période de séjour ou sa limite ne peut pas être établie."
+
+msgid "The insertion would cross a box lifecycle event."
+msgstr "L’ajout chevaucherait un changement de statut de la boîte."
+
+msgid "The movement date is in the future."
+msgstr "La date du déplacement est dans le futur."
+
+msgid "The movement date is before the first box record."
+msgstr "La date du déplacement précède le premier enregistrement de la boîte."
+
+msgid "The box was not active on the movement date."
+msgstr "Le suivi de la boîte était inactif à la date du déplacement."
+
+msgid "The insertion would alter reconstructed movement evidence."
+msgstr "L’ajout modifierait les éléments justifiant un déplacement reconstitué."
+
+msgid "The next movement already goes to this location."
+msgstr "Le déplacement suivant mène déjà à cet emplacement."
+
+msgid "The destination must differ from the origin zone."
+msgstr "L’emplacement de destination doit être différent de l’emplacement de départ."
+
+msgid "The movement history has changed. Refresh the box."
+msgstr "L’historique des déplacements a changé. Actualisez la fiche de la boîte."
+
+msgid "The current destination must be active."
+msgstr "L’emplacement actuel de destination doit être actif."
+
+msgid "Unexpected field."
+msgstr "Champ inattendu."
