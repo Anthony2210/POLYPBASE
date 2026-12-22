@@ -98,12 +98,14 @@ function renderPilotage({
   search,
   isPhoneLayout = false,
   restoredSearchFilter,
+  onRequestBoxCollection = vi.fn(),
   onSelectSearchResult = vi.fn(),
 }: {
   boxes: BoxItem[];
   search: string;
   isPhoneLayout?: boolean;
   restoredSearchFilter?: 'active' | 'inactive' | 'all';
+  onRequestBoxCollection?: () => void;
   onSelectSearchResult?: (
     id: number,
     snapshot: { query: string; filter: 'active' | 'inactive' | 'all' },
@@ -115,6 +117,7 @@ function renderPilotage({
       activeOrganizationId={null}
       boxes={boxes}
       boxCollectionStatus="ready"
+      onRequestBoxCollection={onRequestBoxCollection}
       onRetryBoxCollection={vi.fn()}
       onResolveBoxCode={vi.fn().mockResolvedValue(null)}
       exportOptions={null}
@@ -162,9 +165,38 @@ describe('Box search suggestions', () => {
     expect(within(option).getByText('Ancien code : OLD-LAB-001')).toBeTruthy();
     expect(within(option).queryByText(/OTHER-OLD-999/)).toBeNull();
     expect(within(option).getByText('Aurelia aurita')).toBeTruthy();
-    expect(within(option).getByText('0 polypes, 0 éphyr.')).toBeTruthy();
+    expect(within(option).getByText('0 polypes')).toBeTruthy();
+    expect(within(option).getByText('0 éphyr.')).toBeTruthy();
     expect(within(option).getByText('20 déc. 2026')).toBeTruthy();
     expect(within(option).getByText('Sans emplacement')).toBeTruthy();
+  });
+
+  it('hides suggestions below 2 characters, keeps exact Enter lookup, and prefetches on focus', async () => {
+    const user = userEvent.setup();
+    const onRequestBoxCollection = vi.fn();
+    const onSelectSearchResult = vi.fn();
+    const boxes = [
+      makeBox(1, { global_code: 'A', box_number: '1' }),
+      makeBox(2, { global_code: 'AB-002', box_number: '2' }),
+    ];
+
+    renderPilotage({
+      boxes,
+      search: 'A',
+      onRequestBoxCollection,
+      onSelectSearchResult,
+    });
+
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    const input = screen.getByRole('searchbox');
+    await user.click(input);
+    expect(onRequestBoxCollection).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Enter}');
+    expect(onSelectSearchResult).toHaveBeenCalledWith(1, {
+      query: 'A',
+      filter: 'active',
+    });
   });
 
   it('keeps pending_review boxes visible only under All', async () => {
@@ -207,13 +239,14 @@ describe('Box search suggestions', () => {
 
     expect(screen.getByText('30 sur 32')).toBeTruthy();
     expect(screen.getAllByRole('option')).toHaveLength(30);
+    expect(document.activeElement?.id).toBe('box-search-result-16');
 
-    // ArrowUp wraps to the 30th (newly added) row, proving arrow navigation includes added rows.
+    // ArrowDown continues into the newly revealed rows from the 16th row.
     const input = screen.getByRole('searchbox');
     await user.click(input);
-    await user.keyboard('{ArrowUp}');
+    await user.keyboard('{ArrowDown}');
     expect(input.getAttribute('aria-activedescendant')).toBe(
-      'box-search-result-30',
+      'box-search-result-17',
     );
 
     await user.click(screen.getByRole('button', { name: 'Voir plus' }));
@@ -285,7 +318,8 @@ describe('Box search suggestions', () => {
     expect(
       within(firstOption).getByText('Ancien code : MOD-OLD-001'),
     ).toBeTruthy();
-    expect(within(firstOption).getByText('0 polypes, 4 éphyr.')).toBeTruthy();
+    expect(within(firstOption).getByText('0 polypes')).toBeTruthy();
+    expect(within(firstOption).getByText('4 éphyr.')).toBeTruthy();
     expect(within(firstOption).getByText('19 déc. 2026')).toBeTruthy();
     expect(within(firstOption).getByText('Incubateur B')).toBeTruthy();
 

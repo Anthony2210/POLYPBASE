@@ -3,6 +3,11 @@ import type { BoxItem } from '../types';
 export type BoxSearchFilter = 'active' | 'inactive' | 'all';
 export type BoxSearchSnapshot = { query: string; filter: BoxSearchFilter };
 export const DEFAULT_BOX_SEARCH_FILTER: BoxSearchFilter = 'active';
+export const MIN_BOX_SEARCH_QUERY_LENGTH = 2;
+
+export function hasBoxSearchSuggestionsQuery(query: string): boolean {
+  return query.trim().length >= MIN_BOX_SEARCH_QUERY_LENGTH;
+}
 
 function getStatusRank(status: string): number {
   switch (status) {
@@ -102,6 +107,13 @@ export function getMatchedFormerCode(
   const value = normalize(query);
   if (!value) return null;
   return evaluateBoxMatch(box, value)?.matchedFormerCode ?? null;
+}
+
+export function isExactBoxMatch(box: BoxItem, query: string): boolean {
+  const value = normalize(query);
+  if (!value) return false;
+  const match = evaluateBoxMatch(box, value);
+  return match != null && match.rank <= 2;
 }
 
 export function filterBoxes(boxes: BoxItem[], query: string): BoxItem[] {

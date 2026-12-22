@@ -143,7 +143,10 @@ test('search and recent access need no alert fields and distinguish zero reading
         t,
       }),
     );
-    assert.match(html, /0 polyps, 0 ephyrae/);
+    assert.match(
+      html,
+      /<span class="suggestion-reading-polyps">0 polyps<\/span>, <span class="suggestion-reading-ephyrae">0 ephyrae<\/span>/,
+    );
     assert.equal((html.match(/noMeasurementHistory/g) ?? []).length, 1);
     assert.match(html, /<small>16 sept\. 2026<\/small>/);
     assert.doesNotMatch(html, /2026-09-16/);
@@ -268,7 +271,7 @@ for (const isPhoneLayout of [false, true]) {
     });
     const html = renderToStaticMarkup(tree);
     assert.match(html, /id="focused-results" role="listbox"/);
-    assert.match(html, /aria-live="polite">searchResultsShownOfTotal<\/span>/);
+    assert.match(html, /aria-live="polite">28<\/span>/);
     const options = nodes(tree, (node) => node.props?.role === 'option');
     assert.deepEqual(
       options.map((node) => node.props.id),
@@ -302,7 +305,10 @@ for (const isPhoneLayout of [false, true]) {
         assert.doesNotMatch(row, /<small>(Aurelia aurita|Cassiopea)<\/small>/);
       }
       if (index === 0) {
-        assert.match(row, /0 polyps, 0 ephyrae/);
+        assert.match(
+          row,
+          /<span class="suggestion-reading-polyps">0 polyps<\/span>, <span class="suggestion-reading-ephyrae">0 ephyrae<\/span>/,
+        );
         assert.match(row, /<small>16 sept\. 2026<\/small>/);
         assert.match(row, /Cold room/);
         assert.doesNotMatch(row, /noMeasurementHistory|noZone/);

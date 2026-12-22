@@ -16,6 +16,8 @@ import {
   type BoxSearchSnapshot,
   DEFAULT_BOX_SEARCH_FILTER,
   filterBoxSearchResults,
+  hasBoxSearchSuggestionsQuery,
+  isExactBoxMatch,
 } from '../utils/boxLookup';
 import { userCanCreateBoxes } from '../utils/profilePermissions';
 import BoxSearchFilterControl from './BoxSearchFilterControl';
@@ -37,6 +39,7 @@ export default function PilotageView({
   activeOrganizationId,
   boxes,
   boxCollectionStatus,
+  onRequestBoxCollection,
   onRetryBoxCollection,
   onResolveBoxCode,
   exportOptions,
@@ -68,6 +71,7 @@ export default function PilotageView({
   activeOrganizationId: number | null;
   boxes: BoxItem[];
   boxCollectionStatus: BoxCollectionState['status'];
+  onRequestBoxCollection?: () => void;
   onRetryBoxCollection: () => void;
   onResolveBoxCode: (code: string) => Promise<number | null>;
   exportOptions: ExportOptions | null;
@@ -97,6 +101,7 @@ export default function PilotageView({
   zones: ThermalZone[];
 }) {
   const hasSearch = Boolean(search.trim());
+  const hasSuggestionQuery = hasBoxSearchSuggestionsQuery(search);
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
   const [manualStatusFilter, setManualStatusFilter] =
     useState<BoxSearchFilter | null>(restoredSearchFilter ?? null);
@@ -117,10 +122,15 @@ export default function PilotageView({
   const visiblePages = pagination.key === paginationKey ? pagination.pages : 1;
   const resultLimit =
     visiblePages * (isPhoneLayout ? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT);
-  const visibleSuggestions = filteredResults.slice(0, resultLimit);
+  const visibleSuggestions = hasSuggestionQuery
+    ? filteredResults.slice(0, resultLimit)
+    : [];
   const handleLoadMore =
-    filteredResults.length > visibleSuggestions.length
-      ? () => setPagination({ key: paginationKey, pages: visiblePages + 1 })
+    hasSuggestionQuery && filteredResults.length > visibleSuggestions.length
+      ? () => {
+          setHighlightedSuggestionIndex(visibleSuggestions.length);
+          setPagination({ key: paginationKey, pages: visiblePages + 1 });
+        }
       : undefined;
   const [tabletLookupMode, setTabletLookupMode] = useState<'qr' | 'search'>(
     restoredSearchFilter ? 'search' : 'qr',
@@ -146,9 +156,17 @@ export default function PilotageView({
   }
 
   function selectFirstSuggestion() {
-    const selectedSuggestion =
-      visibleSuggestions[highlightedSuggestionIndex] ?? visibleSuggestions[0];
-    if (selectedSuggestion) selectSearchResult(selectedSuggestion.id);
+    if (visibleSuggestions.length > 0) {
+      const selectedSuggestion =
+        visibleSuggestions[highlightedSuggestionIndex] ?? visibleSuggestions[0];
+      if (selectedSuggestion) selectSearchResult(selectedSuggestion.id);
+      return;
+    }
+    if (!hasSearch || !isBoxCollectionReady) return;
+    const exactMatch = filteredResults.find((box) =>
+      isExactBoxMatch(box, search),
+    );
+    if (exactMatch) selectSearchResult(exactMatch.id);
   }
 
   function handleStatusChange(value: BoxSearchFilter) {
@@ -197,14 +215,15 @@ export default function PilotageView({
     activeDescendant: visibleSuggestions[highlightedSuggestionIndex]
       ? `${resultIdPrefix}-${visibleSuggestions[highlightedSuggestionIndex].id}`
       : undefined,
-    controls: isPhoneLayout || hasSearch ? resultListId : undefined,
-    expanded: hasSearch,
+    controls: isPhoneLayout || hasSuggestionQuery ? resultListId : undefined,
+    expanded: hasSuggestionQuery,
     labels: {
       label: t('searchOrScan'),
       placeholder: t('searchPlaceholder'),
     },
     value: search,
     onChange: handleSearchChange,
+    onFocus: onRequestBoxCollection,
     onKeyDown: handleSearchKeyDown,
     onSubmit: selectFirstSuggestion,
   };
@@ -234,13 +253,13 @@ export default function PilotageView({
                 t={t}
               />
             </div>
-            {hasSearch && !isBoxCollectionReady ? (
+            {hasSuggestionQuery && !isBoxCollectionReady ? (
               <BoxSearchStatus
                 status={boxCollectionStatus}
                 onRetry={onRetryBoxCollection}
                 t={t}
               />
-            ) : hasSearch ? (
+            ) : hasSuggestionQuery ? (
               <SuggestionList
                 boxes={visibleSuggestions}
                 query={search}
@@ -319,14 +338,14 @@ export default function PilotageView({
 
             <div className="mobile-suggestion-slot">
               {tabletLookupMode === 'search' &&
-              hasSearch &&
+              hasSuggestionQuery &&
               !isBoxCollectionReady ? (
                 <BoxSearchStatus
                   status={boxCollectionStatus}
                   onRetry={onRetryBoxCollection}
                   t={t}
                 />
-              ) : tabletLookupMode === 'search' && hasSearch ? (
+              ) : tabletLookupMode === 'search' && hasSuggestionQuery ? (
                 <SuggestionList
                   boxes={visibleSuggestions}
                   query={search}
@@ -350,7 +369,7 @@ export default function PilotageView({
         )}
 
         <div className={isPhoneLayout ? undefined : planningStyles.dashboard}>
-          {!hasSearch || isPhoneLayout ? (
+          {!hasSuggestionQuery || isPhoneLayout ? (
             <RecentAccessList
               boxes={recentBoxes}
               isPhoneLayout={isPhoneLayout}

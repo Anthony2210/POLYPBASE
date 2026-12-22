@@ -44,13 +44,11 @@ export default function SuggestionList({
     const focusIndex = pendingFocusIndexRef.current;
     if (focusIndex == null || boxes.length <= focusIndex) return;
     pendingFocusIndexRef.current = null;
-    if (!hasMore) {
-      const target = boxes[focusIndex];
-      if (target) {
-        document.getElementById(`${resultIdPrefix}-${target.id}`)?.focus();
-      }
+    const target = boxes[focusIndex];
+    if (target) {
+      document.getElementById(`${resultIdPrefix}-${target.id}`)?.focus();
     }
-  }, [boxes, hasMore, resultIdPrefix]);
+  }, [boxes, resultIdPrefix]);
 
   function handleLoadMoreClick() {
     if (!onLoadMore) return;
@@ -67,13 +65,7 @@ export default function SuggestionList({
     >
       <div className="section-title">
         <h2>{heading}</h2>
-        <span aria-live="polite">
-          {boxes.length < totalCount
-            ? t('searchResultsShownOfTotal')
-                .replace('{shown}', String(boxes.length))
-                .replace('{total}', String(totalCount))
-            : totalCount}
-        </span>
+        <span aria-live="polite">{totalCount}</span>
       </div>
 
       {boxes.length > 0 ? (
@@ -119,10 +111,15 @@ export default function SuggestionList({
                         {box.latest_measurement ? (
                           <>
                             <strong>
-                              {box.latest_measurement.polyp_count}{' '}
-                              {t('polyps').toLocaleLowerCase()},{' '}
-                              {box.latest_measurement.ephyrae_count}{' '}
-                              {t('ephyrae').toLocaleLowerCase()}
+                              <span className="suggestion-reading-polyps">
+                                {box.latest_measurement.polyp_count}{' '}
+                                {t('polyps').toLocaleLowerCase()}
+                              </span>
+                              {', '}
+                              <span className="suggestion-reading-ephyrae">
+                                {box.latest_measurement.ephyrae_count}{' '}
+                                {t('ephyrae').toLocaleLowerCase()}
+                              </span>
                             </strong>
                             <small>
                               {formatDisplayDate(
@@ -155,10 +152,15 @@ export default function SuggestionList({
                         {box.latest_measurement ? (
                           <>
                             <strong>
-                              {box.latest_measurement.polyp_count}{' '}
-                              {t('polyps').toLocaleLowerCase()},{' '}
-                              {box.latest_measurement.ephyrae_count}{' '}
-                              {t('ephyrae').toLocaleLowerCase()}
+                              <span className="suggestion-reading-polyps">
+                                {box.latest_measurement.polyp_count}{' '}
+                                {t('polyps').toLocaleLowerCase()}
+                              </span>
+                              {', '}
+                              <span className="suggestion-reading-ephyrae">
+                                {box.latest_measurement.ephyrae_count}{' '}
+                                {t('ephyrae').toLocaleLowerCase()}
+                              </span>
                             </strong>
                             <small>
                               {formatDisplayDate(
@@ -185,9 +187,14 @@ export default function SuggestionList({
           </div>
           {hasMore ? (
             <div className="suggestion-footer">
+              <span className="suggestion-footer-count" aria-live="polite">
+                {t('searchResultsShownOfTotal')
+                  .replace('{shown}', String(boxes.length))
+                  .replace('{total}', String(totalCount))}
+              </span>
               <button
                 type="button"
-                className="suggestion-load-more"
+                className="secondary-button suggestion-load-more"
                 onClick={handleLoadMoreClick}
               >
                 {t('searchShowMore')}

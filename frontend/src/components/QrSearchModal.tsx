@@ -16,6 +16,8 @@ import {
   DEFAULT_BOX_SEARCH_FILTER,
   filterBoxes,
   filterBoxSearchResults,
+  hasBoxSearchSuggestionsQuery,
+  isExactBoxMatch,
 } from '../utils/boxLookup';
 import BoxSearchFilterControl from './BoxSearchFilterControl';
 import BoxSearchStatus from './BoxSearchStatus';
@@ -62,6 +64,7 @@ export default function QrSearchModal({
   const statusFilter = manualStatusFilter ?? defaultSearchFilter;
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
   const hasQuery = query.trim() !== '';
+  const hasSuggestionQuery = hasBoxSearchSuggestionsQuery(query);
   const paginationKey = `${query}\0${statusFilter}`;
   const [pagination, setPagination] = useState({
     key: paginationKey,
@@ -75,10 +78,15 @@ export default function QrSearchModal({
         : [],
     [boxes, hasQuery, isBoxCollectionReady, query, statusFilter],
   );
-  const results = filteredResults.slice(0, visiblePages * PHONE_RESULT_LIMIT);
+  const results = hasSuggestionQuery
+    ? filteredResults.slice(0, visiblePages * PHONE_RESULT_LIMIT)
+    : [];
   const handleLoadMore =
-    filteredResults.length > results.length
-      ? () => setPagination({ key: paginationKey, pages: visiblePages + 1 })
+    hasSuggestionQuery && filteredResults.length > results.length
+      ? () => {
+          setHighlightedIndex(results.length);
+          setPagination({ key: paginationKey, pages: visiblePages + 1 });
+        }
       : undefined;
 
   // Scanning needs no list; typing a search does.
@@ -153,8 +161,16 @@ export default function QrSearchModal({
   }
 
   function selectHighlightedResult() {
-    const selected = results[highlightedIndex] ?? results[0];
-    if (selected) selectSearchResult(selected.id);
+    if (results.length > 0) {
+      const selected = results[highlightedIndex] ?? results[0];
+      if (selected) selectSearchResult(selected.id);
+      return;
+    }
+    if (!hasQuery || !isBoxCollectionReady) return;
+    const exactMatch = filteredResults.find((box) =>
+      isExactBoxMatch(box, query),
+    );
+    if (exactMatch) selectSearchResult(exactMatch.id);
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -237,6 +253,7 @@ export default function QrSearchModal({
                     setQuery(value);
                     setHighlightedIndex(0);
                   }}
+                  onFocus={onRequestBoxCollection}
                   onKeyDown={handleSearchKeyDown}
                   onSubmit={selectHighlightedResult}
                 />
@@ -250,13 +267,13 @@ export default function QrSearchModal({
                 />
               </div>
 
-              {hasQuery && !isBoxCollectionReady ? (
+              {hasSuggestionQuery && !isBoxCollectionReady ? (
                 <BoxSearchStatus
                   status={boxCollectionStatus}
                   onRetry={onRetryBoxCollection}
                   t={t}
                 />
-              ) : hasQuery ? (
+              ) : hasSuggestionQuery ? (
                 <SuggestionList
                   boxes={results}
                   query={query}
