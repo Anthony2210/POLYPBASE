@@ -98,6 +98,7 @@ const common = {
   './ModalPortal': { default: ({ children }) => children },
   './PolypbaseIcon': { default: PolypbaseIcon },
   './LabelPrintConfirmationDialog': { default: () => null },
+  './QrLabelModal.module.css': { default: { dialog: 'qr-dialog' } },
   '../hooks/useMutationDialog': {
     default: (isBusy, onClose) => ({
       dialogRef: { current: null },
@@ -694,6 +695,7 @@ function matchesMedia(query, { width, height, pointer = 'fine' }) {
 }
 const labRules = cssRules(read('styles/components/lab-dialogs.css'));
 const utilityRules = cssRules(read('components/box-utility-dialogs.css'));
+const qrModuleRules = cssRules(read('components/QrLabelModal.module.css'));
 const moveModuleRules = cssRules(read('components/MoveBoxModal.module.css'));
 const identityRules = cssRules(read('components/BoxDialogIdentity.module.css'));
 const subcultureModuleRules = cssRules(
@@ -928,18 +930,18 @@ for (const viewport of [
       );
       assert.equal(
         rule(
-          '.box-dialog--qr .qr-label-selection-actions button',
+          '.dialog:global(.box-dialog--qr) :global(.qr-label-selection-actions) button',
           viewport,
-          utilityRules,
+          qrModuleRules,
         ).background,
         'transparent',
       );
       assert.equal(
         resolveControlSizes(
           rule(
-            '.box-dialog--qr .qr-label-modal-actions button',
+            '.dialog:global(.box-dialog--qr) :global(.qr-label-modal-actions) button',
             viewport,
-            utilityRules,
+            qrModuleRules,
           )['min-height'],
         ),
         '44px',
@@ -962,11 +964,16 @@ for (const viewport of [
     );
 
     assert.equal(
-      rule('.utility-qr-physical', viewport, utilityRules).display,
+      rule('.dialog :global(.utility-qr-physical)', viewport, qrModuleRules)
+        .display,
       'none',
     );
     assert.equal(
-      rule('.utility-dialog-identity', viewport, utilityRules)['overflow-wrap'],
+      rule(
+        '.dialog :global(.utility-dialog-identity)',
+        viewport,
+        qrModuleRules,
+      )['overflow-wrap'],
       'anywhere',
     );
     assert.equal(
@@ -977,11 +984,14 @@ for (const viewport of [
 }
 
 test('local utility screen styling does not override physical print geometry or introduce nested scroll containers', () => {
-  for (const component of ['MoveBoxModal', 'QrLabelModal'])
-    assert.match(
-      read(`components/${component}.tsx`),
-      /import '\.\/box-utility-dialogs\.css';/,
-    );
+  assert.match(
+    read('components/MoveBoxModal.tsx'),
+    /import '\.\/box-utility-dialogs\.css';/,
+  );
+  assert.match(
+    read('components/QrLabelModal.tsx'),
+    /import styles from '\.\/QrLabelModal\.module\.css';/,
+  );
   assert.match(
     read('components/SubcultureModal.tsx'),
     /import styles from '\.\/SubcultureModal\.module\.css';/,
@@ -992,14 +1002,19 @@ test('local utility screen styling does not override physical print geometry or 
   );
   assert.ok(
     utilityRules.every((entry) => entry.media.includes('screen')),
-    'Utility overrides are screen-only',
+    'Shared utility overrides are screen-only',
   );
   assert.ok(
     moveModuleRules.every((entry) => entry.media.includes('screen')),
     'Move dialog module overrides are screen-only',
   );
+  assert.ok(
+    qrModuleRules.every((entry) => entry.media.includes('screen')),
+    'QR dialog module overrides are screen-only',
+  );
   for (const rules of [
     utilityRules,
+    qrModuleRules,
     moveModuleRules,
     quantitativeRules,
     identityRules,

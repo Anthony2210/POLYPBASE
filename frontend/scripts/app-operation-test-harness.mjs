@@ -199,6 +199,8 @@ export function installAppRouting(context, evaluate, organization = 1) {
     navigationOrganizationRef: { current: organization },
     navigationPolicyRef: { current: { isDesktopApp: true, canUseAdmin: true } },
     navigationGenerationRef: context.navigationGenerationRef ?? { current: 0 },
+    setRestoredSearch: context.setRestoredSearch ?? (() => {}),
+    setIsPhoneQrOpen: context.setIsPhoneQrOpen ?? (() => {}),
     settingsDraftPathRef: { current: null },
     boxDetailRevisionsRef: context.boxDetailRevisionsRef ?? {
       current: new Map(),

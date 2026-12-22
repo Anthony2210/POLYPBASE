@@ -423,6 +423,40 @@ def _lifecycle_events(
             )
         )
 
+    for receipt in audits:
+        metadata = receipt.metadata
+        if (
+            not isinstance(metadata, dict)
+            or metadata.get("event") != "box_movement_inserted"
+            or type(metadata.get("deactivation_audit_id")) is not int
+            or type(metadata.get("destination_location_id")) is not int
+        ):
+            continue
+        deactivation_id = metadata["deactivation_audit_id"]
+        destination_id = metadata["destination_location_id"]
+        deactivation = next(
+            (audit for audit in audits if audit.pk == deactivation_id), None
+        )
+        period = by_period.get(destination_id)
+        if (
+            deactivation is None
+            or period is None
+            or period.ends_at is None
+            or period.end_date_unknown
+            or not any(
+                row["evidence"].get("audit_id") == deactivation_id
+                and row["evidence"].get("transition") == "active->inactive"
+                for row in events
+            )
+            or not isinstance(metadata.get("destination_period"), dict)
+            or metadata["destination_period"].get("ends_at")
+            != period.ends_at.isoformat()
+        ):
+            continue
+        lifecycle_period_pairs.setdefault(period.pk, []).append(
+            (deactivation_id, period.ends_at)
+        )
+
     _pair_inactive_intervals(
         box=box,
         events=events,
@@ -711,8 +745,10 @@ def _audit_movement_state(values, *, kind, zones):
     }
 
 
-def _original_movement_state(*, movement, original, corrections, box, zones):
-    """Walk every revision back to the original receipt; gaps never certify provenance."""
+def _original_movement_state(
+    *, movement, original, corrections, insertion_changes, box, zones
+):
+    """Walk the complete revision chain back to its original receipt."""
     state = {
         "moved_at": movement.moved_at,
         "from_thermal_zone": movement.from_thermal_zone_id,
@@ -721,10 +757,11 @@ def _original_movement_state(*, movement, original, corrections, box, zones):
         if movement.iso_week_start
         else None,
         "notes": movement.notes,
+        "origin_location_id": movement.origin_location_id,
+        "destination_location_id": movement.destination_location_id,
+        "revision": movement.revision,
     }
-    if len(corrections) != movement.revision:
-        return None
-    by_revision = {}
+    steps = {}
     for audit in corrections:
         metadata = audit.metadata
         revision = metadata.get("revision")
@@ -740,22 +777,9 @@ def _original_movement_state(*, movement, original, corrections, box, zones):
             or type(revision.get("before")) is not int
             or type(revision.get("after")) is not int
             or revision["after"] != revision["before"] + 1
-            or revision["after"] in by_revision
+            or revision["after"] in steps
         ):
             return None
-        by_revision[revision["after"]] = audit
-    following_order = None
-    for revision in range(movement.revision, 0, -1):
-        audit = by_revision.get(revision)
-        if audit is None:
-            return None
-        order = (audit.created_at, audit.pk)
-        if order <= (original.created_at, original.pk) or (
-            following_order is not None and order >= following_order
-        ):
-            return None
-        following_order = order
-        metadata = audit.metadata
         before = _audit_movement_state(
             metadata.get("movement_before"), kind=movement.kind, zones=zones
         )
@@ -765,7 +789,7 @@ def _original_movement_state(*, movement, original, corrections, box, zones):
         fields = metadata.get("changed_fields")
         if (
             before is None
-            or after != state
+            or after is None
             or not isinstance(fields, list)
             or not fields
             or not all(isinstance(field, str) for field in fields)
@@ -780,13 +804,68 @@ def _original_movement_state(*, movement, original, corrections, box, zones):
             or ("moved_at" in changed and movement.kind != BoxMovement.Kind.ORDINARY)
         ):
             return None
-        state = before
+        steps[revision["after"]] = (
+            "correction",
+            revision["before"],
+            before,
+            after,
+            audit,
+        )
+    for audit, change in insertion_changes:
+        before, after = change.get("before"), change.get("after")
+        if (
+            not isinstance(before, dict)
+            or not isinstance(after, dict)
+            or type(before.get("revision")) is not int
+            or after.get("revision") != before["revision"] + 1
+            or after["revision"] in steps
+        ):
+            return None
+        steps[after["revision"]] = (
+            "insertion",
+            before["revision"],
+            before,
+            after,
+            audit,
+        )
+
+    if set(steps) != set(range(1, movement.revision + 1)):
+        return None
+    while state["revision"] > 0:
+        step = steps.get(state["revision"])
+        if step is None:
+            return None
+        kind, before_revision, before, after, audit = step
+        if before_revision != state["revision"] - 1:
+            return None
+        if kind == "correction":
+            if any(state[key] != after[key] for key in after):
+                return None
+            state.update(before)
+            state["revision"] = before_revision
+        else:
+            if any(
+                state[key] != after[field]
+                for key, field in (
+                    ("from_thermal_zone", "from_thermal_zone_id"),
+                    ("origin_location_id", "origin_location_id"),
+                    ("destination_location_id", "destination_location_id"),
+                    ("revision", "revision"),
+                )
+            ):
+                return None
+            state["from_thermal_zone"] = before.get("from_thermal_zone_id")
+            state["origin_location_id"] = before.get("origin_location_id")
+            state["destination_location_id"] = before.get("destination_location_id")
+            state["revision"] = before_revision
+        if (audit.created_at, audit.pk) <= (original.created_at, original.pk):
+            return None
     return state
 
 
 def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
-    """Match original receipts and complete correction chains using loaded audits."""
-    originals, corrections = {}, {}
+    """Match original, correction, and insertion receipts using loaded audits."""
+    originals, corrections, insertions = {}, {}, {}
     for audit in audits:
         metadata = audit.metadata
         if (
@@ -806,8 +885,25 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
             continue
         if metadata.get("event") == "box_movement_correction":
             corrections.setdefault(movement_id, []).append(audit)
+        elif metadata.get("event") == "box_movement_inserted":
+            insertions.setdefault(movement_id, []).append(audit)
         elif metadata.get("event") is None and metadata.get("transition") is None:
             originals.setdefault(movement_id, []).append(audit)
+    inserted_receipts = {}
+    for audit in audits:
+        metadata = audit.metadata
+        if (
+            isinstance(metadata, dict)
+            and metadata.get("event") == "box_movement_inserted"
+            and audit.organization_id == box.organization_id
+            and audit.object_type == "box"
+            and audit.action == AuditLog.Action.UPDATE
+        ):
+            change = metadata.get("next_departure_change")
+            if isinstance(change, dict) and type(change.get("movement_id")) is int:
+                inserted_receipts.setdefault(change["movement_id"], []).append(
+                    (audit, change)
+                )
     recorded = set()
     for movement_id, receipts in originals.items():
         movement = by_movement[movement_id]
@@ -823,23 +919,27 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
             )
         ):
             continue
+        departure_changes = inserted_receipts.get(movement_id, [])
         state = _original_movement_state(
             movement=movement,
             original=receipts[0],
             corrections=corrections.get(movement_id, []),
+            insertion_changes=departure_changes,
             box=box,
             zones=zones,
         )
         if state is None:
             continue
         metadata = receipts[0].metadata
+        original_from_zone = state["from_thermal_zone"]
+        original_origin_id = state["origin_location_id"]
         # Legacy receipts lack kind and period IDs, but still prove these exact facts.
         if any(
             key not in metadata
             or type(metadata[key]) is not type(value)
             or metadata[key] != value
             for key, value in (
-                ("from_thermal_zone_id", state["from_thermal_zone"]),
+                ("from_thermal_zone_id", original_from_zone),
                 ("to_thermal_zone_id", state["to_thermal_zone"]),
             )
         ):
@@ -849,8 +949,8 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
         expected = {
             "movement_kind": movement.kind,
             "iso_week_start": state["iso_week_start"],
-            "origin_location_id": movement.origin_location_id,
-            "destination_location_id": movement.destination_location_id,
+            "origin_location_id": original_origin_id,
+            "destination_location_id": state["destination_location_id"],
         }
         if any(
             key in metadata
@@ -859,6 +959,27 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
         ):
             continue
         if _aware_audit_datetime(metadata.get("moved_at")) == state["moved_at"]:
+            recorded.add(movement_id)
+    for movement_id, receipts in insertions.items():
+        if len(receipts) != 1:
+            continue
+        movement = by_movement[movement_id]
+        metadata = receipts[0].metadata
+        expected = {
+            "movement_kind": movement.kind,
+            "iso_week_start": movement.iso_week_start.isoformat(),
+            "origin_location_id": movement.origin_location_id,
+            "destination_location_id": movement.destination_location_id,
+            "from_thermal_zone_id": movement.from_thermal_zone_id,
+            "to_thermal_zone_id": movement.to_thermal_zone_id,
+            "note": movement.notes,
+        }
+        if (
+            movement.box_id == box.pk
+            and movement.user_id == receipts[0].user_id
+            and all(metadata.get(key) == value for key, value in expected.items())
+            and _aware_audit_datetime(metadata.get("moved_at")) == movement.moved_at
+        ):
             recorded.add(movement_id)
     return recorded
 

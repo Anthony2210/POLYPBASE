@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react';
 import {
   lazy,
+  Suspense,
   type FormEvent,
   useEffect,
   useLayoutEffect,
@@ -42,6 +43,7 @@ import Checkbox from './Checkbox';
 import MeasurementSaveButton from './MeasurementSaveButton';
 import MoveBoxModal from './MoveBoxModal';
 import PageLoader from './PageLoader';
+import { LoadingState } from './states';
 import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
 import QrLabelModal from './QrLabelModal';
@@ -492,14 +494,21 @@ export default function BoxPage({
     void handleLoadLineageGraph();
   }, [activeInsightTab, box?.id, lineageGraph, lineageGraphError]);
 
+  const back = <DetailBackButton label={t('back')} onBack={onBack} />;
+
   if (isLoading) {
-    return <PageLoader variant="box" label={t('boxSheet')} />;
+    return (
+      <section className="box-page">
+        {back}
+        <PageLoader variant="box" label={t('boxSheet')} />
+      </section>
+    );
   }
 
   if (!box) {
     return (
       <section className="box-page empty-box-state">
-        <DetailBackButton label={t('back')} onBack={onBack} />
+        {back}
         <h2>{t('boxNotFound')}</h2>
         <p>{t('boxNotFoundText')}</p>
       </section>
@@ -841,9 +850,7 @@ export default function BoxPage({
 
   return (
     <section className={canWriteLabData ? 'box-page' : 'box-page is-read-only'}>
-      {!isDesktopApp ? (
-        <DetailBackButton label={t('back')} onBack={onBack} />
-      ) : null}
+      {back}
 
       <BoxHeader
         layout={isDesktopApp ? 'desktop' : isPhoneLayout ? 'phone' : 'tablet'}
@@ -1373,43 +1380,47 @@ export default function BoxPage({
           />
 
           <section className="box-insights-section">
-            <BoxInsights
-              boxId={box.id}
-              activeTab={activeInsightTab}
-              graph={lineageGraph}
-              graphError={lineageGraphError}
-              isGraphLoading={isLineageGraphLoading}
-              labels={getBoxInsightsLabels(t)}
-              language={language}
-              lineage={lineage}
-              locations={'locations' in box ? box.locations : []}
-              temperatures={
-                'temperature_history' in box ? box.temperature_history : []
-              }
-              // A weekday-only update retains the detail's history snapshot.
-              historicalTemperatureRefreshKey={
-                'movements' in box ? box.movements : box.id
-              }
-              measurements={measurements}
-              biologicalTimeline={
-                'biological_timeline' in box
-                  ? box.biological_timeline
-                  : undefined
-              }
-              movements={getBoxMovements(box)}
-              correctableMovementIds={correctableMovementIds}
-              incomingSubcultures={
-                'incoming_subcultures' in box
-                  ? box.incoming_subcultures
-                  : undefined
-              }
-              onCorrectMovement={(movementId, returnFocus) =>
-                setMovementCorrectionRequest({ movementId, returnFocus })
-              }
-              onLoadLineageGraph={handleLoadLineageGraph}
-              onSelectBox={onOpenBox}
-              onSelectTab={setActiveInsightTab}
-            />
+            <Suspense
+              fallback={<LoadingState label={t('loading')} shape="chart" />}
+            >
+              <BoxInsights
+                boxId={box.id}
+                activeTab={activeInsightTab}
+                graph={lineageGraph}
+                graphError={lineageGraphError}
+                isGraphLoading={isLineageGraphLoading}
+                labels={getBoxInsightsLabels(t)}
+                language={language}
+                lineage={lineage}
+                locations={'locations' in box ? box.locations : []}
+                temperatures={
+                  'temperature_history' in box ? box.temperature_history : []
+                }
+                // A weekday-only update retains the detail's history snapshot.
+                historicalTemperatureRefreshKey={
+                  'movements' in box ? box.movements : box.id
+                }
+                measurements={measurements}
+                biologicalTimeline={
+                  'biological_timeline' in box
+                    ? box.biological_timeline
+                    : undefined
+                }
+                movements={getBoxMovements(box)}
+                correctableMovementIds={correctableMovementIds}
+                incomingSubcultures={
+                  'incoming_subcultures' in box
+                    ? box.incoming_subcultures
+                    : undefined
+                }
+                onCorrectMovement={(movementId, returnFocus) =>
+                  setMovementCorrectionRequest({ movementId, returnFocus })
+                }
+                onLoadLineageGraph={handleLoadLineageGraph}
+                onSelectBox={onOpenBox}
+                onSelectTab={setActiveInsightTab}
+              />
+            </Suspense>
           </section>
         </div>
 

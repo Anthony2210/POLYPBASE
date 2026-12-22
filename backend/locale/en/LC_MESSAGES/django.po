@@ -448,3 +448,45 @@ msgstr "Enter a valid IANA time zone."
 
 msgid "The time zone cannot be changed after creation."
 msgstr "The time zone cannot be changed after creation."
+
+msgid "Only an institution admin can insert a past movement."
+msgstr "Only an institution admin can insert a past movement."
+
+msgid "The box lifecycle cannot be established."
+msgstr "The box lifecycle cannot be established."
+
+msgid "This ISO week already contains a movement."
+msgstr "This ISO week already contains a movement."
+
+msgid "The location period or its boundary cannot be established."
+msgstr "The location period or its boundary cannot be established."
+
+msgid "The insertion would cross a box lifecycle event."
+msgstr "The insertion would cross a box lifecycle event."
+
+msgid "The movement date is in the future."
+msgstr "The movement date is in the future."
+
+msgid "The movement date is before the first box record."
+msgstr "The movement date is before the first box record."
+
+msgid "The box was not active on the movement date."
+msgstr "The box was not active on the movement date."
+
+msgid "The insertion would alter reconstructed movement evidence."
+msgstr "The insertion would alter reconstructed movement evidence."
+
+msgid "The next movement already goes to this location."
+msgstr "The next movement already goes to this location."
+
+msgid "The destination must differ from the origin zone."
+msgstr "The destination must differ from the origin zone."
+
+msgid "The movement history has changed. Refresh the box."
+msgstr "The movement history has changed. Refresh the box."
+
+msgid "The current destination must be active."
+msgstr "The current destination must be active."
+
+msgid "Unexpected field."
+msgstr "Unexpected field."

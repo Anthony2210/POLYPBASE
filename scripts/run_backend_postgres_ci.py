@@ -20,6 +20,7 @@ SPECIES_LABELS = (
     "apps.taxonomy.test_species_code_change_apply.SpeciesCodeChangePostgresTests",
 )
 MOVEMENT_LABELS = (
+    "apps.cultures.test_movement_insertions",
     "apps.cultures.test_movement_removals",
     "apps.cultures.test_movement_removal_history",
     "apps.cultures.test_historical_movements_postgres_ci",
@@ -41,6 +42,13 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_box_strain_names",
     "apps.exports.test_zone_visibility",
 )
+MOVEMENT_INSERTION_REQUIRED = {
+    f"{MOVEMENT_LABELS[0]}.MovementInsertionPostgresTests.{method}"
+    for method in (
+        "test_two_insertions_with_one_revision_only_commit_once",
+        "test_add_column_forward_is_no_rewrite_and_reverse_preserves_history",
+    )
+}
 BOX_LABELS = ("apps.cultures.test_box_1902_correction_v2_postgres",)
 LOCATION_BLOCK_LABELS = ("apps.cultures.test_location_blocks_postgres",)
 LOCATION_BLOCK_REQUIRED = {
@@ -468,6 +476,7 @@ def run(service, evidence_dir):
                     MOVEMENT_LABELS,
                     template=template,
                     suffix="movements",
+                    required=MOVEMENT_INSERTION_REQUIRED,
                     allowed_skips=[SQLITE_ONLY],
                 )
                 test_suite(

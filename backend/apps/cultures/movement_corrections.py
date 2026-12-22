@@ -6,7 +6,8 @@ movement itself wrote, and refuses whenever later history would have to be
 rewritten or the movement-period relation cannot be proven.
 
 Lock order matches movement and lifecycle writers: the Local ID registry,
-then the Box row, the movement and its linked periods by primary key. The Box lock
+then the Box row, its movements by timestamp and primary key, then its periods
+by primary key. The Box lock
 therefore serializes corrections with new movements, lifecycle changes and
 other corrections of the same box.
 """
@@ -20,6 +21,7 @@ from apps.audit.models import AuditLog
 
 from .box_codes import lock_local_id_registry
 from .models import Box, BoxLocation, BoxMovement, ThermalZone
+from .movement_history_locks import lock_movement_history
 from .services import BoxMovementWeekConflict, check_ordinary_movement_week
 from .zone_visibility import visible_zone
 
@@ -166,8 +168,8 @@ def _mismatch(movement, detail):
     )
 
 
-def _locked_linked_periods(*, box, movement):
-    """Lock the periods written with the movement and prove they still match it."""
+def _linked_periods(*, movement, periods):
+    """Prove the movement still matches its already locked periods."""
     linked_ids = sorted(
         location_id
         for location_id in (
@@ -177,10 +179,7 @@ def _locked_linked_periods(*, box, movement):
         if location_id is not None
     )
     locations = {
-        location.pk: location
-        for location in BoxLocation.objects.select_for_update()
-        .filter(pk__in=linked_ids, box=box)
-        .order_by("pk")
+        location.pk: location for location in periods if location.pk in linked_ids
     }
     if len(locations) != len(linked_ids):
         raise _mismatch(
@@ -362,14 +361,10 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
             box_id=box_id, organization_ids=organization_ids, for_update=True
         )
         _require_correction_permission(user=user, box=box)
-        try:
-            movement = (
-                BoxMovement.objects.select_for_update(of=("self",))
-                .select_related("from_thermal_zone", "to_thermal_zone")
-                .get(pk=movement_id, box=box)
-            )
-        except BoxMovement.DoesNotExist as exc:
-            raise BoxMovementNotFound("BoxMovement") from exc
+        movements, locked_periods = lock_movement_history(box)
+        movement = next((row for row in movements if row.pk == movement_id), None)
+        if movement is None:
+            raise BoxMovementNotFound("BoxMovement")
 
         if movement.revision != values["expected_revision"]:
             raise BoxMovementConflict(
@@ -414,15 +409,17 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
                     error_code="movement_provenance_unresolved",
                     movement_id=movement.pk,
                 )
-            origin, destination = _locked_linked_periods(box=box, movement=movement)
+            origin, destination = _linked_periods(
+                movement=movement, periods=locked_periods
+            )
         elif movement.destination_location_id is not None:
-            destination = (
-                BoxLocation.objects.select_for_update()
-                .filter(
-                    pk=movement.destination_location_id,
-                    box=box,
-                )
-                .first()
+            destination = next(
+                (
+                    row
+                    for row in locked_periods
+                    if row.pk == movement.destination_location_id
+                ),
+                None,
             )
 
         if "moved_at" in changes:

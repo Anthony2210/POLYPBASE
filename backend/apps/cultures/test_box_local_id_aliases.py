@@ -627,11 +627,14 @@ class BoxLocalIdAliasMigrationTests(DisposablePostgresFlushMixin, TransactionTes
                 "official": donor.pk,
             },
         )
-        # 0026 adds an empty planned weekday; every historical column is unchanged.
+        # Later additive columns start empty or at their default; old values are unchanged.
         upgraded = list(
             apps.get_model("cultures", "Box").objects.order_by("pk").values()
         )
         self.assertEqual({row.pop("planned_weekday") for row in upgraded}, {None})
+        self.assertEqual(
+            {row.pop("movement_history_revision") for row in upgraded}, {0}
+        )
         self.assertEqual(upgraded, rows)
         # Unchanged legacy conflicts remain inspectable and scientifically editable.
         HistoricalBox.objects.filter(pk=conflict.pk).update(notes="review pending")

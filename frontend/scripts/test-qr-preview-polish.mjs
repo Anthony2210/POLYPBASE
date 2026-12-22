@@ -59,6 +59,7 @@ const QrLabelModal = loadModule('components/QrLabelModal.tsx', {
   './PolypbaseIcon': { default: () => null },
   './LabelPrintConfirmationDialog': { default: () => null },
   './box-utility-dialogs.css': {},
+  './QrLabelModal.module.css': { default: { dialog: 'qr-dialog' } },
 }).default;
 
 const box = {
@@ -241,6 +242,7 @@ function rule(source, selector) {
   return found.body;
 }
 
+const qrModule = read('components/QrLabelModal.module.css');
 const utilityScreen = mediaBlock(
   read('components/box-utility-dialogs.css'),
   '@media screen',
@@ -249,14 +251,16 @@ const utilityScreen = mediaBlock(
 test('screen preview stays separate from the native print fallback', () => {
   assert.match(
     read('components/QrLabelModal.tsx'),
-    /import '\.\/box-utility-dialogs\.css'/,
+    /import styles from '\.\/QrLabelModal\.module\.css'/,
   );
   const previewScreen = mediaBlock(
     read('styles/pages/exports-labels.css'),
     '@media screen',
   );
   assert.doesNotMatch(previewScreen.outside, /rotate\(|aspect-ratio: 28 \/ 41/);
-  assert.doesNotMatch(utilityScreen.outside, /utility-qr-physical/);
+  assert.doesNotMatch(utilityScreen.content, /utility-qr-physical/);
+  assert.match(qrModule, /\.dialog :global\(\.utility-qr-physical\)/);
+  assert.doesNotMatch(qrModule, /@media print/);
 });
 
 test('modal actions stay standard and secondary across layouts', () => {
@@ -268,7 +272,7 @@ test('modal actions stay standard and secondary across layouts', () => {
   );
   assert.doesNotMatch(footer, /primary-button|is-primary|Download/);
   assert.match(
-    rule(utilityScreen.content, '.box-dialog--qr .qr-label-selection-panel'),
+    rule(qrModule, '.dialog :global(.qr-label-selection-panel)'),
     /flex-wrap: wrap/,
   );
 });

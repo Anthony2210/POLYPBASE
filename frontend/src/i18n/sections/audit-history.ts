@@ -157,6 +157,11 @@ export const auditHistory = {
     en: 'Movement corrected for {boxCode}',
     ja: '{boxCode}の移動記録を修正しました',
   },
+  auditActionBoxMovementInsertedText: {
+    fr: 'Déplacement passé ajouté pour {boxCode}',
+    en: 'Past movement recorded for {boxCode}',
+    ja: '{boxCode}の過去の移動記録を追加しました',
+  },
   auditActionBoxMovementRemovedText: {
     fr: 'Déplacement supprimé pour {boxCode}',
     en: 'Movement removed for {boxCode}',

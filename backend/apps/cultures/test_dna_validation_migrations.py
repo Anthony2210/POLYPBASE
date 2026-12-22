@@ -64,7 +64,7 @@ class DnaValidationMigrationTests(TransactionTestCase):
             model = apps.get_model(*label)
             historical_fields = tuple(rows[0])
             added_fields = (
-                {"global_identity_id", "planned_weekday"}
+                {"global_identity_id", "planned_weekday", "movement_history_revision"}
                 if label == ("cultures", "Box")
                 else set()
             )
@@ -75,9 +75,9 @@ class DnaValidationMigrationTests(TransactionTestCase):
             self.assertEqual(list(model.objects.values(*historical_fields)), rows)
         # This historical Box has no verified creation receipt: 0022 must not
         # infer physical continuity or allocate an identity during the upgrade.
-        self.assertIsNone(
-            apps.get_model("cultures", "Box").objects.get(pk=box.pk).global_identity_id
-        )
+        upgraded_box = apps.get_model("cultures", "Box").objects.get(pk=box.pk)
+        self.assertIsNone(upgraded_box.global_identity_id)
+        self.assertEqual(upgraded_box.movement_history_revision, 0)
         self.assertFalse(
             apps.get_model("cultures", "BoxGlobalIdentity").objects.exists()
         )
@@ -113,5 +113,5 @@ class DnaValidationMigrationTests(TransactionTestCase):
                 )
         self.assertEqual(
             executor.loader.graph.leaf_nodes("cultures"),
-            [("cultures", "0034_ownership_episode_row_reuse")],
+            [("cultures", "0035_box_movement_history_revision")],
         )
