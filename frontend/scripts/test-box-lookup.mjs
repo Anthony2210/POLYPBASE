@@ -224,9 +224,8 @@ function loadTypeScript(relativePath) {
   return exports;
 }
 
-const { filterBoxes, filterBoxSearchResults } = loadTypeScript(
-  '../src/utils/boxLookup.ts',
-);
+const { filterBoxes, filterBoxSearchResults, getMatchedFormerCode } =
+  loadTypeScript('../src/utils/boxLookup.ts');
 const search = (boxes, query, filter) =>
   filterBoxSearchResults(filterBoxes(boxes, query), filter);
 
@@ -240,12 +239,16 @@ function box(
     strain = 'AA',
     zone = 'Nursery',
     status = 'active',
+    previousGlobalCode = '',
+    formerCodes = [],
   },
 ) {
   return {
     id,
     status,
     global_code: globalCode,
+    previous_global_code: previousGlobalCode,
+    former_codes: formerCodes,
     local_code: localCode,
     box_number: boxNumber,
     species: { scientific_name: species },
@@ -377,4 +380,55 @@ test('All includes pending and groups by status before relevance, with stable ti
   assert.deepEqual(ids('active'), [3, 4, 2]);
   assert.deepEqual(ids('inactive'), [0, 6]);
   assert.deepEqual(ids('all'), [3, 4, 2, 1, 5, 0, 6]);
+});
+
+test('former-code exact and prefix matches rank like current codes and keep collection tie order', () => {
+  const candidates = [
+    box(1, {
+      globalCode: 'NEW-001',
+      boxNumber: '1',
+      formerCodes: ['OLD-ALPHA-01', 'OLD-BETA-01'],
+    }),
+    box(2, {
+      globalCode: 'OLD-ALPHA-01',
+      boxNumber: '2',
+    }),
+    box(3, {
+      globalCode: 'NEW-003',
+      boxNumber: '3',
+      previousGlobalCode: 'OLD-ALPHA-01-EXT',
+    }),
+    box(4, {
+      globalCode: 'OLD-ALPHA-01-CUR',
+      boxNumber: '4',
+    }),
+    box(5, {
+      globalCode: 'X-OLD-ALPHA-01-Z',
+      boxNumber: '5',
+    }),
+  ];
+
+  // Exact former code (1) and exact current code (2) both have rank 0 -> collection order [1, 2].
+  // Prefix former code (3) and prefix current code (4) both have rank 10 -> collection order [3, 4].
+  // Substring current code (5) has rank 20 -> [5].
+  const results = filterBoxes(candidates, 'old-alpha-01');
+  assert.deepEqual(
+    results.map(({ id }) => id),
+    [1, 2, 3, 4, 5],
+  );
+  // Only the matched former code is reported; current-code matches report null.
+  assert.equal(
+    getMatchedFormerCode(candidates[0], 'old-alpha-01'),
+    'OLD-ALPHA-01',
+  );
+  assert.equal(
+    getMatchedFormerCode(candidates[0], 'old-beta-01'),
+    'OLD-BETA-01',
+  );
+  assert.equal(getMatchedFormerCode(candidates[1], 'old-alpha-01'), null);
+  assert.equal(
+    getMatchedFormerCode(candidates[2], 'old-alpha-01'),
+    'OLD-ALPHA-01-EXT',
+  );
+  assert.equal(getMatchedFormerCode(candidates[3], 'old-alpha-01'), null);
 });
