@@ -506,6 +506,15 @@ def run(service, evidence_dir):
                 )
                 test_suite(
                     service,
+                    (
+                        "apps.organizations.test_time_zone",
+                        "apps.organizations.test_temperature_thresholds.InstitutionSettingsAPITests",
+                    ),
+                    template=template,
+                    suffix="institution_time_zone",
+                )
+                test_suite(
+                    service,
                     LOCATION_BLOCK_LABELS,
                     template=template,
                     suffix="location_blocks",

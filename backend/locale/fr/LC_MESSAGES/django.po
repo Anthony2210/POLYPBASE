@@ -349,3 +349,12 @@ msgstr "Une sonde ayant des mesures ne peut pas changer de zone thermique. Utili
 #: apps/accounts/api_views.py
 msgid "Trop de tentatives. Réessayez plus tard."
 msgstr "Trop de tentatives. Réessayez plus tard."
+
+msgid "Time zone"
+msgstr "Fuseau horaire"
+
+msgid "Enter a valid IANA time zone."
+msgstr "Saisissez un fuseau horaire IANA valide."
+
+msgid "The time zone cannot be changed after creation."
+msgstr "Le fuseau horaire ne peut pas être modifié après la création."

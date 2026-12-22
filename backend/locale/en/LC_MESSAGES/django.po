@@ -439,3 +439,12 @@ msgstr "Attention"
 
 msgid "Éphyrules"
 msgstr "Ephyrae"
+
+msgid "Time zone"
+msgstr "Time zone"
+
+msgid "Enter a valid IANA time zone."
+msgstr "Enter a valid IANA time zone."
+
+msgid "The time zone cannot be changed after creation."
+msgstr "The time zone cannot be changed after creation."
