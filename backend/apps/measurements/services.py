@@ -271,6 +271,10 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
     values = _validated_measurement_data(data=data)
 
     with transaction.atomic():
+        # Match donation transitions' User -> registry -> Box lock order. The
+        # audit insert references this actor and must not wait on a User lock
+        # while holding the registry advisory lock.
+        user.__class__.objects.select_for_update().filter(pk=user.pk).exists()
         box = _get_measurement_box(
             box_id=box_id,
             organization_ids=organization_ids,
