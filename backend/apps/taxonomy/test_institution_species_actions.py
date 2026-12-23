@@ -340,6 +340,36 @@ class InstitutionSpeciesActionTests(InstitutionSpeciesApiBase):
             self.assertEqual(response.status_code, 201, response.content)
             self.assertEqual(events, ["registry", "gate"])
 
+    def test_strain_species_reassignment_treats_a_transferred_box_as_inactive(self):
+        other = Species.objects.create(scientific_name="Cassiopea transferred")
+        strain = Strain.objects.create(
+            organization=self.a, species=self.species, code="AAU-TRF-1"
+        )
+        boxes = {
+            status: Box.objects.create(
+                organization=self.a,
+                strain=strain,
+                global_code=f"AAU-TRF-1.00{index}",
+                box_number=f"00{index}",
+                status=status,
+            )
+            for index, status in enumerate(
+                (Box.Status.INACTIVE, Box.Status.TRANSFERRED), start=1
+            )
+        }
+        self.client.force_login(self.admin)
+        response = self.client.patch(
+            reverse("api_taxonomy_strains_detail", args=[strain.pk]),
+            data=json.dumps({"species": other.pk}),
+            content_type="application/json",
+            **self.headers(self.a),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        for status, box in boxes.items():
+            with self.subTest(status=status):
+                box.refresh_from_db()
+                self.assertEqual((box.status, box.strain_id), (status, strain.pk))
+
     def test_legacy_strain_patch_locks_registry_gate_then_strain_before_reassignment(
         self,
     ):

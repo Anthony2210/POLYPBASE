@@ -249,6 +249,27 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
             tag,
         )
 
+    def test_transferred_box_is_recoded_like_an_inactive_box(self):
+        transferred = self.box("AAU-BRE-1.021", status=Box.Status.TRANSFERRED)
+        inactive = self.box("AAU-BRE-1.022", status=Box.Status.INACTIVE)
+        plan = self.make_plan()
+        self.assertTrue(plan["feasible"])
+        dependencies = {item["kind"]: item for item in plan["dependencies"]}
+        self.assertEqual(
+            dependencies["physical_labels"]["count"], 1
+        )  # self.active only
+
+        service.apply_species_code_change(**self.arguments())
+
+        for box, code in ((transferred, "AAU-BRE-1.021"), (inactive, "AAU-BRE-1.022")):
+            with self.subTest(status=box.status):
+                box.refresh_from_db()
+                self.assertEqual(box.global_code, code.replace("AAU", "AUR", 1))
+                self.assertTrue(
+                    BoxLocalIdAlias.objects.filter(box=box, code=code).exists()
+                )
+        self.assertEqual(transferred.status, Box.Status.TRANSFERRED)
+
     def test_full_recode_preserves_every_unrelated_field_and_scientific_record(self):
         boxes, local_identity, tag = self.rich_fixture()
         before = _snapshot()

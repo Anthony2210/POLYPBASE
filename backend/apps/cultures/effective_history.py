@@ -1432,7 +1432,7 @@ def _current_conflict(current, walk):
             reasons.append("ambiguous_ordering")
         if not setter.established:
             reasons.append("unestablished_provenance")
-    if current.status not in ("active", "inactive"):
+    if current.status not in ("active", "inactive", "transferred"):
         reasons.append("status_not_qualified")
     return Conflict(
         ConflictCode.CURRENT_OCCUPANCY_UNRECONCILED,

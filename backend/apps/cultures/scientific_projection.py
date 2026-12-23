@@ -11,6 +11,7 @@ transaction strategy and prove it on PostgreSQL.
 
 from dataclasses import dataclass
 
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.permissions import get_authorized_organizations
@@ -31,6 +32,7 @@ from apps.measurements.scientific_time import ObservationTime
 from apps.taxonomy.scoping import eligible_strains
 
 from .models import Box
+from .transferred_boxes import sender_history_end
 
 
 @dataclass(frozen=True)
@@ -109,7 +111,8 @@ def project_verified_source_box_snapshot(
     boxes = Box.objects.filter(
         pk=box_id, organization_id=source.pk, merged_into__isnull=True
     )
-    columns = ["id", "strain"]
+    # Status bounds a transferred Box's history; it is never disclosed.
+    columns = ["id", "strain", "status"]
     if "source.box_code" in disclosure:
         columns.append("global_code")
     if disclosure.any_of(IDENTITY_SELECTORS):
@@ -202,12 +205,14 @@ def _observation_rows(source, box, disclosure):
             columns += OBSERVATION_PROVENANCE_SELECTORS[selector]
     # One query; only disclosed columns are read. pk breaks no real tie because
     # canonical rows are unique per (box, week_start); it keeps order total.
-    return (
-        BiologicalMeasurement.objects.canonical()
-        .filter(box_id=box.pk, box__organization_id=source.pk)
-        .order_by("week_start", "pk")
-        .values(*columns)
+    rows = BiologicalMeasurement.objects.canonical().filter(
+        box_id=box.pk, box__organization_id=source.pk
     )
+    # A share never shows anything after the end of the sender's history.
+    end = sender_history_end(box)
+    if end is not None:
+        rows = rows.filter(measured_on__lte=timezone.localdate(end))
+    return rows.order_by("week_start", "pk").values(*columns)
 
 
 def _observation_fields(row, disclosure):
