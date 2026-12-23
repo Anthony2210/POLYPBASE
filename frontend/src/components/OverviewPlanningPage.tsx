@@ -28,7 +28,7 @@ export function OverviewBoxLink({
 }) {
   return (
     <a
-      className="inventory-box-link"
+      className={`inventory-box-link ${styles.compactLink}`}
       href={`/boxes/${encodeURIComponent(box.global_code)}`}
       onClick={(event) => followOverviewLink(event, () => onOpen(box.id))}
     >

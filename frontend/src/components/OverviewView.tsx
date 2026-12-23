@@ -25,6 +25,7 @@ import {
 } from '../utils/boxHistory';
 import BiologicalTrendChart from './BiologicalTrendChart';
 import ChartWindowControls from './ChartWindowControls';
+import GroupHeading, { GroupHeadingCount } from './GroupHeading';
 import PageLoader, { InlineChartLoader } from './PageLoader';
 
 import { weeklyTrendTemperatures } from '../utils/historicalTemperature';
@@ -40,6 +41,7 @@ import OverviewFilterBar, {
   type OverviewSortOrder,
 } from './OverviewFilterBar';
 import OverviewPlanningPrint from './OverviewPlanningPrint';
+import styles from './OverviewView.module.css';
 import type { SaveOverviewWeekday } from './OverviewWeekdayBadge';
 import type { OverviewPlanningWrites } from '../utils/overviewPlanningWrites';
 import { formatWeekdayName } from '../utils/weekday';
@@ -519,7 +521,7 @@ export default function OverviewView({
 
   return (
     <>
-      <section className="overview-page overview-screen">
+      <section className={`overview-page overview-screen ${styles.root}`}>
         <header className="overview-heading">
           <h1>{t('overview')}</h1>
           {actions}
@@ -536,7 +538,7 @@ export default function OverviewView({
           />
         ) : (
           <>
-            <header className="overview-intro overview-intro-priority">
+            <header>
               {/* biome-ignore lint/a11y/useSemanticElements: These navigation filters are not form fields. */}
               <div
                 className="overview-summary-actions"
@@ -600,14 +602,11 @@ export default function OverviewView({
                   ({ id, heading, entries, visibleEntries }) => (
                     <div className="overview-box-list" key={id}>
                       {heading != null && (
-                        <h2 className="overview-group-heading">
+                        <GroupHeading>
                           {heading}
                           {(grouping === 'weekday' ||
                             grouping === 'location') && (
-                            <small
-                              className="overview-group-progress"
-                              title={t('overviewDone')}
-                            >
+                            <GroupHeadingCount title={t('overviewDone')}>
                               <span className="sr-only">
                                 {t('overviewDone')}{' '}
                               </span>
@@ -618,13 +617,13 @@ export default function OverviewView({
                                 ).length
                               }
                               /{entries.length})
-                            </small>
+                            </GroupHeadingCount>
                           )}
-                        </h2>
+                        </GroupHeading>
                       )}
                       {visibleEntries.map((entry) => (
                         <article
-                          className={`overview-box-summary overview-box-summary-priority ${overviewCardTone(entry.box)}`}
+                          className={`overview-box-summary ${overviewCardTone(entry.box)}`}
                           data-overview-box-id={entry.box.id}
                           key={entry.box.id}
                           ref={(element) => {
@@ -869,7 +868,7 @@ function OverviewMiniChart({
   }));
 
   return (
-    <div className="overview-mini-chart">
+    <div className={styles.miniChart}>
       <ChartWindowControls
         compact
         notifyUnchanged
@@ -913,10 +912,11 @@ function OverviewMiniChart({
       ) : null}
       <BiologicalTrendChart
         compact
+        fitContent
         placeholder={
           chartPending ? (
             onRetryChart ? (
-              <div className="overview-chart-error" role="alert">
+              <div className={styles.chartError} role="alert">
                 <p>{t('overviewChartFailed')}</p>
                 <button
                   type="button"

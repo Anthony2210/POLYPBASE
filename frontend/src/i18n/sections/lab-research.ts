@@ -99,6 +99,11 @@ export const labResearch = {
     en: 'Box status',
     ja: '容器のステータス',
   },
+  searchFormerCode: {
+    fr: 'Ancien code : {code}',
+    en: 'Former code: {code}',
+    ja: '旧コード：{code}',
+  },
   searchNoFilteredResults: {
     fr: 'Aucun résultat pour ce statut. Essayez « Toutes ».',
     en: 'No results for this status. Try “All”.',
@@ -120,6 +125,16 @@ export const labResearch = {
     ja: '容器コード、種、系統',
   },
   searchResults: { fr: 'Résultats', en: 'Results', ja: '検索結果' },
+  searchResultsShownOfTotal: {
+    fr: '{shown} sur {total}',
+    en: '{shown} of {total}',
+    ja: '{total}件中{shown}件',
+  },
+  searchShowMore: {
+    fr: 'Voir plus',
+    en: 'Show more',
+    ja: 'さらに表示',
+  },
   searchTab: { fr: 'Recherche', en: 'Search', ja: '検索' },
   suggestions: { fr: 'Suggestions', en: 'Suggestions', ja: '候補' },
 
