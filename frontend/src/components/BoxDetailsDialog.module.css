@@ -4,6 +4,11 @@
     gap: var(--space-1);
   }
 
+  /* Typed values read as content, not as the semibold field label. */
+  .field :is(input, textarea) {
+    font-weight: var(--font-weight-regular);
+  }
+
   .messages {
     display: grid;
     gap: var(--space-1);
