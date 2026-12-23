@@ -18,7 +18,11 @@ from datetime import date, datetime, time, timedelta
 from apps.audit.box_lookup import box_audits, numeric_box_audit_values
 from apps.audit.models import AuditLog
 
-from .box_history import _aware_audit_datetime, _service_recorded_movement_ids
+from .box_history import (
+    _aware_audit_datetime,
+    _service_recorded_movement_ids,
+    effective_box_audits,
+)
 from .effective_history import (
     CurrentOccupancy,
     EventIdentity,
@@ -45,6 +49,7 @@ from .historical_movements import (
     _plan,
     fingerprint,
 )
+from .inactive_status_receipts import status_departure_changes
 from .movement_removal_history import without_intentionally_removed_references
 from .location_history_diagnostics import _read_only_snapshot
 from .models import MOVEMENT_WEEK_TIME_ZONE, Box, BoxMovement, ThermalZone
@@ -125,12 +130,13 @@ def _load(*, organization_id, box_id):
     movements = list(box.movements.order_by("moved_at", "pk"))
     by_movement = {movement.pk: movement for movement in movements}
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
+    raw_audits = list(
+        box_audits(
+            organization_id=organization_id, box_ids=[box.pk], codes=codes
+        ).order_by("created_at", "pk")
+    )
     audits = without_intentionally_removed_references(
-        list(
-            box_audits(
-                organization_id=organization_id, box_ids=[box.pk], codes=codes
-            ).order_by("created_at", "pk")
-        )
+        effective_box_audits(raw_audits, box_id=box.pk)
     )
     recorded_ids = _service_recorded_movement_ids(
         box=box, audits=audits, by_movement=by_movement, zones=zones, codes=codes
@@ -256,6 +262,13 @@ def _add_movements(
                     movement_id=movement.pk,
                     side=side,
                 )
+    for audit, change in status_departure_changes(audits, box=box):
+        key = f"movement:{change['movement_id']}"
+        if key in builder.events:
+            builder.attach(
+                key,
+                SourceRef("audit_log", audit.pk, "departure_repair", exclusive=False),
+            )
     for audit in audits:
         metadata = audit.metadata
         if not isinstance(metadata, dict) or "transition" in metadata:
@@ -324,6 +337,10 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
                     f"movement:{movement.pk}",
                     SourceRef("audit_log", audit.pk, "lifecycle"),
                 )
+            elif transition == "pending_review->active" and getattr(
+                audit, "is_status_repair_overlay", False
+            ):
+                _add_repaired_qualification(builder, audit, by_period)
             elif transition == "inactive->active" or "movement_id" in metadata:
                 sources = [SourceRef("audit_log", audit.pk, "lifecycle")]
                 if movement is not None:
@@ -347,7 +364,7 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
                         "recorded_at": audit.created_at.isoformat(),
                     },
                 )
-            # A qualification to active without a paired movement assigns no location.
+            # A legacy qualification without a movement does not prove a location.
             continue
         if transition not in ("active->inactive", "pending_review->inactive"):
             continue
@@ -412,6 +429,40 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
         )
         for period in closed:
             builder.claim(key, period, "end", "lifecycle_audit")
+
+
+def _add_repaired_qualification(builder, audit, by_period):
+    """The replacement and the materialized period establish an opening, not a move."""
+    at = _aware_audit_datetime(audit.metadata.get("changed_at"))
+    after = audit.metadata.get("after")
+    zone_id = after.get("thermal_zone_id") if isinstance(after, dict) else None
+    opening = [
+        period
+        for period in by_period.values()
+        if type(zone_id) is int
+        and period.thermal_zone_id == zone_id
+        and period.starts_at == at
+    ]
+    verified = len(opening) == 1
+    key = f"lifecycle:{audit.pk}"
+    if not verified:
+        builder.finding("lifecycle_locations_unverified", audit_id=audit.pk)
+    builder.add(
+        key,
+        kind=EventKind.LOCATION_ASSIGNMENT,
+        origin=EventOrigin.LIFECYCLE_AUDIT,
+        temporal=TemporalPosition.exact(at) if at else TemporalPosition.unknown(),
+        destination_zone_id=zone_id if verified else None,
+        sources=[SourceRef("audit_log", audit.pk, "lifecycle")],
+        provenance="lifecycle_audit",
+        established=verified,
+        details={
+            "transition": audit.metadata["transition"],
+            "recorded_at": audit.created_at.isoformat(),
+        },
+    )
+    if verified:
+        builder.claim(key, opening[0], "start", "lifecycle_audit")
 
 
 def _add_reconstructions(builder, box, audits, by_period, organization_id, zone):

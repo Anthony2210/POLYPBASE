@@ -1,6 +1,12 @@
 {
   "version": 1,
   "exceptions": {
+    "backend/apps/cultures/test_inactive_status_history.py": {
+      "reason": "Create a synthetic dangling audit to prove a status receipt hides only the exact audits it names.",
+      "sites": [
+        {"scope": "InactiveStatusHistoryTests.test_same_zone_cancel_restores_planning_and_ignores_only_named_dangling_audits", "operation": "create", "fingerprint": "c715b59d0e7f23d63c74f9dad0585a6c6364c2fcba097ee3ec6e5c53bfe822e5", "count": 1}
+      ]
+    },
     "backend/apps/cultures/inactive_status_repairs.py": {
       "reason": "Append the prepared inactive-status receipt in the same transaction as the repaired location history.",
       "sites": [

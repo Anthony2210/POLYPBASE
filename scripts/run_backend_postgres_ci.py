@@ -273,8 +273,6 @@ PLANNED_WEEKDAY_REQUIRED = {
         )
     ),
 }
-# Box details edit: expected values compared under the Box row lock, and the
-# entry date bounds serialized with measurement and movement writes on it.
 INACTIVE_REPAIR_LABEL = "apps.cultures.test_inactive_status_repairs_postgres"
 INACTIVE_REPAIR_REQUIRED = {
     f"{INACTIVE_REPAIR_LABEL}.InactiveStatusRepairConcurrencyTests.{method}"
@@ -283,6 +281,19 @@ INACTIVE_REPAIR_REQUIRED = {
         "test_join_releases_the_next_movement_foreign_key_before_period_deletion",
     )
 }
+INACTIVE_READER_LABEL = "apps.cultures.test_inactive_status_history"
+INACTIVE_READER_REQUIRED = {
+    f"{INACTIVE_READER_LABEL}.InactiveStatusReaderIntegrationTests.{method}"
+    for method in (
+        "test_terminal_cancel",
+        "test_same_location_pair_ten_minutes_apart_with_later_departure",
+        "test_different_location_pair_keeps_the_move_on_its_recorded_day",
+        "test_inactive_qualification",
+        "test_extended_stop_includes_the_last_tracked_day",
+    )
+}
+# Box details edit: expected values compared under the Box row lock, and the
+# entry date bounds serialized with measurement and movement writes on it.
 BOX_DETAILS_LABELS = ("apps.cultures.test_box_details_postgres",)
 BOX_DETAILS_REQUIRED = {
     *(
@@ -545,10 +556,16 @@ def run(service, evidence_dir):
                 )
                 test_suite(
                     service,
-                    (*BOX_DETAILS_LABELS, INACTIVE_REPAIR_LABEL),
+                    (
+                        *BOX_DETAILS_LABELS,
+                        INACTIVE_REPAIR_LABEL,
+                        INACTIVE_READER_LABEL,
+                    ),
                     template=template,
                     suffix="box_details",
-                    required=BOX_DETAILS_REQUIRED | INACTIVE_REPAIR_REQUIRED,
+                    required=BOX_DETAILS_REQUIRED
+                    | INACTIVE_REPAIR_REQUIRED
+                    | INACTIVE_READER_REQUIRED,
                 )
                 test_suite(
                     service,
