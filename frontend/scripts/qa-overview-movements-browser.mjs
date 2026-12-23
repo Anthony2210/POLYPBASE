@@ -308,6 +308,8 @@ async function openOverview(
     plannedWeekday = null,
     beforeWeekdayPatch,
     chartBatchGate,
+    failFirstChartBatch = false,
+    noActiveBoxes = false,
     expiredPlanningDate = null,
     waitForChart = true,
   } = {},
@@ -343,6 +345,12 @@ async function openOverview(
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
+    if (
+      failFirstChartBatch &&
+      message.location().url.includes('chart_batch=1') &&
+      message.text().includes('503 (Service Unavailable)')
+    )
+      return;
     if (
       expiredPlanningDate &&
       message
@@ -399,8 +407,12 @@ async function openOverview(
       box.planned_weekday = plannedWeekday;
       box.weekly_status = 'recorded';
     }
-    const results = [box];
-    const counters = { to_record: 0, done: 1, anomalies: 0 };
+    const results = noActiveBoxes ? [] : [box];
+    const counters = {
+      to_record: 0,
+      done: noActiveBoxes ? 0 : 1,
+      anomalies: 0,
+    };
     if (weekly && orgId === alpha.id) {
       results.push(
         weeklyBox(box, 902, 6, 'due_today'),
@@ -596,6 +608,8 @@ async function openOverview(
           if (expiredPlanningDate && referenceDate === expiredPlanningDate)
             return json({ reference_date: 'Invalid reference date.' }, 400);
           await chartBatchGate;
+          if (failFirstChartBatch && chartBatchRequests.length === 1)
+            return json({ detail: 'Synthetic chart load failure' }, 503);
           const ids = new Set(boxIds);
           const chartBoxes = results
             .filter((box) => ids.has(box.id))
@@ -718,7 +732,12 @@ async function openOverview(
             .click({ timeout: startupTimeout })
         : undefined,
     ]);
-    if (waitForChart) await plot(card).waitFor({ timeout: startupTimeout });
+    if (noActiveBoxes)
+      await page
+        .getByText('No active box tracked in the application.')
+        .waitFor();
+    else if (waitForChart)
+      await plot(card).waitFor({ timeout: startupTimeout });
     else if (!planningGate)
       await card.getByText('Loading chart…', { exact: true }).waitFor();
   } catch (error) {
@@ -769,7 +788,10 @@ async function expectMoves(card, count) {
 
 async function screenshot(card, name) {
   if (evidenceDir)
-    await card.screenshot({ path: join(evidenceDir, `${name}.png`) });
+    await card.screenshot({
+      animations: 'disabled',
+      path: join(evidenceDir, `${name}.png`),
+    });
 }
 
 for (const width of [1440, 1024, 820, 390]) {
@@ -942,10 +964,15 @@ for (const [device, options] of [
     await summary.getByRole('button', { name: 'To record: 1' }).waitFor();
     await summary.getByRole('button', { name: 'Done: 1' }).waitFor();
     const anomalies = summary.getByRole('button', { name: 'Anomalies: 2' });
-    if (device !== 'phone') await screenshot(page, `weekly-${device}`);
+    const toRecord = page.locator('article.is-to-record');
+    await plot(toRecord).waitFor();
+    await screenshot(page, `weekly-${device}`);
+    await screenshot(toRecord, `to-record-${device}`);
     if (device === 'desktop') await anomalies.press('Enter');
     else await anomalies.tap();
-    await page.locator('article.is-missed').waitFor();
+    const missed = page.locator('article.is-missed');
+    await plot(missed).waitFor();
+    await screenshot(missed, `missed-${device}`);
     assert.equal(await page.getByText(/Missing records?:/).count(), 0);
     assert.equal(await page.getByText(/\d{4}-W\d{2}/).count(), 0);
     assert.equal(
@@ -1218,6 +1245,41 @@ function cardSpeciesLinks(page) {
     .count();
 }
 
+test('Overview distinguishes no results from no active boxes', async (t) => {
+  const { page } = await openOverview(t);
+  await page.getByRole('searchbox').fill('NO-MATCH-000');
+  await page.getByText('No living box to display.').waitFor();
+  assert.equal(await page.getByRole('article').count(), 0);
+  await screenshot(page, 'no-results');
+
+  const empty = await openOverview(t, { noActiveBoxes: true });
+  assert.equal(await empty.page.getByRole('article').count(), 0);
+  await screenshot(empty.page, 'no-active-boxes');
+});
+
+test('Overview shows an inline chart error and retries the failed batch', async (t) => {
+  const gate = Promise.withResolvers();
+  t.after(() => gate.resolve());
+  const { card, page } = await openOverview(t, {
+    waitForChart: false,
+    failFirstChartBatch: true,
+    chartBatchGate: gate.promise,
+  });
+  gate.resolve();
+  const error = card
+    .getByRole('alert')
+    .filter({ hasText: 'Could not load this chart.' });
+  await error.waitFor();
+  assert.equal(
+    await error.evaluate((node) => getComputedStyle(node).position),
+    'absolute',
+  );
+  await screenshot(page, 'chart-error');
+  await error.getByRole('button', { name: 'Retry' }).click();
+  await plot(card).waitFor();
+  await error.waitFor({ state: 'detached' });
+});
+
 async function openPlanningPrint(page) {
   await page.evaluate(() => {
     window.print = () => document.body.setAttribute('data-print-called', 'yes');
@@ -1270,6 +1332,7 @@ async function verifyPlanningPdf(page) {
     await footer.evaluate((node) => getComputedStyle(node).position),
     'fixed',
   );
+  await screenshot(page, 'overview-print');
   assert.equal(await planningPdfPages(page, 'planning-print.pdf'), 1);
   await page.emulateMedia({ media: 'screen' });
 }
