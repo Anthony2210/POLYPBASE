@@ -48,9 +48,15 @@ function evaluate(code, context) {
 }
 const catalogues = loadI18n().translations;
 
-function boxActions({ language = 'en', active = true, busy = false } = {}) {
+function boxActions({
+  language = 'en',
+  active = true,
+  busy = false,
+  details = false,
+} = {}) {
   const context = {
     canWriteLabData: true,
+    canEditDetails: details,
     canShowStatusButton: true,
     isBoxActive: active,
     isChangingBoxStatus: busy,
@@ -75,6 +81,16 @@ for (const language of ['fr', 'en']) {
     assert.deepEqual(
       Array.from(boxActions({ language, active: false }), (item) => item.label),
       ['qrLabelTitle', 'boxActivateAction'].map(
+        (key) => catalogues[language][key],
+      ),
+    );
+    // The admin details edit sits just before the tracking action.
+    assert.deepEqual(
+      Array.from(
+        boxActions({ language, active: false, details: true }),
+        (item) => item.label,
+      ),
+      ['qrLabelTitle', 'boxInfoEditAction', 'boxActivateAction'].map(
         (key) => catalogues[language][key],
       ),
     );

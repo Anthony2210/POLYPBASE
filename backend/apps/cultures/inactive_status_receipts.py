@@ -1,0 +1,61 @@
+"""Effective domain history, not the append-only audit journal."""
+
+from copy import copy
+
+EVENT = "box_inactive_status_repaired"
+
+
+def status_receipts(audits, *, box_ids):
+    return [
+        audit
+        for audit in audits
+        if isinstance(audit.metadata, dict)
+        and audit.metadata.get("event") == EVENT
+        and audit.metadata.get("version") == 1
+        and type(audit.metadata.get("box_id")) is int
+        and audit.metadata["box_id"] in box_ids
+        and audit.metadata.get("organization_id") == audit.organization_id
+        and audit.object_type == "box"
+        and audit.action == "update"
+        and isinstance(audit.metadata.get("audit_changes"), list)
+    ]
+
+
+def effective_status_audits(audits, *, box_ids):
+    """Overlay only the exact originals named by a scoped status repair receipt."""
+    receipts = status_receipts(audits, box_ids=box_ids)
+    if not receipts:
+        return audits
+    by_id = {audit.pk: audit for audit in audits}
+    replaced = {}
+    for receipt in sorted(receipts, key=lambda row: row.pk):
+        replaced[receipt.pk] = None
+        for change in receipt.metadata["audit_changes"]:
+            if not isinstance(change, dict) or type(change.get("id")) is not int:
+                continue
+            original = replaced.get(change["id"], by_id.get(change["id"]))
+            if (
+                original is None
+                or original.pk >= receipt.pk
+                or original.organization_id != receipt.organization_id
+                or original.object_type != "box"
+                or original.action != "update"
+                or not isinstance(original.metadata, dict)
+                or original.metadata != change.get("before")
+                or (
+                    "box_id" in original.metadata
+                    and original.metadata["box_id"] != receipt.metadata["box_id"]
+                )
+                or "after" not in change
+            ):
+                continue
+            after = change["after"]
+            if after is None:
+                replaced[original.pk] = None
+            elif isinstance(after, dict):
+                effective = copy(original)
+                effective.metadata = after
+                replaced[original.pk] = effective
+    return [
+        row for audit in audits if (row := replaced.get(audit.pk, audit)) is not None
+    ]

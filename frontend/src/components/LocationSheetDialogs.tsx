@@ -15,7 +15,8 @@ import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './LocationSheetDialogs.module.css';
 
-export function SheetDialog({
+// The type parameter is the element that receives the initial focus.
+export function SheetDialog<T extends HTMLElement = HTMLInputElement>({
   title,
   onClose,
   t,
@@ -24,12 +25,10 @@ export function SheetDialog({
   title: string;
   onClose: () => void;
   t: Translator;
-  children: (
-    controls: ReturnType<typeof useMutationDialog<HTMLInputElement>>,
-  ) => ReactNode;
+  children: (controls: ReturnType<typeof useMutationDialog<T>>) => ReactNode;
 }) {
   const id = useId();
-  const controls = useMutationDialog<HTMLInputElement>(false, onClose);
+  const controls = useMutationDialog<T>(false, onClose);
   return (
     <ModalPortal>
       <div className="modal-backdrop" role="presentation">

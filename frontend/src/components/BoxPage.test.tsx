@@ -181,6 +181,8 @@ async function renderBoxPageView({
   onOpenSpecies = vi.fn(),
   onBack = vi.fn(),
   onUpdatePlannedWeekday = vi.fn(),
+  onUpdateBoxDetails = vi.fn(async () => {}),
+  onRefreshMeasurementState = vi.fn(async () => makeBoxDetail()),
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
@@ -194,6 +196,10 @@ async function renderBoxPageView({
   onUpdatePlannedWeekday?: ComponentProps<
     typeof BoxPage
   >['onUpdatePlannedWeekday'];
+  onUpdateBoxDetails?: ComponentProps<typeof BoxPage>['onUpdateBoxDetails'];
+  onRefreshMeasurementState?: ComponentProps<
+    typeof BoxPage
+  >['onRefreshMeasurementState'];
 } = {}) {
   const page = (box: BoxItem | null, isLoading = false) => (
     <BoxPage
@@ -206,12 +212,13 @@ async function renderBoxPageView({
       onCreateMeasurement={onCreateMeasurement}
       isOperationCurrent={() => true}
       onUpdateMeasurement={vi.fn()}
-      onRefreshMeasurementState={vi.fn(async () => makeBoxDetail())}
+      onRefreshMeasurementState={onRefreshMeasurementState}
       onCorrectMovement={vi.fn()}
       onRefreshMovementState={vi.fn(async () => makeBoxDetail())}
       onMutateDnaValidation={vi.fn()}
       onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
       onUpdatePlannedWeekday={onUpdatePlannedWeekday}
+      onUpdateBoxDetails={onUpdateBoxDetails}
       onCreateSubculture={vi.fn()}
       onMoveBox={vi.fn(async () => makeBoxDetail())}
       onDeactivateBox={onDeactivateBox}
@@ -447,11 +454,11 @@ describe('BoxPage header', () => {
     ).toBeDefined();
   });
 
-  it('shows the server’s first record date, not the creation date', async () => {
+  it('shows the first record date when the entry date is unknown', async () => {
     const header = await renderBoxPage({
-      box: makeBox({ first_measurement_on: '2026-11-07' }),
+      box: makeBox({ entered_on: null, first_measurement_on: '2026-11-07' }),
     });
-    const dateField = header.getByText('Premier relevé')
+    const dateField = header.getByText('Début du suivi')
       .parentElement as HTMLElement;
     expect(dateField.querySelector('dd')?.textContent).toBe('7 nov. 2026');
   });
@@ -568,7 +575,7 @@ describe('BoxPage header actions by layout', () => {
         'Jour de relevé',
         'Température (°C)',
         'Salinité (PSU)',
-        'Premier relevé',
+        'Début du suivi',
       ]) {
         expect(header.getByText(label)).toBeDefined();
       }
@@ -591,7 +598,7 @@ describe('BoxPage header actions by layout', () => {
       ]) {
         expect(header.queryByText(label)).toBeNull();
       }
-      expect(header.getByText('Premier relevé')).toBeDefined();
+      expect(header.getByText('Début du suivi')).toBeDefined();
       if (device === 'phone') {
         await userEvent
           .setup()
@@ -1155,4 +1162,430 @@ describe('BoxPage measurement form', () => {
       );
     },
   );
+});
+
+describe('BoxPage note, tracking dates and details edit', () => {
+  const adminProfile = () =>
+    makeProfile({
+      memberships: [
+        {
+          organization: { id: 1, name: 'Demo Lab', slug: 'demo-lab' },
+          role: 'admin',
+          role_label: 'Administrateur',
+          is_responsable: false,
+        },
+      ],
+    });
+
+  function makeDetail(overrides: Partial<BoxDetail> = {}): BoxDetail {
+    return {
+      ...makeBox(),
+      notes: '',
+      deactivated_on: null,
+      can_edit_details: true,
+      can_edit_entered_on: true,
+      first_measurement_on: '2026-11-07',
+      ...overrides,
+    } as BoxDetail;
+  }
+
+  function headerValue(
+    header: Awaited<ReturnType<typeof renderBoxPage>>,
+    label: string,
+  ) {
+    const field = header.getByText(label).parentElement as HTMLElement;
+    return field.querySelector('dd')?.textContent;
+  }
+
+  async function openDetailsDialog(
+    header: Awaited<ReturnType<typeof renderBoxPage>>,
+  ) {
+    const user = userEvent.setup();
+    await user.click(
+      header.getByRole('button', {
+        name: layout === 'phone' ? /^Actions/ : /Plus d’actions/,
+      }),
+    );
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Modifier les informations' }),
+    );
+    return screen.getByRole('dialog', { name: 'Modifier les informations' });
+  }
+
+  function fields(dialog: HTMLElement) {
+    return {
+      note: within(dialog).getByLabelText('Note') as HTMLTextAreaElement,
+      date: within(dialog).getByLabelText('Début du suivi') as HTMLInputElement,
+      save: within(dialog).getByRole('button', { name: 'Enregistrer' }),
+    };
+  }
+
+  function descriptionOf(element: HTMLElement) {
+    return (element.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+  }
+
+  afterEach(() => {
+    layout = 'tablet';
+    cleanup();
+  });
+
+  it('shows the recorded entry date as the tracking start', async () => {
+    const header = await renderBoxPage({ box: makeDetail() });
+    expect(headerValue(header, 'Début du suivi')).toBe('1 nov. 2026');
+    expect(header.queryByText('Premier relevé')).toBeNull();
+    expect(header.queryByText('Fin du suivi')).toBeNull();
+  });
+
+  it('falls back to the missing-date text without entry date or record', async () => {
+    const header = await renderBoxPage({
+      box: makeDetail({ entered_on: null, first_measurement_on: null }),
+    });
+    expect(headerValue(header, 'Début du suivi')).toBe('aucune date');
+  });
+
+  it('shows the deactivation date as the tracking end of an inactive box', async () => {
+    const header = await renderBoxPage({
+      box: makeDetail({ status: 'inactive', deactivated_on: '2026-12-03' }),
+    });
+    expect(headerValue(header, 'Fin du suivi')).toBe('3 déc. 2026');
+  });
+
+  it('keeps the missing-date text when the end date is unknown', async () => {
+    const header = await renderBoxPage({
+      box: makeDetail({ status: 'inactive', deactivated_on: null }),
+    });
+    expect(headerValue(header, 'Fin du suivi')).toBe('aucune date');
+  });
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'shows the note to a technician on %s, without an edit action',
+    async (device) => {
+      layout = device;
+      const header = await renderBoxPage({
+        box: makeDetail({
+          notes: 'Demo note for the box.',
+          can_edit_details: false,
+          can_edit_entered_on: false,
+        }),
+      });
+      expect(header.getByText('Demo note for the box.')).toBeDefined();
+      const trigger = header.queryByRole('button', {
+        name: device === 'phone' ? /^Actions/ : /Plus d’actions/,
+      });
+      if (trigger) {
+        await userEvent.setup().click(trigger);
+        expect(
+          screen.queryByRole('menuitem', { name: 'Modifier les informations' }),
+        ).toBeNull();
+      }
+    },
+  );
+
+  it('shows the note of a transferred box with no edit action and no end date', async () => {
+    const header = await renderBoxPage({
+      // A forged capability must not reveal the action on a transferred box.
+      box: makeDetail({
+        status: 'transferred',
+        notes: 'Demo transferred note.',
+        deactivated_on: '2026-12-03',
+      }),
+      profile: adminProfile(),
+    });
+    expect(header.getByText('Demo transferred note.')).toBeDefined();
+    expect(header.queryByText('Fin du suivi')).toBeNull();
+    expect(header.queryByRole('button', { name: /Plus d’actions/ })).toBeNull();
+  });
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'lets an admin open the details edit on %s',
+    async (device) => {
+      layout = device;
+      const header = await renderBoxPage({
+        box: makeDetail({ notes: 'Demo note.' }),
+        profile: adminProfile(),
+      });
+      const dialog = await openDetailsDialog(header);
+      const { note, date } = fields(dialog);
+      expect(note.value).toBe('Demo note.');
+      expect(date.value).toBe('2026-11-01');
+      expect(document.activeElement).toBe(note);
+    },
+  );
+
+  it('offers the edit on an inactive box', async () => {
+    const header = await renderBoxPage({
+      box: makeDetail({ status: 'inactive' }),
+      profile: adminProfile(),
+    });
+    expect(await openDetailsDialog(header)).toBeDefined();
+  });
+
+  it('sends only the changed note with its expected value', async () => {
+    const onUpdateBoxDetails = vi.fn(async () => {});
+    const header = await renderBoxPage({
+      box: makeDetail({ notes: 'Old demo note.' }),
+      profile: adminProfile(),
+      onUpdateBoxDetails,
+    });
+    const dialog = await openDetailsDialog(header);
+    const { note, save } = fields(dialog);
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    const user = userEvent.setup();
+    await user.clear(note);
+    await user.type(note, 'New demo note.');
+    await user.click(save);
+    expect(onUpdateBoxDetails).toHaveBeenCalledWith(17, {
+      notes: 'New demo note.',
+      expected: { notes: 'Old demo note.' },
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('sends only the changed start date with its expected value', async () => {
+    const onUpdateBoxDetails = vi.fn(async () => {});
+    const header = await renderBoxPage({
+      box: makeDetail(),
+      profile: adminProfile(),
+      onUpdateBoxDetails,
+    });
+    const dialog = await openDetailsDialog(header);
+    const { date, save } = fields(dialog);
+    fireEvent.change(date, { target: { value: '2026-10-28' } });
+    await userEvent.setup().click(save);
+    expect(onUpdateBoxDetails).toHaveBeenCalledWith(17, {
+      entered_on: '2026-10-28',
+      expected: { entered_on: '2026-11-01' },
+    });
+  });
+
+  it('leaves an unknown start date empty with the first record as help', async () => {
+    const onUpdateBoxDetails = vi.fn(async () => {});
+    const header = await renderBoxPage({
+      box: makeDetail({ entered_on: null }),
+      profile: adminProfile(),
+      onUpdateBoxDetails,
+    });
+    expect(headerValue(header, 'Début du suivi')).toBe('7 nov. 2026');
+    const dialog = await openDetailsDialog(header);
+    const { note, date, save } = fields(dialog);
+    expect(date.value).toBe('');
+    expect(descriptionOf(date)).toBe(
+      'Date non renseignée. L’en-tête affiche le premier relevé, du 7 nov. 2026.',
+    );
+    // Editing only the note never writes the displayed first record date.
+    await userEvent.setup().type(note, 'Demo');
+    await userEvent.setup().click(save);
+    expect(onUpdateBoxDetails).toHaveBeenCalledWith(17, {
+      notes: 'Demo',
+      expected: { notes: '' },
+    });
+  });
+
+  it('sends a first start date with a null expected value', async () => {
+    const onUpdateBoxDetails = vi.fn(async () => {});
+    const header = await renderBoxPage({
+      box: makeDetail({ entered_on: null, first_measurement_on: null }),
+      profile: adminProfile(),
+      onUpdateBoxDetails,
+    });
+    const dialog = await openDetailsDialog(header);
+    const { date, save } = fields(dialog);
+    expect(descriptionOf(date)).toBe(
+      'Date non renseignée. Aucun relevé n’est enregistré pour cette boîte.',
+    );
+    fireEvent.change(date, { target: { value: '2026-10-28' } });
+    await userEvent.setup().click(save);
+    expect(onUpdateBoxDetails).toHaveBeenCalledWith(17, {
+      entered_on: '2026-10-28',
+      expected: { entered_on: null },
+    });
+  });
+
+  it('refuses to clear a recorded start date without calling the API', async () => {
+    const onUpdateBoxDetails = vi.fn(async () => {});
+    const header = await renderBoxPage({
+      box: makeDetail(),
+      profile: adminProfile(),
+      onUpdateBoxDetails,
+    });
+    const dialog = await openDetailsDialog(header);
+    const { date, save } = fields(dialog);
+    fireEvent.change(date, { target: { value: '' } });
+    await userEvent.setup().click(save);
+    expect(onUpdateBoxDetails).not.toHaveBeenCalled();
+    expect(date.getAttribute('aria-invalid')).toBe('true');
+    expect(descriptionOf(date)).toBe(
+      'Une date enregistrée ne peut pas être effacée.',
+    );
+  });
+
+  it('disables the start date of a transplanted box with the transplant date', async () => {
+    const onUpdateBoxDetails = vi.fn(async () => {});
+    const header = await renderBoxPage({
+      box: makeDetail({ can_edit_entered_on: false, notes: 'Demo' }),
+      profile: adminProfile(),
+      onUpdateBoxDetails,
+    });
+    const dialog = await openDetailsDialog(header);
+    const { note, date, save } = fields(dialog);
+    expect(date.disabled).toBe(true);
+    expect(descriptionOf(date)).toBe(
+      'Fixé par le repiquage du 1 nov. 2026. Cette date n’est pas modifiable.',
+    );
+    await userEvent.setup().type(note, ' note');
+    await userEvent.setup().click(save);
+    expect(onUpdateBoxDetails).toHaveBeenCalledWith(17, {
+      notes: 'Demo note',
+      expected: { notes: 'Demo' },
+    });
+  });
+
+  it.each([
+    [
+      'box_entered_on_in_future',
+      {},
+      'Le début du suivi ne peut pas être dans le futur.',
+    ],
+    [
+      'box_entered_on_after_first_measurement',
+      { first_measurement_on: '2026-11-07' },
+      'Le début du suivi ne peut pas être après le premier relevé, du 7 nov. 2026.',
+    ],
+    [
+      'box_entered_on_after_movement',
+      { first_movement_on: '2026-11-05' },
+      'Le début du suivi ne peut pas être après le premier déplacement, du 5 nov. 2026.',
+    ],
+    [
+      'box_entered_on_after_historical_movement',
+      { first_historical_movement_week_end: '2026-11-08' },
+      'Le début du suivi ne peut pas être après la semaine d’un déplacement reconstitué, terminée le 8 nov. 2026.',
+    ],
+    [
+      'box_entered_on_after_subculture',
+      { first_subculture_on: '2026-11-04' },
+      'Le début du suivi ne peut pas être après un repiquage depuis cette boîte, le 4 nov. 2026.',
+    ],
+    [
+      'box_entered_on_set_by_transplant',
+      { transplant_on: '2026-11-02' },
+      'Fixé par le repiquage du 2 nov. 2026. Cette date n’est pas modifiable.',
+    ],
+  ] as const)(
+    'shows the %s refusal next to the start date',
+    async (code, blocking, message) => {
+      const onUpdateBoxDetails = vi.fn(async () => {
+        throw new ApiError(400, 'Bad Request', {
+          code,
+          entered_on: ['Refused.'],
+          ...blocking,
+        });
+      });
+      const header = await renderBoxPage({
+        box: makeDetail(),
+        profile: adminProfile(),
+        onUpdateBoxDetails,
+      });
+      const dialog = await openDetailsDialog(header);
+      const { date, save } = fields(dialog);
+      fireEvent.change(date, { target: { value: '2026-11-20' } });
+      await userEvent.setup().click(save);
+      await waitFor(() => expect(descriptionOf(date)).toBe(message));
+      expect(date.getAttribute('aria-invalid')).toBe('true');
+      expect(date.value).toBe('2026-11-20');
+      // Editing the field clears the refusal.
+      fireEvent.change(date, { target: { value: '2026-10-20' } });
+      expect(date.getAttribute('aria-invalid')).toBe('false');
+    },
+  );
+
+  it.each([
+    [
+      new ApiError(403, 'Forbidden', {}),
+      'Seul un administrateur peut modifier les informations de cette boîte. Merci de contacter un administrateur.',
+    ],
+    [
+      new ApiError(409, 'Conflict', { code: 'box_transferred' }),
+      'Cette boîte a été transférée : ses informations ne sont plus modifiables.',
+    ],
+    [new ApiError(404, 'Not Found', {}), 'Boîte introuvable'],
+  ])('shows a box-level refusal in the dialog (%s)', async (error, message) => {
+    const header = await renderBoxPage({
+      box: makeDetail(),
+      profile: adminProfile(),
+      onUpdateBoxDetails: vi.fn(async () => {
+        throw error;
+      }),
+    });
+    const dialog = await openDetailsDialog(header);
+    const { note, save } = fields(dialog);
+    await userEvent.setup().type(note, 'Demo');
+    await userEvent.setup().click(save);
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      message,
+    );
+    expect(note.value).toBe('Demo');
+  });
+
+  it('keeps typed values on a conflict and shows the current ones', async () => {
+    const onUpdateBoxDetails = vi
+      .fn<ComponentProps<typeof BoxPage>['onUpdateBoxDetails']>()
+      .mockRejectedValueOnce(
+        new ApiError(409, 'Conflict', {
+          code: 'box_details_changed',
+          fields: ['notes'],
+          current: {
+            notes: 'Note saved by a colleague.',
+            volume_liters: null,
+            entered_on: '2026-10-30',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(undefined);
+    const onRefreshMeasurementState = vi.fn(async () => makeBoxDetail());
+    const header = await renderBoxPage({
+      box: makeDetail({ notes: 'Old demo note.' }),
+      profile: adminProfile(),
+      onUpdateBoxDetails,
+      onRefreshMeasurementState,
+    });
+    const dialog = await openDetailsDialog(header);
+    const { note, date, save } = fields(dialog);
+    const user = userEvent.setup();
+    await user.clear(note);
+    await user.type(note, 'My demo note.');
+    await user.click(save);
+    expect(
+      (await within(dialog).findByText(/modifiées entre-temps/)).textContent,
+    ).toBe(
+      'Ces informations ont été modifiées entre-temps. Vos saisies sont conservées : comparez-les aux valeurs actuelles avant d’enregistrer.',
+    );
+    expect(note.value).toBe('My demo note.');
+    expect(descriptionOf(note)).toBe(
+      'Valeur actuelle : Note saved by a colleague.',
+    );
+    // An untouched field follows the current value.
+    expect(date.value).toBe('2026-10-30');
+    expect(onRefreshMeasurementState).toHaveBeenCalledWith(17);
+    await user.click(save);
+    expect(onUpdateBoxDetails).toHaveBeenLastCalledWith(17, {
+      notes: 'My demo note.',
+      expected: { notes: 'Note saved by a colleague.' },
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('shows the saved note after the page receives the refreshed box', async () => {
+    const view = await renderBoxPageView({
+      box: makeDetail(),
+      profile: adminProfile(),
+    });
+    expect(view.container.querySelector('.box-header-note')).toBeNull();
+    view.refreshBox(makeDetail({ notes: 'Saved demo note.' }));
+    expect(view.header.getByText('Saved demo note.')).toBeDefined();
+  });
 });

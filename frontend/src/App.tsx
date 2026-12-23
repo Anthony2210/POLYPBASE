@@ -169,6 +169,7 @@ import {
   getProfileLabels,
 } from './utils/presentationLabels';
 import type { QrLabelItem } from './utils/qrLabels';
+import type { BoxDetailsPayload } from './utils/boxDetailsEdit';
 import { isBoxLocationChangedError } from './utils/boxErrors';
 import { isRouteRequestCurrent } from './utils/routeSafety';
 import { isSharedPath, navigateShared } from './utils/boxSharing';
@@ -2733,6 +2734,25 @@ export default function App() {
     });
   }
 
+  // Admin-only write; Django decides and its refusals surface to the dialog.
+  async function updateBoxDetails(boxId: number, payload: BoxDetailsPayload) {
+    const { apiPatch, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation();
+    const detail = await apiPatch<BoxDetail>(
+      `/api/boxes/${boxId}/details/`,
+      payload,
+    );
+    assertCurrent();
+    const publication = commit(boxId);
+    publication.setData((current) => ({
+      ...mergeBoxDetail(current, detail),
+      overview: null,
+    }));
+    await publication.reconcile();
+    assertCurrent();
+  }
+
   function scheduleOverviewPlanningRefresh() {
     if (overviewPlanningRefreshRef.current != null) {
       clearTimeout(overviewPlanningRefreshRef.current);
@@ -3991,6 +4011,7 @@ export default function App() {
                     onMutateDnaValidation={mutateDnaValidation}
                     onRefreshDnaValidation={refreshDnaValidation}
                     onUpdatePlannedWeekday={updatePlannedWeekday}
+                    onUpdateBoxDetails={updateBoxDetails}
                     onCreateSubculture={createSubculture}
                     onMoveBox={moveBox}
                     onDeactivateBox={deactivateBox}

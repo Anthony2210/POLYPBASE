@@ -409,14 +409,6 @@
         "5"
       ]
     },
-    "src/styles/pages/exports-labels.css": {
-      "font-size": [
-        "1.15rem"
-      ],
-      "z-index": [
-        "16"
-      ]
-    },
     "src/styles/pages/pilotage.css": {
       "--scan-frame-height": [
         "110px"
