@@ -21,6 +21,7 @@ SPECIES_LABELS = (
 )
 MOVEMENT_LABELS = (
     "apps.cultures.test_movement_insertions",
+    "apps.cultures.test_movement_week_correction",
     "apps.cultures.test_movement_removals",
     "apps.cultures.test_movement_removal_history",
     "apps.cultures.test_historical_movements_postgres_ci",
@@ -47,6 +48,12 @@ MOVEMENT_INSERTION_REQUIRED = {
     for method in (
         "test_two_insertions_with_one_revision_only_commit_once",
         "test_add_column_forward_is_no_rewrite_and_reverse_preserves_history",
+    )
+} | {
+    f"{MOVEMENT_LABELS[1]}.MovementWeekCorrectionPostgresTests.{method}"
+    for method in (
+        "test_two_corrections_into_the_same_free_week_commit_once",
+        "test_correction_racing_an_insertion_into_the_same_week",
     )
 }
 BOX_LABELS = ("apps.cultures.test_box_1902_correction_v2_postgres",)
