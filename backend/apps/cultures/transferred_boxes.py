@@ -22,7 +22,7 @@ from .models import Box, BoxOwnershipEpisode
 
 BOX_TRANSFERRED = "box_transferred"
 TRANSFERRED_MESSAGE = _(
-    "This box has been transferred to another institution. Its history is read-only."
+    "This box was transferred to another institution. Its history can no longer be edited."
 )
 
 

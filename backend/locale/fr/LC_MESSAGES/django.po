@@ -395,5 +395,5 @@ msgstr "Champ inattendu."
 msgid "Transferred"
 msgstr "Transférée"
 
-msgid "This box has been transferred to another institution. Its history is read-only."
-msgstr "Cette boîte a été transférée à une autre structure. Son historique est en lecture seule."
+msgid "This box was transferred to another institution. Its history can no longer be edited."
+msgstr "Cette boîte a été transférée à une autre structure. Son historique n’est plus modifiable."
