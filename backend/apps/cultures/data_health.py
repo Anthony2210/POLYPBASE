@@ -174,7 +174,7 @@ def check_box_location_pointer_inconsistency(*, organization_id, example_limit):
         | Q(thermal_zone__isnull=False, open_periods=0)
         | Q(thermal_zone__isnull=False, open_periods__gt=0, open_pointer=False)
         | (
-            Q(status=Box.Status.INACTIVE)
+            Q(status__in=(Box.Status.INACTIVE, Box.Status.TRANSFERRED))
             & (Q(thermal_zone__isnull=False) | Q(open_periods__gt=0))
         )
     )
@@ -198,6 +198,10 @@ def check_box_location_pointer_inconsistency(*, organization_id, example_limit):
             row["thermal_zone_id"] is not None or row["open_periods"] > 0
         ):
             issues.append("inactive_with_location")
+        if row["status"] == Box.Status.TRANSFERRED and (
+            row["thermal_zone_id"] is not None or row["open_periods"] > 0
+        ):
+            issues.append("transferred_with_location")
         examples.append({"id": row["pk"], "issues": issues})
     return _finish("box_location_pointer_inconsistency", count, examples)
 
@@ -388,6 +392,34 @@ def check_ownership_identity_mismatch(*, organization_id, example_limit):
     return _ids("identity_mismatch", mismatches, example_limit, severity=WARNING)
 
 
+def check_closed_episode_box_not_transferred(*, organization_id, example_limit):
+    """Live boxes whose latest ownership episode ended but not marked transferred.
+
+    Source: transferred_boxes (a row whose latest episode ended no longer holds
+    the Box, and every write on it is refused as on a transferred Box). The
+    status and the ownership chain disagree; nothing is repaired here.
+    """
+    latest_ended = Exists(
+        BoxOwnershipEpisode.objects.filter(
+            local_box_id=OuterRef("pk"), ended_at__isnull=False
+        ).exclude(
+            Exists(
+                BoxOwnershipEpisode.objects.filter(
+                    local_box_id=OuterRef("local_box_id"),
+                    sequence__gt=OuterRef("sequence"),
+                )
+            )
+        )
+    )
+    qs = (
+        _boxes(organization_id)
+        .filter(merged_into__isnull=True)
+        .exclude(status=Box.Status.TRANSFERRED)
+        .filter(latest_ended)
+    )
+    return _ids("closed_episode_box_not_transferred", qs, example_limit)
+
+
 def check_box_without_global_id(*, organization_id, example_limit):
     """Report unmerged boxes that still use numeric QR links, without assigning IDs."""
     legacy_boxes = _boxes(organization_id).filter(
@@ -406,6 +438,7 @@ ENGINE_CHECKS = (
     check_merge_cycle,
     check_unlinked_box_identity,
     check_ownership_identity_mismatch,
+    check_closed_episode_box_not_transferred,
     check_box_without_global_id,
 )
 

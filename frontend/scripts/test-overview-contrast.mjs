@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { globalSelectorText } from './css-module-text.mjs';
 
 const readSource = (relativePath) =>
   readFileSync(new URL(relativePath, import.meta.url), 'utf8');
 const tokensCss = readSource('../src/styles/tokens.css');
-const overviewCss = readSource('../src/styles/pages/overview.css');
+const overviewCss = globalSelectorText(
+  readSource('../src/components/OverviewView.module.css'),
+);
 
 const normalize = (value) =>
   value
@@ -129,7 +132,7 @@ function contrast(foreground, background) {
 }
 
 const statusSelector =
-  ':where(.overview-summary-actions button, .overview-box-summary-priority)';
+  ':where(.overview-summary-actions button, .overview-box-summary)';
 const controls = [
   {
     name: 'summary',
@@ -278,10 +281,10 @@ test('counter labels are italic and cards use a neutral header with a status-col
   expectDeclarations('.overview-box-summary > header', {
     background: 'var(--color-surface)',
   });
-  expectDeclarations('.overview-box-summary-priority:not(.is-neutral)', {
+  expectDeclarations('.overview-box-summary:not(.is-neutral)', {
     border: 'var(--space-half) solid var(--status-color)',
   });
-  expectDeclarations('.overview-filters, .overview-box-summary', {
+  expectDeclarations('.overview-box-summary', {
     border: '1px solid var(--color-line)',
   });
 });

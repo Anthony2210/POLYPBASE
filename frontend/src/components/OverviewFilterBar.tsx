@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Translator } from '../i18n';
 import FilterBar from './FilterBar';
 import type { OverviewGrouping } from './overviewPlanning';
+import styles from './OverviewFilterBar.module.css';
 
 export type OverviewSortOrder = 'oldest' | 'newest';
 
@@ -29,12 +30,7 @@ export default function OverviewFilterBar({
       showingLabel={t('overviewShowing')}
       onReset={onReset}
       resetLabel={t('overviewResetFilters')}
-      className={
-        includeLocation
-          ? 'overview-filters overview-filters-priority overview-filters-with-location'
-          : 'overview-filters overview-filters-priority'
-      }
-      headerClassName="overview-filters-header"
+      className={`overview-filters ${styles.root}${includeLocation ? ` ${styles.withLocation}` : ''}`}
       fieldsClassName="overview-filter-fields"
     >
       {children}

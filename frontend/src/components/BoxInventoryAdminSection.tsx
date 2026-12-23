@@ -850,7 +850,9 @@ export default function BoxInventoryAdminSection({
             const isActiveWithoutLocation =
               box.status === 'active' && box.thermal_zone == null;
             const currentZone =
-              box.status === 'inactive' ? null : box.thermal_zone;
+              box.status === 'inactive' || box.status === 'transferred'
+                ? null
+                : box.thermal_zone;
             const measurement = box.latest_measurement;
             const isSelected = selectedBoxes.has(box.id);
             const measurementAge = getDeactivationSuggestionAge(
@@ -970,7 +972,8 @@ export default function BoxInventoryAdminSection({
                     >
                       {t('commonAssignLocation')}
                     </button>
-                  ) : box.status === 'inactive' ? (
+                  ) : box.status === 'inactive' ||
+                    box.status === 'transferred' ? (
                     box.last_location ? (
                       <span className="box-inventory-last-location">
                         <small>{t('commonLastKnownLocation')}</small>

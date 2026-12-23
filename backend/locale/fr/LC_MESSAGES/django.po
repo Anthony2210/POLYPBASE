@@ -429,3 +429,9 @@ msgstr "La date d’entrée ne peut pas être postérieure à un repiquage fait 
 #: apps/cultures/automatic_box_creation.py apps/cultures/box_details.py
 msgid "The volume cannot be negative."
 msgstr "Le volume ne peut pas être négatif."
+
+msgid "Transferred"
+msgstr "Transférée"
+
+msgid "This box was transferred to another institution. Its history can no longer be edited."
+msgstr "Cette boîte a été transférée à une autre structure. Son historique n’est plus modifiable."

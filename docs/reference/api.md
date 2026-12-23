@@ -83,6 +83,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/measurements/` | `GET`, `POST` | `apps.cultures.api_views.BoxMeasurementListCreateAPIView` |
 | `/api/boxes/<int:box_id>/measurements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMeasurementDetailAPIView` |
 | `/api/boxes/<int:box_id>/missing-measurement-weeks/` | `GET` | `apps.cultures.missing_measurement_weeks_api.BoxMissingMeasurementWeeksAPIView` |
+| `/api/boxes/<int:box_id>/modifications/` | `GET` | `apps.audit.box_modifications_api.BoxModificationsAPIView` |
 | `/api/boxes/<int:box_id>/move/` | `POST` | `apps.cultures.api_views.BoxMoveAPIView` |
 | `/api/boxes/<int:box_id>/movements/` | `POST` | `apps.cultures.api_views.BoxMovementInsertAPIView` |
 | `/api/boxes/<int:box_id>/movements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMovementDetailAPIView` |

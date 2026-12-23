@@ -69,6 +69,15 @@ class SourceAdminAuthorityTests(TestCase):
         self.assertEqual(mail.outbox[-1].to, ["recipient@example.test"])
         self.assertIn("Synthetic source lab", mail.outbox[-1].body)
 
+    def test_a_transferred_box_can_still_be_shared(self):
+        # Decision of December 22, 2026: new shares stay possible; the frozen
+        # sender history bounds what they show.
+        Box.objects.filter(pk=self.w.box.pk).update(
+            status=Box.Status.TRANSFERRED, thermal_zone=None
+        )
+        response = self.post(self.w.admin, self.w.source)
+        self.assertEqual(response.status_code, 201, response.content)
+
     def test_roles_without_admin_authority_are_refused(self):
         w = self.w
         cases = {

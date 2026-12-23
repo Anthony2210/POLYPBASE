@@ -34,6 +34,7 @@ The UI cannot verify the printer's output. After print preparation succeeds and 
 | `pending_review` | A box from historical data, labeled “À vérifier” (“Pending”). A review can set it to `active` or `inactive`; the normal workflow does not return it to this state. |
 | `active` | A box being tracked. Normal manual creation requires an active zone in the same institution. |
 | `inactive` | Tracking has stopped. No new records are accepted; an authorized user can still correct an existing historical record. |
+| `transferred` | The box left the institution through a donation. Its history here is read-only: see [Transferred boxes](#transferred-boxes). No route sets this status yet. |
 
 Do not infer status from location alone or from the latest record date. Inventory suggestions are guidance, never automatic transitions.
 
@@ -44,6 +45,14 @@ Deactivating an active box requires the reason specified by the model. It closes
 Reactivating an inactive box requires an explicitly selected active zone in the same institution. This opens a new location period; the old location is never restored automatically.
 
 Historical status review from `pending_review -> active` exceptionally allows a box with no location. This exception does not apply to normal manual creation or reactivation. Such a box must remain identifiable as active with no location until one is assigned explicitly.
+
+## Transferred boxes
+
+A transferred box has no current location (a database constraint, emulated by triggers on SQLite) and its history at the sender ends on the given or shipped date. Migration `cultures.0036_box_transferred_status` refuses a rollback while a transferred row exists.
+
+- Every write is refused, historical corrections included, with `409` and `{"code": "box_transferred"}`: records, record and movement corrections, past movement insertion, movement removal, moves, lifecycle actions, planned weekday, subculture, DNA validation, label confirmation, CSV import, donation and the Django admin. The guard in `apps.cultures.transferred_boxes` runs under the Box row lock and also refuses a box whose latest ownership episode has ended.
+- Reads keep the history: the box is out of stock and out of active counts, listed last in the inventory, shown in search only under All, excluded from the labels to print, and has no missing record weeks. A reader share of it never shows anything after the end of the sender's history.
+- A species code change or a strain species reassignment treats it as an inactive box.
 
 ## Current and historical locations
 

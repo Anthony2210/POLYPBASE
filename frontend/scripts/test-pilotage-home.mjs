@@ -47,11 +47,15 @@ test('idle and active search states switch recent content correctly', () => {
   assert.match(pilotageSource, /const hasSearch = Boolean\(search\.trim\(\)\)/);
   assert.match(
     pilotageSource,
-    /\{\(?\s*!hasSearch \|\| isPhoneLayout\)?\s*\?\s*\(\s*<RecentAccessList/s,
+    /const hasSuggestionQuery = hasBoxSearchSuggestionsQuery\(search\)/,
   );
   assert.match(
     pilotageSource,
-    /\{hasSearch && !isBoxCollectionReady \? \(\s*<BoxSearchStatus[^>]*\/>\s*\) : hasSearch \? \(\s*<SuggestionList/s,
+    /\{\(?\s*!hasSuggestionQuery \|\| isPhoneLayout\)?\s*\?\s*\(\s*<RecentAccessList/s,
+  );
+  assert.match(
+    pilotageSource,
+    /\{hasSuggestionQuery && !isBoxCollectionReady \? \(\s*<BoxSearchStatus[^>]*\/>\s*\) : hasSuggestionQuery \? \(\s*<SuggestionList/s,
   );
 });
 
@@ -64,17 +68,12 @@ test('zero results render explicit feedback and a clear action', () => {
   assert.match(suggestionSource, /t\('searchClear'\)/);
 });
 
-test('desktop and tablet show total results while rendering at most fifteen', () => {
+test('desktop and tablet show total results while rendering fifteen initially with load more', () => {
   assert.match(pilotageSource, /const PILOTAGE_RESULT_LIMIT = 15/);
-  assert.match(
-    pilotageSource,
-    /filteredResults\.slice\(\s*0,\s*isPhoneLayout \? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT,?\s*\)/,
-  );
+  assert.match(pilotageSource, /filteredResults\.slice\(0, resultLimit\)/);
   assert.match(pilotageSource, /totalCount=\{filteredResults\.length\}/);
-  assert.doesNotMatch(
-    pilotageSource + suggestionSource,
-    /searchMoreResults|search-results-overflow/,
-  );
+  assert.match(suggestionSource, /searchResultsShownOfTotal/);
+  assert.match(suggestionSource, /searchShowMore/);
 });
 
 test('restored phone search shows its query and filtered suggestions immediately', () => {
@@ -164,7 +163,10 @@ test('desktop and tablet use one in-flow semantic result surface', () => {
     pilotageCss,
     /\.pilotage-search-surface \.suggestion-panel\s*\{[^}]*border-top:\s*1px solid var\(--color-line\)/s,
   );
-  assert.match(pilotageCss, /\.suggestion-list\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.doesNotMatch(
+    pilotageCss,
+    /\.suggestion-list\s*\{[^}]*overflow-y:\s*auto/s,
+  );
   assert.match(
     pilotageSource,
     /clearLabel=\{t\('searchClear'\)\}[\s\S]*?variant="control-deck"/,
@@ -691,6 +693,7 @@ test('App imports the actual default module once and wires Pilotage props', () =
   assert.equal(result.props.restoredSearchFilter, 'inactive');
   const mapping = {
     activeOrganizationId: 'activeOrganizationId',
+    onRequestBoxCollection: 'requestBoxCollection',
     onRetryBoxCollection: 'requestBoxCollectionRetry',
     onResolveBoxCode: 'findBoxIdByCode',
     isLoading: 'isLoading',

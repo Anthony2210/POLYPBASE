@@ -314,7 +314,7 @@ class BoxStrainNameTests(TestCase):
             self.record_name(box, "en", box.strain.code + " name")
         for size in (1, len(boxes)):
             with self.subTest(size=size):
-                with self.assertNumQueries(8):
+                with self.assertNumQueries(9):
                     response = self.get("api_box_list", client=client, limit=size)
                 self.assertEqual(response.status_code, 200)
                 rows = response.json()["results"]

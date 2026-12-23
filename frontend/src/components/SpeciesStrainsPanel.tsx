@@ -448,8 +448,11 @@ function SpeciesBoxRow({
   t: Translator;
 }) {
   const status = getBoxStatusPresentation(box.status, language);
-  // As in the Inventory, an inactive Box has no current location.
-  const currentZone = box.status === 'inactive' ? null : box.thermal_zone;
+  // As in the Inventory, an inactive or transferred Box has no current location.
+  const currentZone =
+    box.status === 'inactive' || box.status === 'transferred'
+      ? null
+      : box.thermal_zone;
   const measurement = box.latest_measurement;
   return (
     <article

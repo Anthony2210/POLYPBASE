@@ -676,7 +676,12 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
     # Dependencies ------------------------------------------------------------
     affected_ids = [item["id"] for item in affected]
     affected_codes = [item["current_local_id"] for item in affected]
-    live = [item for item in affected if item["status"] != Box.Status.INACTIVE]
+    # A transferred Box is recoded like an inactive one: no label to review.
+    live = [
+        item
+        for item in affected
+        if item["status"] not in (Box.Status.INACTIVE, Box.Status.TRANSFERRED)
+    ]
     renamed_strain_codes = sorted({strain_codes[pk] for pk in proposed_strain_codes})
     dependencies = [
         {

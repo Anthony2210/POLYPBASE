@@ -519,3 +519,9 @@ msgstr "The entry date cannot be after a transplant from the box."
 #: apps/cultures/automatic_box_creation.py apps/cultures/box_details.py
 msgid "The volume cannot be negative."
 msgstr "The volume cannot be negative."
+
+msgid "Transferred"
+msgstr "Transferred"
+
+msgid "This box was transferred to another institution. Its history can no longer be edited."
+msgstr "This box was transferred to another institution. Its history can no longer be edited."

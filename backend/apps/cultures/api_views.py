@@ -99,6 +99,7 @@ from .models import (
     Box,
     BoxLabelPrintState,
     BoxLineage,
+    BoxLocalIdAlias,
     BoxLocation,
     BoxMovement,
     LocationBlock,
@@ -165,6 +166,7 @@ from .record_period_temperature import (
     page_record_period_payloads,
 )
 from .temperature_setpoints import box_setpoint_weeks
+from .transferred_boxes import BOX_TRANSFERRED, BoxTransferredError
 from .box_codes import lock_local_id_registry, preview_box_codes
 from .box_identity import box_strain_display_names
 from .automatic_box_creation import (
@@ -295,6 +297,13 @@ def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
                 "movements",
                 queryset=_recorded_movements(),
             ),
+            Prefetch(
+                "local_id_aliases",
+                queryset=BoxLocalIdAlias.objects.filter(
+                    box__organization_id__in=organization_ids,
+                ).order_by("pk"),
+                to_attr="list_local_id_aliases",
+            ),
             "tags",
         )
         .filter(organization_id__in=organization_ids)
@@ -363,6 +372,13 @@ def box_list_queryset_for_user(user, organization_ids=None):
                 "biological_measurements",
                 queryset=latest_measurements,
                 to_attr="list_latest_measurements",
+            ),
+            Prefetch(
+                "local_id_aliases",
+                queryset=BoxLocalIdAlias.objects.filter(
+                    box__organization_id__in=organization_ids,
+                ).order_by("pk"),
+                to_attr="list_local_id_aliases",
             ),
         )
         .filter(organization_id__in=organization_ids, merged_into__isnull=True)
@@ -1566,11 +1582,13 @@ class BoxListAPIView(generics.ListAPIView):
         if not organization_ids:
             return Box.objects.none()
         if self.get_serializer_class() is BoxLabelSerializer:
-            # Keep all statuses: a previously selected inactive box is still printable.
+            # Keep inactive boxes: a previously selected one is still printable.
+            # A transferred box has left: its label is no longer this institution's.
             queryset = (
                 Box.objects.filter(
                     organization_id__in=organization_ids, merged_into__isnull=True
                 )
+                .exclude(status=Box.Status.TRANSFERRED)
                 .select_related("strain__species", "thermal_zone")
                 .prefetch_related(
                     Prefetch(
@@ -1759,7 +1777,8 @@ def _order_box_inventory(queryset):
             When(status=Box.Status.PENDING_REVIEW, then=0),
             When(status=Box.Status.ACTIVE, then=1),
             When(status=Box.Status.INACTIVE, then=2),
-            default=3,
+            When(status=Box.Status.TRANSFERRED, then=3),
+            default=4,
             output_field=IntegerField(),
         )
     ).order_by("inventory_status_order", "global_code")
@@ -1770,7 +1789,11 @@ def _count_filtered_inventory(queryset, status_filter):
     if status_filter == Box.Status.PENDING_REVIEW:
         total = queryset.order_by().count()
         return total, total
-    if status_filter in (Box.Status.ACTIVE, Box.Status.INACTIVE):
+    if status_filter in (
+        Box.Status.ACTIVE,
+        Box.Status.INACTIVE,
+        Box.Status.TRANSFERRED,
+    ):
         return queryset.order_by().count(), 0
     counts = queryset.order_by().aggregate(
         total_count=Count("pk"),
@@ -2031,6 +2054,16 @@ class AdminBoxInventoryBatchQualifyAPIView(APIView):
                         "has_location": qualified_box.thermal_zone_id is not None,
                     }
                 successes.append(success_item)
+            except BoxTransferredError as exc:
+                # Per-item outcome like the others; the batch itself succeeds.
+                failures.append(
+                    {
+                        "box_id": box_id,
+                        "global_code": global_code,
+                        "error": str(exc.detail["detail"]),
+                        "code": BOX_TRANSFERRED,
+                    }
+                )
             except DjangoValidationError as exc:
                 failures.append(
                     {

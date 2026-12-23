@@ -210,6 +210,9 @@ class Box(models.Model):
         PENDING_REVIEW = "pending_review", _("À vérifier")
         ACTIVE = "active", "Active"
         INACTIVE = "inactive", _("Inactive")
+        # Given or shipped to another institution: this row is read-only and
+        # its history ends there. Only a donation step may set it.
+        TRANSFERRED = "transferred", _("Transferred")
 
     organization = models.ForeignKey(
         "organizations.Organization",
@@ -476,6 +479,11 @@ class Box(models.Model):
                 fields=["organization", "global_identity"],
                 condition=Q(merged_into__isnull=True, global_identity__isnull=False),
                 name="unique_live_box_global_identity_per_organization",
+            ),
+            # A transferred Box has left this institution: no current location.
+            models.CheckConstraint(
+                condition=~Q(status="transferred") | Q(thermal_zone__isnull=True),
+                name="transferred_box_has_no_location",
             ),
         ]
         indexes = [

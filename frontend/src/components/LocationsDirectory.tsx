@@ -11,6 +11,7 @@ import {
 } from '../utils/temperatureThresholds';
 import { parseZoneTemperature } from '../utils/thermalZoneOrdering';
 import FilterBar from './FilterBar';
+import GroupHeading from './GroupHeading';
 import LocationCard from './LocationCard';
 import styles from './LocationsDirectory.module.css';
 import PageLoader from './PageLoader';
@@ -239,9 +240,9 @@ export function ZonesView({
                   : `${number.format(entries[0].target)} °C`;
             return (
               <section key={`${grouping}:${key}`}>
-                <h2 className="overview-group-heading">
+                <GroupHeading>
                   {title} ({entries.length})
-                </h2>
+                </GroupHeading>
                 <div
                   className={
                     isDesktop

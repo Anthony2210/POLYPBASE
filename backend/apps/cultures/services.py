@@ -13,6 +13,7 @@ from apps.taxonomy.scoping import eligible_strains
 
 from .box_codes import allocate_box_codes, lock_local_id_registry
 from .polyp_state import resolve_current_polyp_state
+from .transferred_boxes import refuse_transferred_box
 from .models import (
     Box,
     BoxGlobalIdentity,
@@ -84,7 +85,8 @@ def check_ordinary_movement_week(*, box, moved_at, movement=None):
 def _locked_box(box, *, organization=None):
     """Lock and reload the box; with an organization, only within it.
 
-    Raise Box.DoesNotExist when the box no longer belongs to that organization.
+    Raise Box.DoesNotExist when the box no longer belongs to that organization,
+    and BoxTransferredError when it was transferred: every caller writes.
     """
     lock_local_id_registry()
     rows = (
@@ -100,7 +102,7 @@ def _locked_box(box, *, organization=None):
         raise ValidationError(
             "A merged identity is read-only. Reload the canonical culture."
         )
-    return box
+    return refuse_transferred_box(box)
 
 
 def _close_current_locations(*, box, ended_at=None, end_date_unknown=False):

@@ -32,6 +32,7 @@ from .movement_corrections import (
 )
 from .movement_history_locks import lock_movement_history
 from .movement_period_proof import prove_movement_period_links
+from .transferred_boxes import refuse_transferred_box
 
 PARIS = MOVEMENT_WEEK_TIME_ZONE
 DEACTIVATION = f"{Box.Status.ACTIVE}->{Box.Status.INACTIVE}"
@@ -448,6 +449,7 @@ def insert_box_movement(*, box_id, organization_ids, user, data):
             box_id=box_id, organization_ids=organization_ids, for_update=True
         )
         _authorize(user, box)
+        refuse_transferred_box(box)
         movements, periods = lock_movement_history(box)
         destination = ThermalZone.objects.filter(
             pk=values["to_thermal_zone_id"],

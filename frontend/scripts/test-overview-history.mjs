@@ -1638,6 +1638,8 @@ function loadOverview(overrides = {}) {
     ),
     './BiologicalTrendChart': { default: BiologicalTrendChart },
     './ChartWindowControls': { default: ChartWindowControls },
+    './GroupHeading': { default() {}, GroupHeadingCount() {} },
+    './OverviewView.module.css': { default: {} },
     './PageLoader': { default() {} },
     './PolypbaseIcon': { default() {} },
     './OverviewPlanningPage': { default() {}, OverviewBoxLink() {} },

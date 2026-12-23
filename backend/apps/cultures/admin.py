@@ -49,13 +49,16 @@ class BoxAdmin(admin.ModelAdmin):
     )
 
     def has_change_permission(self, request, obj=None):
+        # A merged alias and a transferred Box are read-only.
         return (
-            obj is None or obj.merged_into_id is None
+            obj is None
+            or (obj.merged_into_id is None and obj.status != Box.Status.TRANSFERRED)
         ) and super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
         return (
-            obj is None or obj.merged_into_id is None
+            obj is None
+            or (obj.merged_into_id is None and obj.status != Box.Status.TRANSFERRED)
         ) and super().has_delete_permission(request, obj)
 
     def get_readonly_fields(self, request, obj=None):
