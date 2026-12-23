@@ -44,6 +44,35 @@ from .models import (
 )
 
 
+BOX_ENTERED_ON_IN_FUTURE = "box_entered_on_in_future"
+BOX_VOLUME_NEGATIVE = "box_volume_negative"
+# Field errors whose code the API also returns at the top level, in this order.
+STABLE_FIELD_ERROR_CODES = (
+    ("entered_on", BOX_ENTERED_ON_IN_FUTURE),
+    ("volume_liters", BOX_VOLUME_NEGATIVE),
+)
+
+
+def validate_box_volume(value):
+    """Refuse a negative volume. Empty stays unknown and 0 stays a real volume."""
+    if value is not None and value < 0:
+        raise serializers.ValidationError(
+            ErrorDetail(_("The volume cannot be negative."), code=BOX_VOLUME_NEGATIVE)
+        )
+    return value
+
+
+def stable_field_error_code(codes):
+    """Return the stable code carried by a field error, if any."""
+    if not isinstance(codes, Mapping):
+        return None
+    for field, code in STABLE_FIELD_ERROR_CODES:
+        field_codes = codes.get(field)
+        if isinstance(field_codes, list) and code in field_codes:
+            return code
+    return None
+
+
 class AutomaticBoxRequestSerializer(serializers.Serializer):
     request_id = serializers.UUIDField()
 
@@ -88,10 +117,13 @@ class AutomaticBoxCreateSerializer(AutomaticBoxRequestSerializer):
             raise serializers.ValidationError(
                 ErrorDetail(
                     "The entry date cannot be in the future.",
-                    code="box_entered_on_in_future",
+                    code=BOX_ENTERED_ON_IN_FUTURE,
                 )
             )
         return value
+
+    def validate_volume_liters(self, value):
+        return validate_box_volume(value)
 
     def validate_dna_evidence_url(self, value):
         return None if value is None else validate_dna_evidence_url(value)
@@ -515,12 +547,15 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
 def _serialize_failure(errors):
     payload = json.loads(json.dumps(errors))
     if isinstance(errors, Mapping):
-        entered_on_errors = errors.get("entered_on")
-        if isinstance(entered_on_errors, list) and any(
-            getattr(item, "code", None) == "box_entered_on_in_future"
-            for item in entered_on_errors
-        ):
-            payload["error_code"] = "box_entered_on_in_future"
+        code = stable_field_error_code(
+            {
+                field: [getattr(item, "code", None) for item in items]
+                for field, items in errors.items()
+                if isinstance(items, list)
+            }
+        )
+        if code is not None:
+            payload["error_code"] = code
     return payload
 
 

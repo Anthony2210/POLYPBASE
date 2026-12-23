@@ -15,11 +15,17 @@ from rest_framework import serializers
 from rest_framework.exceptions import APIException, ErrorDetail, PermissionDenied
 
 from apps.accounts.models import OrganizationMembership
-from apps.accounts.permissions import user_can_administer_organization
 from apps.audit.models import AuditLog
 from apps.audit.writer import prepare_audit_action
 from apps.measurements.models import BiologicalMeasurement
+from apps.measurements.services import get_active_measurement_role
 
+from .automatic_box_creation import (
+    BOX_ENTERED_ON_IN_FUTURE,
+    BOX_VOLUME_NEGATIVE,
+    validate_box_volume,
+)
+from .models import BoxMovement, SubcultureEvent
 from .services import _locked_box
 
 AUDIT_ACTION_CODE = "box_details_updated"
@@ -30,13 +36,17 @@ AUDIT_FIELD_KEYS = {
     "volume_liters": "volume_litres",
     "entered_on": "date_entree",
 }
-ENTERED_ON_IN_FUTURE = "box_entered_on_in_future"
+ENTERED_ON_IN_FUTURE = BOX_ENTERED_ON_IN_FUTURE
+VOLUME_NEGATIVE = BOX_VOLUME_NEGATIVE
 ENTERED_ON_AFTER_FIRST_MEASUREMENT = "box_entered_on_after_first_measurement"
+ENTERED_ON_AFTER_MOVEMENT = "box_entered_on_after_movement"
+ENTERED_ON_AFTER_SUBCULTURE = "box_entered_on_after_subculture"
 DETAILS_CHANGED = "box_details_changed"
+_ROLE_UNREAD = object()
 
 
 def _volume_field(**kwargs):
-    # The creation rule (AutomaticBoxCreateSerializer.volume_liters): an empty
+    # The creation field (AutomaticBoxCreateSerializer.volume_liters): an empty
     # value means unknown and is never 0; 0 itself is a real volume.
     return serializers.DecimalField(
         max_digits=5, decimal_places=2, required=False, allow_null=True, **kwargs
@@ -87,7 +97,9 @@ class BoxDetailsUpdateSerializer(_StrictSerializer):
     expected = BoxDetailsExpectedSerializer()
 
     def validate_volume_liters(self, value):
-        return _normalized_volume(value)
+        # Same rule and code as box creation. An expected value is a stored
+        # one and is never refused: existing rows are not rewritten.
+        return validate_box_volume(_normalized_volume(value))
 
     def validate_entered_on(self, value):
         # Same bound and code as box creation and the measurement date rules:
@@ -144,28 +156,22 @@ class BoxDetailsInvalid(APIException):
     status_code = 400
 
 
-def can_edit_box_details(*, user, organization):
-    """Return whether the user may edit details of a Box in this institution.
+def can_edit_box_details(*, user, organization, role=_ROLE_UNREAD):
+    """The one rule for the write and the ``can_edit_details`` capability.
 
-    Same rule as the other admin box actions (user_can_administer_organization).
+    An active institution and either a superuser or an active Admin membership,
+    as user_can_administer_organization. ``role`` is the user's active
+    membership role in ``organization`` when the caller has already read it.
     """
-    return bool(
-        user
-        and user.is_authenticated
-        and organization is not None
-        and user_can_administer_organization(user, organization)
-    )
-
-
-def is_box_details_editor(*, user, organization, role):
-    """Apply the same rule from an already-read active membership role."""
-    return bool(
-        user
-        and user.is_authenticated
-        and organization is not None
-        and organization.is_active
-        and (user.is_superuser or role == OrganizationMembership.Role.ADMIN)
-    )
+    if not (user and user.is_authenticated and organization is not None):
+        return False
+    if not organization.is_active:
+        return False
+    if user.is_superuser:
+        return True
+    if role is _ROLE_UNREAD:
+        role = get_active_measurement_role(user=user, organization=organization)
+    return role == OrganizationMembership.Role.ADMIN
 
 
 def _current_values(box):
@@ -184,14 +190,73 @@ def _wire_value(field, value):
 
 
 def _first_measurement_on(box):
-    # Every recorded biological measurement of this Box, duplicates included:
-    # the entry date must not postdate any of them.
+    # Every recorded biological measurement of this Box, duplicates included.
     return (
         BiologicalMeasurement.objects.filter(box_id=box.pk)
         .order_by("measured_on")
         .values_list("measured_on", flat=True)
         .first()
     )
+
+
+def _first_movement_on(box):
+    # Recorded movements of this Box, as their Europe/Paris day. A removed
+    # movement no longer exists; the initial location period is not a
+    # movement, and week-only historical reconstructions are not read here.
+    moved_at = (
+        BoxMovement.objects.filter(box_id=box.pk)
+        .order_by("moved_at")
+        .values_list("moved_at", flat=True)
+        .first()
+    )
+    return None if moved_at is None else timezone.localdate(moved_at)
+
+
+def _first_subculture_on(box):
+    # Subcultures made from this Box, not the one it may come from.
+    return (
+        SubcultureEvent.objects.filter(parent_box_id=box.pk)
+        .order_by("event_date")
+        .values_list("event_date", flat=True)
+        .first()
+    )
+
+
+# Each recorded fact the entry date must not postdate, in reporting order.
+_ENTERED_ON_BOUNDS = (
+    (
+        _first_measurement_on,
+        ENTERED_ON_AFTER_FIRST_MEASUREMENT,
+        "first_measurement_on",
+        _("The entry date cannot be after the first record of the box."),
+    ),
+    (
+        _first_movement_on,
+        ENTERED_ON_AFTER_MOVEMENT,
+        "first_movement_on",
+        _("The entry date cannot be after a move of the box."),
+    ),
+    (
+        _first_subculture_on,
+        ENTERED_ON_AFTER_SUBCULTURE,
+        "first_subculture_on",
+        _("The entry date cannot be after a transplant from the box."),
+    ),
+)
+
+
+def _check_entered_on_bounds(box, entered_on):
+    """Refuse an entry date after a recorded fact, with the blocking date."""
+    for first_on, code, date_key, message in _ENTERED_ON_BOUNDS:
+        blocking = first_on(box)
+        if blocking is not None and entered_on > blocking:
+            raise BoxDetailsInvalid(
+                {
+                    "code": code,
+                    "entered_on": [message],
+                    date_key: blocking.isoformat(),
+                }
+            )
 
 
 @transaction.atomic
@@ -226,20 +291,9 @@ def update_box_details(*, box, organization, user, changes, expected):
     if not changed:
         return box, False
     if "entered_on" in changed:
-        first_measurement_on = _first_measurement_on(box)
-        if (
-            first_measurement_on is not None
-            and changed["entered_on"] > first_measurement_on
-        ):
-            raise BoxDetailsInvalid(
-                {
-                    "code": ENTERED_ON_AFTER_FIRST_MEASUREMENT,
-                    "entered_on": [
-                        _("The entry date cannot be after the first record of the box.")
-                    ],
-                    "first_measurement_on": first_measurement_on.isoformat(),
-                }
-            )
+        # Read under the Box lock, which measurement, movement and subculture
+        # writers also take, so a concurrent fact cannot slip past the check.
+        _check_entered_on_bounds(box, changed["entered_on"])
     for field, value in changed.items():
         setattr(box, field, value)
     box.save(update_fields=[field for field in EDITABLE_FIELDS if field in changed])

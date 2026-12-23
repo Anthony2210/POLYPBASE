@@ -746,13 +746,13 @@ class BoxDetailSerializer(BoxListSerializer):
     can_edit_details = serializers.SerializerMethodField()
 
     def get_can_edit_details(self, obj):
-        from .box_details import is_box_details_editor
+        from .box_details import can_edit_box_details
 
         request = self.context.get("request")
         if request is None or obj.merged_into_id is not None:
             return False
         # Every detail response is scoped to the active institution, as the write.
-        return is_box_details_editor(
+        return can_edit_box_details(
             user=request.user,
             organization=obj.organization,
             role=self._active_role(obj),

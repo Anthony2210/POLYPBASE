@@ -246,14 +246,18 @@ PLANNED_WEEKDAY_REQUIRED = {
     ),
 }
 # Box details edit: expected values compared under the Box row lock, and the
-# entry date bound serialized with measurement writes on the same lock.
+# entry date bounds serialized with measurement and movement writes on it.
 BOX_DETAILS_LABELS = ("apps.cultures.test_box_details_postgres",)
 BOX_DETAILS_REQUIRED = {
-    f"{BOX_DETAILS_LABELS[0]}.BoxDetailsConcurrencyTests.{method}"
-    for method in (
-        "test_two_admins_with_the_same_expected_value_have_one_winner",
-        "test_entry_date_edit_and_measurement_never_contradict_each_other",
-    )
+    *(
+        f"{BOX_DETAILS_LABELS[0]}.BoxDetailsConcurrencyTests.{method}"
+        for method in (
+            "test_two_admins_with_the_same_expected_value_have_one_winner",
+            "test_entry_date_edit_and_measurement_never_contradict_each_other",
+        )
+    ),
+    f"{BOX_DETAILS_LABELS[0]}.BoxDetailsMovementRaceTests."
+    "test_entry_date_edit_and_past_movement_never_contradict_each_other",
 }
 PRODCOPY_LABELS = ("apps.accounts.test_anonymize_prod_copy_postgres",)
 PRODCOPY_REQUIRED = (

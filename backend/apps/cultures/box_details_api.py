@@ -9,14 +9,12 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import (
-    get_active_admin_organization_ids,
-    get_active_organization_ids,
-)
+from apps.accounts.permissions import get_active_organization_ids
 
+from .automatic_box_creation import stable_field_error_code
 from .box_details import (
-    ENTERED_ON_IN_FUTURE,
     BoxDetailsUpdateSerializer,
+    can_edit_box_details,
     update_box_details,
 )
 from .api_views import box_queryset_for_user
@@ -25,15 +23,11 @@ from .serializers import BoxDetailSerializer
 
 
 def _invalid_response(error):
-    """Return field errors, with the stable code of a future entry date."""
-    codes = error.get_codes()
+    """Return field errors, with the stable code of a refused value if any."""
     payload = error.detail
-    if (
-        isinstance(codes, dict)
-        and isinstance(codes.get("entered_on"), list)
-        and ENTERED_ON_IN_FUTURE in codes["entered_on"]
-    ):
-        payload = {**payload, "code": ENTERED_ON_IN_FUTURE}
+    code = stable_field_error_code(error.get_codes())
+    if code is not None:
+        payload = {**payload, "code": code}
     return Response(payload, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -48,7 +42,8 @@ class BoxDetailsAPIView(APIView):
             merged_into__isnull=True,
             id=box_id,
         )
-        if box.organization_id not in get_active_admin_organization_ids(request):
+        # The box was found in the active institution; same rule as the capability.
+        if not can_edit_box_details(user=request.user, organization=box.organization):
             raise PermissionDenied()
         serializer = BoxDetailsUpdateSerializer(data=request.data)
         try:

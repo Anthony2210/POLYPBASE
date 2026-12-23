@@ -204,21 +204,23 @@ class BoxDetailsCapabilityTests(BoxDetailsTestBase):
         )
         self.assertEqual(response.status_code, 200, response.content)
 
-    def test_capability_costs_no_extra_query_on_an_active_box(self):
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
+    def assert_detail_queries(self, count):
         self.detail(self.admin)  # Initialize preferences.
-        with CaptureQueriesContext(connection) as queries:
+        with self.assertNumQueries(count):
             self.detail(self.admin)
-        role_reads = [
-            query["sql"]
-            for query in queries.captured_queries
-            if query["sql"].startswith(
-                'SELECT "accounts_organizationmembership"."role"'
-            )
-        ]
-        self.assertEqual(len(role_reads), 1, role_reads)
+
+    def test_capability_shares_the_role_read_on_an_active_box(self):
+        # Same budget as before the capability: can_create_measurement already
+        # reads the active membership role, and can_edit_details reuses it.
+        self.assert_detail_queries(36)
+
+    def test_capability_costs_one_role_read_on_an_inactive_box(self):
+        # can_create_measurement returns before reading the role of an inactive
+        # box, so can_edit_details adds that one membership read.
+        Box.objects.filter(pk=self.box.pk).update(
+            status=Box.Status.INACTIVE, thermal_zone=None
+        )
+        self.assert_detail_queries(36)
 
     def test_detail_exposes_empty_and_zero_volume_distinctly(self):
         Box.objects.filter(pk=self.box.pk).update(volume_liters=None)
@@ -683,3 +685,248 @@ class BoxDetailsJournalTests(BoxDetailsTestBase):
         details = serialize_business_details(self.audits().get())
         self.assertIn("volume_litres", str(details))
         self.assertIn("0.00", str(details))
+
+
+class BoxDetailsRuleParityTests(BoxDetailsTestBase):
+    """The capability and the write apply the same rule for every actor."""
+
+    def test_capability_matches_the_write_for_each_actor(self):
+        superuser = get_user_model().objects.create_superuser(
+            username="details_parity_root", email="details_parity_root@example.org"
+        )
+        for user in (self.admin, self.technician, self.viewer, superuser):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                capability = self.client.get(
+                    reverse("api_box_detail", args=[self.box.pk]),
+                    HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+                ).json()["can_edit_details"]
+                self.box.refresh_from_db()
+                response = self.patch(
+                    user,
+                    {
+                        "notes": f"By {user.username}",
+                        "expected": {"notes": self.box.notes},
+                    },
+                )
+                self.assertEqual(response.status_code == 200, capability)
+                self.assertIn(response.status_code, (200, 403))
+
+
+class BoxDetailsNegativeVolumeTests(BoxDetailsTestBase):
+    def test_negative_volume_is_refused_with_its_stable_code(self):
+        response = self.patch(
+            self.admin,
+            {"volume_liters": "-0.25", "expected": {"volume_liters": "2.50"}},
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["code"], "box_volume_negative")
+        self.assertIn("volume_liters", response.json())
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.volume_liters, Decimal("2.50"))
+        self.assertFalse(self.audits().exists())
+
+    def test_stored_negative_volume_is_kept_and_can_be_corrected(self):
+        # Existing rows are not rewritten: a stored negative value is a valid
+        # expectation, other fields stay editable and the volume can be fixed.
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=Decimal("-1.00"))
+        response = self.patch(
+            self.admin, {"notes": "Other field", "expected": {"notes": "Initial notes"}}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.volume_liters, Decimal("-1.00"))
+        response = self.patch(
+            self.admin,
+            {"volume_liters": "1.00", "expected": {"volume_liters": "-1.00"}},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            self.audits().latest("pk").metadata["modifications"],
+            {"volume_litres": {"avant": "-1.00", "apres": "1.00"}},
+        )
+
+
+class BoxDetailsRecordedFactBoundTests(BoxDetailsTestBase):
+    """The entry date cannot be after a movement or a subculture made from the box."""
+
+    def setUp(self):
+        super().setUp()
+        from .models import BoxLocation
+
+        self.other_zone = ThermalZone.objects.create(
+            organization=self.org, name="Zone E"
+        )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone,
+            starts_at=datetime(2026, 3, 2, tzinfo=timezone.get_default_timezone()),
+        )
+
+    def set_entered_on(self, value):
+        self.box.refresh_from_db()
+        return self.patch(
+            self.admin,
+            {
+                "entered_on": value,
+                "expected": {"entered_on": self.box.entered_on.isoformat()},
+            },
+        )
+
+    def move(self, moved_at, zone=None):
+        from .services import move_box_to_thermal_zone
+
+        return move_box_to_thermal_zone(
+            box=self.box,
+            thermal_zone=zone or self.other_zone,
+            moved_at=moved_at,
+            user=self.admin,
+            notes="Synthetic move",
+        )
+
+    def assert_refused(self, response, code, key, blocking):
+        self.assertEqual(response.status_code, 400, response.content)
+        payload = response.json()
+        self.assertEqual(payload["code"], code)
+        self.assertEqual(payload[key], blocking)
+        self.assertIn("entered_on", payload)
+        self.assertFalse(self.audits().exists())
+
+    def test_entry_date_after_a_movement_is_refused_with_its_date(self):
+        # 23:30 UTC on 9 March is already 10 March in Paris.
+        self.move(datetime(2026, 3, 9, 23, 30, tzinfo=dt_timezone.utc))
+        self.assert_refused(
+            self.set_entered_on("2026-03-11"),
+            "box_entered_on_after_movement",
+            "first_movement_on",
+            "2026-03-10",
+        )
+        response = self.set_entered_on("2026-03-10")
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_earliest_movement_is_the_bound(self):
+        self.move(datetime(2026, 3, 12, 12, tzinfo=dt_timezone.utc))
+        self.move(datetime(2026, 3, 20, 12, tzinfo=dt_timezone.utc), zone=self.zone)
+        self.assert_refused(
+            self.set_entered_on("2026-03-13"),
+            "box_entered_on_after_movement",
+            "first_movement_on",
+            "2026-03-12",
+        )
+
+    def test_initial_location_period_alone_is_not_a_bound(self):
+        # The period opened on 2 March is not a movement.
+        response = self.set_entered_on("2026-03-20")
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_entry_date_after_a_subculture_made_from_the_box_is_refused(self):
+        from .models import SubcultureEvent
+
+        SubcultureEvent.objects.create(
+            parent_box=self.box, event_date=date(2026, 3, 14)
+        )
+        self.assert_refused(
+            self.set_entered_on("2026-03-15"),
+            "box_entered_on_after_subculture",
+            "first_subculture_on",
+            "2026-03-14",
+        )
+        response = self.set_entered_on("2026-03-14")
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_bounds_are_reported_measurement_then_movement_then_subculture(self):
+        from .models import SubcultureEvent
+
+        SubcultureEvent.objects.create(parent_box=self.box, event_date=date(2026, 3, 5))
+        self.move(datetime(2026, 3, 6, 12, tzinfo=dt_timezone.utc))
+        self.measure(date(2026, 3, 7))
+        self.assert_refused(
+            self.set_entered_on("2026-03-08"),
+            "box_entered_on_after_first_measurement",
+            "first_measurement_on",
+            "2026-03-07",
+        )
+
+    def test_unchanged_entry_date_is_not_checked_against_recorded_facts(self):
+        from .models import SubcultureEvent
+
+        Box.objects.filter(pk=self.box.pk).update(entered_on=date(2026, 3, 30))
+        SubcultureEvent.objects.create(parent_box=self.box, event_date=date(2026, 3, 5))
+        response = self.patch(
+            self.admin,
+            {
+                "notes": "Notes only",
+                "entered_on": "2026-03-30",
+                "expected": {"notes": "Initial notes", "entered_on": "2026-03-30"},
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+
+class BoxDetailsDjangoAdminTests(BoxDetailsTestBase):
+    """Existing box details change only through the audited edit."""
+
+    fields = ("notes", "volume_liters", "entered_on")
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.admin.sites import AdminSite
+        from django.test import RequestFactory
+
+        from .admin import BoxAdmin
+
+        self.superuser = get_user_model().objects.create_superuser(
+            username="details_staff", email="details_staff@example.org"
+        )
+        self.request = RequestFactory().get("/")
+        self.request.user = self.superuser
+        self.box_admin = BoxAdmin(Box, AdminSite())
+
+    def edit(self, changes, expected):
+        response = self.patch(self.admin, {**changes, "expected": expected})
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_fields_are_read_only_on_the_change_form_only(self):
+        readonly = self.box_admin.get_readonly_fields(self.request, self.box)
+        change_form = self.box_admin.get_form(self.request, self.box)
+        add_form = self.box_admin.get_form(self.request, None)
+        for field in self.fields:
+            with self.subTest(field=field):
+                self.assertIn(field, readonly)
+                self.assertNotIn(field, change_form.base_fields)
+                # A new box still records them, as automatic creation does.
+                self.assertIn(field, add_form.base_fields)
+
+    def test_stale_change_form_save_keeps_the_newer_audited_details(self):
+        stale = Box.objects.get(pk=self.box.pk)  # Loaded by the Django admin.
+        self.edit(
+            {"notes": "Audited", "volume_liters": "0", "entered_on": "2026-03-01"},
+            {
+                "notes": "Initial notes",
+                "volume_liters": "2.50",
+                "entered_on": "2026-03-02",
+            },
+        )
+        stale.local_code = "Edited in the Django admin"
+        self.box_admin.save_model(self.request, stale, form=None, change=True)
+        self.box.refresh_from_db()
+        self.assertEqual(
+            (self.box.notes, self.box.volume_liters, self.box.entered_on),
+            ("Audited", Decimal("0.00"), date(2026, 3, 1)),
+        )
+        self.assertEqual(self.box.local_code, "Edited in the Django admin")
+        self.assertEqual(self.audits().count(), 1)
+
+    def test_full_save_of_a_stale_instance_never_reverts_the_details(self):
+        stale = Box.objects.get(pk=self.box.pk)
+        self.edit({"volume_liters": None}, {"volume_liters": "2.50"})
+        stale.save()
+        self.box.refresh_from_db()
+        self.assertIsNone(self.box.volume_liters)
+
+    def test_explicit_update_fields_still_write_the_details(self):
+        # Technical writers that name the fields keep working.
+        self.box.notes = "Explicit"
+        self.box.save(update_fields=["notes"])
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Explicit")

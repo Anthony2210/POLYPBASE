@@ -1,7 +1,7 @@
 """Box details edits serialize on the Box row lock (PostgreSQL only)."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from threading import Barrier, Lock, get_ident
 from unittest import skipUnless
 from unittest.mock import patch
@@ -19,18 +19,70 @@ from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 from config.disposable_postgres import DisposablePostgresFlushMixin
 
+from . import movement_insertions
 from . import services as cultures_services
 from .box_details import BoxDetailsConflict, BoxDetailsInvalid, update_box_details
-from .models import Box, ThermalZone
+from .models import Box, BoxMovement, ThermalZone
+from .movement_corrections import BoxMovementWriteError
+from .test_movement_insertions import DAY, MovementFixture
 
 EVENT = "box_details_updated"
+
+
+class RaceMixin:
+    def race(self, *writers):
+        """Run the writers once both have reached the shared registry lock."""
+        barrier = Barrier(len(writers), timeout=10)
+        original = cultures_services.lock_local_id_registry
+        synced = set()
+        guard = Lock()
+
+        def synchronized_lock(*args, **kwargs):
+            # Only each writer's first registry lock waits for the other one.
+            with guard:
+                first_call = get_ident() not in synced
+                synced.add(get_ident())
+            if first_call:
+                barrier.wait()
+            return original(*args, **kwargs)
+
+        def run(writer):
+            close_old_connections()
+            try:
+                return ("ok", writer())
+            except (
+                BoxDetailsConflict,
+                BoxDetailsInvalid,
+                MeasurementWriteError,
+                BoxMovementWriteError,
+            ) as exc:
+                return ("refused", exc)
+            finally:
+                connections.close_all()
+
+        with (
+            patch.object(
+                cultures_services, "lock_local_id_registry", synchronized_lock
+            ),
+            patch.object(
+                measurement_services, "lock_local_id_registry", synchronized_lock
+            ),
+            patch.object(
+                movement_insertions, "lock_local_id_registry", synchronized_lock
+            ),
+            ThreadPoolExecutor(max_workers=len(writers)) as pool,
+        ):
+            futures = [pool.submit(run, writer) for writer in writers]
+            return [future.result(timeout=30) for future in futures]
 
 
 @skipUnless(
     connection.vendor == "postgresql",
     "Box details write races require PostgreSQL row locks.",
 )
-class BoxDetailsConcurrencyTests(DisposablePostgresFlushMixin, TransactionTestCase):
+class BoxDetailsConcurrencyTests(
+    RaceMixin, DisposablePostgresFlushMixin, TransactionTestCase
+):
     reset_sequences = True
 
     def setUp(self):
@@ -64,47 +116,6 @@ class BoxDetailsConcurrencyTests(DisposablePostgresFlushMixin, TransactionTestCa
             notes="Before",
             entered_on=date(2026, 3, 2),
         )
-
-    def race(self, *writers):
-        """Run the writers once both have reached the shared registry lock."""
-        barrier = Barrier(len(writers), timeout=10)
-        original = cultures_services.lock_local_id_registry
-        synced = set()
-        guard = Lock()
-
-        def synchronized_lock(*args, **kwargs):
-            # Only each writer's first registry lock waits for the other one.
-            with guard:
-                first_call = get_ident() not in synced
-                synced.add(get_ident())
-            if first_call:
-                barrier.wait()
-            return original(*args, **kwargs)
-
-        def run(writer):
-            close_old_connections()
-            try:
-                return ("ok", writer())
-            except (
-                BoxDetailsConflict,
-                BoxDetailsInvalid,
-                MeasurementWriteError,
-            ) as exc:
-                return ("refused", exc)
-            finally:
-                connections.close_all()
-
-        with (
-            patch.object(
-                cultures_services, "lock_local_id_registry", synchronized_lock
-            ),
-            patch.object(
-                measurement_services, "lock_local_id_registry", synchronized_lock
-            ),
-            ThreadPoolExecutor(max_workers=len(writers)) as pool,
-        ):
-            futures = [pool.submit(run, writer) for writer in writers]
-            return [future.result(timeout=30) for future in futures]
 
     def edit(self, user, changes, expected):
         box = Box.objects.get(pk=self.box.pk)
@@ -171,3 +182,45 @@ class BoxDetailsConcurrencyTests(DisposablePostgresFlushMixin, TransactionTestCa
         else:
             self.assertEqual(self.box.entered_on, date(2026, 3, 10))
             self.assertTrue(AuditLog.objects.filter(metadata__event=EVENT).exists())
+
+
+@skipUnless(
+    connection.vendor == "postgresql",
+    "Box details write races require PostgreSQL row locks.",
+)
+class BoxDetailsMovementRaceTests(
+    RaceMixin, MovementFixture, DisposablePostgresFlushMixin, TransactionTestCase
+):
+    reset_sequences = True
+
+    def test_entry_date_edit_and_past_movement_never_contradict_each_other(self):
+        box = Box.objects.get(pk=self.box.pk)
+        data = self.payload()  # A past movement on DAY, after 1 March.
+        later = DAY + timedelta(days=1)
+
+        def edit():
+            return update_box_details(
+                box=box,
+                organization=self.org,
+                user=self.actor,
+                changes={"entered_on": later},
+                expected={"entered_on": self.box.entered_on},
+            )
+
+        def insert():
+            return movement_insertions.insert_box_movement(
+                box_id=self.box.pk,
+                organization_ids=[self.org.pk],
+                user=self.actor,
+                data=data,
+            )
+
+        results = self.race(edit, insert)
+        # Whichever commits first wins; the other sees it under the Box lock.
+        self.assertEqual(sorted(kind for kind, _ in results), ["ok", "refused"])
+        self.box.refresh_from_db()
+        moved = BoxMovement.objects.filter(box=self.box).exists()
+        edited = AuditLog.objects.filter(metadata__event=EVENT).exists()
+        self.assertNotEqual(moved, edited)
+        # The movement keeps the original entry date; the edit leaves no movement.
+        self.assertEqual(self.box.entered_on, date(2026, 3, 1) if moved else later)

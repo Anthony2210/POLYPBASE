@@ -175,6 +175,7 @@ from .automatic_box_creation import (
     register_automatic_box_intent,
     inspect_automatic_box_request,
     resolve_automatic_box_request,
+    stable_field_error_code,
 )
 from .polyp_state import (
     current_state_prefetches,
@@ -1400,19 +1401,15 @@ class AutomaticBoxCreateAPIView(APIView):
                 data=request.data,
             )
         except DRFValidationError as error:
-            codes = error.get_codes()
-            if (
-                isinstance(codes, dict)
-                and isinstance(codes.get("entered_on"), list)
-                and "box_entered_on_in_future" in codes["entered_on"]
-            ):
+            code = stable_field_error_code(error.get_codes())
+            if code is not None:
                 payload = {
                     field: [str(item) for item in items]
                     if isinstance(items, list)
                     else str(items)
                     for field, items in error.detail.items()
                 }
-                payload["code"] = "box_entered_on_in_future"
+                payload["code"] = code
                 return Response(payload, status=status.HTTP_400_BAD_REQUEST)
             raise
         # Serialize only after the service's transaction has committed.
