@@ -30,6 +30,7 @@ import BoxLifecycleModal, {
 import type { BoxInsightTab } from './BoxInsights';
 import type { ConfirmActionOptions } from './ConfirmActionModal';
 import DetailBackButton from './DetailBackButton';
+import BoxDetailsDialog from './BoxDetailsDialog';
 import BoxHeader, { type BoxHeaderAction } from './BoxHeader';
 import DnaValidationBadge from './DnaValidationBadge';
 import Metric from './Metric';
@@ -37,6 +38,7 @@ import MovementCorrectionEditor, {
   type MovementCorrectionRequest,
 } from './MovementCorrectionEditor';
 import { correctableHistoryMovements } from '../utils/boxMovementCorrection';
+import type { BoxDetailsPayload } from '../utils/boxDetailsEdit';
 import StepperButton from './StepperButton';
 import type { RowActionMenuItem } from './RowActionMenu';
 import Checkbox from './Checkbox';
@@ -138,6 +140,7 @@ export default function BoxPage({
   onMutateDnaValidation,
   onRefreshDnaValidation,
   onUpdatePlannedWeekday,
+  onUpdateBoxDetails,
   onCreateSubculture,
   onMoveBox,
   onDeactivateBox,
@@ -186,6 +189,10 @@ export default function BoxPage({
   onUpdatePlannedWeekday: (
     boxId: number,
     plannedWeekday: PlannedWeekday | null,
+  ) => Promise<void>;
+  onUpdateBoxDetails: (
+    boxId: number,
+    payload: BoxDetailsPayload,
   ) => Promise<void>;
   onCreateSubculture: (
     boxId: number,
@@ -260,6 +267,7 @@ export default function BoxPage({
   const [isSubcultureOpen, setIsSubcultureOpen] = useState(false);
   const [isSavingSubculture, setIsSavingSubculture] = useState(false);
   const [isQrLabelOpen, setIsQrLabelOpen] = useState(false);
+  const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editingMeasurementId, setEditingMeasurementId] = useState<
     number | null
@@ -398,6 +406,7 @@ export default function BoxPage({
     setStatusError(null);
     setIsSubcultureOpen(false);
     setIsQrLabelOpen(false);
+    setIsDetailsDialogOpen(false);
     setSaveError(null);
     setEditingMeasurementId(null);
     setIsMeasurementEditorOpen(false);
@@ -572,6 +581,11 @@ export default function BoxPage({
     plannedWeekday == null
       ? t('plannedWeekdayValueNone')
       : formatWeekdayName(plannedWeekday, weekdayLocale);
+  // Django's capability decides; a transferred box always reads false.
+  const canEditDetails =
+    !isBoxTransferred &&
+    'can_edit_details' in box &&
+    box.can_edit_details === true;
   type BoxAction = BoxHeaderAction;
   const boxActions: RowActionMenuItem<BoxAction>[] = [
     ...(qr && canWriteLabData
@@ -582,6 +596,9 @@ export default function BoxPage({
           { action: 'move' as const, label: t('moveAction') },
           { action: 'subculture' as const, label: t('subcultureAction') },
         ]
+      : []),
+    ...(canEditDetails
+      ? [{ action: 'details' as const, label: t('boxInfoEditAction') }]
       : []),
     ...(canShowStatusButton
       ? [
@@ -600,6 +617,7 @@ export default function BoxPage({
     if (!item || item.disabled) return;
     if (action === 'qr') setIsQrLabelOpen(true);
     else if (action === 'move') setIsMoveOpen(true);
+    else if (action === 'details') setIsDetailsDialogOpen(true);
     else if (action === 'subculture') {
       setSubcultureError(null);
       setIsSubcultureOpen(true);
@@ -853,6 +871,16 @@ export default function BoxPage({
     }
   }
 
+  async function handleUpdateBoxDetails(
+    boxId: number,
+    payload: BoxDetailsPayload,
+  ) {
+    await onUpdateBoxDetails(boxId, payload);
+    if (operationLifetimeRef.current && isOperationCurrent()) {
+      setModificationsRefreshToken((value) => value + 1);
+    }
+  }
+
   async function handleMutateDnaValidation(
     boxId: number,
     mutation: DnaValidationMutation,
@@ -939,11 +967,25 @@ export default function BoxPage({
         onAction={dispatchBoxAction}
         isBoxActive={isBoxActive}
         date={{
-          label: t('firstMeasurementOn'),
-          value: box.first_measurement_on
-            ? formatDisplayDate(box.first_measurement_on)
-            : t('noDate'),
+          label: t('boxHeaderTrackingStart'),
+          // Display rule only: the first record never becomes the entry date.
+          value: formatOptionalDate(
+            box.entered_on ?? box.first_measurement_on,
+            t,
+          ),
         }}
+        endDate={
+          box.status === 'inactive'
+            ? {
+                label: t('boxHeaderTrackingEnd'),
+                value: formatOptionalDate(
+                  'deactivated_on' in box ? box.deactivated_on : null,
+                  t,
+                ),
+              }
+            : undefined
+        }
+        note={'notes' in box ? box.notes : undefined}
         location={{
           label: t('zoneLabel'),
           value: box.thermal_zone ? box.thermal_zone.name : t('noZone'),
@@ -1522,6 +1564,20 @@ export default function BoxPage({
           />
         ) : null}
 
+        {isDetailsDialogOpen && canEditDetails && 'notes' in box ? (
+          <BoxDetailsDialog
+            box={box}
+            onSave={(payload) => handleUpdateBoxDetails(box.id, payload)}
+            onRefresh={() => {
+              void onRefreshMeasurementState(box.id).catch(() => undefined);
+              // A conflict means someone else saved, so the Journal has a new entry.
+              setModificationsRefreshToken((value) => value + 1);
+            }}
+            onClose={() => setIsDetailsDialogOpen(false)}
+            t={t}
+          />
+        ) : null}
+
         {isQrLabelOpen && qr ? (
           <QrLabelModal
             box={box}
@@ -1797,4 +1853,8 @@ function userCanArchiveBox(
       membership.organization.id === organizationId &&
       membership.role === 'admin',
   );
+}
+
+function formatOptionalDate(value: string | null | undefined, t: TFunction) {
+  return value ? formatDisplayDate(value) : t('noDate');
 }

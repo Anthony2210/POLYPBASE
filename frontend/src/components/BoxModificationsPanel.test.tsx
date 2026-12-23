@@ -237,6 +237,7 @@ function renderBoxPage({
   onCorrectMovement = vi.fn(async () => {}),
   onMutateDnaValidation = vi.fn(async () => {}),
   onRefreshDnaValidation = vi.fn(async () => makeBox()),
+  onUpdateBoxDetails = vi.fn(async () => {}),
 }: {
   box?: BoxDetail;
   profile?: UserProfile;
@@ -249,6 +250,7 @@ function renderBoxPage({
   onRefreshDnaValidation?: ComponentProps<
     typeof BoxPage
   >['onRefreshDnaValidation'];
+  onUpdateBoxDetails?: ComponentProps<typeof BoxPage>['onUpdateBoxDetails'];
 } = {}) {
   const build = (
     nextBox: BoxDetail = box,
@@ -271,6 +273,7 @@ function renderBoxPage({
       onMutateDnaValidation={onMutateDnaValidation}
       onRefreshDnaValidation={onRefreshDnaValidation}
       onUpdatePlannedWeekday={vi.fn(async () => {})}
+      onUpdateBoxDetails={onUpdateBoxDetails}
       onCreateSubculture={vi.fn()}
       onMoveBox={vi.fn(async () => nextBox)}
       onDeactivateBox={vi.fn(async () => {})}
@@ -583,6 +586,60 @@ describe('Box modifications tab integration', () => {
           .getAttribute('aria-selected'),
       ).toBe('true');
     });
+  });
+
+  it('shows the Journal tab after the first details save of a box without modifications', async () => {
+    const user = userEvent.setup();
+    const onUpdateBoxDetails = vi.fn(async () => {});
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(makeResponse({ results: [], total_count: 0 }))
+      .mockResolvedValueOnce(
+        makeResponse({
+          results: [
+            makeEntry({
+              action_code: 'box_details_updated',
+              group: 'boxes',
+              sentence_key: 'auditActionBoxDetailsUpdatedText',
+              details: { note: { before: null, after: 'Colonie dense' } },
+              comparison: null,
+            }),
+          ],
+          total_count: 1,
+        }),
+      );
+
+    renderBoxPage({
+      box: makeBox({
+        notes: '',
+        can_edit_details: true,
+        can_edit_entered_on: true,
+      } as Partial<BoxDetail>),
+      onUpdateBoxDetails,
+    });
+
+    await waitFor(() => expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('tab', { name: 'Journal' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Plus d’actions/ }));
+    await user.click(
+      screen.getByRole('menuitem', { name: 'Modifier les informations' }),
+    );
+    const dialog = screen.getByRole('dialog', {
+      name: 'Modifier les informations',
+    });
+    await user.type(within(dialog).getByLabelText('Note'), 'Colonie dense');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Enregistrer' }),
+    );
+
+    expect(onUpdateBoxDetails).toHaveBeenCalledWith(17, {
+      notes: 'Colonie dense',
+      expected: { notes: '' },
+    });
+    const tab = await screen.findByRole('tab', { name: 'Journal' });
+    expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(2);
+    await user.click(tab);
+    expect(await screen.findByText(/Colonie dense/)).toBeTruthy();
   });
 
   it('refreshes tab presence and rows after measurement, movement, and DNA corrections on the page', async () => {
@@ -969,7 +1026,7 @@ describe('BoxModificationsPanel rendering and states', () => {
 
     // 1. box_details_updated: readable labels, formatted dates, 0.00 L distinct from empty, full long note
     expect(rows[0].textContent).toContain('Informations modifiées');
-    expect(rows[0].textContent).toContain('Date d’entrée');
+    expect(rows[0].textContent).toContain('Début du suivi');
     expect(rows[0].textContent).toContain('1 oct. 2026');
     expect(rows[0].textContent).toContain('15 oct. 2026');
     expect(rows[0].textContent).toContain('Volume (L)');
@@ -1029,12 +1086,19 @@ describe('BoxModificationsPanel rendering and states', () => {
     [
       'en',
       'Details updated',
-      'Entry date',
+      'Tracking start',
       'Volume (L)',
       '0.00 L',
       'Not specified',
     ],
-    ['ja', '基本情報を変更しました', '登録日', '容量（L）', '0.00 L', '未指定'],
+    [
+      'ja',
+      '基本情報を変更しました',
+      '管理開始日',
+      '容量（L）',
+      '0.00 L',
+      '未指定',
+    ],
   ] as const)(
     'localizes box_details_updated fields in %s without repeating the box code',
     (language, sentence, dateLabel, volumeLabel, zeroVolume, missingLabel) => {
