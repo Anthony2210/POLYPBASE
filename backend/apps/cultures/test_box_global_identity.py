@@ -209,11 +209,11 @@ class BoxGlobalIdentityTests(TestCase):
         box = self.plain_box("GID-LAB-1.003", identity=identity)
         stale = Box.objects.get(pk=box.pk)
         stale.global_identity = None
-        stale.notes = "Stale write"
+        stale.local_code = "Stale write"
         stale.save()
         box.refresh_from_db()
         self.assertEqual(
-            (box.notes, box.global_identity_id), ("Stale write", identity.global_id)
+            (box.local_code, box.global_identity_id), ("Stale write", identity.global_id)
         )
         other = BoxGlobalIdentity.objects.create(
             allocation_reason=Reason.AUTOMATIC_CREATION

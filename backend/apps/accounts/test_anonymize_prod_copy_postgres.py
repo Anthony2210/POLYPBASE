@@ -397,7 +397,7 @@ class AnonymizeProdCopyPostgresTests(TestCase):
         # "Prod" and a "!" string in notes, and a lost account audit remap
         # leaves a fake username of no current user.
         self.box.notes = "Prod"
-        self.box.save()
+        self.box.save(update_fields=["notes"])
         self.measurement.notes = "!Prod"
         self.measurement.save()
         audit = AuditLog.objects.create(

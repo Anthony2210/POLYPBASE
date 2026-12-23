@@ -528,11 +528,11 @@ class PlannedWeekdayDjangoAdminTests(PlannedWeekdayTestBase):
         set_box_planned_weekday(
             box=self.box, organization=self.org, planned_weekday=5, user=self.admin
         )
-        stale.notes = "Edited in the Django admin"
+        stale.local_code = "Edited in the Django admin"
         self.box_admin.save_model(self.request, stale, form=None, change=True)
         self.box.refresh_from_db()
         self.assertEqual(self.box.planned_weekday, 5)
-        self.assertEqual(self.box.notes, "Edited in the Django admin")
+        self.assertEqual(self.box.local_code, "Edited in the Django admin")
         self.assertEqual(
             AuditLog.objects.filter(
                 metadata__event="box_planned_weekday_updated"
