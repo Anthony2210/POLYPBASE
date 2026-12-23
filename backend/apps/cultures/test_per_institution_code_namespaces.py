@@ -24,10 +24,12 @@ from django.db import (
 from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.loader import MigrationLoader
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import OrganizationMembership
+from apps.measurements import box_1902_sql
 from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
 from apps.taxonomy.data_health import (
@@ -44,6 +46,7 @@ from apps.taxonomy.models import (
 )
 from apps.taxonomy.species_code_change import plan_species_code_change
 from apps.taxonomy.species_code_change_apply import apply_species_code_change
+from apps.taxonomy.species_codes import allocate_species_code
 from config.disposable_postgres import DisposablePostgresFlushMixin
 from config.migration_test_utils import MigrationExecutor, historical_targets
 
@@ -594,6 +597,70 @@ class TwoInstitutionCodeNamespacesTests(TestCase):
             received.pk,
         )
 
+    def test_species_code_generation_and_code_change_preview_ignore_other_institution(
+        self,
+    ):
+        # Two institutions registering different species whose first AAA candidate
+        # is AAU both receive AAU independently, even with existing strains/boxes.
+        alpha_species = Species.objects.create(scientific_name="Aurelia aurita")
+        beta_species = Species.objects.create(scientific_name="Aurelia aurantia")
+        with transaction.atomic():
+            code_a, created_a = allocate_species_code(
+                organization=self.alpha, species=alpha_species
+            )
+        self.assertTrue(created_a)
+        self.assertEqual(code_a.code, "AAU")
+        alpha_strain = Strain.objects.create(
+            organization=self.alpha, species=alpha_species, code="AAU-LAB-1"
+        )
+        Box.objects.create(
+            organization=self.alpha,
+            strain=alpha_strain,
+            global_code="AAU-LAB-1.001",
+            box_number="001",
+        )
+        with transaction.atomic():
+            code_b, created_b = allocate_species_code(
+                organization=self.beta, species=beta_species
+            )
+        self.assertTrue(created_b)
+        self.assertEqual(code_b.code, "AAU")
+
+        # Species code change preview in Beta must not disclose that Alpha uses ZZZ.
+        plan_before = plan_species_code_change(
+            user=self.user,
+            organization=self.beta,
+            profile_pk=self.profiles[self.beta.pk].pk,
+            proposed_code="ZZZ",
+        )
+        self.assertTrue(plan_before["feasible"], plan_before["blockers"])
+        self.assertEqual(plan_before["warnings"], [])
+
+        alpha_other = Species.objects.create(scientific_name="Zanclea costata")
+        OrganizationSpeciesCode.objects.create(
+            organization=self.alpha, species=alpha_other, code="ZZZ"
+        )
+        alpha_other_strain = Strain.objects.create(
+            organization=self.alpha, species=alpha_other, code="ZZZ-LAB-1"
+        )
+        Box.objects.create(
+            organization=self.alpha,
+            strain=alpha_other_strain,
+            global_code="ZZZ-LAB-1.001",
+            box_number="001",
+        )
+        plan_after = plan_species_code_change(
+            user=self.user,
+            organization=self.beta,
+            profile_pk=self.profiles[self.beta.pk].pk,
+            proposed_code="ZZZ",
+        )
+        self.assertTrue(plan_after["feasible"], plan_after["blockers"])
+        self.assertEqual(plan_after["warnings"], [])
+        self.assertEqual(
+            plan_after["plan_fingerprint"], plan_before["plan_fingerprint"]
+        )
+
 
 class PerInstitutionCodeNamespacesMigrationTests(
     DisposablePostgresFlushMixin, TransactionTestCase
@@ -764,6 +831,15 @@ class PerInstitutionCodeNamespacesMigrationTests(
         self.assertEqual(Box.objects.filter(global_code="REV-LAB-1.001").count(), 2)
         self.assertEqual(Strain.objects.filter(code="REV-LAB-1").count(), 2)
 
+    def test_frozen_box_1902_sql_matches_current_contract(self):
+        self.assertEqual(
+            _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC,
+            box_1902_sql.EXPECTED_DEFINITIONS["public.box_1902_apply_v2"],
+        )
+        self.assertEqual(
+            _NAMESPACE_MIGRATION._BOX_1902_APPLY_SQL, box_1902_sql.APPLY_SQL
+        )
+
 
 @skipUnless(
     connection.vendor == "postgresql",
@@ -925,3 +1001,98 @@ class PerInstitutionCodeNamespacesPostgresTests(
             ]
             outcomes = [future.result(timeout=20) for future in futures]
         self.assertCountEqual(outcomes, ["committed", "rejected"])
+
+    def test_box_1902_sync_noop_when_function_absent(self):
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "DROP FUNCTION IF EXISTS public.box_1902_apply_v2(bigint, text)"
+                )
+                cursor.execute(
+                    "SELECT to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+                )
+                self.assertIsNone(cursor.fetchone()[0])
+            with (
+                CaptureQueriesContext(connection) as queries,
+                connection.schema_editor(atomic=False) as editor,
+            ):
+                _NAMESPACE_MIGRATION._sync_box_1902_apply_if_present(None, editor)
+            self.assertFalse(
+                any("CREATE OR REPLACE FUNCTION" in q["sql"].upper() for q in queries)
+            )
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+                )
+                self.assertIsNone(cursor.fetchone()[0])
+            transaction.set_rollback(True)
+
+    def test_box_1902_sync_updates_old_definition_in_place(self):
+        legacy_body = (
+            "\nBEGIN\n"
+            "    -- pre-0036 definition without organization_id\n"
+            "    RETURN;\n"
+            "END\n"
+        )
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT oid, proowner, proacl FROM pg_catalog.pg_proc "
+                    "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+                )
+                before_meta = cursor.fetchone()
+                self.assertIsNotNone(before_meta)
+                cursor.execute(
+                    "CREATE OR REPLACE FUNCTION public.box_1902_apply_v2"
+                    "(actor_id bigint, plan_hash text) RETURNS void\n"
+                    "LANGUAGE plpgsql SECURITY DEFINER "
+                    "SET search_path = pg_catalog, pg_temp SET TimeZone = 'UTC' "
+                    "SET DateStyle = 'ISO, YMD' "
+                    f"AS $${legacy_body}$$;"
+                )
+            with (
+                CaptureQueriesContext(connection) as queries,
+                connection.schema_editor(atomic=False) as editor,
+            ):
+                _NAMESPACE_MIGRATION._sync_box_1902_apply_if_present(None, editor)
+            self.assertTrue(
+                any("CREATE OR REPLACE FUNCTION" in q["sql"].upper() for q in queries)
+            )
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT oid, proowner, proacl, prosrc FROM pg_catalog.pg_proc "
+                    "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+                )
+                oid, proowner, proacl, prosrc = cursor.fetchone()
+            self.assertEqual((oid, proowner, proacl), before_meta)
+            self.assertEqual(prosrc, _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC)
+            self.assertEqual(
+                prosrc, box_1902_sql.EXPECTED_DEFINITIONS["public.box_1902_apply_v2"]
+            )
+            transaction.set_rollback(True)
+
+    def test_box_1902_sync_leaves_current_definition_unchanged(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT prosrc FROM pg_catalog.pg_proc "
+                "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+            )
+            row = cursor.fetchone()
+            self.assertIsNotNone(row)
+            self.assertEqual(row[0], _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC)
+        with (
+            CaptureQueriesContext(connection) as queries,
+            connection.schema_editor(atomic=False) as editor,
+        ):
+            _NAMESPACE_MIGRATION._sync_box_1902_apply_if_present(None, editor)
+        self.assertFalse(
+            any("CREATE OR REPLACE FUNCTION" in q["sql"].upper() for q in queries)
+        )
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT prosrc FROM pg_catalog.pg_proc "
+                "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+            )
+            self.assertEqual(
+                cursor.fetchone()[0], _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC
+            )

@@ -97,14 +97,14 @@ class GlobalIdentitySQLiteMigrationTests(TransactionTestCase):
 
         guards = history_guards()
         self.assertIn("history_stream_insert", {name for name, sql in guards})
-        before_0022_reverse = historical_targets(
+        before_0036_reverse = historical_targets(
             executor.loader,
             {"cultures"},
             [
-                ("cultures", "0022_box_global_identity"),
+                ("cultures", "0035_box_movement_history_revision"),
             ],
         )
-        executor.migrate(before_0022_reverse)
+        executor.migrate(before_0036_reverse)
         self.assertEqual(history_guards(), guards)
         targets = historical_targets(
             executor.loader,

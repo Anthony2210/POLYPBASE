@@ -328,6 +328,117 @@ def _restore_global_guards(apps, schema_editor):
         original.install_guards(apps, schema_editor)
 
 
+_BOX_1902_APPLY_PROSRC = """
+
+DECLARE
+    approved box1902_private.approval_v2%ROWTYPE;
+    fresh jsonb; v_before_box jsonb; v_after_box jsonb; observed jsonb;
+    changed integer; consumed timestamptz; ns text; suffix bigint;
+BEGIN
+    PERFORM public.box_1902_lock_v2(actor_id);
+    SELECT * INTO STRICT approved FROM box1902_private.approval_v2 a WHERE a.id = 1 FOR UPDATE;
+    IF approved.operation <> 'cla_box_1902_preservation_20261109_v2' OR approved.actor_id <> actor_id
+       OR approved.plan_hash IS DISTINCT FROM plan_hash
+       OR approved.plan_hash <> encode(sha256(convert_to(approved.plan_text, 'UTF8')), 'hex')
+       OR approved.consumed_at IS NOT NULL OR approved.expires_at <= clock_timestamp()
+       OR approved.expires_at > clock_timestamp() + interval '1 hour' THEN
+        RAISE EXCEPTION 'No exact independent live approval' USING ERRCODE = '42501';
+    END IF;
+    fresh := public.box_1902_manifest_v2();
+    IF fresh IS DISTINCT FROM approved.manifest THEN
+        RAISE EXCEPTION 'Approved manifest changed' USING ERRCODE = '23514';
+    END IF;
+    SELECT to_jsonb(b) INTO STRICT v_before_box FROM public.cultures_box b
+        WHERE b.id = 1902 AND b.organization_id = 1 AND b.strain_id = 213
+          AND b.global_code = 'CLA-JKA-1.009' AND b.local_code = 'CLA-JKA-1.09'
+          AND b.status = 'inactive' AND b.box_number = '09'
+          AND b.merged_into_id IS NULL AND b.previous_global_code = '';
+    IF NOT EXISTS (SELECT 1 FROM public.taxonomy_strain s
+        JOIN public.taxonomy_species p ON p.id = s.species_id
+        WHERE s.id = 285 AND s.organization_id = 1 AND s.code = 'CLC-JKA-1'
+          AND p.id = 164 AND p.scientific_name = 'Chrysaora lactea')
+       OR NOT EXISTS (SELECT 1 FROM public.taxonomy_strain s
+        JOIN public.taxonomy_species p ON p.id = s.species_id
+        WHERE s.id = 213 AND (s.organization_id IS NULL OR s.organization_id = 1)
+          AND s.code = 'CLA-JKA-1'
+          AND p.id = 131 AND p.scientific_name = 'Cyanea lamarckii') THEN
+        RAISE EXCEPTION 'Exact source and target taxonomy required' USING ERRCODE = '23514';
+    END IF;
+    IF (SELECT array_agg((r->>'id')::bigint ORDER BY (r->>'id')::bigint)
+        FROM jsonb_array_elements(fresh->'readings') r)
+        IS DISTINCT FROM ARRAY(SELECT generate_series(12173::bigint, 12213::bigint))
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(fresh->'readings') r
+          WHERE r->>'association_status' IS DISTINCT FROM 'confirmed'
+             OR (r->>'iso_year')::int IS DISTINCT FROM 2025
+             OR (r->>'iso_week')::int IS DISTINCT FROM (r->>'id')::int - 12161
+             OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(fresh->'evidence') e
+                 WHERE e->'reading_id' = r->'id'))
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(fresh->'evidence') e
+          WHERE e->>'source_sha256' IS DISTINCT FROM '0776396ad12b6479e53755496b0e6c51ec3a2e1ff581c983f84f82fe943b84fa'
+             OR e->>'source_file' IS DISTINCT FROM 'Suivi_2025.xlsx'
+             OR e->>'sheet' IS DISTINCT FROM 'Semaestomeae'
+             OR e->>'source_box' IS DISTINCT FROM 'CLA-JKA-1.09'
+             OR (e->>'source_iso_year')::int IS DISTINCT FROM 2025
+             OR (e->>'source_iso_week')::int IS DISTINCT FROM (e->>'reading_id')::int - 12161) THEN
+        RAISE EXCEPTION 'Exact 41 confirmed readings and original source evidence required' USING ERRCODE = '23514';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.cultures_box WHERE id <> 1902
+        AND organization_id = 1
+        AND global_code IN ('CLA-JKA-1.009', 'CLC-JKA-1.009')) THEN
+        RAISE EXCEPTION 'Historical code collision' USING ERRCODE = '23514';
+    END IF;
+    v_after_box := v_before_box || jsonb_build_object('global_code', 'CLC-JKA-1.009', 'strain_id', 285);
+    INSERT INTO box1902_private.context_v2
+        (approval_id, xid, backend_pid, executor, before_box, after_box)
+        VALUES (approved.id, pg_current_xact_id(), pg_backend_pid(), session_user, v_before_box, v_after_box);
+    -- Same explicit registration as register_box_code: never lower a high-water mark.
+    FOREACH ns IN ARRAY ARRAY['CLA-JKA-1', 'CLC-JKA-1'] LOOP
+        suffix := 9;
+        INSERT INTO public.cultures_boxcodenamespace (organization_id, namespace, high_water) VALUES (1, ns, suffix)
+        ON CONFLICT (organization_id, namespace) DO UPDATE SET high_water = greatest(
+            public.cultures_boxcodenamespace.high_water, EXCLUDED.high_water);
+    END LOOP;
+    UPDATE public.cultures_box SET global_code = 'CLC-JKA-1.009', strain_id = 285
+        WHERE id = 1902 AND organization_id = 1;
+    GET DIAGNOSTICS changed = ROW_COUNT;
+    observed := public.box_1902_manifest_v2();
+    IF changed <> 1 OR observed->'box' IS DISTINCT FROM v_after_box
+       OR (observed - 'box') IS DISTINCT FROM (fresh - 'box')
+       OR NOT EXISTS (SELECT 1 FROM box1902_private.context_v2 c WHERE c.approval_id = approved.id
+           AND c.validated AND c.xid = pg_current_xact_id() AND c.backend_pid = pg_backend_pid()
+           AND c.executor = session_user AND c.before_box = v_before_box AND c.after_box = v_after_box)
+       OR approved.expires_at <= clock_timestamp() THEN
+        RAISE EXCEPTION 'Scientific preservation or trigger acknowledgement failed' USING ERRCODE = '23514';
+    END IF;
+    consumed := clock_timestamp();
+    UPDATE box1902_private.approval_v2 SET consumed_at = consumed WHERE id = approved.id;
+    INSERT INTO box1902_private.correction_v2
+        (approval_id, operation, actor_id, executor, reason, before_box, after_box, manifest, plan_text, plan_hash, consumed_at)
+        VALUES (approved.id, approved.operation, actor_id, session_user, 'Anthony''s explicit product-owner decision, based on laboratory confirmation reported orally to him; not an independently verified laboratory attestation. Correct Box 1902 identity only; preserve scientific history.', v_before_box, v_after_box,
+            fresh, approved.plan_text, approved.plan_hash, consumed);
+    INSERT INTO public.audit_auditlog
+        (organization_id, user_id, action, object_type, object_id, description, metadata, original_values, created_at)
+    SELECT 1, actor_id, 'update', event.object_type, event.object_id,
+        'Anthony''s explicit product-owner decision, based on laboratory confirmation reported orally to him; not an independently verified laboratory attestation. Correct Box 1902 identity only; preserve scientific history.',
+        jsonb_build_object('operation', approved.operation, 'before', v_before_box, 'after', v_after_box,
+            'plan_hash', approved.plan_hash, 'reviewed_plan', approved.plan_text::jsonb,
+            'reason', 'Anthony''s explicit product-owner decision, based on laboratory confirmation reported orally to him; not an independently verified laboratory attestation. Correct Box 1902 identity only; preserve scientific history.', 'scientific_basis', 'Anthony''s explicit product-owner decision, based on laboratory confirmation reported orally to him; not an independently verified laboratory attestation. Correct Box 1902 identity only; preserve scientific history.',
+            'source_species_id', 131, 'actor_id', actor_id, 'approval_id', approved.id),
+        v_before_box, consumed
+    FROM (VALUES ('box', 'CLC-JKA-1.009'), ('cla_box_1902_correction', '1902')) event(object_type, object_id);
+END
+
+"""
+
+_BOX_1902_APPLY_SQL = (
+    "CREATE OR REPLACE FUNCTION public.box_1902_apply_v2"
+    "(actor_id bigint, plan_hash text) RETURNS void\n"
+    "LANGUAGE plpgsql SECURITY DEFINER "
+    "SET search_path = pg_catalog, pg_temp SET TimeZone = 'UTC' SET DateStyle = 'ISO, YMD' "
+    f"AS $${_BOX_1902_APPLY_PROSRC}$$;"
+)
+
+
 def _sync_box_1902_apply_if_present(apps, schema_editor):
     """If the one-off Box 1902 apply function is still installed, update its SQL."""
     if schema_editor.connection.vendor != "postgresql":
@@ -341,10 +452,8 @@ def _sync_box_1902_apply_if_present(apps, schema_editor):
         if row is None:
             return
         current_src = row[0]
-    from apps.measurements import box_1902_sql
-
-    if current_src != box_1902_sql.EXPECTED_DEFINITIONS["public.box_1902_apply_v2"]:
-        schema_editor.execute(box_1902_sql.APPLY_SQL, params=None)
+    if current_src != _BOX_1902_APPLY_PROSRC:
+        schema_editor.execute(_BOX_1902_APPLY_SQL, params=None)
 
 
 def _drop_sqlite_triggers_before_rebuild(apps, schema_editor):

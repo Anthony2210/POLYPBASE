@@ -208,6 +208,8 @@ CODE_NAMESPACES_REQUIRED = {
     "test_end_to_end_workflows_with_identical_aaa_and_bbb_codes",
     f"{CODE_NAMESPACES_LABELS[0]}.TwoInstitutionCodeNamespacesTests."
     "test_donated_box_keeps_former_local_code_reserved_at_departed_institution",
+    f"{CODE_NAMESPACES_LABELS[0]}.TwoInstitutionCodeNamespacesTests."
+    "test_species_code_generation_and_code_change_preview_ignore_other_institution",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
     "test_forward_backfills_preserves_zero_values_and_reverses_when_single_org",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
@@ -216,6 +218,12 @@ CODE_NAMESPACES_REQUIRED = {
     "test_postgresql_constraints_indexes_and_trigger_search_path",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
     "test_concurrent_cross_org_same_code_succeeds_while_same_org_conflicts",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_box_1902_sync_noop_when_function_absent",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_box_1902_sync_updates_old_definition_in_place",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_box_1902_sync_leaves_current_definition_unchanged",
     f"{CODE_NAMESPACES_LABELS[1]}.LocalIdGuardSearchPathTests."
     "test_guards_accept_valid_and_refuse_invalid_writes_under_restricted_search_path",
 }
