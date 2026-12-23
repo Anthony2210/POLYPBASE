@@ -124,6 +124,21 @@ export const appNavigation = {
     en: 'Saved successfully, but related data could not be refreshed. Reload the data without saving again.',
     ja: '保存は完了しましたが、関連データを更新できませんでした。再度保存せずに、データを再読み込みしてください。',
   },
+  navGroupLaboratory: {
+    fr: 'Laboratoire',
+    en: 'Laboratory',
+    ja: 'ラボ',
+  },
+  navGroupManagement: {
+    fr: 'Gestion',
+    en: 'Management',
+    ja: '運営',
+  },
+  navGroupTools: {
+    fr: 'Outils',
+    en: 'Tools',
+    ja: 'ツール',
+  },
   noComment: {
     fr: 'Aucun commentaire récent pour cette boîte.',
     en: 'No recent comment for this box.',
