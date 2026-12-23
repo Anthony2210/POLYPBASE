@@ -214,8 +214,28 @@ class DataHealthSchemaTests(
     def test_box_global_code_duplicate(self):
         code, report = self.run_json()
         self.assert_clean(report, "box_global_code_duplicate")
+        # The same Local ID in another institution is valid and never reported.
+        other_box = self._make_box(
+            "AAA-BBB-1.001",
+            organization=self.other_org,
+            strain=self.foreign_strain,
+            thermal_zone=self.foreign_zone,
+        )
+        for args in (
+            (),
+            ("--organization-id", str(self.org.pk)),
+            ("--organization-id", str(self.other_org.pk)),
+        ):
+            _, report = self.run_json(*args)
+            self.assert_clean(report, "box_global_code_duplicate")
+
+        # A duplicate inside the same institution is reported.
         duplicate = None
-        self._drop_field_unique(Box, "global_code", fakes=lambda: [duplicate.pk])
+        self._drop_constraint(
+            Box,
+            "unique_box_global_code_per_organization",
+            fakes=lambda: [duplicate.pk] if duplicate is not None else [],
+        )
         duplicate = self._make_box("AAA-BBB-1.001")
         code, report = self.run_json()
         self.assertEqual(code, 1)
@@ -224,6 +244,7 @@ class DataHealthSchemaTests(
         self.assertEqual(
             {e["id"] for e in result["examples"]}, {self.box.pk, duplicate.pk}
         )
+        self.assertNotIn(other_box.pk, {e["id"] for e in result["examples"]})
         self.assertEqual(
             {e["global_code"] for e in result["examples"]}, {"AAA-BBB-1.001"}
         )
@@ -233,6 +254,8 @@ class DataHealthSchemaTests(
         self.assertEqual(
             {e["id"] for e in scoped["examples"]}, {self.box.pk, duplicate.pk}
         )
+        _, other_report = self.run_json("--organization-id", str(self.other_org.pk))
+        self.assert_clean(other_report, "box_global_code_duplicate")
 
 
 @skipUnless(
