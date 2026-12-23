@@ -476,9 +476,6 @@
       "--phone-qr-size": [
         "76px"
       ],
-      "background": [
-        "rgb(255 255 255 / 96%)"
-      ],
       "font-size": [
         "1.7rem",
         "14px"

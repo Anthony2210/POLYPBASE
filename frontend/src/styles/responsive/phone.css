@@ -36,7 +36,7 @@
     z-index: 0;
     inset: 25px 0 0;
     content: "";
-    background: rgb(255 255 255 / 96%);
+    background: var(--color-surface);
   }
 
   .brand-switcher {
