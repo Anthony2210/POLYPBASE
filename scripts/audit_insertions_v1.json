@@ -552,9 +552,10 @@
       ]
     },
     "backend/apps/audit/writer.py": {
-      "reason": "Write narrowly scoped, catalogue-validated account security events and movement insertion receipts.",
+      "reason": "Write narrowly scoped, catalogue-validated account security events, movement insertion receipts, and donation proposal step transitions.",
       "sites": [
         {"scope": "write_account_security_action", "operation": "create", "fingerprint": "26f337855f18d01ad2bf1eace04dac3b22f910de5324d0ecee272e352b5078a0", "count": 1},
+        {"scope": "write_box_donation_action", "operation": "create", "fingerprint": "83639cd0188aafade6e410e8b22f528963df07c5ec761b7b35f046ba7af3f595", "count": 1},
         {"scope": "write_box_movement_inserted", "operation": "create", "fingerprint": "cfb99cf1c7bde657f9d19e9a5086f7fd39c30a464a41d20ba212bfd38b999ff3", "count": 1}
       ]
     },
