@@ -150,6 +150,12 @@
         {"scope": "AuditJournalApiTests._log", "operation": "create", "fingerprint": "1038c2106760dc59dd9eac78eceb04c4310a5f5aa28e240cb1434508a22c1eb0", "count": 1}
       ]
     },
+    "backend/apps/audit/test_journal_zone_masking.py": {
+      "reason": "Create stored rows in shapes written before write-time zone masking, which current writers refuse to produce.",
+      "sites": [
+        {"scope": "JournalForeignZoneMaskingTests._log", "operation": "create", "fingerprint": "53c31d2dad7756595a49d7c780d1a0b6acd15c0563ca3b941301c5d4fdaacd71", "count": 1}
+      ]
+    },
     "backend/apps/audit/tests.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
