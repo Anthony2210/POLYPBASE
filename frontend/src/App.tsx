@@ -4102,6 +4102,7 @@ export default function App() {
                     activeOrganizationId={activeOrganizationId}
                     boxes={data.boxes}
                     boxCollectionStatus={boxCollection.status}
+                    onRequestBoxCollection={requestBoxCollection}
                     onRetryBoxCollection={requestBoxCollectionRetry}
                     onResolveBoxCode={findBoxIdByCode}
                     exportOptions={data.exportOptions}

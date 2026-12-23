@@ -1101,7 +1101,7 @@ class OverviewHistoryTests(TestCase):
         headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
         detail_url = reverse("api_box_detail", args=[self.box.pk])
         self.client.get(detail_url, **headers)  # Initialize preferences.
-        with self.assertNumQueries(27):
+        with self.assertNumQueries(28):
             detail = self.client.get(detail_url, **headers)
         history = self.client.get(
             reverse("api_box_history", args=[self.box.pk]), **headers

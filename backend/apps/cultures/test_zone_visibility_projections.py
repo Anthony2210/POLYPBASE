@@ -227,7 +227,7 @@ class ZoneVisibilityProjectionTests(TestCase):
 
     def test_list_and_inventory_zone_projections_keep_fixed_query_budgets(self):
         for get_queryset, serializer, budget in (
-            (box_list_queryset_for_user, BoxListSerializer, 5),
+            (box_list_queryset_for_user, BoxListSerializer, 6),
             (box_inventory_queryset_for_user, BoxInventorySerializer, 6),
         ):
             for limit in (1, 3):

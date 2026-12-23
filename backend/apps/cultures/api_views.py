@@ -99,6 +99,7 @@ from .models import (
     Box,
     BoxLabelPrintState,
     BoxLineage,
+    BoxLocalIdAlias,
     BoxLocation,
     BoxMovement,
     LocationBlock,
@@ -294,6 +295,13 @@ def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
                 "movements",
                 queryset=_recorded_movements(),
             ),
+            Prefetch(
+                "local_id_aliases",
+                queryset=BoxLocalIdAlias.objects.filter(
+                    box__organization_id__in=organization_ids,
+                ).order_by("pk"),
+                to_attr="list_local_id_aliases",
+            ),
             "tags",
         )
         .filter(organization_id__in=organization_ids)
@@ -362,6 +370,13 @@ def box_list_queryset_for_user(user, organization_ids=None):
                 "biological_measurements",
                 queryset=latest_measurements,
                 to_attr="list_latest_measurements",
+            ),
+            Prefetch(
+                "local_id_aliases",
+                queryset=BoxLocalIdAlias.objects.filter(
+                    box__organization_id__in=organization_ids,
+                ).order_by("pk"),
+                to_attr="list_local_id_aliases",
             ),
         )
         .filter(organization_id__in=organization_ids, merged_into__isnull=True)
