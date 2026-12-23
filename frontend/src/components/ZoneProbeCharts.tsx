@@ -434,7 +434,7 @@ export function ZoneProbeChart({
       {isEditing
         ? createPortal(
             <div
-              className="anchored-popover zone-probe-range-popover"
+              className={`anchored-popover zone-probe-range-popover ${styles.root}`}
               id={popoverId}
               ref={panelRef}
               role="dialog"

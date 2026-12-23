@@ -35,6 +35,7 @@ import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import LocationSheetHeader from './LocationSheetHeader';
 import LocationSalinityDialog from './LocationSalinityDialog';
+import locationPage from './LocationPage.module.css';
 import styles from './LocationSheetDialogs.module.css';
 import {
   ManageLocationProbesDialog,
@@ -46,6 +47,7 @@ import PageLoader from './PageLoader';
 import { useZoneChartReadings, ZoneProbeChart } from './ZoneProbeCharts';
 import { EmptyState, InlineError } from './states';
 import { ZoneRecentMovements } from './ZoneMovementHistory';
+import zonesView from './ZonesView.module.css';
 
 type ZoneDetailProps = {
   boxCount: number;
@@ -87,7 +89,7 @@ export function ZoneDetailPage(props: ZoneDetailProps) {
 
   if (!zone) {
     return (
-      <section className="zone-page">
+      <section className={`zone-page ${locationPage.root}`}>
         <p className="muted compact-text">{t('noZone')}</p>
       </section>
     );
@@ -137,7 +139,7 @@ function ZoneSheet({
   }, [canManage]);
 
   return (
-    <section className="zone-page">
+    <section className={`zone-page ${locationPage.root} ${zonesView.root}`}>
       <TemperatureControlPanel
         zone={zone}
         assignedProbes={assignments.data?.probes ?? []}
@@ -270,7 +272,7 @@ export function ZoneBoxesPage({
 
   if (isLoading || !zone) {
     return (
-      <section className="zone-page">
+      <section className={`zone-page ${locationPage.root}`}>
         {back}
         {isLoading ? (
           <PageLoader variant="zone" label={t('zoneBoxesDirectoryTitle')} />
@@ -282,7 +284,9 @@ export function ZoneBoxesPage({
   }
 
   return (
-    <section className="zone-page zone-box-directory-page">
+    <section
+      className={`zone-page zone-box-directory-page ${locationPage.root} ${zonesView.root}`}
+    >
       {back}
 
       <header className="entity-header entity-header--zone zone-sheet-hero zone-directory-hero">

@@ -8,7 +8,7 @@ import * as d3Scale from 'd3-scale';
 import * as d3Shape from 'd3-shape';
 import ts from 'typescript';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
-import { globalSelectorText } from './css-module-text.mjs';
+import { globalSelectorText, locationStylesText } from './css-module-text.mjs';
 
 function load(path, imports = {}, globals = {}) {
   const { outputText } = ts.transpileModule(
@@ -2056,10 +2056,7 @@ test('opening the range editor focuses the popover, not a date field, and closin
 });
 
 test('chart controls stop above the fixed phone navigation without changing it', () => {
-  const css = readFileSync(
-    new URL('../src/styles/pages/zones.css', import.meta.url),
-    'utf8',
-  ).replace(/\r\n/g, '\n');
+  const css = locationStylesText().replace(/\r\n/g, '\n');
   const rule = css.match(
     /([^{}]*\.zone-probe-range-button,[^{}]*)\{\s*scroll-margin-bottom: var\(--phone-nav-clearance, 0px\);/,
   );

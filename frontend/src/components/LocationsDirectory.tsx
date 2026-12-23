@@ -13,6 +13,7 @@ import { parseZoneTemperature } from '../utils/thermalZoneOrdering';
 import FilterBar from './FilterBar';
 import GroupHeading from './GroupHeading';
 import LocationCard from './LocationCard';
+import locationPage from './LocationPage.module.css';
 import styles from './LocationsDirectory.module.css';
 import PageLoader from './PageLoader';
 import SegmentedControl from './SegmentedControl';
@@ -135,7 +136,7 @@ export function ZonesView({
       {isLoading ? (
         <PageLoader variant="zones" label={t('zonesTitle')} />
       ) : (
-        <div className="zone-overview">
+        <div className={`zone-overview ${locationPage.root}`}>
           <FilterBar
             ariaLabel={t('zonesFilters')}
             title={t('overviewRefineList')}
