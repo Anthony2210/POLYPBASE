@@ -256,6 +256,12 @@ class TransferredBoxWriteMatrixTests(TransferredBoxFixture, TestCase):
                 [box],
                 {"expected_revision": self.validation.revision},
             ),
+            "box details": (
+                "patch",
+                "api_box_details",
+                [box],
+                {"notes": "Edited", "expected": {"notes": self.box.notes}},
+            ),
             "label confirmation": (
                 "post",
                 "api_box_labels_printed",
@@ -324,6 +330,7 @@ class TransferredBoxWriteMatrixTests(TransferredBoxFixture, TestCase):
         self.assertEqual(data["status"], Box.Status.TRANSFERRED)
         self.assertIs(data["can_create_measurement"], False)
         self.assertIs(data["can_edit_dna_validation"], False)
+        self.assertIs(data["can_edit_details"], False)
         records = self.client.get(
             reverse("api_box_measurements", args=[self.box.pk]), **self.headers
         ).json()["results"]

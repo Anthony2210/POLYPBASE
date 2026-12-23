@@ -773,7 +773,11 @@ class BoxDetailSerializer(BoxListSerializer):
         from .box_details import can_edit_box_details
 
         request = self.context.get("request")
-        if request is None or obj.merged_into_id is not None:
+        if (
+            request is None
+            or obj.merged_into_id is not None
+            or obj.status == Box.Status.TRANSFERRED
+        ):
             return False
         # Every detail response is scoped to the active institution, as the write.
         return can_edit_box_details(
