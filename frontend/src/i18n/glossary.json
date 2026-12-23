@@ -1,6 +1,33 @@
 {
   "entries": [
     {
+      "id": "box-inactive-status",
+      "domain": "boxes",
+      "fr": "statut inactif",
+      "en": "inactive status",
+      "ja": "停止状態",
+      "context": "The lifecycle status of a box whose tracking has stopped.",
+      "usage": "Do not use for a box awaiting qualification or transferred to another institution.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "4eed1d1ea522f747e749cc9927944f0adbee25b5ba9d1e4673cf5681f6fe45b9",
+          "text_sha256": "4eed1d1ea522f747e749cc9927944f0adbee25b5ba9d1e4673cf5681f6fe45b9"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "4eed1d1ea522f747e749cc9927944f0adbee25b5ba9d1e4673cf5681f6fe45b9",
+          "text_sha256": "86d408e5badddc9347c8457a4de9f9aa220d0482428d367d7512786c693ad960"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "86d408e5badddc9347c8457a4de9f9aa220d0482428d367d7512786c693ad960",
+          "text_sha256": "4d8cb8cc0c58d66899713f729062ba61619ddbdb958077419cd9eca853c9d908"
+        }
+      }
+    },
+    {
       "id": "time-zone",
       "domain": "institutions",
       "fr": "Fuseau horaire",

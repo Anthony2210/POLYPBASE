@@ -409,6 +409,26 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "box_inactive_status_repaired",
+      "group": "boxes",
+      "order": 21,
+      "sentence_key": "auditActionBoxInactiveStatusRepairedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": true
+        }
+      },
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "box_movement_removed",
       "group": "boxes",
       "order": 18,
