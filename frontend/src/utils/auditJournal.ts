@@ -96,6 +96,14 @@ export type JournalResponse = {
   people?: JournalPersonOption[];
 };
 
+export type BoxModificationsResponse = {
+  results: JournalEntry[];
+  limit: number;
+  total_count: number;
+  has_more: boolean;
+  next_cursor: string | null;
+};
+
 export type JournalMode = 'admin' | 'personal';
 
 export type JournalFilters = {
@@ -203,6 +211,7 @@ const STATUS_VALUE_KEYS: Record<string, TranslationKey> = {
 };
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T/;
 const DECIMAL_NUMBER_PATTERN = /^-?\d+\.\d+$/;
 
 const IMPLICIT_DETAIL_FIELDS_BY_ACTION: Record<string, ReadonlySet<string>> = {
@@ -538,12 +547,24 @@ export function groupJournalEntriesByDay(
   return [...groups.values()];
 }
 
+export function stripBoxPlaceholder(template: string): string {
+  return template
+    .replace(/\s+(?:pour|for|de|of|à|to|vers|depuis|from)\s+\{boxCode\}/gi, '')
+    .replace(/\s*[:：]\s*\{boxCode\}/g, '')
+    .replace(/\{boxCode\}の/g, '')
+    .replace(/\s*\{boxCode\}\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function splitJournalSentence(
   entry: JournalEntry,
   t: Translator,
   sentenceOverride?: string,
+  options?: { hideBox?: boolean },
 ): { tokens: JournalSentenceToken[]; hasBoxToken: boolean } {
-  const template =
+  const hideBox = options?.hideBox === true;
+  const rawTemplate =
     sentenceOverride ??
     (entry.sentence_facts_missing
       ? getJournalTypeLabel(
@@ -551,6 +572,7 @@ export function splitJournalSentence(
           t,
         )
       : translateSafe(entry.sentence_key, t));
+  const template = hideBox ? stripBoxPlaceholder(rawTemplate) : rawTemplate;
   const tokens: JournalSentenceToken[] = [];
   let hasBoxToken = false;
   const placeholderRegex = /\{([a-zA-Z0-9_]+)\}/g;
@@ -571,6 +593,7 @@ export function splitJournalSentence(
       factValue === null || factValue === undefined ? '' : String(factValue);
 
     if (
+      !hideBox &&
       entry.box &&
       (factName === 'boxCode' || (factText && factText === entry.box.code))
     ) {
@@ -603,6 +626,7 @@ export function formatJournalScalar(
   value: JournalScalar | undefined,
   locale: string,
   t: Translator,
+  timeZone = 'UTC',
 ): string {
   if (value === null || value === undefined || value === '') {
     if (field === 'planned_weekday') return t('plannedWeekdayValueNone');
@@ -648,6 +672,9 @@ export function formatJournalScalar(
     (field === 'statut' || field === 'status' || field === 'role')
   ) {
     return t(statusKey);
+  }
+  if (field === 'date_deplacement' && ISO_DATETIME_PATTERN.test(normalized)) {
+    return formatJournalDateTime(normalized, timeZone, locale);
   }
   if (
     (field === 'date' ||
