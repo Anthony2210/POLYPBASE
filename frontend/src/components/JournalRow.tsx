@@ -4,8 +4,10 @@ import {
   formatJournalDateTime,
   formatJournalScalar,
   formatJournalTime,
+  getJournalEntryKey,
   getJournalFieldLabel,
   isJournalChangePair,
+  type JournalDayGroup,
   type JournalDetailValue,
   type JournalEntry,
   type JournalMode,
@@ -468,5 +470,68 @@ export default function JournalRow({
         ) : null}
       </article>
     </li>
+  );
+}
+
+export function JournalDayStream({
+  dayGroups,
+  locale,
+  mode = 'admin',
+  hideBox = false,
+  showComparisonDetails = false,
+  variant = 'journal',
+  onEditMeasurement,
+  onOpenBoxByCode,
+  t,
+  timeZone,
+}: {
+  dayGroups: readonly JournalDayGroup[];
+  locale: string;
+  mode?: JournalMode;
+  hideBox?: boolean;
+  showComparisonDetails?: boolean;
+  variant?: 'journal' | 'box';
+  onEditMeasurement?: (measurement: MeasurementCorrectionHandle) => void;
+  onOpenBoxByCode?: (code: string) => void;
+  t: Translator;
+  timeZone: string;
+}) {
+  const dayListClass = `admin-audit-list ${styles.dayList}`;
+  return (
+    <div className="admin-audit-stream">
+      {dayGroups.map((group) => (
+        <section className="admin-audit-day-group" key={group.key}>
+          <h3 className={styles.dayHeading}>
+            <span>{group.label}</span>
+            <span className={styles.dayCount}>
+              {group.count === 1
+                ? t('auditJournalDayCountOne')
+                : t('auditJournalDayCountMany').replace(
+                    '{count}',
+                    String(group.count),
+                  )}
+            </span>
+          </h3>
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none. */}
+          <ul className={dayListClass} role="list">
+            {group.entries.map((entry, index) => (
+              <JournalRow
+                key={getJournalEntryKey(entry, index)}
+                entry={entry}
+                hideBox={hideBox}
+                locale={locale}
+                mode={mode}
+                onEditMeasurement={onEditMeasurement}
+                onOpenBoxByCode={onOpenBoxByCode}
+                showComparisonDetails={showComparisonDetails}
+                t={t}
+                timeZone={timeZone}
+                variant={variant}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

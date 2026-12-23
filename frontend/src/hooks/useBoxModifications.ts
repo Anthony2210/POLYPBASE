@@ -87,6 +87,14 @@ export function useBoxModifications({
   const loadMoreControllerRef = useRef<AbortController | null>(null);
   const isLoadingMoreRef = useRef(false);
 
+  const isRequestStale = useCallback(
+    (signal: AbortSignal, generation: number) =>
+      signal.aborted ||
+      organizationSignal.aborted ||
+      generationRef.current !== generation,
+    [organizationSignal],
+  );
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshToken and retryToken explicitly reissue the scoped read.
   useEffect(() => {
     loadMoreControllerRef.current?.abort();
@@ -133,13 +141,7 @@ export function useBoxModifications({
       { cache: 'no-store', signal: controller.signal },
     )
       .then((response) => {
-        if (
-          controller.signal.aborted ||
-          organizationSignal.aborted ||
-          generationRef.current !== generation
-        ) {
-          return;
-        }
+        if (isRequestStale(controller.signal, generation)) return;
         const results = Array.isArray(response.results) ? response.results : [];
         const totalCount =
           typeof response.total_count === 'number'
@@ -160,13 +162,7 @@ export function useBoxModifications({
         });
       })
       .catch((requestError) => {
-        if (
-          controller.signal.aborted ||
-          organizationSignal.aborted ||
-          generationRef.current !== generation
-        ) {
-          return;
-        }
+        if (isRequestStale(controller.signal, generation)) return;
         setState((current) =>
           current.scopeKey === scopeKey
             ? {
@@ -185,7 +181,14 @@ export function useBoxModifications({
         abortOnOrganizationSwitch,
       );
     };
-  }, [boxId, organizationSignal, refreshToken, retryToken, scopeKey]);
+  }, [
+    boxId,
+    isRequestStale,
+    organizationSignal,
+    refreshToken,
+    retryToken,
+    scopeKey,
+  ]);
 
   // Discard stale scope state immediately on render when switching boxes, institutions, or roles.
   const current =
@@ -232,13 +235,7 @@ export function useBoxModifications({
       { cache: 'no-store', signal: controller.signal },
     )
       .then((response) => {
-        if (
-          controller.signal.aborted ||
-          organizationSignal.aborted ||
-          generationRef.current !== generation
-        ) {
-          return;
-        }
+        if (isRequestStale(controller.signal, generation)) return;
         const results = Array.isArray(response.results) ? response.results : [];
         const nextCursor =
           response.next_cursor && response.next_cursor !== cursor
@@ -262,13 +259,7 @@ export function useBoxModifications({
         );
       })
       .catch((requestError) => {
-        if (
-          controller.signal.aborted ||
-          organizationSignal.aborted ||
-          generationRef.current !== generation
-        ) {
-          return;
-        }
+        if (isRequestStale(controller.signal, generation)) return;
         setState((prev) =>
           prev.scopeKey === scopeKey
             ? {
@@ -293,6 +284,7 @@ export function useBoxModifications({
     boxId,
     current.hasMore,
     current.nextCursor,
+    isRequestStale,
     organizationSignal,
     scopeKey,
   ]);

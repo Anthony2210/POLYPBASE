@@ -18,7 +18,6 @@ import {
   buildJournalQuery,
   DEFAULT_JOURNAL_FILTERS,
   getBrowserTimeZone,
-  getJournalEntryKey,
   getJournalGroupLabel,
   getJournalShortcutLabel,
   getJournalTypeLabel,
@@ -37,7 +36,7 @@ import {
 import { getErrorMessage } from '../utils/errors';
 import styles from './AuditJournalView.module.css';
 import FilterBar from './FilterBar';
-import JournalRow from './JournalRow';
+import { JournalDayStream } from './JournalRow';
 import PolypbaseIcon from './PolypbaseIcon';
 import { EmptyState } from './states/EmptyState';
 import { InlineError } from './states/InlineError';
@@ -554,7 +553,6 @@ export default function AuditJournalView({
   const filtersActive = hasActiveJournalFilters(filters, mode);
   const isInitialLoading = isLoading && !hasLoadedOnce;
   const isRefreshing = isLoading && hasLoadedOnce;
-  const dayListClass = `admin-audit-list ${styles.dayList}`;
 
   const bodyContent = isInitialLoading ? (
     <LoadingState label={t('loading')} shape="row" count={6} />
@@ -571,38 +569,15 @@ export default function AuditJournalView({
       isRefreshing={isRefreshing}
       label={t('auditJournalRefreshing')}
     >
-      <div className="admin-audit-stream">
-        {dayGroups.map((group) => (
-          <section className="admin-audit-day-group" key={group.key}>
-            <h3 className={styles.dayHeading}>
-              <span>{group.label}</span>
-              <span className={styles.dayCount}>
-                {group.count === 1
-                  ? t('auditJournalDayCountOne')
-                  : t('auditJournalDayCountMany').replace(
-                      '{count}',
-                      String(group.count),
-                    )}
-              </span>
-            </h3>
-            {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none. */}
-            <ul className={dayListClass} role="list">
-              {group.entries.map((entry, index) => (
-                <JournalRow
-                  key={getJournalEntryKey(entry, index)}
-                  entry={entry}
-                  locale={locale}
-                  mode={mode}
-                  onEditMeasurement={onEditMeasurement}
-                  onOpenBoxByCode={onOpenBoxByCode}
-                  t={t}
-                  timeZone={responseTimeZone}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <JournalDayStream
+        dayGroups={dayGroups}
+        locale={locale}
+        mode={mode}
+        onEditMeasurement={onEditMeasurement}
+        onOpenBoxByCode={onOpenBoxByCode}
+        t={t}
+        timeZone={responseTimeZone}
+      />
 
       {hasMore && nextCursor ? (
         <div className={styles.pagination}>

@@ -4,11 +4,10 @@ import type { BoxModificationsState } from '../hooks/useBoxModifications';
 import { getLanguageLocale, type Translator } from '../i18n';
 import {
   getBrowserTimeZone,
-  getJournalEntryKey,
   groupJournalEntriesByDay,
 } from '../utils/auditJournal';
 import styles from './BoxModificationsPanel.module.css';
-import JournalRow from './JournalRow';
+import { JournalDayStream } from './JournalRow';
 import { EmptyState } from './states/EmptyState';
 import { InlineError } from './states/InlineError';
 import { ListRefreshIndicator } from './states/ListRefreshIndicator';
@@ -43,7 +42,6 @@ export default function BoxModificationsPanel({
   const isInitialLoading =
     modifications.isLoading && !modifications.hasLoadedOnce;
   const isRefreshing = modifications.isLoading && modifications.hasLoadedOnce;
-  const dayListClass = `admin-audit-list ${styles.dayList}`;
 
   if (isInitialLoading) {
     return (
@@ -88,38 +86,15 @@ export default function BoxModificationsPanel({
         >
           {dayGroups.length > 0 ? (
             <>
-              <div className="admin-audit-stream">
-                {dayGroups.map((group) => (
-                  <section className="admin-audit-day-group" key={group.key}>
-                    <h3 className={styles.dayHeading}>
-                      <span>{group.label}</span>
-                      <span className={styles.dayCount}>
-                        {group.count === 1
-                          ? t('auditJournalDayCountOne')
-                          : t('auditJournalDayCountMany').replace(
-                              '{count}',
-                              String(group.count),
-                            )}
-                      </span>
-                    </h3>
-                    {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none. */}
-                    <ul className={dayListClass} role="list">
-                      {group.entries.map((entry, index) => (
-                        <JournalRow
-                          key={getJournalEntryKey(entry, index)}
-                          entry={entry}
-                          hideBox
-                          locale={locale}
-                          showComparisonDetails
-                          t={t}
-                          timeZone={displayTimeZone}
-                          variant="box"
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
+              <JournalDayStream
+                dayGroups={dayGroups}
+                hideBox
+                locale={locale}
+                showComparisonDetails
+                t={t}
+                timeZone={displayTimeZone}
+                variant="box"
+              />
 
               {modifications.hasMore && modifications.nextCursor ? (
                 <div className={styles.pagination}>
