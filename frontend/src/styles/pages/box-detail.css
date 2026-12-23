@@ -140,7 +140,7 @@
 
 .last-reading-comment-body time {
   display: block;
-  color: var(--color-muted);
+  color: var(--color-ink-soft);
   font-size: var(--font-size-ui-080);
 }
 
@@ -163,7 +163,7 @@
 }
 
 .last-reading-comment-empty {
-  color: var(--color-muted);
+  color: var(--color-ink-soft);
   font-style: italic;
 }
 
