@@ -46,6 +46,28 @@ Reactivating an inactive box requires an explicitly selected active zone in the 
 
 Historical status review from `pending_review -> active` exceptionally allows a box with no location. This exception does not apply to normal manual creation or reactivation. Such a box must remain identifiable as active with no location until one is assigned explicitly.
 
+### Inactive-status repairs
+
+`plan_inactive_status_repair` previews one exact inactive audit in the active
+institution. `apply_inactive_status_repair` takes the same selection and the
+preview fingerprint. The service revalidates the Admin and the plan under the
+local ID registry, box, movement, and location-period locks, in that order.
+Existing historical writers share the registry and box lock. The transaction
+writes the changed state and one `box_inactive_status_repaired` receipt; it does
+not change existing audit rows. The receipt is visible in the journals and box
+Modifications, but is not a journal correction.
+
+The preview returns the exact before/after box, period, movement, and audit
+changes. A same-location pair can be cancelled only when deleting its redundant
+period does not break another recorded event. A different-location pair retains
+its movement with its original timestamp and author, and refuses an occupied
+Paris ISO week. The repaired qualification starts on the recorded Paris date,
+with the period stored from UTC midnight so UTC daily temperatures do not show
+the location on the previous date. The corrected stop date is currently an
+exclusive Paris-local boundary, matching weekly planning's end-of-day status
+rule. Neither a route nor an operator command exposes apply before the reader
+and record-entry integration is merged.
+
 ## Transferred boxes
 
 A transferred box has no current location (a database constraint, emulated by triggers on SQLite) and its history at the sender ends on the given or shipped date. Migration `cultures.0036_box_transferred_status` refuses a rollback while a transferred row exists.

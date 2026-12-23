@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -14,18 +14,19 @@ from apps.accounts.permissions import user_can_administer_organization
 from apps.audit.box_lookup import box_audits
 from apps.audit.models import AuditLog
 from apps.audit.writer import prepare_audit_action
-from apps.measurements.models import BiologicalMeasurement
 
 from .box_codes import lock_local_id_registry
-from .box_history import _measurement_overlap_possible, _service_recorded_movement_ids
+from .box_history import _service_recorded_movement_ids
+from .inactive_status_evidence import (
+    InactiveStatusRepairRefused as InactiveStatusRepairRefused,
+)
+from .inactive_status_evidence import _proof, _record_conflicts, _require
 from .inactive_status_receipts import EVENT, effective_status_audits
 from .models import (
     MOVEMENT_WEEK_TIME_ZONE as PARIS,
     Box,
     BoxLocation,
     BoxMovement,
-    HistoricalBoxMovement,
-    SubcultureEvent,
     ThermalZone,
 )
 from .movement_history_locks import lock_movement_history
@@ -33,28 +34,6 @@ from .movement_insertions import occupied_week_movement
 from .movement_removal_history import audit_references_removed_history
 from .services import _status_values
 from .transferred_boxes import refuse_transferred_box
-
-
-class InactiveStatusRepairRefused(ValueError):
-    """The stable code and blocking IDs are for the future API adapter."""
-
-    def __init__(self, code, detail, **blocking):
-        super().__init__(detail)
-        self.code = code
-        self.blocking = blocking
-
-
-def _require(condition, code, detail, **blocking):
-    if not condition:
-        raise InactiveStatusRepairRefused(code, detail, **blocking)
-
-
-def _proof(condition):
-    _require(
-        condition,
-        "inactive_repair_unproven",
-        "The lifecycle and location evidence do not agree.",
-    )
 
 
 def _instant(value):
@@ -111,86 +90,6 @@ def _active(zone_id):
         "stop_reason_missing_from_history": False,
         "deactivated_on": None,
     }
-
-
-def _record_conflicts(
-    box, movements, periods, start, end=None, *, ignore=None, check_records=False
-):
-    movement = next(
-        (
-            row
-            for row in movements
-            if row != ignore
-            and row.moved_at >= start
-            and (end is None or row.moved_at <= end)
-        ),
-        None,
-    )
-    _require(
-        movement is None,
-        "inactive_repair_movement_conflict",
-        "Another movement conflicts with the repair.",
-        movement_id=movement.pk if movement else None,
-    )
-    evidence = HistoricalBoxMovement.objects.filter(
-        Q(box=box)
-        | Q(origin_location_id__in=periods)
-        | Q(destination_location_id__in=periods)
-    )
-    for row in evidence:
-        monday = date.fromisocalendar(row.iso_year, row.iso_week, 1)
-        if (
-            row.origin_location_id in periods
-            or row.destination_location_id in periods
-            or (
-                monday >= BoxMovement.week_start_for(start)
-                and (end is None or monday <= BoxMovement.week_start_for(end))
-            )
-        ):
-            _require(
-                False,
-                "inactive_repair_historical_movement",
-                "A reconstructed movement conflicts with the repair.",
-                movement_id=row.pk,
-            )
-    if not check_records:
-        return
-    start_day = start.astimezone(PARIS).date()
-    end_day = (end or timezone.now()).astimezone(PARIS).date()
-    records = BiologicalMeasurement.objects.filter(
-        Q(box=box)
-        | Q(environment_source_box=box, box__organization_id=box.organization_id),
-        week_start__gte=BoxMovement.week_start_for(start),
-        week_start__lte=BoxMovement.week_start_for(end) if end else end_day,
-    )
-    for record in records:
-        if _measurement_overlap_possible([record], start, end or timezone.now()):
-            _require(
-                False,
-                "inactive_repair_record_conflict",
-                "A biological record overlaps the affected interval.",
-                record_id=record.pk,
-            )
-    transplant = (
-        SubcultureEvent.objects.filter(
-            Q(parent_box=box)
-            | Q(allocations__child_box=box)
-            | Q(lineages__child_box=box),
-            parent_box__organization_id=box.organization_id,
-        )
-        .filter(
-            Q(occurred_at__gte=start, occurred_at__lte=end or timezone.now())
-            | Q(occurred_at__isnull=True, event_date__range=(start_day, end_day))
-        )
-        .order_by("pk")
-        .first()
-    )
-    _require(
-        transplant is None,
-        "inactive_repair_transplant_conflict",
-        "A transplant overlaps the affected interval.",
-        transplant_id=transplant.pk if transplant else None,
-    )
 
 
 def _paired_changes(box, stop, resume, start, prior, periods, movements, audits):
@@ -368,9 +267,10 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
             "inactive_repair_zone_invalid",
             "Choose an active location in this institution.",
         )
-        start = datetime.combine(
-            stop.created_at.astimezone(PARIS).date(), time.min, tzinfo=PARIS
-        )
+        qualification_day = stop.created_at.astimezone(PARIS).date()
+        # Daily temperatures use UTC dates. A Paris midnight opening would
+        # project the selected location onto the preceding UTC day.
+        start = datetime.combine(qualification_day, time.min, tzinfo=UTC)
         _proof(
             all(
                 row.starts_at < start
@@ -511,7 +411,6 @@ def _prepare(
     zone_id=None,
     locked=False,
 ):
-    actor = get_user_model().objects.filter(pk=actor_id, is_active=True).first()
     boxes = Box.objects.select_related("organization", "thermal_zone").filter(
         organization_id=organization_id
     )
@@ -523,12 +422,18 @@ def _prepare(
         "inactive_repair_not_found",
         "The box is not available in this institution.",
     )
+    actor = get_user_model().objects.filter(pk=actor_id, is_active=True).first()
     _require(
         actor and user_can_administer_organization(actor, box.organization),
         "inactive_repair_forbidden",
         "Only an institution admin can repair inactive history.",
     )
     refuse_transferred_box(box)
+    _require(
+        not Box.objects.filter(merged_into=box).exists(),
+        "inactive_repair_merged",
+        "A box with merged history cannot be repaired.",
+    )
     _require(
         type(stop_audit_id) is int
         and operation
@@ -563,7 +468,7 @@ def _prepare(
 
 def plan_inactive_status_repair(**selection):
     """Return a read-only plan for an admin's exact lifecycle selection."""
-    return _prepare(**selection)[2]
+    return _prepare(**selection, locked=False)[2]
 
 
 def _apply_changes(box, plan):

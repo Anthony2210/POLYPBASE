@@ -15,7 +15,14 @@ from .inactive_status_repairs import (
     apply_inactive_status_repair,
     plan_inactive_status_repair,
 )
-from .models import MOVEMENT_WEEK_TIME_ZONE, Box, BoxLocation, BoxMovement, ThermalZone
+from .models import (
+    MOVEMENT_WEEK_TIME_ZONE,
+    Box,
+    BoxLocation,
+    BoxMovement,
+    SubcultureEvent,
+    ThermalZone,
+)
 from .services import (
     deactivate_box,
     move_box_to_thermal_zone,
@@ -273,6 +280,38 @@ class InactiveStatusRepairTests(RepairFixture, TestCase):
                 metadata__event="box_inactive_status_repaired"
             ).exists()
         )
+
+    def test_transplant_after_new_end_refuses_without_mutating_the_event(self):
+        stop = self.deactivate()
+        transplant = SubcultureEvent.objects.create(
+            parent_box=self.box, event_date=instant(12).date(), user=self.actor
+        )
+        with self.assertRaises(InactiveStatusRepairRefused) as refused:
+            plan_inactive_status_repair(
+                **self.selection(stop, "extend_to_date", end_on=instant(11).date())
+            )
+        self.assertEqual(refused.exception.code, "inactive_repair_transplant_conflict")
+        self.assertEqual(refused.exception.blocking["transplant_id"], transplant.pk)
+        transplant.refresh_from_db()
+        self.assertEqual(transplant.event_date, instant(12).date())
+
+    def test_merged_source_and_canonical_box_refused(self):
+        stop = self.deactivate()
+        alias = Box.objects.create(
+            organization=self.org,
+            strain=self.box.strain,
+            global_code="ARP-LAB-1.002",
+            box_number="002",
+            status=Box.Status.INACTIVE,
+            merged_into=self.box,
+        )
+        selection = self.selection(stop, "cancel_deactivation")
+        with self.assertRaises(InactiveStatusRepairRefused) as source:
+            plan_inactive_status_repair(**{**selection, "box_id": alias.pk})
+        self.assertEqual(source.exception.code, "inactive_repair_not_found")
+        with self.assertRaises(InactiveStatusRepairRefused) as target:
+            plan_inactive_status_repair(**selection)
+        self.assertEqual(target.exception.code, "inactive_repair_merged")
 
     def test_transferred_box_refused(self):
         stop = self.deactivate()
