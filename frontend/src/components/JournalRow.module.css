@@ -71,6 +71,8 @@
 
   .inlineItem {
     display: inline-flex;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-1);
@@ -86,20 +88,26 @@
   }
 
   .inlineValue {
+    min-inline-size: 0;
     color: var(--color-ink);
     font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
   }
 
   .changePair {
     display: inline-flex;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-1);
   }
 
   .valueBefore {
+    min-inline-size: 0;
     color: var(--color-danger-hover);
     font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
   }
 
   .changeArrow {
@@ -107,8 +115,10 @@
   }
 
   .valueAfter {
+    min-inline-size: 0;
     color: var(--color-success);
     font-weight: var(--font-weight-semibold);
+    overflow-wrap: anywhere;
   }
 
   .boxRow {

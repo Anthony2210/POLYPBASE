@@ -164,6 +164,7 @@ const FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
   code_global: 'auditMetaGlobalCode',
   date: 'auditMetaDate',
   date_deplacement: 'auditMetaMovementDate',
+  date_entree: 'commonEntryDate',
   ephyrules: 'auditMetaEphyrae',
   ephyrules_estime: 'measurementEstimation',
   global_code: 'auditMetaGlobalCode',
@@ -664,7 +665,11 @@ export function formatJournalScalar(
   const normalized = value.trim();
   if (DECIMAL_NUMBER_PATTERN.test(normalized)) {
     const separator = getDecimalSeparator(locale);
-    return normalized.replace('.', separator);
+    const formatted = normalized.replace('.', separator);
+    if (field === 'volume_litres') {
+      return `${formatted} L`;
+    }
+    return formatted;
   }
   const statusKey = STATUS_VALUE_KEYS[normalized.toLowerCase()];
   if (
@@ -678,6 +683,7 @@ export function formatJournalScalar(
   }
   if (
     (field === 'date' ||
+      field === 'date_entree' ||
       field === 'measured_on' ||
       field === 'date_deplacement') &&
     ISO_DATE_PATTERN.test(normalized)
