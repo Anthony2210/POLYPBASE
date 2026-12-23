@@ -45,16 +45,6 @@ function evaluate(source, imports = {}, globals = {}) {
   return exports;
 }
 
-function appFunction(name, globals = {}) {
-  return evaluate(
-    `${functionNode(name).getText()}\nexports.result = ${name};`,
-    {
-      'react/jsx-runtime': jsxRuntime,
-    },
-    globals,
-  ).result;
-}
-
 function nodes(tree) {
   if (Array.isArray(tree)) return tree.flatMap(nodes);
   if (!React.isValidElement(tree)) return [];
@@ -475,11 +465,26 @@ for (const language of ['fr', 'en']) {
   });
 }
 
-const { PHONE_NAVIGATION_ITEMS } = evaluate(read('utils/phoneNavigation.ts'));
-const PhoneBottomNavigation = appFunction('PhoneBottomNavigation', {
-  PHONE_NAVIGATION_ITEMS,
-  PolypbaseIcon,
-});
+const UserBadge = evaluate(read('components/UserBadge.tsx'), {
+  'react/jsx-runtime': jsxRuntime,
+  './PolypbaseIcon': { default: PolypbaseIcon },
+}).default;
+const { PhoneBottomNavigation } = evaluate(
+  read('components/MainNavigation.tsx'),
+  {
+    'react/jsx-runtime': jsxRuntime,
+    '../utils/mainNavigation': evaluate(read('utils/mainNavigation.ts')),
+    '../utils/phoneNavigation': evaluate(read('utils/phoneNavigation.ts')),
+    '../utils/userIdentity': evaluate(read('utils/userIdentity.ts')),
+    './PolypbaseIcon': { default: PolypbaseIcon },
+    './UserBadge': { default: UserBadge },
+  },
+);
+const phoneIdentity = {
+  first_name: 'Camille',
+  last_name: 'Durand',
+  email: 'camille@example.test',
+};
 const destinations = [
   ['overview', 'overview'],
   ['zones', 'phoneLocations'],
@@ -494,6 +499,7 @@ for (const language of ['fr', 'en']) {
       let scans = 0;
       const tree = PhoneBottomNavigation({
         activeTab,
+        identity: phoneIdentity,
         t,
         onSelectTab: (tab) => selected.push(tab),
         onOpenQr: () => scans++,
@@ -514,10 +520,10 @@ for (const language of ['fr', 'en']) {
           button.props['aria-current'],
           tab === activeTab ? 'page' : undefined,
         );
-        assert.equal(hasClass(button, 'is-active'), tab === activeTab);
+        assert.equal(hasClass(button, 'selected'), tab === activeTab);
         assert.ok(
           [true, 'true'].includes(
-            byClass(button, 'phone-nav-icon').props['aria-hidden'],
+            byClass(button, 'phoneIcon').props['aria-hidden'],
           ),
         );
         button.props.onClick();
@@ -526,7 +532,7 @@ for (const language of ['fr', 'en']) {
         selected,
         destinations.map(([tab]) => tab),
       );
-      const scan = byClass(tree, 'phone-nav-qr');
+      const scan = byClass(tree, 'phoneQr');
       assert.equal(scan.props.type, 'button');
       assert.equal(scan.props['aria-label'], t('searchOrScan'));
       assert.equal(scan.props['aria-current'], undefined);
@@ -539,6 +545,9 @@ for (const language of ['fr', 'en']) {
         (html.match(/aria-current="page"/g) ?? []).length,
         activeTab === 'box' ? 0 : 1,
       );
+      // Profile shows the user's initials badge instead of the generic icon.
+      const profile = buttons.find((node) => node.key === 'profile');
+      assert.match(renderToStaticMarkup(profile), />CD<\/span>/);
     }
   });
 }
@@ -1037,14 +1046,14 @@ test('species metadata hides totals only with selection, and swaps full/compact 
 });
 
 test('phone navigation preserves 48px destinations and a reserved 76px scan target', () => {
-  const css = styles['responsive/phone.css'];
-  const item = declarations(css, '.phone-nav-item', phone);
-  const scan = declarations(css, '.phone-nav-qr', phone);
+  const css = cssRules(read('components/MainNavigation.module.css'));
+  const item = declarations(css, '.phoneEntry', phone);
+  const scan = declarations(css, '.phoneQr', phone);
   assert.equal(pixels(item['min-height'], phone), 48);
   assert.equal(pixels(scan.width, phone), 76);
   assert.equal(pixels(scan.height, phone), 76);
   assert.match(
-    declarations(css, '.phone-bottom-nav', phone)['grid-template-columns'],
+    declarations(css, '.phoneBar', phone)['grid-template-columns'],
     /var\(--phone-qr-size\)/,
   );
 });

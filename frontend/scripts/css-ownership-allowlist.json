@@ -258,14 +258,6 @@
         "2.25rem"
       ]
     },
-    "src/styles/components/buttons.css": {
-      "border-radius": [
-        "10px"
-      ],
-      "z-index": [
-        "-1"
-      ]
-    },
     "src/styles/components/entity-header.css": {
       "--entity-columns": [
         "minmax(280px, 1.1fr) minmax(320px, 1fr) auto"
@@ -500,7 +492,6 @@
         "14px"
       ],
       "z-index": [
-        "1",
         "100"
       ]
     },

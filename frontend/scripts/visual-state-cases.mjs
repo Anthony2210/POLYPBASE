@@ -152,10 +152,14 @@ export async function captureStateCases({
 
   await go('/overview', '.overview-page');
   if (width === 390) {
-    await page.locator('.phone-bottom-nav [aria-current="page"]').waitFor();
+    await page
+      .locator('[data-navigation="phone"] [aria-current="page"]')
+      .waitFor();
     await capture('phone-bottom-bar');
   } else if (hasTouch) {
-    await page.locator('.is-tablet-rail .tabbar .is-active').waitFor();
+    await page
+      .locator('[data-navigation="rail"] [aria-current="page"]')
+      .waitFor();
     await capture('tablet-rail');
   }
 }
