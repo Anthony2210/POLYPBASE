@@ -1026,7 +1026,7 @@ describe('BoxModificationsPanel rendering and states', () => {
 
     // 1. box_details_updated: readable labels, formatted dates, 0.00 L distinct from empty, full long note
     expect(rows[0].textContent).toContain('Informations modifiées');
-    expect(rows[0].textContent).toContain('Date d’entrée');
+    expect(rows[0].textContent).toContain('Début du suivi');
     expect(rows[0].textContent).toContain('1 oct. 2026');
     expect(rows[0].textContent).toContain('15 oct. 2026');
     expect(rows[0].textContent).toContain('Volume (L)');
@@ -1086,12 +1086,19 @@ describe('BoxModificationsPanel rendering and states', () => {
     [
       'en',
       'Details updated',
-      'Entry date',
+      'Tracking start',
       'Volume (L)',
       '0.00 L',
       'Not specified',
     ],
-    ['ja', '基本情報を変更しました', '登録日', '容量（L）', '0.00 L', '未指定'],
+    [
+      'ja',
+      '基本情報を変更しました',
+      '管理開始日',
+      '容量（L）',
+      '0.00 L',
+      '未指定',
+    ],
   ] as const)(
     'localizes box_details_updated fields in %s without repeating the box code',
     (language, sentence, dateLabel, volumeLabel, zeroVolume, missingLabel) => {
