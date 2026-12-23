@@ -372,16 +372,19 @@ class SpeciesCodeChangePlanTests(SpeciesCodeChangePreviewBase):
             taken["blockers"],
         )
 
-        # Another institution's assignment of the proposed code is not disclosed
-        # and is not decided here: it is a warning without details.
+        # Another institution's assignment of the proposed code is ignored and
+        # never disclosed through blockers or warnings.
+        before_foreign = self.plan("AUR")
         third = Species.objects.create(scientific_name="Chrysaora hysoscella")
         OrganizationSpeciesCode.objects.create(
             organization=self.b, species=third, code="AUR"
         )
         elsewhere = self.plan("AUR")
         self.assertTrue(elsewhere["feasible"])
-        self.assertIn(
-            {"code": "proposed_code_used_outside_institution"}, elsewhere["warnings"]
+        self.assertEqual(elsewhere["warnings"], before_foreign["warnings"])
+        self.assertNotIn(
+            "proposed_code_used_outside_institution",
+            [warning["code"] for warning in elsewhere["warnings"]],
         )
 
         # The proposed prefix already carried here by another Species blocks.

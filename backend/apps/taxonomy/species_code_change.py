@@ -308,23 +308,6 @@ def plan_species_code_change(*, user, organization, profile_pk, proposed_code):
     )
     if other_species_here:
         block("proposed_code_used_by_other_species", COLLISION)
-    # Automatic generation avoids codes other institutions use; manual reuse
-    # across institutions has no approved rule, so it is reported, not decided.
-    if (
-        OrganizationSpeciesCode.objects.filter(code=proposed)
-        .exclude(organization=organization)
-        .exclude(species_id=species_id)
-        .exists()
-        or Strain.objects.filter(code__startswith=proposed_prefix)
-        .exclude(organization=organization)
-        .exclude(species_id=species_id)
-        .exists()
-        or Box.objects.filter(global_code__startswith=proposed_prefix)
-        .exclude(organization=organization)
-        .exclude(strain__species_id=species_id)
-        .exists()
-    ):
-        warnings.append({"code": "proposed_code_used_outside_institution"})
 
     # Enumeration (never paginated or filtered by status) ---------------------
     box_rows = list(
