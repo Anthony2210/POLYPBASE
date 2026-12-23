@@ -197,7 +197,14 @@ class BoxPlannedWeekdayRollbackGuardPostgresTests(
         # history migration, so the plan below unapplies 0026 alone.
         latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
-        # 0036 is protected: unapply it alone before the multi-step rollback.
+        # 0037 and 0036 are protected: unapply each alone before the multi-step rollback.
+        call_command(
+            "migrate",
+            "cultures",
+            "0036_box_transferred_status",
+            verbosity=0,
+            interactive=False,
+        )
         call_command(
             "migrate",
             "cultures",

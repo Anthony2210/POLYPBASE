@@ -1727,18 +1727,34 @@ class ProtectedDonationProposalQuerySet(models.QuerySet):
 
 
 class BoxDonationProposal(models.Model):
-    """A source institution's pending offer to donate one whole biological Box.
+    """A source institution's offer and step record for donating one whole Box.
 
-    A proposal is not a transfer: it changes no ownership, creates no
-    destination Box, TransferEnvelope, measurement, movement or stock effect,
-    and grants the destination no read access to the source history. The
-    source keeps full operational control of its Box while it is pending.
-    Snapshots are frozen at issue time; only cancellation fields may change.
+    Snapshots of institution/box identity are frozen at issue time. Before
+    handover (``pending`` and ``accepted``) the Box stays active and in stock
+    at the sender. At handover (``given`` or ``shipped``) the Box becomes
+    ``transferred`` with no current location and the sender's history ends on
+    ``handed_over_on``. Cancelling or marking ``not_received`` after handover
+    returns the Box to ``active`` in a sender-chosen location. Reception is a
+    later step; ownership episodes stay unchanged here.
     """
 
     class State(models.TextChoices):
         PENDING = "pending"
+        ACCEPTED = "accepted"
+        GIVEN = "given"
+        SHIPPED = "shipped"
+        REFUSED = "refused"
         CANCELLED = "cancelled"
+        NOT_RECEIVED = "not_received"
+
+    class HandoverMode(models.TextChoices):
+        IN_PERSON = "in_person"
+        SHIPPED = "shipped"
+
+    OPEN_STATES = frozenset({State.PENDING, State.ACCEPTED, State.GIVEN, State.SHIPPED})
+    PRE_HANDOVER_STATES = frozenset({State.PENDING, State.ACCEPTED})
+    HANDED_OVER_STATES = frozenset({State.GIVEN, State.SHIPPED})
+    TERMINAL_STATES = frozenset({State.REFUSED, State.CANCELLED, State.NOT_RECEIVED})
 
     proposal_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     source_organization = models.ForeignKey(
@@ -1765,8 +1781,8 @@ class BoxDonationProposal(models.Model):
         related_name="donation_proposals",
         editable=False,
     )
-    # The current ownership episode at issue time. Acceptance must find it
-    # still current (stale/replay control), as for a future protocol item.
+    # The current ownership episode at issue time. Acceptance and handover must
+    # find it still current (stale/replay control).
     source_episode = models.ForeignKey(
         BoxOwnershipEpisode,
         on_delete=models.PROTECT,
@@ -1793,6 +1809,17 @@ class BoxDonationProposal(models.Model):
     history_snapshot_version = models.CharField(max_length=20, editable=False)
     history_sha256 = models.CharField(max_length=64, editable=False)
     source_polyp_state_revision = models.PositiveBigIntegerField(editable=False)
+    # Nullable for compatibility with rows created before migration 0037.
+    source_movement_history_revision = models.BigIntegerField(
+        null=True, blank=True, editable=False
+    )
+    handover_mode = models.CharField(
+        max_length=20,
+        choices=HandoverMode.choices,
+        null=True,
+        blank=True,
+        editable=False,
+    )
     state = models.CharField(
         max_length=20, choices=State.choices, default=State.PENDING, editable=False
     )
@@ -1807,6 +1834,34 @@ class BoxDonationProposal(models.Model):
     # Server-side idempotency: one request key per source institution and actor.
     request_id = models.UUIDField(editable=False)
     request_fingerprint = models.CharField(max_length=64, editable=False)
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="accepted_box_donation_proposals",
+        editable=False,
+    )
+    accepted_at = models.DateTimeField(null=True, blank=True, editable=False)
+    handed_over_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="handed_over_box_donation_proposals",
+        editable=False,
+    )
+    handed_over_at = models.DateTimeField(null=True, blank=True, editable=False)
+    handed_over_on = models.DateField(null=True, blank=True, editable=False)
+    refused_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="refused_box_donation_proposals",
+        editable=False,
+    )
+    refused_at = models.DateTimeField(null=True, blank=True, editable=False)
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1816,19 +1871,54 @@ class BoxDonationProposal(models.Model):
         editable=False,
     )
     cancelled_at = models.DateTimeField(null=True, blank=True, editable=False)
+    not_received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="not_received_box_donation_proposals",
+        editable=False,
+    )
+    not_received_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = ProtectedDonationProposalQuerySet.as_manager()
 
+    _reverification_fields = frozenset(
+        {
+            "revision",
+            "history_verified_by",
+            "history_verified_at",
+            "history_snapshot_version",
+            "history_sha256",
+            "source_polyp_state_revision",
+            "source_movement_history_revision",
+        }
+    )
+    _acceptance_fields = frozenset({"state", "revision", "accepted_by", "accepted_at"})
+    _handover_fields = frozenset(
+        {
+            "state",
+            "revision",
+            "handover_mode",
+            "handed_over_by",
+            "handed_over_at",
+            "handed_over_on",
+        }
+    )
+    _refusal_fields = frozenset({"state", "revision", "refused_by", "refused_at"})
     _cancellation_fields = frozenset(
         {"state", "revision", "cancelled_by", "cancelled_at"}
+    )
+    _not_received_fields = frozenset(
+        {"state", "revision", "not_received_by", "not_received_at"}
     )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["identity"],
-                condition=Q(state="pending"),
-                name="box_donation_single_pending",
+                condition=Q(state__in=("pending", "accepted", "given", "shipped")),
+                name="box_donation_single_open",
             ),
             models.UniqueConstraint(
                 fields=["source_organization", "created_by", "request_id"],
@@ -1844,16 +1934,144 @@ class BoxDonationProposal(models.Model):
             ),
             models.CheckConstraint(
                 condition=(
+                    Q(handover_mode__isnull=True)
+                    | Q(handover_mode__in=("in_person", "shipped"))
+                ),
+                name="box_donation_valid_handover_mode",
+            ),
+            models.CheckConstraint(
+                condition=(
                     Q(
                         state="pending",
+                        accepted_by__isnull=True,
+                        accepted_at__isnull=True,
+                        handed_over_by__isnull=True,
+                        handed_over_at__isnull=True,
+                        handed_over_on__isnull=True,
+                        refused_by__isnull=True,
+                        refused_at__isnull=True,
                         cancelled_by__isnull=True,
                         cancelled_at__isnull=True,
+                        not_received_by__isnull=True,
+                        not_received_at__isnull=True,
                     )
                     | Q(
-                        state="cancelled",
-                        cancelled_by__isnull=False,
-                        cancelled_at__isnull=False,
+                        state="accepted",
                         revision__gte=2,
+                        accepted_by__isnull=False,
+                        accepted_at__isnull=False,
+                        handed_over_by__isnull=True,
+                        handed_over_at__isnull=True,
+                        handed_over_on__isnull=True,
+                        refused_by__isnull=True,
+                        refused_at__isnull=True,
+                        cancelled_by__isnull=True,
+                        cancelled_at__isnull=True,
+                        not_received_by__isnull=True,
+                        not_received_at__isnull=True,
+                    )
+                    | Q(
+                        state="given",
+                        revision__gte=3,
+                        handover_mode="in_person",
+                        accepted_by__isnull=False,
+                        accepted_at__isnull=False,
+                        handed_over_by__isnull=False,
+                        handed_over_at__isnull=False,
+                        handed_over_on__isnull=False,
+                        refused_by__isnull=True,
+                        refused_at__isnull=True,
+                        cancelled_by__isnull=True,
+                        cancelled_at__isnull=True,
+                        not_received_by__isnull=True,
+                        not_received_at__isnull=True,
+                    )
+                    | Q(
+                        state="shipped",
+                        revision__gte=3,
+                        handover_mode="shipped",
+                        accepted_by__isnull=False,
+                        accepted_at__isnull=False,
+                        handed_over_by__isnull=False,
+                        handed_over_at__isnull=False,
+                        handed_over_on__isnull=False,
+                        refused_by__isnull=True,
+                        refused_at__isnull=True,
+                        cancelled_by__isnull=True,
+                        cancelled_at__isnull=True,
+                        not_received_by__isnull=True,
+                        not_received_at__isnull=True,
+                    )
+                    | (
+                        Q(
+                            state="refused",
+                            revision__gte=2,
+                            refused_by__isnull=False,
+                            refused_at__isnull=False,
+                            handed_over_by__isnull=True,
+                            handed_over_at__isnull=True,
+                            handed_over_on__isnull=True,
+                            cancelled_by__isnull=True,
+                            cancelled_at__isnull=True,
+                            not_received_by__isnull=True,
+                            not_received_at__isnull=True,
+                        )
+                        & (
+                            Q(accepted_by__isnull=True, accepted_at__isnull=True)
+                            | Q(accepted_by__isnull=False, accepted_at__isnull=False)
+                        )
+                    )
+                    | (
+                        Q(
+                            state="cancelled",
+                            revision__gte=2,
+                            cancelled_by__isnull=False,
+                            cancelled_at__isnull=False,
+                            refused_by__isnull=True,
+                            refused_at__isnull=True,
+                            not_received_by__isnull=True,
+                            not_received_at__isnull=True,
+                        )
+                        & (
+                            Q(
+                                accepted_by__isnull=True,
+                                accepted_at__isnull=True,
+                                handed_over_by__isnull=True,
+                                handed_over_at__isnull=True,
+                                handed_over_on__isnull=True,
+                            )
+                            | Q(
+                                accepted_by__isnull=False,
+                                accepted_at__isnull=False,
+                                handed_over_by__isnull=True,
+                                handed_over_at__isnull=True,
+                                handed_over_on__isnull=True,
+                            )
+                            | Q(
+                                handover_mode__isnull=False,
+                                accepted_by__isnull=False,
+                                accepted_at__isnull=False,
+                                handed_over_by__isnull=False,
+                                handed_over_at__isnull=False,
+                                handed_over_on__isnull=False,
+                            )
+                        )
+                    )
+                    | Q(
+                        state="not_received",
+                        revision__gte=4,
+                        handover_mode__isnull=False,
+                        accepted_by__isnull=False,
+                        accepted_at__isnull=False,
+                        handed_over_by__isnull=False,
+                        handed_over_at__isnull=False,
+                        handed_over_on__isnull=False,
+                        refused_by__isnull=True,
+                        refused_at__isnull=True,
+                        cancelled_by__isnull=True,
+                        cancelled_at__isnull=True,
+                        not_received_by__isnull=False,
+                        not_received_at__isnull=False,
                     )
                 ),
                 name="box_donation_coherent_state",
@@ -1871,28 +2089,141 @@ class BoxDonationProposal(models.Model):
                     raise ValidationError(
                         "A donation proposal is issued pending at revision 1."
                     )
+                if self.handover_mode is not None and self.handover_mode not in (
+                    self.HandoverMode.IN_PERSON,
+                    self.HandoverMode.SHIPPED,
+                ):
+                    raise ValidationError("Invalid handover mode.")
                 return super().save(*args, **kwargs)
             update_fields = kwargs.get("update_fields")
-            if update_fields is None or set(update_fields) - self._cancellation_fields:
+            if update_fields is None:
                 raise ValidationError(
-                    "Only the cancellation of a donation proposal can be recorded."
+                    "Donation proposal updates require explicit transition fields."
                 )
+            fields = set(update_fields)
             current = type(self).objects.select_for_update().get(pk=self.pk)
-            if (
-                current.state != self.State.PENDING
-                or self.state != self.State.CANCELLED
-            ):
-                raise ValidationError(
-                    "Only a pending donation proposal can be cancelled."
-                )
             if self.revision != current.revision + 1:
                 raise ValidationError(
-                    "A cancellation must advance the proposal revision by one."
+                    "A donation proposal transition must advance revision by one."
+                )
+            transition = (current.state, self.state)
+            if transition == (self.State.PENDING, self.State.PENDING):
+                allowed = self._reverification_fields
+            elif transition == (self.State.PENDING, self.State.ACCEPTED):
+                allowed = self._acceptance_fields
+            elif transition in (
+                (self.State.PENDING, self.State.REFUSED),
+                (self.State.ACCEPTED, self.State.REFUSED),
+            ):
+                allowed = self._refusal_fields
+            elif transition == (self.State.ACCEPTED, self.State.GIVEN):
+                allowed = self._handover_fields
+                if self.handover_mode != self.HandoverMode.IN_PERSON:
+                    raise ValidationError(
+                        "An in-person handover requires handover_mode='in_person'."
+                    )
+                if (
+                    current.handover_mode is not None
+                    and current.handover_mode != self.HandoverMode.IN_PERSON
+                ):
+                    raise ValidationError(
+                        "The proposal handover mode cannot be changed."
+                    )
+            elif transition == (self.State.ACCEPTED, self.State.SHIPPED):
+                allowed = self._handover_fields
+                if self.handover_mode != self.HandoverMode.SHIPPED:
+                    raise ValidationError(
+                        "A shipped handover requires handover_mode='shipped'."
+                    )
+                if (
+                    current.handover_mode is not None
+                    and current.handover_mode != self.HandoverMode.SHIPPED
+                ):
+                    raise ValidationError(
+                        "The proposal handover mode cannot be changed."
+                    )
+            elif (
+                current.state in self.OPEN_STATES and self.state == self.State.CANCELLED
+            ):
+                allowed = self._cancellation_fields
+            elif (
+                current.state in self.HANDED_OVER_STATES
+                and self.state == self.State.NOT_RECEIVED
+            ):
+                allowed = self._not_received_fields
+            else:
+                raise ValidationError(
+                    f"Invalid donation proposal transition: {current.state} -> {self.state}."
+                )
+            if fields - allowed:
+                raise ValidationError(
+                    "Only transition fields of a donation proposal can be updated."
                 )
             return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Box donation proposals are protected.")
+
+
+class ProtectedDonationTransitionReceiptQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ValidationError("Donation transition receipts are immutable.")
+
+    def delete(self):
+        raise ValidationError("Donation transition receipts are protected.")
+
+
+class BoxDonationTransitionReceipt(models.Model):
+    """Idempotency receipt for one committed donation proposal transition."""
+
+    proposal = models.ForeignKey(
+        BoxDonationProposal,
+        on_delete=models.PROTECT,
+        related_name="transition_receipts",
+        editable=False,
+    )
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.PROTECT,
+        related_name="box_donation_transition_receipts",
+        editable=False,
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="box_donation_transition_receipts",
+        editable=False,
+    )
+    action = models.CharField(max_length=32, editable=False)
+    request_id = models.UUIDField(editable=False)
+    request_fingerprint = models.CharField(max_length=64, editable=False)
+    resulting_state = models.CharField(
+        max_length=20, choices=BoxDonationProposal.State.choices, editable=False
+    )
+    resulting_revision = models.PositiveIntegerField(editable=False)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    objects = ProtectedDonationTransitionReceiptQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "actor", "request_id"],
+                name="box_donation_transition_request_unique",
+            ),
+            models.CheckConstraint(
+                condition=Q(resulting_revision__gte=2),
+                name="box_donation_transition_revision_ge_2",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Donation transition receipts are immutable.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Donation transition receipts are protected.")
 
 
 class BoxTransferImport(models.Model):
