@@ -131,6 +131,42 @@
   -webkit-line-clamp: 4;
 }
 
+/* The date names the record holding the comment. A comment from the record
+   shown in the card gets the accent bar and a heavier weight, so the emphasis
+   never relies on color alone. An older comment stays neutral. */
+.last-reading-comment-body {
+  margin-top: var(--space-1);
+}
+
+.last-reading-comment-body time {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-080);
+}
+
+.last-reading-comment-body p {
+  white-space: pre-line;
+}
+
+.last-reading-comment-body.is-current {
+  padding-inline-start: var(--space-3);
+  box-shadow: var(--shadow-selected-inset);
+}
+
+.last-reading-comment-body.is-current time {
+  color: var(--color-primary-hover);
+  font-weight: var(--font-weight-semibold);
+}
+
+.last-reading-comment-body.is-current p {
+  font-weight: var(--font-weight-medium);
+}
+
+.last-reading-comment-empty {
+  color: var(--color-muted);
+  font-style: italic;
+}
+
 .measurement-form-section,
 .box-insights-section {
   padding: var(--space-5);

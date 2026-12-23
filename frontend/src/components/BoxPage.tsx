@@ -550,8 +550,13 @@ export default function BoxPage({
     );
   }
 
-  const lastComment = getLatestComment(measurements, box);
-  const summaryComment = weeklyMeasurement?.notes?.trim() || lastComment;
+  // The record whose date and counts the summary card shows. Its comment is
+  // emphasized; an older record's comment stays neutral and keeps its date.
+  const summaryRecord =
+    weeklyMeasurement && showWeeklyMeasurementSummary
+      ? weeklyMeasurement
+      : box.latest_measurement;
+  const lastComment = getLastComment(measurements, summaryRecord);
   const qr =
     !['inactive', 'transferred'].includes(box.status) && 'qr_image_url' in box
       ? { imageUrl: getBoxQrImageUrl(box), scanUrl: getBoxScanUrl(box) }
@@ -1028,28 +1033,17 @@ export default function BoxPage({
             <div>
               <h2>{t('lastMeasurement')}</h2>
               <span>
-                {formatDisplayCalendarDate(
-                  weeklyMeasurement && showWeeklyMeasurementSummary
-                    ? weeklyMeasurement.measured_on
-                    : box.latest_measurement?.measured_on,
-                ) ?? t('noDate')}
+                {formatDisplayCalendarDate(summaryRecord?.measured_on) ??
+                  t('noDate')}
               </span>
             </div>
             <Metric
               label={t('polypCountLabel')}
-              value={formatMeasurementCount(
-                weeklyMeasurement && showWeeklyMeasurementSummary
-                  ? weeklyMeasurement.polyp_count
-                  : box.latest_measurement?.polyp_count,
-              )}
+              value={formatMeasurementCount(summaryRecord?.polyp_count)}
             />
             <Metric
               label={t('ephyraeCountLabel')}
-              value={formatMeasurementCount(
-                weeklyMeasurement && showWeeklyMeasurementSummary
-                  ? weeklyMeasurement.ephyrae_count
-                  : box.latest_measurement?.ephyrae_count,
-              )}
+              value={formatMeasurementCount(summaryRecord?.ephyrae_count)}
             />
 
             <div className="last-reading-comment">
@@ -1066,12 +1060,19 @@ export default function BoxPage({
                   </p>
                 ) : null}
               </div>
-              {showWeeklyMeasurementSummary ? (
-                summaryComment ? (
-                  <p>{summaryComment}</p>
-                ) : null
+              {lastComment ? (
+                <div
+                  className={`last-reading-comment-body${lastComment.isFromSummaryRecord ? ' is-current' : ''}`}
+                >
+                  <time dateTime={lastComment.record.measured_on}>
+                    {formatDisplayCalendarDate(
+                      lastComment.record.measured_on,
+                    ) ?? t('noDate')}
+                  </time>
+                  <p>{lastComment.notes}</p>
+                </div>
               ) : (
-                <p>{lastComment || t('noComment')}</p>
+                <p className="last-reading-comment-empty">{t('noComment')}</p>
               )}
             </div>
             {showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? (
@@ -1695,17 +1696,27 @@ function getMeasurementHistory(box: BoxItem | BoxDetail) {
   return box.latest_measurement ? [box.latest_measurement] : [];
 }
 
-function getLatestComment(
+/**
+ * Returns the comment for the summary card with the record that holds it.
+ *
+ * The summary record's own comment wins. Otherwise the newest commented record
+ * of the history is used; the history is ordered newest first, like the API.
+ * Records are compared by id, so two records on one date are never confused.
+ */
+function getLastComment(
   measurements: BiologicalMeasurement[],
-  box: BoxItem | BoxDetail,
+  summaryRecord: BiologicalMeasurement | null | undefined,
 ) {
-  const measurementWithComment = measurements.find((measurement) =>
-    measurement.notes?.trim(),
-  );
-  return (
-    measurementWithComment?.notes?.trim() ||
-    box.latest_measurement?.notes?.trim()
-  );
+  const record = summaryRecord?.notes?.trim()
+    ? summaryRecord
+    : measurements.find((measurement) => measurement.notes?.trim());
+  const notes = record?.notes?.trim();
+  if (!record || !notes) return null;
+  return {
+    record,
+    notes,
+    isFromSummaryRecord: record.id === summaryRecord?.id,
+  };
 }
 
 // Builds the payload sent to the API. Kept in one place so the dirty-state

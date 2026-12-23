@@ -23,6 +23,7 @@ import type {
   UserProfile,
 } from '../types';
 import type { HistoryEvent } from '../utils/boxHistory';
+import { formatDisplayCalendarDate } from '../utils/dateFormat';
 import BoxPage from './BoxPage';
 
 // jsdom does not implement window.matchMedia, which the layout hooks query
@@ -1587,5 +1588,220 @@ describe('BoxPage note, tracking dates and details edit', () => {
     expect(view.container.querySelector('.box-header-note')).toBeNull();
     view.refreshBox(makeDetail({ notes: 'Saved demo note.' }));
     expect(view.header.getByText('Saved demo note.')).toBeDefined();
+  });
+});
+
+describe('BoxPage last comment', () => {
+  const t = createTranslator('fr');
+
+  function todayValue() {
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    return today.toISOString().slice(0, 10);
+  }
+
+  function record(
+    id: number,
+    measuredOn: string,
+    notes: string | null,
+  ): BiologicalMeasurement {
+    return {
+      ...makeMeasurement(),
+      id,
+      measured_on: measuredOn,
+      polyp_count: 7,
+      ephyrae_count: 0,
+      notes,
+      origin: 'direct_entry',
+      duplicate_of: null,
+    } as BiologicalMeasurement;
+  }
+
+  // The history is ordered newest first, as the API and the optimistic
+  // update in App deliver it; latest_measurement is its first record.
+  function detailWith(history: BiologicalMeasurement[]): BoxDetail {
+    return {
+      ...makeBox(),
+      latest_measurement: history[0] ?? null,
+      biological_measurements: history,
+      can_create_measurement: true,
+    } as BoxDetail;
+  }
+
+  function commentBlock(container: HTMLElement) {
+    const block = container.querySelector<HTMLElement>('.last-reading-comment');
+    if (!block) throw new Error('the last comment block must render');
+    return block;
+  }
+
+  function expectComment(
+    container: HTMLElement,
+    expected: { notes: string; date: string; current: boolean },
+  ) {
+    const block = commentBlock(container);
+    const body = block.querySelector<HTMLElement>('.last-reading-comment-body');
+    expect(body).not.toBeNull();
+    expect(body?.classList.contains('is-current')).toBe(expected.current);
+    const time = body?.querySelector('time');
+    expect(time?.getAttribute('datetime')).toBe(expected.date);
+    expect(time?.textContent).toBe(formatDisplayCalendarDate(expected.date));
+    expect(body?.querySelector('p')?.textContent).toBe(expected.notes);
+    expect(block.querySelector('.last-reading-comment-empty')).toBeNull();
+  }
+
+  function expectNoComment(container: HTMLElement) {
+    const block = commentBlock(container);
+    expect(block.querySelector('.last-reading-comment-body')).toBeNull();
+    const empty = block.querySelector('.last-reading-comment-empty');
+    expect(empty?.textContent).toBe(t('noComment'));
+  }
+
+  afterEach(() => {
+    layout = 'tablet';
+    cleanup();
+  });
+
+  it('emphasizes the comment of the latest record with its date', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', 'Latest demo comment.'),
+        record(1, '2020-03-02', 'Older demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Latest demo comment.',
+      date: '2020-03-09',
+      current: true,
+    });
+  });
+
+  it('keeps an older comment neutral with the date of its own record', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(3, '2020-03-16', '  '),
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-02', 'Older demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Older demo comment.',
+      date: '2020-03-02',
+      current: false,
+    });
+  });
+
+  it('shows the discreet no-comment text when no record has a comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', '')]),
+    });
+    expectNoComment(container);
+  });
+
+  it('tells two records of the same date apart by record, not by date', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-09', 'Same-day demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Same-day demo comment.',
+      date: '2020-03-09',
+      current: false,
+    });
+  });
+
+  it('treats a comment equal to 0 as a real comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', '0')]),
+    });
+    expectComment(container, { notes: '0', date: '2020-03-02', current: true });
+  });
+
+  it('keeps line breaks and shows markup as plain text', async () => {
+    const notes = 'First demo line.\nSecond <b>demo</b> line.';
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', notes)]),
+    });
+    expectComment(container, { notes, date: '2020-03-02', current: true });
+    expect(commentBlock(container).querySelector('b')).toBeNull();
+  });
+
+  it('applies the same rules in the weekly summary', async () => {
+    const today = todayValue();
+    const older = record(1, '2020-03-02', 'Older demo comment.');
+    const view = await renderBoxPageView({
+      box: detailWith([record(2, today, 'Weekly demo comment.'), older]),
+    });
+    expect(
+      view.container.querySelector('.last-reading-card.measurement-summary'),
+    ).not.toBeNull();
+    expectComment(view.container, {
+      notes: 'Weekly demo comment.',
+      date: today,
+      current: true,
+    });
+
+    view.refreshBox(detailWith([record(2, today, null), older]));
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      date: '2020-03-02',
+      current: false,
+    });
+
+    view.refreshBox(detailWith([record(2, today, null)]));
+    expectNoComment(view.container);
+  });
+
+  it('updates the block at once when a comment is saved, corrected or cleared', async () => {
+    const older = record(1, '2020-03-02', 'Older demo comment.');
+    const view = await renderBoxPageView({
+      box: detailWith([record(2, '2020-03-09', null), older]),
+    });
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      date: '2020-03-02',
+      current: false,
+    });
+
+    view.refreshBox(
+      detailWith([record(2, '2020-03-09', 'Saved demo comment.'), older]),
+    );
+    expectComment(view.container, {
+      notes: 'Saved demo comment.',
+      date: '2020-03-09',
+      current: true,
+    });
+
+    view.refreshBox(
+      detailWith([record(2, '2020-03-09', 'Corrected demo comment.'), older]),
+    );
+    expectComment(view.container, {
+      notes: 'Corrected demo comment.',
+      date: '2020-03-09',
+      current: true,
+    });
+
+    view.refreshBox(detailWith([record(2, '2020-03-09', ''), older]));
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      date: '2020-03-02',
+      current: false,
+    });
+  });
+
+  it('renders the same block on desktop and phone', async () => {
+    for (const device of ['desktop', 'phone'] as const) {
+      layout = device;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', 'Demo comment.')]),
+      });
+      expectComment(container, {
+        notes: 'Demo comment.',
+        date: '2020-03-02',
+        current: true,
+      });
+      cleanup();
+    }
   });
 });
