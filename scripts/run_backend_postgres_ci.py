@@ -275,6 +275,11 @@ PLANNED_WEEKDAY_REQUIRED = {
 }
 # Box details edit: expected values compared under the Box row lock, and the
 # entry date bounds serialized with measurement and movement writes on it.
+INACTIVE_REPAIR_LABEL = "apps.cultures.test_inactive_status_repairs_postgres"
+INACTIVE_REPAIR_REQUIRED = {
+    f"{INACTIVE_REPAIR_LABEL}.InactiveStatusRepairConcurrencyTests."
+    "test_same_plan_submitted_concurrently_writes_one_receipt"
+}
 BOX_DETAILS_LABELS = ("apps.cultures.test_box_details_postgres",)
 BOX_DETAILS_REQUIRED = {
     *(
@@ -537,10 +542,10 @@ def run(service, evidence_dir):
                 )
                 test_suite(
                     service,
-                    BOX_DETAILS_LABELS,
+                    (*BOX_DETAILS_LABELS, INACTIVE_REPAIR_LABEL),
                     template=template,
                     suffix="box_details",
-                    required=BOX_DETAILS_REQUIRED,
+                    required=BOX_DETAILS_REQUIRED | INACTIVE_REPAIR_REQUIRED,
                 )
                 test_suite(
                     service,
