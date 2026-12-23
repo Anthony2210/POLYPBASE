@@ -34,6 +34,7 @@ from .services import parse_audit_pagination, resolve_audit_measurements
 from .journal_projection import (
     ACTIONS,
     GENERIC_ACTION,
+    _comparison,
     _safe_box_code,
     _safe_text,
     _canonical_boxes_by_code,
@@ -41,6 +42,7 @@ from .journal_projection import (
     ensure_journal_projections,
     missing_sentence_facts,
 )
+from .zone_projection import project_audit_zone_visibility
 
 MANIFEST = load_manifest()
 CURSOR_SALT = "audit.journal.cursor.v1"
@@ -419,13 +421,13 @@ def _editable_measurement(log, measurements_by_id, *, user):
 def _row_projection(
     projection,
     *,
+    log,
     request,
     organization_id,
     canonical_boxes,
     canonical_boxes_by_code,
     editable_measurement=None,
 ):
-    log = projection.audit
     action = ACTIONS.get(projection.action_code)
     facts = dict(projection.facts or {})
     _refresh_box_code_facts(projection.action_code, facts, canonical_boxes_by_code)
@@ -511,7 +513,12 @@ def _row_projection(
 
     comparison = None
     if action and action["correction"]:
-        comparison = _safe_comparison(projection.comparison)
+        stored = projection.comparison
+        if log.metadata != projection.audit.metadata:
+            # Rows written before write-time masking still store foreign zone
+            # names; rebuild the comparison from the masked metadata instead.
+            stored = _comparison(log, code)
+        comparison = _safe_comparison(stored)
 
     result = {
         "created_at": log.created_at.isoformat(),
@@ -658,9 +665,14 @@ def _journal_response(request, *, organization_id, journal, actor=None):
             )
             if editable is not None:
                 editable_measurements_by_audit_id[projection.audit_id] = editable
+    # Stored rows are masked on read: foreign zone references become null.
+    visible_logs = project_audit_zone_visibility(
+        [projection.audit for projection in page], organization_id=organization_id
+    )
     results = [
         _row_projection(
             projection,
+            log=visible_log,
             request=request,
             organization_id=organization_id,
             canonical_boxes=canonical_boxes,
@@ -669,7 +681,7 @@ def _journal_response(request, *, organization_id, journal, actor=None):
                 projection.audit_id
             ),
         )
-        for projection in page
+        for projection, visible_log in zip(page, visible_logs, strict=True)
     ]
     next_cursor = _encode_cursor(page[-1].audit) if has_more and page else None
     response = {
