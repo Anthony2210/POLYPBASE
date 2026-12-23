@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -149,28 +155,66 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function Tabs({ language }: { language: 'fr' | 'en' | 'ja' }) {
+function Tabs({
+  language,
+  showJournal = false,
+}: {
+  language: 'fr' | 'en' | 'ja';
+  showJournal?: boolean;
+}) {
   const [tab, select] = useState<BoxInsightTab>('chart');
+  const [showModificationsTab, setShowModificationsTab] = useState(showJournal);
   return (
-    <BoxInsights
-      activeTab={tab}
-      labels={getBoxInsightsLabels(createTranslator(language))}
-      graph={null}
-      graphError={null}
-      isGraphLoading={false}
-      language={language}
-      lineage={{ parents: [], children: [] }}
-      locations={[]}
-      movements={[]}
-      measurements={[]}
-      onSelectTab={select}
-      onLoadLineageGraph={vi.fn()}
-      onSelectBox={vi.fn()}
-    />
+    <>
+      <button type="button" onClick={() => setShowModificationsTab(false)}>
+        Hide Journal tab
+      </button>
+      <button type="button">Outside control</button>
+      <BoxInsights
+        activeTab={tab}
+        labels={getBoxInsightsLabels(createTranslator(language))}
+        graph={null}
+        graphError={null}
+        isGraphLoading={false}
+        language={language}
+        lineage={{ parents: [], children: [] }}
+        locations={[]}
+        movements={[]}
+        measurements={[]}
+        onSelectTab={select}
+        onLoadLineageGraph={vi.fn()}
+        onSelectBox={vi.fn()}
+        showModificationsTab={showModificationsTab}
+      />
+    </>
   );
 }
 
 describe('box insights tabs', () => {
+  it('moves focus to Chart when the focused Journal tab disappears', async () => {
+    render(<Tabs language="fr" showJournal />);
+    const journal = screen.getByRole('tab', { name: 'Journal' });
+    journal.focus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Journal tab' }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('tab', { name: 'Graphique' }),
+    );
+  });
+
+  it('does not move focus when it is outside the tab being removed', async () => {
+    render(<Tabs language="fr" showJournal />);
+    const outsideControl = screen.getByRole('button', {
+      name: 'Outside control',
+    });
+    outsideControl.focus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Journal tab' }));
+
+    expect(document.activeElement).toBe(outsideControl);
+  });
+
   it.each([
     ['fr', ['Graphique', 'Détails', 'Parenté']],
     ['en', ['Chart', 'Details', 'Lineage']],

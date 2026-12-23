@@ -321,7 +321,7 @@ afterEach(() => {
 
 describe('Box modifications tab integration', () => {
   it.each(['admin', 'lab_technician'] as const)(
-    'shows the Modifications tab after Parenté for %s only once total_count > 0',
+    'shows the Journal tab after Parenté for %s only once total_count > 0',
     async (role) => {
       const pending = deferred<BoxModificationsResponse>();
       vi.mocked(apiGet).mockReturnValueOnce(pending.promise);
@@ -348,7 +348,7 @@ describe('Box modifications tab integration', () => {
       await waitFor(() => {
         expect(
           screen.getAllByRole('tab').map((tab) => tab.textContent),
-        ).toEqual(['Graphique', 'Détails', 'Parenté', 'Modifications']);
+        ).toEqual(['Graphique', 'Détails', 'Parenté', 'Journal']);
       });
 
       expect(vi.mocked(apiGet)).toHaveBeenCalledWith(
@@ -372,11 +372,11 @@ describe('Box modifications tab integration', () => {
 
     // Admin in another active institution also sends no request for box 17 (org 1).
     rerenderBox(makeBox(), makeProfile('admin', otherOrganization));
-    expect(screen.queryByRole('tab', { name: 'Modifications' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Journal' })).toBeNull();
     expect(vi.mocked(apiGet)).not.toHaveBeenCalled();
   });
 
-  it('keeps the Modifications tab hidden when total_count is 0', async () => {
+  it('keeps the Journal tab hidden when total_count is 0', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({ results: [], total_count: 0 }),
     );
@@ -387,13 +387,13 @@ describe('Box modifications tab integration', () => {
     await waitFor(() => {
       expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByRole('tab', { name: 'Modifications' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Journal' })).toBeNull();
   });
 
   it.each([
-    ['fr', ['Graphique', 'Détails', 'Parenté', 'Modifications']],
-    ['en', ['Chart', 'Details', 'Lineage', 'Changes']],
-    ['ja', ['グラフ', '詳細', '系譜', '変更']],
+    ['fr', ['Graphique', 'Détails', 'Parenté', 'Journal']],
+    ['en', ['Chart', 'Details', 'Lineage', 'Journal']],
+    ['ja', ['グラフ', '詳細', '系譜', '履歴']],
   ] as const)(
     'supports localized tab order and keyboard navigation across all 4 tabs (%s)',
     async (language, names) => {
@@ -447,7 +447,7 @@ describe('Box modifications tab integration', () => {
       .mockReturnValueOnce(page2.promise);
 
     renderBoxPage();
-    await user.click(await screen.findByRole('tab', { name: 'Modifications' }));
+    await user.click(await screen.findByRole('tab', { name: 'Journal' }));
 
     const tFr = createTranslator('fr');
     const showMore = screen.getByRole('button', {
@@ -521,7 +521,7 @@ describe('Box modifications tab integration', () => {
       .mockResolvedValueOnce(makeResponse({ results: [], total_count: 0 }));
 
     const { rerenderBox } = renderBoxPage({ box: makeBox({ id: 17 }) });
-    const modTab = await screen.findByRole('tab', { name: 'Modifications' });
+    const modTab = await screen.findByRole('tab', { name: 'Journal' });
     await user.click(modTab);
     expect(screen.getByText('Correction boîte 17')).toBeTruthy();
 
@@ -538,7 +538,7 @@ describe('Box modifications tab integration', () => {
     await act(async () => {
       box18Deferred.resolve(makeResponse({ results: [], total_count: 0 }));
     });
-    expect(screen.queryByRole('tab', { name: 'Modifications' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Journal' })).toBeNull();
 
     // Switch back to box 17 while in-flight, then switch institution before it resolves.
     rerenderBox(makeBox({ id: 17 }));
@@ -562,21 +562,21 @@ describe('Box modifications tab integration', () => {
     expect(screen.queryByText('Fuite ancienne structure')).toBeNull();
   });
 
-  it('falls back to Graphique when the open Modifications tab disappears after role downgrade', async () => {
+  it('falls back to Graphique when the open Journal tab disappears after role downgrade', async () => {
     const user = userEvent.setup();
     vi.mocked(apiGet).mockResolvedValueOnce(makeResponse());
 
     const { rerenderBox } = renderBoxPage({ profile: makeProfile('admin') });
-    await user.click(await screen.findByRole('tab', { name: 'Modifications' }));
+    await user.click(await screen.findByRole('tab', { name: 'Journal' }));
     expect(
       screen
-        .getByRole('tab', { name: 'Modifications' })
+        .getByRole('tab', { name: 'Journal' })
         .getAttribute('aria-selected'),
     ).toBe('true');
 
     rerenderBox(makeBox(), makeProfile('viewer'));
     await waitFor(() => {
-      expect(screen.queryByRole('tab', { name: 'Modifications' })).toBeNull();
+      expect(screen.queryByRole('tab', { name: 'Journal' })).toBeNull();
       expect(
         screen
           .getByRole('tab', { name: 'Graphique' })
@@ -741,7 +741,7 @@ describe('Box modifications tab integration', () => {
     await waitFor(() => {
       expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
     });
-    expect(screen.queryByRole('tab', { name: 'Modifications' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Journal' })).toBeNull();
 
     // 1. Edit weekly measurement -> tab appears after refresh.
     await user.click(
@@ -754,7 +754,7 @@ describe('Box modifications tab integration', () => {
     );
     await waitFor(() => {
       expect(onUpdateMeasurement).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('tab', { name: 'Modifications' })).toBeTruthy();
+      expect(screen.getByRole('tab', { name: 'Journal' })).toBeTruthy();
     });
 
     // 2. Correct movement from Details -> refreshes modifications list.
@@ -792,7 +792,7 @@ describe('Box modifications tab integration', () => {
       expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(4);
     });
 
-    await user.click(screen.getByRole('tab', { name: 'Modifications' }));
+    await user.click(screen.getByRole('tab', { name: 'Journal' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByText('Validation ADN modifiée')).toBeTruthy();
     expect(screen.getByText('Déplacement corrigé')).toBeTruthy();

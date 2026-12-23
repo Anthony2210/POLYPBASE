@@ -14,11 +14,7 @@ export const boxSheet = {
     en: 'Lineage',
     ja: '系譜',
   },
-  analysisTabModifications: {
-    fr: 'Modifications',
-    en: 'Changes',
-    ja: '変更',
-  },
+
   boxDetailsAllAuthors: {
     fr: 'Tous les auteurs',
     en: 'All authors',

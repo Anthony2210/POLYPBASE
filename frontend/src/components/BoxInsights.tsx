@@ -2,6 +2,7 @@ import {
   lazy,
   Suspense,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -104,9 +105,20 @@ export default function BoxInsights({
     chart: labels.chartTab,
     details: labels.detailsTab,
     lineage: labels.lineageTab,
-    modifications: translator('analysisTabModifications'),
+    modifications: translator('auditJournalTitle'),
   };
   const id = useId();
+  const moveFocusToChartRef = useRef(false);
+  moveFocusToChartRef.current =
+    !showModificationsTab &&
+    document.activeElement ===
+      document.getElementById(`${id}-modifications-tab`);
+  useLayoutEffect(() => {
+    if (!showModificationsTab && moveFocusToChartRef.current) {
+      document.getElementById(`${id}-chart-tab`)?.focus();
+      moveFocusToChartRef.current = false;
+    }
+  }, [id, showModificationsTab]);
   const lifecycleEvents = useMemo(
     () => buildLifecycleEvents(lineage, movements, labels),
     [lineage, movements, labels],
