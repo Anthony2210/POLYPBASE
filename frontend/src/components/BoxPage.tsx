@@ -871,6 +871,16 @@ export default function BoxPage({
     }
   }
 
+  async function handleUpdateBoxDetails(
+    boxId: number,
+    payload: BoxDetailsPayload,
+  ) {
+    await onUpdateBoxDetails(boxId, payload);
+    if (operationLifetimeRef.current && isOperationCurrent()) {
+      setModificationsRefreshToken((value) => value + 1);
+    }
+  }
+
   async function handleMutateDnaValidation(
     boxId: number,
     mutation: DnaValidationMutation,
@@ -1557,9 +1567,11 @@ export default function BoxPage({
         {isDetailsDialogOpen && canEditDetails && 'notes' in box ? (
           <BoxDetailsDialog
             box={box}
-            onSave={(payload) => onUpdateBoxDetails(box.id, payload)}
+            onSave={(payload) => handleUpdateBoxDetails(box.id, payload)}
             onRefresh={() => {
               void onRefreshMeasurementState(box.id).catch(() => undefined);
+              // A conflict means someone else saved, so the Journal has a new entry.
+              setModificationsRefreshToken((value) => value + 1);
             }}
             onClose={() => setIsDetailsDialogOpen(false)}
             t={t}
