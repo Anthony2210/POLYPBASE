@@ -1127,26 +1127,106 @@ class BoxListQueryTests(TestCase):
         self.assertNotIn("FOREIGN-PREV", all_codes)
         self.assertNotIn("FOREIGN-ALIAS", all_codes)
 
-    def test_subculture_children_serialization_never_queries_aliases_per_box(self):
-        parent = self.box()
-        self.measurement(parent, polyp_count=50)
-        event, _ = self.operation(parent, (10, 10, 10))
-        child_boxes = [
-            allocation.child_box
-            for allocation in event.allocations.select_related(
-                "child_box",
-                "child_box__organization",
-                "child_box__strain",
-                "child_box__strain__species",
-                "child_box__thermal_zone",
-            ).order_by("position")
-        ]
-        with CaptureQueriesContext(connection) as queries:
-            payload = SubcultureEventSerializer(
-                event, context={"child_boxes": child_boxes}
-            ).data
-        self.assertEqual(len(payload["children"]), 3)
-        self.assertFalse(
-            any("cultures_boxlocalidalias" in q["sql"] for q in queries),
-            "Subculture children serialization must not issue per-box alias queries",
+    def test_subculture_children_serialization_prefetches_aliases_once(self):
+        parent_small = self.box()
+        self.measurement(parent_small, polyp_count=50)
+        small_event, small_children = self.operation(parent_small, (10,))
+        register_box_local_id_alias(
+            box=small_children[0],
+            code="CHILD-SMALL-ALIAS",
+            organization_id=self.org.pk,
         )
+
+        parent_large = self.box()
+        self.measurement(parent_large, polyp_count=80)
+        large_event, large_children = self.operation(parent_large, (10, 10, 10))
+        for index, child in enumerate(large_children):
+            register_box_local_id_alias(
+                box=child,
+                code=f"CHILD-LARGE-ALIAS-{index}",
+                organization_id=self.org.pk,
+            )
+
+        foreign = self.box(foreign=True)
+        register_box_local_id_alias(
+            box=foreign,
+            code="FOREIGN-CHILD-ALIAS",
+            organization_id=self.foreign_org.pk,
+        )
+
+        def alias_queries(queries):
+            return [q for q in queries if "cultures_boxlocalidalias" in q["sql"]]
+
+        # Path 1: SubcultureEventSerializer(event) loads children from relations.
+        for label, event, expected_aliases in (
+            ("small", small_event, {small_children[0].pk: ["CHILD-SMALL-ALIAS"]}),
+            (
+                "large",
+                large_event,
+                {
+                    child.pk: [f"CHILD-LARGE-ALIAS-{index}"]
+                    for index, child in enumerate(large_children)
+                },
+            ),
+        ):
+            with self.subTest(path="relation", size=label):
+                with CaptureQueriesContext(connection) as queries:
+                    payload = SubcultureEventSerializer(event).data
+                by_id = {row["id"]: row for row in payload["children"]}
+                self.assertEqual(set(by_id), set(expected_aliases))
+                for box_id, codes in expected_aliases.items():
+                    self.assertEqual(by_id[box_id]["former_codes"], codes)
+                self.assertEqual(len(alias_queries(queries)), 1)
+
+        # Path 2: caller passes child_boxes without prefetched aliases.
+        total_counts = {}
+        for label, event, children, expected_aliases in (
+            (
+                "small",
+                small_event,
+                small_children,
+                {small_children[0].pk: ["CHILD-SMALL-ALIAS"]},
+            ),
+            (
+                "large",
+                large_event,
+                large_children,
+                {
+                    child.pk: [f"CHILD-LARGE-ALIAS-{index}"]
+                    for index, child in enumerate(large_children)
+                },
+            ),
+        ):
+            with self.subTest(path="context_child_boxes", size=label):
+                preloaded = list(
+                    box_list_queryset_for_user(
+                        self.user, organization_ids=[self.org.pk]
+                    )
+                    .filter(pk__in=[child.pk for child in children])
+                    .order_by("pk")
+                )
+                for box in preloaded:
+                    del box.list_local_id_aliases
+                with CaptureQueriesContext(connection) as queries:
+                    rows = SubcultureEventSerializer(
+                        context={"child_boxes": preloaded}
+                    ).get_children(event)
+                by_id = {row["id"]: row for row in rows}
+                self.assertEqual(set(by_id), set(expected_aliases))
+                for box_id, codes in expected_aliases.items():
+                    self.assertEqual(by_id[box_id]["former_codes"], codes)
+                self.assertEqual(len(alias_queries(queries)), 1)
+                total_counts[label] = len(queries)
+        self.assertEqual(total_counts["small"], total_counts["large"])
+
+        # Foreign-institution aliases are never loaded when scoped to parent_box.organization.
+        foreign_loaded = list(
+            box_list_queryset_for_user(
+                self.user, organization_ids=[self.foreign_org.pk]
+            ).filter(pk=foreign.pk)
+        )
+        del foreign_loaded[0].list_local_id_aliases
+        scoped_rows = SubcultureEventSerializer(
+            context={"child_boxes": foreign_loaded}
+        ).get_children(small_event)
+        self.assertEqual(scoped_rows[0]["former_codes"], [])
