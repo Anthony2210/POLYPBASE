@@ -10,9 +10,9 @@ Updates the PostgreSQL/SQLite Local ID validation triggers installed in
 cultures.0023/0024 so claims are checked per institution while still rejecting
 cross-institution merges, cycles, and mismatched alias institutions.
 
-PostgreSQL runs non-atomically (atomic = False) to build all four unique
-indexes with CREATE UNIQUE INDEX CONCURRENTLY and attach them via ADD
-CONSTRAINT ... UNIQUE USING INDEX, avoiding long table write locks.
+Runs fully atomically inside one database transaction (everything or nothing)
+with a short PostgreSQL ``SET LOCAL lock_timeout`` in both forward and reverse
+directions, intended for deployment with the application stopped.
 """
 
 from contextlib import contextmanager
@@ -26,6 +26,15 @@ from django.db.migrations.operations.base import Operation
 
 
 FUNCTION_CONFIG = "SET search_path = pg_catalog, pg_temp"
+PG_LOCK_TIMEOUT = "2s"
+
+
+def _set_pg_lock_timeout(apps, schema_editor):
+    if schema_editor.connection.vendor != "postgresql":
+        return
+    if not schema_editor.connection.in_atomic_block:
+        raise RuntimeError("cultures.0037 must run inside a database transaction.")
+    schema_editor.execute(f"SET LOCAL lock_timeout = '{PG_LOCK_TIMEOUT}'")
 
 
 @contextmanager
@@ -57,8 +66,8 @@ def _sqlite_suspend_triggers(schema_editor):
 class _SqliteSchemaOp(Operation):
     """Apply a standard Django schema op on SQLite; state-only on PostgreSQL.
 
-    PostgreSQL DDL is executed separately with non-blocking CONCURRENTLY and
-    NOT VALID steps in the accompanying RunPython operations.
+    PostgreSQL DDL is executed explicitly in the accompanying RunPython
+    operations inside the same migration transaction.
     """
 
     reversible = True
@@ -501,20 +510,20 @@ def _pg_drop_like_indexes(schema_editor, table, column):
         )
         names = [row[0] for row in cursor.fetchall()]
     for name in names:
-        schema_editor.execute(
-            f"DROP INDEX CONCURRENTLY IF EXISTS {schema_editor.quote_name(name)}"
-        )
+        schema_editor.execute(f"DROP INDEX IF EXISTS {schema_editor.quote_name(name)}")
 
 
-def _pg_add_unique_concurrently(schema_editor, table, name, columns):
+def _pg_flush_pending_triggers(schema_editor):
+    """Flush any deferred constraint/trigger events before ALTER TABLE."""
+    schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+
+def _pg_add_unique_constraint(schema_editor, table, name, columns):
     cols = ", ".join(schema_editor.quote_name(col) for col in columns)
     q_table = schema_editor.quote_name(table)
     q_name = schema_editor.quote_name(name)
     schema_editor.execute(
-        f"CREATE UNIQUE INDEX CONCURRENTLY {q_name} ON {q_table} ({cols})"
-    )
-    schema_editor.execute(
-        f"ALTER TABLE {q_table} ADD CONSTRAINT {q_name} UNIQUE USING INDEX {q_name}"
+        f"ALTER TABLE {q_table} ADD CONSTRAINT {q_name} UNIQUE ({cols})"
     )
 
 
@@ -524,31 +533,23 @@ def _pg_drop_unique_constraint(schema_editor, table, name):
     schema_editor.execute(f"ALTER TABLE {q_table} DROP CONSTRAINT IF EXISTS {q_name}")
 
 
-def _pg_add_fk_not_valid(schema_editor, table, column, constraint_name):
+def _pg_add_nullable_org_column(schema_editor, table, column):
+    q_table = schema_editor.quote_name(table)
+    q_col = schema_editor.quote_name(column)
+    schema_editor.execute(f"ALTER TABLE {q_table} ADD COLUMN {q_col} bigint NULL")
+
+
+def _pg_finalize_org_column(schema_editor, table, column, constraint_name):
     q_table = schema_editor.quote_name(table)
     q_col = schema_editor.quote_name(column)
     q_name = schema_editor.quote_name(constraint_name)
-    schema_editor.execute(f"ALTER TABLE {q_table} ADD COLUMN {q_col} bigint NULL")
+    _pg_flush_pending_triggers(schema_editor)
+    schema_editor.execute(f"ALTER TABLE {q_table} ALTER COLUMN {q_col} SET NOT NULL")
     schema_editor.execute(
         f"ALTER TABLE {q_table} ADD CONSTRAINT {q_name} "
         f'FOREIGN KEY ({q_col}) REFERENCES "organizations_organization" ("id") '
-        "DEFERRABLE INITIALLY DEFERRED NOT VALID"
+        "DEFERRABLE INITIALLY DEFERRED"
     )
-
-
-def _pg_validate_and_set_not_null(schema_editor, table, column, constraint_name):
-    q_table = schema_editor.quote_name(table)
-    q_col = schema_editor.quote_name(column)
-    q_name = schema_editor.quote_name(constraint_name)
-    check_name = schema_editor.quote_name(f"{table}_{column}_not_null_check")
-    schema_editor.execute(f"ALTER TABLE {q_table} VALIDATE CONSTRAINT {q_name}")
-    schema_editor.execute(
-        f"ALTER TABLE {q_table} ADD CONSTRAINT {check_name} "
-        f"CHECK ({q_col} IS NOT NULL) NOT VALID"
-    )
-    schema_editor.execute(f"ALTER TABLE {q_table} VALIDATE CONSTRAINT {check_name}")
-    schema_editor.execute(f"ALTER TABLE {q_table} ALTER COLUMN {q_col} SET NOT NULL")
-    schema_editor.execute(f"ALTER TABLE {q_table} DROP CONSTRAINT {check_name}")
 
 
 # --- Box.global_code ---
@@ -657,7 +658,7 @@ def migrate_box_global_code_forward(apps, schema_editor):
             f"has {dup['row_count']} rows."
         )
     if schema_editor.connection.vendor == "postgresql":
-        _pg_add_unique_concurrently(
+        _pg_add_unique_constraint(
             schema_editor,
             "cultures_box",
             "unique_box_global_code_per_organization",
@@ -676,7 +677,7 @@ def migrate_box_global_code_forward(apps, schema_editor):
 
 def migrate_box_global_code_reverse(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
-        _pg_add_unique_concurrently(
+        _pg_add_unique_constraint(
             schema_editor,
             "cultures_box",
             "cultures_box_global_code_key",
@@ -701,34 +702,33 @@ def _alias_constraint():
 
 def migrate_box_local_id_alias_forward(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
-        _pg_add_fk_not_valid(
+        _pg_add_nullable_org_column(
             schema_editor,
             "cultures_boxlocalidalias",
             "organization_id",
-            "cultures_boxlocalidalias_organization_id_fk",
         )
         # Temporarily drop the immutability trigger for the deterministic backfill
-        # from cultures_box.organization_id, then restore it immediately.
+        # from cultures_box.organization_id, flush any deferred constraint trigger
+        # events before recreating the trigger, then restore it immediately.
         schema_editor.execute(
             "DROP TRIGGER immutable_box_local_id_aliases ON public.cultures_boxlocalidalias"
         )
-        try:
-            schema_editor.execute(
-                """
-                UPDATE public.cultures_boxlocalidalias a
-                SET organization_id = b.organization_id
-                FROM public.cultures_box b
-                WHERE b.id = a.box_id
-                """
-            )
-        finally:
-            schema_editor.execute(
-                """
-                CREATE TRIGGER immutable_box_local_id_aliases
-                BEFORE UPDATE OR DELETE ON public.cultures_boxlocalidalias
-                FOR EACH ROW EXECUTE FUNCTION public.immutable_box_local_id_aliases()
-                """
-            )
+        schema_editor.execute(
+            """
+            UPDATE public.cultures_boxlocalidalias a
+            SET organization_id = b.organization_id
+            FROM public.cultures_box b
+            WHERE b.id = a.box_id
+            """
+        )
+        _pg_flush_pending_triggers(schema_editor)
+        schema_editor.execute(
+            """
+            CREATE TRIGGER immutable_box_local_id_aliases
+            BEFORE UPDATE OR DELETE ON public.cultures_boxlocalidalias
+            FOR EACH ROW EXECUTE FUNCTION public.immutable_box_local_id_aliases()
+            """
+        )
         with schema_editor.connection.cursor() as cursor:
             cursor.execute(
                 "SELECT 1 FROM public.cultures_boxlocalidalias WHERE organization_id IS NULL LIMIT 1"
@@ -752,13 +752,13 @@ def migrate_box_local_id_alias_forward(apps, schema_editor):
                     "Cannot add unique_box_local_id_alias_per_organization: "
                     f"organization_id={dup[0]}, code={dup[1]!r} has {dup[2]} rows."
                 )
-        _pg_validate_and_set_not_null(
+        _pg_finalize_org_column(
             schema_editor,
             "cultures_boxlocalidalias",
             "organization_id",
             "cultures_boxlocalidalias_organization_id_fk",
         )
-        _pg_add_unique_concurrently(
+        _pg_add_unique_constraint(
             schema_editor,
             "cultures_boxlocalidalias",
             "unique_box_local_id_alias_per_organization",
@@ -808,7 +808,8 @@ def migrate_box_local_id_alias_forward(apps, schema_editor):
 
 def migrate_box_local_id_alias_reverse(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
-        _pg_add_unique_concurrently(
+        _pg_flush_pending_triggers(schema_editor)
+        _pg_add_unique_constraint(
             schema_editor,
             "cultures_boxlocalidalias",
             "cultures_boxlocalidalias_code_key",
@@ -838,12 +839,15 @@ def _namespace_constraint():
     )
 
 
-def _namespace_owner_map(apps, alias):
-    """Map each existing BoxCodeNamespace row to its owning organization_id(s)."""
+def _namespace_owner_map(apps, schema_editor):
+    """Map each existing BoxCodeNamespace row to its owning organization_id(s).
+
+    Uses one grouped query per source table (Strain, Box, BoxLocalIdAlias)
+    rather than scanning a table per namespace.
+    """
+    alias = schema_editor.connection.alias
+    vendor = schema_editor.connection.vendor
     Organization = apps.get_model("organizations", "Organization")
-    Box = apps.get_model("cultures", "Box")
-    Alias = apps.get_model("cultures", "BoxLocalIdAlias")
-    Strain = apps.get_model("taxonomy", "Strain")
 
     org_ids = sorted(Organization.objects.using(alias).values_list("pk", flat=True))
     namespaces = list(
@@ -855,32 +859,121 @@ def _namespace_owner_map(apps, alias):
     if not namespaces:
         return [], {}
 
-    # Collect known organization_ids per namespace prefix from boxes, aliases, and owned strains.
     owners = {ns: set() for _, ns, _ in namespaces}
-    box_rows = list(
-        Box.objects.using(alias).values_list(
-            "organization_id", "global_code", "previous_global_code"
+    prefix = "public." if vendor == "postgresql" else ""
+    with schema_editor.connection.cursor() as cursor:
+        # 1. Owned strains whose code equals a namespace (one grouped query).
+        cursor.execute(
+            f"""
+            SELECT n.namespace, s.organization_id
+            FROM {prefix}cultures_boxcodenamespace n
+            JOIN {prefix}taxonomy_strain s
+              ON s.code = n.namespace
+            WHERE s.organization_id IS NOT NULL
+            GROUP BY n.namespace, s.organization_id
+            """
         )
-    )
-    alias_rows = list(
-        Alias.objects.using(alias).values_list("box__organization_id", "code")
-    )
-    strain_rows = list(
-        Strain.objects.using(alias)
-        .filter(organization__isnull=False, code__in=list(owners))
-        .values_list("organization_id", "code")
-    )
-    for org_id, code in strain_rows:
-        owners[code].add(org_id)
-    for _, ns, _ in namespaces:
-        prefix = f"{ns}."
-        for org_id, current_code, prev_code in box_rows:
-            if current_code.startswith(prefix) or (
-                prev_code and prev_code.startswith(prefix)
-            ):
+        for ns, org_id in cursor.fetchall():
+            owners[ns].add(org_id)
+
+        # 2. Boxes whose global_code or previous_global_code carries a namespace
+        # prefix (one grouped scan of cultures_box).
+        if vendor == "postgresql":
+            cursor.execute(
+                """
+                WITH box_prefixes AS (
+                    SELECT b.organization_id, p.prefix
+                    FROM public.cultures_box b
+                    CROSS JOIN LATERAL (
+                        VALUES
+                            (CASE WHEN position('.' in b.global_code) > 0
+                                  THEN split_part(b.global_code, '.', 1) END),
+                            (CASE WHEN position('.' in b.global_code) > 0
+                                  THEN regexp_replace(b.global_code, '\\.[^.]+$', '') END),
+                            (CASE WHEN b.previous_global_code <> ''
+                                       AND position('.' in b.previous_global_code) > 0
+                                  THEN split_part(b.previous_global_code, '.', 1) END),
+                            (CASE WHEN b.previous_global_code <> ''
+                                       AND position('.' in b.previous_global_code) > 0
+                                  THEN regexp_replace(b.previous_global_code, '\\.[^.]+$', '') END)
+                    ) AS p(prefix)
+                    WHERE p.prefix IS NOT NULL
+                    GROUP BY b.organization_id, p.prefix
+                )
+                SELECT n.namespace, bp.organization_id
+                FROM public.cultures_boxcodenamespace n
+                JOIN box_prefixes bp ON bp.prefix = n.namespace
+                GROUP BY n.namespace, bp.organization_id
+                """
+            )
+            for ns, org_id in cursor.fetchall():
                 owners[ns].add(org_id)
-        for org_id, alias_code in alias_rows:
-            if alias_code.startswith(prefix):
+
+            # 3. Aliases whose code carries a namespace prefix (one grouped scan).
+            cursor.execute(
+                """
+                WITH alias_prefixes AS (
+                    SELECT b.organization_id, p.prefix
+                    FROM public.cultures_boxlocalidalias a
+                    JOIN public.cultures_box b ON b.id = a.box_id
+                    CROSS JOIN LATERAL (
+                        VALUES
+                            (CASE WHEN position('.' in a.code) > 0
+                                  THEN split_part(a.code, '.', 1) END),
+                            (CASE WHEN position('.' in a.code) > 0
+                                  THEN regexp_replace(a.code, '\\.[^.]+$', '') END)
+                    ) AS p(prefix)
+                    WHERE p.prefix IS NOT NULL
+                    GROUP BY b.organization_id, p.prefix
+                )
+                SELECT n.namespace, ap.organization_id
+                FROM public.cultures_boxcodenamespace n
+                JOIN alias_prefixes ap ON ap.prefix = n.namespace
+                GROUP BY n.namespace, ap.organization_id
+                """
+            )
+            for ns, org_id in cursor.fetchall():
+                owners[ns].add(org_id)
+        else:
+            cursor.execute(
+                """
+                WITH box_prefixes AS (
+                    SELECT organization_id,
+                           substr(global_code, 1, instr(global_code, '.') - 1) AS prefix
+                    FROM cultures_box
+                    WHERE instr(global_code, '.') > 0
+                    UNION
+                    SELECT organization_id,
+                           substr(previous_global_code, 1, instr(previous_global_code, '.') - 1) AS prefix
+                    FROM cultures_box
+                    WHERE previous_global_code <> ''
+                      AND instr(previous_global_code, '.') > 0
+                )
+                SELECT n.namespace, bp.organization_id
+                FROM cultures_boxcodenamespace n
+                JOIN box_prefixes bp ON bp.prefix = n.namespace
+                GROUP BY n.namespace, bp.organization_id
+                """
+            )
+            for ns, org_id in cursor.fetchall():
+                owners[ns].add(org_id)
+
+            cursor.execute(
+                """
+                WITH alias_prefixes AS (
+                    SELECT b.organization_id,
+                           substr(a.code, 1, instr(a.code, '.') - 1) AS prefix
+                    FROM cultures_boxlocalidalias a
+                    JOIN cultures_box b ON b.id = a.box_id
+                    WHERE instr(a.code, '.') > 0
+                )
+                SELECT n.namespace, ap.organization_id
+                FROM cultures_boxcodenamespace n
+                JOIN alias_prefixes ap ON ap.prefix = n.namespace
+                GROUP BY n.namespace, ap.organization_id
+                """
+            )
+            for ns, org_id in cursor.fetchall():
                 owners[ns].add(org_id)
 
     assignments = {}
@@ -899,31 +992,28 @@ def _namespace_owner_map(apps, alias):
 
 
 def migrate_box_code_namespace_forward(apps, schema_editor):
-    alias = schema_editor.connection.alias
-    _namespaces, assignments = _namespace_owner_map(apps, alias)
+    _namespaces, assignments = _namespace_owner_map(apps, schema_editor)
 
     if schema_editor.connection.vendor == "postgresql":
-        _pg_add_fk_not_valid(
+        _pg_add_nullable_org_column(
             schema_editor,
             "cultures_boxcodenamespace",
             "organization_id",
-            "cultures_boxcodenamespace_organization_id_fk",
         )
         # Drop old global unique constraint before cloning any multi-org namespace rows.
         with schema_editor.connection.cursor() as cursor:
             old_constraints = _pg_single_column_unique_constraints(
                 cursor, "cultures_boxcodenamespace", "namespace"
             )
-            for pk, (ns, high_water, org_ids) in assignments.items():
-                cursor.execute(
-                    "UPDATE public.cultures_boxcodenamespace SET organization_id = %s WHERE id = %s",
-                    [org_ids[0], pk],
-                )
         for name in old_constraints:
             _pg_drop_unique_constraint(schema_editor, "cultures_boxcodenamespace", name)
         _pg_drop_like_indexes(schema_editor, "cultures_boxcodenamespace", "namespace")
         with schema_editor.connection.cursor() as cursor:
             for pk, (ns, high_water, org_ids) in assignments.items():
+                cursor.execute(
+                    "UPDATE public.cultures_boxcodenamespace SET organization_id = %s WHERE id = %s",
+                    [org_ids[0], pk],
+                )
                 for extra_org_id in org_ids[1:]:
                     cursor.execute(
                         "INSERT INTO public.cultures_boxcodenamespace (organization_id, namespace, high_water) "
@@ -952,13 +1042,13 @@ def migrate_box_code_namespace_forward(apps, schema_editor):
                     "Cannot add unique_box_code_namespace_per_organization: "
                     f"organization_id={dup[0]}, namespace={dup[1]!r} has {dup[2]} rows."
                 )
-        _pg_validate_and_set_not_null(
+        _pg_finalize_org_column(
             schema_editor,
             "cultures_boxcodenamespace",
             "organization_id",
             "cultures_boxcodenamespace_organization_id_fk",
         )
-        _pg_add_unique_concurrently(
+        _pg_add_unique_constraint(
             schema_editor,
             "cultures_boxcodenamespace",
             "unique_box_code_namespace_per_organization",
@@ -1003,7 +1093,8 @@ def migrate_box_code_namespace_forward(apps, schema_editor):
 
 def migrate_box_code_namespace_reverse(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
-        _pg_add_unique_concurrently(
+        _pg_flush_pending_triggers(schema_editor)
+        _pg_add_unique_constraint(
             schema_editor,
             "cultures_boxcodenamespace",
             "cultures_boxcodenamespace_namespace_key",
@@ -1035,11 +1126,10 @@ def _tag_constraint():
 
 def migrate_identification_tag_forward(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
-        _pg_add_fk_not_valid(
+        _pg_add_nullable_org_column(
             schema_editor,
             "cultures_identificationtag",
             "organization_id",
-            "cultures_identificationtag_organization_id_fk",
         )
         schema_editor.execute(
             """
@@ -1073,13 +1163,13 @@ def migrate_identification_tag_forward(apps, schema_editor):
                     "Cannot add unique_identification_tag_code_per_organization: "
                     f"organization_id={dup[0]}, code={dup[1]!r} has {dup[2]} rows."
                 )
-        _pg_validate_and_set_not_null(
+        _pg_finalize_org_column(
             schema_editor,
             "cultures_identificationtag",
             "organization_id",
             "cultures_identificationtag_organization_id_fk",
         )
-        _pg_add_unique_concurrently(
+        _pg_add_unique_constraint(
             schema_editor,
             "cultures_identificationtag",
             "unique_identification_tag_code_per_organization",
@@ -1131,7 +1221,8 @@ def migrate_identification_tag_forward(apps, schema_editor):
 
 def migrate_identification_tag_reverse(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
-        _pg_add_unique_concurrently(
+        _pg_flush_pending_triggers(schema_editor)
+        _pg_add_unique_constraint(
             schema_editor,
             "cultures_identificationtag",
             "cultures_identificationtag_code_key",
@@ -1178,8 +1269,6 @@ def refuse_lossy_reverse(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    atomic = False
-
     dependencies = [
         ("cultures", "0036_box_transferred_status"),
         ("organizations", "0001_initial"),
@@ -1187,6 +1276,8 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # First on forward: bound lock waits inside the migration transaction.
+        migrations.RunPython(_set_pg_lock_timeout, migrations.RunPython.noop),
         migrations.RunPython(
             _drop_sqlite_triggers_before_rebuild,
             _restore_global_guards,
@@ -1350,6 +1441,8 @@ class Migration(migrations.Migration):
             _sync_box_1902_apply_if_present,
             migrations.RunPython.noop,
         ),
-        # Last so it runs first on rollback before any DDL executes.
+        # Runs before any reverse DDL to refuse rollback if codes are shared across orgs.
         migrations.RunPython(migrations.RunPython.noop, refuse_lossy_reverse),
+        # Last so its reverse runs first on rollback before any lock or DDL.
+        migrations.RunPython(migrations.RunPython.noop, _set_pg_lock_timeout),
     ]

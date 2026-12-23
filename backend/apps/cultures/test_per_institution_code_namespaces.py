@@ -7,9 +7,12 @@ from concurrent.futures import ThreadPoolExecutor
 import csv
 from datetime import date
 from importlib import import_module
+import inspect
 from io import StringIO
-from threading import Barrier
+from threading import Barrier, Event
+from time import monotonic
 from unittest import skipUnless
+from unittest.mock import patch
 import uuid
 
 from django.contrib.auth import get_user_model
@@ -19,6 +22,7 @@ from django.db import (
     IntegrityError,
     close_old_connections,
     connection,
+    migrations,
     transaction,
 )
 from django.db.migrations.exceptions import IrreversibleError
@@ -72,6 +76,36 @@ _ALIAS_MIGRATION = import_module("apps.cultures.migrations.0023_box_local_id_ali
 _NAMESPACE_MIGRATION = import_module(
     "apps.cultures.migrations.0037_per_institution_code_namespaces"
 )
+_TAXONOMY_MIGRATION = import_module(
+    "apps.taxonomy.migrations.0019_per_institution_strain_code_namespace"
+)
+_CULTURES_MIGRATION_TABLES = (
+    "cultures_box",
+    "cultures_boxlocalidalias",
+    "cultures_boxcodenamespace",
+    "cultures_identificationtag",
+)
+
+
+class _InjectedMigrationFailure(RuntimeError):
+    """Test-only failure injected mid-migration to verify atomic rollback."""
+
+
+def _find_run_python(migration_cls, *, code=None, reverse_code=None):
+    for op in migration_cls.operations:
+        candidates = (
+            op.database_operations
+            if isinstance(op, migrations.SeparateDatabaseAndState)
+            else (op,)
+        )
+        for candidate in candidates:
+            if not isinstance(candidate, migrations.RunPython):
+                continue
+            if code is not None and candidate.code is code:
+                return candidate
+            if reverse_code is not None and candidate.reverse_code is reverse_code:
+                return candidate
+    raise AssertionError("Expected RunPython operation not found")
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -900,6 +934,117 @@ class PerInstitutionCodeNamespacesMigrationTests(
             _NAMESPACE_MIGRATION._BOX_1902_APPLY_SQL, box_1902_sql.APPLY_SQL
         )
 
+    def test_migrations_are_fully_atomic_without_concurrently(self):
+        self.assertTrue(_TAXONOMY_MIGRATION.Migration.atomic)
+        self.assertTrue(_NAMESPACE_MIGRATION.Migration.atomic)
+        for module in (_TAXONOMY_MIGRATION, _NAMESPACE_MIGRATION):
+            source = inspect.getsource(module)
+            self.assertNotIn("CONCURRENTLY", source)
+            self.assertNotIn("NOT VALID", source)
+            self.assertNotIn("atomic = False", source)
+
+    def test_namespace_owner_map_uses_grouped_queries_without_per_namespace_scans(self):
+        before_apps = self.migrate_to(
+            cultures=BEFORE_CULTURES, taxonomy=BEFORE_TAXONOMY
+        )
+        Org = before_apps.get_model("organizations", "Organization")
+        SpeciesModel = before_apps.get_model("taxonomy", "Species")
+        StrainModel = before_apps.get_model("taxonomy", "Strain")
+        BoxModel = before_apps.get_model("cultures", "Box")
+        AliasModel = before_apps.get_model("cultures", "BoxLocalIdAlias")
+        NamespaceModel = before_apps.get_model("cultures", "BoxCodeNamespace")
+
+        org_a = Org.objects.create(name="Grouped Lab A", slug="grouped-lab-a")
+        org_b = Org.objects.create(name="Grouped Lab B", slug="grouped-lab-b")
+        species_a = SpeciesModel.objects.create(scientific_name="Groupia alpha")
+        species_b = SpeciesModel.objects.create(scientific_name="Groupia beta")
+
+        # 10 namespaces across strain, box.global_code, box.previous_global_code,
+        # and BoxLocalIdAlias, including shared namespaces owned by both orgs.
+        strain_a = StrainModel.objects.create(
+            organization=org_a, species=species_a, code="GRP-STR-A"
+        )
+        strain_b = StrainModel.objects.create(
+            organization=org_b, species=species_b, code="GRP-STR-B"
+        )
+        StrainModel.objects.create(
+            organization=org_a, species=species_a, code="GRP-SHARED-1"
+        )
+        StrainModel.objects.create(
+            organization=org_b, species=species_b, code="GRP-SHARED-1"
+        )
+        BoxModel.objects.create(
+            organization=org_a,
+            strain=strain_a,
+            global_code="GRP-BOX-A.001",
+            previous_global_code="GRP-PREV-A.001",
+            box_number="001",
+        )
+        box_b = BoxModel.objects.create(
+            organization=org_b,
+            strain=strain_b,
+            global_code="GRP-BOX-B.001",
+            previous_global_code="GRP-PREV-B.001",
+            box_number="001",
+        )
+        BoxModel.objects.create(
+            organization=org_a,
+            strain=strain_a,
+            global_code="GRP-SHARED-2.001",
+            box_number="001",
+        )
+        BoxModel.objects.create(
+            organization=org_b,
+            strain=strain_b,
+            global_code="GRP-SHARED-2.002",
+            box_number="002",
+        )
+        AliasModel.objects.create(box=box_b, code="GRP-ALIAS-B.001")
+        for idx, ns_name in enumerate(
+            (
+                "GRP-STR-A",
+                "GRP-STR-B",
+                "GRP-SHARED-1",
+                "GRP-BOX-A",
+                "GRP-PREV-A",
+                "GRP-BOX-B",
+                "GRP-PREV-B",
+                "GRP-SHARED-2",
+                "GRP-ALIAS-B",
+            ),
+            start=1,
+        ):
+            NamespaceModel.objects.create(namespace=ns_name, high_water=idx)
+
+        with (
+            connection.schema_editor(atomic=False) as editor,
+            CaptureQueriesContext(connection) as queries,
+        ):
+            _, assignments = _NAMESPACE_MIGRATION._namespace_owner_map(
+                before_apps, editor
+            )
+
+        # Exact constant query count (orgs + namespaces + 3 grouped source scans),
+        # independent of the number of namespaces.
+        self.assertEqual(len(queries), 5, [q["sql"] for q in queries])
+        by_ns = {ns: org_ids for ns, _hw, org_ids in assignments.values()}
+        self.assertEqual(by_ns["GRP-STR-A"], [org_a.pk])
+        self.assertEqual(by_ns["GRP-STR-B"], [org_b.pk])
+        self.assertEqual(by_ns["GRP-SHARED-1"], sorted([org_a.pk, org_b.pk]))
+        self.assertEqual(by_ns["GRP-BOX-A"], [org_a.pk])
+        self.assertEqual(by_ns["GRP-PREV-A"], [org_a.pk])
+        self.assertEqual(by_ns["GRP-BOX-B"], [org_b.pk])
+        self.assertEqual(by_ns["GRP-PREV-B"], [org_b.pk])
+        self.assertEqual(by_ns["GRP-SHARED-2"], sorted([org_a.pk, org_b.pk]))
+        self.assertEqual(by_ns["GRP-ALIAS-B"], [org_b.pk])
+
+        # Forward migration clones shared namespaces into both institutions cleanly.
+        after_apps = self.migrate_to(cultures=AFTER_CULTURES, taxonomy=AFTER_TAXONOMY)
+        AfterNs = after_apps.get_model("cultures", "BoxCodeNamespace")
+        self.assertEqual(AfterNs.objects.filter(namespace="GRP-SHARED-1").count(), 2)
+        self.assertEqual(AfterNs.objects.filter(namespace="GRP-SHARED-2").count(), 2)
+        self.assertEqual(AfterNs.objects.count(), 11)
+
 
 @skipUnless(
     connection.vendor == "postgresql",
@@ -908,7 +1053,212 @@ class PerInstitutionCodeNamespacesMigrationTests(
 class PerInstitutionCodeNamespacesPostgresTests(
     DisposablePostgresFlushMixin, TransactionTestCase
 ):
-    """PostgreSQL-only constraint, trigger, and concurrency verification."""
+    """PostgreSQL-only constraint, trigger, atomicity, lock, and concurrency checks."""
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        self.latest = executor.loader.graph.leaf_nodes()
+        executor.migrate(self.latest)
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(self.latest))
+
+    def migrate_to(self, *, cultures=None, taxonomy=None):
+        apps_to_pin = set()
+        targets = []
+        if cultures is not None:
+            apps_to_pin.add("cultures")
+            targets.append(cultures)
+        if taxonomy is not None:
+            apps_to_pin.add("taxonomy")
+            targets.append(taxonomy)
+        full_targets = historical_targets(MigrationLoader(None), apps_to_pin, targets)
+        MigrationExecutor(connection).migrate(full_targets)
+        return MigrationExecutor(connection).loader.project_state(full_targets).apps
+
+    @staticmethod
+    def _sqlstate(error):
+        cause = getattr(error, "__cause__", None)
+        return getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", None)
+
+    def _pg_snapshot(self, tables, *, include_guard_procs=False):
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT app, name FROM django_migrations ORDER BY app, name")
+            applied = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT table_name, column_name, is_nullable, data_type
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = ANY(%s)
+                ORDER BY table_name, ordinal_position
+                """,
+                [list(tables)],
+            )
+            columns = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT c.relname, con.conname, con.contype, pg_get_constraintdef(con.oid)
+                FROM pg_constraint con
+                JOIN pg_class c ON c.oid = con.conrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relname = ANY(%s)
+                ORDER BY 1, 2
+                """,
+                [list(tables)],
+            )
+            constraints = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT tablename, indexname, indexdef
+                FROM pg_indexes
+                WHERE schemaname = 'public' AND tablename = ANY(%s)
+                ORDER BY 1, 2
+                """,
+                [list(tables)],
+            )
+            indexes = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT c.relname, t.tgname, pg_get_triggerdef(t.oid)
+                FROM pg_trigger t
+                JOIN pg_class c ON c.oid = t.tgrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE NOT t.tgisinternal
+                  AND n.nspname = 'public'
+                  AND c.relname = ANY(%s)
+                ORDER BY 1, 2
+                """,
+                [list(tables)],
+            )
+            triggers = cursor.fetchall()
+            guard_procs = []
+            if include_guard_procs:
+                cursor.execute(
+                    """
+                    SELECT p.proname, p.prosrc, p.proconfig
+                    FROM pg_proc p
+                    JOIN pg_namespace n ON n.oid = p.pronamespace
+                    WHERE n.nspname = 'public'
+                      AND p.proname IN (
+                          'validate_box_local_id_alias',
+                          'validate_box_local_id_insert',
+                          'validate_box_local_id_update'
+                      )
+                    ORDER BY p.proname
+                    """
+                )
+                guard_procs = cursor.fetchall()
+            rows = {}
+            for table in tables:
+                q_table = connection.ops.quote_name(table)
+                cursor.execute(
+                    f"SELECT to_jsonb(t)::text FROM public.{q_table} t ORDER BY t.id"
+                )
+                rows[table] = [row[0] for row in cursor.fetchall()]
+        return {
+            "migrations": applied,
+            "columns": columns,
+            "constraints": constraints,
+            "indexes": indexes,
+            "triggers": triggers,
+            "guard_procs": guard_procs,
+            "rows": rows,
+        }
+
+    def _seed_single_org_cultures_data(self, apps, *, pre_0037):
+        Org = apps.get_model("organizations", "Organization")
+        SpeciesModel = apps.get_model("taxonomy", "Species")
+        StrainModel = apps.get_model("taxonomy", "Strain")
+        ZoneModel = apps.get_model("cultures", "ThermalZone")
+        BoxModel = apps.get_model("cultures", "Box")
+        AliasModel = apps.get_model("cultures", "BoxLocalIdAlias")
+        NamespaceModel = apps.get_model("cultures", "BoxCodeNamespace")
+        TagModel = apps.get_model("cultures", "IdentificationTag")
+
+        org = Org.objects.create(name="Atomic PG Lab", slug="atomic-pg-lab")
+        species = SpeciesModel.objects.create(scientific_name="Atomica testa")
+        strain = StrainModel.objects.create(
+            organization=org, species=species, code="ATM-LAB-1"
+        )
+        zone = ZoneModel.objects.create(organization=org, name="Atomic Room")
+        box = BoxModel.objects.create(
+            organization=org,
+            strain=strain,
+            thermal_zone=zone,
+            global_code="ATM-LAB-1.001",
+            previous_global_code="ATM-OLD-1.001",
+            box_number="001",
+            volume_liters=0,
+        )
+        if pre_0037:
+            AliasModel.objects.create(box=box, code="ATM-ALIAS-1.001")
+            NamespaceModel.objects.create(namespace="ATM-LAB-1", high_water=4)
+            NamespaceModel.objects.create(namespace="ATM-OLD-1", high_water=2)
+            NamespaceModel.objects.create(namespace="ATM-ORPHAN-1", high_water=1)
+            TagModel.objects.create(box=box, tag_type="qr", code="QR-ATM-BOX-1")
+            TagModel.objects.create(
+                thermal_zone=zone, tag_type="qr", code="QR-ATM-ZONE-1"
+            )
+        else:
+            AliasModel.objects.create(organization=org, box=box, code="ATM-ALIAS-1.001")
+            NamespaceModel.objects.create(
+                organization=org, namespace="ATM-LAB-1", high_water=4
+            )
+            NamespaceModel.objects.create(
+                organization=org, namespace="ATM-OLD-1", high_water=2
+            )
+            NamespaceModel.objects.create(
+                organization=org, namespace="ATM-ORPHAN-1", high_water=1
+            )
+            TagModel.objects.create(
+                organization=org, box=box, tag_type="qr", code="QR-ATM-BOX-1"
+            )
+            TagModel.objects.create(
+                organization=org,
+                thermal_zone=zone,
+                tag_type="qr",
+                code="QR-ATM-ZONE-1",
+            )
+        return org, box
+
+    def _assert_locked_table_fails_quickly(self, table, action):
+        holding, release = Event(), Event()
+        q_table = connection.ops.quote_name(table)
+
+        def hold_access_share():
+            close_old_connections()
+            try:
+                with transaction.atomic():
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            f"LOCK TABLE public.{q_table} IN ACCESS SHARE MODE"
+                        )
+                    holding.set()
+                    if not release.wait(timeout=15):
+                        raise AssertionError("Competing lock holder was not released")
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(hold_access_share)
+            try:
+                self.assertTrue(holding.wait(timeout=10))
+                started = monotonic()
+                with self.assertRaises(DatabaseError) as caught:
+                    action()
+                elapsed = monotonic() - started
+            finally:
+                release.set()
+                future.result(timeout=15)
+
+        self.assertEqual(self._sqlstate(caught.exception), "55P03")
+        self.assertLess(elapsed, 8.0)
+
+    def _fail_after(self, real_fn, label):
+        def wrapped(apps, schema_editor):
+            real_fn(apps, schema_editor)
+            raise _InjectedMigrationFailure(label)
+
+        return wrapped
 
     def test_postgresql_constraints_indexes_and_trigger_search_path(self):
         with connection.cursor() as cursor:
@@ -1156,3 +1506,299 @@ class PerInstitutionCodeNamespacesPostgresTests(
             self.assertEqual(
                 cursor.fetchone()[0], _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC
             )
+
+    def test_taxonomy_0019_atomic_forward_failure_and_restart(self):
+        before_apps = self.migrate_to(taxonomy=BEFORE_TAXONOMY)
+        Org = before_apps.get_model("organizations", "Organization")
+        SpeciesModel = before_apps.get_model("taxonomy", "Species")
+        StrainModel = before_apps.get_model("taxonomy", "Strain")
+        org = Org.objects.create(name="Tax Atomic Fwd", slug="tax-atomic-fwd")
+        species = SpeciesModel.objects.create(scientific_name="Taxatomica fwd")
+        StrainModel.objects.create(organization=org, species=species, code="TAX-FWD-1")
+        StrainModel.objects.create(
+            organization=None, species=species, code="TAX-FWD-UNOWNED"
+        )
+
+        before = self._pg_snapshot(("taxonomy_strain",))
+
+        data_op = _find_run_python(
+            _TAXONOMY_MIGRATION.Migration,
+            code=_TAXONOMY_MIGRATION.verify_no_per_org_duplicates,
+        )
+        with (
+            patch.object(
+                data_op,
+                "code",
+                self._fail_after(
+                    _TAXONOMY_MIGRATION.verify_no_per_org_duplicates,
+                    "after taxonomy.0019 data check",
+                ),
+            ),
+            self.assertRaises(_InjectedMigrationFailure),
+        ):
+            self.migrate_to(taxonomy=AFTER_TAXONOMY)
+        self.assertEqual(self._pg_snapshot(("taxonomy_strain",)), before)
+
+        constraint_op = _find_run_python(
+            _TAXONOMY_MIGRATION.Migration,
+            code=_TAXONOMY_MIGRATION.drop_legacy_constraint,
+        )
+        with (
+            patch.object(
+                constraint_op,
+                "code",
+                self._fail_after(
+                    _TAXONOMY_MIGRATION.drop_legacy_constraint,
+                    "after taxonomy.0019 constraints",
+                ),
+            ),
+            self.assertRaises(_InjectedMigrationFailure),
+        ):
+            self.migrate_to(taxonomy=AFTER_TAXONOMY)
+        self.assertEqual(self._pg_snapshot(("taxonomy_strain",)), before)
+
+        after_apps = self.migrate_to(taxonomy=AFTER_TAXONOMY)
+        self.assertIn(
+            AFTER_TAXONOMY, MigrationExecutor(connection).loader.applied_migrations
+        )
+        self.assertEqual(after_apps.get_model("taxonomy", "Strain").objects.count(), 2)
+
+    def test_taxonomy_0019_atomic_reverse_failure_and_restart(self):
+        org = Organization.objects.create(name="Tax Atomic Rev", slug="tax-atomic-rev")
+        species = Species.objects.create(scientific_name="Taxatomica rev")
+        Strain.objects.create(organization=org, species=species, code="TAX-REV-1")
+        Strain.objects.create(
+            organization=None, species=species, code="TAX-REV-UNOWNED"
+        )
+
+        before = self._pg_snapshot(("taxonomy_strain",))
+
+        data_op = _find_run_python(
+            _TAXONOMY_MIGRATION.Migration,
+            reverse_code=_TAXONOMY_MIGRATION.refuse_lossy_reverse,
+        )
+        with (
+            patch.object(
+                data_op,
+                "reverse_code",
+                self._fail_after(
+                    _TAXONOMY_MIGRATION.refuse_lossy_reverse,
+                    "after taxonomy.0019 reverse data check",
+                ),
+            ),
+            self.assertRaises(_InjectedMigrationFailure),
+        ):
+            self.migrate_to(taxonomy=BEFORE_TAXONOMY)
+        self.assertEqual(self._pg_snapshot(("taxonomy_strain",)), before)
+
+        constraint_op = _find_run_python(
+            _TAXONOMY_MIGRATION.Migration,
+            reverse_code=_TAXONOMY_MIGRATION.remove_owned_index,
+        )
+        with (
+            patch.object(
+                constraint_op,
+                "reverse_code",
+                self._fail_after(
+                    _TAXONOMY_MIGRATION.remove_owned_index,
+                    "after taxonomy.0019 reverse constraints",
+                ),
+            ),
+            self.assertRaises(_InjectedMigrationFailure),
+        ):
+            self.migrate_to(taxonomy=BEFORE_TAXONOMY)
+        self.assertEqual(self._pg_snapshot(("taxonomy_strain",)), before)
+
+        reverted_apps = self.migrate_to(taxonomy=BEFORE_TAXONOMY)
+        self.assertNotIn(
+            AFTER_TAXONOMY, MigrationExecutor(connection).loader.applied_migrations
+        )
+        self.assertEqual(
+            reverted_apps.get_model("taxonomy", "Strain").objects.count(), 2
+        )
+
+    def test_taxonomy_0019_locked_table_fails_quickly_forward_and_reverse(self):
+        before_apps = self.migrate_to(taxonomy=BEFORE_TAXONOMY)
+        Org = before_apps.get_model("organizations", "Organization")
+        SpeciesModel = before_apps.get_model("taxonomy", "Species")
+        StrainModel = before_apps.get_model("taxonomy", "Strain")
+        org = Org.objects.create(name="Tax Lock Lab", slug="tax-lock-lab")
+        species = SpeciesModel.objects.create(scientific_name="Taxlockia testa")
+        StrainModel.objects.create(organization=org, species=species, code="TAX-LCK-1")
+
+        before_fwd = self._pg_snapshot(("taxonomy_strain",))
+        self._assert_locked_table_fails_quickly(
+            "taxonomy_strain", lambda: self.migrate_to(taxonomy=AFTER_TAXONOMY)
+        )
+        self.assertEqual(self._pg_snapshot(("taxonomy_strain",)), before_fwd)
+
+        self.migrate_to(taxonomy=AFTER_TAXONOMY)
+        before_rev = self._pg_snapshot(("taxonomy_strain",))
+        self._assert_locked_table_fails_quickly(
+            "taxonomy_strain", lambda: self.migrate_to(taxonomy=BEFORE_TAXONOMY)
+        )
+        self.assertEqual(self._pg_snapshot(("taxonomy_strain",)), before_rev)
+
+    def test_cultures_0037_atomic_forward_failure_and_restart(self):
+        before_apps = self.migrate_to(cultures=BEFORE_CULTURES)
+        org, box = self._seed_single_org_cultures_data(before_apps, pre_0037=True)
+        before = self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True)
+
+        data_op = _find_run_python(
+            _NAMESPACE_MIGRATION.Migration,
+            code=_NAMESPACE_MIGRATION.migrate_box_code_namespace_forward,
+        )
+        with (
+            patch.object(
+                data_op,
+                "code",
+                self._fail_after(
+                    _NAMESPACE_MIGRATION.migrate_box_code_namespace_forward,
+                    "after cultures.0037 namespace backfill",
+                ),
+            ),
+            self.assertRaises(_InjectedMigrationFailure),
+        ):
+            self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertEqual(
+            self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True),
+            before,
+        )
+
+        constraint_op = _find_run_python(
+            _NAMESPACE_MIGRATION.Migration,
+            code=_NAMESPACE_MIGRATION._install_scoped_guards,
+        )
+        with (
+            patch.object(
+                constraint_op,
+                "code",
+                self._fail_after(
+                    _NAMESPACE_MIGRATION._install_scoped_guards,
+                    "after cultures.0037 constraints and guards",
+                ),
+            ),
+            self.assertRaises(_InjectedMigrationFailure),
+        ):
+            self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertEqual(
+            self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True),
+            before,
+        )
+
+        after_apps = self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertIn(
+            AFTER_CULTURES, MigrationExecutor(connection).loader.applied_migrations
+        )
+        self.assertEqual(
+            after_apps.get_model("cultures", "Box")
+            .objects.get(pk=box.pk)
+            .volume_liters,
+            0,
+        )
+        self.assertEqual(
+            after_apps.get_model("cultures", "BoxLocalIdAlias")
+            .objects.get(code="ATM-ALIAS-1.001")
+            .organization_id,
+            org.pk,
+        )
+        self.assertEqual(
+            after_apps.get_model("cultures", "BoxCodeNamespace")
+            .objects.filter(organization_id=org.pk)
+            .count(),
+            3,
+        )
+        self.assertEqual(
+            after_apps.get_model("cultures", "IdentificationTag")
+            .objects.filter(organization_id=org.pk)
+            .count(),
+            2,
+        )
+
+    def test_cultures_0037_atomic_reverse_failure_and_restart(self):
+        after_apps = self.migrate_to(cultures=AFTER_CULTURES)
+        self._seed_single_org_cultures_data(after_apps, pre_0037=False)
+        before = self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True)
+
+        data_op = _find_run_python(
+            _NAMESPACE_MIGRATION.Migration,
+            reverse_code=_NAMESPACE_MIGRATION.refuse_lossy_reverse,
+        )
+        with (
+            patch.object(
+                data_op,
+                "reverse_code",
+                self._fail_after(
+                    _NAMESPACE_MIGRATION.refuse_lossy_reverse,
+                    "after cultures.0037 reverse data check",
+                ),
+            ),
+            self.assertRaises(_InjectedMigrationFailure),
+        ):
+            self.migrate_to(cultures=BEFORE_CULTURES)
+        self.assertEqual(
+            self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True),
+            before,
+        )
+
+        constraint_op = _find_run_python(
+            _NAMESPACE_MIGRATION.Migration,
+            reverse_code=_NAMESPACE_MIGRATION.migrate_box_global_code_reverse,
+        )
+        with (
+            patch.object(
+                constraint_op,
+                "reverse_code",
+                self._fail_after(
+                    _NAMESPACE_MIGRATION.migrate_box_global_code_reverse,
+                    "after cultures.0037 reverse constraints",
+                ),
+            ),
+            self.assertRaises(_InjectedMigrationFailure),
+        ):
+            self.migrate_to(cultures=BEFORE_CULTURES)
+        self.assertEqual(
+            self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True),
+            before,
+        )
+
+        reverted_apps = self.migrate_to(cultures=BEFORE_CULTURES)
+        self.assertNotIn(
+            AFTER_CULTURES, MigrationExecutor(connection).loader.applied_migrations
+        )
+        self.assertEqual(reverted_apps.get_model("cultures", "Box").objects.count(), 1)
+        self.assertEqual(
+            reverted_apps.get_model("cultures", "BoxLocalIdAlias").objects.count(), 1
+        )
+        self.assertEqual(
+            reverted_apps.get_model("cultures", "BoxCodeNamespace").objects.count(), 3
+        )
+        self.assertEqual(
+            reverted_apps.get_model("cultures", "IdentificationTag").objects.count(), 2
+        )
+
+    def test_cultures_0037_locked_table_fails_quickly_forward_and_reverse(self):
+        before_apps = self.migrate_to(cultures=BEFORE_CULTURES)
+        self._seed_single_org_cultures_data(before_apps, pre_0037=True)
+        before_fwd = self._pg_snapshot(
+            _CULTURES_MIGRATION_TABLES, include_guard_procs=True
+        )
+        self._assert_locked_table_fails_quickly(
+            "cultures_box", lambda: self.migrate_to(cultures=AFTER_CULTURES)
+        )
+        self.assertEqual(
+            self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True),
+            before_fwd,
+        )
+
+        self.migrate_to(cultures=AFTER_CULTURES)
+        before_rev = self._pg_snapshot(
+            _CULTURES_MIGRATION_TABLES, include_guard_procs=True
+        )
+        self._assert_locked_table_fails_quickly(
+            "cultures_box", lambda: self.migrate_to(cultures=BEFORE_CULTURES)
+        )
+        self.assertEqual(
+            self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True),
+            before_rev,
+        )

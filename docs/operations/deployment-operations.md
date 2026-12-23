@@ -1236,6 +1236,43 @@ lock on `cultures_box` until commit: box writes wait, reads continue. The
 backfill inserts and the key validation scale with the number of boxes that
 have a planned weekday; nothing scales with measurements or audit rows.
 
+#### Per-institution code namespaces (`taxonomy.0019` and `cultures.0037`)
+
+These two migrations rewrite the code-uniqueness constraints on
+`taxonomy_strain`, `cultures_box`, `cultures_boxlocalidalias`,
+`cultures_boxcodenamespace`, and `cultures_identificationtag`, add
+`organization_id` to the three child tables, and update the Local ID trigger
+functions (and `public.box_1902_apply_v2` if still present). Because the tables
+are small and the release changes schemas that live writers depend on, apply
+them through the exceptional migration procedure with the application stopped:
+
+- Stop the Polypbase web service before running the migrations and keep it
+  stopped until the new release is deployed (no live writers on the schema
+  change).
+- Use the dedicated-migrator exceptional procedure with a verified pre-migration
+  backup and reviewed commit/plan, rather than running against live traffic.
+- **Atomicity and restartability:** both `taxonomy.0019` and `cultures.0037`
+  run fully atomically inside one database transaction each (everything or
+  nothing; no `CONCURRENTLY` DDL outside transactions). Any failure mid-migration
+  rolls back all schema changes, backfills, trigger updates, and
+  `django_migrations` rows so the migration can be fixed and rerun cleanly.
+- **Expected locks and timeout:** both migrations set
+  `SET LOCAL lock_timeout = '2s'` at the start of the transaction (forward and
+  reverse). On PostgreSQL, `taxonomy.0019` takes a `SHARE` lock for the two
+  partial unique indexes and an `ACCESS EXCLUSIVE` lock on `taxonomy_strain` to
+  drop `unique_strain_per_species`; `cultures.0037` takes `ACCESS EXCLUSIVE`
+  locks on `cultures_box`, `cultures_boxlocalidalias`,
+  `cultures_boxcodenamespace`, and `cultures_identificationtag` for the column,
+  `NOT NULL`, foreign-key, and unique-constraint changes, plus brief function
+  catalog locks for the three Local ID trigger functions (and
+  `public.box_1902_apply_v2` when present). With the application stopped and
+  small tables, lock hold time is sub-second; if an unexpected session holds a
+  lock on any of those tables, `lock_timeout` aborts the transaction within 2 s
+  with nothing changed.
+- **Rollback safety:** reversing either migration is refused with
+  `IrreversibleError` if two institutions share a code, and otherwise runs
+  atomically with the same `SET LOCAL lock_timeout = '2s'`.
+
 ### Box 1902 PostgreSQL setup and resuming a prepared release
 
 Installing `measurements.0018_box_1902_preservation` is separate from application

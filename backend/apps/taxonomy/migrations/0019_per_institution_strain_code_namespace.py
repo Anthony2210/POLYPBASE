@@ -3,14 +3,24 @@
 Owned strains are unique on (organization, species, code). Legacy unowned
 strains (organization IS NULL) remain unique on (species, code).
 
-PostgreSQL builds the new partial unique indexes with CREATE UNIQUE INDEX
-CONCURRENTLY (atomic = False) before dropping the old global constraint,
-avoiding long write locks on taxonomy_strain.
+Runs fully atomically inside one database transaction (everything or nothing)
+with a short PostgreSQL ``SET LOCAL lock_timeout`` in both forward and reverse
+directions, intended for deployment with the application stopped.
 """
 
 from django.db import migrations, models
 from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.operations.base import Operation
+
+PG_LOCK_TIMEOUT = "2s"
+
+
+def _set_pg_lock_timeout(apps, schema_editor):
+    if schema_editor.connection.vendor != "postgresql":
+        return
+    if not schema_editor.connection.in_atomic_block:
+        raise RuntimeError("taxonomy.0019 must run inside a database transaction.")
+    schema_editor.execute(f"SET LOCAL lock_timeout = '{PG_LOCK_TIMEOUT}'")
 
 
 class _SqliteSchemaOp(Operation):
@@ -112,8 +122,7 @@ def refuse_lossy_reverse(apps, schema_editor):
 def add_owned_index(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute(
-            "CREATE UNIQUE INDEX CONCURRENTLY "
-            '"unique_owned_strain_per_organization_species_code" '
+            'CREATE UNIQUE INDEX "unique_owned_strain_per_organization_species_code" '
             'ON "taxonomy_strain" ("organization_id", "species_id", "code") '
             'WHERE "organization_id" IS NOT NULL'
         )
@@ -122,16 +131,14 @@ def add_owned_index(apps, schema_editor):
 def remove_owned_index(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute(
-            "DROP INDEX CONCURRENTLY IF EXISTS "
-            '"unique_owned_strain_per_organization_species_code"'
+            'DROP INDEX IF EXISTS "unique_owned_strain_per_organization_species_code"'
         )
 
 
 def add_unowned_index(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute(
-            "CREATE UNIQUE INDEX CONCURRENTLY "
-            '"unique_unowned_strain_per_species" '
+            'CREATE UNIQUE INDEX "unique_unowned_strain_per_species" '
             'ON "taxonomy_strain" ("species_id", "code") '
             'WHERE "organization_id" IS NULL'
         )
@@ -140,7 +147,7 @@ def add_unowned_index(apps, schema_editor):
 def remove_unowned_index(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute(
-            'DROP INDEX CONCURRENTLY IF EXISTS "unique_unowned_strain_per_species"'
+            'DROP INDEX IF EXISTS "unique_unowned_strain_per_species"'
         )
 
 
@@ -155,24 +162,19 @@ def drop_legacy_constraint(apps, schema_editor):
 def restore_legacy_constraint(apps, schema_editor):
     if schema_editor.connection.vendor == "postgresql":
         schema_editor.execute(
-            'CREATE UNIQUE INDEX CONCURRENTLY "unique_strain_per_species" '
-            'ON "taxonomy_strain" ("species_id", "code")'
-        )
-        schema_editor.execute(
             'ALTER TABLE "taxonomy_strain" '
-            'ADD CONSTRAINT "unique_strain_per_species" '
-            'UNIQUE USING INDEX "unique_strain_per_species"'
+            'ADD CONSTRAINT "unique_strain_per_species" UNIQUE ("species_id", "code")'
         )
 
 
 class Migration(migrations.Migration):
-    atomic = False
-
     dependencies = [
         ("taxonomy", "0018_strain_revision"),
     ]
 
     operations = [
+        # First on forward: bound lock waits inside the migration transaction.
+        migrations.RunPython(_set_pg_lock_timeout, migrations.RunPython.noop),
         migrations.RunPython(verify_no_per_org_duplicates, migrations.RunPython.noop),
         migrations.RunPython(add_owned_index, remove_owned_index),
         _SqliteSchemaOp(
@@ -195,6 +197,8 @@ class Migration(migrations.Migration):
                 name="unique_strain_per_species",
             )
         ),
-        # Last so it runs first on rollback before any DDL executes.
+        # Runs before any reverse DDL to refuse rollback if codes are shared across orgs.
         migrations.RunPython(migrations.RunPython.noop, refuse_lossy_reverse),
+        # Last so its reverse runs first on rollback before any lock or DDL.
+        migrations.RunPython(migrations.RunPython.noop, _set_pg_lock_timeout),
     ]

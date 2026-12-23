@@ -235,6 +235,10 @@ CODE_NAMESPACES_REQUIRED = {
     "test_forward_backfills_preserves_zero_values_and_reverses_when_single_org",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
     "test_reverse_refused_when_two_institutions_share_codes",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_migrations_are_fully_atomic_without_concurrently",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_namespace_owner_map_uses_grouped_queries_without_per_namespace_scans",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
     "test_postgresql_constraints_indexes_and_trigger_search_path",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
@@ -245,6 +249,18 @@ CODE_NAMESPACES_REQUIRED = {
     "test_box_1902_sync_updates_old_definition_in_place",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
     "test_box_1902_sync_leaves_current_definition_unchanged",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_taxonomy_0019_atomic_forward_failure_and_restart",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_taxonomy_0019_atomic_reverse_failure_and_restart",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_taxonomy_0019_locked_table_fails_quickly_forward_and_reverse",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_cultures_0037_atomic_forward_failure_and_restart",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_cultures_0037_atomic_reverse_failure_and_restart",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_cultures_0037_locked_table_fails_quickly_forward_and_reverse",
     f"{CODE_NAMESPACES_LABELS[1]}.LocalIdGuardSearchPathTests."
     "test_guards_accept_valid_and_refuse_invalid_writes_under_restricted_search_path",
 }
