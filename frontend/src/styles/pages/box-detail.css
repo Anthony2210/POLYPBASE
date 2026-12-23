@@ -4,15 +4,6 @@
   gap: var(--space-4);
 }
 
-.box-transferred-notice {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-ink);
-  background: var(--color-transferred-soft);
-  border-inline-start: var(--space-1) solid var(--color-transferred);
-  border-radius: var(--radius-sm);
-}
-
 .box-action-stack {
   display: grid;
   min-width: 156px;

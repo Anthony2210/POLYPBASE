@@ -925,12 +925,6 @@ export default function BoxPage({
         t={t}
       />
 
-      {isBoxTransferred ? (
-        <p className="box-transferred-notice" role="note">
-          {t('boxTransferredReadOnly')}
-        </p>
-      ) : null}
-
       {statusError ? (
         <p className="inline-error box-action-feedback">{statusError}</p>
       ) : null}

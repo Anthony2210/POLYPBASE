@@ -966,7 +966,7 @@ describe('BoxPage on a transferred box', () => {
     });
 
   it.each(['desktop', 'tablet', 'phone'] as const)(
-    'offers an admin on %s no QR, action or weekday editor and says why',
+    'offers an admin on %s no QR, action or weekday editor and no notice',
     async (current) => {
       layout = current;
       try {
@@ -985,11 +985,15 @@ describe('BoxPage on a transferred box', () => {
             .querySelector('header[data-layout]')
             ?.getAttribute('data-tone'),
         ).toBe('transferred');
-        expect(header.getByText('Suivi : Transférée')).toBeTruthy();
+        // Exposed to screen readers like every other box status.
+        expect(
+          header.getByText('Suivi : Transférée').classList.contains('sr-only'),
+        ).toBe(true);
         expect(header.queryAllByRole('button')).toEqual([]);
-        expect(screen.getByRole('note').textContent).toBe(
-          t('boxTransferredReadOnly'),
-        );
+        expect(screen.queryByRole('note')).toBeNull();
+        expect(
+          screen.queryByText(/transférée à une autre structure/),
+        ).toBeNull();
         expect(
           screen.queryByRole('heading', { name: t('newMeasurement') }),
         ).toBeNull();
