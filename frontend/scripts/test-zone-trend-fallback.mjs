@@ -279,6 +279,8 @@ function bench({
       '../hooks/useLocationSheetResource': {},
       './LocationSheetHeader': {},
       './LocationSheetDialogs': {},
+      './LocationPage.module.css': { default: { root: 'location-page-root' } },
+      './ZonesView.module.css': { default: { root: 'zones-view-root' } },
       './LocationSheetDialogs.module.css': {
         default: new Proxy({}, { get: (_target, key) => String(key) }),
       },

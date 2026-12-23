@@ -1,29 +1,36 @@
 """Donation proposal steps: transitions, roles, dates, replay, privacy, health."""
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from unittest import mock
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as ModelValidationError
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
-from apps.measurements.models import BiologicalMeasurement
+from apps.measurements.models import BiologicalMeasurement, DailyTemperature
 from apps.measurements.services import create_biological_measurement
 from apps.organizations.models import Organization
 from apps.taxonomy.models import GlobalStrainIdentity, Species, Strain
 
 from . import box_donation
-from .box_history import box_history
+from .box_history import box_chart_lifecycle_events, box_history
 from .data_health import run_data_health
-from .data_health_plausibility import check_weekly_record_gap
+from .data_health_plausibility import _lifecycle_transitions, check_weekly_record_gap
 from .effective_history import project_history
 from .effective_history_sources import load_box_source_history
+from .inactive_status_repairs import (
+    InactiveStatusRepairRefused,
+    apply_inactive_status_repair,
+    plan_inactive_status_repair,
+)
 from .missing_measurement_weeks import box_missing_measurement_weeks
 from .models import (
     Box,
@@ -41,9 +48,15 @@ from .services import (
     create_subculture,
     deactivate_box,
     move_box_to_thermal_zone,
+    reactivate_box,
 )
 from .transferred_boxes import BoxTransferredError, sender_history_end
-from .weekly_planning import overview_weekly_status, weekly_record_annotations
+from .weekly_planning import (
+    TRANSITIONS,
+    _recent_transitions,
+    overview_weekly_status,
+    weekly_record_annotations,
+)
 
 Role = OrganizationMembership.Role
 OUTGOING = reverse("api_box_donation_outgoing")
@@ -1341,3 +1354,229 @@ class ActiveTransferredActiveReadersTests(DonationStepsBase):
         )
         self.assertEqual(source_returned.findings, ())
         self.assertEqual(project_history(source_returned).conflicts, ())
+
+
+class DonationAndInactiveRepairReadersTests(DonationStepsBase):
+    def day(self, day):
+        return date(2026, 9, day)
+
+    def at(self, day):
+        return datetime.combine(
+            self.day(day), time(12), tzinfo=timezone.get_default_timezone()
+        )
+
+    def repair_then_handover(self):
+        Box.objects.filter(pk=self.box.pk).update(
+            created_on=self.day(1), entered_on=self.day(1), planned_weekday=1
+        )
+        BoxLocation.objects.filter(pk=self.location.pk).update(starts_at=self.at(1))
+        BiologicalMeasurement.objects.filter(pk=self.measurement.pk).update(
+            measured_on=self.day(1),
+            week_start=BiologicalMeasurement.week_start_for(self.day(1)),
+        )
+        self.box.refresh_from_db()
+        with mock.patch("django.utils.timezone.now", return_value=self.at(7)):
+            deactivate_box(box=self.box, user=self.admin_a, reason="Incorrect")
+        stop = AuditLog.objects.get(
+            organization=self.org_a, metadata__transition="active->inactive"
+        )
+        with mock.patch("django.utils.timezone.now", return_value=self.at(9)):
+            reactivate_box(box=self.box, thermal_zone=self.zone_a1, user=self.admin_a)
+        selection = self.repair_selection(stop.pk)
+        with mock.patch("django.utils.timezone.now", return_value=self.at(10)):
+            plan = plan_inactive_status_repair(**selection)
+            apply_inactive_status_repair(
+                **selection, expected_fingerprint=plan["fingerprint"]
+            )
+        self.box.refresh_from_db()
+        with mock.patch("django.utils.timezone.now", return_value=self.at(17)):
+            pid = self.propose(handover_mode="shipped").data["proposal_id"]
+            accepted = self.client_for(self.admin_b, self.org_b).post(
+                accept_url(pid), {"expected_revision": 1}, format="json"
+            )
+            self.assertEqual(accepted.status_code, 200, accepted.data)
+            handed = self.sender.post(
+                handover_url(pid),
+                {"expected_revision": 2, "handover_date": self.day(16).isoformat()},
+                format="json",
+            )
+            self.assertEqual(handed.status_code, 200, handed.data)
+        return pid
+
+    def setUp(self):
+        super().setUp()
+        self.sender = self.client_for(self.admin_a, self.org_a)
+
+    def repair_selection(self, audit_id):
+        return dict(
+            organization_id=self.org_a.pk,
+            actor_id=self.admin_a.pk,
+            box_id=self.box.pk,
+            stop_audit_id=audit_id,
+            operation="cancel_pair",
+        )
+
+    def return_box(self, pid, route):
+        with mock.patch("django.utils.timezone.now", return_value=self.at(28)):
+            response = self.sender.post(
+                route(pid),
+                {"expected_revision": 3, "thermal_zone_id": self.zone_a2.pk},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+        self.box.refresh_from_db()
+        return self.box.movements.get(kind=BoxMovement.Kind.REACTIVATION)
+
+    def read_sender(self, route, *args, **params):
+        with mock.patch("django.utils.timezone.now", return_value=self.at(30)):
+            response = self.sender.get(reverse(route, args=args), params)
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.data
+
+    def test_repair_then_donation_and_cancel_across_readers(self):
+        move = self.return_box(self.repair_then_handover(), cancel_url)
+        tz = timezone.get_default_timezone()
+        with self.assertNumQueries(1):
+            transitions = _recent_transitions(
+                organization_id=self.org_a.pk,
+                box_ids=[self.box.pk],
+                since=self.day(7),
+                today=self.day(30),
+                tz=tz,
+            )
+        expected = [
+            (self.day(28), TRANSITIONS["transferred->active"]),
+            (self.day(16), TRANSITIONS["active->transferred"]),
+        ]
+        self.assertEqual(transitions[self.box.pk], expected)
+        with self.assertNumQueries(1):
+            health_transitions = _lifecycle_transitions(
+                [{"box_id": self.box.pk, "organization_id": self.org_a.pk}]
+            )
+        self.assertEqual(health_transitions[self.box.pk], expected)
+
+        detail = self.read_sender("api_box_detail", self.box.pk)
+        self.assertEqual(detail["status"], "active")
+        self.assertEqual(detail["thermal_zone"]["id"], self.zone_a2.pk)
+        with CaptureQueriesContext(connection) as queries:
+            history = box_history(box=self.box, user=self.admin_a)
+        self.assertEqual(sum('FROM "audit_auditlog"' in q["sql"] for q in queries), 1)
+        events = history["events"]
+        self.assertFalse(any(event["kind"] == "deactivation" for event in events))
+        move_event = next(
+            event for event in events if event["id"] == f"movement:{move.pk}"
+        )
+        self.assertTrue(move_event["evidence"]["recorded_via_polypbase"])
+        self.assertEqual(box_chart_lifecycle_events(boxes=[self.box])[self.box.pk], [])
+        source = load_box_source_history(
+            organization_id=self.org_a.pk, box_id=self.box.pk
+        )
+        self.assertEqual(source.findings, ())
+        self.assertEqual(project_history(source).conflicts, ())
+
+        overview = self.read_sender("api_overview_active_boxes")["results"]
+        row = next(row for row in overview if row["id"] == self.box.pk)
+        self.assertEqual(row["lifecycle_events"], [])
+        self.assertEqual(
+            [(m["id"], m["kind"]) for m in row["movements"]],
+            [(move.pk, "reactivation")],
+        )
+        self.assertEqual(row["missed_weeks"], ["2026-W40"])
+        weeks = self.read_sender("api_box_missing_measurement_weeks", self.box.pk)
+        self.assertEqual(weeks["missing_weeks"], [])
+
+        DailyTemperature.objects.bulk_create(
+            [
+                DailyTemperature(
+                    thermal_zone=zone, date=self.day(day), average_temperature_c=0
+                )
+                for zone in (self.zone_a1, self.zone_a2)
+                for day in (8, 15, 21, 29)
+            ]
+        )
+        readings = self.read_sender(
+            "api_box_temperatures",
+            self.box.pk,
+            start=self.day(8).isoformat(),
+            end=self.day(29).isoformat(),
+        )["results"]
+        self.assertCountEqual(
+            [(r["date"], r["zone_id"], r["average_temperature_c"]) for r in readings],
+            [
+                (self.day(day), zone.pk, 0)
+                for day, zone in (
+                    (8, self.zone_a1),
+                    (15, self.zone_a1),
+                    (29, self.zone_a2),
+                )
+            ],
+        )
+        with mock.patch("django.utils.timezone.now", return_value=self.at(30)):
+            create_biological_measurement(
+                box_id=self.box.pk,
+                organization_ids=[self.org_a.pk],
+                user=self.admin_a,
+                data={
+                    "measured_on": self.day(30),
+                    "polyp_count": 0,
+                    "ephyrae_count": 0,
+                },
+            )
+        self.assertEqual(
+            check_weekly_record_gap(
+                organization_id=self.org_a.pk,
+                min_missing_weeks=1,
+                example_limit=10,
+            ).count,
+            0,
+        )
+        health = run_data_health(organization_id=self.org_a.pk)
+        self.assertEqual(health["summary"]["failing"], 0, health["checks"])
+
+        journal = self.read_sender("api_profile_journal", period="all")["results"]
+        self.assertTrue(
+            {
+                "box_deactivated",
+                "box_reactivated",
+                "box_inactive_status_repaired",
+                "box_donation_shipped",
+                "box_donation_cancelled",
+            }.issubset({entry["action_code"] for entry in journal})
+        )
+        modifications = self.read_sender("api_box_modifications", self.box.pk)[
+            "results"
+        ]
+        self.assertEqual(
+            [entry["action_code"] for entry in modifications],
+            ["box_inactive_status_repaired"],
+        )
+        self.assert_donation_absence_not_repairable(move)
+
+    def test_not_received_return_is_not_an_inactive_repair_candidate(self):
+        move = self.return_box(self.repair_then_handover(), not_received_url)
+        self.assert_donation_absence_not_repairable(move)
+
+    def assert_donation_absence_not_repairable(self, move):
+        donation_audits = AuditLog.objects.filter(
+            organization=self.org_a,
+            object_type="box_donation_proposal",
+            metadata__transition__in=("active->transferred", "transferred->active"),
+        )
+        self.assertEqual(donation_audits.count(), 2)
+        audit_count = AuditLog.objects.count()
+        revision = self.box.movement_history_revision
+        for audit in donation_audits:
+            selection = self.repair_selection(audit.pk)
+            for repair, kwargs in (
+                (plan_inactive_status_repair, {}),
+                (apply_inactive_status_repair, {"expected_fingerprint": "0" * 64}),
+            ):
+                with self.subTest(audit=audit.pk, repair=repair.__name__):
+                    with self.assertRaises(InactiveStatusRepairRefused) as refused:
+                        repair(**selection, **kwargs)
+                    self.assertEqual(refused.exception.code, "inactive_repair_stale")
+        self.box.refresh_from_db()
+        move.refresh_from_db()
+        self.assertEqual(self.box.movement_history_revision, revision)
+        self.assertEqual(move.kind, BoxMovement.Kind.REACTIVATION)
+        self.assertEqual(AuditLog.objects.count(), audit_count)

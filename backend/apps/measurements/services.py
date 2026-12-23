@@ -6,6 +6,7 @@ from django.utils import timezone
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.cultures.box_codes import lock_local_id_registry
+from apps.cultures.inactive_status_receipts import reopened_measurement_days
 from apps.cultures.models import Box
 from apps.cultures.transferred_boxes import BOX_TRANSFERRED, refuse_transferred_box
 
@@ -279,9 +280,14 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
         role = _validate_measurement_create_permission(user=user, box=box)
         refuse_transferred_box(box)
         if box.status == Box.Status.INACTIVE:
-            raise MeasurementWriteInvalid(
-                "An inactive box cannot receive a new measurement."
-            )
+            interval = reopened_measurement_days(box)
+            if (
+                interval is None
+                or not interval[0] <= values["measured_on"] < interval[1]
+            ):
+                raise MeasurementWriteInvalid(
+                    "An inactive box cannot receive a new measurement."
+                )
         _validate_measurement_create_date(
             box=box,
             measured_on=values["measured_on"],

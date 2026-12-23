@@ -16,6 +16,7 @@ import {
   historyWeekInterval,
   historyWeekLabel,
   isUnconfirmedHistoryTransition,
+  lastTrackedDay,
   potentialTransitionNote,
   potentialTransitionOriginWeek,
   type HistoryEvent,
@@ -62,6 +63,9 @@ function dated(date: string) {
 }
 
 function movementDate(event: HistoryEvent, t: Translator) {
+  const trackedDay = lastTrackedDay(event);
+  if (trackedDay)
+    return { ...dated(trackedDay), timestamp: event.occurred_at ?? undefined };
   if (event.temporal_precision === 'exact' && event.occurred_at) {
     const date = new Intl.DateTimeFormat('sv-SE', {
       year: 'numeric',

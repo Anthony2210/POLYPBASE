@@ -133,6 +133,8 @@ export type TrendEvent = {
   intervalStart?: string;
   intervalEnd?: string;
   temporalLabel?: string;
+  // A date-only marker can still carry an exact boundary for temperature coverage.
+  displayDateOnly?: boolean;
   // Full timestamp, used for exact coincidence checks and event identification.
   instant?: string;
 };
@@ -1997,7 +1999,7 @@ export function buildGeometry(
       event.intervalEnd
         ? (event.intervalStart ?? event.date) <= endText &&
           event.intervalEnd >= startText
-        : isChartEventInRange(event.instant ?? event.date, startText, endText),
+        : isChartEventInRange(markerPosition(event), startText, endText),
     )
     .sort((left, right) => left.date.localeCompare(right.date));
   const xScale = scaleTime()
@@ -2093,7 +2095,7 @@ export function buildGeometry(
               xInstant(Date.parse(event.instant ?? event.date)),
             ),
           )
-        : xPosition(event.instant ?? event.date),
+        : xPosition(markerPosition(event)),
     coincidesWithBoundary:
       event.kind === 'movement' &&
       transitions.some((transition) =>
@@ -2275,9 +2277,13 @@ function buildZoneTransitions(locationBands: LocationBand[]) {
   });
 }
 
+function markerPosition(event: TrendEvent) {
+  return event.displayDateOnly ? event.date : (event.instant ?? event.date);
+}
+
 export function formatEventDate(event: TrendEvent) {
   if (event.temporalLabel) return event.temporalLabel;
-  const instant = event.instant ?? event.date;
+  const instant = markerPosition(event);
   if (instant.length <= 10 || Number.isNaN(Date.parse(instant)))
     return formatDisplayDate(event.date);
   // Keep the localized date convention and show the exact UTC time, including supplied precision.

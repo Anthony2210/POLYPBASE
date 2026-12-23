@@ -19,6 +19,7 @@ from apps.accounts.models import OrganizationMembership
 from apps.measurements.models import BiologicalMeasurement
 from apps.measurements.services import get_active_measurement_role
 
+from .inactive_status_receipts import reopened_measurement_days
 from .models import Box, BoxLocation, BoxMovement, SubcultureEvent
 from .read_only_snapshot import read_only_snapshot
 from .weekly_planning import (
@@ -44,23 +45,29 @@ def evaluate_week_fillability(
     role,
     today,
     has_measurement=False,
+    reopened_days=None,
 ):
     """Return ``(can_fill, cannot_fill_reason)`` for one ISO week and user role.
 
     Follows the exact precedence of ``create_biological_measurement`` in
-    ``apps.measurements.services``: active write role, box not inactive, date
-    bounds (not in future, not before ``entered_on`` when known), technician
-    current-or-previous ISO week catch-up window, then free weekly slot.
+    ``apps.measurements.services``: active write role, box status (including
+    an inactive box's repaired window), date bounds, the technician catch-up
+    window, then a free weekly slot.
     """
     if role not in WRITABLE_ROLES:
         return False, "role_read_only"
+    latest_valid_day = min(week_start + timedelta(days=6), today)
     if box.status == Box.Status.INACTIVE:
-        return False, "inactive"
+        if reopened_days is None:
+            return False, "inactive"
+        start, end = reopened_days
+        latest_valid_day = min(latest_valid_day, end - timedelta(days=1))
+        if max(week_start, start) > latest_valid_day:
+            return False, "inactive"
     if box.status == Box.Status.TRANSFERRED:
         return False, "box_transferred"
     if week_start > today:
         return False, "in_future"
-    latest_valid_day = min(week_start + timedelta(days=6), today)
     if box.entered_on is not None and latest_valid_day < box.entered_on:
         return False, "before_creation"
     min_technician_week = BiologicalMeasurement.week_start_for(today) - timedelta(
@@ -199,6 +206,7 @@ def _box_missing_measurement_weeks(*, box, user, today=None, tz=None):
         else None
     )
 
+    reopened_days = reopened_measurement_days(box)
     current_has_measurement = current_week_start in ordinary_weeks
     current_can_fill, current_reason = evaluate_week_fillability(
         box=box,
@@ -206,6 +214,7 @@ def _box_missing_measurement_weeks(*, box, user, today=None, tz=None):
         role=role,
         today=today,
         has_measurement=current_has_measurement,
+        reopened_days=reopened_days,
     )
     current_week = {
         "week_start": current_week_start.isoformat(),
@@ -251,6 +260,7 @@ def _box_missing_measurement_weeks(*, box, user, today=None, tz=None):
                         role=role,
                         today=today,
                         has_measurement=False,
+                        reopened_days=reopened_days,
                     )
                     missing_weeks.append(
                         {

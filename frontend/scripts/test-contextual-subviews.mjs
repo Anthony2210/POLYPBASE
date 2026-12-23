@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import * as jsxRuntime from 'react/jsx-runtime';
 import ts from 'typescript';
+import { locationStylesText } from './css-module-text.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const zonesSource = read('../src/components/ZonesView.tsx');
@@ -12,7 +13,7 @@ const thermalZoneOrdering = load(
   read('../src/utils/thermalZoneOrdering.ts'),
   {},
 );
-const zonesCss = read('../src/styles/pages/zones.css');
+const zonesCss = locationStylesText();
 
 function load(source, imports) {
   const { outputText } = ts.transpileModule(source, {
@@ -70,6 +71,7 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     './BoxTrackingPreview': { default: Placeholder },
 
     './PageLoader': { default: Placeholder },
+    './LocationPage.module.css': { default: { root: 'location-page-root' } },
     '../utils/errors': { getErrorMessage: (error) => error.message },
     '../utils/thermalZoneOrdering': thermalZoneOrdering,
   };
@@ -82,6 +84,7 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     },
     './LocationSheetHeader': { default: Placeholder },
     './LocationSheetDialogs': {},
+    './ZonesView.module.css': { default: { root: 'zones-view-root' } },
     './LocationSheetDialogs.module.css': {
       default: new Proxy({}, { get: (_target, key) => String(key) }),
     },
@@ -126,6 +129,7 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     '../utils/boxHistory': { zoneHistoricalIntervalLabel: () => 'interval' },
     '../utils/dateFormat': { formatDisplayDateTime: (value) => value },
     './SkeletonRows': { default: Placeholder },
+    './ZoneMovementHistory.module.css': { default: { root: 'history-root' } },
     ...historyImports,
   });
   return {

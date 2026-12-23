@@ -1,9 +1,15 @@
 """Organization-scoped typed identities; codes remain ambiguous evidence."""
 
-from django.db.models import BooleanField, Case, Value, When
+from django.db.models import BooleanField, Case, Q, Value, When
 
 from .expressions import AuditBoxId
 from .models import AuditLog
+
+
+DONATION_LIFECYCLE_AUDIT_FILTER = Q(object_type="box_donation_proposal") & (
+    Q(action=AuditLog.Action.TRANSFER, metadata__transition="active->transferred")
+    | Q(action=AuditLog.Action.ARCHIVE, metadata__transition="transferred->active")
+)
 
 
 def box_audits(*, organization_id, box_ids, codes=(), include_donation_lifecycle=False):
@@ -24,13 +30,7 @@ def box_audits(*, organization_id, box_ids, codes=(), include_donation_lifecycle
     if include_donation_lifecycle:
         identity_ids.append(
             AuditLog.objects.filter(
-                organization_id=organization_id,
-                object_type="box_donation_proposal",
-                action__in=(AuditLog.Action.TRANSFER, AuditLog.Action.ARCHIVE),
-                metadata__transition__in=(
-                    "active->transferred",
-                    "transferred->active",
-                ),
+                DONATION_LIFECYCLE_AUDIT_FILTER, organization_id=organization_id
             )
             .alias(box_identity=AuditBoxId("metadata"))
             .filter(box_identity__in=box_ids)
@@ -49,21 +49,6 @@ def box_audits(*, organization_id, box_ids, codes=(), include_donation_lifecycle
                 output_field=BooleanField(),
             )
         )
-    )
-
-
-def box_donation_lifecycle_audits(*, organization_id, box_ids):
-    """Donation handover/return audits carrying box lifecycle transitions."""
-    return (
-        AuditLog.objects.filter(
-            organization_id=organization_id,
-            object_type="box_donation_proposal",
-            action__in=(AuditLog.Action.TRANSFER, AuditLog.Action.ARCHIVE),
-            metadata__transition__in=("active->transferred", "transferred->active"),
-        )
-        .alias(box_identity=AuditBoxId("metadata"))
-        .filter(box_identity__in=box_ids)
-        .annotate(is_numeric_box_audit=Value(True, output_field=BooleanField()))
     )
 
 
