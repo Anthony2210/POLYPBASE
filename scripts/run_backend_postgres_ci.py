@@ -542,7 +542,11 @@ def run(service, evidence_dir):
                 )
                 test_suite(
                     service,
-                    (*BOX_DETAILS_LABELS, INACTIVE_REPAIR_LABEL),
+                    (
+                        *BOX_DETAILS_LABELS,
+                        INACTIVE_REPAIR_LABEL,
+                        "apps.cultures.test_inactive_status_history",
+                    ),
                     template=template,
                     suffix="box_details",
                     required=BOX_DETAILS_REQUIRED | INACTIVE_REPAIR_REQUIRED,
