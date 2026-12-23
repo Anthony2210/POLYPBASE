@@ -126,6 +126,12 @@
         {"scope": "AuditIdentityApiTests._log", "operation": "create", "fingerprint": "7c9c9026a318b93cfd8d9eb89c40543c4d902f8f712ec0f8e54cc49336c14c1d", "count": 1}
       ]
     },
+    "backend/apps/audit/test_box_modifications_api.py": {
+      "reason": "Create synthetic unprojected and legacy audit rows for box modifications, including foreign zone snapshots current writers mask.",
+      "sites": [
+        {"scope": "BoxModificationsAPITests._log", "operation": "create", "fingerprint": "2c95c02271146fa22f7c1348aa0acefc19e1ffa9ea329da6eb9d2a987a8f2daf", "count": 1}
+      ]
+    },
     "backend/apps/audit/test_identity.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
