@@ -36,6 +36,11 @@ from apps.cultures.missing_measurement_weeks_api import (
 )
 from apps.cultures.label_printing_api import BoxLabelPrintConfirmationAPIView
 from apps.cultures.box_details_api import BoxDetailsAPIView
+from apps.cultures.inactive_status_repair_api import (
+    InactiveStatusRepairApplyAPIView,
+    InactiveStatusRepairListAPIView,
+    InactiveStatusRepairPreviewAPIView,
+)
 from apps.cultures.dna_validation_api import (
     BoxDnaValidationAPIView,
     BoxDnaValidationRevokeAPIView,
@@ -421,6 +426,21 @@ urlpatterns = [
         "boxes/<int:box_id>/details/",
         BoxDetailsAPIView.as_view(),
         name="api_box_details",
+    ),
+    path(
+        "boxes/<int:box_id>/inactive-status-repairs/",
+        InactiveStatusRepairListAPIView.as_view(),
+        name="api_box_inactive_status_repairs",
+    ),
+    path(
+        "boxes/<int:box_id>/inactive-status-repairs/preview/",
+        InactiveStatusRepairPreviewAPIView.as_view(),
+        name="api_box_inactive_status_repair_preview",
+    ),
+    path(
+        "boxes/<int:box_id>/inactive-status-repairs/apply/",
+        InactiveStatusRepairApplyAPIView.as_view(),
+        name="api_box_inactive_status_repair_apply",
     ),
     path(
         "boxes/<int:box_id>/planned-weekday/",
