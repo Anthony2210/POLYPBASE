@@ -48,6 +48,7 @@ import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
 import QrLabelModal from './QrLabelModal';
 import SubcultureModal from './SubcultureModal';
+import { useBoxModifications } from '../hooks/useBoxModifications';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import type {
@@ -273,15 +274,30 @@ export default function BoxPage({
     useState<SubcultureResult | null>(null);
   const [activeInsightTab, setActiveInsightTab] =
     useState<BoxInsightTab>('chart');
+  const [modificationsRefreshToken, setModificationsRefreshToken] = useState(0);
   const [measurementReferenceDate, setMeasurementReferenceDate] =
     useState(getTodayDateValue);
   const measurements = box ? getMeasurementHistory(box) : [];
   // A transferred box keeps a read-only history; Django refuses every write.
   const isBoxTransferred = box?.status === 'transferred';
+  const activeOrganizationId = getActiveOrganizationId(profile);
   const canWriteLabData =
     box && !isBoxTransferred
       ? userCanWriteLabData(profile, box.organization.id)
       : false;
+  // Admins and lab technicians can read box modifications even on inactive or transferred boxes.
+  const canViewModifications =
+    box != null &&
+    activeOrganizationId === box.organization.id &&
+    userCanWriteLabData(profile, box.organization.id);
+  const modifications = useBoxModifications({
+    boxId: box?.id,
+    organizationId: activeOrganizationId,
+    enabled: canViewModifications,
+    refreshToken: modificationsRefreshToken,
+  });
+  const showModificationsTab =
+    canViewModifications && modifications.totalCount > 0;
   const canCreateMeasurement =
     box && 'can_create_measurement' in box ? box.can_create_measurement : false;
   const isBoxActive = box?.status === 'active';
@@ -389,8 +405,15 @@ export default function BoxPage({
     setSubcultureError(null);
     setSubcultureSuccess(null);
     setActiveInsightTab('chart');
+    setModificationsRefreshToken(0);
     setIsCorrectingFromHistory(false);
   }, [box?.id]);
+
+  useEffect(() => {
+    if (activeInsightTab === 'modifications' && !showModificationsTab) {
+      setActiveInsightTab('chart');
+    }
+  }, [activeInsightTab, showModificationsTab]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refreshing the same weekly record must not overwrite a draft.
   useEffect(() => {
@@ -624,12 +647,16 @@ export default function BoxPage({
     const payload = buildMeasurementPayload(form);
 
     try {
+      const wasEditing = editingMeasurementId != null;
       if (editingMeasurementId != null) {
         await onUpdateMeasurement(box.id, editingMeasurementId, payload);
       } else {
         await onCreateMeasurement(box.id, payload);
       }
       if (!operationLifetimeRef.current || !isOperationCurrent()) return false;
+      if (wasEditing) {
+        setModificationsRefreshToken((value) => value + 1);
+      }
       setEditingMeasurementId(null);
       setIsCorrectingFromHistory(false);
       setIsMeasurementEditorOpen(false);
@@ -826,6 +853,35 @@ export default function BoxPage({
     }
   }
 
+  async function handleCorrectMovement(
+    boxId: number,
+    movementId: number,
+    payload: BoxMovementCorrectionPayload,
+  ) {
+    await onCorrectMovement(boxId, movementId, payload);
+    if (operationLifetimeRef.current && isOperationCurrent()) {
+      setModificationsRefreshToken((value) => value + 1);
+    }
+  }
+
+  async function handleMutateDnaValidation(
+    boxId: number,
+    mutation: DnaValidationMutation,
+  ) {
+    await onMutateDnaValidation(boxId, mutation);
+    if (operationLifetimeRef.current && isOperationCurrent()) {
+      setModificationsRefreshToken((value) => value + 1);
+    }
+  }
+
+  async function handleRefreshDnaValidation(boxId: number) {
+    const detail = await onRefreshDnaValidation(boxId);
+    if (operationLifetimeRef.current && isOperationCurrent()) {
+      setModificationsRefreshToken((value) => value + 1);
+    }
+    return detail;
+  }
+
   async function handleLoadLineageGraph() {
     if (!box || lineageRequestPendingRef.current) return;
     const generation = ++lineageRequestGenerationRef.current;
@@ -875,8 +931,10 @@ export default function BoxPage({
             <DnaValidationBadge
               validation={box.dna_validation}
               canEdit={box.can_edit_dna_validation === true}
-              onMutate={(mutation) => onMutateDnaValidation(box.id, mutation)}
-              onReload={() => onRefreshDnaValidation(box.id)}
+              onMutate={(mutation) =>
+                handleMutateDnaValidation(box.id, mutation)
+              }
+              onReload={() => handleRefreshDnaValidation(box.id)}
               isOperationCurrent={isOperationCurrent}
               confirmAction={confirmAction}
               t={t}
@@ -1371,7 +1429,7 @@ export default function BoxPage({
             language={language}
             canEdit={canWriteLabData}
             isDesktop={isDesktopApp}
-            onCorrect={onCorrectMovement}
+            onCorrect={handleCorrectMovement}
             onRefresh={onRefreshMovementState}
             isOperationCurrent={() =>
               operationLifetimeRef.current && isOperationCurrent()
@@ -1412,6 +1470,8 @@ export default function BoxPage({
                 }
                 movements={getBoxMovements(box)}
                 correctableMovementIds={correctableMovementIds}
+                modifications={modifications}
+                showModificationsTab={showModificationsTab}
                 incomingSubcultures={
                   'incoming_subcultures' in box
                     ? box.incoming_subcultures
@@ -1423,6 +1483,7 @@ export default function BoxPage({
                 onLoadLineageGraph={handleLoadLineageGraph}
                 onSelectBox={onOpenBox}
                 onSelectTab={setActiveInsightTab}
+                t={t}
               />
             </Suspense>
           </section>

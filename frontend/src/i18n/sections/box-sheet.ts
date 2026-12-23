@@ -14,6 +14,11 @@ export const boxSheet = {
     en: 'Lineage',
     ja: '系譜',
   },
+  analysisTabModifications: {
+    fr: 'Modifications',
+    en: 'Changes',
+    ja: '変更',
+  },
   boxDetailsAllAuthors: {
     fr: 'Tous les auteurs',
     en: 'All authors',
@@ -118,6 +123,21 @@ export const boxSheet = {
     fr: 'Actif',
     en: 'Active',
     ja: '有効',
+  },
+  boxModificationsEmpty: {
+    fr: 'Aucune modification pour cette boîte.',
+    en: 'No changes for this box.',
+    ja: 'この容器の変更はありません。',
+  },
+  boxModificationsErrorTitle: {
+    fr: 'Impossible de charger les modifications.',
+    en: 'Unable to load changes.',
+    ja: '変更を読み込めませんでした。',
+  },
+  boxModificationsRefreshing: {
+    fr: 'Actualisation des modifications',
+    en: 'Refreshing changes',
+    ja: '変更を更新しています',
   },
   boxNotFound: {
     fr: 'Boîte introuvable',
