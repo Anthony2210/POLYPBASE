@@ -37,6 +37,20 @@ Location block creation, update, deletion, and location assignment or clearing
 are classified by their stable `metadata.event` codes. They appear in the
 `environment` group with catalogue sentences, never as legacy generic events.
 
+## Box modifications
+
+`GET /api/boxes/<id>/modifications/` lists selected audit actions across the
+box and its merged predecessors, with no date cutoff. The request must select an
+active institution through `X-Organization-Id`. Admins and lab technicians can
+read the list; viewers receive `403`. A box outside that institution returns `404`.
+
+The response contains `results` in journal row format (without administration
+edit controls), `limit`, `total_count`, `has_more`, and `next_cursor`. The total
+counts all matching rows, not just the current page; an empty list returns `0`.
+Only `limit` and `cursor` apply here. Ordering and disclosure rules, including
+foreign-zone masking and DNA proof visibility, are shared with the journal.
+Missing projections may be backfilled; this route does not change domain data.
+
 ## Query parameters
 
 | Parameter | Meaning |
