@@ -610,6 +610,7 @@ function boxQrTree({ layout, box, t, ...globals }) {
     {},
     {
       canShowStatusButton: false,
+      canEditDetails: false,
       isBoxActive: true,
       isChangingBoxStatus: false,
       box,

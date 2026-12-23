@@ -585,7 +585,14 @@ test('Box header adapts to its own width inside the box page container', () => {
   assert.match(cssRule(boxHeaderCss, '.actions'), /flex-wrap:\s*wrap/);
   assert.doesNotMatch(boxHeaderCss, /display:\s*none/);
   // Header controls must keep their focus indicators outside their bounds.
-  assert.doesNotMatch(boxHeaderCss, /overflow:\s*hidden/);
+  // Only the note text clips, for its two-line clamp; it holds no control.
+  for (const rule of cssRules(boxHeaderCss))
+    if (rule.selector !== '.noteText')
+      assert.doesNotMatch(
+        rule.declarations,
+        /overflow:\s*hidden/,
+        rule.selector,
+      );
 
   const phoneMenu = cssRule(
     boxHeaderCss,
