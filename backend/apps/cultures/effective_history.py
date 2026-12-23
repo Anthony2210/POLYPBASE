@@ -34,6 +34,7 @@ _FAR_FUTURE = datetime.max.replace(tzinfo=datetime_timezone.utc)
 # Temporal contract
 # --------------------------------------------------------------------------
 
+
 class TemporalPrecision(str, Enum):
     # A recorded physical instant.
     EXACT = "exact"
@@ -48,7 +49,9 @@ class TemporalPrecision(str, Enum):
 
 
 def _require_aware(value, name):
-    if value is not None and (not isinstance(value, datetime) or value.utcoffset() is None):
+    if value is not None and (
+        not isinstance(value, datetime) or value.utcoffset() is None
+    ):
         raise ValueError(f"{name} must be a timezone-aware datetime.")
 
 
@@ -72,17 +75,33 @@ class TemporalPosition:
     def __post_init__(self):
         for name in ("instant", "not_before", "before", "ordering_anchor"):
             _require_aware(getattr(self, name), name)
-        pointlike = self.precision in (TemporalPrecision.EXACT, TemporalPrecision.RECORDED_BOUNDARY)
+        pointlike = self.precision in (
+            TemporalPrecision.EXACT,
+            TemporalPrecision.RECORDED_BOUNDARY,
+        )
         if pointlike != (self.instant is not None):
-            raise ValueError("Only exact and recorded-boundary positions carry an instant.")
+            raise ValueError(
+                "Only exact and recorded-boundary positions carry an instant."
+            )
         if pointlike and (self.not_before is not None or self.before is not None):
             raise ValueError("An instant has no interval bounds.")
-        if (self.precision == TemporalPrecision.ISO_WEEK) != (self.iso_year is not None or self.iso_week is not None):
+        if (self.precision == TemporalPrecision.ISO_WEEK) != (
+            self.iso_year is not None or self.iso_week is not None
+        ):
             raise ValueError("Only an ISO week position carries a year and a week.")
-        if self.precision in (TemporalPrecision.ISO_WEEK, TemporalPrecision.OBSERVATION_INTERVAL):
+        if self.precision in (
+            TemporalPrecision.ISO_WEEK,
+            TemporalPrecision.OBSERVATION_INTERVAL,
+        ):
             if self.not_before is None or self.before is None:
-                raise ValueError("Week and observation-interval positions need both bounds.")
-        if self.not_before is not None and self.before is not None and self.not_before >= self.before:
+                raise ValueError(
+                    "Week and observation-interval positions need both bounds."
+                )
+        if (
+            self.not_before is not None
+            and self.before is not None
+            and self.not_before >= self.before
+        ):
             raise ValueError("The lower bound must be before the upper bound.")
 
     @classmethod
@@ -96,14 +115,25 @@ class TemporalPosition:
     @classmethod
     def week(cls, iso_year, iso_week, tz):
         """ISO week of the calendar ``tz``; raises ``ValueError`` for an invalid week."""
-        monday = datetime.combine(date.fromisocalendar(iso_year, iso_week, 1), time.min, tzinfo=tz)
-        return cls(TemporalPrecision.ISO_WEEK, iso_year=iso_year, iso_week=iso_week,
-                   not_before=monday, before=_next_local_week(monday))
+        monday = datetime.combine(
+            date.fromisocalendar(iso_year, iso_week, 1), time.min, tzinfo=tz
+        )
+        return cls(
+            TemporalPrecision.ISO_WEEK,
+            iso_year=iso_year,
+            iso_week=iso_week,
+            not_before=monday,
+            before=_next_local_week(monday),
+        )
 
     @classmethod
     def observation_interval(cls, not_before, before, *, ordering_anchor=None):
-        return cls(TemporalPrecision.OBSERVATION_INTERVAL, not_before=not_before, before=before,
-                   ordering_anchor=ordering_anchor)
+        return cls(
+            TemporalPrecision.OBSERVATION_INTERVAL,
+            not_before=not_before,
+            before=before,
+            ordering_anchor=ordering_anchor,
+        )
 
     @classmethod
     def unknown(cls, *, not_before=None, before=None):
@@ -124,12 +154,16 @@ class TemporalPosition:
     @property
     def position(self):
         """Sequence position, or ``None`` when the event cannot be placed."""
-        return self.ordering_anchor if self.ordering_anchor is not None else self.earliest
+        return (
+            self.ordering_anchor if self.ordering_anchor is not None else self.earliest
+        )
 
 
 def _next_local_week(monday):
     # Wall-clock arithmetic keeps a local Monday midnight across DST changes.
-    return datetime.combine(monday.date() + timedelta(days=7), time.min, tzinfo=monday.tzinfo)
+    return datetime.combine(
+        monday.date() + timedelta(days=7), time.min, tzinfo=monday.tzinfo
+    )
 
 
 def definitely_before(first, second):
@@ -143,6 +177,7 @@ def definitely_before(first, second):
 # --------------------------------------------------------------------------
 # Event contract
 # --------------------------------------------------------------------------
+
 
 class EventKind(str, Enum):
     MOVEMENT = "movement"
@@ -159,12 +194,22 @@ class EventKind(str, Enum):
 
 # Kinds an administrator draft may assert. Reconstructions and the initial
 # historical location are established by evidence, not by a draft.
-DRAFT_KINDS = frozenset({
-    EventKind.MOVEMENT, EventKind.DEACTIVATION, EventKind.REACTIVATION, EventKind.LOCATION_ASSIGNMENT,
-})
-_TRANSFER_KINDS = frozenset({
-    EventKind.MOVEMENT, EventKind.RECONSTRUCTED_MOVEMENT, EventKind.UNCLASSIFIED_MOVEMENT, EventKind.PERIOD_BOUNDARY,
-})
+DRAFT_KINDS = frozenset(
+    {
+        EventKind.MOVEMENT,
+        EventKind.DEACTIVATION,
+        EventKind.REACTIVATION,
+        EventKind.LOCATION_ASSIGNMENT,
+    }
+)
+_TRANSFER_KINDS = frozenset(
+    {
+        EventKind.MOVEMENT,
+        EventKind.RECONSTRUCTED_MOVEMENT,
+        EventKind.UNCLASSIFIED_MOVEMENT,
+        EventKind.PERIOD_BOUNDARY,
+    }
+)
 
 
 class EventOrigin(str, Enum):
@@ -204,7 +249,10 @@ class EventIdentity:
     derived_key: str | None = None
 
     def __post_init__(self):
-        if self.stability in (IdentityStability.DERIVED, IdentityStability.ANCHORED) and not self.evidence_fingerprint:
+        if (
+            self.stability in (IdentityStability.DERIVED, IdentityStability.ANCHORED)
+            and not self.evidence_fingerprint
+        ):
             raise ValueError("A derived identity must state its evidence fingerprint.")
 
 
@@ -299,6 +347,7 @@ class SourceHistory:
 # Durable anchoring contract for corrected reconstructed events
 # --------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class ReconstructionAnchor:
     """Durable identity a later stage may persist for a reconstructed event.
@@ -343,6 +392,7 @@ def anchor_key(anchor_id):
 # --------------------------------------------------------------------------
 # Draft operations
 # --------------------------------------------------------------------------
+
 
 class _Unset(Enum):
     UNSET = "unset"
@@ -428,6 +478,7 @@ class RejectedOperation:
 # --------------------------------------------------------------------------
 # Projection output
 # --------------------------------------------------------------------------
+
 
 class EffectiveStatus(str, Enum):
     ORIGINAL = "original"
@@ -572,6 +623,7 @@ class HistoryProjection:
 # Thermal boundary (extension point only)
 # --------------------------------------------------------------------------
 
+
 class ThermalSourceKind(str, Enum):
     """Sources a later temperature preview must keep distinct, never merged."""
 
@@ -599,6 +651,7 @@ class TemperaturePreviewStage(Protocol):
 # Helpers
 # --------------------------------------------------------------------------
 
+
 def evidence_fingerprint(value):
     """Stable hash of a JSON-like evidence description."""
     return hashlib.sha256(
@@ -609,13 +662,18 @@ def evidence_fingerprint(value):
 def to_payload(value):
     """Plain JSON-ready structure; ``0`` and ``None`` are kept as they are."""
     if is_dataclass(value) and not isinstance(value, type):
-        return {item.name: to_payload(getattr(value, item.name)) for item in fields(value)}
+        return {
+            item.name: to_payload(getattr(value, item.name)) for item in fields(value)
+        }
     if isinstance(value, Enum):
         return value.value
     if isinstance(value, (datetime, date)):
         return value.isoformat()
     if isinstance(value, Mapping):
-        return {str(key): to_payload(item) for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))}
+        return {
+            str(key): to_payload(item)
+            for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))
+        }
     if isinstance(value, (frozenset, set)):
         return sorted(to_payload(item) for item in value)
     if isinstance(value, (list, tuple)):
@@ -633,7 +691,11 @@ def _shape_issue(kind, origin_zone_id, destination_zone_id):
     elif kind == EventKind.DEACTIVATION:
         if destination_zone_id is not None:
             return "deactivation_has_no_destination"
-    elif kind in (EventKind.REACTIVATION, EventKind.LOCATION_ASSIGNMENT, EventKind.INITIAL_HISTORICAL_LOCATION):
+    elif kind in (
+        EventKind.REACTIVATION,
+        EventKind.LOCATION_ASSIGNMENT,
+        EventKind.INITIAL_HISTORICAL_LOCATION,
+    ):
         if destination_zone_id is None:
             return "destination_required"
         if origin_zone_id is not None:
@@ -644,6 +706,7 @@ def _shape_issue(kind, origin_zone_id, destination_zone_id):
 # --------------------------------------------------------------------------
 # Projection
 # --------------------------------------------------------------------------
+
 
 def project_history(source, *, operations=(), anchors=()):
     """Return the effective history of ``source`` under the draft overlay.
@@ -658,9 +721,15 @@ def project_history(source, *, operations=(), anchors=()):
     events, anchor_resolutions = _resolve_anchors(source, anchors)
     effective = {
         event.identity.key: EffectiveEvent(
-            identity=event.identity, kind=event.kind, origin=event.origin, temporal=event.temporal,
-            origin_zone_id=event.origin_zone_id, destination_zone_id=event.destination_zone_id,
-            status=EffectiveStatus.ORIGINAL, established=event.established, original=event,
+            identity=event.identity,
+            kind=event.kind,
+            origin=event.origin,
+            temporal=event.temporal,
+            origin_zone_id=event.origin_zone_id,
+            destination_zone_id=event.destination_zone_id,
+            status=EffectiveStatus.ORIGINAL,
+            established=event.established,
+            original=event,
         )
         for event in events
     }
@@ -670,28 +739,44 @@ def project_history(source, *, operations=(), anchors=()):
         if rejection is not None:
             rejected.append(rejection)
 
-    placed = [event for event in effective.values() if event.temporal.position is not None]
-    unplaced = sorted((event for event in effective.values() if event.temporal.position is None),
-                      key=lambda event: event.key)
-    placed.sort(key=lambda event: (
-        event.temporal.position, event.temporal.latest or _FAR_FUTURE,
-        0 if event.temporal.latest_inclusive else 1, event.key,
-    ))
+    placed = [
+        event for event in effective.values() if event.temporal.position is not None
+    ]
+    unplaced = sorted(
+        (event for event in effective.values() if event.temporal.position is None),
+        key=lambda event: event.key,
+    )
+    placed.sort(
+        key=lambda event: (
+            event.temporal.position,
+            event.temporal.latest or _FAR_FUTURE,
+            0 if event.temporal.latest_inclusive else 1,
+            event.key,
+        )
+    )
     placed, clusters = _mark_ambiguity(placed)
 
     conflicts = []
     for cluster in clusters:
-        conflicts.append(Conflict(
-            ConflictCode.INSUFFICIENT_TEMPORAL_PRECISION, ConflictCertainty.UNCERTAIN,
-            event_keys=tuple(cluster), uncertainty_reasons=("ambiguous_ordering",),
-            details={"reason": "events_cannot_be_ordered"},
-        ))
+        conflicts.append(
+            Conflict(
+                ConflictCode.INSUFFICIENT_TEMPORAL_PRECISION,
+                ConflictCertainty.UNCERTAIN,
+                event_keys=tuple(cluster),
+                uncertainty_reasons=("ambiguous_ordering",),
+                details={"reason": "events_cannot_be_ordered"},
+            )
+        )
     for event in unplaced:
-        conflicts.append(Conflict(
-            ConflictCode.INSUFFICIENT_TEMPORAL_PRECISION, ConflictCertainty.UNCERTAIN,
-            event_keys=(event.key,), uncertainty_reasons=("unplaced_events",),
-            details={"reason": "event_cannot_be_placed"},
-        ))
+        conflicts.append(
+            Conflict(
+                ConflictCode.INSUFFICIENT_TEMPORAL_PRECISION,
+                ConflictCertainty.UNCERTAIN,
+                event_keys=(event.key,),
+                uncertainty_reasons=("unplaced_events",),
+                details={"reason": "event_cannot_be_placed"},
+            )
+        )
     conflicts.extend(_competing_representations([*placed, *unplaced]))
 
     walk = _Walk(has_unplaced=bool(unplaced))
@@ -699,18 +784,31 @@ def project_history(source, *, operations=(), anchors=()):
         walk.apply(event)
     walk.finish()
     conflicts.extend(walk.conflicts)
-    premise_intervals, _ = _mark_provisional(placed, unplaced, walk.intervals, walk.sides, conflicts)
-    conflicts.extend(_evidence_conflicts(source.occupancy_evidence, premise_intervals, has_unplaced=bool(unplaced)))
+    premise_intervals, _ = _mark_provisional(
+        placed, unplaced, walk.intervals, walk.sides, conflicts
+    )
+    conflicts.extend(
+        _evidence_conflicts(
+            source.occupancy_evidence, premise_intervals, has_unplaced=bool(unplaced)
+        )
+    )
     current = _current_conflict(source.current, walk)
     if current is not None:
         conflicts.append(current)
 
-    intervals, sides = _mark_provisional(placed, unplaced, walk.intervals, walk.sides, conflicts)
+    intervals, sides = _mark_provisional(
+        placed, unplaced, walk.intervals, walk.sides, conflicts
+    )
     return HistoryProjection(
-        organization_id=source.organization_id, box_id=source.box_id,
-        events=tuple(placed), unplaced_events=tuple(unplaced),
-        intervals=tuple(intervals), sides=tuple(sides), conflicts=tuple(conflicts),
-        rejected_operations=tuple(rejected), anchor_resolutions=tuple(anchor_resolutions),
+        organization_id=source.organization_id,
+        box_id=source.box_id,
+        events=tuple(placed),
+        unplaced_events=tuple(unplaced),
+        intervals=tuple(intervals),
+        sides=tuple(sides),
+        conflicts=tuple(conflicts),
+        rejected_operations=tuple(rejected),
+        anchor_resolutions=tuple(anchor_resolutions),
         findings=source.findings,
     )
 
@@ -734,40 +832,77 @@ def _mark_provisional(events, unplaced, intervals, sides, conflicts):
         if affected:
             # Both competing claims (and ambiguous orderings) are unresolved;
             # a chain contradiction begins at the event that exposes it.
-            start = (min(affected) if conflict.code in (
-                ConflictCode.COMPETING_EVENT_REPRESENTATIONS, ConflictCode.INSUFFICIENT_TEMPORAL_PRECISION,
-            ) else max(affected))
+            start = (
+                min(affected)
+                if conflict.code
+                in (
+                    ConflictCode.COMPETING_EVENT_REPRESENTATIONS,
+                    ConflictCode.INSUFFICIENT_TEMPORAL_PRECISION,
+                )
+                else max(affected)
+            )
             reasons[start].add(f"conflict:{conflict.code.value}")
     cumulative, pending = {}, {"unplaced_events"} if unplaced else set()
     for index, event in enumerate(events):
         pending.update(reasons[index])
         cumulative[event.key] = tuple(sorted(pending))
     return (
-        [replace(interval, provisional_reasons=cumulative[interval.ended_by or events[-1].key])
-         for interval in intervals],
-        [replace(side, provisional_reasons=cumulative[side.event_key]) for side in sides],
+        [
+            replace(
+                interval,
+                provisional_reasons=cumulative[interval.ended_by or events[-1].key],
+            )
+            for interval in intervals
+        ],
+        [
+            replace(side, provisional_reasons=cumulative[side.event_key])
+            for side in sides
+        ],
     )
 
 
 def _resolve_anchors(source, anchors):
-    derived = [event for event in source.events if event.identity.stability == IdentityStability.DERIVED]
+    derived = [
+        event
+        for event in source.events
+        if event.identity.stability == IdentityStability.DERIVED
+    ]
     resolutions, matches = [], {}
     for anchor in sorted(anchors, key=lambda item: item.anchor_id):
-        if (anchor.organization_id, anchor.box_id) != (source.organization_id, source.box_id):
+        if (anchor.organization_id, anchor.box_id) != (
+            source.organization_id,
+            source.box_id,
+        ):
             resolutions.append(AnchorResolution(anchor, AnchorStatus.OUT_OF_SCOPE))
             continue
-        same = [event for event in derived if event.identity.evidence_fingerprint == anchor.evidence_fingerprint]
-        located = [event for event in derived if anchor.locator and event.identity.locator == anchor.locator]
+        same = [
+            event
+            for event in derived
+            if event.identity.evidence_fingerprint == anchor.evidence_fingerprint
+        ]
+        located = [
+            event
+            for event in derived
+            if anchor.locator and event.identity.locator == anchor.locator
+        ]
         candidates = located if anchor.locator else same
         if len(candidates) > 1:
             resolutions.append(AnchorResolution(anchor, AnchorStatus.AMBIGUOUS))
         elif candidates:
             candidate = candidates[0]
             if candidate.identity.evidence_fingerprint != anchor.evidence_fingerprint:
-                resolutions.append(AnchorResolution(anchor, AnchorStatus.EVIDENCE_CHANGED, candidate.identity.key))
+                resolutions.append(
+                    AnchorResolution(
+                        anchor, AnchorStatus.EVIDENCE_CHANGED, candidate.identity.key
+                    )
+                )
             else:
                 matches.setdefault(candidate.identity.key, []).append(anchor)
-                resolutions.append(AnchorResolution(anchor, AnchorStatus.MATCHED, candidate.identity.key))
+                resolutions.append(
+                    AnchorResolution(
+                        anchor, AnchorStatus.MATCHED, candidate.identity.key
+                    )
+                )
         elif anchor.locator and same:
             resolutions.append(AnchorResolution(anchor, AnchorStatus.LOCATOR_MISMATCH))
         else:
@@ -775,19 +910,26 @@ def _resolve_anchors(source, anchors):
     contested = {key for key, claimed in matches.items() if len(claimed) > 1}
     resolutions = [
         replace(item, status=AnchorStatus.AMBIGUOUS, event_key=None)
-        if item.status == AnchorStatus.MATCHED and item.event_key in contested else item
+        if item.status == AnchorStatus.MATCHED and item.event_key in contested
+        else item
         for item in resolutions
     ]
     events = []
     for event in source.events:
         claimed = matches.get(event.identity.key)
         if claimed and event.identity.key not in contested:
-            identity = replace(event.identity, key=anchor_key(claimed[0].anchor_id),
-                               stability=IdentityStability.ANCHORED, derived_key=event.identity.key)
+            identity = replace(
+                event.identity,
+                key=anchor_key(claimed[0].anchor_id),
+                stability=IdentityStability.ANCHORED,
+                derived_key=event.identity.key,
+            )
             event = replace(event, identity=identity)
         events.append(event)
     resolutions = [
-        replace(item, event_key=anchor_key(item.anchor.anchor_id)) if item.status == AnchorStatus.MATCHED else item
+        replace(item, event_key=anchor_key(item.anchor.anchor_id))
+        if item.status == AnchorStatus.MATCHED
+        else item
         for item in resolutions
     ]
     keys = [event.identity.key for event in events]
@@ -804,15 +946,26 @@ def _apply_operation(effective, source, index, operation):
         key = draft_key(operation.draft_id)
         if key in effective:
             return reject(RejectionCode.DUPLICATE_DRAFT_ID, draft_id=operation.draft_id)
-        issue = _draft_values_issue(source, operation.kind, operation.temporal,
-                                    operation.origin_zone_id, operation.destination_zone_id, check_shape=True)
+        issue = _draft_values_issue(
+            source,
+            operation.kind,
+            operation.temporal,
+            operation.origin_zone_id,
+            operation.destination_zone_id,
+            check_shape=True,
+        )
         if issue is not None:
             return reject(issue[0], **issue[1])
         effective[key] = EffectiveEvent(
-            identity=EventIdentity(key, IdentityStability.DRAFT), kind=operation.kind, origin=EventOrigin.DRAFT,
-            temporal=operation.temporal, origin_zone_id=operation.origin_zone_id,
-            destination_zone_id=operation.destination_zone_id, status=EffectiveStatus.INSERTED,
-            established=False, applied_operations=(index,),
+            identity=EventIdentity(key, IdentityStability.DRAFT),
+            kind=operation.kind,
+            origin=EventOrigin.DRAFT,
+            temporal=operation.temporal,
+            origin_zone_id=operation.origin_zone_id,
+            destination_zone_id=operation.destination_zone_id,
+            status=EffectiveStatus.INSERTED,
+            established=False,
+            applied_operations=(index,),
         )
         return None
 
@@ -821,8 +974,11 @@ def _apply_operation(effective, source, index, operation):
     elif isinstance(operation, AdjustEventTemporal):
         operation = ModifyEvent(operation.target, temporal=operation.temporal)
     elif isinstance(operation, AdjustEventZones):
-        operation = ModifyEvent(operation.target, origin_zone_id=operation.origin_zone_id,
-                                destination_zone_id=operation.destination_zone_id)
+        operation = ModifyEvent(
+            operation.target,
+            origin_zone_id=operation.origin_zone_id,
+            destination_zone_id=operation.destination_zone_id,
+        )
     if not isinstance(operation, ModifyEvent):
         return reject(RejectionCode.UNKNOWN_OPERATION, type=type(operation).__name__)
 
@@ -833,25 +989,42 @@ def _apply_operation(effective, source, index, operation):
     if event.identity.stability == IdentityStability.DERIVED:
         # A derived key alone is not a durable designation of the event.
         if target.expected_evidence_fingerprint is None:
-            return reject(RejectionCode.DERIVED_TARGET_REQUIRES_EVIDENCE, key=target.key)
-    if (target.expected_evidence_fingerprint is not None
-            and target.expected_evidence_fingerprint != event.identity.evidence_fingerprint):
+            return reject(
+                RejectionCode.DERIVED_TARGET_REQUIRES_EVIDENCE, key=target.key
+            )
+    if (
+        target.expected_evidence_fingerprint is not None
+        and target.expected_evidence_fingerprint != event.identity.evidence_fingerprint
+    ):
         return reject(RejectionCode.TARGET_EVIDENCE_CHANGED, key=target.key)
 
     kind = event.kind if operation.kind is UNSET else operation.kind
     temporal = event.temporal if operation.temporal is UNSET else operation.temporal
-    origin_zone_id = event.origin_zone_id if operation.origin_zone_id is UNSET else operation.origin_zone_id
-    destination_zone_id = (event.destination_zone_id if operation.destination_zone_id is UNSET
-                           else operation.destination_zone_id)
+    origin_zone_id = (
+        event.origin_zone_id
+        if operation.origin_zone_id is UNSET
+        else operation.origin_zone_id
+    )
+    destination_zone_id = (
+        event.destination_zone_id
+        if operation.destination_zone_id is UNSET
+        else operation.destination_zone_id
+    )
     kind_changed = kind != event.kind
-    zones_changed = (origin_zone_id, destination_zone_id) != (event.origin_zone_id, event.destination_zone_id)
+    zones_changed = (origin_zone_id, destination_zone_id) != (
+        event.origin_zone_id,
+        event.destination_zone_id,
+    )
     if not kind_changed and not zones_changed and temporal == event.temporal:
         return reject(RejectionCode.NO_CHANGE, key=target.key)
     issue = _draft_values_issue(
-        source, kind, temporal,
+        source,
+        kind,
+        temporal,
         origin_zone_id if operation.origin_zone_id is not UNSET else None,
         destination_zone_id if operation.destination_zone_id is not UNSET else None,
-        check_shape=False, check_kind=kind_changed,
+        check_shape=False,
+        check_kind=kind_changed,
     )
     if issue is None and (kind_changed or zones_changed):
         shape = _shape_issue(kind, origin_zone_id, destination_zone_id)
@@ -860,22 +1033,40 @@ def _apply_operation(effective, source, index, operation):
     if issue is not None:
         return reject(issue[0], key=target.key, **issue[1])
     effective[target.key] = replace(
-        event, kind=kind, temporal=temporal, origin_zone_id=origin_zone_id,
+        event,
+        kind=kind,
+        temporal=temporal,
+        origin_zone_id=origin_zone_id,
         destination_zone_id=destination_zone_id,
-        status=EffectiveStatus.INSERTED if event.status == EffectiveStatus.INSERTED else EffectiveStatus.MODIFIED,
+        status=EffectiveStatus.INSERTED
+        if event.status == EffectiveStatus.INSERTED
+        else EffectiveStatus.MODIFIED,
         established=False,
         applied_operations=(*event.applied_operations, index),
     )
     return None
 
 
-def _draft_values_issue(source, kind, temporal, origin_zone_id, destination_zone_id, *, check_shape, check_kind=True):
+def _draft_values_issue(
+    source,
+    kind,
+    temporal,
+    origin_zone_id,
+    destination_zone_id,
+    *,
+    check_shape,
+    check_kind=True,
+):
     if not isinstance(temporal, TemporalPosition):
         return RejectionCode.INVALID_TEMPORAL, {}
     if check_kind and kind not in DRAFT_KINDS:
-        return RejectionCode.KIND_NOT_ALLOWED, {"kind": getattr(kind, "value", str(kind))}
+        return RejectionCode.KIND_NOT_ALLOWED, {
+            "kind": getattr(kind, "value", str(kind))
+        }
     for zone_id in (origin_zone_id, destination_zone_id):
-        if zone_id is not None and (type(zone_id) is not int or zone_id not in source.zone_ids):
+        if zone_id is not None and (
+            type(zone_id) is not int or zone_id not in source.zone_ids
+        ):
             return RejectionCode.ZONE_OUTSIDE_INSTITUTION, {"zone_id": zone_id}
     if check_shape:
         shape = _shape_issue(kind, origin_zone_id, destination_zone_id)
@@ -892,15 +1083,22 @@ def _mark_ambiguity(placed):
     """
     neighbours = {event.key: set() for event in placed}
     for index, first in enumerate(placed):
-        for second in placed[index + 1:]:
+        for second in placed[index + 1 :]:
             if EventKind.INITIAL_HISTORICAL_LOCATION in (first.kind, second.kind):
                 continue
-            if not definitely_before(first.temporal, second.temporal) and not definitely_before(second.temporal, first.temporal):
+            if not definitely_before(
+                first.temporal, second.temporal
+            ) and not definitely_before(second.temporal, first.temporal):
                 neighbours[first.key].add(second.key)
                 neighbours[second.key].add(first.key)
     order = {event.key: index for index, event in enumerate(placed)}
-    marked = [replace(event, ordering_ambiguous_with=tuple(sorted(neighbours[event.key], key=order.get)))
-              for event in placed]
+    marked = [
+        replace(
+            event,
+            ordering_ambiguous_with=tuple(sorted(neighbours[event.key], key=order.get)),
+        )
+        for event in placed
+    ]
     clusters, seen = [], set()
     for event in placed:
         if event.key in seen or not neighbours[event.key]:
@@ -921,15 +1119,21 @@ def _competing_representations(events):
     for event in events:
         for ref in event.sources:
             if ref.exclusive:
-                claims.setdefault((ref.source, str(ref.source_id), ref.role), []).append(event.key)
+                claims.setdefault(
+                    (ref.source, str(ref.source_id), ref.role), []
+                ).append(event.key)
     conflicts = []
     for (source, source_id, role), keys in sorted(claims.items()):
         if len(set(keys)) > 1:
-            conflicts.append(Conflict(
-                ConflictCode.COMPETING_EVENT_REPRESENTATIONS, ConflictCertainty.UNCERTAIN,
-                event_keys=tuple(sorted(set(keys))), uncertainty_reasons=("competing_sources",),
-                details={"source": source, "source_id": source_id, "role": role},
-            ))
+            conflicts.append(
+                Conflict(
+                    ConflictCode.COMPETING_EVENT_REPRESENTATIONS,
+                    ConflictCertainty.UNCERTAIN,
+                    event_keys=tuple(sorted(set(keys))),
+                    uncertainty_reasons=("competing_sources",),
+                    details={"source": source, "source_id": source_id, "role": role},
+                )
+            )
     return conflicts
 
 
@@ -946,41 +1150,83 @@ class _Walk:
         reasons = []
         if self.has_unplaced:
             reasons.append("unplaced_events")
-        if event.ordering_ambiguous_with or (self.setter is not None and self.setter.ordering_ambiguous_with):
+        if event.ordering_ambiguous_with or (
+            self.setter is not None and self.setter.ordering_ambiguous_with
+        ):
             reasons.append("ambiguous_ordering")
-        if (self.setter is not None
-                and EventKind.INITIAL_HISTORICAL_LOCATION in (event.kind, self.setter.kind)
-                and not definitely_before(self.setter.temporal, event.temporal)
-                and not definitely_before(event.temporal, self.setter.temporal)):
+        if (
+            self.setter is not None
+            and EventKind.INITIAL_HISTORICAL_LOCATION in (event.kind, self.setter.kind)
+            and not definitely_before(self.setter.temporal, event.temporal)
+            and not definitely_before(event.temporal, self.setter.temporal)
+        ):
             reasons.append("overlapping_state_evidence")
-        if not event.established or (self.setter is not None and not self.setter.established):
+        if not event.established or (
+            self.setter is not None and not self.setter.established
+        ):
             reasons.append("unestablished_provenance")
         keys = (self.setter.key, event.key) if self.setter is not None else (event.key,)
-        self.conflicts.append(Conflict(
-            code, ConflictCertainty.UNCERTAIN if reasons else ConflictCertainty.IMPOSSIBLE,
-            event_keys=keys, uncertainty_reasons=tuple(reasons),
-            details={"state_before": self.state.value, "zone_before": self.zone_id, **details},
-        ))
+        self.conflicts.append(
+            Conflict(
+                code,
+                ConflictCertainty.UNCERTAIN
+                if reasons
+                else ConflictCertainty.IMPOSSIBLE,
+                event_keys=keys,
+                uncertainty_reasons=tuple(reasons),
+                details={
+                    "state_before": self.state.value,
+                    "zone_before": self.zone_id,
+                    **details,
+                },
+            )
+        )
 
     def _uncertain_boundary(self, event):
-        return bool(event.ordering_ambiguous_with) or event.temporal.precision != TemporalPrecision.EXACT
+        return (
+            bool(event.ordering_ambiguous_with)
+            or event.temporal.precision != TemporalPrecision.EXACT
+        )
 
     def _set(self, state, zone_id, event):
         if self._open is not None:
-            self.intervals.append(replace(
-                self._open, end=event.temporal, ended_by=event.key,
-                boundary_uncertain=self._open.boundary_uncertain or self._uncertain_boundary(event),
-            ))
-        self._open = OccupancyInterval(state, zone_id, event.temporal, event.key,
-                                       boundary_uncertain=self._uncertain_boundary(event))
+            self.intervals.append(
+                replace(
+                    self._open,
+                    end=event.temporal,
+                    ended_by=event.key,
+                    boundary_uncertain=self._open.boundary_uncertain
+                    or self._uncertain_boundary(event),
+                )
+            )
+        self._open = OccupancyInterval(
+            state,
+            zone_id,
+            event.temporal,
+            event.key,
+            boundary_uncertain=self._uncertain_boundary(event),
+        )
         self.state, self.zone_id, self.setter = state, zone_id, event
 
     def _side(self, zone_id, side, event, related_zone_id=None, zone_basis="event"):
-        self.sides.append(LocationSide(zone_id, side, event.key, event.kind, event.temporal,
-                                       related_zone_id=related_zone_id, zone_basis=zone_basis))
+        self.sides.append(
+            LocationSide(
+                zone_id,
+                side,
+                event.key,
+                event.kind,
+                event.temporal,
+                related_zone_id=related_zone_id,
+                zone_basis=zone_basis,
+            )
+        )
 
     def apply(self, event):
-        kind, origin, destination = event.kind, event.origin_zone_id, event.destination_zone_id
+        kind, origin, destination = (
+            event.kind,
+            event.origin_zone_id,
+            event.destination_zone_id,
+        )
         located = self.state == OccupancyState.LOCATED
         transfer = kind in _TRANSFER_KINDS
 
@@ -989,24 +1235,46 @@ class _Walk:
             if self.state == OccupancyState.UNKNOWN:
                 self._set(OccupancyState.LOCATED, destination, event)
             elif not (located and self.zone_id == destination):
-                self._conflict(ConflictCode.CONTRADICTS_ESTABLISHED_EVIDENCE, event, observed_zone=destination)
+                self._conflict(
+                    ConflictCode.CONTRADICTS_ESTABLISHED_EVIDENCE,
+                    event,
+                    observed_zone=destination,
+                )
             return
 
         if kind == EventKind.DEACTIVATION:
             if self.state == OccupancyState.INACTIVE:
-                self._conflict(ConflictCode.INCOMPATIBLE_LIFECYCLE_TRANSITION, event, reason="already_inactive")
-            elif origin is not None and self.state != OccupancyState.UNKNOWN and not (located and self.zone_id == origin):
-                self._conflict(ConflictCode.ORIGIN_DESTINATION_DISCONTINUITY, event, claimed_origin=origin)
+                self._conflict(
+                    ConflictCode.INCOMPATIBLE_LIFECYCLE_TRANSITION,
+                    event,
+                    reason="already_inactive",
+                )
+            elif (
+                origin is not None
+                and self.state != OccupancyState.UNKNOWN
+                and not (located and self.zone_id == origin)
+            ):
+                self._conflict(
+                    ConflictCode.ORIGIN_DESTINATION_DISCONTINUITY,
+                    event,
+                    claimed_origin=origin,
+                )
             if origin is not None:
                 self._side(origin, SideType.EXIT, event)
             elif located:
-                self._side(self.zone_id, SideType.EXIT, event, zone_basis="projected_state")
+                self._side(
+                    self.zone_id, SideType.EXIT, event, zone_basis="projected_state"
+                )
             self._set(OccupancyState.INACTIVE, None, event)
             return
 
         if kind == EventKind.REACTIVATION:
             if self.state in (OccupancyState.LOCATED, OccupancyState.UNASSIGNED):
-                self._conflict(ConflictCode.INCOMPATIBLE_LIFECYCLE_TRANSITION, event, reason="not_inactive")
+                self._conflict(
+                    ConflictCode.INCOMPATIBLE_LIFECYCLE_TRANSITION,
+                    event,
+                    reason="not_inactive",
+                )
             if destination is not None:
                 self._side(destination, SideType.ENTRY, event)
                 self._set(OccupancyState.LOCATED, destination, event)
@@ -1016,23 +1284,49 @@ class _Walk:
 
         # Movements, assignments and bare period boundaries.
         if origin is not None:
-            self._side(origin, SideType.EXIT, event, related_zone_id=destination if transfer else None)
+            self._side(
+                origin,
+                SideType.EXIT,
+                event,
+                related_zone_id=destination if transfer else None,
+            )
         if destination is None:
             # Exit only: it ends the matching occupancy and nothing else.
-            if self.state == OccupancyState.UNKNOWN or (located and self.zone_id == origin):
+            if self.state == OccupancyState.UNKNOWN or (
+                located and self.zone_id == origin
+            ):
                 self._set(OccupancyState.UNASSIGNED, None, event)
             else:
-                self._conflict(ConflictCode.ORIGIN_DESTINATION_DISCONTINUITY, event, claimed_origin=origin)
+                self._conflict(
+                    ConflictCode.ORIGIN_DESTINATION_DISCONTINUITY,
+                    event,
+                    claimed_origin=origin,
+                )
             return
         if self.state == OccupancyState.INACTIVE:
             self._conflict(ConflictCode.MOVEMENT_DURING_INACTIVE_PERIOD, event)
         elif origin is not None:
-            if self.state != OccupancyState.UNKNOWN and not (located and self.zone_id == origin):
-                self._conflict(ConflictCode.ORIGIN_DESTINATION_DISCONTINUITY, event, claimed_origin=origin)
+            if self.state != OccupancyState.UNKNOWN and not (
+                located and self.zone_id == origin
+            ):
+                self._conflict(
+                    ConflictCode.ORIGIN_DESTINATION_DISCONTINUITY,
+                    event,
+                    claimed_origin=origin,
+                )
         elif located and kind != EventKind.UNCLASSIFIED_MOVEMENT:
             # An unclassified row without origin states no origin at all.
-            self._conflict(ConflictCode.OVERLAPPING_LOCATION_ASSIGNMENT, event, assigned_zone=destination)
-        self._side(destination, SideType.ENTRY, event, related_zone_id=origin if transfer else None)
+            self._conflict(
+                ConflictCode.OVERLAPPING_LOCATION_ASSIGNMENT,
+                event,
+                assigned_zone=destination,
+            )
+        self._side(
+            destination,
+            SideType.ENTRY,
+            event,
+            related_zone_id=origin if transfer else None,
+        )
         self._set(OccupancyState.LOCATED, destination, event)
 
     def finish(self):
@@ -1042,11 +1336,15 @@ class _Walk:
 
 
 def _possible_window(interval):
-    return interval.start.earliest, (interval.end.latest if interval.end is not None else None)
+    return interval.start.earliest, (
+        interval.end.latest if interval.end is not None else None
+    )
 
 
 def _definite_window(interval):
-    return interval.start.latest, (interval.end.earliest if interval.end is not None else None)
+    return interval.start.latest, (
+        interval.end.earliest if interval.end is not None else None
+    )
 
 
 def _overlaps(window, lower, upper):
@@ -1062,13 +1360,24 @@ def _evidence_conflicts(evidences, intervals, *, has_unplaced):
             continue
         if upper == lower:
             upper = lower + timedelta(microseconds=1)
-        touching = [interval for interval in intervals if _overlaps(_possible_window(interval), lower, upper)]
-        if not touching or any(interval.state == OccupancyState.LOCATED and interval.zone_id == evidence.zone_id
-                               for interval in touching):
+        touching = [
+            interval
+            for interval in intervals
+            if _overlaps(_possible_window(interval), lower, upper)
+        ]
+        if not touching or any(
+            interval.state == OccupancyState.LOCATED
+            and interval.zone_id == evidence.zone_id
+            for interval in touching
+        ):
             continue
-        covering = [interval for interval in touching
-                    if (start := _definite_window(interval)[0]) is not None and start <= lower
-                    and ((end := _definite_window(interval)[1]) is None or end >= upper)]
+        covering = [
+            interval
+            for interval in touching
+            if (start := _definite_window(interval)[0]) is not None
+            and start <= lower
+            and ((end := _definite_window(interval)[1]) is None or end >= upper)
+        ]
         reasons = set()
         if not covering or any(interval.boundary_uncertain for interval in covering):
             reasons.add("uncertain_interval_boundaries")
@@ -1076,14 +1385,26 @@ def _evidence_conflicts(evidences, intervals, *, has_unplaced):
             reasons.add("unplaced_events")
         for interval in covering or touching:
             reasons.update(interval.provisional_reasons)
-        conflicts.append(Conflict(
-            ConflictCode.CONTRADICTS_ESTABLISHED_EVIDENCE,
-            ConflictCertainty.UNCERTAIN if reasons else ConflictCertainty.IMPOSSIBLE,
-            event_keys=tuple(dict.fromkeys(interval.started_by for interval in touching)),
-            uncertainty_reasons=tuple(sorted(reasons)),
-            details={"evidence_zone": evidence.zone_id, "provenance": evidence.provenance,
-                     "projected": [[interval.state.value, interval.zone_id] for interval in touching]},
-        ))
+        conflicts.append(
+            Conflict(
+                ConflictCode.CONTRADICTS_ESTABLISHED_EVIDENCE,
+                ConflictCertainty.UNCERTAIN
+                if reasons
+                else ConflictCertainty.IMPOSSIBLE,
+                event_keys=tuple(
+                    dict.fromkeys(interval.started_by for interval in touching)
+                ),
+                uncertainty_reasons=tuple(sorted(reasons)),
+                details={
+                    "evidence_zone": evidence.zone_id,
+                    "provenance": evidence.provenance,
+                    "projected": [
+                        [interval.state.value, interval.zone_id]
+                        for interval in touching
+                    ],
+                },
+            )
+        )
     return conflicts
 
 
@@ -1116,7 +1437,12 @@ def _current_conflict(current, walk):
     return Conflict(
         ConflictCode.CURRENT_OCCUPANCY_UNRECONCILED,
         ConflictCertainty.UNCERTAIN if reasons else ConflictCertainty.IMPOSSIBLE,
-        event_keys=(setter.key,) if setter is not None else (), uncertainty_reasons=tuple(reasons),
-        details={"projected_state": state.value, "projected_zone": zone_id,
-                 "current_status": current.status, "current_zone": current.thermal_zone_id},
+        event_keys=(setter.key,) if setter is not None else (),
+        uncertainty_reasons=tuple(reasons),
+        details={
+            "projected_state": state.value,
+            "projected_zone": zone_id,
+            "current_status": current.status,
+            "current_zone": current.thermal_zone_id,
+        },
     )

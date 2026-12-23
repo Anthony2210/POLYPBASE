@@ -4,7 +4,12 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import (
+    APIException,
+    NotFound,
+    PermissionDenied,
+    ValidationError,
+)
 
 from apps.accounts.identity import readable_user_identity_label
 from apps.accounts.models import OrganizationMembership
@@ -17,20 +22,31 @@ from .models import Box, BoxDnaValidation
 def can_edit_dna_validation(*, user, organization):
     """Require a real active lab membership, including for superusers."""
     return bool(
-        user and user.is_authenticated and user.is_active
-        and organization and organization.is_active
+        user
+        and user.is_authenticated
+        and user.is_active
+        and organization
+        and organization.is_active
         and OrganizationMembership.objects.filter(
-            user=user, user__is_active=True, organization=organization, is_active=True,
-            role__in=[OrganizationMembership.Role.ADMIN, OrganizationMembership.Role.LAB_TECHNICIAN],
+            user=user,
+            user__is_active=True,
+            organization=organization,
+            is_active=True,
+            role__in=[
+                OrganizationMembership.Role.ADMIN,
+                OrganizationMembership.Role.LAB_TECHNICIAN,
+            ],
         ).exists()
     )
 
 
 def require_dna_validation_authority(*, user, organization):
     if not can_edit_dna_validation(user=user, organization=organization):
-        raise PermissionDenied(_(
-            "This account cannot edit DNA validations. Please contact your administrator."
-        ))
+        raise PermissionDenied(
+            _(
+                "This account cannot edit DNA validations. Please contact your administrator."
+            )
+        )
 
 
 class DnaValidationConflict(APIException):
@@ -53,7 +69,9 @@ def _snapshot(validation):
         "updated_by_id": validation.updated_by_id,
         "updated_at": validation.updated_at.isoformat(),
         "revoked_by_id": validation.revoked_by_id,
-        "revoked_at": validation.revoked_at.isoformat() if validation.revoked_at else None,
+        "revoked_at": validation.revoked_at.isoformat()
+        if validation.revoked_at
+        else None,
     }
 
 
@@ -65,19 +83,27 @@ def mutate_dna_validation(*, user, organization, box_id, operation, data):
     old PATCH/revoke cannot target a replacement validation (the ABA problem).
     """
     from .serializers import (
-        BoxDnaValidationCreateSerializer, BoxDnaValidationRevokeSerializer,
+        BoxDnaValidationCreateSerializer,
+        BoxDnaValidationRevokeSerializer,
         BoxDnaValidationUpdateSerializer,
     )
 
     # Still serialize membership changes, but allow FK KEY SHARE checks by
     # Box-locked writers while this transaction waits for the same Box.
-    organization = Organization.objects.select_for_update(no_key=True).filter(
-        pk=organization.pk if organization else None, is_active=True,
-    ).first()
+    organization = (
+        Organization.objects.select_for_update(no_key=True)
+        .filter(
+            pk=organization.pk if organization else None,
+            is_active=True,
+        )
+        .first()
+    )
     require_dna_validation_authority(user=user, organization=organization)
     try:
         box = Box.objects.select_for_update().get(
-            pk=box_id, organization=organization, merged_into__isnull=True,
+            pk=box_id,
+            organization=organization,
+            merged_into__isnull=True,
         )
     except Box.DoesNotExist as exc:
         raise NotFound(_("No Box matches the given query.")) from exc
@@ -90,19 +116,36 @@ def mutate_dna_validation(*, user, organization, box_id, operation, data):
     serializer = serializers[operation](data=data() if callable(data) else data)
     serializer.is_valid(raise_exception=True)
     values = serializer.validated_data
-    validation = box.dna_validations.filter(revoked_at__isnull=True).select_related("created_by").first()
+    validation = (
+        box.dna_validations.filter(revoked_at__isnull=True)
+        .select_related("created_by")
+        .first()
+    )
     if operation == "add":
         if validation is not None:
-            raise DnaValidationConflict("dna_validation_exists", _("A DNA validation already exists."))
+            raise DnaValidationConflict(
+                "dna_validation_exists", _("A DNA validation already exists.")
+            )
     elif validation is None or validation.revision != values["expected_revision"]:
-        raise DnaValidationConflict("dna_validation_changed", _("The DNA validation has changed. Reload the box."))
+        raise DnaValidationConflict(
+            "dna_validation_changed",
+            _("The DNA validation has changed. Reload the box."),
+        )
     elif operation == "update" and validation.evidence_url == values["evidence_url"]:
-        raise ValidationError({
-            "code": "dna_validation_no_change", "detail": _("The evidence URL has not changed."),
-        })
+        raise ValidationError(
+            {
+                "code": "dna_validation_no_change",
+                "detail": _("The evidence URL has not changed."),
+            }
+        )
 
     if operation == "add":
-        return _add_validation(user=user, organization=organization, box=box, evidence_url=values["evidence_url"])
+        return _add_validation(
+            user=user,
+            organization=organization,
+            box=box,
+            evidence_url=values["evidence_url"],
+        )
 
     before = _snapshot(validation)
     validation.revision = _next_revision(box)
@@ -113,8 +156,14 @@ def mutate_dna_validation(*, user, organization, box_id, operation, data):
     else:
         validation.evidence_url = values["evidence_url"]
     validation.save()
-    _audit(user=user, organization=organization, box=box, validation=validation,
-           event="revoked" if operation == "revoke" else "updated", before=before)
+    _audit(
+        user=user,
+        organization=organization,
+        box=box,
+        validation=validation,
+        event="revoked" if operation == "revoke" else "updated",
+        before=before,
+    )
     return validation
 
 
@@ -124,15 +173,20 @@ def _next_revision(box):
 
 def _audit(*, user, organization, box, validation, event, before):
     AuditLog.objects.create(
-        organization=organization, user=user,
+        organization=organization,
+        user=user,
         action=AuditLog.Action.CREATION if event == "added" else AuditLog.Action.UPDATE,
-        object_type="box", object_id=box.global_code,
+        object_type="box",
+        object_id=box.global_code,
         description=f"Box DNA validation {event}",
         metadata={
             "event": f"box_dna_validation_{event}",
-            "box_id": box.pk, "dna_validation_id": validation.pk,
-            "actor_id": user.pk, "actor": readable_user_identity_label(user),
-            "before": before, "after": _snapshot(validation),
+            "box_id": box.pk,
+            "dna_validation_id": validation.pk,
+            "actor_id": user.pk,
+            "actor": readable_user_identity_label(user),
+            "before": before,
+            "after": _snapshot(validation),
         },
     )
 
@@ -140,10 +194,20 @@ def _audit(*, user, organization, box, validation, event, before):
 def _add_validation(*, user, organization, box, evidence_url):
     """Create the active evidence and its audit; the caller holds the Box lock."""
     validation = BoxDnaValidation.objects.create(
-        box=box, evidence_url=evidence_url,
-        created_by=user, updated_by=user, revision=_next_revision(box),
+        box=box,
+        evidence_url=evidence_url,
+        created_by=user,
+        updated_by=user,
+        revision=_next_revision(box),
     )
-    _audit(user=user, organization=organization, box=box, validation=validation, event="added", before=None)
+    _audit(
+        user=user,
+        organization=organization,
+        box=box,
+        validation=validation,
+        event="added",
+        before=None,
+    )
     return validation
 
 
@@ -165,4 +229,6 @@ def add_dna_validation_to_new_box(*, user, organization, box, evidence_url):
     write path, revision and audit event are the same as a Box page addition.
     """
     require_dna_validation_authority(user=user, organization=organization)
-    return _add_validation(user=user, organization=organization, box=box, evidence_url=evidence_url)
+    return _add_validation(
+        user=user, organization=organization, box=box, evidence_url=evidence_url
+    )
