@@ -213,7 +213,8 @@ class BoxGlobalIdentityTests(TestCase):
         stale.save()
         box.refresh_from_db()
         self.assertEqual(
-            (box.local_code, box.global_identity_id), ("Stale write", identity.global_id)
+            (box.local_code, box.global_identity_id),
+            ("Stale write", identity.global_id),
         )
         other = BoxGlobalIdentity.objects.create(
             allocation_reason=Reason.AUTOMATIC_CREATION
