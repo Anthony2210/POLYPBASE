@@ -421,6 +421,9 @@ class Command(BaseCommand):
             if box.status == Box.Status.INACTIVE:
                 self.counts["measurements_skipped_inactive_box"] += 1
                 continue
+            if box.status == Box.Status.TRANSFERRED:
+                self.counts["measurements_skipped_transferred_box"] += 1
+                continue
             measured_on = self._week_to_date(row.get("annee"), row.get("semaine"))
             if measured_on is None:
                 self.counts["measurements_skipped"] += 1

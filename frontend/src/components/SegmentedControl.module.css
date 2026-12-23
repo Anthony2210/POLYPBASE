@@ -44,9 +44,38 @@
     flex-wrap: wrap;
   }
 
+  /* Recessed variant for search bars: sits inside a white search surface with
+     concentric radii and no hard vertical dividers between segments. */
+  .embedded {
+    min-block-size: auto;
+    gap: var(--space-half);
+    padding: var(--space-half);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-sm);
+    background: var(--color-page);
+  }
+
+  .embedded button {
+    min-block-size: var(--segmented-control-button-height, var(--space-8));
+    padding-inline: var(--space-2-5);
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-semibold);
+    transition:
+      background var(--transition-fast),
+      border-color var(--transition-fast),
+      color var(--transition-fast);
+  }
+
   /* Segment separators keep the tray reading as one control. */
   .control button + button {
     border-inline-start: 1px solid var(--color-line);
+  }
+
+  .embedded button + button {
+    border-inline-start: 0;
   }
 
   .compact:where(:not(.inline)) button:nth-child(4n + 1) {
@@ -71,5 +100,17 @@
   .control button:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: -2px;
+  }
+
+  .embedded button:hover:where(:enabled):not([aria-pressed="true"]) {
+    background: var(--color-surface-subtle);
+    color: var(--color-ink-soft);
+  }
+
+  .embedded button[aria-pressed="true"] {
+    background: var(--color-surface);
+    border-color: var(--color-line);
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-bold);
   }
 }

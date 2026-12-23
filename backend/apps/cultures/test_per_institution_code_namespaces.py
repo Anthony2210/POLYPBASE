@@ -64,13 +64,13 @@ from .models import (
 from .qr import sync_box_qr_tag
 from .services import create_subculture, resolve_current_polyp_state
 
-BEFORE_CULTURES = ("cultures", "0035_box_movement_history_revision")
-AFTER_CULTURES = ("cultures", "0036_per_institution_code_namespaces")
+BEFORE_CULTURES = ("cultures", "0036_box_transferred_status")
+AFTER_CULTURES = ("cultures", "0037_per_institution_code_namespaces")
 BEFORE_TAXONOMY = ("taxonomy", "0018_strain_revision")
 AFTER_TAXONOMY = ("taxonomy", "0019_per_institution_strain_code_namespace")
 _ALIAS_MIGRATION = import_module("apps.cultures.migrations.0023_box_local_id_alias")
 _NAMESPACE_MIGRATION = import_module(
-    "apps.cultures.migrations.0036_per_institution_code_namespaces"
+    "apps.cultures.migrations.0037_per_institution_code_namespaces"
 )
 
 
@@ -698,6 +698,40 @@ class PerInstitutionCodeNamespacesMigrationTests(
         MigrationExecutor(connection).migrate(full_targets)
         return MigrationExecutor(connection).loader.project_state(full_targets).apps
 
+    def _assert_transferred_location_guard_active(
+        self, BoxModel, box_pk, *, organization_id, strain_id, zone_id
+    ):
+        with connection.cursor() as cursor:
+            if connection.vendor == "postgresql":
+                constraints = connection.introspection.get_constraints(
+                    cursor, "cultures_box"
+                )
+                self.assertIn("transferred_box_has_no_location", constraints)
+            else:
+                cursor.execute(
+                    "SELECT name FROM sqlite_master "
+                    "WHERE type = 'trigger' AND tbl_name = 'cultures_box' "
+                    "AND name LIKE 'transferred_box_has_no_location_%' ORDER BY name"
+                )
+                self.assertEqual(
+                    [row[0] for row in cursor.fetchall()],
+                    [
+                        "transferred_box_has_no_location_insert",
+                        "transferred_box_has_no_location_update",
+                    ],
+                )
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            BoxModel.objects.filter(pk=box_pk).update(status="transferred")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            BoxModel.objects.create(
+                organization_id=organization_id,
+                strain_id=strain_id,
+                thermal_zone_id=zone_id,
+                global_code="MIG-LAB-1.099",
+                box_number="099",
+                status="transferred",
+            )
+
     def test_forward_backfills_preserves_zero_values_and_reverses_when_single_org(self):
         before_apps = self.migrate_to(
             cultures=BEFORE_CULTURES, taxonomy=BEFORE_TAXONOMY
@@ -769,12 +803,21 @@ class PerInstitutionCodeNamespacesMigrationTests(
             set(AfterTag.objects.values_list("organization_id", "code")),
             {(org.pk, "QR-MIG-1"), (org.pk, "QR-ZONE-1")},
         )
+        # 0036's transferred_box_has_no_location constraint / SQLite triggers survive 0037 forward.
+        self._assert_transferred_location_guard_active(
+            AfterBox,
+            box.pk,
+            organization_id=org.pk,
+            strain_id=strain.pk,
+            zone_id=zone.pk,
+        )
 
-        # Single-institution data reverses cleanly back to 0035 + 0018.
+        # Single-institution data reverses cleanly back to 0036 + 0018.
         reverted_apps = self.migrate_to(
             cultures=BEFORE_CULTURES, taxonomy=BEFORE_TAXONOMY
         )
-        self.assertEqual(reverted_apps.get_model("cultures", "Box").objects.count(), 1)
+        RevertedBox = reverted_apps.get_model("cultures", "Box")
+        self.assertEqual(RevertedBox.objects.count(), 1)
         self.assertEqual(
             reverted_apps.get_model("cultures", "BoxLocalIdAlias").objects.count(), 1
         )
@@ -784,9 +827,26 @@ class PerInstitutionCodeNamespacesMigrationTests(
         self.assertEqual(
             reverted_apps.get_model("cultures", "IdentificationTag").objects.count(), 2
         )
+        # 0036's transferred_box_has_no_location constraint / SQLite triggers survive 0037 reverse.
+        self._assert_transferred_location_guard_active(
+            RevertedBox,
+            box.pk,
+            organization_id=org.pk,
+            strain_id=strain.pk,
+            zone_id=zone.pk,
+        )
 
-        # Re-upgrade forward cleanly.
-        self.migrate_to(cultures=AFTER_CULTURES, taxonomy=AFTER_TAXONOMY)
+        # Re-upgrade forward cleanly and verify the guard is still intact.
+        reupgraded_apps = self.migrate_to(
+            cultures=AFTER_CULTURES, taxonomy=AFTER_TAXONOMY
+        )
+        self._assert_transferred_location_guard_active(
+            reupgraded_apps.get_model("cultures", "Box"),
+            box.pk,
+            organization_id=org.pk,
+            strain_id=strain.pk,
+            zone_id=zone.pk,
+        )
 
     def test_reverse_refused_when_two_institutions_share_codes(self):
         org_a = Organization.objects.create(name="Reverse A", slug="reverse-a")
@@ -1030,7 +1090,7 @@ class PerInstitutionCodeNamespacesPostgresTests(
     def test_box_1902_sync_updates_old_definition_in_place(self):
         legacy_body = (
             "\nBEGIN\n"
-            "    -- pre-0036 definition without organization_id\n"
+            "    -- pre-0037 definition without organization_id\n"
             "    RETURN;\n"
             "END\n"
         )

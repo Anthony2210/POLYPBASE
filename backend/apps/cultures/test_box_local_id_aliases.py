@@ -32,7 +32,7 @@ from .models import Box, BoxLocalIdAlias
 
 migration = import_module("apps.cultures.migrations.0023_box_local_id_alias")
 namespace_migration = import_module(
-    "apps.cultures.migrations.0036_per_institution_code_namespaces"
+    "apps.cultures.migrations.0037_per_institution_code_namespaces"
 )
 
 

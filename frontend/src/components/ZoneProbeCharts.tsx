@@ -49,6 +49,7 @@ import ProbeSeriesChart, {
   type ProbeSeriesChartLabels,
 } from './ProbeSeriesChart';
 import { EmptyState, InlineError, LoadingState } from './states';
+import styles from './ZoneProbeCharts.module.css';
 
 const HOUR_MS = 3_600_000;
 export const DEFAULT_CHART_HOURS = DEFAULT_PERIOD_HOURS;
@@ -358,7 +359,7 @@ export function ZoneProbeChart({
 
   return (
     <section
-      className="zone-page-section zone-functional-section zone-probe-chart-section"
+      className={`zone-page-section zone-functional-section zone-probe-chart-section ${styles.root}`}
       aria-busy={readings.isLoading}
     >
       <div

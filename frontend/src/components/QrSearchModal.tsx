@@ -16,14 +16,18 @@ import {
   DEFAULT_BOX_SEARCH_FILTER,
   filterBoxes,
   filterBoxSearchResults,
+  hasBoxSearchSuggestionsQuery,
+  isExactBoxMatch,
 } from '../utils/boxLookup';
 import BoxSearchFilterControl from './BoxSearchFilterControl';
-import BoxSearchResultStatus from './BoxSearchResultStatus';
 import BoxSearchStatus from './BoxSearchStatus';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import SearchField from './SearchField';
+import SuggestionList from './SuggestionList';
 import TabletQrScanner from './TabletQrScanner';
+
+const PHONE_RESULT_LIMIT = 5;
 
 export default function QrSearchModal({
   boxes,
@@ -60,16 +64,30 @@ export default function QrSearchModal({
   const statusFilter = manualStatusFilter ?? defaultSearchFilter;
   const isBoxCollectionReady = boxCollectionStatus === 'ready';
   const hasQuery = query.trim() !== '';
-  const results = useMemo(
+  const hasSuggestionQuery = hasBoxSearchSuggestionsQuery(query);
+  const paginationKey = `${query}\0${statusFilter}`;
+  const [pagination, setPagination] = useState({
+    key: paginationKey,
+    pages: 1,
+  });
+  const visiblePages = pagination.key === paginationKey ? pagination.pages : 1;
+  const filteredResults = useMemo(
     () =>
       hasQuery && isBoxCollectionReady
-        ? filterBoxSearchResults(filterBoxes(boxes, query), statusFilter).slice(
-            0,
-            5,
-          )
+        ? filterBoxSearchResults(filterBoxes(boxes, query), statusFilter)
         : [],
     [boxes, hasQuery, isBoxCollectionReady, query, statusFilter],
   );
+  const results = hasSuggestionQuery
+    ? filteredResults.slice(0, visiblePages * PHONE_RESULT_LIMIT)
+    : [];
+  const handleLoadMore =
+    hasSuggestionQuery && filteredResults.length > results.length
+      ? () => {
+          setHighlightedIndex(results.length);
+          setPagination({ key: paginationKey, pages: visiblePages + 1 });
+        }
+      : undefined;
 
   // Scanning needs no list; typing a search does.
   useEffect(() => {
@@ -143,8 +161,16 @@ export default function QrSearchModal({
   }
 
   function selectHighlightedResult() {
-    const selected = results[highlightedIndex] ?? results[0];
-    if (selected) selectSearchResult(selected.id);
+    if (results.length > 0) {
+      const selected = results[highlightedIndex] ?? results[0];
+      if (selected) selectSearchResult(selected.id);
+      return;
+    }
+    if (!hasQuery || !isBoxCollectionReady) return;
+    const exactMatch = filteredResults.find((box) =>
+      isExactBoxMatch(box, query),
+    );
+    if (exactMatch) selectSearchResult(exactMatch.id);
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -227,6 +253,7 @@ export default function QrSearchModal({
                     setQuery(value);
                     setHighlightedIndex(0);
                   }}
+                  onFocus={onRequestBoxCollection}
                   onKeyDown={handleSearchKeyDown}
                   onSubmit={selectHighlightedResult}
                 />
@@ -240,54 +267,31 @@ export default function QrSearchModal({
                 />
               </div>
 
-              {results.length > 0 ? (
-                <div
-                  className="qr-search-results"
-                  id="qr-search-results"
-                  role="listbox"
-                >
-                  <div className="qr-search-results-heading">
-                    <span>{t('suggestions')}</span>
-                    <span>{results.length}</span>
-                  </div>
-                  {results.map((box, index) => (
-                    <button
-                      key={box.id}
-                      id={`qr-search-result-${box.id}`}
-                      className={
-                        index === highlightedIndex
-                          ? 'qr-search-result is-selected'
-                          : 'qr-search-result'
-                      }
-                      type="button"
-                      data-box-status={box.status}
-                      role="option"
-                      aria-selected={index === highlightedIndex}
-                      onClick={() => selectSearchResult(box.id)}
-                    >
-                      <span>
-                        <strong>{box.global_code}</strong>
-                        <small>{box.species.scientific_name}</small>
-                      </span>
-                      <small>{box.thermal_zone?.name ?? t('noZone')}</small>
-                      <BoxSearchResultStatus status={box.status} t={t} />
-                    </button>
-                  ))}
-                </div>
-              ) : hasQuery && !isBoxCollectionReady ? (
+              {hasSuggestionQuery && !isBoxCollectionReady ? (
                 <BoxSearchStatus
                   status={boxCollectionStatus}
                   onRetry={onRetryBoxCollection}
                   t={t}
                 />
-              ) : hasQuery ? (
-                <p className="qr-search-empty" role="status">
-                  {t(
+              ) : hasSuggestionQuery ? (
+                <SuggestionList
+                  boxes={results}
+                  query={query}
+                  listId="qr-search-results"
+                  resultIdPrefix="qr-search-result"
+                  selectedBoxId={results[highlightedIndex]?.id ?? null}
+                  totalCount={filteredResults.length}
+                  emptyMessage={t(
                     statusFilter === 'all'
                       ? 'searchNoResults'
                       : 'searchNoFilteredResults',
                   )}
-                </p>
+                  heading={t('suggestions')}
+                  isPhoneLayout
+                  onLoadMore={handleLoadMore}
+                  onSelectBox={selectSearchResult}
+                  t={t}
+                />
               ) : null}
             </div>
           </div>

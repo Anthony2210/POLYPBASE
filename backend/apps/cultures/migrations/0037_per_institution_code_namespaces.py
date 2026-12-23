@@ -1181,7 +1181,7 @@ class Migration(migrations.Migration):
     atomic = False
 
     dependencies = [
-        ("cultures", "0035_box_movement_history_revision"),
+        ("cultures", "0036_box_transferred_status"),
         ("organizations", "0001_initial"),
         ("taxonomy", "0004_strain_organization"),
     ]

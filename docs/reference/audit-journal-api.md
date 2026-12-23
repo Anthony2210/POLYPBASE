@@ -37,6 +37,28 @@ Location block creation, update, deletion, and location assignment or clearing
 are classified by their stable `metadata.event` codes. They appear in the
 `environment` group with catalogue sentences, never as legacy generic events.
 
+## Box modifications
+
+`GET /api/boxes/<id>/modifications/` lists selected audit actions across the
+box and its merged predecessors, with no date cutoff. The request must select an
+active institution through `X-Organization-Id`. Admins and lab technicians can
+read the list; viewers receive `403`. A box outside that institution returns `404`.
+
+The response contains `results` in journal row format (without administration
+edit controls), `limit`, `total_count`, `has_more`, and `next_cursor`. The total
+counts all matching rows, not just the current page; an empty list returns `0`.
+Only `limit` and `cursor` apply here. Ordering and disclosure rules, including
+foreign-zone masking and DNA proof visibility, are shared with the journal.
+Missing projections may be backfilled; this route does not change domain data.
+
+The selected actions are `biological_measurement_corrected`,
+`box_movement_corrected`, `box_movement_inserted`, `box_movement_removed`,
+`box_identity_corrected`, `box_dna_validation_updated`,
+`box_dna_validation_revoked`, and `box_details_updated`. A details edit lists
+its changed fields in `details` (`note`, `volume_litres`, `date_entree`), with
+an empty volume (`null`) distinct from `"0.00"`. `box_details_updated` is not a
+correction: the journal `corrections_only` shortcut does not include it.
+
 ## Query parameters
 
 | Parameter | Meaning |

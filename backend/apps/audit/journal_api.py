@@ -29,11 +29,12 @@ from apps.cultures.movement_removal_history import MAX_MOVEMENT_REMOVAL_REASON_L
 
 from .catalogue import load_manifest
 from .models import AuditJournalProjection
-from .proof_links import project_dna_proof_link
+from .proof_links import project_dna_proof_links
 from .services import parse_audit_pagination, resolve_audit_measurements
 from .journal_projection import (
     ACTIONS,
     GENERIC_ACTION,
+    _comparison,
     _safe_box_code,
     _safe_text,
     _canonical_boxes_by_code,
@@ -41,6 +42,7 @@ from .journal_projection import (
     ensure_journal_projections,
     missing_sentence_facts,
 )
+from .zone_projection import project_audit_zone_visibility
 
 MANIFEST = load_manifest()
 CURSOR_SALT = "audit.journal.cursor.v1"
@@ -420,13 +422,13 @@ def _editable_measurement(log, measurements_by_id, *, user):
 def _row_projection(
     projection,
     *,
-    request,
+    log,
     organization_id,
     canonical_boxes,
     canonical_boxes_by_code,
+    proof_link,
     editable_measurement=None,
 ):
-    log = projection.audit
     action = ACTIONS.get(projection.action_code)
     facts = dict(projection.facts or {})
     _refresh_box_code_facts(projection.action_code, facts, canonical_boxes_by_code)
@@ -487,32 +489,14 @@ def _row_projection(
             **details,
         }
 
-    proof = None
-    if (
-        code
-        in {
-            "box_dna_validation_added",
-            "box_dna_validation_updated",
-            "box_dna_validation_revoked",
-        }
-        and box_payload is not None
-    ):
-        metadata = log.metadata if isinstance(log.metadata, dict) else {}
-        after = metadata.get("after") if isinstance(metadata.get("after"), dict) else {}
-        before = (
-            metadata.get("before") if isinstance(metadata.get("before"), dict) else {}
-        )
-        href = after.get("evidence_url") or before.get("evidence_url")
-        if isinstance(href, str):
-            proof = project_dna_proof_link(
-                request=request,
-                box_id=box.pk,
-                href=href,
-            )
-
     comparison = None
     if action and action["correction"]:
-        comparison = _safe_comparison(projection.comparison)
+        stored = projection.comparison
+        if log.metadata != projection.audit.metadata:
+            # Rows written before write-time masking still store foreign zone
+            # names; rebuild the comparison from the masked metadata instead.
+            stored = _comparison(log, code)
+        comparison = _safe_comparison(stored)
 
     result = {
         "created_at": log.created_at.isoformat(),
@@ -527,7 +511,7 @@ def _row_projection(
         "box": box_payload,
         "location": location,
         "comparison": comparison,
-        "proof_link": proof,
+        "proof_link": proof_link,
         "recorded_text": (
             _recorded_text(log.description) if code == GENERIC_ACTION else None
         ),
@@ -561,6 +545,95 @@ def _species_edit_sentence(variants, facts, details):
     return None
 
 
+def journal_page_params(params):
+    if "offset" in params:
+        raise ValidationError({"offset": "Use cursor pagination instead of offset."})
+    limit, _ = parse_audit_pagination(params)
+    return limit, _decode_cursor(params.get("cursor"))
+
+
+def journal_page(base, *, limit, cursor):
+    """Paginate a caller-scoped projection queryset without exposing audit IDs."""
+    page_queryset = base
+    if cursor is not None:
+        cursor_created_at, cursor_audit_key = cursor
+        cursor_audit_id = _cursor_audit_id(base, cursor_created_at, cursor_audit_key)
+        page_queryset = page_queryset.filter(
+            Q(audit__created_at__lt=cursor_created_at)
+            | Q(audit__created_at=cursor_created_at, audit_id__lt=cursor_audit_id)
+        )
+    page = list(
+        page_queryset.select_related("audit__user", "box__strain__species").order_by(
+            "-audit__created_at", "-audit_id"
+        )[: limit + 1]
+    )
+    has_more = len(page) > limit
+    page = page[:limit]
+    next_cursor = _encode_cursor(page[-1].audit) if has_more else None
+    return page, has_more, next_cursor
+
+
+def _proof_reference(projection, log, canonical_boxes, organization_id):
+    if projection.action_code not in {
+        "box_dna_validation_added",
+        "box_dna_validation_updated",
+        "box_dna_validation_revoked",
+    }:
+        return None
+    box = canonical_boxes.get(projection.box_id)
+    if (
+        box is None
+        or box.organization_id != organization_id
+        or not _safe_box_code(box.global_code)
+    ):
+        return None
+    metadata = log.metadata if isinstance(log.metadata, dict) else {}
+    after = metadata.get("after") if isinstance(metadata.get("after"), dict) else {}
+    before = metadata.get("before") if isinstance(metadata.get("before"), dict) else {}
+    href = after.get("evidence_url") or before.get("evidence_url")
+    return (box.pk, href) if isinstance(href, str) else None
+
+
+def render_journal_rows(
+    page, *, request, organization_id, editable_measurements_by_audit_id=None
+):
+    """Render authorized projections with the journal's batched disclosure rules."""
+    canonical_boxes = _canonical_boxes_by_id(
+        (projection.box_id for projection in page), organization_id=organization_id
+    )
+    canonical_boxes_by_code = _canonical_boxes_by_code(
+        _box_code_fact_values(page), organization_id=organization_id
+    )
+    # Stored rows are masked on read: foreign zone references become null.
+    visible_logs = project_audit_zone_visibility(
+        [projection.audit for projection in page], organization_id=organization_id
+    )
+    proof_references = [
+        _proof_reference(projection, log, canonical_boxes, organization_id)
+        for projection, log in zip(page, visible_logs, strict=True)
+    ]
+    proof_links = project_dna_proof_links(
+        request, (reference for reference in proof_references if reference is not None)
+    )
+    editable_measurements_by_audit_id = editable_measurements_by_audit_id or {}
+    return [
+        _row_projection(
+            projection,
+            log=log,
+            organization_id=organization_id,
+            canonical_boxes=canonical_boxes,
+            canonical_boxes_by_code=canonical_boxes_by_code,
+            proof_link=proof_links.get(reference),
+            editable_measurement=editable_measurements_by_audit_id.get(
+                projection.audit_id
+            ),
+        )
+        for projection, log, reference in zip(
+            page, visible_logs, proof_references, strict=True
+        )
+    ]
+
+
 def _journal_response(request, *, organization_id, journal, actor=None):
     # This is deliberately after caller authorization and scoped by institution
     # and (for the personal journal) the authenticated actor.
@@ -582,10 +655,7 @@ def _journal_response(request, *, organization_id, journal, actor=None):
         raise ValidationError({"search": "Search is limited to 200 characters."})
     shortcut = params.get("shortcut", "all")
     types = _parse_types(params.get("type", ""))
-    if "offset" in params:
-        raise ValidationError({"offset": "Use cursor pagination instead of offset."})
-    limit, _ = parse_audit_pagination(params)
-    cursor = _decode_cursor(params.get("cursor"))
+    limit, cursor = journal_page_params(params)
 
     base = _base_projection_queryset(
         organization_id=organization_id,
@@ -613,33 +683,7 @@ def _journal_response(request, *, organization_id, journal, actor=None):
         base = base.filter(action_code__in=types)
 
     total_count = base.count()
-    page_queryset = base
-    if cursor is not None:
-        cursor_created_at, cursor_audit_key = cursor
-        cursor_audit_id = _cursor_audit_id(base, cursor_created_at, cursor_audit_key)
-        page_queryset = page_queryset.filter(
-            Q(audit__created_at__lt=cursor_created_at)
-            | Q(
-                audit__created_at=cursor_created_at,
-                audit_id__lt=cursor_audit_id,
-            )
-        )
-    page = list(
-        page_queryset.select_related(
-            "audit__user",
-            "box__strain__species",
-        ).order_by("-audit__created_at", "-audit_id")[: limit + 1]
-    )
-    has_more = len(page) > limit
-    page = page[:limit]
-    canonical_boxes = _canonical_boxes_by_id(
-        (projection.box_id for projection in page),
-        organization_id=organization_id,
-    )
-    canonical_boxes_by_code = _canonical_boxes_by_code(
-        _box_code_fact_values(page),
-        organization_id=organization_id,
-    )
+    page, has_more, next_cursor = journal_page(base, limit=limit, cursor=cursor)
     editable_measurements_by_audit_id = {}
     if journal == "admin":
         page_logs = [
@@ -659,20 +703,12 @@ def _journal_response(request, *, organization_id, journal, actor=None):
             )
             if editable is not None:
                 editable_measurements_by_audit_id[projection.audit_id] = editable
-    results = [
-        _row_projection(
-            projection,
-            request=request,
-            organization_id=organization_id,
-            canonical_boxes=canonical_boxes,
-            canonical_boxes_by_code=canonical_boxes_by_code,
-            editable_measurement=editable_measurements_by_audit_id.get(
-                projection.audit_id
-            ),
-        )
-        for projection in page
-    ]
-    next_cursor = _encode_cursor(page[-1].audit) if has_more and page else None
+    results = render_journal_rows(
+        page,
+        request=request,
+        organization_id=organization_id,
+        editable_measurements_by_audit_id=editable_measurements_by_audit_id,
+    )
     response = {
         "results": results,
         "limit": limit,

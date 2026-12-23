@@ -18,7 +18,15 @@ TRANSITIONS = {
     "inactive->active": (Box.Status.INACTIVE, Box.Status.ACTIVE),
     "pending_review->active": (Box.Status.PENDING_REVIEW, Box.Status.ACTIVE),
     "pending_review->inactive": (Box.Status.PENDING_REVIEW, Box.Status.INACTIVE),
+    # Donation steps (not written yet): from the handover the Box is out of the
+    # institution; a cancelled or "not received" donation returns it active.
+    "active->transferred": (Box.Status.ACTIVE, Box.Status.TRANSFERRED),
+    "transferred->active": (Box.Status.TRANSFERRED, Box.Status.ACTIVE),
 }
+# Transitions that start an active period: an earlier one cannot add a miss.
+_REACTIVATIONS = frozenset(
+    {TRANSITIONS["inactive->active"], TRANSITIONS["transferred->active"]}
+)
 
 
 def _week_id(monday):
@@ -66,7 +74,7 @@ def _was_active(
             break
         if status != after:
             return False  # Inconsistent lifecycle evidence cannot prove a miss.
-        if (before, after) == TRANSITIONS["inactive->active"]:
+        if (before, after) in _REACTIVATIONS:
             return False  # An earlier active period cannot contribute a miss.
         status = before
     return status == Box.Status.ACTIVE

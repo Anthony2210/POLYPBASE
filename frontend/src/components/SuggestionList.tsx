@@ -1,11 +1,16 @@
+import { useEffect, useRef } from 'react';
+
 import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
+import { getMatchedFormerCode } from '../utils/boxLookup';
 import { formatDisplayDate } from '../utils/dateFormat';
 import BoxSearchResultStatus from './BoxSearchResultStatus';
 import PolypbaseIcon from './PolypbaseIcon';
+import './BoxSearch.css';
 
 export default function SuggestionList({
   boxes,
+  query = '',
   listId,
   resultIdPrefix,
   selectedBoxId,
@@ -14,10 +19,12 @@ export default function SuggestionList({
   emptyMessage,
   isPhoneLayout,
   onClear,
+  onLoadMore,
   onSelectBox,
   t,
 }: {
   boxes: BoxItem[];
+  query?: string;
   listId: string;
   resultIdPrefix: string;
   selectedBoxId: number | null;
@@ -26,101 +33,175 @@ export default function SuggestionList({
   emptyMessage?: string;
   isPhoneLayout: boolean;
   onClear?: () => void;
+  onLoadMore?: () => void;
   onSelectBox: (id: number) => void;
   t: Translator;
 }) {
+  const hasMore = boxes.length < totalCount && Boolean(onLoadMore);
+  const pendingFocusIndexRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const focusIndex = pendingFocusIndexRef.current;
+    if (focusIndex == null || boxes.length <= focusIndex) return;
+    pendingFocusIndexRef.current = null;
+    const target = boxes[focusIndex];
+    if (target) {
+      document.getElementById(`${resultIdPrefix}-${target.id}`)?.focus();
+    }
+  }, [boxes, resultIdPrefix]);
+
+  function handleLoadMoreClick() {
+    if (!onLoadMore) return;
+    pendingFocusIndexRef.current = boxes.length;
+    onLoadMore();
+  }
+
   return (
-    <section className="suggestion-panel" aria-label={heading}>
+    <section
+      className={
+        isPhoneLayout ? 'suggestion-panel is-phone' : 'suggestion-panel'
+      }
+      aria-label={heading}
+    >
       <div className="section-title">
         <h2>{heading}</h2>
         <span aria-live="polite">{totalCount}</span>
       </div>
 
       {boxes.length > 0 ? (
-        <div className="suggestion-list" id={listId} role="listbox">
-          {boxes.map((box) => (
-            <button
-              key={box.id}
-              id={`${resultIdPrefix}-${box.id}`}
-              className={
-                selectedBoxId === box.id
-                  ? 'suggestion-row is-selected'
-                  : 'suggestion-row'
-              }
-              type="button"
-              data-box-status={box.status}
-              role="option"
-              aria-selected={selectedBoxId === box.id}
-              onClick={() => onSelectBox(box.id)}
-            >
-              {isPhoneLayout ? (
-                <>
-                  <span className="suggestion-identity">
-                    <strong>{box.global_code}</strong>
-                    <small>{box.species.scientific_name}</small>
+        <>
+          <div className="suggestion-list" id={listId} role="listbox">
+            {boxes.map((box) => {
+              const matchedFormerCode = query
+                ? getMatchedFormerCode(box, query)
+                : null;
+              return (
+                <button
+                  key={box.id}
+                  id={`${resultIdPrefix}-${box.id}`}
+                  className={
+                    selectedBoxId === box.id
+                      ? 'suggestion-row is-selected'
+                      : 'suggestion-row'
+                  }
+                  type="button"
+                  data-box-status={box.status}
+                  role="option"
+                  aria-selected={selectedBoxId === box.id}
+                  onClick={() => onSelectBox(box.id)}
+                >
+                  {isPhoneLayout ? (
+                    <>
+                      <span className="suggestion-identity">
+                        <strong>{box.global_code}</strong>
+                        {matchedFormerCode ? (
+                          <small className="suggestion-former-code">
+                            {t('searchFormerCode').replace(
+                              '{code}',
+                              matchedFormerCode,
+                            )}
+                          </small>
+                        ) : null}
+                        <small>{box.species.scientific_name}</small>
+                      </span>
+                      <span className="suggestion-location">
+                        <strong>{box.thermal_zone?.name ?? t('noZone')}</strong>
+                      </span>
+                      <span className="suggestion-reading">
+                        {box.latest_measurement ? (
+                          <>
+                            <strong>
+                              <span className="suggestion-reading-polyps">
+                                {box.latest_measurement.polyp_count}{' '}
+                                {t('polyps').toLocaleLowerCase()}
+                              </span>
+                              {', '}
+                              <span className="suggestion-reading-ephyrae">
+                                {box.latest_measurement.ephyrae_count}{' '}
+                                {t('ephyrae').toLocaleLowerCase()}
+                              </span>
+                            </strong>
+                            <small>
+                              {formatDisplayDate(
+                                box.latest_measurement.measured_on,
+                              )}
+                            </small>
+                          </>
+                        ) : (
+                          <small>{t('noMeasurementHistory')}</small>
+                        )}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="suggestion-identity">
+                        <strong>{box.global_code}</strong>
+                        {matchedFormerCode ? (
+                          <small className="suggestion-former-code">
+                            {t('searchFormerCode').replace(
+                              '{code}',
+                              matchedFormerCode,
+                            )}
+                          </small>
+                        ) : null}
+                      </span>
+                      <span className="suggestion-context">
+                        <strong>{box.species.scientific_name}</strong>
+                      </span>
+                      <span className="suggestion-reading">
+                        {box.latest_measurement ? (
+                          <>
+                            <strong>
+                              <span className="suggestion-reading-polyps">
+                                {box.latest_measurement.polyp_count}{' '}
+                                {t('polyps').toLocaleLowerCase()}
+                              </span>
+                              {', '}
+                              <span className="suggestion-reading-ephyrae">
+                                {box.latest_measurement.ephyrae_count}{' '}
+                                {t('ephyrae').toLocaleLowerCase()}
+                              </span>
+                            </strong>
+                            <small>
+                              {formatDisplayDate(
+                                box.latest_measurement.measured_on,
+                              )}
+                            </small>
+                          </>
+                        ) : (
+                          <small>{t('noMeasurementHistory')}</small>
+                        )}
+                      </span>
+                      <span className="suggestion-location">
+                        <strong>{box.thermal_zone?.name ?? t('noZone')}</strong>
+                      </span>
+                    </>
+                  )}
+                  <BoxSearchResultStatus status={box.status} t={t} />
+                  <span className="suggestion-chevron" aria-hidden="true">
+                    <PolypbaseIcon name="chevron-right" size={17} />
                   </span>
-                  <span className="suggestion-reading">
-                    {box.latest_measurement ? (
-                      <>
-                        <strong>
-                          {box.latest_measurement.polyp_count}{' '}
-                          {t('polyps').toLocaleLowerCase()},{' '}
-                          {box.latest_measurement.ephyrae_count}{' '}
-                          {t('ephyrae').toLocaleLowerCase()}
-                        </strong>
-                        <small>
-                          {formatDisplayDate(
-                            box.latest_measurement.measured_on,
-                          )}
-                        </small>
-                      </>
-                    ) : (
-                      <small>{t('noMeasurementHistory')}</small>
-                    )}
-                  </span>
-                  <span className="suggestion-location">
-                    <strong>{box.thermal_zone?.name ?? t('noZone')}</strong>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="suggestion-identity">
-                    <strong>{box.global_code}</strong>
-                  </span>
-                  <span className="suggestion-context">
-                    <strong>{box.species.scientific_name}</strong>
-                  </span>
-                  <span className="suggestion-reading">
-                    {box.latest_measurement ? (
-                      <>
-                        <strong>
-                          {box.latest_measurement.polyp_count}{' '}
-                          {t('polyps').toLocaleLowerCase()},{' '}
-                          {box.latest_measurement.ephyrae_count}{' '}
-                          {t('ephyrae').toLocaleLowerCase()}
-                        </strong>
-                        <small>
-                          {formatDisplayDate(
-                            box.latest_measurement.measured_on,
-                          )}
-                        </small>
-                      </>
-                    ) : (
-                      <small>{t('noMeasurementHistory')}</small>
-                    )}
-                  </span>
-                  <span className="suggestion-location">
-                    <strong>{box.thermal_zone?.name ?? t('noZone')}</strong>
-                  </span>
-                </>
-              )}
-              <BoxSearchResultStatus status={box.status} t={t} />
-              <span className="suggestion-chevron" aria-hidden="true">
-                <PolypbaseIcon name="chevron-right" size={17} />
+                </button>
+              );
+            })}
+          </div>
+          {hasMore ? (
+            <div className="suggestion-footer">
+              <span className="suggestion-footer-count" aria-live="polite">
+                {t('searchResultsShownOfTotal')
+                  .replace('{shown}', String(boxes.length))
+                  .replace('{total}', String(totalCount))}
               </span>
-            </button>
-          ))}
-        </div>
+              <button
+                type="button"
+                className="secondary-button suggestion-load-more"
+                onClick={handleLoadMoreClick}
+              >
+                {t('searchShowMore')}
+              </button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <div className="search-empty-state" id={listId} role="status">
           <p>{emptyMessage ?? t('searchNoResults')}</p>

@@ -102,10 +102,15 @@ class BoxLifecycleTests(TestCase):
             thermal_zone=self.zone if zone else None,
         )
 
-    def test_model_exposes_only_the_three_lifecycle_statuses(self):
+    def test_model_exposes_only_the_four_lifecycle_statuses(self):
         self.assertEqual(
             [value for value, _ in Box.Status.choices],
-            [Box.Status.PENDING_REVIEW, Box.Status.ACTIVE, Box.Status.INACTIVE],
+            [
+                Box.Status.PENDING_REVIEW,
+                Box.Status.ACTIVE,
+                Box.Status.INACTIVE,
+                Box.Status.TRANSFERRED,
+            ],
         )
 
     def test_normal_creation_requires_a_location_and_creates_an_active_box(self):

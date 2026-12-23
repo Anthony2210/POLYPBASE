@@ -675,7 +675,7 @@ class AnonymizeProdCopyTests(TestCase):
         # The same distinct synthetic secret sits in an email and in a
         # free-text field; skipping the cultures step must still be caught.
         self.box.notes = "reach marine@example.org for the transfer"
-        self.box.save()
+        self.box.save(update_fields=["notes"])
         with mock.patch.object(Command, "_anonymize_cultures", lambda self: []):
             with self.assertRaises(CommandError) as raised:
                 self._anonymize()
@@ -703,7 +703,7 @@ class AnonymizeProdCopyTests(TestCase):
         # "Prod" and "!..." were excluded by the former fake-value pattern;
         # in a cleared column they are retentions.
         self.box.notes = "Prod"
-        self.box.save()
+        self.box.save(update_fields=["notes"])
         self.measurement.notes = "!call Marine"
         self.measurement.save()
         with mock.patch.object(Command, "_anonymize_cultures", lambda self: []):

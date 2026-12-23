@@ -210,6 +210,9 @@ class Box(models.Model):
         PENDING_REVIEW = "pending_review", _("À vérifier")
         ACTIVE = "active", "Active"
         INACTIVE = "inactive", _("Inactive")
+        # Given or shipped to another institution: this row is read-only and
+        # its history ends there. Only a donation step may set it.
+        TRANSFERRED = "transferred", _("Transferred")
 
     organization = models.ForeignKey(
         "organizations.Organization",
@@ -349,8 +352,9 @@ class Box(models.Model):
             update_fields = kwargs.get("update_fields")
             if not adding and update_fields is None:
                 # A stale instance must never clear or replace a Global ID, nor
-                # restore an older planned weekday: that field changes only
-                # through set_box_planned_weekday, with explicit update_fields.
+                # restore an older planned weekday or box details: those fields
+                # change only through set_box_planned_weekday and
+                # update_box_details, with explicit update_fields.
                 update_fields = {
                     field.name
                     for field in self._meta.concrete_fields
@@ -361,6 +365,9 @@ class Box(models.Model):
                         "movement_history_revision",
                         "global_identity",
                         "planned_weekday",
+                        "notes",
+                        "volume_liters",
+                        "entered_on",
                     }
                 }
                 kwargs["update_fields"] = update_fields
@@ -483,6 +490,11 @@ class Box(models.Model):
             models.UniqueConstraint(
                 fields=["organization", "global_code"],
                 name="unique_box_global_code_per_organization",
+            ),
+            # A transferred Box has left this institution: no current location.
+            models.CheckConstraint(
+                condition=~Q(status="transferred") | Q(thermal_zone__isnull=True),
+                name="transferred_box_has_no_location",
             ),
         ]
         indexes = [

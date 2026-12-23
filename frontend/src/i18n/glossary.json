@@ -584,6 +584,33 @@
       }
     },
     {
+      "id": "box-transferred",
+      "domain": "lifecycle",
+      "fr": "Transférée",
+      "en": "Transferred",
+      "ja": "移管済み",
+      "context": "The box lifecycle status transferred: the box left the institution through a donation and its history here is read-only.",
+      "usage": "Use only for box status. Not an ordinary move within one institution, and not an inactive box.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "5e6685b0fe0291982f00a4f4a7cf47ee885815f332ea91d2b3617804f097a102",
+          "text_sha256": "5e6685b0fe0291982f00a4f4a7cf47ee885815f332ea91d2b3617804f097a102"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "5e6685b0fe0291982f00a4f4a7cf47ee885815f332ea91d2b3617804f097a102",
+          "text_sha256": "950abf62a77396f0cdf93033792c37743eac2402b7d617f137d852eab90e8c1c"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "950abf62a77396f0cdf93033792c37743eac2402b7d617f137d852eab90e8c1c",
+          "text_sha256": "ab77d40cbf7e1bcd422447959f9783167e8647084bfd631fe4418f4285372a7a"
+        }
+      }
+    },
+    {
       "id": "box",
       "domain": "boxes",
       "fr": "Boîte",

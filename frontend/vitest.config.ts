@@ -16,8 +16,8 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
-      // The chart tests apply this stylesheet to assert computed SVG styles.
-      css: { include: [/biological-trend-chart\.css\?raw$/] },
+      // The chart tests apply the chart module stylesheet to assert computed SVG styles.
+      css: { include: [/BiologicalTrendChart\.module\.css$/] },
       globals: false,
       include: ['src/**/*.test.{ts,tsx}'],
       setupFiles: ['src/test/setup.ts'],

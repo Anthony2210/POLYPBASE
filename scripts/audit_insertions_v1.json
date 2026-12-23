@@ -126,6 +126,12 @@
         {"scope": "AuditIdentityApiTests._log", "operation": "create", "fingerprint": "7c9c9026a318b93cfd8d9eb89c40543c4d902f8f712ec0f8e54cc49336c14c1d", "count": 1}
       ]
     },
+    "backend/apps/audit/test_box_modifications_api.py": {
+      "reason": "Create synthetic unprojected and legacy audit rows for box modifications, including foreign zone snapshots current writers mask.",
+      "sites": [
+        {"scope": "BoxModificationsAPITests._log", "operation": "create", "fingerprint": "2c95c02271146fa22f7c1348aa0acefc19e1ffa9ea329da6eb9d2a987a8f2daf", "count": 1}
+      ]
+    },
     "backend/apps/audit/test_identity.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
@@ -148,6 +154,12 @@
       "reason": "Create synthetic legacy and scoped journal rows for projection API tests without using production writers.",
       "sites": [
         {"scope": "AuditJournalApiTests._log", "operation": "create", "fingerprint": "1038c2106760dc59dd9eac78eceb04c4310a5f5aa28e240cb1434508a22c1eb0", "count": 1}
+      ]
+    },
+    "backend/apps/audit/test_journal_zone_masking.py": {
+      "reason": "Create stored rows in shapes written before write-time zone masking, which current writers refuse to produce.",
+      "sites": [
+        {"scope": "JournalForeignZoneMaskingTests._log", "operation": "create", "fingerprint": "53c31d2dad7756595a49d7c780d1a0b6acd15c0563ca3b941301c5d4fdaacd71", "count": 1}
       ]
     },
     "backend/apps/audit/tests.py": {
@@ -186,6 +198,12 @@
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
         {"scope": "ClaBox1902Fixture.create_fixture", "operation": "create", "fingerprint": "2926c406680c1e17af51c0c2ef97a0c5e902fd3b43596b49eff5a011e2226edc", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/box_details.py": {
+      "reason": "Write the catalogue-validated box details edit audit row under the Box lock, in the same transaction as the change.",
+      "sites": [
+        {"scope": "update_box_details", "operation": "create", "fingerprint": "ef79bc6d5fdffabcaf30eba5e43164c8b07b6f9bfd69b2dcaac4fe338a4e230f", "count": 1}
       ]
     },
     "backend/apps/cultures/box_donation.py": {
@@ -472,7 +490,7 @@
         {"scope": "WeeklyMeasurementCSVExportAPIView.get", "operation": "create", "fingerprint": "f7a43ecfe6892fd82157954d838d87ef22563ed774dae3bc37170058028a8c51", "count": 1}
       ]
     },
-    "backend/apps/cultures/migrations/0036_per_institution_code_namespaces.py": {
+    "backend/apps/cultures/migrations/0037_per_institution_code_namespaces.py": {
       "reason": "Freeze the already approved box 1902 correction SQL inside the migration.",
       "sites": [
         {"scope": "<module>", "operation": "sql_insert", "fingerprint": "b05aad15bc3e7f247be6c7341cbdc3ebd4f4cf0c0ef332ff7723385051f2b92f", "count": 1}

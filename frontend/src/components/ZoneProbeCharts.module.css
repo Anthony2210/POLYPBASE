@@ -1,0 +1,185 @@
+/*
+ * Zone probe chart section: frame, states, progress bar and legend. Rules keep
+ * the global class names read by tests, zone page styles and QA scripts,
+ * scoped under the section root with :where() so their specificity is
+ * unchanged.
+ */
+@layer components {
+  :where(.root) :global(.probe-series-name i.probe-series-average) {
+    border-top-width: 3px;
+  }
+
+  :where(.root) :global(.probe-series-frame) {
+    position: relative;
+    min-width: 0;
+  }
+
+  /* Zero specificity: on EmptyState, its module rules keep winning ties. */
+  :where(.root) :global(:where(.probe-series-state)) {
+    position: absolute;
+    inset: 22px 16px 26px 44px;
+    display: grid;
+    margin: 0;
+    place-items: center;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-082);
+    pointer-events: none;
+  }
+
+  /* Keeps the message legible where it crosses the target line. */
+  :where(.root) :global(.probe-series-state span) {
+    padding: var(--space-half) var(--space-2);
+    background: var(--color-surface);
+  }
+
+  /* Zero specificity: on InlineError, its module rules keep winning ties. */
+  :where(.root) :global(:where(.probe-series-status)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-080);
+  }
+
+  :where(.root) :global(.probe-series-status p) {
+    margin: 0;
+  }
+
+  :where(.root) :global(.probe-series-progress) {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 2px;
+    overflow: hidden;
+    pointer-events: none;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
+
+  :where(.root) :global(.probe-series-progress.is-loading::after) {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: var(--color-primary);
+    transform-origin: left;
+    animation: probe-series-progress 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes probe-series-progress {
+    from {
+      transform: scaleX(0.15);
+    }
+    to {
+      transform: scaleX(0.85);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.root) :global(.probe-series-progress.is-loading::after) {
+      animation: none;
+      transform: scaleX(0.5);
+    }
+  }
+
+  :where(.root) :global(.probe-series-legend) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-size-ui-080);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.root) :global(.probe-series-legend th),
+  :where(.root) :global(.probe-series-legend td) {
+    padding: 5px var(--space-2);
+    text-align: left;
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.probe-series-legend thead th) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+    font-weight: var(--font-weight-bold);
+    border-top: 0;
+  }
+
+  :where(.root) :global(.probe-series-legend tbody th) {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  :where(.root) :global(.probe-series-legend button) {
+    min-height: 32px;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+  }
+
+  :where(.root) :global(.probe-series-legend button:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+
+  :where(.root) :global(.probe-series-legend td time) {
+    color: var(--color-muted);
+  }
+
+  :where(.root) :global(.probe-series-legend .is-hidden) {
+    color: var(--color-muted);
+  }
+
+  :where(.root) :global(.probe-series-legend .is-hidden .probe-series-name i) {
+    background: var(--color-line-strong);
+  }
+
+  :where(.root)
+    :global(.probe-series-legend .is-hidden .probe-series-name i::before) {
+    border-color: var(--color-line-strong);
+  }
+
+  :where(.root) :global(.probe-series-name) {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+  }
+
+  :where(.root) :global(.probe-series-name small) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+    font-weight: var(--font-weight-medium);
+  }
+
+  /* The swatch repeats the curve's color; slots 9 and 10 add their marker. */
+  :where(.root) :global(.probe-series-name i) {
+    position: relative;
+    width: 22px;
+    height: 0;
+    border-top: 2px solid var(--series-color);
+  }
+
+  :where(.root) :global(.probe-series-name i.probe-series-9::before),
+  :where(.root) :global(.probe-series-name i.probe-series-10::before) {
+    position: absolute;
+    top: -5px;
+    left: 7px;
+    width: 8px;
+    height: 8px;
+    box-sizing: border-box;
+    content: "";
+    background: var(--color-surface);
+    border: 2px solid var(--series-color);
+    border-radius: 50%;
+  }
+}
+
+@layer responsive {
+  @media (max-width: 640px) {
+    :where(.root) :global(.probe-series-legend td time) {
+      display: block;
+    }
+  }
+}

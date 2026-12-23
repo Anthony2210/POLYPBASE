@@ -49,13 +49,16 @@ class BoxAdmin(admin.ModelAdmin):
     )
 
     def has_change_permission(self, request, obj=None):
+        # A merged alias and a transferred Box are read-only.
         return (
-            obj is None or obj.merged_into_id is None
+            obj is None
+            or (obj.merged_into_id is None and obj.status != Box.Status.TRANSFERRED)
         ) and super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
         return (
-            obj is None or obj.merged_into_id is None
+            obj is None
+            or (obj.merged_into_id is None and obj.status != Box.Status.TRANSFERRED)
         ) and super().has_delete_permission(request, obj)
 
     def get_readonly_fields(self, request, obj=None):
@@ -65,7 +68,10 @@ class BoxAdmin(admin.ModelAdmin):
         # audit. Box.save() also never writes the weekday from a full save of
         # a stale instance. Status and its stop fields change only through the
         # lifecycle services, which close the location periods and write the
-        # audit; an inactive box keeps no current location.
+        # audit; an inactive box keeps no current location. Once a box exists,
+        # its notes, volume and entry date change only through the audited
+        # box details edit, which checks the date bounds.
+        details = ("notes", "volume_liters", "entered_on") if obj is not None else ()
         return tuple(super().get_readonly_fields(request, obj)) + (
             "planned_weekday",
             "thermal_zone",
@@ -73,6 +79,7 @@ class BoxAdmin(admin.ModelAdmin):
             "stop_reason",
             "stop_reason_missing_from_history",
             "deactivated_on",
+            *details,
         )
 
 

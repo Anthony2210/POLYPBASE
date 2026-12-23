@@ -72,6 +72,11 @@ export const auditHistory = {
     en: 'Tracking deactivated for {boxCode}',
     ja: '{boxCode}の追跡を停止しました',
   },
+  auditActionBoxDetailsUpdatedText: {
+    fr: 'Informations modifiées pour {boxCode}',
+    en: 'Details updated for {boxCode}',
+    ja: '{boxCode}の基本情報を変更しました',
+  },
   auditActionBoxDnaValidationAddedText: {
     fr: 'ADN validé pour {boxCode}',
     en: 'DNA validated for {boxCode}',

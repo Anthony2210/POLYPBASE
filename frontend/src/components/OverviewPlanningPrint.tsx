@@ -4,6 +4,7 @@ import { getLanguageLocale, type Translator } from '../i18n';
 import type { OverviewBox } from '../types';
 import { formatWeekdayName, PLANNED_WEEKDAYS } from '../utils/weekday';
 import { groupOverviewEntries } from './overviewPlanning';
+import styles from './OverviewPlanningPrint.module.css';
 
 export default function OverviewPlanningPrint({
   boxes,
@@ -35,7 +36,7 @@ export default function OverviewPlanningPrint({
     t,
   );
   return (
-    <section className="overview-print-plan">
+    <section className={`overview-print-plan ${styles.sheet}`}>
       <header>
         <h1>{t('overviewPlanningPrintTitle')}</h1>
         <p>{institution}</p>

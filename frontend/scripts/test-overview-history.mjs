@@ -70,6 +70,7 @@ function loadTrendChart(reactOverrides = {}) {
       './environmentFormat': loadModule('../src/utils/environmentFormat.ts'),
     }),
     '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
+    './BiologicalTrendChart.module.css': { default: { root: 'root' } },
     '../utils/environmentFormat': loadModule(
       '../src/utils/environmentFormat.ts',
     ),
@@ -1637,6 +1638,8 @@ function loadOverview(overrides = {}) {
     ),
     './BiologicalTrendChart': { default: BiologicalTrendChart },
     './ChartWindowControls': { default: ChartWindowControls },
+    './GroupHeading': { default() {}, GroupHeadingCount() {} },
+    './OverviewView.module.css': { default: {} },
     './PageLoader': { default() {} },
     './PolypbaseIcon': { default() {} },
     './OverviewPlanningPage': { default() {}, OverviewBoxLink() {} },

@@ -1,11 +1,12 @@
 import re
+from collections import defaultdict
 from collections.abc import Mapping
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import cached_property
 
 
-from django.db.models import BigIntegerField, Max, Min
+from django.db.models import BigIntegerField, Max, Min, Prefetch
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -22,6 +23,7 @@ from apps.cultures.label_printing import box_label_to_print_reason
 from apps.cultures.models import (
     Box,
     BoxDnaValidation,
+    BoxLocalIdAlias,
     BoxLocation,
     BoxMovement,
     BoxTransfer,
@@ -428,6 +430,7 @@ class BoxListSerializer(serializers.ModelSerializer):
     latest_salinity_psu = serializers.SerializerMethodField()
     current_location_started_at = serializers.SerializerMethodField()
     current_polyp_state = serializers.SerializerMethodField()
+    former_codes = serializers.SerializerMethodField()
     # Permanent physical identity; NULL until initialized. Read-only: no API
     # accepts a Global ID as input to create, reassign or merge a Box.
     global_id = serializers.UUIDField(source="global_identity_id", read_only=True)
@@ -441,6 +444,7 @@ class BoxListSerializer(serializers.ModelSerializer):
             "global_id",
             "global_code",
             "previous_global_code",
+            "former_codes",
             "local_code",
             "box_number",
             "status",
@@ -492,6 +496,25 @@ class BoxListSerializer(serializers.ModelSerializer):
 
     def get_current_polyp_state(self, obj):
         return resolve_current_polyp_state(obj)
+
+    def get_former_codes(self, obj):
+        aliases = getattr(obj, "list_local_id_aliases", None)
+        if aliases is None:
+            aliases = _prefetched_list(obj, "local_id_aliases")
+        if aliases is None:
+            prefetched_by_box = self.context.get("box_list_local_id_aliases")
+            if prefetched_by_box is not None:
+                aliases = prefetched_by_box.get(obj.pk, ())
+        codes = []
+        seen = {obj.global_code} if obj.global_code else set()
+        if obj.previous_global_code and obj.previous_global_code not in seen:
+            seen.add(obj.previous_global_code)
+            codes.append(obj.previous_global_code)
+        for alias in aliases or ():
+            if alias.code and alias.code not in seen:
+                seen.add(alias.code)
+                codes.append(alias.code)
+        return codes
 
     def get_current_location_started_at(self, obj):
         if hasattr(obj, "current_location_started_at_annotation"):
@@ -736,11 +759,50 @@ class BoxDetailSerializer(BoxListSerializer):
         request = self.context.get("request")
         return bool(
             request
+            and obj.status != Box.Status.TRANSFERRED
             and can_edit_dna_validation(
                 user=request.user,
                 organization=obj.organization,
             )
         )
+
+    # Read-only: whether PATCH /api/boxes/<id>/details/ would accept this actor.
+    can_edit_details = serializers.SerializerMethodField()
+
+    def get_can_edit_details(self, obj):
+        from .box_details import can_edit_box_details
+
+        request = self.context.get("request")
+        if (
+            request is None
+            or obj.merged_into_id is not None
+            or obj.status == Box.Status.TRANSFERRED
+        ):
+            return False
+        # Every detail response is scoped to the active institution, as the write.
+        return can_edit_box_details(
+            user=request.user,
+            organization=obj.organization,
+            role=self._active_role(obj),
+        )
+
+    # Read-only: whether that PATCH would also accept a new entry date. A Box
+    # created by a transplant keeps the transplant date as its entry date.
+    can_edit_entered_on = serializers.SerializerMethodField()
+
+    def get_can_edit_entered_on(self, obj):
+        from .box_details import is_created_by_transplant
+
+        return self.get_can_edit_details(obj) and not is_created_by_transplant(obj)
+
+    def _active_role(self, obj):
+        # One membership lookup per box, shared by the role-based capabilities.
+        roles = self.__dict__.setdefault("_active_roles", {})
+        if obj.pk not in roles:
+            roles[obj.pk] = get_active_measurement_role(
+                user=self.context["request"].user, organization=obj.organization
+            )
+        return roles[obj.pk]
 
     tags = IdentificationTagSerializer(many=True, read_only=True)
     temperature_history = serializers.SerializerMethodField()
@@ -875,16 +937,18 @@ class BoxDetailSerializer(BoxListSerializer):
             "incoming_subcultures",
             "dna_validation",
             "can_edit_dna_validation",
+            "can_edit_details",
+            "can_edit_entered_on",
         ]
 
     def get_can_create_measurement(self, obj):
         request = self.context.get("request")
-        if request is None or obj.status == Box.Status.INACTIVE:
+        if request is None or obj.status in (
+            Box.Status.INACTIVE,
+            Box.Status.TRANSFERRED,
+        ):
             return False
-        role = get_active_measurement_role(
-            user=request.user,
-            organization=obj.organization,
-        )
+        role = self._active_role(obj)
         return role in {
             OrganizationMembership.Role.ADMIN,
             OrganizationMembership.Role.LAB_TECHNICIAN,
@@ -1332,7 +1396,9 @@ class SubcultureEventSerializer(serializers.ModelSerializer):
 
     def get_children(self, obj):
         child_boxes = self.context.get("child_boxes")
+        serializer_context = {}
         if child_boxes is None:
+            organization_id = obj.parent_box.organization_id
             child_rows = (
                 obj.allocations.all()
                 if obj.occurred_at is not None
@@ -1341,16 +1407,44 @@ class SubcultureEventSerializer(serializers.ModelSerializer):
             child_boxes = [
                 lineage.child_box
                 for lineage in child_rows.filter(
-                    child_box__organization_id=obj.parent_box.organization_id
-                ).select_related(
+                    child_box__organization_id=organization_id
+                )
+                .select_related(
                     "child_box",
                     "child_box__organization",
                     "child_box__strain",
                     "child_box__strain__species",
                     "child_box__thermal_zone",
                 )
+                .prefetch_related(
+                    Prefetch(
+                        "child_box__local_id_aliases",
+                        queryset=BoxLocalIdAlias.objects.filter(
+                            box__organization_id=organization_id
+                        ).order_by("pk"),
+                        to_attr="list_local_id_aliases",
+                    )
+                )
             ]
-        return BoxListSerializer(child_boxes, many=True).data
+        else:
+            missing = [
+                box
+                for box in child_boxes
+                if not hasattr(box, "list_local_id_aliases")
+                and _prefetched_list(box, "local_id_aliases") is None
+            ]
+            if missing:
+                organization_id = obj.parent_box.organization_id
+                aliases_by_box = defaultdict(list)
+                for alias in BoxLocalIdAlias.objects.filter(
+                    box_id__in=[box.pk for box in missing],
+                    box__organization_id=organization_id,
+                ).order_by("pk"):
+                    aliases_by_box[alias.box_id].append(alias)
+                serializer_context["box_list_local_id_aliases"] = aliases_by_box
+        return BoxListSerializer(
+            child_boxes, many=True, context=serializer_context
+        ).data
 
 
 def salinity_editable_until(measurement):

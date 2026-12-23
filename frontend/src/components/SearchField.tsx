@@ -14,6 +14,7 @@ export default function SearchField({
   expanded,
   clearLabel,
   onChange,
+  onFocus,
   onKeyDown,
   onSubmit,
   value,
@@ -25,6 +26,7 @@ export default function SearchField({
   expanded?: boolean;
   clearLabel?: string;
   onChange: (value: string) => void;
+  onFocus?: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   onSubmit?: () => void;
   value: string;
@@ -58,6 +60,7 @@ export default function SearchField({
           placeholder={labels.placeholder}
           type="search"
           onChange={(event) => onChange(event.target.value)}
+          onFocus={onFocus}
           onKeyDown={onKeyDown}
         />
         <PolypbaseIcon name="search" size={17} />

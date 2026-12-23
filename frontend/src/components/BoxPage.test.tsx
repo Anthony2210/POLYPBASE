@@ -952,6 +952,58 @@ describe('BoxPage header actions by layout', () => {
   });
 });
 
+describe('BoxPage on a transferred box', () => {
+  const admin = () =>
+    makeProfile({
+      memberships: [
+        {
+          organization: { id: 1, name: 'Demo Lab', slug: 'demo-lab' },
+          role: 'admin',
+          role_label: 'Administrateur',
+          is_responsable: false,
+        },
+      ],
+    });
+
+  it.each(['desktop', 'tablet', 'phone'] as const)(
+    'offers an admin on %s no QR, action or weekday editor and no notice',
+    async (current) => {
+      layout = current;
+      try {
+        const t = createTranslator('fr');
+        const box = {
+          ...makeBox({ status: 'transferred', thermal_zone: null }),
+          qr_image_url: '/api/boxes/17/qr.svg',
+          scan_url: '/bac/demo-box',
+        };
+        const { container, header } = await renderBoxPageView({
+          box,
+          profile: admin(),
+        });
+        expect(
+          container
+            .querySelector('header[data-layout]')
+            ?.getAttribute('data-tone'),
+        ).toBe('transferred');
+        // Exposed to screen readers like every other box status.
+        expect(
+          header.getByText('Suivi : Transférée').classList.contains('sr-only'),
+        ).toBe(true);
+        expect(header.queryAllByRole('button')).toEqual([]);
+        expect(screen.queryByRole('note')).toBeNull();
+        expect(
+          screen.queryByText(/transférée à une autre structure/),
+        ).toBeNull();
+        expect(
+          screen.queryByRole('heading', { name: t('newMeasurement') }),
+        ).toBeNull();
+      } finally {
+        layout = 'tablet';
+      }
+    },
+  );
+});
+
 describe('BoxPage measurement form', () => {
   function emptyMeasurementBox(): BoxDetail {
     return {

@@ -34,8 +34,9 @@ timeline shows it once. Stored movements and periods are never rewritten
 
 Movement creation and correction audits retain the movement and its recorded
 instant, but omit foreign zone identities from new entries. The Administration
-and personal activity APIs mask existing audit descriptions and metadata on
-read, without changing stored rows. When a legacy zone label has no verifiable
+and personal activity APIs and both audit journals mask existing audit
+descriptions, metadata and correction comparisons on read, without changing
+stored rows or journal projections. When a legacy zone label has no verifiable
 zone ID, it is withheld; the audit event and any recorded movement instant
 remain visible. An audit receipt does not create a new movement.
 

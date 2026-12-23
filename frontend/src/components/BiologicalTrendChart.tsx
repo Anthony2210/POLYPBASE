@@ -42,6 +42,7 @@ import {
   resolveChartLocationPeriods,
   type ChartLocation,
 } from '../utils/chartLocations';
+import styles from './BiologicalTrendChart.module.css';
 
 export type TrendMeasurement = {
   id: number | string;
@@ -475,6 +476,7 @@ export function countAxisMaximum(counts: Iterable<number | null | undefined>) {
 export default function BiologicalTrendChart({
   compact = false,
   endDate,
+  fitContent = false,
   events = [],
   labels,
   loadedEvents = events,
@@ -489,6 +491,7 @@ export default function BiologicalTrendChart({
 }: {
   compact?: boolean;
   endDate: string;
+  fitContent?: boolean;
   events?: TrendEvent[];
   labels: TrendLabels;
   // Supply the full history if the caller prefilters events for plot geometry.
@@ -1042,7 +1045,7 @@ export default function BiologicalTrendChart({
 
   return (
     <div
-      className={`bio-trend${compact ? ' is-compact' : ''}${layout.responsive ? ' is-responsive' : ''}`}
+      className={`bio-trend ${styles.root}${compact ? ' is-compact' : ''}${compact && fitContent ? ` ${styles.fitContent}` : ''}${layout.responsive ? ' is-responsive' : ''}`}
     >
       <div ref={canvasRef} className="bio-trend-canvas">
         {/* biome-ignore lint/a11y/useSemanticElements: The SVG groups the named plot controls; a fieldset cannot replace the SVG root. */}

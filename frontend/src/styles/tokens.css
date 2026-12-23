@@ -37,6 +37,8 @@
   --palette-red-700: #b94336;
   --palette-red-800: #8f3028;
 
+  --palette-violet-600: #6b46c1;
+
   --font-body: "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif;
   --font-display:
     "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
@@ -115,6 +117,8 @@
   --color-danger: var(--palette-red-600);
   --color-danger-hover: var(--palette-red-700);
   --color-danger-soft: var(--palette-red-50);
+  /* A transferred box left the institution: distinct from inactive and danger. */
+  --color-transferred: var(--palette-violet-600);
 
   /* Scientific colors stay fixed even when a theme changes the UI accent. */
   --color-data-polyps: var(--palette-cyan-600);
@@ -139,6 +143,7 @@
 
   --radius-xs: 4px;
   --radius-sm: 6px;
+  --radius-control-inset: 5px;
   --radius-md: 8px;
   --radius-pill: 999px;
   --radius-circle: 50%;

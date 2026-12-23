@@ -1,0 +1,15 @@
+@layer pages {
+  .heading {
+    grid-column: 1 / -1;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-ui-100);
+  }
+
+  .count {
+    margin-inline-start: var(--space-2);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-076);
+    font-variant-numeric: tabular-nums;
+  }
+}

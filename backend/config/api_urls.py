@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.audit.box_modifications_api import BoxModificationsAPIView
 from apps.audit.journal_api import AdminAuditJournalAPIView, PersonalAuditJournalAPIView
 from apps.accounts.api_views import (
     AdminAuditLogLinkedAPIView,
@@ -34,6 +35,7 @@ from apps.cultures.missing_measurement_weeks_api import (
     BoxMissingMeasurementWeeksAPIView,
 )
 from apps.cultures.label_printing_api import BoxLabelPrintConfirmationAPIView
+from apps.cultures.box_details_api import BoxDetailsAPIView
 from apps.cultures.dna_validation_api import (
     BoxDnaValidationAPIView,
     BoxDnaValidationRevokeAPIView,
@@ -350,6 +352,11 @@ urlpatterns = [
     ),
     path("boxes/<int:pk>/", BoxDetailAPIView.as_view(), name="api_box_detail"),
     path(
+        "boxes/<int:box_id>/modifications/",
+        BoxModificationsAPIView.as_view(),
+        name="api_box_modifications",
+    ),
+    path(
         "boxes/<int:box_id>/history/",
         BoxHistoryAPIView.as_view(),
         name="api_box_history",
@@ -409,6 +416,11 @@ urlpatterns = [
         "boxes/planned-weekday/bulk/",
         BoxBulkPlannedWeekdayAPIView.as_view(),
         name="api_box_bulk_planned_weekday",
+    ),
+    path(
+        "boxes/<int:box_id>/details/",
+        BoxDetailsAPIView.as_view(),
+        name="api_box_details",
     ),
     path(
         "boxes/<int:box_id>/planned-weekday/",

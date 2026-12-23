@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as scales from 'd3-scale';
 import * as shapes from 'd3-shape';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
 
 function load(path, dependencies = {}) {
   const { outputText } = ts.transpileModule(
@@ -186,6 +187,7 @@ function chartHarness() {
       './environmentFormat': utility('environmentFormat'),
     }),
     '../utils/chartLocations': utility('chartLocations'),
+    './BiologicalTrendChart.module.css': { default: { root: 'root' } },
     '../utils/temperatureGeometry': utility('temperatureGeometry'),
     '../utils/environmentFormat': utility('environmentFormat'),
   });
@@ -1399,12 +1401,14 @@ for (const [language, catalog] of [
 }
 
 test('movement chart lines and labels use the existing red token for exact and reconstructed events', () => {
-  const css = readFileSync(
-    new URL(
-      '../src/styles/components/biological-trend-chart.css',
-      import.meta.url,
+  const css = globalSelectorText(
+    readFileSync(
+      new URL(
+        '../src/components/BiologicalTrendChart.module.css',
+        import.meta.url,
+      ),
+      'utf8',
     ),
-    'utf8',
   );
   assert.match(
     css,
