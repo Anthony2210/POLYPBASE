@@ -1,0 +1,685 @@
+"""Admin edit of a Box's notes, volume and entry date."""
+
+from datetime import date, datetime, timedelta, timezone as dt_timezone
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import OrganizationMembership
+from apps.audit.models import AuditLog
+from apps.audit.services import serialize_business_details
+from apps.measurements.models import BiologicalMeasurement
+from apps.organizations.models import Organization
+from apps.taxonomy.models import Species, Strain
+
+from .models import Box, ThermalZone
+
+Role = OrganizationMembership.Role
+EVENT = "box_details_updated"
+
+
+class BoxDetailsTestBase(TestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.org = Organization.objects.create(name="Details laboratory")
+        self.other_org = Organization.objects.create(name="Other details laboratory")
+        self.admin = users.create_user(
+            username="details_admin",
+            email="details_admin@example.org",
+            first_name="Ada",
+            last_name="Admin",
+        )
+        self.technician = users.create_user(
+            username="details_tech", email="details_tech@example.org"
+        )
+        self.viewer = users.create_user(
+            username="details_viewer", email="details_viewer@example.org"
+        )
+        self.other_admin = users.create_user(
+            username="details_other", email="details_other@example.org"
+        )
+        self.inactive_admin = users.create_user(
+            username="details_former", email="details_former@example.org"
+        )
+        for user, org, role, active in (
+            (self.admin, self.org, Role.ADMIN, True),
+            (self.technician, self.org, Role.LAB_TECHNICIAN, True),
+            (self.viewer, self.org, Role.VIEWER, True),
+            (self.other_admin, self.other_org, Role.ADMIN, True),
+            (self.inactive_admin, self.org, Role.ADMIN, False),
+        ):
+            OrganizationMembership.objects.create(
+                user=user, organization=org, role=role, is_active=active
+            )
+        self.zone = ThermalZone.objects.create(organization=self.org, name="Zone D")
+        species = Species.objects.create(
+            scientific_name="Aurelia details", genus_species_code="ADT"
+        )
+        self.strain = Strain.objects.create(
+            species=species, organization=self.org, code="ADT-QA-1"
+        )
+        self.box = self.make_box(
+            "ADT-QA-1.001",
+            notes="Initial notes",
+            volume_liters=Decimal("2.50"),
+            entered_on=date(2026, 3, 2),
+        )
+
+    def make_box(self, code, **fields):
+        fields.setdefault("thermal_zone", self.zone)
+        return Box.objects.create(
+            organization=self.org,
+            strain=self.strain,
+            global_code=code,
+            box_number=code.rsplit(".", 1)[1],
+            **fields,
+        )
+
+    def measure(self, measured_on, *, box=None):
+        return BiologicalMeasurement.objects.create(
+            box=box or self.box,
+            measured_on=measured_on,
+            polyp_count=0,
+            ephyrae_count=0,
+        )
+
+    def patch(self, user, body, *, box=None, org=None):
+        self.client.force_login(user)
+        return self.client.patch(
+            reverse("api_box_details", args=[(box or self.box).pk]),
+            data=body,
+            content_type="application/json",
+            HTTP_X_ORGANIZATION_ID=str((org or self.org).pk),
+        )
+
+    def audits(self):
+        return AuditLog.objects.filter(metadata__event=EVENT)
+
+
+class BoxDetailsPermissionTests(BoxDetailsTestBase):
+    body = {"notes": "Changed", "expected": {"notes": "Initial notes"}}
+
+    def assert_unchanged(self):
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Initial notes")
+        self.assertFalse(self.audits().exists())
+
+    def test_admin_edits_and_gets_the_box_detail(self):
+        response = self.patch(self.admin, self.body)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["notes"], "Changed")
+        self.assertIs(response.json()["can_edit_details"], True)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Changed")
+
+    def test_technician_viewer_and_inactive_admin_are_refused(self):
+        for user, status in (
+            (self.technician, 403),
+            (self.viewer, 403),
+            # A deactivated membership grants no access to the institution.
+            (self.inactive_admin, 403),
+        ):
+            with self.subTest(user=user.username):
+                self.assertEqual(self.patch(user, self.body).status_code, status)
+        self.assert_unchanged()
+
+    def test_anonymous_is_refused(self):
+        response = self.client.patch(
+            reverse("api_box_details", args=[self.box.pk]),
+            data=self.body,
+            content_type="application/json",
+            HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+        )
+        self.assertIn(response.status_code, (401, 403))
+        self.assert_unchanged()
+
+    def test_other_institution_box_is_not_found(self):
+        # Admin of another institution, acting in that institution.
+        response = self.patch(self.other_admin, self.body, org=self.other_org)
+        self.assertEqual(response.status_code, 404)
+        # And the other institution's header is refused for a non-member.
+        response = self.patch(self.admin, self.body, org=self.other_org)
+        self.assertEqual(response.status_code, 403)
+        self.assert_unchanged()
+
+    def test_merged_box_is_not_found(self):
+        survivor = self.make_box("ADT-QA-1.002")
+        merged = self.make_box("ADT-QA-1.003", notes="Old")
+        Box.objects.filter(pk=merged.pk).update(
+            merged_into=survivor, status=Box.Status.INACTIVE, thermal_zone=None
+        )
+        response = self.patch(
+            self.admin, {"notes": "x", "expected": {"notes": "Old"}}, box=merged
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(self.audits().exists())
+
+    def test_inactive_and_pending_boxes_can_be_edited(self):
+        # Like the planned weekday, the edit does not depend on the status.
+        for code, box_status in (
+            ("ADT-QA-1.004", Box.Status.INACTIVE),
+            ("ADT-QA-1.005", Box.Status.PENDING_REVIEW),
+        ):
+            with self.subTest(status=box_status):
+                box = self.make_box(code, status=box_status, thermal_zone=None)
+                response = self.patch(
+                    self.admin,
+                    {"notes": "Edited", "expected": {"notes": ""}},
+                    box=box,
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+
+
+class BoxDetailsCapabilityTests(BoxDetailsTestBase):
+    def detail(self, user, org=None):
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse("api_box_detail", args=[self.box.pk]),
+            HTTP_X_ORGANIZATION_ID=str((org or self.org).pk),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def test_only_active_admins_of_the_institution_can_edit(self):
+        self.assertIs(self.detail(self.admin)["can_edit_details"], True)
+        self.assertIs(self.detail(self.technician)["can_edit_details"], False)
+        self.assertIs(self.detail(self.viewer)["can_edit_details"], False)
+
+    def test_superuser_follows_the_other_admin_box_actions(self):
+        # user_can_administer_organization admits a superuser without membership.
+        superuser = get_user_model().objects.create_superuser(
+            username="details_root", email="details_root@example.org"
+        )
+        self.assertIs(self.detail(superuser)["can_edit_details"], True)
+        self.client.force_login(superuser)
+        response = self.client.patch(
+            reverse("api_box_details", args=[self.box.pk]),
+            data={"notes": "Root", "expected": {"notes": "Initial notes"}},
+            content_type="application/json",
+            HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_capability_costs_no_extra_query_on_an_active_box(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        self.detail(self.admin)  # Initialize preferences.
+        with CaptureQueriesContext(connection) as queries:
+            self.detail(self.admin)
+        role_reads = [
+            query["sql"]
+            for query in queries.captured_queries
+            if query["sql"].startswith(
+                'SELECT "accounts_organizationmembership"."role"'
+            )
+        ]
+        self.assertEqual(len(role_reads), 1, role_reads)
+
+    def test_detail_exposes_empty_and_zero_volume_distinctly(self):
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=None)
+        self.assertIsNone(self.detail(self.admin)["volume_liters"])
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=Decimal("0"))
+        self.assertEqual(self.detail(self.admin)["volume_liters"], "0.00")
+
+
+class BoxDetailsValidationTests(BoxDetailsTestBase):
+    def assert_refused(self, body, status=400):
+        response = self.patch(self.admin, body)
+        self.assertEqual(response.status_code, status, response.content)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Initial notes")
+        self.assertEqual(self.box.volume_liters, Decimal("2.50"))
+        self.assertEqual(self.box.entered_on, date(2026, 3, 2))
+        self.assertFalse(self.audits().exists())
+        return response.json()
+
+    def test_unknown_fields_are_refused(self):
+        for body in (
+            {
+                "status": "inactive",
+                "notes": "x",
+                "expected": {"notes": "Initial notes"},
+            },
+            {"notes": "x", "expected": {"notes": "Initial notes", "strain": 1}},
+            {"planned_weekday": 3, "expected": {}},
+        ):
+            with self.subTest(body=body):
+                self.assert_refused(body)
+
+    def test_each_edited_field_needs_exactly_its_expected_value(self):
+        payload = self.assert_refused({"notes": "x", "expected": {}})
+        self.assertIn("notes", payload["expected"])
+        payload = self.assert_refused(
+            {
+                "notes": "x",
+                "expected": {"notes": "Initial notes", "volume_liters": None},
+            }
+        )
+        self.assertIn("volume_liters", payload["expected"])
+        self.assert_refused({"notes": "x"})
+        self.assert_refused({"expected": {}})
+        self.assert_refused({})
+        self.assert_refused([])
+
+    def test_invalid_values_are_refused(self):
+        for field, value, previous in (
+            ("volume_liters", "1000", "2.50"),
+            ("volume_liters", "1.234", "2.50"),
+            ("volume_liters", "abc", "2.50"),
+            ("volume_liters", True, "2.50"),
+            ("entered_on", None, "2026-03-02"),
+            ("entered_on", "not a date", "2026-03-02"),
+            ("notes", None, "Initial notes"),
+        ):
+            with self.subTest(field=field, value=value):
+                self.assert_refused({field: value, "expected": {field: previous}})
+
+    def test_future_entry_date_is_refused_with_its_stable_code(self):
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        payload = self.assert_refused(
+            {
+                "entered_on": tomorrow.isoformat(),
+                "expected": {"entered_on": "2026-03-02"},
+            }
+        )
+        self.assertEqual(payload["code"], "box_entered_on_in_future")
+        self.assertIn("entered_on", payload)
+
+    def test_entry_date_today_is_accepted(self):
+        today = timezone.localdate()
+        response = self.patch(
+            self.admin,
+            {"entered_on": today.isoformat(), "expected": {"entered_on": "2026-03-02"}},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.entered_on, today)
+
+    def test_today_uses_the_paris_laboratory_date(self):
+        # 23:30 UTC on 1 April is already 2 April in Paris (UTC+2).
+        late_utc = datetime(2026, 4, 1, 23, 30, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=late_utc):
+            accepted = self.patch(
+                self.admin,
+                {"entered_on": "2026-04-02", "expected": {"entered_on": "2026-03-02"}},
+            )
+            self.assertEqual(accepted.status_code, 200, accepted.content)
+            refused = self.patch(
+                self.admin,
+                {"entered_on": "2026-04-03", "expected": {"entered_on": "2026-04-02"}},
+            )
+            self.assertEqual(refused.status_code, 400, refused.content)
+            self.assertEqual(refused.json()["code"], "box_entered_on_in_future")
+
+    def test_entry_date_after_the_first_measurement_is_refused(self):
+        self.measure(date(2026, 3, 9))
+        self.measure(date(2026, 3, 20))
+        payload = self.assert_refused(
+            {"entered_on": "2026-03-10", "expected": {"entered_on": "2026-03-02"}}
+        )
+        self.assertEqual(payload["code"], "box_entered_on_after_first_measurement")
+        self.assertEqual(payload["first_measurement_on"], "2026-03-09")
+
+    def test_duplicate_measurements_also_bound_the_entry_date(self):
+        canonical = self.measure(date(2026, 3, 11))
+        BiologicalMeasurement.objects.create(
+            box=self.box,
+            measured_on=date(2026, 3, 9),
+            polyp_count=1,
+            ephyrae_count=0,
+            duplicate_of=canonical,
+        )
+        payload = self.assert_refused(
+            {"entered_on": "2026-03-10", "expected": {"entered_on": "2026-03-02"}}
+        )
+        self.assertEqual(payload["first_measurement_on"], "2026-03-09")
+
+    def test_entry_date_on_or_before_the_first_measurement_is_accepted(self):
+        self.measure(date(2026, 3, 9))
+        for value, previous in (
+            ("2026-03-09", "2026-03-02"),
+            ("2026-01-05", "2026-03-09"),
+        ):
+            with self.subTest(value=value):
+                response = self.patch(
+                    self.admin,
+                    {"entered_on": value, "expected": {"entered_on": previous}},
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+
+    def test_unknown_entry_date_can_be_recorded(self):
+        box = self.make_box("ADT-QA-1.006")
+        response = self.patch(
+            self.admin,
+            {"entered_on": "2026-02-01", "expected": {"entered_on": None}},
+            box=box,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        audit = self.audits().get()
+        self.assertEqual(
+            audit.metadata["modifications"],
+            {"date_entree": {"avant": None, "apres": "2026-02-01"}},
+        )
+
+    def test_unchanged_entry_date_is_not_checked_against_legacy_records(self):
+        # A legacy inconsistency does not block editing another field.
+        self.measure(date(2026, 2, 1))
+        response = self.patch(
+            self.admin,
+            {
+                "notes": "Only notes",
+                "entered_on": "2026-03-02",
+                "expected": {"notes": "Initial notes", "entered_on": "2026-03-02"},
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        audit = self.audits().get()
+        self.assertEqual(set(audit.metadata["modifications"]), {"note"})
+
+
+class BoxDetailsVolumeTests(BoxDetailsTestBase):
+    def set_volume(self, value, previous):
+        return self.patch(
+            self.admin,
+            {"volume_liters": value, "expected": {"volume_liters": previous}},
+        )
+
+    def test_empty_volume_is_unknown_and_never_zero(self):
+        for empty in (None, ""):
+            with self.subTest(empty=empty):
+                Box.objects.filter(pk=self.box.pk).update(volume_liters=Decimal("2.50"))
+                AuditLog.objects.filter(metadata__event=EVENT).delete()
+                response = self.set_volume(empty, "2.50")
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertIsNone(response.json()["volume_liters"])
+                self.box.refresh_from_db()
+                self.assertIsNone(self.box.volume_liters)
+                self.assertEqual(
+                    self.audits().get().metadata["modifications"],
+                    {"volume_litres": {"avant": "2.50", "apres": None}},
+                )
+
+    def test_zero_is_a_real_volume_distinct_from_empty(self):
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=None)
+        response = self.set_volume("0", None)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["volume_liters"], "0.00")
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.volume_liters, Decimal("0.00"))
+        first = self.audits().get()
+        self.assertEqual(
+            first.metadata["modifications"],
+            {"volume_litres": {"avant": None, "apres": "0.00"}},
+        )
+        # And back to unknown: 0 -> empty is a real change too.
+        response = self.set_volume(None, "0.00")
+        self.assertEqual(response.status_code, 200, response.content)
+        last = self.audits().exclude(pk=first.pk).get()
+        self.assertEqual(
+            last.metadata["modifications"],
+            {"volume_litres": {"avant": "0.00", "apres": None}},
+        )
+
+    def test_negative_zero_is_stored_and_expected_as_zero(self):
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=Decimal("0"))
+        response = self.set_volume("-0", "-0.00")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(self.audits().exists())
+
+    def test_equal_decimals_are_not_a_conflict(self):
+        response = self.set_volume("3", "2.5")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.volume_liters, Decimal("3.00"))
+
+
+class BoxDetailsWriteTests(BoxDetailsTestBase):
+    def test_partial_update_writes_one_audit_with_before_and_after(self):
+        older = self.make_box("ADT-QA-1.007")
+        # An earlier audited edit of another box must stay untouched.
+        earlier = self.patch(
+            self.admin, {"notes": "Older", "expected": {"notes": ""}}, box=older
+        )
+        self.assertEqual(earlier.status_code, 200, earlier.content)
+        measurement = self.measure(date(2026, 3, 9))
+        before_audits = list(AuditLog.objects.order_by("pk").values())
+        before_measurement = (
+            BiologicalMeasurement.objects.filter(pk=measurement.pk).values().get()
+        )
+        response = self.patch(
+            self.admin,
+            {
+                "notes": "  New notes  ",
+                "volume_liters": "0.75",
+                "entered_on": "2026-03-01",
+                "expected": {
+                    "notes": "Initial notes",
+                    "volume_liters": "2.50",
+                    "entered_on": "2026-03-02",
+                },
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "New notes")
+        self.assertEqual(self.box.volume_liters, Decimal("0.75"))
+        self.assertEqual(self.box.entered_on, date(2026, 3, 1))
+        audit = self.audits().get(metadata__box_id=self.box.pk)
+        self.assertEqual(audit.organization_id, self.org.pk)
+        self.assertEqual(audit.user_id, self.admin.pk)
+        self.assertEqual(audit.action, AuditLog.Action.UPDATE)
+        self.assertEqual(audit.object_type, "box")
+        self.assertEqual(audit.object_id, self.box.global_code)
+        self.assertEqual(audit.metadata["box_id"], self.box.pk)
+        self.assertEqual(
+            audit.metadata["modifications"],
+            {
+                "date_entree": {"avant": "2026-03-02", "apres": "2026-03-01"},
+                "volume_litres": {"avant": "2.50", "apres": "0.75"},
+                "note": {"avant": "Initial notes", "apres": "New notes"},
+            },
+        )
+        self.assertEqual(
+            audit.metadata["catalogue_action"],
+            {
+                "code": EVENT,
+                "fact_schema_version": 1,
+                "facts": {"boxCode": self.box.global_code},
+            },
+        )
+        # Past audits and measurements are never modified.
+        self.assertEqual(
+            list(AuditLog.objects.exclude(pk=audit.pk).order_by("pk").values()),
+            before_audits,
+        )
+        self.assertEqual(
+            BiologicalMeasurement.objects.filter(pk=measurement.pk).values().get(),
+            before_measurement,
+        )
+        older.refresh_from_db()
+        self.assertEqual(older.notes, "Older")
+
+    def test_only_changed_fields_are_audited(self):
+        response = self.patch(
+            self.admin,
+            {
+                "notes": "Initial notes",
+                "volume_liters": "4.00",
+                "expected": {"notes": "Initial notes", "volume_liters": "2.50"},
+            },
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            self.audits().get().metadata["modifications"],
+            {"volume_litres": {"avant": "2.50", "apres": "4.00"}},
+        )
+
+    def test_no_change_writes_nothing(self):
+        with patch.object(Box, "save", autospec=True) as save:
+            response = self.patch(
+                self.admin,
+                {
+                    "notes": "Initial notes",
+                    "volume_liters": "2.5",
+                    "entered_on": "2026-03-02",
+                    "expected": {
+                        "notes": "Initial notes",
+                        "volume_liters": "2.50",
+                        "entered_on": "2026-03-02",
+                    },
+                },
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        save.assert_not_called()
+        self.assertFalse(self.audits().exists())
+
+    def test_notes_can_be_cleared(self):
+        response = self.patch(
+            self.admin, {"notes": "   ", "expected": {"notes": "Initial notes"}}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "")
+        self.assertEqual(
+            self.audits().get().metadata["modifications"],
+            {"note": {"avant": "Initial notes", "apres": ""}},
+        )
+
+    def test_stale_expected_value_is_a_conflict_with_current_values(self):
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=Decimal("0"))
+        response = self.patch(
+            self.admin,
+            {
+                "notes": "Mine",
+                "volume_liters": "1.00",
+                "expected": {"notes": "Initial notes", "volume_liters": None},
+            },
+        )
+        self.assertEqual(response.status_code, 409, response.content)
+        payload = response.json()
+        self.assertEqual(payload["code"], "box_details_changed")
+        self.assertEqual(payload["fields"], ["volume_liters"])
+        self.assertEqual(
+            payload["current"],
+            {
+                "notes": "Initial notes",
+                "volume_liters": "0.00",
+                "entered_on": "2026-03-02",
+            },
+        )
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Initial notes")
+        self.assertFalse(self.audits().exists())
+
+    def test_notes_expectation_is_exact(self):
+        Box.objects.filter(pk=self.box.pk).update(notes="Initial notes ")
+        response = self.patch(
+            self.admin, {"notes": "x", "expected": {"notes": "Initial notes"}}
+        )
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json()["current"]["notes"], "Initial notes ")
+
+    def test_audit_failure_rolls_back_the_change(self):
+        with patch(
+            "apps.cultures.box_details.AuditLog.objects.create",
+            side_effect=RuntimeError("audit failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.patch(
+                    self.admin,
+                    {"notes": "Lost", "expected": {"notes": "Initial notes"}},
+                )
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Initial notes")
+        self.assertFalse(self.audits().exists())
+
+    def test_admin_demoted_before_the_lock_writes_nothing(self):
+        from . import box_details
+
+        original = box_details._locked_box
+
+        def demote_then_lock(box, **kwargs):
+            OrganizationMembership.objects.filter(user=self.admin).update(
+                role=Role.VIEWER
+            )
+            return original(box, **kwargs)
+
+        with patch.object(box_details, "_locked_box", side_effect=demote_then_lock):
+            response = self.patch(
+                self.admin, {"notes": "Late", "expected": {"notes": "Initial notes"}}
+            )
+        self.assertEqual(response.status_code, 403, response.content)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.notes, "Initial notes")
+        self.assertFalse(self.audits().exists())
+
+
+class BoxDetailsJournalTests(BoxDetailsTestBase):
+    def edit(self, body):
+        response = self.patch(self.admin, body)
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def journal(self, name):
+        self.client.force_login(self.admin)
+        response = self.client.get(
+            reverse(name) + "?period=all&type=" + EVENT,
+            HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["results"]
+
+    def test_both_journals_render_the_action_and_before_after(self):
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=None)
+        self.edit(
+            {
+                "notes": "Second notes",
+                "volume_liters": "0",
+                "entered_on": "2026-03-01",
+                "expected": {
+                    "notes": "Initial notes",
+                    "volume_liters": None,
+                    "entered_on": "2026-03-02",
+                },
+            }
+        )
+        for name in ("api_account_audit_journal", "api_profile_journal"):
+            with self.subTest(journal=name):
+                rows = self.journal(name)
+                self.assertEqual(len(rows), 1)
+                row = rows[0]
+                self.assertEqual(row["action_code"], EVENT)
+                self.assertEqual(row["group"], "boxes")
+                self.assertEqual(
+                    row["sentence_key"], "auditActionBoxDetailsUpdatedText"
+                )
+                self.assertFalse(row["sentence_facts_missing"])
+                self.assertEqual(row["box"]["code"], self.box.global_code)
+                self.assertEqual(
+                    row["details"],
+                    {
+                        "date_entree": {"before": "2026-03-02", "after": "2026-03-01"},
+                        # Empty and 0 stay distinct.
+                        "volume_litres": {"before": None, "after": "0.00"},
+                        "note": {"before": "Initial notes", "after": "Second notes"},
+                    },
+                )
+
+    def test_cleared_notes_render_as_empty_and_unsafe_notes_are_omitted(self):
+        self.edit({"notes": "", "expected": {"notes": "Initial notes"}})
+        self.edit({"notes": "See https://example.org", "expected": {"notes": ""}})
+        rows = self.journal("api_account_audit_journal")
+        details = sorted((row["details"] for row in rows), key=len)
+        self.assertEqual(
+            details, [{}, {"note": {"before": "Initial notes", "after": None}}]
+        )
+
+    def test_box_history_business_details_show_the_modifications(self):
+        self.edit({"volume_liters": "0", "expected": {"volume_liters": "2.50"}})
+        details = serialize_business_details(self.audits().get())
+        self.assertIn("volume_litres", str(details))
+        self.assertIn("0.00", str(details))

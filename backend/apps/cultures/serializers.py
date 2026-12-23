@@ -742,6 +742,31 @@ class BoxDetailSerializer(BoxListSerializer):
             )
         )
 
+    # Read-only: whether PATCH /api/boxes/<id>/details/ would accept this actor.
+    can_edit_details = serializers.SerializerMethodField()
+
+    def get_can_edit_details(self, obj):
+        from .box_details import is_box_details_editor
+
+        request = self.context.get("request")
+        if request is None or obj.merged_into_id is not None:
+            return False
+        # Every detail response is scoped to the active institution, as the write.
+        return is_box_details_editor(
+            user=request.user,
+            organization=obj.organization,
+            role=self._active_role(obj),
+        )
+
+    def _active_role(self, obj):
+        # One membership lookup per box, shared by the role-based capabilities.
+        roles = self.__dict__.setdefault("_active_roles", {})
+        if obj.pk not in roles:
+            roles[obj.pk] = get_active_measurement_role(
+                user=self.context["request"].user, organization=obj.organization
+            )
+        return roles[obj.pk]
+
     tags = IdentificationTagSerializer(many=True, read_only=True)
     temperature_history = serializers.SerializerMethodField()
     lineage = serializers.SerializerMethodField()
@@ -875,16 +900,14 @@ class BoxDetailSerializer(BoxListSerializer):
             "incoming_subcultures",
             "dna_validation",
             "can_edit_dna_validation",
+            "can_edit_details",
         ]
 
     def get_can_create_measurement(self, obj):
         request = self.context.get("request")
         if request is None or obj.status == Box.Status.INACTIVE:
             return False
-        role = get_active_measurement_role(
-            user=request.user,
-            organization=obj.organization,
-        )
+        role = self._active_role(obj)
         return role in {
             OrganizationMembership.Role.ADMIN,
             OrganizationMembership.Role.LAB_TECHNICIAN,

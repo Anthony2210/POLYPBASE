@@ -400,3 +400,22 @@ msgstr "L’emplacement actuel de destination doit être actif."
 
 msgid "Unexpected field."
 msgstr "Champ inattendu."
+
+#: apps/cultures/box_details.py
+msgid "The entry date cannot be in the future."
+msgstr "La date d’entrée ne peut pas être dans le futur."
+
+msgid "Provide at least one field to update."
+msgstr "Indiquez au moins un champ à modifier."
+
+msgid "Provide the previous value of this field."
+msgstr "Indiquez la valeur précédente de ce champ."
+
+msgid "This field is not being updated."
+msgstr "Ce champ n’est pas modifié."
+
+msgid "The box details changed. Reload the box."
+msgstr "Les informations de la boîte ont changé. Rechargez la boîte."
+
+msgid "The entry date cannot be after the first record of the box."
+msgstr "La date d’entrée ne peut pas être postérieure au premier relevé de la boîte."
