@@ -401,6 +401,41 @@ msgstr "L’emplacement actuel de destination doit être actif."
 msgid "Unexpected field."
 msgstr "Champ inattendu."
 
+#: apps/cultures/box_details.py
+msgid "The entry date cannot be in the future."
+msgstr "La date d’entrée ne peut pas être dans le futur."
+
+msgid "Provide at least one field to update."
+msgstr "Indiquez au moins un champ à modifier."
+
+msgid "Provide the previous value of this field."
+msgstr "Indiquez la valeur précédente de ce champ."
+
+msgid "This field is not being updated."
+msgstr "Ce champ n’est pas modifié."
+
+msgid "The box details changed. Reload the box."
+msgstr "Les informations de la boîte ont changé. Rechargez la boîte."
+
+msgid "The entry date cannot be after the first record of the box."
+msgstr "La date d’entrée ne peut pas être postérieure au premier relevé de la boîte."
+
+msgid "The entry date cannot be after a move of the box."
+msgstr "La date d’entrée ne peut pas être postérieure à un déplacement de la boîte."
+
+msgid "The entry date cannot be after a transplant from the box."
+msgstr "La date d’entrée ne peut pas être postérieure à un repiquage fait à partir de la boîte."
+
+msgid "The entry date cannot be after the week of a reconstructed move of the box."
+msgstr "La date d’entrée ne peut pas être postérieure à la semaine d’un déplacement reconstitué de la boîte."
+
+msgid "The entry date of a box created by a transplant is the transplant date."
+msgstr "La date d’entrée d’une boîte issue d’un repiquage est la date du repiquage."
+
+#: apps/cultures/automatic_box_creation.py apps/cultures/box_details.py
+msgid "The volume cannot be negative."
+msgstr "Le volume ne peut pas être négatif."
+
 msgid "Transferred"
 msgstr "Transférée"
 

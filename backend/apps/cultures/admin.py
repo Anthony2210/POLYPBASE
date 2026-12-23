@@ -68,7 +68,10 @@ class BoxAdmin(admin.ModelAdmin):
         # audit. Box.save() also never writes the weekday from a full save of
         # a stale instance. Status and its stop fields change only through the
         # lifecycle services, which close the location periods and write the
-        # audit; an inactive box keeps no current location.
+        # audit; an inactive box keeps no current location. Once a box exists,
+        # its notes, volume and entry date change only through the audited
+        # box details edit, which checks the date bounds.
+        details = ("notes", "volume_liters", "entered_on") if obj is not None else ()
         return tuple(super().get_readonly_fields(request, obj)) + (
             "planned_weekday",
             "thermal_zone",
@@ -76,6 +79,7 @@ class BoxAdmin(admin.ModelAdmin):
             "stop_reason",
             "stop_reason_missing_from_history",
             "deactivated_on",
+            *details,
         )
 
 

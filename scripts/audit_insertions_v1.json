@@ -200,6 +200,12 @@
         {"scope": "ClaBox1902Fixture.create_fixture", "operation": "create", "fingerprint": "2926c406680c1e17af51c0c2ef97a0c5e902fd3b43596b49eff5a011e2226edc", "count": 1}
       ]
     },
+    "backend/apps/cultures/box_details.py": {
+      "reason": "Write the catalogue-validated box details edit audit row under the Box lock, in the same transaction as the change.",
+      "sites": [
+        {"scope": "update_box_details", "operation": "create", "fingerprint": "ef79bc6d5fdffabcaf30eba5e43164c8b07b6f9bfd69b2dcaac4fe338a4e230f", "count": 1}
+      ]
+    },
     "backend/apps/cultures/box_donation.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [

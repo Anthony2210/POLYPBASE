@@ -26,6 +26,7 @@ BOX_MODIFICATION_CODES = (
     "box_identity_corrected",
     "box_dna_validation_updated",
     "box_dna_validation_revoked",
+    "box_details_updated",
 )
 
 
