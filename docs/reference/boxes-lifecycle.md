@@ -46,6 +46,29 @@ Reactivating an inactive box requires an explicitly selected active zone in the 
 
 Historical status review from `pending_review -> active` exceptionally allows a box with no location. This exception does not apply to normal manual creation or reactivation. Such a box must remain identifiable as active with no location until one is assigned explicitly.
 
+### Inactive-status repairs
+
+`plan_inactive_status_repair` previews one exact inactive audit in the active
+institution. `apply_inactive_status_repair` takes the same selection and the
+preview fingerprint. The service revalidates the Admin and the plan under the
+local ID registry, box, movement, and location-period locks, in that order.
+Existing historical writers share the registry and box lock. The transaction
+writes the changed state and one `box_inactive_status_repaired` receipt; it does
+not change existing audit rows. The receipt is visible in the journals and box
+Modifications, but is not a journal correction.
+
+The preview returns the exact before/after box, period, movement, and audit
+changes. A same-location repair joins the periods and relinks the next movement
+when its endpoints are proven. Only the origin link and revision change; the
+receipt records the link before and after. A different-location repair retains
+the original reactivation timestamp and author, proves the next departure by
+the same rule, and refuses an occupied Paris ISO week. The repaired qualification
+starts on the recorded Paris date, with the period stored from UTC midnight so
+UTC daily temperatures do not show the location on the previous date. A corrected
+stop date is the last tracked day, inclusive; the period closes at the following
+Paris midnight. Neither a route nor an operator command exposes apply before the reader
+and record-entry integration is merged.
+
 ## Transferred boxes
 
 A transferred box has no current location (a database constraint, emulated by triggers on SQLite) and its history at the sender ends on the given or shipped date. Migration `cultures.0036_box_transferred_status` refuses a rollback while a transferred row exists.
