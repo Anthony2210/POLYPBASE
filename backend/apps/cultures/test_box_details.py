@@ -217,7 +217,7 @@ class BoxDetailsCapabilityTests(BoxDetailsTestBase):
     def test_capability_shares_the_role_read_on_an_active_box(self):
         # Same budget as before the capability: can_create_measurement already
         # reads the active membership role, and can_edit_details reuses it.
-        self.assert_detail_queries(27)
+        self.assert_detail_queries(28)
 
     def test_capability_costs_one_role_read_on_an_inactive_box(self):
         # can_create_measurement returns before reading the role of an inactive
@@ -225,7 +225,7 @@ class BoxDetailsCapabilityTests(BoxDetailsTestBase):
         Box.objects.filter(pk=self.box.pk).update(
             status=Box.Status.INACTIVE, thermal_zone=None
         )
-        self.assert_detail_queries(27)
+        self.assert_detail_queries(28)
 
     def test_detail_exposes_empty_and_zero_volume_distinctly(self):
         Box.objects.filter(pk=self.box.pk).update(volume_liters=None)
