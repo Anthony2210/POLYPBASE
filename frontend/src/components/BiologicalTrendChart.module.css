@@ -1,0 +1,727 @@
+/*
+ * Biological trend chart. Rules keep the global class names read by tests,
+ * page compositions and QA scripts, scoped under the chart root with :where()
+ * so their specificity is unchanged.
+ */
+@layer components {
+  :where(.root):global(.bio-trend) {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    gap: var(--space-2);
+    --chart-axis-size: 0.64rem;
+    --chart-date-size: 0.6rem;
+    --chart-location-size: 0.62rem;
+    --chart-legend-size: var(--font-size-ui-075);
+    --chart-line-width: 1.8;
+  }
+
+  :where(.root) :global(.bio-trend-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-half);
+  }
+
+  :where(.root) :global(.bio-trend-legend :is(button, span)) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-half);
+    color: var(--color-ink-soft);
+    font-size: var(--chart-legend-size);
+    font-weight: var(--font-weight-regular);
+    font-family: inherit;
+  }
+
+  :where(.root) :global(.bio-trend-legend :is(button, span)::before) {
+    width: var(--space-2);
+    height: var(--space-half);
+    flex: 0 0 auto;
+    content: "";
+    background: var(--series-color);
+    border-radius: var(--radius-pill);
+  }
+
+  :where(.root) :global(.bio-trend-legend .is-polyps) {
+    --series-color: var(--color-data-polyps);
+  }
+  :where(.root) :global(.bio-trend-legend .is-movements) {
+    --series-color: var(--color-danger);
+  }
+  :where(.root) :global(.bio-trend-legend .is-movements::before) {
+    height: 0;
+    background: none;
+    border-top: 1px dashed var(--series-color);
+    border-radius: 0;
+  }
+  :where(.root) :global(.bio-trend-legend .is-ephyrae) {
+    --series-color: var(--color-data-ephyrae);
+  }
+  :where(.root) :global(.bio-trend-legend .is-temperature),
+  :where(.root) :global(.bio-trend-line.is-temperature),
+  :where(.root) :global(.bio-trend-dot.is-temperature) {
+    --series-color: var(--color-data-temperature);
+  }
+
+  :where(.root) :global(.bio-trend-value-label) {
+    fill: var(--color-muted);
+    font-family: inherit;
+    font-size: var(--chart-axis-size);
+    font-weight: var(--font-weight-semibold-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  :where(.root) :global(.bio-trend-temperature-axis .bio-trend-value-label) {
+    fill: var(--color-data-temperature);
+  }
+
+  :where(.root) :global(.bio-trend-temperature-hit) {
+    fill: transparent;
+    cursor: pointer;
+  }
+  :where(.root) :global(.bio-trend-dot) {
+    fill: var(--color-surface);
+    stroke: var(--series-color);
+    stroke-width: 1.35;
+    transition:
+      r var(--transition-fast),
+      stroke-width var(--transition-fast);
+  }
+
+  :where(.root) :global(.bio-trend-temperature-point:focus) {
+    outline: none;
+  }
+  :where(.root)
+    :global(
+      .bio-trend-temperature-point:is(:hover, :focus, .is-selected)
+        .bio-trend-dot
+    ) {
+    stroke: var(--color-data-temperature);
+    stroke-width: 2.5;
+  }
+  :where(.root)
+    :global(.bio-trend-temperature-point:focus-visible .bio-trend-dot) {
+    stroke-width: 3.5;
+  }
+
+  /* Daily temperatures follow the probe curves: a line and a light band, no marker per day. */
+  :where(.root) :global(.bio-trend-temperature-band) {
+    --series-color: var(--color-data-temperature);
+  }
+  :where(.root) :global(.bio-trend-temperature-marker) {
+    fill: var(--color-data-temperature);
+    stroke: var(--color-surface);
+    stroke-width: 1.5;
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+  :where(.root)
+    :global(.bio-trend-temperature-marker:is(.is-isolated, .is-zero)),
+  :where(.root)
+    :global(
+      .bio-trend-temperature-point:is(:hover, :focus, .is-selected)
+        .bio-trend-temperature-marker
+    ) {
+    opacity: 1;
+  }
+  :where(.root)
+    :global(
+      .bio-trend-temperature-point:focus-visible .bio-trend-temperature-marker
+    ) {
+    stroke: var(--color-data-temperature);
+    stroke-width: 3;
+  }
+
+  :where(.root) :global(.bio-trend-series-feedback) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-inline-start: auto;
+    color: var(--color-muted);
+    font-size: var(--chart-legend-size);
+  }
+
+  /* Zero specificity: on InlineError, its module rules keep winning ties. */
+  :where(.root) :global(:where(.bio-trend-series-status)) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  :where(.root) :global(.bio-trend-series-feedback span::before) {
+    content: none;
+  }
+  :where(.root) :global(.bio-trend-series-feedback .bio-trend-series-retry) {
+    color: var(--color-muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  :where(.root)
+    :global(.bio-trend-series-feedback .bio-trend-series-retry::before) {
+    content: none;
+  }
+  :where(.root) :global(.bio-trend-temperature-overflow-note) {
+    color: var(--color-data-temperature);
+  }
+  :where(.root) :global(.bio-trend-event-choice.is-temperature) {
+    color: var(--color-data-temperature);
+  }
+
+  :where(.root) :global(.bio-trend-legend button) {
+    min-inline-size: var(--space-6);
+    min-block-size: var(--space-6);
+    padding: var(--space-1);
+    line-height: var(--line-height-compact-relaxed);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.bio-trend-legend button:is(:hover, :focus-visible)) {
+    border-color: var(--color-line);
+  }
+  :where(.root) :global(.bio-trend-legend button.is-hidden) {
+    text-decoration: line-through;
+    opacity: 0.55;
+  }
+  :where(.root) :global(.bio-trend-legend button.is-hidden::before) {
+    background: var(--color-muted);
+  }
+  :where(.root)
+    :global(.bio-trend-legend button.is-hidden.is-movements::before) {
+    border-color: var(--color-muted);
+  }
+  :where(.root) :global(.bio-trend-legend button:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  :where(.root) :global(.bio-trend-tooltip > span) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-1);
+  }
+
+  :where(.root) :global(.bio-trend-canvas) {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* Keep the plot and wrapping legend in flow while their contents are pending. */
+  :where(.root) :global(.bio-trend-canvas > svg[aria-hidden="true"]),
+  :where(.root) :global(.bio-trend-legend[aria-hidden="true"]) {
+    visibility: hidden;
+  }
+
+  :where(.root):global(.bio-trend svg) {
+    display: block;
+    width: 100%;
+    min-height: 240px;
+    overflow: visible;
+  }
+
+  :where(.root):global(.bio-trend.is-compact svg) {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 640 / 238;
+  }
+
+  :where(.root) :global(:where(.bio-trend-axis, .bio-trend-grid)) {
+    stroke: var(--color-line);
+    stroke-width: 1;
+  }
+
+  :where(.root) :global(.bio-trend-grid) {
+    stroke: color-mix(in srgb, var(--color-line) 60%, transparent);
+    stroke-dasharray: 4 6;
+  }
+
+  :where(.root) :global(.bio-trend-time-tick) {
+    pointer-events: none;
+  }
+
+  :where(.root) :global(.bio-trend-time-tick line) {
+    stroke: color-mix(in srgb, var(--color-line) 34%, transparent);
+    stroke-width: 0.7;
+  }
+
+  :where(.root) :global(.bio-trend-time-tick text) {
+    fill: var(--color-muted);
+    font-family: inherit;
+    font-size: var(--chart-date-size);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root) :global(.bio-trend-line) {
+    fill: none;
+    stroke: var(--series-color);
+    stroke-width: var(--chart-line-width);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  :where(.root) :global(.bio-trend-line.is-polyps),
+  :where(.root) :global(.bio-trend-dot.is-polyps) {
+    --series-color: var(--color-data-polyps);
+  }
+
+  :where(.root) :global(.bio-trend-line.is-ephyrae),
+  :where(.root) :global(.bio-trend-dot.is-ephyrae) {
+    --series-color: var(--color-data-ephyrae);
+  }
+
+  /* Concentric outlines reveal both series at the same measured coordinate. */
+  :where(.root) :global(.bio-trend-dot.is-overlapping) {
+    r: 4.2;
+  }
+  :where(.root) :global(.bio-trend-dot.is-overlapping.is-ephyrae) {
+    r: 2.15;
+  }
+  :where(.root) :global(.bio-trend-dot.is-overlapping.is-zero) {
+    r: 2.8;
+  }
+  :where(.root) :global(.bio-trend-dot.is-overlapping.is-zero.is-polyps) {
+    r: 4.7;
+  }
+
+  :where(.root) :global(.bio-trend-measurement:focus) {
+    outline: none;
+  }
+  :where(.root)
+    :global(.bio-trend-measurement:is(:hover, :focus) .bio-trend-dot) {
+    r: 3.2;
+    stroke-width: 1.85;
+  }
+  :where(.root)
+    :global(
+      .bio-trend-measurement:is(:hover, :focus) .bio-trend-dot.is-overlapping
+    ) {
+    r: 4.8;
+  }
+  :where(.root)
+    :global(
+      .bio-trend-measurement:is(:hover, :focus)
+        .bio-trend-dot.is-overlapping.is-ephyrae
+    ) {
+    r: 2.8;
+  }
+
+  :where(.root) :global(.bio-trend-measurement.is-selected .bio-trend-dot) {
+    r: 3.8;
+    stroke-width: 2.15;
+  }
+  :where(.root)
+    :global(.bio-trend-measurement.is-selected .bio-trend-dot.is-overlapping) {
+    r: 5.2;
+  }
+  :where(.root)
+    :global(
+      .bio-trend-measurement.is-selected
+        .bio-trend-dot.is-overlapping.is-ephyrae
+    ) {
+    r: 3.2;
+  }
+
+  :where(.root) :global(.bio-trend-measurement:focus-visible .bio-trend-dot) {
+    stroke-width: 2.6;
+  }
+
+  :where(.root) :global(.bio-trend-hit-area) {
+    fill: transparent;
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.bio-trend-event-list) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.bio-trend-event-choice) {
+    display: grid;
+    min-height: 44px;
+    max-width: 100%;
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-1);
+    color: var(--color-ink);
+    text-align: start;
+    overflow-wrap: anywhere;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-inline-start: 3px dashed var(--color-danger);
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.bio-trend-event-choice small) {
+    color: var(--color-muted);
+  }
+  :where(.root) :global(.bio-trend-event-choice:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  :where(.root) :global(.bio-trend-event-choice[aria-pressed="true"]) {
+    background: var(--color-surface-subtle);
+  }
+
+  :where(.root) :global(.bio-trend-event) {
+    cursor: pointer;
+  }
+  :where(.root) :global(.bio-trend-event:focus) {
+    outline: none;
+  }
+  :where(.root) :global(.bio-trend-event-line) {
+    stroke: rgb(16 25 35 / 30%);
+    stroke-width: 1;
+    stroke-dasharray: 4 5;
+  }
+
+  :where(.root) :global(.bio-trend-event-hit-area) {
+    stroke: transparent;
+    stroke-width: 14;
+    pointer-events: stroke;
+  }
+
+  :where(.root) :global(.bio-trend-event path) {
+    fill: var(--color-surface);
+    stroke: var(--color-ink);
+    stroke-width: 2;
+  }
+
+  :where(.root) :global(.bio-trend-event.is-subculture path) {
+    stroke: var(--color-primary);
+  }
+
+  :where(.root) :global(.bio-trend-dot.is-subculture) {
+    fill: var(--series-color);
+    stroke: var(--color-surface);
+    stroke-width: 1.5;
+  }
+
+  :where(.root)
+    :global(
+      .bio-trend-measurement.is-subculture:is(:hover, :focus, .is-selected)
+        .bio-trend-dot
+    ) {
+    stroke: var(--color-ink);
+    stroke-width: 2;
+  }
+
+  :where(.root) :global(.bio-trend-legend .is-subculture::before) {
+    width: 8px;
+    height: 8px;
+    background: var(--color-primary);
+    border-radius: 0;
+  }
+
+  :where(.root) :global(.bio-trend-event.is-movement .bio-trend-event-line),
+  :where(.root)
+    :global(
+      .bio-trend-event.is-historical_reconstruction .bio-trend-event-line
+    ),
+  :where(.root)
+    :global(.bio-trend-event.is-historical_movement .bio-trend-event-line) {
+    stroke: var(--color-danger);
+    stroke-width: 1.35;
+    stroke-dasharray: 4 3;
+    opacity: 1;
+  }
+
+  :where(.root)
+    :global(.bio-trend-event.is-location-change .bio-trend-event-line) {
+    stroke: var(--color-muted);
+    stroke-width: 1;
+    stroke-dasharray: 1 4;
+    opacity: 0.9;
+  }
+
+  :where(.root) :global(.bio-trend-event-label) {
+    fill: var(--color-ink);
+    stroke: var(--color-surface);
+    stroke-width: 2.4;
+    paint-order: stroke fill;
+    font-size: 0.52rem;
+    font-weight: var(--font-weight-heavy);
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+
+  :where(.root)
+    :global(.bio-trend-event.is-location-change .bio-trend-event-label) {
+    fill: var(--color-muted);
+  }
+
+  :where(.root)
+    :global(.bio-trend-event.is-deactivation .bio-trend-event-line) {
+    stroke: var(--color-danger);
+  }
+  :where(.root)
+    :global(.bio-trend-event.is-reactivation .bio-trend-event-line) {
+    stroke: var(--color-success);
+  }
+  :where(.root)
+    :global(.bio-trend-event.is-deactivation .bio-trend-event-label) {
+    fill: var(--color-danger);
+  }
+  :where(.root)
+    :global(.bio-trend-event.is-reactivation .bio-trend-event-label) {
+    fill: var(--color-success);
+  }
+  :where(.root) :global(.bio-trend-event.is-movement .bio-trend-event-label),
+  :where(.root)
+    :global(
+      .bio-trend-event.is-historical_reconstruction .bio-trend-event-label
+    ),
+  :where(.root)
+    :global(.bio-trend-event.is-historical_movement .bio-trend-event-label) {
+    fill: var(--color-danger-hover);
+  }
+  :where(.root) :global(.bio-trend-event-interval) {
+    fill: rgb(0 0 0 / 4%);
+    stroke: var(--color-danger);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+  }
+
+  :where(.root)
+    :global(:where(.bio-trend-label, .bio-trend-y-label, .bio-trend-empty)) {
+    fill: var(--color-muted);
+    font-family: inherit;
+    font-size: var(--chart-axis-size);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root) :global(.bio-trend-label.is-end),
+  :where(.root) :global(.bio-trend-y-label) {
+    text-anchor: end;
+  }
+
+  :where(.root) :global(.bio-trend-empty) {
+    fill: var(--color-ink-soft);
+    font-size: var(--font-size-ui-074);
+    font-weight: var(--font-weight-bold-strong);
+    text-anchor: middle;
+  }
+
+  :where(.root) :global(.bio-trend-tooltip) {
+    position: absolute;
+    z-index: 3;
+    display: grid;
+    box-sizing: border-box;
+    width: 20rem;
+    max-width: min(20rem, var(--chart-tooltip-available-width, 100%));
+    max-height: var(--chart-tooltip-available-height, 100%);
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-3);
+    gap: var(--space-3);
+    align-content: start;
+    overflow: auto;
+    overscroll-behavior: contain;
+    visibility: hidden;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-080);
+    line-height: var(--line-height-body-relaxed);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    pointer-events: none;
+  }
+
+  :where(.root) :global(.bio-trend-tooltip small) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-075);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root) :global(.bio-trend-tooltip.is-pinned) {
+    pointer-events: auto;
+  }
+
+  :where(.root) :global(.bio-trend-tooltip-heading) {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    background: var(--color-surface);
+  }
+
+  :where(.root) :global(.bio-trend-tooltip-heading > strong) {
+    min-width: 0;
+    color: var(--color-ink);
+    font-size: inherit;
+  }
+
+  :where(.root) :global(.bio-trend-tooltip-estimate) {
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.bio-trend-tooltip-values) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
+    row-gap: var(--space-3);
+  }
+
+  :where(.root) :global(.bio-trend-tooltip-values > span) {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: var(--space-1);
+  }
+  :where(.root)
+    :global(.bio-trend-tooltip-values > :is(.is-salinity, .is-temperature)) {
+    grid-column: 1 / -1;
+  }
+
+  :where(.root)
+    :global(.bio-trend-tooltip-values .is-polyps :is(small, strong)) {
+    color: var(--color-data-polyps);
+  }
+  :where(.root)
+    :global(.bio-trend-tooltip-values .is-ephyrae :is(small, strong)) {
+    color: var(--color-data-ephyrae-text);
+  }
+  :where(.root)
+    :global(.bio-trend-tooltip-values .is-temperature :is(small, strong)) {
+    color: var(--color-data-temperature);
+  }
+  :where(.root) :global(.bio-trend-tooltip-values strong) {
+    font-size: var(--font-size-ui-120);
+    font-weight: var(--font-weight-bold-strong);
+    line-height: var(--line-height-heading);
+  }
+  :where(.root) :global(.bio-trend-tooltip-values .is-salinity strong) {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-090);
+  }
+  :where(.root) :global(.bio-trend-tooltip-values .is-temperature strong) {
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.bio-trend-tooltip-metadata:not(:empty)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.bio-trend-tooltip-context),
+  :where(.root) :global(.bio-trend-tooltip-note) {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: var(--space-1);
+  }
+
+  :where(.root) :global(.bio-trend-tooltip > .bio-trend-tooltip-context),
+  :where(.root) :global(.bio-trend-tooltip > .bio-trend-tooltip-note) {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root)
+    :global(
+      .bio-trend-tooltip
+        :is(.bio-trend-tooltip-context, .bio-trend-tooltip-note)
+        strong
+    ) {
+    min-width: 0;
+    color: var(--color-ink);
+    font-weight: var(--font-weight-bold);
+  }
+
+  :where(.root):global(.bio-trend.is-compact) {
+    min-height: 270px;
+    align-self: end;
+    gap: var(--space-half);
+    --chart-axis-size: 0.6rem;
+    --chart-date-size: 0.58rem;
+    --chart-location-size: 0.59rem;
+    --chart-line-width: 1.7;
+  }
+
+  :where(.root):global(.bio-trend.is-compact .bio-trend-grid) {
+    stroke-dasharray: 5 7;
+  }
+
+  :where(.root):global(.bio-trend.is-compact .bio-trend-canvas) {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* The responsive viewBox uses the canvas content width, not the viewport or
+   the desktop drawing width, so labels and markers stay at readable sizes. */
+  :where(.root):global(.bio-trend.is-responsive) {
+    --chart-axis-size: 0.75rem;
+    --chart-date-size: 0.75rem;
+    --chart-location-size: 0.75rem;
+  }
+
+  :where(.root):global(.bio-trend.is-responsive .bio-trend-svg) {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+
+  :where(.root):global(
+    .bio-trend.is-responsive .bio-trend-legend .is-polyps::before
+  ),
+  :where(.root):global(
+    .bio-trend.is-responsive .bio-trend-legend .is-ephyrae::before
+  ) {
+    width: var(--space-1-5);
+    height: var(--space-1-5);
+  }
+  :where(.root):global(
+    .bio-trend.is-responsive .bio-trend-legend .is-polyps::before
+  ) {
+    border-radius: 50%;
+  }
+  :where(.root):global(
+    .bio-trend.is-responsive .bio-trend-legend .is-ephyrae::before
+  ) {
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
+  :where(.root):global(
+    .bio-trend.is-responsive .bio-trend-dot.is-overlapping.is-polyps
+  ) {
+    r: 4.8;
+  }
+  :where(.root):global(
+    .bio-trend.is-responsive
+      .bio-trend-measurement:is(:hover, :focus, .is-selected)
+      .bio-trend-dot.is-overlapping.is-polyps
+  ) {
+    r: 5.2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.root) :global(.bio-trend-dot) {
+      transition: none;
+    }
+  }
+}
+
+@layer responsive {
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(.bio-trend-canvas) {
+      overflow-x: hidden;
+    }
+  }
+}

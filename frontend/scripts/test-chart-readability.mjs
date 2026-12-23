@@ -8,17 +8,20 @@ import ts from 'typescript';
 import * as scales from 'd3-scale';
 import * as shapes from 'd3-shape';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
 
 const chartSource = readFileSync(
   new URL('../src/components/BiologicalTrendChart.tsx', import.meta.url),
   'utf8',
 );
-const css = readFileSync(
-  new URL(
-    '../src/styles/components/biological-trend-chart.css',
-    import.meta.url,
+const css = globalSelectorText(
+  readFileSync(
+    new URL(
+      '../src/components/BiologicalTrendChart.module.css',
+      import.meta.url,
+    ),
+    'utf8',
   ),
-  'utf8',
 );
 function compile(source, dependencies = {}) {
   const { outputText } = ts.transpileModule(source, {
@@ -56,6 +59,7 @@ const chart = compile(chartSource, {
     './environmentFormat': environmentFormat,
   }),
   '../utils/chartLocations': utility('chartLocations'),
+  './BiologicalTrendChart.module.css': { default: { root: 'root' } },
   '../utils/temperatureGeometry': utility('temperatureGeometry'),
   '../utils/environmentFormat': environmentFormat,
 });
@@ -194,6 +198,7 @@ function mountTrendChart(overrides = {}) {
       './environmentFormat': environmentFormat,
     }),
     '../utils/chartLocations': utility('chartLocations'),
+    './BiologicalTrendChart.module.css': { default: { root: 'root' } },
     '../utils/temperatureGeometry': utility('temperatureGeometry'),
     '../utils/environmentFormat': environmentFormat,
   }).default;
@@ -2396,6 +2401,7 @@ test('location changes use the shared movement translation in every chart entry 
         './environmentFormat': environmentFormat,
       }),
       '../utils/chartLocations': utility('chartLocations'),
+      './BiologicalTrendChart.module.css': { default: { root: 'root' } },
       '../utils/temperatureGeometry': utility('temperatureGeometry'),
       '../utils/environmentFormat': environmentFormat,
     }).default({
@@ -2864,6 +2870,7 @@ test('same-day events stay separate chart controls with exact details and no bad
         './environmentFormat': environmentFormat,
       }),
       '../utils/chartLocations': utility('chartLocations'),
+      './BiologicalTrendChart.module.css': { default: { root: 'root' } },
       '../utils/temperatureGeometry': utility('temperatureGeometry'),
       '../utils/environmentFormat': environmentFormat,
     }).default;
