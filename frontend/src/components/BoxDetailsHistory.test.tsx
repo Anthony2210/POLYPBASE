@@ -401,6 +401,26 @@ describe('box details history', () => {
     expect(within(redacted).getByText('Étagère Ouest').tagName).toBe('STRONG');
   });
 
+  it('shows the last tracked day rather than the following stop instant', () => {
+    const { container } = renderHistory({
+      history: {
+        events: [
+          move({
+            kind: 'deactivation',
+            occurred_at: '2026-09-12T00:00:00+02:00',
+            evidence: { last_tracked_on: '2026-09-11' },
+          }),
+        ],
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+    });
+    expect(
+      container.querySelector('time[datetime="2026-09-11"]'),
+    ).not.toBeNull();
+  });
+
   it('uses lifecycle labels as titles and keeps movement labels unchanged', () => {
     renderHistory({
       history: {
