@@ -496,12 +496,12 @@ class LegacyBoxCompatibilityTests(BoxOwnershipTestCase):
     def test_enrolled_box_keeps_ordinary_edits_and_lifecycle(self):
         enroll_origin_box(organization=self.org_a, box=self.a1)
         box = Box.objects.get(pk=self.a1.pk)
-        box.notes = "Still editable"
+        box.local_code = "Still editable"
         box.status = Box.Status.INACTIVE
         box.save()
         box.refresh_from_db()
         self.assertEqual(
-            (box.notes, box.status), ("Still editable", Box.Status.INACTIVE)
+            (box.local_code, box.status), ("Still editable", Box.Status.INACTIVE)
         )
 
     def test_enrolled_box_is_protected_from_deletion(self):

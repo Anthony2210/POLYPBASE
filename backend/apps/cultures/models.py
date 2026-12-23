@@ -352,8 +352,9 @@ class Box(models.Model):
             update_fields = kwargs.get("update_fields")
             if not adding and update_fields is None:
                 # A stale instance must never clear or replace a Global ID, nor
-                # restore an older planned weekday: that field changes only
-                # through set_box_planned_weekday, with explicit update_fields.
+                # restore an older planned weekday or box details: those fields
+                # change only through set_box_planned_weekday and
+                # update_box_details, with explicit update_fields.
                 update_fields = {
                     field.name
                     for field in self._meta.concrete_fields
@@ -364,6 +365,9 @@ class Box(models.Model):
                         "movement_history_revision",
                         "global_identity",
                         "planned_weekday",
+                        "notes",
+                        "volume_liters",
+                        "entered_on",
                     }
                 }
                 kwargs["update_fields"] = update_fields

@@ -51,6 +51,14 @@ Only `limit` and `cursor` apply here. Ordering and disclosure rules, including
 foreign-zone masking and DNA proof visibility, are shared with the journal.
 Missing projections may be backfilled; this route does not change domain data.
 
+The selected actions are `biological_measurement_corrected`,
+`box_movement_corrected`, `box_movement_inserted`, `box_movement_removed`,
+`box_identity_corrected`, `box_dna_validation_updated`,
+`box_dna_validation_revoked`, and `box_details_updated`. A details edit lists
+its changed fields in `details` (`note`, `volume_litres`, `date_entree`), with
+an empty volume (`null`) distinct from `"0.00"`. `box_details_updated` is not a
+correction: the journal `corrections_only` shortcut does not include it.
+
 ## Query parameters
 
 | Parameter | Meaning |
