@@ -61,6 +61,14 @@ def sqlstate(error):
     return getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", None)
 
 
+def rollback_identity_link_migrations():
+    """Unapply cultures migrations above 0027, respecting each protected step."""
+    # 0037 sits above protected 0036: unapply 0037 first, then 0036 alone,
+    # then the unguarded 0035..0028 migrations together.
+    for target in (CULTURES_0036, CULTURES_0035, CULTURES_0027):
+        call_command("migrate", *target, verbosity=0, interactive=False)
+
+
 class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCase):
     def setUp(self):
         self.addCleanup(lambda: call_command("migrate", verbosity=0, interactive=False))
@@ -81,10 +89,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         call_command("migrate", *target, verbosity=0, interactive=False)
 
     def rollback_identity_link_migrations(self):
-        # 0037 sits above protected 0036: unapply 0037 first, then 0036 alone.
-        self.migrate(CULTURES_0036)
-        self.migrate(CULTURES_0035)
-        self.migrate(CULTURES_0027)
+        rollback_identity_link_migrations()
         applied = MigrationExecutor(connection).loader.applied_migrations
         self.assertNotIn(CULTURES_0028, applied)
         self.assertNotIn(CULTURES_0029, applied)
@@ -749,7 +754,11 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
 
     @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL advisory locks")
     def test_passed_preflight_blocks_new_evidence_until_the_rollback_ends(self):
-        # Both 0024 branches and 0025 reverse without a protected step.
+        # Unapply migrations above 0025 respecting each protected step, then
+        # both 0024 branches and 0025 reverse without a protected step.
+        self.rollback_identity_link_migrations()
+        self.migrate(CULTURES_0026)
+        self.migrate(CULTURES_0025)
         self.migrate(CULTURES_0023)
         executor = MigrationExecutor(connection)
         plan = executor.migration_plan([CULTURES_0022])

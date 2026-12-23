@@ -24,6 +24,7 @@ from config.disposable_postgres import DisposablePostgresFlushMixin
 from config.migration_test_utils import MigrationExecutor, historical_targets
 
 from .models import Box
+from .test_rollback_plan_preflight import rollback_identity_link_migrations
 
 BEFORE = ("cultures", "0025_merge_local_id_hardening_and_donations")
 AFTER = ("cultures", "0026_box_planned_weekday")
@@ -193,25 +194,12 @@ class BoxPlannedWeekdayRollbackGuardPostgresTests(
         self.assertFalse(Box.objects.exists())
 
     def test_busy_box_table_is_refused_at_once_without_any_downgrade(self):
-        # Roll back the donation-link migrations first, then the weekday
-        # history migration, so the plan below unapplies 0026 alone.
+        # Roll back the migrations above 0027 respecting protected 0036, then
+        # the protected weekday history migration, so the plan below unapplies
+        # 0026 alone.
         latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
-        # 0036 is protected: unapply it alone before the multi-step rollback.
-        call_command(
-            "migrate",
-            "cultures",
-            "0035_box_movement_history_revision",
-            verbosity=0,
-            interactive=False,
-        )
-        call_command(
-            "migrate",
-            "cultures",
-            "0027_box_planned_weekday_change",
-            verbosity=0,
-            interactive=False,
-        )
+        rollback_identity_link_migrations()
         call_command("migrate", *AFTER, verbosity=0, interactive=False)
         holding, release = Event(), Event()
 
