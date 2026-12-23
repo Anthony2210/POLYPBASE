@@ -16,6 +16,7 @@ from apps.audit.models import AuditLog
 
 from .box_codes import lock_local_id_registry
 from .movement_history_locks import lock_movement_history
+from .transferred_boxes import refuse_transferred_box
 from .movement_removal_history import (
     MAX_MOVEMENT_REMOVAL_REASON_LENGTH,
     audit_references_removed_history,
@@ -162,6 +163,7 @@ def build_movement_removal_plan(*, box_id, movement_ids, reason, actor_id):
     if box is None:
         raise MovementRemovalRefused("The box does not exist or is merged.")
     _authorize(actor=actor, box=box)
+    refuse_transferred_box(box)
 
     all_movements = list(
         BoxMovement.objects.filter(box=box)
@@ -366,6 +368,7 @@ def apply_movement_removal_plan(
             raise MovementRemovalRefused("The box does not exist or is merged.")
         actor = _get_actor(actor_id)
         _authorize(actor=actor, box=box)
+        refuse_transferred_box(box)
 
         locked_movements, locked_periods = lock_movement_history(box)
         current = build_movement_removal_plan(

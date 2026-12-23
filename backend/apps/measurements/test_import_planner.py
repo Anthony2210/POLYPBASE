@@ -724,6 +724,14 @@ class MeasurementImportPlannerTests(TestCase):
         self.assertTrue(plan.ready)
         self.assertNotEqual(plan.rows[0].week_start, plan.rows[1].week_start)
 
+    def test_transferred_create_is_blocked_but_existing_match_is_allowed(self):
+        Box.objects.filter(pk=self.box.pk).update(status=Box.Status.TRANSFERRED)
+        row = self.assert_outcome(self.prepare(), "CREATE", ready=False)
+        self.assertEqual(self.codes(row), {"box_transferred"})
+        self.measurement()
+        row = self.assert_outcome(self.prepare(), "ALREADY_MATCHES", ready=True)
+        self.assertEqual(row.issues, ())
+
     def test_inactive_create_is_blocked_but_existing_match_is_allowed(self):
         Box.objects.filter(pk=self.box.pk).update(status=Box.Status.INACTIVE)
         row = self.assert_outcome(self.prepare(), "CREATE", ready=False)

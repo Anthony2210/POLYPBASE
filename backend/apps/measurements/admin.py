@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.db.models.deletion import ProtectedError
 from django.utils.translation import gettext_lazy as _
 
+from apps.cultures.models import Box
+
 from .models import (
     BiologicalMeasurement,
     DailyTemperature,
@@ -12,6 +14,14 @@ from .models import (
     TemperatureMeasurement,
     ThermalAnomaly,
 )
+
+
+def _read_only(measurement):
+    """Duplicate evidence and the records of a transferred Box are read-only."""
+    return (
+        measurement.duplicate_of_id is not None
+        or measurement.box.status == Box.Status.TRANSFERRED
+    )
 
 
 @admin.register(BiologicalMeasurement)
@@ -31,12 +41,12 @@ class BiologicalMeasurementAdmin(admin.ModelAdmin):
     readonly_fields = ("duplicate_of", "environment_source_box")
 
     def has_change_permission(self, request, obj=None):
-        if obj is not None and obj.duplicate_of_id is not None:
+        if obj is not None and _read_only(obj):
             return False
         return super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
-        if obj is not None and obj.duplicate_of_id is not None:
+        if obj is not None and _read_only(obj):
             return False
         return super().has_delete_permission(request, obj)
 

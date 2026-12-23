@@ -46,9 +46,7 @@ def refuse_transferred_loss(apps, schema_editor):
             # instead of waiting. The lock is held through the constraint drop.
             table = connection.ops.quote_name(Box._meta.db_table)
             cursor.execute(f"LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE NOWAIT")
-    count = (
-        Box.objects.using(connection.alias).filter(status="transferred").count()
-    )
+    count = Box.objects.using(connection.alias).filter(status="transferred").count()
     if count:
         raise IrreversibleError(
             f"Rollback would leave {count} transferred box(es) with a status the "

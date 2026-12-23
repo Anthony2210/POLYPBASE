@@ -736,6 +736,7 @@ class BoxDetailSerializer(BoxListSerializer):
         request = self.context.get("request")
         return bool(
             request
+            and obj.status != Box.Status.TRANSFERRED
             and can_edit_dna_validation(
                 user=request.user,
                 organization=obj.organization,
@@ -879,7 +880,10 @@ class BoxDetailSerializer(BoxListSerializer):
 
     def get_can_create_measurement(self, obj):
         request = self.context.get("request")
-        if request is None or obj.status == Box.Status.INACTIVE:
+        if request is None or obj.status in (
+            Box.Status.INACTIVE,
+            Box.Status.TRANSFERRED,
+        ):
             return False
         role = get_active_measurement_role(
             user=request.user,

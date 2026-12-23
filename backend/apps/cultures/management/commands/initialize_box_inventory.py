@@ -118,6 +118,12 @@ class Command(BaseCommand):
                 )
             if not rows:
                 raise CommandError("No box was found for this organization.")
+            if any(status == Box.Status.TRANSFERRED for _, _, status in rows):
+                # A transferred row is read-only; requalifying it would reopen it.
+                raise CommandError(
+                    "box_transferred: this organization has a transferred box; "
+                    "its inventory cannot be reinitialized."
+                )
 
             status_counts = dict(
                 sorted(Counter(status for _, _, status in rows).items())

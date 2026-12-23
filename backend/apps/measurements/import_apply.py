@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 from apps.audit.models import AuditLog
 from apps.cultures.box_codes import lock_local_id_registry
 from apps.cultures.models import Box
+from apps.cultures.transferred_boxes import refuse_transferred_boxes
 
 from .canonical import PAYLOAD_FIELDS
 from .csv_import import read_csv
@@ -133,6 +134,15 @@ def apply_measurement_import(
             )
             if plan.fingerprint != expected_plan_fingerprint:
                 raise MeasurementImportApplyError("stale_plan")
+            # Same 409 as every other writer for a row that would create a record.
+            refuse_transferred_boxes(
+                box
+                for box in boxes
+                if any(
+                    row.box and row.box.id == box.pk and row.outcome == "CREATE"
+                    for row in plan.rows
+                )
+            )
             if not plan.ready or any(
                 row.outcome not in {"CREATE", "ALREADY_MATCHES", "IGNORED"}
                 for row in plan.rows

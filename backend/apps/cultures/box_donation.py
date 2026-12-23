@@ -34,6 +34,7 @@ from apps.organizations.models import Organization
 from .box_ownership import enroll_origin_box_as_admin, latest_episode_of_box
 from .models import Box, BoxDonationProposal, BoxOwnershipEpisode, BoxTransferImport
 from .scientific_projection import project_verified_source_box_snapshot
+from .transferred_boxes import BoxTransferredError, is_transferred
 from .transfer_v2_protocol import (
     StrictIntegerField,
     StrictSerializer,
@@ -217,6 +218,9 @@ def _source_box(source, box_id, *, lock):
     box = boxes.select_related("strain__species", "strain__global_identity").first()
     if box is None:
         raise _box_not_found()
+    if lock and is_transferred(box):
+        # A closed episode keeps the existing box_not_current_owner refusal below.
+        raise BoxTransferredError(box.pk)
     if box.status not in ELIGIBLE_BOX_STATUSES:
         raise DonationError(
             "box_status_not_eligible",

@@ -189,8 +189,12 @@ OWNERSHIP_REUSE_REQUIRED = {
     f"{OWNERSHIP_REUSE_LABELS[1]}.EpisodeRowReuseMigrationTests."
     "test_reverse_is_refused_once_a_row_is_reused",
 }
-# Migration 0036: transferred status; location constraint, guarded reverse.
-TRANSFERRED_LABELS = ("apps.cultures.test_box_transferred_migration",)
+# Migration 0036: transferred status; location constraint, guarded reverse,
+# and the write guard over every writer under PostgreSQL row locks.
+TRANSFERRED_LABELS = (
+    "apps.cultures.test_box_transferred_migration",
+    "apps.cultures.test_box_transferred_guard",
+)
 TRANSFERRED_REQUIRED = {
     f"{TRANSFERRED_LABELS[0]}.{test}"
     for test in (
@@ -200,6 +204,11 @@ TRANSFERRED_REQUIRED = {
         "test_guard_requires_an_atomic_read_committed_migration",
         "BoxTransferredRollbackGuardPostgresTests.test_constraint_is_a_validated_check",
     )
+} | {
+    f"{TRANSFERRED_LABELS[1]}.TransferredBoxWriteMatrixTests."
+    "test_every_http_writer_refuses_with_one_code_and_writes_nothing",
+    f"{TRANSFERRED_LABELS[1]}.ClosedEpisodeDefenseTests."
+    "test_write_on_a_row_that_no_longer_holds_the_box_is_refused",
 }
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:5],

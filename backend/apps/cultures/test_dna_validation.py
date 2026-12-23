@@ -262,8 +262,9 @@ class DnaValidationTests(TestCase):
             )
         self.assertEqual(self.audits().count(), 1)
 
-    def test_all_box_statuses_allow_all_intents(self):
-        for status in Box.Status.values:
+    def test_all_held_box_statuses_allow_all_intents(self):
+        # A transferred box refuses every write: see test_box_transferred_guard.
+        for status in set(Box.Status.values) - {Box.Status.TRANSFERRED}:
             with self.subTest(status=status):
                 Box.objects.filter(pk=self.box.pk).update(status=status)
                 response = self.intent()

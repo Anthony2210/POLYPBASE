@@ -17,6 +17,7 @@ from apps.audit.models import AuditLog
 from apps.organizations.models import Organization
 
 from .models import Box, BoxDnaValidation
+from .transferred_boxes import refuse_transferred_box
 
 
 def can_edit_dna_validation(*, user, organization):
@@ -107,6 +108,7 @@ def mutate_dna_validation(*, user, organization, box_id, operation, data):
         )
     except Box.DoesNotExist as exc:
         raise NotFound(_("No Box matches the given query.")) from exc
+    refuse_transferred_box(box)
 
     serializers = {
         "add": BoxDnaValidationCreateSerializer,

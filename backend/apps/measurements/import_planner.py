@@ -543,6 +543,8 @@ def build_measurement_import_plan(
             outcome = "CREATE"
             if box.status == Box.Status.INACTIVE:
                 issues.append(Issue("inactive_box"))
+            elif box.status == Box.Status.TRANSFERRED:
+                issues.append(Issue("box_transferred"))
             if source.row.time.precision == "iso_week":
                 issues.append(Issue("week_precision_persistence_required"))
         conflict = (

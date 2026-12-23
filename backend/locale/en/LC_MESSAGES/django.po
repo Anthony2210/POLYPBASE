@@ -484,3 +484,6 @@ msgstr "Unexpected field."
 
 msgid "Transferred"
 msgstr "Transferred"
+
+msgid "This box has been transferred to another institution. Its history is read-only."
+msgstr "This box has been transferred to another institution. Its history is read-only."

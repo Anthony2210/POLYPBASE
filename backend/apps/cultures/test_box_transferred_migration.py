@@ -47,7 +47,9 @@ class BoxTransferredMigrationTests(DisposablePostgresFlushMixin, TransactionTest
 
     def constraint_names(self):
         with connection.cursor() as cursor:
-            constraints = connection.introspection.get_constraints(cursor, "cultures_box")
+            constraints = connection.introspection.get_constraints(
+                cursor, "cultures_box"
+            )
         return set(constraints)
 
     def fixture(self, apps):

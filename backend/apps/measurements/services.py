@@ -7,12 +7,16 @@ from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.cultures.box_codes import lock_local_id_registry
 from apps.cultures.models import Box
+from apps.cultures.transferred_boxes import BOX_TRANSFERRED, refuse_transferred_box
 
 from .models import BiologicalMeasurement, HistoricalTemperatureReading
 from .serializers import BiologicalMeasurementCreateSerializer
 
 MEASUREMENT_EDIT_WINDOW = timedelta(hours=24)
 _ROLE_UNSET = object()
+_WRITE_ROLES = frozenset(
+    {OrganizationMembership.Role.ADMIN, OrganizationMembership.Role.LAB_TECHNICIAN}
+)
 
 
 def get_active_measurement_role(*, user, organization):
@@ -43,6 +47,13 @@ def get_measurement_editability(*, user, measurement, now=None, role=_ROLE_UNSET
             "can_edit": False,
             "edit_deadline": None,
             "edit_restriction": "measurement_duplicate_read_only",
+        }
+
+    if role in _WRITE_ROLES and measurement.box.status == Box.Status.TRANSFERRED:
+        return {
+            "can_edit": False,
+            "edit_deadline": None,
+            "edit_restriction": BOX_TRANSFERRED,
         }
 
     if role == OrganizationMembership.Role.ADMIN:
@@ -266,6 +277,7 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
             for_update=True,
         )
         role = _validate_measurement_create_permission(user=user, box=box)
+        refuse_transferred_box(box)
         if box.status == Box.Status.INACTIVE:
             raise MeasurementWriteInvalid(
                 "An inactive box cannot receive a new measurement."
@@ -349,6 +361,8 @@ def create_box_creation_measurement(
             ).exists()
             else None
         )
+        # The Box was just created active in this transaction, so it has no
+        # ownership episode to close; the status check below refuses any other.
         if box.status != Box.Status.ACTIVE:
             raise MeasurementWriteInvalid(
                 "An inactive box cannot receive a new measurement."
@@ -409,6 +423,9 @@ def correct_biological_measurement(
         for_update=True,
     )
     role = get_active_measurement_role(user=user, organization=box.organization)
+    if role in _WRITE_ROLES:
+        # Historical corrections included; read-only roles keep their 403.
+        refuse_transferred_box(box)
     try:
         measurement = BiologicalMeasurement.objects.select_for_update().get(
             box=box,
