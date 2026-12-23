@@ -14,7 +14,7 @@ An active Responsable retains all Admin capabilities and can also invite, promot
 
 An active Responsable can relinquish only their own privilege, and only when another active membership with `role="admin"` and `is_responsable=True` already exists in the same institution. The operation preserves their Admin role, locks the institution, and writes the audit entry in the same transaction. Product behavior for inactive Responsables is deliberately undecided; they do not count for this operation, and generic mutations affecting them remain blocked.
 
-The Django superuser is a technical mechanism, not a product role to reproduce in the interface. It retains explicit break-glass access for ordinary memberships. Forcibly granting or removing the Responsable privilege uses the controlled `set_institution_responsable` command, never the product interface or the read-only `ModelAdmin`. Sponsorship and institution creation capabilities remain out of scope.
+The Django superuser is a technical mechanism, not a product role to reproduce in the interface. It retains explicit break-glass access for ordinary memberships. Forcibly granting or removing the Responsable privilege uses the controlled `set_institution_responsable` command, never the product interface or the read-only `ModelAdmin`.
 
 Accounts use Django sessions, which last two weeks and are extended on each authenticated request. Sign-in, invitation, and password recovery workflows live in `backend/apps/accounts/`; email transport configuration comes from the environment. An invitation or password reset link is an access secret for as long as it is valid and must never appear in logs or documentation.
 
@@ -25,6 +25,20 @@ Accepted limits of this design:
 - Reset-timing parity is proven by an identical code path and an identical query count for known and unknown addresses, not by wall-clock timing tests, which are flaky in CI; no account-dependent work remains on the request path.
 - The localized `503` saturation message (like the `429` one) currently falls back to English in Japanese, because the backend JA catalog is validated-only; this stays until the backend translation policy is aligned. The EN strings are AI-written pending the English reviewer.
 - A queued reset email is lost if a worker stops abruptly between queueing and sending (no durable outbox); the user can simply request a new link.
+
+## Planned: institution creation
+
+Not implemented. The institution-onboarding decisions of December 22, 2026 are recorded but not built; see [DECISIONS.md](../DECISIONS.md).
+
+- An invisible platform privilege "can create institutions" is granted and revoked only by a controlled command. It appears in the interface only as access to the institution creation screen, and it is held at first by two people.
+- The privilege holder creates the institution (name, city, country chosen from a list, time zone chosen once and locked) and enters the email of its future Responsable. The invitee accepts with a new or existing account and becomes Admin and Responsable. The creator gets no membership or access unless invited.
+- A new institution starts empty; nothing is copied from another institution.
+- Box Local IDs and strain codes are unique within an institution only; the permanent Global ID stays unique everywhere.
+- An institution creation invitation is valid 7 days and can be resent or cancelled.
+- The inviter chooses the email language (FR, EN, or JA) for every invitation.
+- A mistaken institution can be cancelled while its invitation is not accepted (the empty institution is deleted); afterwards, deactivation is by command only.
+- Admins may invite an existing account into their institution. In-institution roles are unchanged: an Admin invites Techniciens and Lecteurs, and a Responsable also invites Admins.
+- The December 21, 2026 time zone rule "the Responsable chooses it at creation" is superseded: the privilege holder chooses the time zone when creating the institution.
 
 ## Invitations and team display
 
@@ -129,8 +143,10 @@ PostgreSQL the model compares the stored value under the institution row lock
 in the same transaction as the save. If the row is absent, a save that allows
 insertion can only insert, never overwrite a concurrent insert.
 
-Only the institution Responsable may choose a zone at creation. The
-Responsable-facing creation flow is a separate project. `import_bdd_csv` and
+Only the institution creation privilege holder chooses it at creation
+(December 22, 2026 decision); until institution creation exists, new
+institutions get Europe/Paris. The institution creation flow is a separate
+project. `import_bdd_csv` and
 `seed_demo_data` use the validated default on creation and preserve the stored
 value on reuse. The
 registered Django `OrganizationAdmin` uses the same default and records it in
