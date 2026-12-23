@@ -6,6 +6,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
+from apps.measurements.models import DailyTemperature
 from apps.measurements.services import (
     MeasurementWriteInvalid,
     create_biological_measurement,
@@ -28,6 +29,226 @@ from .temperature_history import daily_temperature_periods, temperature_stays
 from .temperature_setpoints import box_setpoint_weeks
 from .test_inactive_status_repairs import RepairFixture, instant
 from .weekly_planning import TRANSITIONS, _recent_transitions, overview_weekly_status
+
+
+class InactiveStatusReaderIntegrationTests(RepairFixture, TestCase):
+    """Apply repairs through the service and read the same box through its public APIs."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.client.force_authenticate(self.actor)
+        Box.objects.filter(pk=self.box.pk).update(
+            created_on=instant(1).date(), planned_weekday=4
+        )
+        DailyTemperature.objects.bulk_create(
+            DailyTemperature(
+                thermal_zone=zone, date=instant(day).date(), average_temperature_c=0
+            )
+            for zone in (self.zone, self.other)
+            for day in (7, 8, 10, 11, 12, 15)
+        )
+
+    def apply(self, selection):
+        with patch("django.utils.timezone.now", return_value=instant(16)):
+            return super().apply(selection)
+
+    def read(self, route, *, overview=False, **params):
+        with patch("django.utils.timezone.now", return_value=instant(16)):
+            response = self.client.get(
+                reverse(route, args=[] if overview else [self.box.pk]),
+                params,
+                HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def assert_readers(
+        self,
+        *,
+        zone,
+        lifecycle,
+        movements=(),
+        temperatures=(),
+        missing=False,
+        missed=False,
+        repaired=False,
+        last_tracked=None,
+    ):
+        self.box.refresh_from_db()
+        detail = self.read("api_box_detail")
+        self.assertEqual(detail["status"], "active" if zone else "inactive")
+        self.assertEqual(
+            detail["thermal_zone"]["id"] if detail["thermal_zone"] else None, zone
+        )
+
+        events = self.read("api_box_history")["events"]
+        status_events = [
+            event for event in events if event["id"].startswith("lifecycle:")
+        ]
+        self.assertCountEqual([event["kind"] for event in status_events], lifecycle)
+        stops = [event for event in status_events if event["kind"] == "deactivation"]
+        chart = box_chart_lifecycle_events(boxes=[self.box]).get(self.box.pk, [])
+        self.assertEqual(chart, stops)
+        if last_tracked is not None:
+            self.assertEqual(stops[0]["evidence"]["last_tracked_on"], last_tracked)
+        self.assertCountEqual(
+            [
+                (int(event["id"].split(":")[1]), event["kind"])
+                for event in events
+                if event["id"].startswith("movement:")
+            ],
+            movements,
+        )
+
+        rows = self.read("api_overview_active_boxes", overview=True)["results"]
+        self.assertEqual([row["id"] for row in rows], [self.box.pk] if zone else [])
+        if zone:
+            row = rows[0]
+            self.assertEqual(row["thermal_zone"]["id"], zone)
+            self.assertEqual(row["lifecycle_events"], stops)
+            self.assertCountEqual(
+                [(move["id"], move["kind"]) for move in row["movements"]], movements
+            )
+            self.assertEqual("2026-W37" in row["missed_weeks"], missed)
+
+        weeks = self.read("api_box_missing_measurement_weeks")["missing_weeks"]
+        self.assertEqual(
+            any(week["iso_week"] == "2026-W37" and week["can_fill"] for week in weeks),
+            missing,
+        )
+        readings = self.read(
+            "api_box_temperatures", start="2026-09-07", end="2026-09-15"
+        )["results"]
+        self.assertCountEqual(
+            [
+                (
+                    int(point["date"][-2:]),
+                    point["zone_id"],
+                    point["average_temperature_c"],
+                )
+                for point in readings
+            ],
+            [(day, location, 0) for day, location in temperatures],
+        )
+        report = run_data_health(organization_id=self.org.pk)
+        self.assertEqual(report["summary"]["failing"], 0, report["checks"])
+        journal = self.read("api_box_modifications")["results"]
+        self.assertEqual(
+            [row["action_code"] for row in journal],
+            ["box_inactive_status_repaired"] if repaired else [],
+        )
+
+    def test_terminal_cancel(self):
+        stop = self.deactivate()
+        before = [(day, self.zone.pk) for day in (7, 8)]
+        self.assert_readers(zone=None, lifecycle=["deactivation"], temperatures=before)
+        self.apply(self.selection(stop, "cancel_deactivation"))
+        self.assert_readers(
+            zone=self.zone.pk,
+            lifecycle=[],
+            temperatures=[(day, self.zone.pk) for day in (7, 8, 10, 11, 12, 15)],
+            missing=True,
+            missed=True,
+            repaired=True,
+        )
+
+    def test_same_location_pair_ten_minutes_apart_with_later_departure(self):
+        Box.objects.filter(pk=self.box.pk).update(planned_weekday=1)
+        stop = self.deactivate()
+        resume = self.reactivate(self.zone)
+        with patch("django.utils.timezone.now", return_value=instant(15)):
+            departure = self.depart(self.other)
+        temperatures = [(day, self.zone.pk) for day in (7, 8, 10, 11, 12, 15)] + [
+            (15, self.other.pk)
+        ]
+        self.assert_readers(
+            zone=self.other.pk,
+            lifecycle=["deactivation", "reactivation"],
+            movements=[(resume.pk, "reactivation"), (departure.pk, "ordinary")],
+            temperatures=temperatures,
+        )
+        self.apply(self.selection(stop, "cancel_pair"))
+        self.assert_readers(
+            zone=self.other.pk,
+            lifecycle=[],
+            movements=[(departure.pk, "ordinary")],
+            temperatures=temperatures,
+            missing=True,
+            missed=True,
+            repaired=True,
+        )
+        departure.refresh_from_db()
+        self.assertEqual(departure.origin_location_id, self.period.pk)
+        self.assertEqual(departure.moved_at, instant(15))
+
+    def test_different_location_pair_keeps_the_move_on_its_recorded_day(self):
+        Box.objects.filter(pk=self.box.pk).update(planned_weekday=1)
+        stop = self.deactivate()
+        resume = self.reactivate(self.other)
+        temperatures = [(7, self.zone.pk), (8, self.zone.pk)] + [
+            (day, self.other.pk) for day in (8, 10, 11, 12, 15)
+        ]
+        self.assert_readers(
+            zone=self.other.pk,
+            lifecycle=["deactivation", "reactivation"],
+            movements=[(resume.pk, "reactivation")],
+            temperatures=temperatures,
+        )
+        self.apply(self.selection(stop, "cancel_pair"))
+        self.assert_readers(
+            zone=self.other.pk,
+            lifecycle=[],
+            movements=[(resume.pk, "ordinary")],
+            temperatures=temperatures,
+            missing=True,
+            missed=True,
+            repaired=True,
+        )
+        resume.refresh_from_db()
+        self.assertEqual(resume.moved_at, instant(8, 10))
+
+    def test_inactive_qualification(self):
+        self.period.delete()
+        self.box.status = Box.Status.PENDING_REVIEW
+        self.box.thermal_zone = None
+        self.box.save(update_fields=["status", "thermal_zone"])
+        with patch("django.utils.timezone.now", return_value=instant(8)):
+            qualify_pending_box(
+                box=self.box,
+                target_status=Box.Status.INACTIVE,
+                user=self.actor,
+                reason_missing_from_history=True,
+            )
+        original = AuditLog.objects.latest("pk")
+        self.assert_readers(zone=None, lifecycle=["qualification"])
+        self.apply(self.selection(original, "qualify_active", zone_id=self.other.pk))
+        self.assert_readers(
+            zone=self.other.pk,
+            lifecycle=["qualification"],
+            temperatures=[(day, self.other.pk) for day in (8, 10, 11, 12, 15)],
+            missing=True,
+            missed=True,
+            repaired=True,
+        )
+
+    def test_extended_stop_includes_the_last_tracked_day(self):
+        stop = self.deactivate()
+        self.assert_readers(
+            zone=None,
+            lifecycle=["deactivation"],
+            temperatures=[(day, self.zone.pk) for day in (7, 8)],
+        )
+        end = instant(11).date()
+        self.apply(self.selection(stop, "extend_to_date", end_on=end))
+        self.assert_readers(
+            zone=None,
+            lifecycle=["deactivation"],
+            temperatures=[(day, self.zone.pk) for day in (7, 8, 10, 11)],
+            missing=True,
+            repaired=True,
+            last_tracked=end.isoformat(),
+        )
 
 
 class InactiveStatusHistoryTests(RepairFixture, TestCase):
