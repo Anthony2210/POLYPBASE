@@ -2,6 +2,41 @@
   "version": 1,
   "note": "Legacy CSS debt keyed by file + property + value (never line numbers). Regenerate with `node scripts/check-css.mjs --update-allowlist` after moving styles to their owner; the check fails only on new violations.",
   "entries": {
+    "src/components/BiologicalTrendChart.module.css": {
+      "--chart-axis-size": [
+        "0.64rem",
+        "0.6rem",
+        "0.75rem"
+      ],
+      "--chart-date-size": [
+        "0.58rem",
+        "0.6rem",
+        "0.75rem"
+      ],
+      "border-radius": [
+        "50%"
+      ],
+      "fill": [
+        "rgb(0 0 0 / 4%)"
+      ],
+      "font-size": [
+        "0.52rem"
+      ],
+      "stroke": [
+        "rgb(16 25 35 / 30%)"
+      ],
+      "z-index": [
+        "3"
+      ]
+    },
+    "src/components/ProbeSeriesChart.module.css": {
+      "border-radius": [
+        "2px"
+      ],
+      "z-index": [
+        "2"
+      ]
+    },
     "src/components/ProfileView.module.css": {
       "font-size": [
         "1.45rem"
@@ -10,6 +45,11 @@
     "src/components/SegmentedControl.module.css": {
       "border-radius": [
         "calc(var(--radius-sm) - 1px)"
+      ]
+    },
+    "src/components/ZoneProbeCharts.module.css": {
+      "border-radius": [
+        "50%"
       ]
     },
     "src/components/box-utility-dialogs.css": {
@@ -202,38 +242,6 @@
         "2.25rem"
       ]
     },
-    "src/styles/components/biological-trend-chart.css": {
-      "--chart-axis-size": [
-        "0.64rem",
-        "0.6rem",
-        "0.75rem"
-      ],
-      "--chart-date-size": [
-        "0.58rem",
-        "0.6rem",
-        "0.75rem"
-      ],
-      "--chart-location-size": [
-        "0.59rem",
-        "0.62rem",
-        "0.75rem"
-      ],
-      "border-radius": [
-        "50%"
-      ],
-      "fill": [
-        "rgb(0 0 0 / 4%)"
-      ],
-      "font-size": [
-        "0.52rem"
-      ],
-      "stroke": [
-        "rgb(16 25 35 / 30%)"
-      ],
-      "z-index": [
-        "3"
-      ]
-    },
     "src/styles/components/buttons.css": {
       "border-radius": [
         "10px"
@@ -286,13 +294,6 @@
         "#e87ba4",
         "#eb6834",
         "#eda100"
-      ],
-      "border-radius": [
-        "2px",
-        "50%"
-      ],
-      "z-index": [
-        "2"
       ]
     },
     "src/styles/components/qr-label.css": {

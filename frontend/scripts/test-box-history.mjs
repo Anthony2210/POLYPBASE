@@ -1970,6 +1970,7 @@ const chart = load('components/BiologicalTrendChart.tsx', {
     './environmentFormat': load('utils/environmentFormat.ts'),
   }),
   '../utils/chartLocations': load('utils/chartLocations.ts'),
+  './BiologicalTrendChart.module.css': { default: { root: 'root' } },
   '../utils/temperatureGeometry': load('utils/temperatureGeometry.ts'),
   '../utils/environmentFormat': load('utils/environmentFormat.ts'),
 });

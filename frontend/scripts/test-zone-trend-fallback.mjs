@@ -261,6 +261,7 @@ function bench({
       averageSeriesStyle: () => undefined,
     },
     './states': stateMocks,
+    './ZoneProbeCharts.module.css': { default: { root: 'root' } },
   });
   const t = (key) => key;
 
