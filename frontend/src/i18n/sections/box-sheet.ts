@@ -139,6 +139,11 @@ export const boxSheet = {
     en: 'Box details',
     ja: '容器情報',
   },
+  boxTransferredReadOnly: {
+    fr: 'Cette boîte a été transférée à une autre structure. Son historique n’est plus modifiable.',
+    en: 'This box was transferred to another institution. Its history can no longer be edited.',
+    ja: 'この容器は別の機関に移管されました。履歴は編集できません。',
+  },
   chartEmpty: {
     fr: 'Aucun relevé sur cette période.',
     en: 'No records in this period.',

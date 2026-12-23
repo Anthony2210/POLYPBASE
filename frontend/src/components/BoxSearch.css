@@ -53,4 +53,7 @@
   [data-box-status="inactive"] {
     --search-box-state: var(--color-danger);
   }
+  [data-box-status="transferred"] {
+    --search-box-state: var(--color-transferred);
+  }
 }

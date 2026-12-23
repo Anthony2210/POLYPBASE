@@ -76,6 +76,7 @@ export type BiologicalMeasurement = {
     | 'edit_window_expired'
     | 'role_read_only'
     | 'measurement_duplicate_read_only'
+    | 'box_transferred'
     | null;
   readonly duplicate_of?: number | null;
   readonly environment_source_box?: number | null;
@@ -253,7 +254,7 @@ export type BoxInventoryItem = {
   id: number;
   global_code: string;
   local_code: string;
-  status: 'pending_review' | 'active' | 'inactive';
+  status: 'pending_review' | 'active' | 'inactive' | 'transferred';
   species: Species;
   thermal_zone: ThermalZoneSummary | null;
   created_on: string;

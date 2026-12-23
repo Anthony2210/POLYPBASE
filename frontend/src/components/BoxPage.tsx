@@ -276,9 +276,12 @@ export default function BoxPage({
   const [measurementReferenceDate, setMeasurementReferenceDate] =
     useState(getTodayDateValue);
   const measurements = box ? getMeasurementHistory(box) : [];
-  const canWriteLabData = box
-    ? userCanWriteLabData(profile, box.organization.id)
-    : false;
+  // A transferred box keeps a read-only history; Django refuses every write.
+  const isBoxTransferred = box?.status === 'transferred';
+  const canWriteLabData =
+    box && !isBoxTransferred
+      ? userCanWriteLabData(profile, box.organization.id)
+      : false;
   const canCreateMeasurement =
     box && 'can_create_measurement' in box ? box.can_create_measurement : false;
   const isBoxActive = box?.status === 'active';
@@ -518,7 +521,7 @@ export default function BoxPage({
   const lastComment = getLatestComment(measurements, box);
   const summaryComment = weeklyMeasurement?.notes?.trim() || lastComment;
   const qr =
-    box.status !== 'inactive' && 'qr_image_url' in box
+    !['inactive', 'transferred'].includes(box.status) && 'qr_image_url' in box
       ? { imageUrl: getBoxQrImageUrl(box), scanUrl: getBoxScanUrl(box) }
       : null;
   const lineage = getBoxLineage(box);
@@ -537,6 +540,7 @@ export default function BoxPage({
     canChangeBoxStatus && ['active', 'inactive'].includes(box.status);
   // The interface hides the editor for non-admins; Django still rejects a 403.
   const canEditPlannedWeekday =
+    !isBoxTransferred &&
     getActiveOrganizationId(profile) === box.organization.id &&
     userHasAdminRole(profile, box.organization.id);
   const weekdayLocale = getLanguageLocale(language);
@@ -920,6 +924,12 @@ export default function BoxPage({
         temperatureC={currentZone?.latest_temperature?.average_temperature_c}
         t={t}
       />
+
+      {isBoxTransferred ? (
+        <p className="box-transferred-notice" role="note">
+          {t('boxTransferredReadOnly')}
+        </p>
+      ) : null}
 
       {statusError ? (
         <p className="inline-error box-action-feedback">{statusError}</p>

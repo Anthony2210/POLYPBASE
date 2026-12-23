@@ -35,6 +35,10 @@
     --box-header-accent: var(--color-muted);
   }
 
+  .header[data-tone="transferred"] {
+    --box-header-accent: var(--color-transferred);
+  }
+
   .header[data-temperature-level="normal"] {
     --box-header-accent: var(--color-data-temperature-normal);
   }

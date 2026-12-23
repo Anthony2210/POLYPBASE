@@ -1,3 +1,4 @@
+import { getBoxStatusPresentation } from '../boxStatus';
 import type { Translator } from '../i18n';
 
 export default function BoxSearchResultStatus({
@@ -14,6 +15,12 @@ export default function BoxSearchResultStatus({
       return <span className="sr-only">{t('commonInactiveBoxFilter')}</span>;
     case 'pending_review':
       return <span className="sr-only">{t('boxInventoryStatusPending')}</span>;
+    case 'transferred':
+      return (
+        <span className="sr-only">
+          {getBoxStatusPresentation(status, t.language).label}
+        </span>
+      );
     default:
       return null;
   }
