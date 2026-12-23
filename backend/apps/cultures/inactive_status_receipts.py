@@ -36,12 +36,12 @@ def effective_status_audits(audits, *, box_ids):
         return audits
     by_id = {audit.pk: audit for audit in audits}
     replaced = {}
-    for receipt in receipts:
+    for receipt in sorted(receipts, key=lambda row: row.pk):
         replaced[receipt.pk] = None
         for change in receipt.metadata["audit_changes"]:
             if not isinstance(change, dict) or type(change.get("id")) is not int:
                 continue
-            original = by_id.get(change["id"])
+            original = replaced.get(change["id"], by_id.get(change["id"]))
             if (
                 original is None
                 or original.pk >= receipt.pk

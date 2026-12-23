@@ -58,14 +58,15 @@ not change existing audit rows. The receipt is visible in the journals and box
 Modifications, but is not a journal correction.
 
 The preview returns the exact before/after box, period, movement, and audit
-changes. A same-location pair can be cancelled only when deleting its redundant
-period does not break another recorded event. A different-location pair retains
-its movement with its original timestamp and author, and refuses an occupied
-Paris ISO week. The repaired qualification starts on the recorded Paris date,
-with the period stored from UTC midnight so UTC daily temperatures do not show
-the location on the previous date. The corrected stop date is currently an
-exclusive Paris-local boundary, matching weekly planning's end-of-day status
-rule. Neither a route nor an operator command exposes apply before the reader
+changes. A same-location repair joins the periods and relinks the next movement
+when its endpoints are proven. Only the origin link and revision change; the
+receipt records the link before and after. A different-location repair retains
+the original reactivation timestamp and author, proves the next departure by
+the same rule, and refuses an occupied Paris ISO week. The repaired qualification
+starts on the recorded Paris date, with the period stored from UTC midnight so
+UTC daily temperatures do not show the location on the previous date. A corrected
+stop date is the last tracked day, inclusive; the period closes at the following
+Paris midnight. Neither a route nor an operator command exposes apply before the reader
 and record-entry integration is merged.
 
 ## Transferred boxes

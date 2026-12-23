@@ -14,6 +14,7 @@ from .models import (
     HistoricalBoxMovement,
     SubcultureEvent,
 )
+from .movement_period_proof import prove_movement_period_links
 
 
 class InactiveStatusRepairRefused(ValueError):
@@ -36,6 +37,30 @@ def _proof(condition):
         "inactive_repair_unproven",
         "The lifecycle and location evidence do not agree.",
     )
+
+
+def prove_following_exit(following, movements, periods, lifecycle_closures):
+    """Prove what ends the reactivation stay without reordering history."""
+    next_movement = next(
+        (row for row in movements if row.moved_at > following.starts_at), None
+    )
+    if following.ends_at is None:
+        _proof(next_movement is None and not lifecycle_closures)
+        return None, None
+    _proof(following.ends_at > following.starts_at)
+    if next_movement is not None and next_movement.moved_at <= following.ends_at:
+        _proof(
+            next_movement.moved_at == following.ends_at
+            and sum(row.moved_at == following.ends_at for row in movements) == 1
+            and next_movement.kind
+            in (BoxMovement.Kind.ORDINARY, BoxMovement.Kind.UNCLASSIFIED)
+            and not lifecycle_closures
+        )
+        endpoints = prove_movement_period_links(next_movement, periods)
+        _proof(endpoints is not None and endpoints[0] == following)
+        return next_movement, endpoints[1]
+    _proof(len(lifecycle_closures) == 1)
+    return None, None
 
 
 def _record_conflicts(

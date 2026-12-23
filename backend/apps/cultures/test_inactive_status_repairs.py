@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -83,6 +83,15 @@ class RepairFixture:
             reactivate_box(box=self.box, thermal_zone=zone, user=self.actor)
         return self.box.movements.get(kind=BoxMovement.Kind.REACTIVATION)
 
+    def depart(self, zone, *, day=15):
+        return move_box_to_thermal_zone(
+            box=self.box,
+            thermal_zone=zone,
+            moved_at=instant(day),
+            user=self.actor,
+            notes="Keep this note",
+        )
+
     def selection(self, stop, operation, **options):
         return dict(
             organization_id=self.org.pk,
@@ -162,6 +171,69 @@ class InactiveStatusRepairTests(RepairFixture, TestCase):
         self.assertEqual(self.period.ends_at, movement.moved_at)
         self.assertEqual(movement.iso_week_start, instant(7).date())
 
+    def test_same_location_joins_periods_and_updates_only_the_next_origin(self):
+        stop = self.deactivate()
+        reactivation = self.reactivate(self.zone)
+        departure = self.depart(self.other)
+        later = self.depart(self.zone, day=22)
+        original = AuditLog.objects.get(metadata__movement_id=departure.pk)
+        receipt = self.apply(self.selection(stop, "cancel_pair"))
+        change = receipt.metadata["next_departure_change"]
+        self.assertEqual(
+            change["before"]["origin_location_id"], reactivation.destination_location_id
+        )
+        self.assertEqual(
+            change["after"],
+            {
+                **change["before"],
+                "origin_location_id": self.period.pk,
+                "revision": 1,
+            },
+        )
+        departure.refresh_from_db()
+        self.period.refresh_from_db()
+        self.assertEqual(departure.origin_location_id, self.period.pk)
+        self.assertEqual(self.period.ends_at, departure.moved_at)
+        self.assertEqual(departure.notes, "Keep this note")
+        self.assertEqual(departure.moved_at, instant(15))
+        self.assertEqual(departure.from_thermal_zone_id, self.zone.pk)
+        self.assertEqual(departure.to_thermal_zone_id, self.other.pk)
+        self.assertEqual(later.revision, 0)
+        self.assertEqual(
+            self.box.movements.get(pk=later.pk).origin_location_id,
+            later.origin_location_id,
+        )
+        self.assertFalse(
+            self.box.locations.filter(pk=reactivation.destination_location_id).exists()
+        )
+        self.assertEqual(
+            AuditLog.objects.get(pk=original.pk).metadata, original.metadata
+        )
+
+    def test_other_location_proves_departure_and_preserves_its_existing_origin(self):
+        stop = self.deactivate()
+        reactivation = self.reactivate(self.other)
+        departure = self.depart(self.zone)
+        receipt = self.apply(self.selection(stop, "cancel_pair"))
+        change = receipt.metadata["next_departure_change"]
+        self.assertEqual(change["before"], change["after"])
+        departure.refresh_from_db()
+        reactivation.refresh_from_db()
+        self.assertEqual(departure.revision, 0)
+        self.assertEqual(
+            departure.origin_location_id, reactivation.destination_location_id
+        )
+        self.assertEqual(reactivation.kind, BoxMovement.Kind.ORDINARY)
+
+    def test_pair_refuses_a_departure_with_a_contradictory_recorded_origin(self):
+        stop = self.deactivate()
+        self.reactivate(self.zone)
+        departure = self.depart(self.other)
+        BoxMovement.objects.filter(pk=departure.pk).update(origin_location=self.period)
+        with self.assertRaises(InactiveStatusRepairRefused) as refused:
+            plan_inactive_status_repair(**self.selection(stop, "cancel_pair"))
+        self.assertEqual(refused.exception.code, "inactive_repair_unproven")
+
     def test_other_location_refuses_an_occupied_week(self):
         move_box_to_thermal_zone(
             box=self.box,
@@ -198,7 +270,7 @@ class InactiveStatusRepairTests(RepairFixture, TestCase):
             instant(8).date(),
         )
 
-    def test_extend_refuses_record_after_new_end_and_preserves_zero_before_end(self):
+    def test_extend_refuses_the_next_day_and_preserves_zero_on_the_last_day(self):
         stop = self.deactivate()
         selection = self.selection(stop, "extend_to_date", end_on=instant(11).date())
         blocker = BiologicalMeasurement.objects.create(
@@ -214,7 +286,7 @@ class InactiveStatusRepairTests(RepairFixture, TestCase):
         blocker.delete()
         record = BiologicalMeasurement.objects.create(
             box=self.box,
-            measured_on=instant(10).date(),
+            measured_on=instant(11).date(),
             polyp_count=0,
             temporal_precision=BiologicalMeasurement.TemporalPrecision.EXACT_DATE,
         )
@@ -226,8 +298,10 @@ class InactiveStatusRepairTests(RepairFixture, TestCase):
         self.assertEqual(self.box.status, Box.Status.INACTIVE)
         self.assertEqual(self.box.deactivated_on, instant(11).date())
         self.assertEqual(
-            self.period.ends_at.astimezone(MOVEMENT_WEEK_TIME_ZONE).date(),
-            instant(11).date(),
+            self.period.ends_at,
+            datetime.combine(
+                instant(12).date(), time.min, tzinfo=MOVEMENT_WEEK_TIME_ZONE
+            ),
         )
 
     def test_permissions_are_rechecked_and_box_lookup_is_institution_scoped(self):
@@ -251,6 +325,15 @@ class InactiveStatusRepairTests(RepairFixture, TestCase):
                 **selection, expected_fingerprint=plan["fingerprint"]
             )
         self.assertEqual(forbidden.exception.code, "inactive_repair_forbidden")
+
+    def test_platform_superuser_without_membership_keeps_the_admin_override(self):
+        stop = self.deactivate()
+        admin = get_user_model().objects.create_superuser(
+            username="repair-platform", email="repair-platform@example.org"
+        )
+        selection = self.selection(stop, "cancel_deactivation")
+        receipt = self.apply({**selection, "actor_id": admin.pk})
+        self.assertEqual(receipt.user_id, admin.pk)
 
     def test_stale_evidence_and_receipt_failure_write_nothing(self):
         stop = self.deactivate()

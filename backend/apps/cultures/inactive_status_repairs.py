@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -20,7 +20,12 @@ from .box_history import _service_recorded_movement_ids
 from .inactive_status_evidence import (
     InactiveStatusRepairRefused as InactiveStatusRepairRefused,
 )
-from .inactive_status_evidence import _proof, _record_conflicts, _require
+from .inactive_status_evidence import (
+    _proof,
+    _record_conflicts,
+    _require,
+    prove_following_exit,
+)
 from .inactive_status_receipts import EVENT, effective_status_audits
 from .models import (
     MOVEMENT_WEEK_TIME_ZONE as PARIS,
@@ -31,7 +36,7 @@ from .models import (
 )
 from .movement_history_locks import lock_movement_history
 from .movement_insertions import occupied_week_movement
-from .movement_removal_history import audit_references_removed_history
+
 from .services import _status_values
 from .transferred_boxes import refuse_transferred_box
 
@@ -149,26 +154,60 @@ def _paired_changes(box, stop, resume, start, prior, periods, movements, audits)
     before = _movement(movement)
     original = originals[0]
     changes = [_audit_change(stop), _audit_change(resume)]
-    if prior.thermal_zone_id == following.thermal_zone_id:
-        remaining_links = BoxMovement.objects.filter(
-            Q(origin_location=following) | Q(destination_location=following)
-        ).exclude(pk=movement.pk)
-        _require(
-            not remaining_links.exists()
-            and not any(
-                row not in (stop, resume, original)
-                and audit_references_removed_history(row, set(), {following.pk})
-                for row in audits
-            ),
-            "inactive_repair_period_in_use",
-            "Another movement or lifecycle event depends on the reactivation period.",
+    same_zone = prior.thermal_zone_id == following.thermal_zone_id
+    closure_claims = [
+        row
+        for row in audits
+        if row.metadata.get("box_id") == box.pk
+        and isinstance(row.metadata.get("closed_location_ids"), list)
+        and following.pk in row.metadata["closed_location_ids"]
+    ]
+    _proof(
+        all(
+            row.action == AuditLog.Action.UPDATE
+            and row.metadata.get("transition") == "active->inactive"
+            and row.metadata["closed_location_ids"] == [following.pk]
+            and _instant(row.metadata.get("changed_at")) == following.ends_at
+            for row in closure_claims
+        )
+    )
+    next_movement, destination = prove_following_exit(
+        following, movements, periods, closure_claims
+    )
+    other_links = BoxMovement.objects.filter(
+        Q(origin_location_id__in=(prior.pk, following.pk))
+        | Q(destination_location=following)
+    ).exclude(pk__in=[row.pk for row in (movement, next_movement) if row is not None])
+    _proof(not other_links.exists())
+    departure = None
+    if next_movement is not None:
+        next_before = _movement(next_movement)
+        origin_id = prior.pk if same_zone else following.pk
+        next_after = dict(next_before)
+        if next_movement.origin_location_id != origin_id:
+            next_after.update(
+                origin_location_id=origin_id, revision=next_movement.revision + 1
+            )
+        departure = {
+            "movement_id": next_movement.pk,
+            "before": next_before,
+            "after": next_after,
+            "proven_periods_before": {
+                "origin_location_id": following.pk,
+                "destination_location_id": destination.pk,
+            },
+        }
+    if same_zone:
+        changes.extend(
+            _audit_change(row, {**row.metadata, "closed_location_ids": [prior.pk]})
+            for row in closure_claims
         )
         period_changes = [
             _period_change(prior, ends_at=_period(following)["ends_at"]),
             {"before": _period(following), "after": None},
         ]
         changes.append(_audit_change(original))
-        return changes, period_changes, {"before": before, "after": None}
+        return changes, period_changes, {"before": before, "after": None}, departure
 
     conflict = occupied_week_movement(movements, end, ignore=movement)
     _require(
@@ -192,6 +231,7 @@ def _paired_changes(box, stop, resume, start, prior, periods, movements, audits)
         changes,
         [_period_change(prior, ends_at=end.isoformat())],
         {"before": before, "after": after},
+        departure,
     )
 
 
@@ -219,10 +259,7 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
         stop is not None
         and not any(
             row.metadata.get("event") == EVENT
-            and any(
-                change["id"] == stop_audit_id
-                for change in row.metadata["audit_changes"]
-            )
+            and row.metadata.get("stop_audit_id") == stop_audit_id
             for row in raw_audits
             if row.metadata.get("box_id") == box.pk
         ),
@@ -253,7 +290,7 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
     )
     before = _status_values(box)
     state = before
-    movement_change = None
+    movement_change = next_departure_change = None
     changes = [_audit_change(stop)]
     if operation == "qualify_active":
         _proof(
@@ -333,15 +370,17 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
             _proof(
                 following and following[0].metadata["transition"] == "inactive->active"
             )
-            changes, period_changes, movement_change = _paired_changes(
-                box,
-                stop,
-                following[0],
-                start,
-                prior,
-                periods,
-                movements,
-                audits,
+            changes, period_changes, movement_change, next_departure_change = (
+                _paired_changes(
+                    box,
+                    stop,
+                    following[0],
+                    start,
+                    prior,
+                    periods,
+                    movements,
+                    audits,
+                )
             )
         else:
             _proof(
@@ -366,7 +405,9 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
                     "inactive_repair_end_invalid",
                     "Choose a later end date no later than today.",
                 )
-                end = datetime.combine(end_on, time.min, tzinfo=PARIS)
+                end = datetime.combine(
+                    end_on + timedelta(days=1), time.min, tzinfo=PARIS
+                )
                 _record_conflicts(box, movements, {prior.pk}, start)
                 _record_conflicts(box, [], set(), end, check_records=True)
                 state = {**before, "deactivated_on": end_on.isoformat()}
@@ -394,6 +435,7 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
         "audit_changes": changes,
         "period_changes": period_changes,
         "movement_change": movement_change,
+        "next_departure_change": next_departure_change,
         "history_revision": box.movement_history_revision,
     }
     encoded = json.dumps(plan, sort_keys=True, separators=(",", ":")).encode()
@@ -475,6 +517,13 @@ def _apply_changes(box, plan):
     movement = plan["movement_change"]
     if movement and movement["after"] is None:
         box.movements.get(pk=movement["before"]["movement_id"]).delete()
+    departure = plan["next_departure_change"]
+    if departure is not None and departure["before"] != departure["after"]:
+        after = departure["after"]
+        # Release the old foreign key before deleting the joined period.
+        box.movements.filter(pk=departure["movement_id"]).update(
+            origin_location_id=after["origin_location_id"], revision=after["revision"]
+        )
     for change in plan["period_changes"]:
         before, after = change["before"], change["after"]
         if after is None:
