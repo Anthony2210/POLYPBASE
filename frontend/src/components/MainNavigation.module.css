@@ -63,12 +63,12 @@
     background: var(--color-primary-faint);
   }
 
-  /* Selected entry on every device: solid primary with on-solid ink. */
+  /* Selected entry on every device: solid primary with on-solid ink. Only
+     colors change, never the weight, so labels keep their width. */
   .selected {
     --user-badge-background: var(--color-surface);
     --user-badge-ink: var(--color-nav-selected-ink);
     color: var(--color-on-solid);
-    font-weight: var(--font-weight-bold-strong);
   }
 
   .entry.selected {
@@ -95,19 +95,18 @@
     white-space: nowrap;
   }
 
+  /* Profile takes the full width; the collapse button has its own row below. */
   .footer {
     display: flex;
-    align-items: center;
-    gap: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
     padding-top: var(--space-3);
     border-top: 1px solid var(--color-line-soft);
   }
 
-  /* Tighter end padding leaves room for the name beside the collapse button. */
   .profile {
-    flex: 1;
     min-height: var(--touch-target);
-    padding-inline-end: var(--space-2);
   }
 
   .identity {
@@ -143,9 +142,10 @@
 
   .toggle {
     display: flex;
-    width: var(--space-8);
+    width: 36px;
     height: 36px;
     flex: 0 0 auto;
+    align-self: flex-start;
     padding: 0;
     align-items: center;
     justify-content: center;
@@ -195,13 +195,16 @@
   }
 
   .collapsed .footer {
-    flex-direction: column;
+    align-items: center;
     gap: var(--space-2);
   }
 
   .collapsed .profile {
-    flex: 0 0 auto;
     min-height: var(--control-height-base);
+  }
+
+  .collapsed .toggle {
+    align-self: center;
   }
 
   /* Match the non-desktop app mode, as buttons.css does for UI icons. */

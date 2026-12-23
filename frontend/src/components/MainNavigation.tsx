@@ -33,7 +33,7 @@ type SidebarNavigationProps = {
   identity: ReadableUserIdentity | null;
   t: Translator;
   onSelectTab: (tab: NavigationTab) => void;
-  /** Desktop only: shows the collapse button beside the Profile entry. */
+  /** Desktop only: shows the collapse button on its own row below Profile. */
   onToggleCollapsed?: () => void;
 };
 
