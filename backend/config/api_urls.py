@@ -1,5 +1,6 @@
 from django.urls import path
 
+from apps.audit.box_modifications_api import BoxModificationsAPIView
 from apps.audit.journal_api import AdminAuditJournalAPIView, PersonalAuditJournalAPIView
 from apps.accounts.api_views import (
     AdminAuditLogLinkedAPIView,
@@ -349,6 +350,11 @@ urlpatterns = [
         name="api_box_detail_by_code",
     ),
     path("boxes/<int:pk>/", BoxDetailAPIView.as_view(), name="api_box_detail"),
+    path(
+        "boxes/<int:box_id>/modifications/",
+        BoxModificationsAPIView.as_view(),
+        name="api_box_modifications",
+    ),
     path(
         "boxes/<int:box_id>/history/",
         BoxHistoryAPIView.as_view(),
