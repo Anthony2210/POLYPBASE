@@ -5,6 +5,12 @@ and never creates, deletes or merges movements. It edits only the periods the
 movement itself wrote, and refuses whenever later history would have to be
 rewritten or the movement-period relation cannot be proven.
 
+A ``moved_at`` correction stays within the movement's Paris ISO week. An
+institution admin may send a date-only ``date`` to move an ordinary movement to
+another week, within the past insertion bounds (movement_insertions imports
+this module, so its helpers are imported where they are used). Both keep the
+movement between its previous and next movements: nothing is reordered.
+
 Lock order matches movement and lifecycle writers: the Local ID registry,
 then the Box row, its movements by timestamp and primary key, then its periods
 by primary key. The Box lock
@@ -16,11 +22,20 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.permissions import user_can_write_lab_data
+from apps.accounts.permissions import (
+    user_can_administer_organization,
+    user_can_write_lab_data,
+)
 from apps.audit.models import AuditLog
 
 from .box_codes import lock_local_id_registry
-from .models import Box, BoxLocation, BoxMovement, ThermalZone
+from .models import (
+    MOVEMENT_WEEK_TIME_ZONE,
+    Box,
+    BoxLocation,
+    BoxMovement,
+    ThermalZone,
+)
 from .movement_history_locks import lock_movement_history
 from .services import BoxMovementWeekConflict, check_ordinary_movement_week
 from .transferred_boxes import refuse_transferred_box
@@ -78,10 +93,20 @@ class BoxMovementConflict(BoxMovementWriteError):
         super().__init__(detail)
 
 
+class BoxMovementWeekCorrectionForbidden(BoxMovementForbidden):
+    error_code = "movement_week_correction_forbidden"
+
+
 class BoxMovementCorrectionWeekConflict(BoxMovementConflict):
-    def __init__(self, *, movement_id, iso_week_start):
+    def __init__(
+        self,
+        *,
+        movement_id,
+        iso_week_start,
+        detail="An ordinary movement already exists for this box in this ISO week.",
+    ):
         super().__init__(
-            "An ordinary movement already exists for this box in this ISO week.",
+            detail,
             error_code="box_movement_week_conflict",
             conflicting_movement_id=movement_id,
             iso_week_start=iso_week_start,
@@ -111,6 +136,14 @@ def _require_correction_permission(*, user, box):
         or not user_can_write_lab_data(user, box.organization)
     ):
         raise BoxMovementForbidden("This account cannot correct box movements.")
+
+
+def _require_week_correction_permission(*, user, box):
+    # Run after the general correction check: only the scope widens here.
+    if not user_can_administer_organization(user, box.organization):
+        raise BoxMovementWeekCorrectionForbidden(
+            "Only an institution admin can move a movement to another week."
+        )
 
 
 def _validated_correction_data(*, data, box):
@@ -210,15 +243,83 @@ def _linked_periods(*, movement, periods):
     return origin, destination
 
 
-def _chronology_conflict(movement, detail):
+def _movement_ref(movement):
+    return {
+        "id": movement.pk,
+        "kind": movement.kind,
+        "date": movement.moved_at.astimezone(MOVEMENT_WEEK_TIME_ZONE)
+        .date()
+        .isoformat(),
+    }
+
+
+def _chronology_conflict(movement, detail, *, blocking=None):
+    # Only a correction to another week names the neighbour that blocks it;
+    # corrections inside the week keep their original response.
+    extra = {} if blocking is None else {"blocking_movement": _movement_ref(blocking)}
     return BoxMovementConflict(
         detail,
         error_code="movement_chronology_conflict",
         movement_id=movement.pk,
+        **extra,
     )
 
 
-def _validate_date_correction(*, box, movement, origin, destination, moved_at):
+def _validate_another_week_bounds(*, box, movement, movements, day, at):
+    """Past insertion bounds for a date-only correction to another ISO week."""
+    from .movement_insertions import (
+        lifecycle_audits,
+        occupied_week_movement,
+        refuse_before_first_record,
+    )
+
+    today = timezone.localdate(timezone=MOVEMENT_WEEK_TIME_ZONE)
+    if day > today:
+        raise BoxMovementInvalid(
+            {"date": ["A recorded movement cannot be dated in the future."]},
+            error_code="movement_date_in_future",
+        )
+    _audits, transitions = lifecycle_audits(box)
+    refuse_before_first_record(box, transitions, day, today)
+    blocking = occupied_week_movement(movements, at, ignore=movement)
+    if blocking is not None:
+        raise BoxMovementCorrectionWeekConflict(
+            movement_id=blocking.pk,
+            iso_week_start=BoxMovement.week_start_for(at),
+            detail="This ISO week already contains a movement.",
+        )
+    return transitions
+
+
+def _validate_another_week_history(
+    *, box, movement, origin, destination, transitions, at
+):
+    from .movement_insertions import (
+        refuse_inactive_date,
+        touches_reconstructed_evidence,
+    )
+
+    refuse_inactive_date(box, transitions, at)
+    low, high = sorted((movement.moved_at, at))
+    if any(low < changed_at < high for changed_at, *_rest in transitions):
+        raise BoxMovementConflict(
+            "The corrected date would cross a box lifecycle event.",
+            error_code="movement_lifecycle_barrier",
+            movement_id=movement.pk,
+        )
+    if touches_reconstructed_evidence([origin.pk, destination.pk]):
+        raise BoxMovementConflict(
+            "The correction would alter reconstructed movement evidence.",
+            error_code="movement_historical_evidence",
+            movement_id=movement.pk,
+        )
+
+
+def _validate_date_correction(
+    *, box, movement, origin, destination, moved_at, movements, day=None
+):
+    """Validate a new date; ``day`` marks a date-only move to another ISO week."""
+    another_week = day is not None
     if movement.kind not in DATE_CORRECTABLE_KINDS:
         raise BoxMovementConflict(
             "Only the date of an ordinary movement can be corrected; this movement is bound "
@@ -227,9 +328,20 @@ def _validate_date_correction(*, box, movement, origin, destination, moved_at):
             movement_id=movement.pk,
             movement_kind=movement.kind,
         )
-    # The recorded event stays in its original Paris ISO week (Monday to Sunday).
+    # Without an explicit date, the recorded event stays in its original Paris
+    # ISO week (Monday to Sunday).
     original_week = BoxMovement.week_start_for(movement.moved_at)
-    if BoxMovement.week_start_for(moved_at) != original_week:
+    if another_week:
+        if BoxMovement.week_start_for(moved_at) == original_week:
+            raise BoxMovementInvalid(
+                {
+                    "date": [
+                        "Use moved_at to correct a date within the movement's ISO week."
+                    ]
+                },
+                error_code="movement_date_same_week",
+            )
+    elif BoxMovement.week_start_for(moved_at) != original_week:
         raise BoxMovementInvalid(
             {
                 "moved_at": [
@@ -244,20 +356,40 @@ def _validate_date_correction(*, box, movement, origin, destination, moved_at):
             error_code="movement_period_link_missing",
             movement_id=movement.pk,
         )
-    if moved_at > timezone.now():
+    transitions = None
+    if another_week:
+        transitions = _validate_another_week_bounds(
+            box=box, movement=movement, movements=movements, day=day, at=moved_at
+        )
+    elif moved_at > timezone.now():
         raise BoxMovementInvalid(
             {"moved_at": ["A recorded movement cannot be dated in the future."]},
             error_code="movement_date_in_future",
         )
+
+    def neighbour(instant):
+        if not another_week:
+            return None
+        return next(
+            (
+                row
+                for row in movements
+                if row.pk != movement.pk and row.moved_at == instant
+            ),
+            None,
+        )
+
     if moved_at <= origin.starts_at:
         raise _chronology_conflict(
             movement,
             "The corrected date must be after the start of the origin period.",
+            blocking=neighbour(origin.starts_at),
         )
     if destination.ends_at is not None and moved_at >= destination.ends_at:
         raise _chronology_conflict(
             movement,
             "The corrected date must be before the end of the destination period.",
+            blocking=neighbour(destination.ends_at),
         )
     if destination.end_date_unknown and moved_at > movement.moved_at:
         raise _chronology_conflict(
@@ -274,10 +406,12 @@ def _validate_date_correction(*, box, movement, origin, destination, moved_at):
     ).exclude(pk=movement.pk)
     if span_end is not None:
         other_movements = other_movements.filter(moved_at__lt=span_end)
-    if other_movements.exists():
+    foreign = other_movements.order_by("moved_at", "pk").first()
+    if foreign is not None:
         raise _chronology_conflict(
             movement,
             "Another movement of this box lies within the affected periods.",
+            blocking=foreign if another_week else None,
         )
     # Periods overlapping the affected span make the history ambiguous. A period
     # with an unknown end that started before the span stays as ambiguous with or
@@ -297,6 +431,15 @@ def _validate_date_correction(*, box, movement, origin, destination, moved_at):
             "Another location period of this box overlaps the affected periods.",
             error_code="movement_period_overlap",
             movement_id=movement.pk,
+        )
+    if another_week:
+        _validate_another_week_history(
+            box=box,
+            movement=movement,
+            origin=origin,
+            destination=destination,
+            transitions=transitions,
+            at=moved_at,
         )
 
 
@@ -355,6 +498,8 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
     box = _scoped_box(box_id=box_id, organization_ids=organization_ids)
     _require_correction_permission(user=user, box=box)
     values = _validated_correction_data(data=data, box=box)
+    if "date" in values:
+        _require_week_correction_permission(user=user, box=box)
 
     with transaction.atomic():
         lock_local_id_registry()
@@ -362,6 +507,8 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
             box_id=box_id, organization_ids=organization_ids, for_update=True
         )
         _require_correction_permission(user=user, box=box)
+        if "date" in values:
+            _require_week_correction_permission(user=user, box=box)
         refuse_transferred_box(box)
         movements, locked_periods = lock_movement_history(box)
         movement = next((row for row in movements if row.pk == movement_id), None)
@@ -380,6 +527,11 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
         changes = {}
         if "moved_at" in values and values["moved_at"] != movement.moved_at:
             changes["moved_at"] = values["moved_at"]
+        if "date" in values:
+            from .movement_insertions import movement_day_instant
+
+            # Always a change: a different week is required below.
+            changes["moved_at"] = movement_day_instant(values["date"])
         if (
             "to_thermal_zone" in values
             and values["to_thermal_zone"].pk != movement.to_thermal_zone_id
@@ -431,6 +583,8 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
                 origin=origin,
                 destination=destination,
                 moved_at=changes["moved_at"],
+                movements=movements,
+                day=values.get("date"),
             )
             if movement.kind == BoxMovement.Kind.ORDINARY:
                 try:

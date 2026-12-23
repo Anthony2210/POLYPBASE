@@ -818,6 +818,7 @@ function componentHarness(file, api) {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '../utils/qrLabels': api,
     '../api/client': { apiPost: async () => ({ count: 0, idempotent: false }) },
+    './LabelsView.module.css': { default: { root: 'labels-root' } },
     './LabelPrintConfirmationDialog': () => null,
     './ModalPortal': () => null,
     './PolypbaseIcon': () => null,

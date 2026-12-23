@@ -1,0 +1,548 @@
+@layer pages {
+  :where(.root):global(:where(.labels-page)) {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  :where(.root) :global(:where(.label-step-card)) {
+    border-radius: var(--radius-md);
+  }
+
+  /* Label selector shares the page frame. */
+  :where(.root):global(.labels-page .profile-label-section) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  :where(.root) :global(.labels-empty) {
+    margin: 0;
+    padding: var(--space-5);
+    color: var(--color-muted);
+    text-align: center;
+  }
+
+  :where(.root) :global(.labels-empty.is-up-to-date) {
+    color: var(--color-success);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  :where(.root):global(
+    .labels-page .profile-label-selector .label-box-copy .label-box-print-reason
+  ) {
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /* Species-first Labels selector and its persistent bottom action dock. */
+  :where(.root):global(.labels-page .label-selection-card) {
+    display: grid;
+    gap: var(--space-4);
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  :where(.root):global(.labels-page .label-filter-fields) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(170px, 0.9fr) auto;
+    align-items: end;
+    gap: var(--space-3);
+  }
+
+  :where(.root):global(.labels-page .label-to-print-control) {
+    --segmented-control-height: var(--control-height);
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @container filter-bar (width < 680px) {
+    :where(.root):global(.labels-page .label-filter-fields) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  :where(.root):global(.labels-page .label-list-section) {
+    display: grid;
+    gap: 0;
+  }
+
+  :where(.root):global(.labels-page .label-list-header) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-block-end: var(--space-2);
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root):global(.labels-page .label-list-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    margin-inline-start: auto;
+  }
+
+  :where(.root):global(.labels-page .label-add-results-compact) {
+    display: none;
+  }
+
+  :where(.root):global(.labels-page) {
+    padding-bottom: calc(88px + var(--space-3));
+  }
+
+  :where(.root):global(.labels-page .label-selection-dock) {
+    position: fixed;
+    z-index: 90;
+    right: 0;
+    bottom: 22px;
+    left: var(--sidebar-width);
+    display: flex;
+    justify-content: center;
+    padding-inline: clamp(24px, 4vw, 56px);
+    pointer-events: none;
+  }
+
+  :global(.app-shell.is-sidebar-collapsed)
+    :where(.root):global(.labels-page .label-selection-dock) {
+    left: var(--sidebar-collapsed-width);
+  }
+
+  :global(.app-shell.is-tablet-rail)
+    :where(.root):global(.labels-page .label-selection-dock) {
+    left: var(--tablet-rail-width);
+  }
+
+  :where(.root):global(.labels-page .label-selection-bar) {
+    display: flex;
+    width: max-content;
+    max-width: min(100%, 560px);
+    min-width: 0;
+    min-height: 64px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--color-line-strong);
+    border-radius: calc(var(--radius-md) * 2);
+    background: var(--color-surface);
+    pointer-events: auto;
+  }
+
+  :where(.root):global(.labels-page .label-selection-summary) {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-primary-hover);
+    white-space: nowrap;
+  }
+
+  :where(.root):global(.labels-page .label-selection-summary strong) {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-084);
+    line-height: var(--line-height-compact-relaxed);
+  }
+
+  :where(.root):global(.labels-page .label-selection-summary strong b) {
+    color: var(--color-primary-hover);
+    font-size: 1.04rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.root):global(.labels-page .label-selection-actions) {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  :where(.root):global(.labels-page .label-selection-actions button) {
+    min-height: var(--control-height);
+    white-space: nowrap;
+  }
+
+  :where(.root):global(
+    .labels-page .label-selection-actions .label-selection-print
+  ) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-ui-078);
+  }
+
+  :where(.root):global(.labels-page .profile-label-selector) {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+
+  :where(.root):global(.labels-page .label-species-group) {
+    min-width: 0;
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root):global(.labels-page .label-species-group h3) {
+    display: flex;
+    align-items: center;
+    margin: 0;
+  }
+
+  :where(.root):global(.labels-page .label-species-group h3 button) {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    min-height: 52px;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  :where(.root):global(
+    .labels-page .label-species-group h3 button:hover:not(:disabled)
+  ),
+  :where(.root):global(
+    .labels-page .label-species-group h3 button[aria-expanded="true"]
+  ) {
+    background: var(--color-surface-subtle);
+  }
+
+  :where(.root):global(.labels-page .label-species-group h3 button:disabled) {
+    opacity: 1;
+    cursor: default;
+  }
+
+  :where(.root):global(
+    .labels-page .label-species-group h3 button:focus-visible
+  ),
+  :where(.root):global(.labels-page .label-box-row:focus-within) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+
+  :where(.root):global(.labels-page .label-species-toggle) {
+    display: grid;
+    width: var(--control-height-base);
+    min-height: 52px;
+    flex: 0 0 44px;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  :where(.root):global(.labels-page .label-species-chevron) {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+    place-items: center;
+    color: var(--color-primary);
+  }
+
+  :where(.root):global(.labels-page .label-species-heading-copy) {
+    display: block;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  :where(.root):global(.labels-page .label-species-heading-copy strong) {
+    font-size: 0.98rem;
+    font-style: italic;
+    font-weight: var(--font-weight-bold);
+  }
+
+  :where(.root):global(.labels-page .label-species-meta) {
+    display: grid;
+    flex: 0 0 auto;
+    gap: var(--space-half);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+    text-align: right;
+  }
+
+  :where(.root):global(.labels-page .label-species-selected-compact) {
+    display: none;
+  }
+
+  :where(.root):global(.labels-page .label-species-meta small) {
+    color: var(--color-primary-hover);
+    font-size: 0.69rem;
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root):global(.labels-page .label-species-rows:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--space-2);
+    padding: 0 0 var(--space-2) var(--space-5);
+  }
+
+  :where(.root):global(.labels-page .label-species-rows[hidden]) {
+    display: none;
+  }
+
+  :where(.root):global(.labels-page .profile-label-selector .label-box-row) {
+    display: flex;
+    min-width: 0;
+    min-height: 52px;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    border: 1px solid transparent;
+    border-bottom-color: var(--color-line-soft);
+    border-left-width: 3px;
+    border-radius: var(--radius-xs);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  :where(.root):global(
+    .labels-page .profile-label-selector .label-box-row:hover:not(.is-selected)
+  ) {
+    background: var(--color-surface-subtle);
+  }
+
+  :where(.root):global(
+    .labels-page .profile-label-selector .label-box-row.is-selected
+  ) {
+    border-color: color-mix(
+      in srgb,
+      var(--color-primary) 34%,
+      var(--color-line)
+    );
+    border-left-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+
+  :where(.root):global(.labels-page .label-box-toggle) {
+    display: grid;
+    width: var(--control-height-base);
+    min-height: var(--touch-target);
+    flex: 0 0 44px;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  :where(.root):global(.labels-page .profile-label-selector .label-box-copy) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-half);
+    padding-block: var(--space-2);
+  }
+
+  :where(.root):global(
+    .labels-page .profile-label-selector .label-box-copy small
+  ) {
+    color: var(--color-muted);
+    font-size: 0.71rem;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.root):global(
+    .labels-page .profile-label-selector .label-box-copy .label-box-strain
+  ) {
+    color: var(--color-ink-soft);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  @media (max-width: 1119px) {
+    :where(.root):global(.labels-page .label-species-rows:not([hidden])) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 760px) and (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root):global(.labels-page .label-list-ghost-button) {
+      min-height: var(--control-height-base);
+    }
+
+    :where(.root):global(.labels-page .profile-label-selector .label-box-row) {
+      min-height: 44px;
+    }
+
+    :where(.root):global(.labels-page .label-box-toggle) {
+      min-height: var(--control-height-base);
+      width: 40px;
+      flex-basis: 40px;
+    }
+  }
+
+  @media (min-width: 760px) and (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse),
+    (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root):global(.labels-page .label-add-results-full) {
+      display: none;
+    }
+
+    :where(.root):global(.labels-page .label-add-results-compact) {
+      display: inline;
+    }
+
+    :where(.root):global(.labels-page .profile-label-selector .label-box-row) {
+      gap: var(--space-1);
+      padding-inline: var(--space-1);
+    }
+
+    :where(.root):global(.labels-page .profile-label-selector .label-box-copy) {
+      gap: 0;
+      padding: 0;
+    }
+  }
+
+  @media (min-width: 920px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root):global(.labels-page .label-species-rows:not([hidden])) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root):global(.labels-page .label-list-ghost-button) {
+      min-height: var(--control-height-base);
+    }
+
+    :where(.root):global(.labels-page) {
+      --label-selection-clearance: calc(
+        150px +
+        var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom)))
+      );
+      padding-bottom: var(--label-selection-clearance);
+    }
+
+    :where(.root):global(.labels-page .label-selection-dock) {
+      right: 0;
+      bottom: calc(
+        var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom))) +
+        var(--space-3)
+      );
+      left: 0;
+      padding-inline: var(--space-2-5);
+    }
+
+    :where(.root):global(.labels-page .label-selection-bar) {
+      width: 100%;
+      max-width: 360px;
+      min-height: 0;
+      align-items: stretch;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-md);
+    }
+
+    :where(.root):global(.labels-page .label-selection-summary) {
+      gap: var(--space-2);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    :where(.root):global(.labels-page .label-selection-summary strong) {
+      font-size: var(--font-size-ui-078);
+    }
+
+    :where(.root):global(.labels-page .label-selection-summary strong b) {
+      font-size: 0.94rem;
+    }
+
+    :where(.root):global(.labels-page .label-selection-actions) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2);
+    }
+
+    :where(.root):global(.labels-page .label-selection-actions button) {
+      min-width: 0;
+      min-height: var(--touch-target);
+      padding: var(--space-1);
+      font-size: var(--font-size-ui-072);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    /* The ink surface is smaller than the unchanged interactive target. */
+    :where(.root):global(
+        .labels-page .label-selection-actions .label-selection-print
+      ) {
+      position: relative;
+      isolation: isolate;
+      gap: var(--space-1);
+      background: transparent;
+      border-color: transparent;
+      font-size: var(--font-size-ui-072);
+    }
+
+    :where(.root):global(.labels-page .label-selection-print::before) {
+      position: absolute;
+      z-index: -1;
+      inset: var(--space-1) var(--space-2);
+      content: "";
+      background: var(--color-primary);
+      border-radius: var(--radius-sm);
+      pointer-events: none;
+    }
+
+    :where(.root):global(
+        .labels-page .label-selection-print:hover:not(:disabled)::before
+      ) {
+      background: var(--color-primary-hover);
+    }
+
+    :where(.root):global(.labels-page .label-selection-print svg) {
+      width: 15px;
+      height: 15px;
+    }
+
+    :where(.root):global(
+        .labels-page .label-species-meta.has-selection .label-species-total
+      ),
+    :where(.root):global(.labels-page .label-species-selected-full) {
+      display: none;
+    }
+
+    :where(.root):global(.labels-page .label-species-selected-compact) {
+      display: inline;
+      white-space: nowrap;
+    }
+
+    :where(.root):global(.labels-page .label-species-heading-copy strong) {
+      overflow-wrap: anywhere;
+    }
+
+    :where(.root):global(
+        .labels-page :is(.label-species-group, .label-box-row)
+      ) {
+      scroll-margin-block-end: var(--label-selection-clearance);
+    }
+
+    :where(.root):global(.labels-page .label-species-rows:not([hidden])) {
+      grid-template-columns: 1fr;
+      padding-inline-start: var(--space-3);
+    }
+
+    :where(.root):global(.labels-page .profile-label-selector .label-box-row) {
+      min-height: 46px;
+    }
+
+    :where(.root):global(.labels-page .label-box-toggle) {
+      min-height: 46px;
+    }
+
+    :where(.root):global(
+        .labels-page .profile-label-selector .label-box-copy a
+      ) {
+      min-height: 22px;
+    }
+  }
+}

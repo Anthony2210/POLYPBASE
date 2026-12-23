@@ -1,3 +1,4 @@
+import { globalSelectorText } from './css-module-text.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -5,7 +6,7 @@ import ts from 'typescript';
 
 const read = (path) =>
   readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
-const labelsCss = read('styles/pages/exports-labels.css');
+const labelsCss = globalSelectorText(read('components/LabelsView.module.css'));
 const modalsCss = read('styles/components/modals.css');
 const phoneCss = read('styles/responsive/phone.css');
 const scanner = read('components/TabletQrScanner.tsx');
