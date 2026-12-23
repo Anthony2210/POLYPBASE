@@ -537,6 +537,43 @@ test('Labels keeps the selection dock visible with Print disabled at zero', asyn
   assert.ok(await print.isDisabled(), 'Print is disabled at zero');
 });
 
+test('Labels dock follows the desktop sidebar and the wide touch-tablet rail', async (t) => {
+  const desktop = await openPicker(t);
+  async function assertDockOffset(page, token) {
+    const offset = await page
+      .locator('.label-selection-dock')
+      .evaluate((dock, name) => {
+        const style = getComputedStyle(dock);
+        return {
+          actual: style.left,
+          expected: style.getPropertyValue(name).trim(),
+        };
+      }, token);
+    assert.match(offset.expected, /^\d+px$/);
+    assert.equal(offset.actual, offset.expected);
+  }
+  await assertDockOffset(desktop.page, '--sidebar-width');
+  await desktop.page.getByRole('button', { name: 'Collapse menu' }).click();
+  await desktop.page.locator('.app-shell.is-sidebar-collapsed').waitFor();
+  await assertDockOffset(desktop.page, '--sidebar-collapsed-width');
+
+  const tablet = await openPicker(t, {
+    width: 1100,
+    height: 700,
+    hasTouch: true,
+  });
+  await tablet.page.locator('.app-shell.is-tablet-rail').waitFor();
+  await assertDockOffset(tablet.page, '--tablet-rail-width');
+  await tablet.search.fill('ATL-CCH-1.00');
+  const tracks = await tablet.page
+    .locator('.label-species-rows:visible')
+    .first()
+    .evaluate(
+      (rows) => getComputedStyle(rows).gridTemplateColumns.split(' ').length,
+    );
+  assert.equal(tracks, 3, 'Wide touch tablets keep the three-column group');
+});
+
 test('Labels counts only the results that would actually be added', async (t) => {
   const { page, search } = await openPicker(t);
   await search.fill('ATL-CCH-1.00');
@@ -978,6 +1015,50 @@ test('batch print hands off two complete, escaped labels and produces two PDF pa
     await pageCount(),
     2,
     'Batch printing forces a break between labels',
+  );
+});
+
+test('native QR print keeps only the decoded physical label visible', async (t) => {
+  const { page } = await openQrModal(t, named);
+  const label = page.locator('.qr-label-print-sheet.qr-label-print-svg');
+  await label.waitFor({ state: 'attached' });
+  await page.emulateMedia({ media: 'print' });
+  const print = await label.evaluate(async (image) => {
+    await image.decode();
+    const { width, height } = image.getBoundingClientRect();
+    const svg = new DOMParser().parseFromString(
+      decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1)),
+      'image/svg+xml',
+    );
+    return {
+      width,
+      height,
+      visible: getComputedStyle(image).visibility === 'visible',
+      code: Array.from(
+        svg.querySelectorAll('.label-code'),
+        (node) => node.textContent,
+      ).join(''),
+      taxon: Array.from(
+        svg.querySelectorAll('.label-species'),
+        (node) => node.textContent,
+      ).join(' '),
+      qr: svg
+        .querySelector('image')
+        ?.getAttribute('href')
+        ?.startsWith('data:image/svg+xml'),
+    };
+  });
+  assertNear(print.width, 41, 'native label width');
+  assertNear(print.height, 28, 'native label height');
+  assert.ok(print.visible);
+  assert.ok(print.qr, 'The printable SVG embeds the QR vector');
+  assert.equal(print.code, named.global_code);
+  for (const word of ['Chrysaora', 'chesapeakei', 'Moonlight', '&', '<Blue>']) {
+    assert.ok(print.taxon.includes(word), `Missing native print text: ${word}`);
+  }
+  assert.equal(
+    await page.locator('.qr-label-modal-preview').isVisible(),
+    false,
   );
 });
 

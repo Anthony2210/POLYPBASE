@@ -1,3 +1,4 @@
+import { globalSelectorText } from './css-module-text.mjs';
 import assert from 'node:assert/strict';
 import { readBoxHeaderCss } from './box-header-css.mjs';
 import { readFileSync } from 'node:fs';
@@ -148,6 +149,7 @@ const labelsImports = (hooks, api) => ({
     Printer: EmptyIcon,
   },
   '../utils/qrLabels': api,
+  './LabelsView.module.css': { default: { root: 'labels-root' } },
   '../api/client': client,
   './LabelPrintConfirmationDialog': { default: () => null },
   './states/EmptyState': { EmptyState: MockLabelsEmptyState },
@@ -844,7 +846,10 @@ const stylePaths = [
 const styles = Object.fromEntries(
   stylePaths.map((path) => [path, cssRules(read(`styles/${path}`))]),
 );
-const allRules = Object.values(styles).flat();
+const labelsCss = cssRules(
+  globalSelectorText(read('components/LabelsView.module.css')),
+);
+const allRules = [...Object.values(styles).flat(), ...labelsCss];
 const phone = {
   width: 390,
   orientation: 'portrait',
@@ -920,7 +925,6 @@ function pixels(value, viewport, seen = new Set()) {
   return parseFloat(value);
 }
 
-const labelsCss = styles['pages/exports-labels.css'];
 test('species metadata hides totals only with selection, and swaps full/compact copy only on phones', () => {
   const totalHideRules = allRules.filter(
     (rule) =>

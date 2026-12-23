@@ -254,9 +254,10 @@ test('screen preview stays separate from the native print fallback', () => {
     /import styles from '\.\/QrLabelModal\.module\.css'/,
   );
   const previewScreen = mediaBlock(
-    read('styles/pages/exports-labels.css'),
+    mediaBlock(qrModule, '@layer pages').content,
     '@media screen',
   );
+  assert.match(previewScreen.content, /rotate\(90deg\)/);
   assert.doesNotMatch(previewScreen.outside, /rotate\(|aspect-ratio: 28 \/ 41/);
   assert.doesNotMatch(utilityScreen.content, /utility-qr-physical/);
   assert.match(qrModule, /\.dialog :global\(\.utility-qr-physical\)/);

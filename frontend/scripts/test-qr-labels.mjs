@@ -1,3 +1,4 @@
+import { globalSelectorText } from './css-module-text.mjs';
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -208,6 +209,7 @@ function renderLabelsSelection(selected, total) {
         ),
       ),
     './ModalPortal': ({ children }) => children,
+    './LabelsView.module.css': { default: { root: 'labels-root' } },
     './LabelPrintConfirmationDialog': () => null,
     '../api/client': { apiPost: async () => ({ count: 0, idempotent: false }) },
     './PageLoader': () => null,
@@ -683,9 +685,11 @@ test('the obsolete page preview is absent while selection and print remain avail
 });
 
 test('Labels preserves workspace markup, touch targets and uncaptured layout boundaries', () => {
-  const css = readFileSync(
-    new URL('../src/styles/pages/exports-labels.css', import.meta.url),
-    'utf8',
+  const css = globalSelectorText(
+    readFileSync(
+      new URL('../src/components/LabelsView.module.css', import.meta.url),
+      'utf8',
+    ),
   );
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
@@ -1045,9 +1049,11 @@ test('species accordion exposes expanded state and box-level checked selection',
     labelsViewSource,
     /else \{\s*for \(const box of unselectedBoxes\)\s*onAddQrLabel\(buildQrLabelItem\(box\)\)/,
   );
-  const css = readFileSync(
-    new URL('../src/styles/pages/exports-labels.css', import.meta.url),
-    'utf8',
+  const css = globalSelectorText(
+    readFileSync(
+      new URL('../src/components/LabelsView.module.css', import.meta.url),
+      'utf8',
+    ),
   );
   assert.match(
     css,
