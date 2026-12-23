@@ -804,6 +804,33 @@ describe('BiologicalTrendChart temperature step line', () => {
     expect(within(panel).getByText('19 janv. 2026 - 25 janv. 2026'));
   });
 
+  it.each([
+    // A transfer (or deactivation) closes the last stay after every record.
+    ['after the last record', '2026-01-14T12:00:00Z', 1],
+    // A record dated after the last stay ended starts a new segment.
+    ['before the last record', '2026-01-12T12:00:00Z', 2],
+  ])(
+    'keeps records connected when the last stay closes %s, else splits them',
+    (_case, endsAt, segments) => {
+      const { container } = render(
+        <BiologicalTrendChart
+          endDate="2026-01-31"
+          labels={labels}
+          locations={[
+            { id: 1, name: 'Zone 7', startsAt: '2026-01-01', endsAt },
+          ]}
+          measurements={measurements}
+          startDate="2026-01-01"
+          temperatures={[]}
+        />,
+      );
+      for (const series of ['is-polyps', 'is-ephyrae'])
+        expect(
+          container.querySelectorAll(`path.bio-trend-line.${series}`),
+        ).toHaveLength(segments);
+    },
+  );
+
   it('raises a solid vertical step exactly at the movement date between two zones', () => {
     const move = '2026-01-10T15:00:00Z';
     const daily = (date: string, zoneId: number, value: number) => ({
