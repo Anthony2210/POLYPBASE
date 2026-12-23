@@ -2,12 +2,12 @@
 
 from bisect import bisect_right
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from apps.audit.box_lookup import box_audits
+from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
 
@@ -18,8 +18,8 @@ TRANSITIONS = {
     "inactive->active": (Box.Status.INACTIVE, Box.Status.ACTIVE),
     "pending_review->active": (Box.Status.PENDING_REVIEW, Box.Status.ACTIVE),
     "pending_review->inactive": (Box.Status.PENDING_REVIEW, Box.Status.INACTIVE),
-    # Donation steps (not written yet): from the handover the Box is out of the
-    # institution; a cancelled or "not received" donation returns it active.
+    # From handover the Box is out of the institution; cancelling or marking
+    # "not received" after handover returns it active.
     "active->transferred": (Box.Status.ACTIVE, Box.Status.TRANSFERRED),
     "transferred->active": (Box.Status.TRANSFERRED, Box.Status.ACTIVE),
 }
@@ -34,23 +34,51 @@ def _week_id(monday):
     return f"{year:04d}-W{week:02d}"
 
 
+def _transition_local_date(transition, handed_over_on, created_at, tz):
+    if transition == "active->transferred" and isinstance(handed_over_on, str):
+        try:
+            return date.fromisoformat(handed_over_on)
+        except ValueError:
+            pass
+    return timezone.localdate(created_at, tz)
+
+
 def _recent_transitions(*, organization_id, box_ids, since, today, tz):
     transitions = defaultdict(list)
-    queryset = box_audits(organization_id=organization_id, box_ids=box_ids).filter(
-        action=AuditLog.Action.UPDATE,
-        metadata__transition__in=tuple(TRANSITIONS),
-        created_at__lt=datetime.combine(today + timedelta(days=1), time.min, tzinfo=tz),
+    queryset = (
+        AuditLog.objects.filter(
+            organization_id=organization_id,
+            metadata__transition__in=tuple(TRANSITIONS),
+            created_at__lt=datetime.combine(
+                today + timedelta(days=1), time.min, tzinfo=tz
+            ),
+        )
+        .filter(
+            Q(object_type="box", action=AuditLog.Action.UPDATE)
+            | Q(
+                object_type="box_donation_proposal",
+                action__in=(AuditLog.Action.TRANSFER, AuditLog.Action.ARCHIVE),
+            )
+        )
+        .alias(box_identity=AuditBoxId("metadata"))
+        .filter(box_identity__in=box_ids)
     )
     if since is not None:
         queryset = queryset.filter(
             created_at__gte=datetime.combine(since, time.min, tzinfo=tz)
         )
     rows = queryset.order_by("-created_at", "-pk").values_list(
-        "metadata__box_id", "metadata__transition", "created_at"
+        "metadata__box_id",
+        "metadata__transition",
+        "metadata__handed_over_on",
+        "created_at",
     )
-    for box_id, transition, created_at in rows:
+    for box_id, transition, handed_over_on, created_at in rows:
         transitions[box_id].append(
-            (timezone.localdate(created_at, tz), TRANSITIONS[transition])
+            (
+                _transition_local_date(transition, handed_over_on, created_at, tz),
+                TRANSITIONS[transition],
+            )
         )
     return transitions
 

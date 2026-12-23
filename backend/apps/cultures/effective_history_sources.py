@@ -15,7 +15,11 @@ Merged identities are out of scope: only the canonical Box is read.
 
 from datetime import date, datetime, time, timedelta
 
-from apps.audit.box_lookup import box_audits, numeric_box_audit_values
+from apps.audit.box_lookup import (
+    box_audits,
+    box_donation_lifecycle_audits,
+    numeric_box_audit_values,
+)
 from apps.audit.models import AuditLog
 
 from .box_history import _aware_audit_datetime, _service_recorded_movement_ids
@@ -58,6 +62,7 @@ _MOVEMENT_KINDS = {
 # Lifecycle transitions that open a location through a movement of this kind.
 _OPENING_TRANSITIONS = {
     "inactive->active": BoxMovement.Kind.REACTIVATION,
+    "transferred->active": BoxMovement.Kind.REACTIVATION,
     "pending_review->active": BoxMovement.Kind.QUALIFICATION,
 }
 STARTING_LOCATION_KEY = "starting-location"
@@ -126,10 +131,16 @@ def _load(*, organization_id, box_id):
     by_movement = {movement.pk: movement for movement in movements}
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
     audits = without_intentionally_removed_references(
-        list(
-            box_audits(
-                organization_id=organization_id, box_ids=[box.pk], codes=codes
-            ).order_by("created_at", "pk")
+        sorted(
+            [
+                *box_audits(
+                    organization_id=organization_id, box_ids=[box.pk], codes=codes
+                ).order_by("created_at", "pk"),
+                *box_donation_lifecycle_audits(
+                    organization_id=organization_id, box_ids=[box.pk]
+                ).order_by("created_at", "pk"),
+            ],
+            key=lambda audit: (audit.created_at, audit.pk),
         )
     )
     recorded_ids = _service_recorded_movement_ids(
@@ -310,11 +321,16 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
             movement = (
                 by_movement.get(movement_id) if type(movement_id) is int else None
             )
+            expected_action = (
+                AuditLog.Action.ARCHIVE
+                if transition == "transferred->active"
+                else AuditLog.Action.UPDATE
+            )
             paired = bool(
                 movement
                 and movement.kind == _OPENING_TRANSITIONS[transition]
                 and movement.user_id == audit.user_id
-                and audit.action == AuditLog.Action.UPDATE
+                and audit.action == expected_action
                 and movement_claims[movement.pk] == 1
                 and movement.pk in recorded_ids
             )

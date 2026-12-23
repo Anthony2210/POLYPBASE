@@ -9,6 +9,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from django.db import connection
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.expressions import AuditBoxId
@@ -17,7 +18,7 @@ from apps.measurements.models import BiologicalMeasurement
 
 from .data_health import WARNING, _finish
 from .models import Box
-from .weekly_planning import TRANSITIONS
+from .weekly_planning import TRANSITIONS, _transition_local_date
 
 # Warning threshold, in missing weeks between two consecutive weekly records.
 DEFAULT_RECORD_GAP_WEEKS = 8
@@ -105,22 +106,35 @@ def _lifecycle_transitions(gaps):
         return transitions
     rows = (
         AuditLog.objects.filter(
-            object_type="box",
-            action=AuditLog.Action.UPDATE,
             metadata__transition__in=tuple(TRANSITIONS),
+        )
+        .filter(
+            Q(object_type="box", action=AuditLog.Action.UPDATE)
+            | Q(
+                object_type="box_donation_proposal",
+                action__in=(AuditLog.Action.TRANSFER, AuditLog.Action.ARCHIVE),
+            )
         )
         .annotate(audited_box_id=AuditBoxId("metadata"))
         .filter(audited_box_id__in=box_ids)
         .order_by("-created_at", "-pk")
         .values_list(
-            "audited_box_id", "organization_id", "metadata__transition", "created_at"
+            "audited_box_id",
+            "organization_id",
+            "metadata__transition",
+            "metadata__handed_over_on",
+            "created_at",
         )
     )
-    for box_id, organization_id, transition, created_at in rows:
+    tz = timezone.get_default_timezone()
+    for box_id, organization_id, transition, handed_over_on, created_at in rows:
         if organization_by_box.get(box_id) != organization_id:
             continue
         transitions[box_id].append(
-            (timezone.localdate(created_at), TRANSITIONS[transition])
+            (
+                _transition_local_date(transition, handed_over_on, created_at, tz),
+                TRANSITIONS[transition],
+            )
         )
     return transitions
 

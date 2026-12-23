@@ -200,13 +200,6 @@
         {"scope": "ClaBox1902Fixture.create_fixture", "operation": "create", "fingerprint": "2926c406680c1e17af51c0c2ef97a0c5e902fd3b43596b49eff5a011e2226edc", "count": 1}
       ]
     },
-    "backend/apps/cultures/box_donation.py": {
-      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
-      "sites": [
-        {"scope": "cancel_proposal", "operation": "create", "fingerprint": "fae93f660f517ad9901d05513779190bec5b1ff4cea37fea9adeeae8c100e599", "count": 1},
-        {"scope": "create_proposal", "operation": "create", "fingerprint": "8118435832b62b3be655320514ed3a6a8b9036b56c47bfac05f01086ad0592f6", "count": 1}
-      ]
-    },
     "backend/apps/cultures/box_ownership.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [

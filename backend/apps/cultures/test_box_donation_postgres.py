@@ -256,9 +256,7 @@ class BoxDonationPostgresTests(TransactionTestCase):
         )
         self.assertEqual(results[0], ("ok", 2))
         self.assertEqual(results[1][0], "refused")
-        self.assertIn(
-            results[1][1], {"proposal_not_pending", "stale_proposal_revision"}
-        )
+        self.assertIn(results[1][1], {"proposal_not_open", "stale_proposal_revision"})
         self.assertEqual(BoxDonationProposal.objects.get().revision, 2)
 
     def test_demotion_committed_while_waiting_is_observed(self):
