@@ -53,6 +53,9 @@
     border: 0;
     border-radius: var(--radius-sm);
     cursor: pointer;
+    /* No color or fill fade: the shared button transition would show the old
+       and new entries selected at once. The press offset stays animated. */
+    transition: transform var(--transition-fast);
   }
 
   .entry:hover {
@@ -86,7 +89,6 @@
   }
 
   .label,
-  .name,
   .caption {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -115,10 +117,17 @@
     line-height: var(--line-height-compact);
   }
 
+  /* Up to two lines, then an ellipsis; the full name is the tooltip. */
   .name {
+    display: -webkit-box;
+    overflow: hidden;
     color: var(--color-ink);
     font-size: var(--font-size-ui-084);
     font-weight: var(--font-weight-semibold);
+    overflow-wrap: break-word;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .caption {
@@ -240,6 +249,8 @@
   .phoneEntry {
     width: 100%;
     min-height: var(--touch-target);
+    /* Same as .entry: exactly one destination is filled at any time. */
+    transition: transform var(--transition-fast);
   }
 
   .phoneIcon {

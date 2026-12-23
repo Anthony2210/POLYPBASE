@@ -103,8 +103,51 @@ describe('SidebarNavigation on desktop', () => {
     for (const group of screen.getAllByRole('group'))
       expect(group.contains(profile)).toBe(false);
     expect(description(profile)).toBe('Camille DURAND');
-    expect(profile.textContent).toBe('CDCamille DURANDProfil');
+    expect(profile.textContent).toBe('CDCamille DURAND');
     expect(profile.getAttribute('title')).toBe('Camille DURAND');
+  });
+
+  it('shows the name in place of the Profil caption, and Profil without a name', () => {
+    const { rerender, onSelectTab } = renderSidebar({
+      identity: {
+        first_name: 'Prodcopy',
+        last_name: 'Administratrice-Longuenomdefamille',
+        email: '',
+      },
+    });
+    const profile = () => screen.getByRole('button', { name: 'Profil' });
+    // The identity block follows the decorative badge.
+    const visibleText = () =>
+      Array.from(profile().lastElementChild?.children ?? []).map(
+        (node) => node.textContent,
+      );
+
+    // The name is the only visible text; Profil stays the accessible name.
+    expect(visibleText()).toEqual([
+      'Prodcopy ADMINISTRATRICE-LONGUENOMDEFAMILLE',
+    ]);
+    expect(profile().getAttribute('aria-label')).toBe('Profil');
+    expect(profile().getAttribute('title')).toBe(
+      'Prodcopy ADMINISTRATRICE-LONGUENOMDEFAMILLE',
+    );
+    expect(description(profile())).toBe(
+      'Prodcopy ADMINISTRATRICE-LONGUENOMDEFAMILLE',
+    );
+
+    rerender(
+      <SidebarNavigation
+        tabs={DESKTOP_ADMIN_TABS}
+        activeTab="overview"
+        variant="sidebar"
+        isCollapsed={false}
+        identity={{ first_name: ' ', last_name: '', email: '' }}
+        t={t}
+        onSelectTab={onSelectTab}
+      />,
+    );
+    expect(visibleText()).toEqual(['Profil']);
+    expect(profile().getAttribute('title')).toBeNull();
+    expect(description(profile())).toBe('');
   });
 
   it('marks only the current entry, including Profile', () => {
@@ -219,7 +262,7 @@ describe('SidebarNavigation on desktop', () => {
     const nav = screen.getByRole('navigation');
     expect(nav.textContent).not.toMatch(/Camille|DURAND|CD/);
     expect(screen.getByRole('button', { name: 'Profil' }).textContent).toBe(
-      '花山花子 山田Profil',
+      '花山花子 山田',
     );
 
     renderFor(null);

@@ -107,12 +107,15 @@ export function SidebarNavigation({
         </span>
         {areLabelsHidden ? null : (
           <span className={styles.identity}>
+            {/* The name replaces the visible caption; Profil stays the
+                accessible name and is shown when there is no name. */}
             {showsName ? (
               <span id={PROFILE_NAME_ID} className={styles.name}>
                 {name}
               </span>
-            ) : null}
-            <span className={styles.caption}>{label}</span>
+            ) : (
+              <span className={styles.caption}>{label}</span>
+            )}
           </span>
         )}
       </button>
