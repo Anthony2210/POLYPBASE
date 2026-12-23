@@ -9,11 +9,7 @@ from django.utils.dateparse import parse_datetime
 from apps.accounts.identity import serialize_user_identity
 from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import user_can_write_lab_data
-from apps.audit.box_lookup import (
-    box_audits,
-    box_donation_lifecycle_audits,
-    numeric_box_audit_values,
-)
+from apps.audit.box_lookup import box_audits, numeric_box_audit_values
 from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
@@ -536,20 +532,16 @@ def _box_history(*, box, user):
     )
     by_movement = {m.pk: m for m in movements}
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
-    box_audit_rows = list(
-        box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
-        .select_related("user")
-        .order_by("created_at", "pk")
-    )
-    donation_audit_rows = list(
-        box_donation_lifecycle_audits(organization_id=organization_id, box_ids=[box.pk])
-        .select_related("user")
-        .order_by("created_at", "pk")
-    )
     audits = without_intentionally_removed_references(
-        sorted(
-            [*box_audit_rows, *donation_audit_rows],
-            key=lambda audit: (audit.created_at, audit.pk),
+        list(
+            box_audits(
+                organization_id=organization_id,
+                box_ids=[box.pk],
+                codes=codes,
+                include_donation_lifecycle=True,
+            )
+            .select_related("user")
+            .order_by("created_at", "pk")
         )
     )
     recorded_movement_ids = _service_recorded_movement_ids(

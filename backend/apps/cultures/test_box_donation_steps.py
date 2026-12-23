@@ -32,6 +32,7 @@ from .models import (
     BoxGlobalIdentity,
     BoxLocation,
     BoxMovement,
+    SubcultureEvent,
     ThermalZone,
     new_box_global_identity,
 )
@@ -835,10 +836,36 @@ class RefusedTransitionsDatesAndScopeTests(DonationStepsBase):
             (before_record.status_code, before_record.data["code"]),
             (400, "handover_date_before_last_event"),
         )
-        # Exact date of the latest record is allowed.
-        ok = client_a.post(
+        # The box entry date also bounds handover.
+        self.box.entered_on = later_record + timedelta(days=1)
+        self.box.save(update_fields=["entered_on"])
+        before_entry = client_a.post(
             handover_url(pid),
             {"expected_revision": 2, "handover_date": later_record.isoformat()},
+            format="json",
+        )
+        self.assertEqual(
+            (before_entry.status_code, before_entry.data["code"]),
+            (400, "handover_date_before_last_event"),
+        )
+        transplant_day = later_record + timedelta(days=2)
+        SubcultureEvent.objects.create(parent_box=self.box, event_date=transplant_day)
+        before_transplant = client_a.post(
+            handover_url(pid),
+            {
+                "expected_revision": 2,
+                "handover_date": (transplant_day - timedelta(days=1)).isoformat(),
+            },
+            format="json",
+        )
+        self.assertEqual(
+            (before_transplant.status_code, before_transplant.data["code"]),
+            (400, "handover_date_before_last_event"),
+        )
+        # Exact date of the latest transplant is allowed.
+        ok = client_a.post(
+            handover_url(pid),
+            {"expected_revision": 2, "handover_date": transplant_day.isoformat()},
             format="json",
         )
         self.assertEqual(ok.status_code, 200, ok.data)

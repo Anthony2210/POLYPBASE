@@ -40,6 +40,7 @@ from .models import (
     BoxDonationTransitionReceipt,
     BoxLocation,
     BoxMovement,
+    SubcultureEvent,
     ThermalZone,
 )
 from .services import return_transferred_box_to_active, transfer_box_for_donation
@@ -309,11 +310,19 @@ def _handover_closed_at(*, box, handover_date, now):
         .filter(box_id=box.pk)
         .aggregate(latest=Max("measured_on"))["latest"]
     )
-    if last_record is not None and handover_date < last_record:
+    latest_transplant = SubcultureEvent.objects.filter(parent_box_id=box.pk).aggregate(
+        latest=Max("event_date")
+    )["latest"]
+    date_bounds = [
+        value
+        for value in (last_record, box.entered_on, latest_transplant)
+        if value is not None
+    ]
+    if date_bounds and handover_date < max(date_bounds):
         raise DonationError(
             "handover_date_before_last_event",
             400,
-            "The handover date cannot be earlier than the last record or movement.",
+            "The handover date cannot be earlier than the box entry, a transplant, or the last record or movement.",
         )
     last_movement = BoxMovement.objects.filter(box_id=box.pk).aggregate(
         latest=Max("moved_at")
