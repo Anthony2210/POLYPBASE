@@ -89,6 +89,8 @@ class InactiveStatusRepairRouteConcurrencyTests(
 
     def test_same_apply_submitted_twice_repairs_once(self):
         body = self.body(self.deactivate(), "cancel_deactivation")
+        self.box.refresh_from_db()
+        revision = self.box.movement_history_revision
         outcomes = self.race(body)
         self.assertEqual([status for status, _ in outcomes], [200, 200])
         self.assertCountEqual(
@@ -100,7 +102,8 @@ class InactiveStatusRepairRouteConcurrencyTests(
         )
         self.box.refresh_from_db()
         self.assertEqual(self.box.status, Box.Status.ACTIVE)
-        self.assertEqual(self.box.movement_history_revision, 1)
+        # One repair advances the history once; the replay writes nothing.
+        self.assertEqual(self.box.movement_history_revision, revision + 1)
 
     def test_apply_against_a_move_never_mixes_both_histories(self):
         stop = self.deactivate()
