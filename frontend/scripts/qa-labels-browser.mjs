@@ -415,6 +415,18 @@ async function demoPage(
         )
       )
         return json({ results: [] });
+      if (
+        detailFixtures.some(
+          (box) => path === `/api/boxes/${box.id}/modifications/`,
+        )
+      )
+        return json({
+          results: [],
+          limit: 40,
+          total_count: 0,
+          has_more: false,
+          next_cursor: null,
+        });
       const fixture = detailFixtures.find((box) =>
         [
           `/api/boxes/by-code/${box.global_code}/`,
