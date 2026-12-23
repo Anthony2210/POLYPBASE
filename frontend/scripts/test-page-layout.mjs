@@ -1,7 +1,7 @@
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readBoxHeaderCss } from './box-header-css.mjs';
-import { globalSelectorText } from './css-module-text.mjs';
+import { globalSelectorText, locationStylesText } from './css-module-text.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -17,7 +17,7 @@ const appSource = readSource('src/App.tsx');
 const boxSource = readSource('src/components/BoxPage.tsx');
 const tokensSource = readSource('src/styles/tokens.css');
 const layoutSource = readSource('src/styles/layout.css');
-const zonesSource = readSource('src/styles/pages/zones.css');
+const zonesSource = locationStylesText();
 const labelsCss = globalSelectorText(
   readSource('src/components/LabelsView.module.css'),
 );

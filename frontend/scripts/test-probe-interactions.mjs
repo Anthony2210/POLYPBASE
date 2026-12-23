@@ -356,6 +356,8 @@ function manualEntry({
     '../hooks/useLocationSheetResource': {},
     './LocationSheetHeader': {},
     './LocationSheetDialogs': { SheetDialog: SheetDialogStub },
+    './LocationPage.module.css': { default: { root: 'location-page-root' } },
+    './ZonesView.module.css': { default: { root: 'zones-view-root' } },
     './LocationSheetDialogs.module.css': {
       default: {
         actions: 'actions',

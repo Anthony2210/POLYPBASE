@@ -1,0 +1,320 @@
+/*
+ * Recent movements panel and full movement history. The root sits on the
+ * recent movements section and on the history page; `:where(.root)` keeps the
+ * specificity of the global class names read by tests and QA scripts. The
+ * component imports LocationPage.module.css first, so these rules still
+ * follow the shared `.zone-page-section` rule they override.
+ */
+@layer pages {
+  :where(.root):global(.zone-recent-movements),
+  :where(.root) :global(.zone-movement-history-section) {
+    padding: var(--space-3);
+  }
+
+  :where(.root):global(.zone-recent-movements) {
+    gap: var(--space-2);
+  }
+
+  :where(.root):global(.zone-recent-movements > h2) {
+    font-size: var(--font-size-ui-100);
+    font-style: italic;
+  }
+
+  :where(.root) :global(.zone-movement-flow-chart) {
+    width: 100%;
+    min-width: 0;
+  }
+
+  :where(.root) :global(.zone-movement-flow-chart svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  :where(.root) :global(.zone-movement-flow-legend) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-4);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-bold);
+  }
+
+  :where(.root) :global(.zone-movement-flow-legend span) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  :where(.root) :global(.zone-movement-flow-legend span::before) {
+    width: 9px;
+    height: 9px;
+    content: "";
+    background: var(--color-success);
+    border: 1px solid var(--color-success);
+  }
+
+  :where(.root) :global(.zone-movement-flow-legend .is-exit::before) {
+    background: transparent;
+    border-color: var(--color-danger);
+  }
+
+  :where(.root) :global(.zone-movement-flow-grid line) {
+    stroke: var(--color-line);
+    stroke-width: 1;
+    stroke-dasharray: 4 6;
+  }
+
+  :where(.root) :global(.zone-movement-flow-grid text),
+  :where(.root) :global(.zone-movement-flow-week) {
+    fill: var(--color-muted);
+    font-size: var(--font-size-chart-axis);
+    font-weight: var(--font-weight-semibold-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.root) :global(.zone-movement-flow-grid text) {
+    text-anchor: end;
+  }
+
+  :where(.root) :global(.zone-movement-flow-week) {
+    text-anchor: middle;
+  }
+
+  :where(.root) :global(.zone-movement-flow-entry) {
+    fill: var(--color-success);
+  }
+
+  :where(.root) :global(.zone-movement-flow-exit) {
+    fill: none;
+    stroke: var(--color-danger);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+
+  :where(.root) :global(.zone-recent-movement-columns) {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    border-top: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.zone-recent-movement-column) {
+    display: grid;
+    min-width: 0;
+    padding-top: var(--space-2);
+    align-content: start;
+    gap: var(--space-1);
+  }
+
+  :where(.root)
+    :global(.zone-recent-movement-column + .zone-recent-movement-column) {
+    padding-left: var(--space-4);
+    border-left: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.zone-recent-movement-column:first-child) {
+    padding-right: var(--space-4);
+  }
+
+  :where(.root) :global(.zone-recent-movement-column h3) {
+    margin: 0;
+    font-size: var(--font-size-ui-086);
+  }
+
+  :where(.root) :global(.zone-movement-list) {
+    display: grid;
+  }
+
+  :where(.root) :global(.zone-movement-row) {
+    display: grid;
+    min-width: 0;
+    min-height: 52px;
+    padding: var(--space-2) 0;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-ink);
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root):global(.zone-recent-movements .zone-movement-row) {
+    min-height: 50px;
+    padding: var(--space-1) 0;
+  }
+
+  :where(.root)
+    :global(.zone-movement-row.is-arrival > .zone-movement-direction-icon) {
+    color: var(--color-success);
+  }
+
+  :where(.root)
+    :global(.zone-movement-row.is-departure > .zone-movement-direction-icon) {
+    color: var(--color-danger);
+  }
+
+  :where(.root) :global(.zone-movement-identity) {
+    min-height: 42px;
+  }
+
+  :where(.root) :global(.zone-movement-identity a) {
+    text-decoration: none;
+    text-underline-offset: 3px;
+  }
+
+  @media (hover: hover) {
+    :where(.root) :global(.zone-movement-identity a:hover) {
+      text-decoration: underline;
+    }
+  }
+
+  :where(.root) :global(.zone-movement-open:hover) {
+    color: var(--color-primary-hover);
+  }
+
+  :where(.root) :global(.zone-movement-identity a:focus-visible),
+  :where(.root) :global(.zone-movement-open:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  :where(.root) :global(.zone-movement-open) {
+    min-height: 42px;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.zone-movement-row strong) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.zone-movement-related),
+  :where(.root) :global(.zone-movement-interval),
+  :where(.root) :global(.zone-movement-row time) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-075);
+  }
+
+  :where(.root) :global(.zone-movement-row time) {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.zone-movement-history-action) {
+    min-height: var(--control-height);
+    justify-self: start;
+  }
+
+  :where(.root) :global(.zone-movement-direction-switch) {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.zone-movement-direction-switch button) {
+    min-height: 42px;
+  }
+
+  :where(.root)
+    :global(
+      .zone-movement-direction-switch button.is-arrival[aria-pressed="true"]
+    ) {
+    color: var(--color-on-solid);
+    background: var(--color-success);
+    border-color: var(--color-success);
+  }
+
+  :where(.root)
+    :global(
+      .zone-movement-direction-switch button.is-departure[aria-pressed="true"]
+    ) {
+    color: var(--color-on-solid);
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+  }
+
+  :where(.root) :global(.zone-movement-state) {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.zone-movement-state p) {
+    margin: 0;
+  }
+
+  :where(.root) :global(.zone-movement-pagination) {
+    display: flex;
+    min-height: 44px;
+    padding-top: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+    border-top: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.zone-movement-pagination > div) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.zone-movement-pagination button) {
+    min-height: 42px;
+  }
+
+  :where(.root) :global(.zone-movement-pagination strong) {
+    min-width: 64px;
+    color: var(--color-ink-soft);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(.zone-recent-movement-columns) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :where(.root) :global(.zone-recent-movement-column:first-child) {
+      padding-right: 0;
+    }
+
+    :where(.root)
+      :global(.zone-recent-movement-column + .zone-recent-movement-column) {
+      margin-top: var(--space-3);
+      padding: var(--space-3) 0 0;
+      border-top: 1px solid var(--color-line);
+      border-left: 0;
+    }
+
+    :where(.root) :global(.zone-movement-pagination) {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    :where(.root) :global(.zone-movement-pagination > div) {
+      justify-content: space-between;
+    }
+  }
+
+  @media (max-width: 420px) {
+    :where(.root) :global(.zone-movement-row) {
+      grid-template-columns: 20px minmax(0, 1fr);
+      gap: var(--space-1) var(--space-2);
+    }
+
+    :where(.root) :global(.zone-movement-open) {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+}

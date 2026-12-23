@@ -183,3 +183,113 @@
     }
   }
 }
+
+/*
+ * Period controls and the exact-period picker. The picker is portaled to the
+ * document body, so it carries the root as well.
+ */
+@layer pages {
+  :where(.root) :global(.zone-probe-chart-title) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-1);
+  }
+
+  :where(.root) :global(.zone-probe-chart-range) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    padding: 3px;
+    gap: var(--space-half);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root) :global(.zone-probe-period-option) {
+    display: inline-flex;
+    min-height: 34px;
+    align-items: center;
+    padding: 0 var(--space-3);
+    gap: var(--space-2);
+    color: var(--color-ink-soft);
+    font: inherit;
+    font-size: var(--font-size-ui-084);
+    font-weight: var(--font-weight-semibold-strong);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-xs);
+  }
+
+  :where(.root) :global(.zone-probe-period-option:hover) {
+    color: var(--color-ink);
+    background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  }
+
+  :where(.root) :global(.zone-probe-period-option[aria-pressed="true"]) {
+    color: var(--color-surface);
+    background: var(--color-primary);
+  }
+
+  :where(.root) :global(.zone-probe-period-option:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  :where(.root) :global(.zone-probe-range-button svg) {
+    color: currentColor;
+  }
+
+  :where(.root):global(.zone-probe-range-popover) {
+    width: 288px;
+    padding: var(--space-3);
+  }
+
+  :where(.root):global(.zone-probe-range-popover:focus) {
+    outline: none;
+  }
+
+  :where(.root) :global(.zone-probe-range-form) {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  :where(.root) :global(.zone-probe-range-form label) {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-074);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root) :global(.zone-probe-range-form input) {
+    width: 100%;
+    min-height: 40px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.root) :global(.zone-probe-range-actions) {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.zone-probe-range-form .inline-error) {
+    margin: 0;
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    /* Focused chart controls must stop above the fixed phone navigation. */
+    :where(.root) :global(.zone-probe-range-button),
+    :where(.root) :global(.zone-probe-period-option),
+    :where(.root) :global(.zone-probe-range-form :is(input, button)),
+    :where(.root) :global(.zone-probe-chart-range button),
+    :where(.root) :global(.probe-series-legend button),
+    :where(.root) :global(.probe-series-status button),
+    :where(.root) :global(.probe-series-svg) {
+      scroll-margin-bottom: var(--phone-nav-clearance, 0px);
+    }
+  }
+}

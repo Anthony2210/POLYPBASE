@@ -17,6 +17,8 @@ import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import PageLoader from './PageLoader';
 import SkeletonRows from './SkeletonRows';
+import locationPage from './LocationPage.module.css';
+import styles from './ZoneMovementHistory.module.css';
 
 const HISTORY_PAGE_SIZE = 24;
 const FLOW_CHART_WIDTH = 640;
@@ -403,7 +405,7 @@ export function ZoneRecentMovements({
 
   return (
     <section
-      className="zone-page-section zone-recent-movements"
+      className={`zone-page-section zone-recent-movements ${styles.root}`}
       aria-busy={isLoading}
     >
       <h2>{t('zoneRecentMovementsTitle')}</h2>
@@ -488,7 +490,7 @@ export default function ZoneMovementHistoryPage({
 
   if (isLoading || !zone) {
     return (
-      <section className="zone-page">
+      <section className={`zone-page ${locationPage.root}`}>
         {back}
         {isLoading ? (
           <PageLoader variant="zone" label={t('zoneMovementHistoryTitle')} />
@@ -511,7 +513,9 @@ export default function ZoneMovementHistoryPage({
     : 0;
 
   return (
-    <section className="zone-page zone-movement-history-page">
+    <section
+      className={`zone-page zone-movement-history-page ${locationPage.root} ${styles.root}`}
+    >
       {back}
 
       <header className="entity-header entity-header--zone zone-sheet-hero zone-history-hero">
