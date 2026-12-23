@@ -334,13 +334,13 @@ def _sync_box_1902_apply_if_present(apps, schema_editor):
         return
     with schema_editor.connection.cursor() as cursor:
         cursor.execute(
-            "SELECT to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+            "SELECT prosrc FROM pg_catalog.pg_proc "
+            "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
         )
-        oid = cursor.fetchone()[0]
-        if oid is None:
+        row = cursor.fetchone()
+        if row is None:
             return
-        cursor.execute("SELECT prosrc FROM pg_catalog.pg_proc WHERE oid = %s", [oid])
-        current_src = cursor.fetchone()[0]
+        current_src = row[0]
     from apps.measurements import box_1902_sql
 
     if current_src != box_1902_sql.EXPECTED_DEFINITIONS["public.box_1902_apply_v2"]:

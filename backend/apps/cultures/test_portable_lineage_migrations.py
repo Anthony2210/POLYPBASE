@@ -97,6 +97,15 @@ class GlobalIdentitySQLiteMigrationTests(TransactionTestCase):
 
         guards = history_guards()
         self.assertIn("history_stream_insert", {name for name, sql in guards})
+        before_0022_reverse = historical_targets(
+            executor.loader,
+            {"cultures"},
+            [
+                ("cultures", "0022_box_global_identity"),
+            ],
+        )
+        executor.migrate(before_0022_reverse)
+        self.assertEqual(history_guards(), guards)
         targets = historical_targets(
             executor.loader,
             {"cultures"},
@@ -105,7 +114,7 @@ class GlobalIdentitySQLiteMigrationTests(TransactionTestCase):
             ],
         )
         with CaptureQueriesContext(connection) as queries:
-            executor.migrate(targets)
+            MigrationExecutor(connection).migrate(targets)
         statements = [query["sql"] for query in queries]
         self.assertIn('ALTER TABLE "cultures_box" DROP COLUMN "global_id"', statements)
         self.assertFalse(any('"new__cultures_box"' in sql for sql in statements))
