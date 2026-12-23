@@ -163,7 +163,7 @@ def _get_measurement_box(*, box_id, organization_ids, for_update=False):
     )
     if for_update:
         lock_local_id_registry()
-        queryset = queryset.select_for_update()
+        queryset = queryset.select_for_update(of=("self",))
     try:
         return queryset.get(pk=box_id)
     except Box.DoesNotExist as exc:
@@ -271,12 +271,6 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
     values = _validated_measurement_data(data=data)
 
     with transaction.atomic():
-        # Match donation transitions' User -> registry -> Box lock order. The
-        # audit insert references this actor and must not wait on a User lock
-        # while holding the registry advisory lock.
-        user.__class__.objects.select_for_update(no_key=True).filter(
-            pk=user.pk
-        ).exists()
         box = _get_measurement_box(
             box_id=box_id,
             organization_ids=organization_ids,
