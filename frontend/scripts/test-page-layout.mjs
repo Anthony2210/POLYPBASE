@@ -18,7 +18,9 @@ const boxSource = readSource('src/components/BoxPage.tsx');
 const tokensSource = readSource('src/styles/tokens.css');
 const layoutSource = readSource('src/styles/layout.css');
 const zonesSource = readSource('src/styles/pages/zones.css');
-const exportsLabelsSource = readSource('src/styles/pages/exports-labels.css');
+const labelsCss = globalSelectorText(
+  readSource('src/components/LabelsView.module.css'),
+);
 const adminViewSource = readSource('src/components/AdminView.tsx');
 const exportsViewSource = readSource('src/components/ExportsView.tsx');
 const labelsViewSource = readSource('src/components/LabelsView.tsx');
@@ -365,12 +367,12 @@ test('no page-width category shell class remains', () => {
 });
 
 test('the Labels local width hack remains absent', () => {
-  assert.doesNotMatch(exportsLabelsSource, /\.workspace-page:has\(/);
-  assert.doesNotMatch(
-    exportsLabelsSource,
-    /:where\(\.export-page, \.labels-page\)\s*\{[^}]*max-width/s,
-  );
-  assert.doesNotMatch(exportsLabelsSource, /\.labels-page\s*\{[^}]*max-width/s);
+  assert.doesNotMatch(labelsCss, /\.workspace-page:has\(/);
+  for (const { selector, declarations } of cssRules(labelsCss)) {
+    if (subjectClasses(selector).has('labels-page')) {
+      assert.doesNotMatch(declarations, OUTER_FRAME_OWNERSHIP);
+    }
+  }
 });
 
 test('the Emplacements whole-page cap remains absent', () => {
