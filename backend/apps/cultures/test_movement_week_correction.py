@@ -562,9 +562,15 @@ class MovementWeekCorrectionPostgresTests(
             result for result in results if result in ("corrected", "inserted")
         ]
         self.assertEqual(len(successes), 1, results)
+        # The loser is refused by its own stale token or by the occupied week:
+        # an insertion first rewrites the corrected movement's departure.
         self.assertTrue(
             set(results) - set(successes)
-            <= {"box_movement_week_conflict", "box_movement_history_changed"},
+            <= {
+                "box_movement_week_conflict",
+                "box_movement_history_changed",
+                "box_movement_changed",
+            },
             results,
         )
         self.assert_one_movement_in_week(date(2026, 3, 23))
