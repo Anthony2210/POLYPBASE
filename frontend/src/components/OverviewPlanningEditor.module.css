@@ -1,3 +1,10 @@
+@layer pages {
+  .compactLink:global(.inventory-box-link) {
+    min-height: 0;
+    line-height: var(--line-height-single);
+  }
+}
+
 @layer components {
   .groupHeader h2 {
     margin: 0;

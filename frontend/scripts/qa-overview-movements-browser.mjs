@@ -804,7 +804,11 @@ for (const width of [1440, 1024, 820, 390]) {
     await page.getByRole('button', { name: 'Done: 1' }).waitFor();
     await page.getByRole('searchbox').waitFor();
     await page.getByRole('combobox', { name: 'Group by' }).waitFor();
-    await page.locator('.overview-group-heading').first().waitFor();
+    await page
+      .locator('.overview-list')
+      .getByRole('heading', { level: 2 })
+      .first()
+      .waitFor();
     await card
       .getByRole('link', { name: 'QA-ALPHA-901', exact: true })
       .waitFor();

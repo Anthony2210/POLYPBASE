@@ -17,7 +17,6 @@
 @import "./components/popovers.css" layer(components);
 @import "./pages/box-detail.css" layer(pages);
 @import "./pages/box-insights.css" layer(pages);
-@import "./pages/overview.css" layer(pages);
 @import "./pages/pilotage.css" layer(pages);
 @import "./pages/zones.css" layer(pages);
 @import "./pages/exports-labels.css" layer(pages);
