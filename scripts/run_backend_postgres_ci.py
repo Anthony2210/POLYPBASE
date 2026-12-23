@@ -245,6 +245,16 @@ PLANNED_WEEKDAY_REQUIRED = {
         )
     ),
 }
+# Box details edit: expected values compared under the Box row lock, and the
+# entry date bound serialized with measurement writes on the same lock.
+BOX_DETAILS_LABELS = ("apps.cultures.test_box_details_postgres",)
+BOX_DETAILS_REQUIRED = {
+    f"{BOX_DETAILS_LABELS[0]}.BoxDetailsConcurrencyTests.{method}"
+    for method in (
+        "test_two_admins_with_the_same_expected_value_have_one_winner",
+        "test_entry_date_edit_and_measurement_never_contradict_each_other",
+    )
+}
 PRODCOPY_LABELS = ("apps.accounts.test_anonymize_prod_copy_postgres",)
 PRODCOPY_REQUIRED = (
     {
@@ -492,6 +502,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="planned_weekday",
                     required=PLANNED_WEEKDAY_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    BOX_DETAILS_LABELS,
+                    template=template,
+                    suffix="box_details",
+                    required=BOX_DETAILS_REQUIRED,
                 )
                 test_suite(
                     service,
