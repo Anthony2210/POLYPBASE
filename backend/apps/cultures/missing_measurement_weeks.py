@@ -56,6 +56,8 @@ def evaluate_week_fillability(
         return False, "role_read_only"
     if box.status == Box.Status.INACTIVE:
         return False, "inactive"
+    if box.status == Box.Status.TRANSFERRED:
+        return False, "box_transferred"
     if week_start > today:
         return False, "in_future"
     latest_valid_day = min(week_start + timedelta(days=6), today)
@@ -217,7 +219,8 @@ def _box_missing_measurement_weeks(*, box, user, today=None, tz=None):
 
     missing_weeks = []
     if (
-        start_date is not None
+        box.status != Box.Status.TRANSFERRED
+        and start_date is not None
         and range_start_week <= previous_week_start
         and (box.planned_weekday is not None or weekday_changes)
     ):

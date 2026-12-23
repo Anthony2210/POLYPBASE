@@ -69,7 +69,15 @@ const boxFunctions = {
     '../utils/boxLookup': { getMatchedFormerCode: () => null },
     '../utils/dateFormat': dateFormatExports,
     './BoxSearchResultStatus': {
-      default: loadComponent('BoxSearchResultStatus', runtimeModules),
+      default: loadComponent('BoxSearchResultStatus', {
+        ...runtimeModules,
+        '../boxStatus': {
+          getBoxStatusPresentation: (status) => ({
+            label: status,
+            tone: status,
+          }),
+        },
+      }),
     },
   }),
 };

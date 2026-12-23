@@ -400,3 +400,9 @@ msgstr "L’emplacement actuel de destination doit être actif."
 
 msgid "Unexpected field."
 msgstr "Champ inattendu."
+
+msgid "Transferred"
+msgstr "Transférée"
+
+msgid "This box was transferred to another institution. Its history can no longer be edited."
+msgstr "Cette boîte a été transférée à une autre structure. Son historique n’est plus modifiable."

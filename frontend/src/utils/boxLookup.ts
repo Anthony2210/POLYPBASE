@@ -17,8 +17,10 @@ function getStatusRank(status: string): number {
       return 1;
     case 'inactive':
       return 2;
-    default:
+    case 'transferred':
       return 3;
+    default:
+      return 4;
   }
 }
 

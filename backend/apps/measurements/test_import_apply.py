@@ -16,6 +16,7 @@ from rest_framework.exceptions import PermissionDenied
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import Alert, AuditLog
 from apps.cultures.models import Box
+from apps.cultures.transferred_boxes import BOX_TRANSFERRED, BoxTransferredError
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
@@ -564,6 +565,16 @@ class MeasurementImportApplyTests(TestCase):
     def test_inactive_box_create_blocked(self):
         Box.objects.filter(pk=self.box.pk).update(status=Box.Status.INACTIVE)
         self.assert_rejected(self.arguments(), "plan_not_applicable")
+        self.assert_empty()
+
+    def test_transferred_box_create_is_refused_like_every_writer(self):
+        Box.objects.filter(pk=self.box.pk).update(
+            status=Box.Status.TRANSFERRED, thermal_zone=None
+        )
+        with self.assertRaises(BoxTransferredError) as caught:
+            apply_measurement_import(**self.arguments())
+        self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(caught.exception.detail["code"], BOX_TRANSFERRED)
         self.assert_empty()
 
     def test_malformed_and_oversize_sources_never_persist(self):

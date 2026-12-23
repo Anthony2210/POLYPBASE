@@ -44,7 +44,9 @@ class Command(BaseCommand):
         expected_hash = options["expected_hash"]
 
         if apply_changes and (expected_count is None or not expected_hash):
-            raise CommandError("--expected-count and --expected-hash are required with --apply.")
+            raise CommandError(
+                "--expected-count and --expected-hash are required with --apply."
+            )
         organization = self._organization(organization_id)
 
         if apply_changes:
@@ -55,7 +57,9 @@ class Command(BaseCommand):
             )
             return
 
-        if BoxInventoryInitialization.objects.filter(organization=organization).exists():
+        if BoxInventoryInitialization.objects.filter(
+            organization=organization
+        ).exists():
             marker = BoxInventoryInitialization.objects.get(organization=organization)
             self.stdout.write(
                 self.style.WARNING(
@@ -87,7 +91,9 @@ class Command(BaseCommand):
                     .get(pk=organization_id)
                 )
             except Organization.DoesNotExist as exc:
-                raise CommandError(f"Organization {organization_id} does not exist.") from exc
+                raise CommandError(
+                    f"Organization {organization_id} does not exist."
+                ) from exc
 
             marker = BoxInventoryInitialization.objects.filter(
                 organization=organization
@@ -112,8 +118,16 @@ class Command(BaseCommand):
                 )
             if not rows:
                 raise CommandError("No box was found for this organization.")
+            if any(status == Box.Status.TRANSFERRED for _, _, status in rows):
+                # A transferred row is read-only; requalifying it would reopen it.
+                raise CommandError(
+                    "box_transferred: this organization has a transferred box; "
+                    "its inventory cannot be reinitialized."
+                )
 
-            status_counts = dict(sorted(Counter(status for _, _, status in rows).items()))
+            status_counts = dict(
+                sorted(Counter(status for _, _, status in rows).items())
+            )
             selection_hash = _selection_hash(rows)
             if selection_hash != expected_hash:
                 raise CommandError(
@@ -153,7 +167,9 @@ class Command(BaseCommand):
         try:
             return Organization.objects.only("id", "name").get(pk=organization_id)
         except Organization.DoesNotExist as exc:
-            raise CommandError(f"Organization {organization_id} does not exist.") from exc
+            raise CommandError(
+                f"Organization {organization_id} does not exist."
+            ) from exc
 
     def _rows(self, organization_id):
         return list(

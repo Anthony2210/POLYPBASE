@@ -11,6 +11,7 @@ from apps.cultures.movement_removals import (
     build_movement_removal_plan,
     parse_movement_ids,
 )
+from apps.cultures.transferred_boxes import BOX_TRANSFERRED, BoxTransferredError
 
 
 class Command(BaseCommand):
@@ -78,6 +79,8 @@ class Command(BaseCommand):
             )
         except MovementRemovalRefused as exc:
             raise CommandError(str(exc)) from exc
+        except BoxTransferredError as exc:
+            raise CommandError(f"{BOX_TRANSFERRED}: {exc.detail['detail']}") from exc
 
         self.stdout.write(f"Box id: {plan['box_id']}")
         self.stdout.write(f"Institution id: {plan['organization_id']}")

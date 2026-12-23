@@ -14,6 +14,7 @@ from apps.audit.writer import prepare_audit_action
 from apps.cultures.box_identity import box_strain_display_names
 
 from .models import Box, BoxLabelPrintJob, BoxLabelPrintState
+from .transferred_boxes import refuse_transferred_boxes
 
 
 _REASON_ORDER = (
@@ -141,6 +142,8 @@ def confirm_box_labels_printed(*, organization, actor, request_id, box_ids):
         )
         if len(boxes) != len(ordered_ids):
             raise Http404("One or more boxes are not available in this institution.")
+        # Rolls back the receipt above too: a refusal leaves no trace.
+        refuse_transferred_boxes(boxes)
 
         label_language = current_box_label_language()
         names_by_strain = box_strain_display_names(boxes, language=label_language)

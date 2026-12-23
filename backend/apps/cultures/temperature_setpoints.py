@@ -55,7 +55,7 @@ def _eligible_stays(box, stays, today, measurement_days=None):
             continue
         if (
             stay.next_start is None
-            and box.status == Box.Status.INACTIVE
+            and box.status in (Box.Status.INACTIVE, Box.Status.TRANSFERRED)
             and location.ends_at is None
         ):
             continue

@@ -158,6 +158,12 @@ function harness() {
           './BoxSearchResultStatus': {
             default: loadComponent('BoxSearchResultStatus', {
               'react/jsx-runtime': runtime,
+              '../boxStatus': {
+                getBoxStatusPresentation: (status) => ({
+                  label: status,
+                  tone: status,
+                }),
+              },
             }),
           },
         }),

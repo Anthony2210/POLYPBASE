@@ -490,3 +490,9 @@ msgstr "The current destination must be active."
 
 msgid "Unexpected field."
 msgstr "Unexpected field."
+
+msgid "Transferred"
+msgstr "Transferred"
+
+msgid "This box was transferred to another institution. Its history can no longer be edited."
+msgstr "This box was transferred to another institution. Its history can no longer be edited."

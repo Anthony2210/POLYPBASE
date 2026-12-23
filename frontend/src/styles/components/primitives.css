@@ -61,6 +61,9 @@
 .box-life-status.is-warning {
   --life-color: var(--color-warning);
 }
+.box-life-status.is-transferred {
+  --life-color: var(--color-transferred);
+}
 .box-life-status.is-neutral {
   --life-color: var(--color-muted);
 }

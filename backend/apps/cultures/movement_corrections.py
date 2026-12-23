@@ -23,6 +23,7 @@ from .box_codes import lock_local_id_registry
 from .models import Box, BoxLocation, BoxMovement, ThermalZone
 from .movement_history_locks import lock_movement_history
 from .services import BoxMovementWeekConflict, check_ordinary_movement_week
+from .transferred_boxes import refuse_transferred_box
 from .zone_visibility import visible_zone
 
 # Kinds whose date is bounded by a lifecycle event (first placement,
@@ -361,6 +362,7 @@ def correct_box_movement(*, box_id, movement_id, organization_ids, user, data):
             box_id=box_id, organization_ids=organization_ids, for_update=True
         )
         _require_correction_permission(user=user, box=box)
+        refuse_transferred_box(box)
         movements, locked_periods = lock_movement_history(box)
         movement = next((row for row in movements if row.pk == movement_id), None)
         if movement is None:

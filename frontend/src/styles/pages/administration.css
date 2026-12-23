@@ -1458,6 +1458,10 @@ button.account-overview-card.is-active::after {
 .box-inventory-row.is-dead {
   background: var(--color-surface-subtle);
 }
+.box-inventory-row.is-transferred {
+  --inventory-state-color: var(--color-transferred);
+  background: var(--color-surface-subtle);
+}
 .box-inventory-row:last-child {
   border-bottom: 0;
 }
@@ -2077,6 +2081,9 @@ button.account-overview-card.is-active {
 }
 .box-inventory-row.is-dead .box-inventory-row-status {
   color: var(--color-muted);
+}
+.box-inventory-row.is-transferred .box-inventory-row-status {
+  color: var(--color-transferred);
 }
 
 .species-detail-empty {

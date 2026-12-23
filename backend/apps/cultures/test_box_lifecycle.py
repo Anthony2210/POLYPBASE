@@ -43,8 +43,16 @@ from .services import _locked_box
 class BoxLifecycleTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
-        self.admin = user_model.objects.create_user(username="lifecycle_admin", email="lifecycle_admin@example.org",password="secret")
-        self.technician = user_model.objects.create_user(username="lifecycle_tech", email="lifecycle_tech@example.org",password="secret")
+        self.admin = user_model.objects.create_user(
+            username="lifecycle_admin",
+            email="lifecycle_admin@example.org",
+            password="secret",
+        )
+        self.technician = user_model.objects.create_user(
+            username="lifecycle_tech",
+            email="lifecycle_tech@example.org",
+            password="secret",
+        )
         self.organization = Organization.objects.create(name="Lifecycle laboratory")
         self.other_organization = Organization.objects.create(name="Other laboratory")
         OrganizationMembership.objects.create(
@@ -94,10 +102,15 @@ class BoxLifecycleTests(TestCase):
             thermal_zone=self.zone if zone else None,
         )
 
-    def test_model_exposes_only_the_three_lifecycle_statuses(self):
+    def test_model_exposes_only_the_four_lifecycle_statuses(self):
         self.assertEqual(
             [value for value, _ in Box.Status.choices],
-            [Box.Status.PENDING_REVIEW, Box.Status.ACTIVE, Box.Status.INACTIVE],
+            [
+                Box.Status.PENDING_REVIEW,
+                Box.Status.ACTIVE,
+                Box.Status.INACTIVE,
+                Box.Status.TRANSFERRED,
+            ],
         )
 
     def test_normal_creation_requires_a_location_and_creates_an_active_box(self):
@@ -171,7 +184,9 @@ class BoxLifecycleTests(TestCase):
             locked_box = _locked_box(box)
         self.assertEqual(locked_box.pk, box.pk)
         self.assertIsNone(locked_box.thermal_zone)
-        lock_queries = [query["sql"] for query in queries if "FOR UPDATE" in query["sql"]]
+        lock_queries = [
+            query["sql"] for query in queries if "FOR UPDATE" in query["sql"]
+        ]
         self.assertEqual(len(lock_queries), 1)
         self.assertIn('FOR UPDATE OF "cultures_box"', lock_queries[0])
 
@@ -250,7 +265,9 @@ class BoxLifecycleTests(TestCase):
         )
         self.client.login(username=self.admin.username, password="secret")
 
-        missing_reason = self.client.post(reverse("api_box_archive", args=[box.id]), data={})
+        missing_reason = self.client.post(
+            reverse("api_box_archive", args=[box.id]), data={}
+        )
         self.assertEqual(missing_reason.status_code, 400)
         box.refresh_from_db()
         self.assertEqual(box.status, Box.Status.ACTIVE)
@@ -274,7 +291,9 @@ class BoxLifecycleTests(TestCase):
         box = self.create_box(status=Box.Status.INACTIVE, zone=False)
         self.client.login(username=self.admin.username, password="secret")
 
-        missing_location = self.client.post(reverse("api_box_activate", args=[box.id]), data={})
+        missing_location = self.client.post(
+            reverse("api_box_activate", args=[box.id]), data={}
+        )
         self.assertEqual(missing_location.status_code, 400)
         foreign_location = self.client.post(
             reverse("api_box_activate", args=[box.id]),
@@ -284,7 +303,10 @@ class BoxLifecycleTests(TestCase):
 
         response = self.client.post(
             reverse("api_box_activate", args=[box.id]),
-            data={"thermal_zone_id": self.second_zone.id, "notes": "Nouvelle affectation."},
+            data={
+                "thermal_zone_id": self.second_zone.id,
+                "notes": "Nouvelle affectation.",
+            },
         )
         self.assertEqual(response.status_code, 200)
         box.refresh_from_db()
@@ -384,7 +406,9 @@ class BoxLifecycleTests(TestCase):
         self.assertEqual(measurement.ephyrae_count, 0)
 
     def test_overview_excludes_pending_review_and_inactive_boxes(self):
-        pending = self.create_box(code="ALC-LAB-1.010", status=Box.Status.PENDING_REVIEW)
+        pending = self.create_box(
+            code="ALC-LAB-1.010", status=Box.Status.PENDING_REVIEW
+        )
         inactive = self.create_box(code="ALC-LAB-1.011", status=Box.Status.INACTIVE)
         for box in (pending, inactive):
             BiologicalMeasurement.objects.create(
@@ -406,7 +430,9 @@ class BoxLifecycleTests(TestCase):
 class HistoricalInventoryInitializationTests(TestCase):
     def setUp(self):
         self.organization = Organization.objects.create(name="Historical laboratory")
-        self.other_organization = Organization.objects.create(name="Untouched laboratory")
+        self.other_organization = Organization.objects.create(
+            name="Untouched laboratory"
+        )
         species = Species.objects.create(
             scientific_name="Aurelia historical",
             genus_species_code="AHI",
@@ -506,14 +532,15 @@ class HistoricalInventoryInitializationTests(TestCase):
         self.assertEqual(self.box.status, Box.Status.ACTIVE)
         self.assertIn("already initialized", second_output.getvalue())
 
-    def test_historical_import_creates_pending_boxes_without_resetting_qualified_status(self):
+    def test_historical_import_creates_pending_boxes_without_resetting_qualified_status(
+        self,
+    ):
         command = HistoricalImportCommand()
         command.counts = defaultdict(int)
         with TemporaryDirectory() as directory:
             csv_path = Path(directory) / "boite.csv"
             csv_path.write_text(
-                "id_boite,id_souche,code_local,numero_boite_local\n"
-                "42,1,legacy,003\n",
+                "id_boite,id_souche,code_local,numero_boite_local\n42,1,legacy,003\n",
                 encoding="utf-8",
             )
             boxes = command._import_boxes(
@@ -530,8 +557,7 @@ class HistoricalInventoryInitializationTests(TestCase):
                 name="Imported historical zone",
             )
             (Path(directory) / "range.csv").write_text(
-                "id_boite,annee,semaine,id_zone\n"
-                "42,2024,10,7\n",
+                "id_boite,annee,semaine,id_zone\n42,2024,10,7\n",
                 encoding="utf-8",
             )
             command._import_locations(Path(directory), boxes, {"7": zone})
@@ -544,7 +570,9 @@ class HistoricalInventoryInitializationTests(TestCase):
             BoxLocation.objects.filter(box=imported, ends_at__isnull=True).update(
                 end_date_unknown=True
             )
-            command._import_boxes(Path(directory), self.organization, {"1": self.strain})
+            command._import_boxes(
+                Path(directory), self.organization, {"1": self.strain}
+            )
             command._import_locations(Path(directory), boxes, {"7": zone})
             imported.refresh_from_db()
             self.assertEqual(imported.status, Box.Status.INACTIVE)
@@ -563,7 +591,9 @@ class HistoricalInventoryInitializationTests(TestCase):
                 encoding="utf-8",
             )
             command._import_measurements(Path(directory), boxes)
-            self.assertFalse(BiologicalMeasurement.objects.filter(box=imported).exists())
+            self.assertFalse(
+                BiologicalMeasurement.objects.filter(box=imported).exists()
+            )
 
     def test_historical_measurement_count_preserves_zero_and_numeric_formats(self):
         command = HistoricalImportCommand()
@@ -590,9 +620,12 @@ class HistoricalInventoryInitializationTests(TestCase):
         command = HistoricalImportCommand()
 
         for value in (None, "", "   "):
-            with self.subTest(value=value), self.assertRaisesRegex(
-                CommandError,
-                "Missing nombre_polypes in saisir_releve.csv row 2",
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(
+                    CommandError,
+                    "Missing nombre_polypes in saisir_releve.csv row 2",
+                ),
             ):
                 command._as_biological_count(
                     value,
@@ -601,9 +634,12 @@ class HistoricalInventoryInitializationTests(TestCase):
                 )
 
         for value in ("not-a-number", "NaN", "Infinity", "-1"):
-            with self.subTest(value=value), self.assertRaisesRegex(
-                CommandError,
-                "Invalid nombre_polypes in saisir_releve.csv row 2",
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(
+                    CommandError,
+                    "Invalid nombre_polypes in saisir_releve.csv row 2",
+                ),
             ):
                 command._as_biological_count(
                     value,
@@ -641,9 +677,7 @@ class HistoricalInventoryInitializationTests(TestCase):
                         encoding="utf-8",
                     )
                     with self.assertRaises(CommandError):
-                        command._import_measurements(
-                            Path(directory), {"42": self.box}
-                        )
+                        command._import_measurements(Path(directory), {"42": self.box})
                     self.assertFalse(
                         BiologicalMeasurement.objects.filter(box=self.box).exists()
                     )
@@ -699,9 +733,7 @@ class HistoricalInventoryInitializationTests(TestCase):
                     "code_provenance\n"
                 ),
                 "zone_thermique.csv": "id_zone,nom_zone,temperature_cible\n",
-                "boite.csv": (
-                    "id_boite,id_souche,code_local,numero_boite_local\n"
-                ),
+                "boite.csv": ("id_boite,id_souche,code_local,numero_boite_local\n"),
                 "range.csv": "id_boite,annee,semaine,id_zone\n",
                 "saisir_releve.csv": (
                     "id_boite,annee,semaine,nombre_polypes,nombre_ephyrules\n"
@@ -819,7 +851,9 @@ class HistoricalInventoryInitializationTests(TestCase):
 
     def test_data_migration_converts_every_legacy_status_to_inactive(self):
         legacy_boxes = []
-        for index, legacy_status in enumerate(("archived", "lost", "stopped"), start=10):
+        for index, legacy_status in enumerate(
+            ("archived", "lost", "stopped"), start=10
+        ):
             legacy_boxes.append(
                 Box.objects.create(
                     organization=self.organization,
