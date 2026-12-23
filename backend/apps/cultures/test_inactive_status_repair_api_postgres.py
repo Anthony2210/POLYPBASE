@@ -89,8 +89,6 @@ class InactiveStatusRepairRouteConcurrencyTests(
 
     def test_same_apply_submitted_twice_repairs_once(self):
         body = self.body(self.deactivate(), "cancel_deactivation")
-        self.box.refresh_from_db()
-        revision = self.box.movement_history_revision
         outcomes = self.race(body)
         self.assertEqual([status for status, _ in outcomes], [200, 200])
         self.assertCountEqual(
@@ -102,8 +100,17 @@ class InactiveStatusRepairRouteConcurrencyTests(
         )
         self.box.refresh_from_db()
         self.assertEqual(self.box.status, Box.Status.ACTIVE)
-        # One repair advances the history once; the replay writes nothing.
-        self.assertEqual(self.box.movement_history_revision, revision + 1)
+        # PostgreSQL triggers also advance the revision on period writes, so
+        # compare against the state after the race: a replay writes nothing.
+        revision = self.box.movement_history_revision
+        url = reverse("api_box_inactive_status_repair_apply", args=[self.box.pk])
+        replay = self.client_for_admin().post(
+            url, data=body, content_type="application/json"
+        )
+        self.assertEqual(replay.json()["replayed"], True, replay.content)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.movement_history_revision, revision)
+        self.assertEqual(self.receipts().count(), 1)
 
     def test_apply_against_a_move_never_mixes_both_histories(self):
         stop = self.deactivate()
