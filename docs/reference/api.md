@@ -79,6 +79,9 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/historical-temperatures/` | `GET` | `apps.cultures.api_views.BoxHistoricalTemperatureAPIView` |
 | `/api/boxes/<int:box_id>/history/` | `GET` | `apps.cultures.history_api.BoxHistoryAPIView` |
 | `/api/boxes/<int:box_id>/history/preview/` | `GET`, `POST` | `apps.cultures.history_preview_api.BoxHistoryPreviewAPIView` |
+| `/api/boxes/<int:box_id>/inactive-status-repairs/` | `GET` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairListAPIView` |
+| `/api/boxes/<int:box_id>/inactive-status-repairs/apply/` | `POST` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairApplyAPIView` |
+| `/api/boxes/<int:box_id>/inactive-status-repairs/preview/` | `GET` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairPreviewAPIView` |
 | `/api/boxes/<int:box_id>/lineage/` | `GET` | `apps.cultures.api_views.BoxLineageGraphAPIView` |
 | `/api/boxes/<int:box_id>/measurements/` | `GET`, `POST` | `apps.cultures.api_views.BoxMeasurementListCreateAPIView` |
 | `/api/boxes/<int:box_id>/measurements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMeasurementDetailAPIView` |
