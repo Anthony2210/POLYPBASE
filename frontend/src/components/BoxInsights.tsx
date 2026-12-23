@@ -2,6 +2,7 @@ import {
   lazy,
   Suspense,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -17,18 +18,21 @@ import type {
   IncomingSubculture,
   LineageGraph,
 } from '../types';
-import type { Language } from '../i18n';
+import { createTranslator, type Language, type Translator } from '../i18n';
 import type { BiologicalTimelineEntry } from '../utils/biologicalTimeline';
 
 import type { getBoxInsightsLabels } from '../utils/presentationLabels';
 import { useBoxHistory } from '../hooks/useBoxHistory';
+import type { BoxModificationsState } from '../hooks/useBoxModifications';
 import navStyles from './AdminSectionNav.module.css';
 import BoxDetailsHistory from './BoxDetailsHistory';
+import BoxModificationsPanel from './BoxModificationsPanel';
 import BoxTrackingChart, { buildLifecycleEvents } from './BoxTrackingChart';
 
 const InteractiveLineageGraph = lazy(() => import('./InteractiveLineageGraph'));
-const tabOrder = ['chart', 'details', 'lineage'] as const;
-export type BoxInsightTab = (typeof tabOrder)[number];
+const baseTabOrder = ['chart', 'details', 'lineage'] as const;
+const fullTabOrder = [...baseTabOrder, 'modifications'] as const;
+export type BoxInsightTab = (typeof fullTabOrder)[number];
 
 export default function BoxInsights({
   boxId,
@@ -47,10 +51,13 @@ export default function BoxInsights({
   historicalTemperatureRefreshKey,
   locations,
   correctableMovementIds,
+  modifications,
+  showModificationsTab = false,
   onCorrectMovement,
   onLoadLineageGraph,
   onSelectBox,
   onSelectTab,
+  t,
 }: {
   boxId?: number;
   activeTab: BoxInsightTab;
@@ -68,6 +75,8 @@ export default function BoxInsights({
   historicalTemperatureRefreshKey?: unknown;
   locations: BoxLocation[];
   correctableMovementIds?: readonly number[];
+  modifications?: BoxModificationsState;
+  showModificationsTab?: boolean;
   onCorrectMovement?: (
     movementId: number,
     returnFocus: HTMLButtonElement,
@@ -75,17 +84,41 @@ export default function BoxInsights({
   onLoadLineageGraph: () => void;
   onSelectBox: (boxId: number, globalCode: string) => void;
   onSelectTab: (tab: BoxInsightTab) => void;
+  t?: Translator;
 }) {
+  const translator = useMemo(
+    () => t ?? createTranslator(language),
+    [language, t],
+  );
   const history = useBoxHistory(
     boxId,
     historicalTemperatureRefreshKey ?? movements,
   );
-  const labelsByTab = {
+  const visibleTabs: readonly BoxInsightTab[] = showModificationsTab
+    ? fullTabOrder
+    : baseTabOrder;
+  const effectiveActiveTab: BoxInsightTab =
+    activeTab === 'modifications' && !showModificationsTab
+      ? 'chart'
+      : activeTab;
+  const labelsByTab: Record<BoxInsightTab, string> = {
     chart: labels.chartTab,
     details: labels.detailsTab,
     lineage: labels.lineageTab,
+    modifications: translator('auditJournalTitle'),
   };
   const id = useId();
+  const moveFocusToChartRef = useRef(false);
+  moveFocusToChartRef.current =
+    !showModificationsTab &&
+    document.activeElement ===
+      document.getElementById(`${id}-modifications-tab`);
+  useLayoutEffect(() => {
+    if (!showModificationsTab && moveFocusToChartRef.current) {
+      document.getElementById(`${id}-chart-tab`)?.focus();
+      moveFocusToChartRef.current = false;
+    }
+  }, [id, showModificationsTab]);
   const lifecycleEvents = useMemo(
     () => buildLifecycleEvents(lineage, movements, labels),
     [lineage, movements, labels],
@@ -97,8 +130,11 @@ export default function BoxInsights({
     : undefined;
 
   function selectTab(tab: BoxInsightTab) {
-    // Long histories must not inflate the chart when switching back.
-    if (activeTab !== 'details') {
+    // Long histories and modification lists must not inflate the chart when switching back.
+    if (
+      effectiveActiveTab !== 'details' &&
+      effectiveActiveTab !== 'modifications'
+    ) {
       const currentHeight =
         insightPanelRef.current?.getBoundingClientRect().height ?? 0;
       setReservedPanelHeight((height) =>
@@ -116,15 +152,15 @@ export default function BoxInsights({
       event.key === 'Home'
         ? 0
         : event.key === 'End'
-          ? tabOrder.length - 1
+          ? visibleTabs.length - 1
           : event.key === 'ArrowLeft'
-            ? (index - 1 + tabOrder.length) % tabOrder.length
+            ? (index - 1 + visibleTabs.length) % visibleTabs.length
             : event.key === 'ArrowRight'
-              ? (index + 1) % tabOrder.length
+              ? (index + 1) % visibleTabs.length
               : null;
     if (next == null) return;
     event.preventDefault();
-    const tab = tabOrder[next];
+    const tab = visibleTabs[next];
     selectTab(tab);
     document.getElementById(`${id}-${tab}-tab`)?.focus();
   }
@@ -136,7 +172,7 @@ export default function BoxInsights({
         role="tablist"
         aria-label={labels.chartTitle}
       >
-        {tabOrder.map((tab, index) => (
+        {visibleTabs.map((tab, index) => (
           <button
             key={tab}
             id={`${id}-${tab}-tab`}
@@ -144,8 +180,8 @@ export default function BoxInsights({
             role="tab"
             type="button"
             aria-controls={`${id}-${tab}-panel`}
-            aria-selected={activeTab === tab}
-            tabIndex={activeTab === tab ? 0 : -1}
+            aria-selected={effectiveActiveTab === tab}
+            tabIndex={effectiveActiveTab === tab ? 0 : -1}
             onClick={() => selectTab(tab)}
             onKeyDown={(event) => navigateTabs(event, index)}
           >
@@ -153,8 +189,8 @@ export default function BoxInsights({
           </button>
         ))}
       </div>
-      {tabOrder
-        .filter((tab) => tab !== activeTab)
+      {visibleTabs
+        .filter((tab) => tab !== effectiveActiveTab)
         .map((tab) => (
           <div
             key={tab}
@@ -165,7 +201,7 @@ export default function BoxInsights({
           />
         ))}
 
-      {activeTab === 'chart' ? (
+      {effectiveActiveTab === 'chart' ? (
         <div
           id={`${id}-chart-panel`}
           ref={insightPanelRef}
@@ -189,7 +225,7 @@ export default function BoxInsights({
         </div>
       ) : null}
 
-      {activeTab === 'details' ? (
+      {effectiveActiveTab === 'details' ? (
         <div
           id={`${id}-details-panel`}
           role="tabpanel"
@@ -210,7 +246,7 @@ export default function BoxInsights({
         </div>
       ) : null}
 
-      {activeTab === 'lineage' ? (
+      {effectiveActiveTab === 'lineage' ? (
         <div
           id={`${id}-lineage-panel`}
           ref={insightPanelRef}
@@ -259,6 +295,16 @@ export default function BoxInsights({
               <p>{labels.lineageEmptyGraph}</p>
             </div>
           ) : null}
+        </div>
+      ) : null}
+
+      {effectiveActiveTab === 'modifications' && modifications ? (
+        <div
+          id={`${id}-modifications-panel`}
+          role="tabpanel"
+          aria-labelledby={`${id}-modifications-tab`}
+        >
+          <BoxModificationsPanel modifications={modifications} t={translator} />
         </div>
       ) : null}
     </div>

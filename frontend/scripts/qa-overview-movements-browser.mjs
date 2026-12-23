@@ -693,6 +693,14 @@ async function openOverview(
       }
       if (path === '/api/boxes/901/history/' && admin && orgId === alpha.id)
         return json({ events: [] });
+      if (path === '/api/boxes/901/modifications/' && orgId === alpha.id)
+        return json({
+          results: [],
+          limit: 40,
+          total_count: 0,
+          has_more: false,
+          next_cursor: null,
+        });
       // The planning hover preview is a box chart even while the URL is /overview.
       if (
         new URL(page.url()).pathname !== '/overview' ||

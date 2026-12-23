@@ -288,16 +288,20 @@ test('all confirmed author consumers use structured identities without directory
       /(?:measurement|movement|event|linkedEntry|entry|record)\??\.(?:user|user_display)\b|author\?\.username/,
     );
   }
-  const journalSource = read('../src/components/AuditJournalView.tsx');
-  assert.match(journalSource, /resolveJournalPerson/);
-  assert.doesNotMatch(
-    journalSource,
-    /entry\.user\b|entry\.user_display\b|email/,
-  );
+  const journalRowSource = read('../src/components/JournalRow.tsx');
+  assert.match(journalRowSource, /resolveJournalPerson/);
   // Older rows show only the server-sanitised recorded text, never a raw
   // description or metadata, and the type does not declare either field.
-  assert.match(journalSource, /entry\.recorded_text/);
-  assert.doesNotMatch(journalSource, /\.description\b|\.metadata\b/);
+  assert.match(journalRowSource, /entry\.recorded_text/);
+  for (const path of [
+    '../src/components/JournalRow.tsx',
+    '../src/components/AuditJournalView.tsx',
+    '../src/components/BoxModificationsPanel.tsx',
+  ]) {
+    const source = read(path);
+    assert.doesNotMatch(source, /entry\.user\b|entry\.user_display\b|email/);
+    assert.doesNotMatch(source, /\.description\b|\.metadata\b/);
+  }
   assert.doesNotMatch(
     read('../src/utils/auditJournal.ts'),
     /^\s*(?:description|metadata|email)\??:/m,

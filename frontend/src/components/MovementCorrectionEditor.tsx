@@ -41,6 +41,7 @@ export type MovementCorrectionEditorProps = {
     payload: BoxMovementCorrectionPayload,
   ) => Promise<void>;
   onRefresh: (boxId: number) => Promise<BoxDetail>;
+  onCorrected?: () => void;
   isOperationCurrent: () => boolean;
   correctionRequest?: MovementCorrectionRequest | null;
   onCorrectionRequestHandled?: () => void;
@@ -77,6 +78,7 @@ function MovementCorrectionState({
   isDesktop,
   onCorrect,
   onRefresh,
+  onCorrected,
   isOperationCurrent,
   correctionRequest,
   onCorrectionRequestHandled,
@@ -321,6 +323,7 @@ function MovementCorrectionState({
       return false;
     }
     if (!current()) return false;
+    onCorrected?.();
     setSaved(true);
     setReviewRequired(true);
     setRefreshRequired(true);
