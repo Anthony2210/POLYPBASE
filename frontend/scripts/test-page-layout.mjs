@@ -1,6 +1,7 @@
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readBoxHeaderCss } from './box-header-css.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -491,7 +492,13 @@ function containerBlock(source, name, minWideWidth) {
 }
 
 const boxDetailCss = readSource('src/styles/pages/box-detail.css');
-const overviewCss = readSource('src/styles/pages/overview.css');
+const overviewCss = globalSelectorText(
+  readSource('src/components/OverviewView.module.css'),
+);
+const overviewFilterCss = globalSelectorText(
+  readSource('src/components/OverviewFilterBar.module.css'),
+);
+const filterBarCss = readSource('src/components/FilterBar.module.css');
 const tabletCss = readSource('src/styles/responsive/tablet.css');
 const phoneCss = readSource('src/styles/responsive/phone.css');
 
@@ -613,16 +620,16 @@ test('compact Box header wraps identity and facts instead of clipping them', () 
 
 test('Overview filters stack before their tracks exceed the container', () => {
   assert.match(
-    cssRule(overviewCss, '.overview-filters'),
+    cssRule(overviewFilterCss, '.overview-filters'),
     /container:\s*overview-filters\s*\/\s*inline-size/,
   );
   // 730px of tracks + 24px gaps + 24px padding = 778px.
-  const compact = containerBlock(overviewCss, 'overview-filters', 778);
+  const compact = containerBlock(overviewFilterCss, 'overview-filters', 778);
   assert.match(
     cssRule(compact, '.overview-filter-fields'),
     /grid-template-columns:\s*minmax\(0,\s*1fr\)/,
   );
-  const trackRules = cssRules(overviewCss).filter(
+  const trackRules = cssRules(overviewFilterCss).filter(
     ({ selector }) => selector === '.overview-filter-fields',
   );
   assert.equal(
@@ -630,16 +637,10 @@ test('Overview filters stack before their tracks exceed the container', () => {
     2,
     'no viewport override may restore overflowing filter tracks',
   );
+  assert.match(cssRule(filterBarCss, '.header'), /flex-wrap:\s*wrap/);
+  assert.match(cssRule(filterBarCss, '.header > div'), /flex-wrap:\s*wrap/);
   assert.match(
-    cssRule(overviewCss, '.overview-filters-header'),
-    /flex-wrap:\s*wrap/,
-  );
-  assert.match(
-    cssRule(overviewCss, '.overview-filters-header > div'),
-    /flex-wrap:\s*wrap/,
-  );
-  assert.match(
-    cssRule(overviewCss, '.overview-sort-buttons button'),
+    cssRule(overviewFilterCss, '.overview-sort-buttons button'),
     /overflow-wrap:\s*anywhere/,
   );
   assert.equal(

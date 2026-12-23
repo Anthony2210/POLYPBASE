@@ -3,6 +3,14 @@
  * page compositions and QA scripts, scoped under the chart root with :where()
  * so their specificity is unchanged.
  */
+/* Keep the embedded compact variant at its existing page-layer priority. */
+@layer pages {
+  .fitContent:global(.bio-trend.is-compact) {
+    min-height: 0;
+    align-self: start;
+  }
+}
+
 @layer components {
   :where(.root):global(.bio-trend) {
     position: relative;

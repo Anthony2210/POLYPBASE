@@ -7,6 +7,7 @@ import type { LocationBlock, LocationBlockPayload } from '../types/admin';
 import { getErrorMessage } from '../utils/errors';
 import Checkbox from './Checkbox';
 import { useConfirmAction } from './ConfirmActionModal';
+import GroupHeading, { GroupHeadingCount } from './GroupHeading';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
@@ -201,15 +202,10 @@ export default function LocationBlocksAdminPanel({
             >
               <header className={styles.groupHeading}>
                 <div className={styles.groupTitleActions}>
-                  <h3
-                    id={`location-block-${block.id}`}
-                    className="overview-group-heading"
-                  >
+                  <GroupHeading as="h3" id={`location-block-${block.id}`}>
                     {block.name}{' '}
-                    <small className="overview-group-progress">
-                      ({members.length})
-                    </small>
-                  </h3>
+                    <GroupHeadingCount>({members.length})</GroupHeadingCount>
+                  </GroupHeading>
                   <RowActionMenu
                     disabled={busy}
                     ariaLabel={`${t('boxInventoryActions')} ${block.name}`}
@@ -242,15 +238,12 @@ export default function LocationBlocksAdminPanel({
               aria-labelledby="unassigned-location-block"
             >
               <header className={styles.groupHeading}>
-                <h3
-                  id="unassigned-location-block"
-                  className="overview-group-heading"
-                >
+                <GroupHeading as="h3" id="unassigned-location-block">
                   {t('adminLabNoBlock')}{' '}
-                  <small className="overview-group-progress">
+                  <GroupHeadingCount>
                     ({groups.unassigned.length})
-                  </small>
-                </h3>
+                  </GroupHeadingCount>
+                </GroupHeading>
               </header>
               {renderLocations(groups.unassigned)}
             </section>
