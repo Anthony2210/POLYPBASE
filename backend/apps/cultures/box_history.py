@@ -18,6 +18,7 @@ from .historical_location_transitions import (
     project_historical_transitions,
     project_starting_location,
 )
+from .inactive_status_receipts import effective_status_audits
 from .movement_removal_history import without_intentionally_removed_references
 from .historical_movements import PROVENANCE, _plan
 from .read_only_snapshot import read_only_snapshot
@@ -29,6 +30,11 @@ from .models import (
     ThermalZone,
 )
 from .zone_visibility import visible_zone
+
+
+def effective_box_audits(audits, *, box_id):
+    """Apply the overlay and mark replacement objects, never stored metadata."""
+    return effective_status_audits(audits, box_ids={box_id})
 
 
 def box_history(*, box, user):
@@ -178,7 +184,7 @@ def _box_chart_lifecycle_events(boxes):
         periods = periods_by_box[box_id]
         movements = movements_by_box[box_id]
         by_movement = {m.pk: m for m in movements}
-        audits = audits_by_box[box_id]
+        audits = effective_box_audits(audits_by_box[box_id], box_id=box_id)
         _, event = _event_factory(
             zones=zones, member_ids=members_by_org[box.organization_id]
         )
@@ -391,7 +397,13 @@ def _lifecycle_events(
         date_from_audit = not paired and kind in ("reactivation", "qualification")
         at = movement.moved_at if paired else changed_at
         if date_from_audit:
-            at = audit.created_at
+            effective_at = (
+                _aware_audit_datetime(metadata.get("changed_at"))
+                if getattr(audit, "is_status_repair_overlay", False)
+                else None
+            )
+            at = effective_at if effective_at is not None else audit.created_at
+            date_from_audit = effective_at is None
         date_evidence = (
             {"lifecycle_date_source": "audit_recorded_at"} if date_from_audit else {}
         )
@@ -490,12 +502,13 @@ def _box_history(*, box, user):
     )
     by_movement = {m.pk: m for m in movements}
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
+    raw_audits = list(
+        box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
+        .select_related("user")
+        .order_by("created_at", "pk")
+    )
     audits = without_intentionally_removed_references(
-        list(
-            box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
-            .select_related("user")
-            .order_by("created_at", "pk")
-        )
+        effective_box_audits(raw_audits, box_id=box.pk)
     )
     recorded_movement_ids = _service_recorded_movement_ids(
         box=box, audits=audits, by_movement=by_movement, zones=zones, codes=codes
@@ -833,9 +846,19 @@ def _original_movement_state(
             audit,
         )
 
-    if set(steps) != set(range(1, movement.revision + 1)):
+    # A status repair converts a reactivation in place at revision 1. Its
+    # replacement receipt is the new baseline, not a missing correction step.
+    baseline = 0
+    if getattr(original, "is_status_repair_overlay", False):
+        revision = original.metadata.get("revision")
+        if type(revision) is not int or revision != 1:
+            return None
+        baseline = revision
+    if movement.revision < baseline or set(steps) != set(
+        range(baseline + 1, movement.revision + 1)
+    ):
         return None
-    while state["revision"] > 0:
+    while state["revision"] > baseline:
         step = steps.get(state["revision"])
         if step is None:
             return None

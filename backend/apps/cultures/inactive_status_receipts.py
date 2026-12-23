@@ -1,6 +1,14 @@
 """Effective domain history, not the append-only audit journal."""
 
 from copy import copy
+from datetime import date
+
+from django.db.models import Q
+from django.utils.dateparse import parse_datetime
+
+from apps.audit.box_lookup import box_audits
+
+from .models import MOVEMENT_WEEK_TIME_ZONE as PARIS, Box
 
 EVENT = "box_inactive_status_repaired"
 
@@ -55,7 +63,41 @@ def effective_status_audits(audits, *, box_ids):
             elif isinstance(after, dict):
                 effective = copy(original)
                 effective.metadata = after
+                effective.is_status_repair_overlay = True
                 replaced[original.pk] = effective
     return [
         row for audit in audits if (row := replaced.get(audit.pk, audit)) is not None
     ]
+
+
+def reopened_measurement_days(box):
+    """The date-only [old stop, new stop) exception for an inactive box's records."""
+    if box.status != Box.Status.INACTIVE or box.deactivated_on is None:
+        return None
+    audits = list(
+        box_audits(organization_id=box.organization_id, box_ids=[box.pk])
+        .filter(Q(metadata__transition__isnull=False) | Q(metadata__event=EVENT))
+        .order_by("-created_at", "-pk")
+    )
+    latest = next(iter(audits), None)
+    if latest is None or latest not in status_receipts(audits, box_ids={box.pk}):
+        return None
+    if latest.metadata.get("operation") != "extend_to_date":
+        return None
+    effective = effective_status_audits(audits, box_ids={box.pk})
+    stop = next(
+        (
+            audit
+            for audit in effective
+            if audit.pk == latest.metadata.get("stop_audit_id")
+        ),
+        None,
+    )
+    if stop is None or not getattr(stop, "is_status_repair_overlay", False):
+        return None
+    try:
+        previous = date.fromisoformat(latest.metadata["before"]["deactivated_on"])
+        end = parse_datetime(stop.metadata["changed_at"]).astimezone(PARIS).date()
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+    return (previous, end) if previous < end == box.deactivated_on else None
