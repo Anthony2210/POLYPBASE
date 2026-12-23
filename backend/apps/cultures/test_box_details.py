@@ -692,6 +692,65 @@ class BoxDetailsJournalTests(BoxDetailsTestBase):
         self.assertIn("0.00", str(details))
 
 
+class BoxDetailsModificationsTabTests(BoxDetailsTestBase):
+    """The box Modifications tab lists every details edit, field by field."""
+
+    def edit(self, body):
+        response = self.patch(self.admin, body)
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def modifications(self, user=None):
+        self.client.force_login(user or self.admin)
+        response = self.client.get(
+            reverse("api_box_modifications", args=[self.box.pk]),
+            HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()
+
+    def assert_single_change(self, key, before, after):
+        data = self.modifications()
+        self.assertEqual(data["total_count"], 1)
+        row = data["results"][0]
+        self.assertEqual(row["action_code"], EVENT)
+        self.assertEqual(row["details"], {key: {"before": before, "after": after}})
+
+    def test_notes_edit_is_listed(self):
+        self.edit({"notes": "Second notes", "expected": {"notes": "Initial notes"}})
+        self.assert_single_change("note", "Initial notes", "Second notes")
+
+    def test_entry_date_edit_is_listed(self):
+        self.edit({"entered_on": "2026-03-01", "expected": {"entered_on": "2026-03-02"}})
+        self.assert_single_change("date_entree", "2026-03-02", "2026-03-01")
+
+    def test_volume_edit_from_empty_to_zero_is_listed(self):
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=None)
+        self.edit({"volume_liters": "0", "expected": {"volume_liters": None}})
+        self.assert_single_change("volume_litres", None, "0.00")
+
+    def test_volume_edit_from_zero_to_empty_is_listed(self):
+        Box.objects.filter(pk=self.box.pk).update(volume_liters=Decimal("0"))
+        self.edit({"volume_liters": None, "expected": {"volume_liters": "0"}})
+        self.assert_single_change("volume_litres", "0.00", None)
+
+    def test_technicians_read_the_admin_edit(self):
+        self.edit({"notes": "Second notes", "expected": {"notes": "Initial notes"}})
+        self.assertEqual(self.modifications(self.technician)["total_count"], 1)
+
+    def test_journal_corrections_shortcut_still_excludes_the_edit(self):
+        self.edit({"notes": "Second notes", "expected": {"notes": "Initial notes"}})
+        self.client.force_login(self.admin)
+        for shortcut, count in (("all", 1), ("corrections_only", 0)):
+            with self.subTest(shortcut=shortcut):
+                response = self.client.get(
+                    reverse("api_account_audit_journal"),
+                    {"period": "all", "type": EVENT, "shortcut": shortcut},
+                    HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(len(response.json()["results"]), count)
+
+
 class BoxDetailsRuleParityTests(BoxDetailsTestBase):
     """The capability and the write apply the same rule for every actor."""
 
