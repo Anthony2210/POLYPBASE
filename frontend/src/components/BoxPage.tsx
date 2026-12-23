@@ -1033,17 +1033,28 @@ export default function BoxPage({
             <div>
               <h2>{t('lastMeasurement')}</h2>
               <span>
-                {formatDisplayCalendarDate(summaryRecord?.measured_on) ??
-                  t('noDate')}
+                {formatDisplayCalendarDate(
+                  weeklyMeasurement && showWeeklyMeasurementSummary
+                    ? weeklyMeasurement.measured_on
+                    : box.latest_measurement?.measured_on,
+                ) ?? t('noDate')}
               </span>
             </div>
             <Metric
               label={t('polypCountLabel')}
-              value={formatMeasurementCount(summaryRecord?.polyp_count)}
+              value={formatMeasurementCount(
+                weeklyMeasurement && showWeeklyMeasurementSummary
+                  ? weeklyMeasurement.polyp_count
+                  : box.latest_measurement?.polyp_count,
+              )}
             />
             <Metric
               label={t('ephyraeCountLabel')}
-              value={formatMeasurementCount(summaryRecord?.ephyrae_count)}
+              value={formatMeasurementCount(
+                weeklyMeasurement && showWeeklyMeasurementSummary
+                  ? weeklyMeasurement.ephyrae_count
+                  : box.latest_measurement?.ephyrae_count,
+              )}
             />
 
             <div className="last-reading-comment">

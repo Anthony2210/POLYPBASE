@@ -180,19 +180,14 @@ test('imported unknown metadata stays null in reads without changing interactive
     notes: null,
   });
   const h = appHarness();
-  h.evaluate(functionNode('getLatestComment').getText());
+  h.evaluate(functionNode('getLastComment').getText());
   const { context } = h;
-  assert.equal(
-    context.getLatestComment([imported], { latest_measurement: imported }),
-    undefined,
-  );
-  assert.equal(
-    context.getLatestComment(
-      [imported, measurement({ notes: 'Recorded comment' })],
-      { latest_measurement: imported },
-    ),
-    'Recorded comment',
-  );
+  assert.equal(context.getLastComment([imported], imported), null);
+  const commented = measurement({ id: 2, notes: 'Recorded comment' });
+  const found = context.getLastComment([imported, commented], imported);
+  assert.equal(found.notes, 'Recorded comment');
+  assert.equal(found.record, commented);
+  assert.equal(found.isFromSummaryRecord, false);
   assert.equal(exports.getMeasurementFormValues(imported).notes, '');
   assert.equal(imported.notes, null);
   assert.equal(imported.culture_status, null);
