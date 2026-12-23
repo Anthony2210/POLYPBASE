@@ -24,6 +24,7 @@ from .inactive_status_evidence import (
     _proof,
     _record_conflicts,
     _require,
+    movement_fact,
     prove_following_exit,
 )
 from .inactive_status_receipts import EVENT, effective_status_audits
@@ -47,6 +48,16 @@ def _instant(value):
     except ValueError:
         return None
     return instant if instant and timezone.is_aware(instant) else None
+
+
+def _event_fact(audit):
+    """A lifecycle audit as the API names it: ID, transition and Paris date."""
+    at = _instant(audit.metadata.get("changed_at")) or audit.created_at
+    return {
+        "audit_id": audit.pk,
+        "transition": audit.metadata.get("transition"),
+        "date": at.astimezone(PARIS).date().isoformat(),
+    }
 
 
 def _period(row):
@@ -210,11 +221,18 @@ def _paired_changes(box, stop, resume, start, prior, periods, movements, audits)
         return changes, period_changes, {"before": before, "after": None}, departure
 
     conflict = occupied_week_movement(movements, end, ignore=movement)
+    week = BoxMovement.week_start_for(end)
     _require(
         conflict is None,
         "box_movement_week_conflict",
         "The reactivation week already contains a movement.",
         movement_id=conflict.pk if conflict else None,
+        # Same fields as the other box_movement_week_conflict responses.
+        conflicting_movement_id=conflict.pk if conflict else None,
+        iso_week_start=week.isoformat(),
+        iso_year=week.isocalendar().year,
+        iso_week=week.isocalendar().week,
+        blocking_movement=movement_fact(conflict) if conflict else None,
     )
     after = {
         **before,
@@ -281,6 +299,7 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
         not following or operation == "cancel_pair",
         "inactive_repair_pair_required",
         "A deactivation followed by reactivation must be repaired as a pair.",
+        blocking_event=_event_fact(following[0]) if following else None,
     )
     _proof(
         all(
@@ -398,12 +417,14 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
                 state = _active(prior.thermal_zone_id)
                 period_changes = [_period_change(prior, ends_at=None)]
             else:
+                stopped_on = start.astimezone(PARIS).date()
+                today = timezone.localdate(timezone=PARIS)
                 _require(
-                    start.astimezone(PARIS).date()
-                    < end_on
-                    <= timezone.localdate(timezone=PARIS),
+                    stopped_on < end_on <= today,
                     "inactive_repair_end_invalid",
                     "Choose a later end date no later than today.",
+                    stopped_on=stopped_on.isoformat(),
+                    latest_end_on=today.isoformat(),
                 )
                 end = datetime.combine(
                     end_on + timedelta(days=1), time.min, tzinfo=PARIS
@@ -442,17 +463,10 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
     return {**plan, "fingerprint": hashlib.sha256(encoded).hexdigest()}
 
 
-def _prepare(
-    *,
-    organization_id,
-    box_id,
-    actor_id,
-    stop_audit_id,
-    operation,
-    end_on=None,
-    zone_id=None,
-    locked=False,
-):
+OPERATIONS = ("cancel_deactivation", "cancel_pair", "qualify_active", "extend_to_date")
+
+
+def _load_box(*, organization_id, box_id, actor_id, locked):
     boxes = Box.objects.select_related("organization", "thermal_zone").filter(
         organization_id=organization_id
     )
@@ -476,10 +490,35 @@ def _prepare(
         "inactive_repair_merged",
         "A box with merged history cannot be repaired.",
     )
+    return box, actor
+
+
+def _unlocked_history(box):
+    movements = list(box.movements.order_by("moved_at", "pk"))
+    periods = list(box.locations.select_related("thermal_zone").order_by("pk"))
+    return movements, periods
+
+
+def _prepare(
+    *,
+    organization_id,
+    box_id,
+    actor_id,
+    stop_audit_id,
+    operation,
+    end_on=None,
+    zone_id=None,
+    locked=False,
+):
+    box, actor = _load_box(
+        organization_id=organization_id,
+        box_id=box_id,
+        actor_id=actor_id,
+        locked=locked,
+    )
     _require(
         type(stop_audit_id) is int
-        and operation
-        in ("cancel_deactivation", "cancel_pair", "qualify_active", "extend_to_date")
+        and operation in OPERATIONS
         and (type(end_on) is date if operation == "extend_to_date" else end_on is None)
         and (
             type(zone_id) is int if operation == "qualify_active" else zone_id is None
@@ -490,8 +529,7 @@ def _prepare(
     if locked:
         movements, periods = lock_movement_history(box)
     else:
-        movements = list(box.movements.order_by("moved_at", "pk"))
-        periods = list(box.locations.select_related("thermal_zone").order_by("pk"))
+        movements, periods = _unlocked_history(box)
     return (
         box,
         actor,
@@ -511,6 +549,70 @@ def _prepare(
 def plan_inactive_status_repair(**selection):
     """Return a read-only plan for an admin's exact lifecycle selection."""
     return _prepare(**selection, locked=False)[2]
+
+
+def list_inactive_status_repairs(*, organization_id, box_id, actor_id):
+    """Return each lifecycle event with the operations the service plans today.
+
+    Each candidate is probed through ``_plan`` so no repair rule is restated.
+    The probe input of an option is the least constrained one: today for
+    ``extend_to_date`` (later end dates meet fewer records and transplants) and
+    any active location for ``qualify_active`` (only its existence is checked
+    against the location). A listed option can still be refused for another
+    date or location; the preview of that exact selection decides.
+    """
+    box, actor = _load_box(
+        organization_id=organization_id,
+        box_id=box_id,
+        actor_id=actor_id,
+        locked=False,
+    )
+    movements, periods = _unlocked_history(box)
+    audits = box_audits(
+        organization_id=box.organization_id,
+        box_ids=[box.pk],
+        codes=[code for code in (box.global_code, box.previous_global_code) if code],
+    ).order_by("created_at", "pk")
+    effective = effective_status_audits(
+        [row for row in audits if isinstance(row.metadata, dict)], box_ids={box.pk}
+    )
+    probe_zone_id = (
+        ThermalZone.objects.filter(organization_id=box.organization_id, is_active=True)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+        .first()
+    )
+    options = {
+        "cancel_deactivation": {},
+        "cancel_pair": {},
+        "qualify_active": {"zone_id": probe_zone_id},
+        "extend_to_date": {"end_on": timezone.localdate(timezone=PARIS)},
+    }
+    events = []
+    for audit in effective:
+        if audit.metadata.get("box_id") != box.pk or "transition" not in audit.metadata:
+            continue
+        possible = []
+        for operation, option in options.items():
+            if None in option.values():
+                continue
+            try:
+                _plan(
+                    box,
+                    actor,
+                    movements,
+                    periods,
+                    stop_audit_id=audit.pk,
+                    operation=operation,
+                    end_on=option.get("end_on"),
+                    zone_id=option.get("zone_id"),
+                )
+            except InactiveStatusRepairRefused:
+                continue
+            possible.append(operation)
+        if possible:
+            events.append({**_event_fact(audit), "operations": possible})
+    return events
 
 
 def _apply_changes(box, plan):
