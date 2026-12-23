@@ -237,12 +237,18 @@ def refuse_before_first_record(box, transitions, day, today):
         )
 
 
-def refuse_occupied_week(movements, at, *, ignore=None):
-    """Any recorded movement of that ISO week, whatever its kind, blocks it."""
+def occupied_week_movement(movements, at, *, ignore=None):
+    """Return the movement of any kind that already occupies the ISO week of at."""
     week = BoxMovement.week_start_for(at)
-    for movement in movements:
-        if movement != ignore and BoxMovement.week_start_for(movement.moved_at) == week:
-            raise _week_conflict(movement, week)
+    return next(
+        (
+            movement
+            for movement in movements
+            if movement != ignore
+            and BoxMovement.week_start_for(movement.moved_at) == week
+        ),
+        None,
+    )
 
 
 def refuse_inactive_date(box, transitions, at):
@@ -269,7 +275,9 @@ def _plan(box, movements, periods, day, destination):
     at = movement_day_instant(day)
     audits, transitions = lifecycle_audits(box)
     refuse_before_first_record(box, transitions, day, today)
-    refuse_occupied_week(movements, at)
+    blocking = occupied_week_movement(movements, at)
+    if blocking is not None:
+        raise _week_conflict(blocking, BoxMovement.week_start_for(at))
     refuse_inactive_date(box, transitions, at)
 
     candidates = [
