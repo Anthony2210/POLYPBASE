@@ -332,6 +332,9 @@ describe('Box modifications tab integration', () => {
       expect(
         await screen.findByRole('heading', { name: 'ATL-AAU-1.001' }),
       ).toBeTruthy();
+      expect(
+        await screen.findByRole('tab', { name: 'Graphique' }),
+      ).toBeTruthy();
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
         'Graphique',
         'Détails',
@@ -359,6 +362,7 @@ describe('Box modifications tab integration', () => {
     const { rerenderBox } = renderBoxPage({ profile: makeProfile('viewer') });
 
     await screen.findByRole('heading', { name: 'ATL-AAU-1.001' });
+    await screen.findByRole('tab', { name: 'Graphique' });
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Graphique',
       'Détails',
@@ -379,6 +383,7 @@ describe('Box modifications tab integration', () => {
 
     renderBoxPage();
     await screen.findByRole('heading', { name: 'ATL-AAU-1.001' });
+    await screen.findByRole('tab', { name: 'Graphique' });
     await waitFor(() => {
       expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(1);
     });

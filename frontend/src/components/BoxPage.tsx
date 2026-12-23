@@ -853,17 +853,6 @@ export default function BoxPage({
     }
   }
 
-  async function handleCorrectMovement(
-    boxId: number,
-    movementId: number,
-    payload: BoxMovementCorrectionPayload,
-  ) {
-    await onCorrectMovement(boxId, movementId, payload);
-    if (operationLifetimeRef.current && isOperationCurrent()) {
-      setModificationsRefreshToken((value) => value + 1);
-    }
-  }
-
   async function handleMutateDnaValidation(
     boxId: number,
     mutation: DnaValidationMutation,
@@ -1429,8 +1418,11 @@ export default function BoxPage({
             language={language}
             canEdit={canWriteLabData}
             isDesktop={isDesktopApp}
-            onCorrect={handleCorrectMovement}
+            onCorrect={onCorrectMovement}
             onRefresh={onRefreshMovementState}
+            onCorrected={() =>
+              setModificationsRefreshToken((value) => value + 1)
+            }
             isOperationCurrent={() =>
               operationLifetimeRef.current && isOperationCurrent()
             }

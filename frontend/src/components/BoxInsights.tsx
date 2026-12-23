@@ -104,7 +104,7 @@ export default function BoxInsights({
     chart: labels.chartTab,
     details: labels.detailsTab,
     lineage: labels.lineageTab,
-    modifications: labels.modificationsTab,
+    modifications: translator('analysisTabModifications'),
   };
   const id = useId();
   const lifecycleEvents = useMemo(

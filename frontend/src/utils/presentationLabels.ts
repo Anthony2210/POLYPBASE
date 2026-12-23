@@ -18,7 +18,6 @@ export function getBoxInsightsLabels(t: Translator) {
     lineageLoading: t('lineageLoading'),
     retryLineage: t('reloadAction'),
     lineageTab: t('analysisTabLineage'),
-    modificationsTab: t('analysisTabModifications'),
     missingReading: t('chartMissingReading'),
     movementEvent: t('movementEvent'),
     parents: t('parents'),
