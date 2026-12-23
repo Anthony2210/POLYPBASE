@@ -210,6 +210,38 @@
     line-height: var(--line-height-compact);
   }
 
+  /* Spans every column, so auto-placement puts it in a row below the fields. */
+  .footer {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .note {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .noteText {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font-weight: var(--font-weight-regular);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .noteText[data-expanded] {
+    display: block;
+  }
+
+  .note :global(.text-button) {
+    min-height: var(--control-height-base);
+    font-size: var(--font-size-ui-078);
+  }
+
   .header[data-layout="phone"] {
     padding: var(--space-3);
   }

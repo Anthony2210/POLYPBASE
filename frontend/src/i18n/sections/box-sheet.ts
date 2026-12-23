@@ -104,6 +104,11 @@ export const boxSheet = {
     en: 'More actions',
     ja: 'その他の操作',
   },
+  boxHeaderNoteShowLess: {
+    fr: 'Voir moins',
+    en: 'Show less',
+    ja: '表示を減らす',
+  },
   boxHeaderTemperature: {
     fr: 'Température (°C)',
     en: 'Temperature (°C)',
@@ -118,6 +123,16 @@ export const boxSheet = {
     fr: 'Actif',
     en: 'Active',
     ja: '有効',
+  },
+  boxHeaderTrackingEnd: {
+    fr: 'Fin du suivi',
+    en: 'Tracking end',
+    ja: '管理終了日',
+  },
+  boxHeaderTrackingStart: {
+    fr: 'Début du suivi',
+    en: 'Tracking start',
+    ja: '管理開始日',
   },
   boxNotFound: {
     fr: 'Boîte introuvable',

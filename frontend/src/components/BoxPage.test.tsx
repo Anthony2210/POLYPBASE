@@ -447,11 +447,11 @@ describe('BoxPage header', () => {
     ).toBeDefined();
   });
 
-  it('shows the server’s first record date, not the creation date', async () => {
+  it('shows the first record date when the entry date is unknown', async () => {
     const header = await renderBoxPage({
-      box: makeBox({ first_measurement_on: '2026-11-07' }),
+      box: makeBox({ entered_on: null, first_measurement_on: '2026-11-07' }),
     });
-    const dateField = header.getByText('Premier relevé')
+    const dateField = header.getByText('Début du suivi')
       .parentElement as HTMLElement;
     expect(dateField.querySelector('dd')?.textContent).toBe('7 nov. 2026');
   });
@@ -568,7 +568,7 @@ describe('BoxPage header actions by layout', () => {
         'Jour de relevé',
         'Température (°C)',
         'Salinité (PSU)',
-        'Premier relevé',
+        'Début du suivi',
       ]) {
         expect(header.getByText(label)).toBeDefined();
       }
@@ -591,7 +591,7 @@ describe('BoxPage header actions by layout', () => {
       ]) {
         expect(header.queryByText(label)).toBeNull();
       }
-      expect(header.getByText('Premier relevé')).toBeDefined();
+      expect(header.getByText('Début du suivi')).toBeDefined();
       if (device === 'phone') {
         await userEvent
           .setup()

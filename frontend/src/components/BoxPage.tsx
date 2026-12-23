@@ -892,11 +892,25 @@ export default function BoxPage({
         onAction={dispatchBoxAction}
         isBoxActive={isBoxActive}
         date={{
-          label: t('firstMeasurementOn'),
-          value: box.first_measurement_on
-            ? formatDisplayDate(box.first_measurement_on)
-            : t('noDate'),
+          label: t('boxHeaderTrackingStart'),
+          // Display rule only: the first record never becomes the entry date.
+          value: formatOptionalDate(
+            box.entered_on ?? box.first_measurement_on,
+            t,
+          ),
         }}
+        endDate={
+          box.status === 'inactive'
+            ? {
+                label: t('boxHeaderTrackingEnd'),
+                value: formatOptionalDate(
+                  'deactivated_on' in box ? box.deactivated_on : null,
+                  t,
+                ),
+              }
+            : undefined
+        }
+        note={'notes' in box ? box.notes : undefined}
         location={{
           label: t('zoneLabel'),
           value: box.thermal_zone ? box.thermal_zone.name : t('noZone'),
@@ -1744,4 +1758,8 @@ function userCanArchiveBox(
       membership.organization.id === organizationId &&
       membership.role === 'admin',
   );
+}
+
+function formatOptionalDate(value: string | null | undefined, t: TFunction) {
+  return value ? formatDisplayDate(value) : t('noDate');
 }

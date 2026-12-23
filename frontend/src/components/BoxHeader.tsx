@@ -1,4 +1,11 @@
-import { type MouseEvent, type ReactNode, useId } from 'react';
+import {
+  type MouseEvent,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import type { BoxStatusTone } from '../boxStatus';
 import type { Translator } from '../i18n';
@@ -45,7 +52,12 @@ export interface BoxHeaderProps {
   actions: RowActionMenuItem<BoxHeaderAction>[];
   onAction: (action: BoxHeaderAction) => void;
   isBoxActive: boolean;
+  /** Tracking start: the entry date when known, otherwise the first record. */
   date: BoxHeaderField;
+  /** Tracking end, shown only for an inactive box. */
+  endDate?: BoxHeaderField;
+  /** The box note; the row is shown only when the note has text. */
+  note?: string;
   location: BoxHeaderField;
   plannedWeekday: {
     label: string;
@@ -101,6 +113,8 @@ export default function BoxHeader({
   onAction,
   isBoxActive,
   date,
+  endDate,
+  note,
   location,
   plannedWeekday,
   salinityPsu,
@@ -152,6 +166,7 @@ export default function BoxHeader({
         ]
       : []),
     { ...date, key: 'date' },
+    ...(endDate ? [{ ...endDate, key: 'end-date' }] : []),
   ];
 
   const species = speciesHref ? (
@@ -215,7 +230,11 @@ export default function BoxHeader({
         fields: 'box-header-fields',
         tools: 'box-header-tools',
         actions: 'box-header-actions',
+        footer: 'box-header-note',
       }}
+      footer={
+        note?.trim() ? <BoxHeaderNote key={note} note={note} t={t} /> : null
+      }
       tools={
         hasTools ? (
           <>
@@ -276,5 +295,49 @@ export default function BoxHeader({
         ) : null
       }
     />
+  );
+}
+
+/** The box note: two lines, then the shared "Show more" control. */
+function BoxHeaderNote({ note, t }: { note: string; t: Translator }) {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const textId = useId();
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isLong, setIsLong] = useState(false);
+  useLayoutEffect(() => {
+    const text = textRef.current;
+    // An expanded note keeps its toggle so it can be collapsed again.
+    if (!text || isExpanded) return;
+    const measure = () => setIsLong(text.scrollHeight > text.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [isExpanded]);
+  return (
+    <dl className={styles.note}>
+      <SheetHeaderField label={t('auditMetaNote')}>
+        <p
+          ref={textRef}
+          id={textId}
+          className={styles.noteText}
+          data-expanded={isExpanded || undefined}
+        >
+          {note}
+        </p>
+        {isLong ? (
+          <button
+            className="text-button"
+            type="button"
+            aria-expanded={isExpanded}
+            aria-controls={textId}
+            onClick={() => setIsExpanded((value) => !value)}
+          >
+            {t(isExpanded ? 'boxHeaderNoteShowLess' : 'searchShowMore')}
+          </button>
+        ) : null}
+      </SheetHeaderField>
+    </dl>
   );
 }
