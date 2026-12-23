@@ -54,8 +54,8 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     /* No color or fill fade: the shared button transition would show the old
-       and new entries selected at once. The press offset stays animated. */
-    transition: transform var(--transition-fast);
+       and new entries selected at once. */
+    transition: none;
   }
 
   .entry:hover {
@@ -250,7 +250,7 @@
     width: 100%;
     min-height: var(--touch-target);
     /* Same as .entry: exactly one destination is filled at any time. */
-    transition: transform var(--transition-fast);
+    transition: none;
   }
 
   .phoneIcon {

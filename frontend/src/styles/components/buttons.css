@@ -2,8 +2,7 @@ button {
   transition:
     color var(--transition-fast),
     background-color var(--transition-fast),
-    border-color var(--transition-fast),
-    transform var(--transition-fast);
+    border-color var(--transition-fast);
 }
 
 .polypbase-icon {
@@ -153,8 +152,4 @@ button {
 button:disabled {
   cursor: not-allowed;
   opacity: 0.58;
-}
-
-button:active:not(:disabled) {
-  transform: translateY(1px);
 }
