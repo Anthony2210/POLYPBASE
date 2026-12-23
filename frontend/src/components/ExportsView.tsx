@@ -39,6 +39,8 @@ import { projectBoxHistory } from '../utils/boxHistory';
 import BoxHistoryStatus from './BoxHistoryStatus';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
+import styles from './ExportsView.module.css';
+import searchLabelStyles from './SearchLabel.module.css';
 
 type FilterKey = 'species' | 'strains' | 'boxes' | 'zones';
 
@@ -800,7 +802,7 @@ export default function ExportsView({
   }
 
   return (
-    <section className="export-page">
+    <section className={`export-page ${styles.root}`}>
       <section className="export-step export-period-step">
         <header className="export-step-heading">
           <h2>{labels.periodTitle}</h2>
@@ -1492,7 +1494,7 @@ function FilterDisclosure({
             ) : null}
           </div>
           {searchable ? (
-            <label className="export-box-search">
+            <label className={`export-box-search ${searchLabelStyles.field}`}>
               <span>{searchLabel ?? labels.searchBoxes}</span>
               <input
                 type="search"
