@@ -7,7 +7,9 @@ Past audits and measurements are never modified.
 """
 
 from collections.abc import Mapping
+from datetime import date
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -25,7 +27,12 @@ from .automatic_box_creation import (
     BOX_VOLUME_NEGATIVE,
     validate_box_volume,
 )
-from .models import BoxMovement, SubcultureEvent
+from .models import (
+    BoxMovement,
+    HistoricalBoxMovement,
+    SubcultureAllocation,
+    SubcultureEvent,
+)
 from .services import _locked_box
 
 AUDIT_ACTION_CODE = "box_details_updated"
@@ -41,6 +48,8 @@ VOLUME_NEGATIVE = BOX_VOLUME_NEGATIVE
 ENTERED_ON_AFTER_FIRST_MEASUREMENT = "box_entered_on_after_first_measurement"
 ENTERED_ON_AFTER_MOVEMENT = "box_entered_on_after_movement"
 ENTERED_ON_AFTER_SUBCULTURE = "box_entered_on_after_subculture"
+ENTERED_ON_AFTER_HISTORICAL_MOVEMENT = "box_entered_on_after_historical_movement"
+ENTERED_ON_SET_BY_TRANSPLANT = "box_entered_on_set_by_transplant"
 DETAILS_CHANGED = "box_details_changed"
 _ROLE_UNREAD = object()
 
@@ -212,6 +221,18 @@ def _first_movement_on(box):
     return None if moved_at is None else timezone.localdate(moved_at)
 
 
+def _first_historical_movement_on(box):
+    # A reviewed week-only reconstruction: the Box may have moved on any day
+    # of that ISO week, so only an entry date after its Sunday contradicts it.
+    week = (
+        HistoricalBoxMovement.objects.filter(box_id=box.pk)
+        .order_by("iso_year", "iso_week")
+        .values_list("iso_year", "iso_week")
+        .first()
+    )
+    return None if week is None else date.fromisocalendar(*week, 7)
+
+
 def _first_subculture_on(box):
     # Subcultures made from this Box, not the one it may come from.
     return (
@@ -237,12 +258,58 @@ _ENTERED_ON_BOUNDS = (
         _("The entry date cannot be after a move of the box."),
     ),
     (
+        _first_historical_movement_on,
+        ENTERED_ON_AFTER_HISTORICAL_MOVEMENT,
+        "first_historical_movement_week_end",
+        _(
+            "The entry date cannot be after the week of a reconstructed move of the box."
+        ),
+    ),
+    (
         _first_subculture_on,
         ENTERED_ON_AFTER_SUBCULTURE,
         "first_subculture_on",
         _("The entry date cannot be after a transplant from the box."),
     ),
 )
+
+
+def is_created_by_transplant(box):
+    """Whether this Box was created by a transplant, which set its entry date.
+
+    The allocation is immutable and written with the child, unlike a lineage,
+    which the Django admin can edit.
+    """
+    try:
+        box.subculture_initialization
+    except ObjectDoesNotExist:
+        return False
+    return True
+
+
+def _transplant_on(box):
+    return (
+        SubcultureAllocation.objects.filter(child_box_id=box.pk)
+        .values_list("event__event_date", flat=True)
+        .first()
+    )
+
+
+def _check_entered_on_editable(box):
+    """Refuse to edit the entry date of a Box created by a transplant."""
+    transplant_on = _transplant_on(box)
+    if transplant_on is not None:
+        raise BoxDetailsInvalid(
+            {
+                "code": ENTERED_ON_SET_BY_TRANSPLANT,
+                "entered_on": [
+                    _(
+                        "The entry date of a box created by a transplant is the transplant date."
+                    )
+                ],
+                "transplant_on": transplant_on.isoformat(),
+            }
+        )
 
 
 def _check_entered_on_bounds(box, entered_on):
@@ -293,6 +360,7 @@ def update_box_details(*, box, organization, user, changes, expected):
     if "entered_on" in changed:
         # Read under the Box lock, which measurement, movement and subculture
         # writers also take, so a concurrent fact cannot slip past the check.
+        _check_entered_on_editable(box)
         _check_entered_on_bounds(box, changed["entered_on"])
     for field, value in changed.items():
         setattr(box, field, value)

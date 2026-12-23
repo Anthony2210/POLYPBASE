@@ -786,6 +786,15 @@ class BoxDetailSerializer(BoxListSerializer):
             role=self._active_role(obj),
         )
 
+    # Read-only: whether that PATCH would also accept a new entry date. A Box
+    # created by a transplant keeps the transplant date as its entry date.
+    can_edit_entered_on = serializers.SerializerMethodField()
+
+    def get_can_edit_entered_on(self, obj):
+        from .box_details import is_created_by_transplant
+
+        return self.get_can_edit_details(obj) and not is_created_by_transplant(obj)
+
     def _active_role(self, obj):
         # One membership lookup per box, shared by the role-based capabilities.
         roles = self.__dict__.setdefault("_active_roles", {})
@@ -929,6 +938,7 @@ class BoxDetailSerializer(BoxListSerializer):
             "dna_validation",
             "can_edit_dna_validation",
             "can_edit_details",
+            "can_edit_entered_on",
         ]
 
     def get_can_create_measurement(self, obj):

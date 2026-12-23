@@ -516,6 +516,12 @@ msgstr "The entry date cannot be after a move of the box."
 msgid "The entry date cannot be after a transplant from the box."
 msgstr "The entry date cannot be after a transplant from the box."
 
+msgid "The entry date cannot be after the week of a reconstructed move of the box."
+msgstr "The entry date cannot be after the week of a reconstructed move of the box."
+
+msgid "The entry date of a box created by a transplant is the transplant date."
+msgstr "The entry date of a box created by a transplant is the transplant date."
+
 #: apps/cultures/automatic_box_creation.py apps/cultures/box_details.py
 msgid "The volume cannot be negative."
 msgstr "The volume cannot be negative."

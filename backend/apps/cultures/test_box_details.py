@@ -214,10 +214,14 @@ class BoxDetailsCapabilityTests(BoxDetailsTestBase):
             response = self.client.get(url, **headers)
         self.assertEqual(response.status_code, 200, response.content)
 
+    # Without the two capabilities the detail costs 28 queries on an active box
+    # and 27 on an inactive one. For an admin, can_edit_entered_on adds one
+    # read of the box's transplant allocation.
+
     def test_capability_shares_the_role_read_on_an_active_box(self):
-        # Same budget as before the capability: can_create_measurement already
-        # reads the active membership role, and can_edit_details reuses it.
-        self.assert_detail_queries(28)
+        # can_create_measurement already reads the active membership role, and
+        # can_edit_details reuses it.
+        self.assert_detail_queries(29)
 
     def test_capability_costs_one_role_read_on_an_inactive_box(self):
         # can_create_measurement returns before reading the role of an inactive
@@ -225,7 +229,16 @@ class BoxDetailsCapabilityTests(BoxDetailsTestBase):
         Box.objects.filter(pk=self.box.pk).update(
             status=Box.Status.INACTIVE, thermal_zone=None
         )
-        self.assert_detail_queries(28)
+        self.assert_detail_queries(29)
+
+    def test_non_admins_do_not_read_the_transplant_allocation(self):
+        self.client.force_login(self.technician)
+        url = reverse("api_box_detail", args=[self.box.pk])
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
+        self.client.get(url, **headers)
+        with self.assertNumQueries(28):
+            response = self.client.get(url, **headers)
+        self.assertIs(response.json()["can_edit_entered_on"], False)
 
     def test_detail_exposes_empty_and_zero_volume_distinctly(self):
         Box.objects.filter(pk=self.box.pk).update(volume_liters=None)
@@ -720,7 +733,9 @@ class BoxDetailsModificationsTabTests(BoxDetailsTestBase):
         self.assert_single_change("note", "Initial notes", "Second notes")
 
     def test_entry_date_edit_is_listed(self):
-        self.edit({"entered_on": "2026-03-01", "expected": {"entered_on": "2026-03-02"}})
+        self.edit(
+            {"entered_on": "2026-03-01", "expected": {"entered_on": "2026-03-02"}}
+        )
         self.assert_single_change("date_entree", "2026-03-02", "2026-03-01")
 
     def test_volume_edit_from_empty_to_zero_is_listed(self):
@@ -925,6 +940,156 @@ class BoxDetailsRecordedFactBoundTests(BoxDetailsTestBase):
             },
         )
         self.assertEqual(response.status_code, 200, response.content)
+
+    def reconstruct(self, iso_year, iso_week):
+        from .models import BoxLocation, HistoricalBoxMovement
+
+        origin = BoxLocation.objects.get(box=self.box)
+        destination = BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.other_zone,
+            starts_at=datetime(2026, 4, 1, tzinfo=timezone.get_default_timezone()),
+        )
+        return HistoricalBoxMovement.objects.create(
+            box=self.box,
+            iso_year=iso_year,
+            iso_week=iso_week,
+            from_thermal_zone=self.zone,
+            to_thermal_zone=self.other_zone,
+            origin_location=origin,
+            destination_location=destination,
+            candidate_key=f"synthetic-{iso_year}-{iso_week}",
+            plan_fingerprint="synthetic",
+        )
+
+    def test_entry_date_after_the_reconstructed_week_is_refused(self):
+        # ISO week 2026-W11 runs from Monday 9 to Sunday 15 March.
+        self.reconstruct(2026, 11)
+        self.assert_refused(
+            self.set_entered_on("2026-03-16"),
+            "box_entered_on_after_historical_movement",
+            "first_historical_movement_week_end",
+            "2026-03-15",
+        )
+        response = self.set_entered_on("2026-03-15")
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_an_initial_location_movement_is_a_bound(self):
+        from .models import BoxMovement
+        from .services import move_box_to_thermal_zone
+
+        move_box_to_thermal_zone(
+            box=self.box,
+            thermal_zone=self.other_zone,
+            moved_at=datetime(2026, 3, 12, 12, tzinfo=dt_timezone.utc),
+            user=self.admin,
+            notes="Synthetic first location",
+            kind=BoxMovement.Kind.INITIAL_LOCATION,
+        )
+        self.assert_refused(
+            self.set_entered_on("2026-03-13"),
+            "box_entered_on_after_movement",
+            "first_movement_on",
+            "2026-03-12",
+        )
+
+
+class BoxDetailsTransplantChildTests(BoxDetailsTestBase):
+    """A box created by a transplant keeps the transplant date as entry date."""
+
+    def setUp(self):
+        super().setUp()
+        from .polyp_state import resolve_current_polyp_state
+        from .services import create_subculture
+
+        # A known parent count of 0 polyps allows a transplant of 0 polyps.
+        self.measure(date(2026, 3, 10))
+        self.box.refresh_from_db()
+        _event, (self.child,) = create_subculture(
+            parent_box=self.box,
+            organization=self.org,
+            user=self.admin,
+            expected_current_state_revision=resolve_current_polyp_state(self.box)[
+                "revision"
+            ],
+            children=[{"thermal_zone": self.zone, "allocated_polyps": 0}],
+        )
+        self.child.refresh_from_db()
+        self.today = timezone.localdate()
+
+    def patch_child(self, body, user=None):
+        return self.patch(user or self.admin, body, box=self.child)
+
+    def detail(self, box, user=None):
+        self.client.force_login(user or self.admin)
+        response = self.client.get(
+            reverse("api_box_detail", args=[box.pk]),
+            HTTP_X_ORGANIZATION_ID=str(self.org.pk),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        return data["can_edit_details"], data["can_edit_entered_on"]
+
+    def test_entry_date_edit_is_refused_with_the_transplant_date(self):
+        self.assertEqual(self.child.entered_on, self.today)
+        response = self.patch_child(
+            {
+                "entered_on": (self.today - timedelta(days=1)).isoformat(),
+                "expected": {"entered_on": self.today.isoformat()},
+            }
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        payload = response.json()
+        self.assertEqual(payload["code"], "box_entered_on_set_by_transplant")
+        self.assertEqual(payload["transplant_on"], self.today.isoformat())
+        self.assertIn("entered_on", payload)
+        self.child.refresh_from_db()
+        self.assertEqual(self.child.entered_on, self.today)
+        self.assertFalse(self.audits().exists())
+
+    def test_a_mixed_edit_is_refused_as_a_whole(self):
+        response = self.patch_child(
+            {
+                "notes": "Child notes",
+                "entered_on": (self.today - timedelta(days=1)).isoformat(),
+                "expected": {
+                    "notes": self.child.notes,
+                    "entered_on": self.today.isoformat(),
+                },
+            }
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.child.refresh_from_db()
+        self.assertNotEqual(self.child.notes, "Child notes")
+        self.assertFalse(self.audits().exists())
+
+    def test_notes_and_volume_stay_editable(self):
+        response = self.patch_child(
+            {
+                "notes": "Child notes",
+                "volume_liters": "0",
+                # Resubmitting the unchanged entry date is not an edit of it.
+                "entered_on": self.today.isoformat(),
+                "expected": {
+                    "notes": self.child.notes,
+                    "volume_liters": _wire(self.child.volume_liters),
+                    "entered_on": self.today.isoformat(),
+                },
+            }
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.child.refresh_from_db()
+        self.assertEqual(self.child.volume_liters, Decimal("0"))
+        self.assertEqual(self.audits().count(), 1)
+
+    def test_detail_exposes_whether_the_entry_date_is_editable(self):
+        self.assertEqual(self.detail(self.child), (True, False))
+        self.assertEqual(self.detail(self.box), (True, True))
+        self.assertEqual(self.detail(self.child, self.technician), (False, False))
+
+
+def _wire(volume):
+    return None if volume is None else f"{volume:.2f}"
 
 
 class BoxDetailsDjangoAdminTests(BoxDetailsTestBase):
