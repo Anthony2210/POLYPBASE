@@ -6,7 +6,7 @@ a shared, copied or production database.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, time as dt_time, timedelta
 import threading
 import time
 from unittest import skipUnless
@@ -15,10 +15,14 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.db import connection, connections, transaction
 from django.test import TransactionTestCase
+from django.utils import timezone
+
+from config.disposable_postgres import DisposablePostgresFlushMixin
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
+from apps.measurements.services import create_biological_measurement
 from apps.organizations.models import Organization
 from apps.taxonomy.models import GlobalStrainIdentity, Species, Strain
 
@@ -29,10 +33,14 @@ from .models import (
     Box,
     BoxDonationProposal,
     BoxGlobalIdentity,
+    BoxLocation,
+    BoxMovement,
     BoxOwnershipEpisode,
     GlobalBoxIdentity,
+    ThermalZone,
     new_box_global_identity,
 )
+from .transferred_boxes import BoxTransferredError
 
 WAIT = 20
 
@@ -43,6 +51,8 @@ def _worker(function):
             return ("ok", function())
         except DonationError as error:
             return ("refused", error.code)
+        except BoxTransferredError:
+            return ("refused", "box_transferred")
         finally:
             connections.close_all()
 
@@ -53,7 +63,7 @@ def _worker(function):
     connection.vendor == "postgresql",
     "Requires PostgreSQL row locks and partial unique indexes.",
 )
-class BoxDonationPostgresTests(TransactionTestCase):
+class BoxDonationPostgresTests(DisposablePostgresFlushMixin, TransactionTestCase):
     def setUp(self):
         User = get_user_model()
         self.org_a = Organization.objects.create(name="PG donor A", slug="pg-don-a")
@@ -61,12 +71,20 @@ class BoxDonationPostgresTests(TransactionTestCase):
         self.org_c = Organization.objects.create(name="PG receiver C", slug="pg-don-c")
         self.admin = User.objects.create_user(username="pg-don-admin", password="pw")
         self.admin2 = User.objects.create_user(username="pg-don-admin2", password="pw")
+        self.admin_b = User.objects.create_user(
+            username="pg-don-admin-b", password="pw"
+        )
         for user in (self.admin, self.admin2):
             OrganizationMembership.objects.create(
                 user=user,
                 organization=self.org_a,
                 role=OrganizationMembership.Role.ADMIN,
             )
+        OrganizationMembership.objects.create(
+            user=self.admin_b,
+            organization=self.org_b,
+            role=OrganizationMembership.Role.ADMIN,
+        )
         species = Species.objects.create(scientific_name="PG donation species")
         self.strain = Strain.objects.create(
             species=species,
@@ -74,17 +92,33 @@ class BoxDonationPostgresTests(TransactionTestCase):
             code="PGD-AAA-1",
             global_identity=GlobalStrainIdentity.objects.create(),
         )
+        self.zone_a = ThermalZone.objects.create(
+            organization=self.org_a, name="PG Donor Zone"
+        )
+        self.zone_a2 = ThermalZone.objects.create(
+            organization=self.org_a, name="PG Donor Return Zone"
+        )
+        self.today = timezone.localdate()
         self.box = Box.objects.create(
             organization=self.org_a,
             strain=self.strain,
             global_code="PGD-AAA-1.001",
             box_number="001",
+            thermal_zone=self.zone_a,
+            entered_on=self.today - timedelta(days=15),
             global_identity=new_box_global_identity(
                 BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
             ),
         )
+        BoxLocation.objects.create(
+            box=self.box,
+            thermal_zone=self.zone_a,
+            starts_at=timezone.make_aware(
+                datetime.combine(self.today - timedelta(days=15), dt_time(9, 0))
+            ),
+        )
         BiologicalMeasurement.objects.create(
-            box=self.box, measured_on=date(2026, 3, 2), polyp_count=0
+            box=self.box, measured_on=self.today - timedelta(days=10), polyp_count=0
         )
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.addCleanup(self.pool.shutdown, wait=True)
@@ -305,3 +339,287 @@ class BoxDonationPostgresTests(TransactionTestCase):
         self.assertEqual(measurement.result(WAIT), ("ok", "measured"))
         self.assertEqual(creation.result(WAIT), ("refused", "source_history_changed"))
         self.assertEqual(GlobalBoxIdentity.objects.count(), 0)
+
+    def test_concurrent_accept_and_cancel_have_one_winner_without_deadlock(self):
+        proposal, _ = box_donation.create_proposal(
+            actor=self.admin,
+            organization=self.org_a,
+            data={**self.payload(self.org_b), "handover_mode": "in_person"},
+        )
+        barrier = threading.Barrier(2)
+
+        def accept():
+            barrier.wait(WAIT)
+            return box_donation.accept_proposal(
+                actor=self.admin_b,
+                organization=self.org_b,
+                proposal_id=proposal.proposal_id,
+                data={"expected_revision": 1},
+            ).state
+
+        def cancel():
+            barrier.wait(WAIT)
+            return box_donation.cancel_proposal(
+                actor=self.admin,
+                organization=self.org_a,
+                proposal_id=proposal.proposal_id,
+                data={"expected_revision": 1},
+            ).state
+
+        results = sorted(
+            f.result(WAIT)
+            for f in (
+                self.pool.submit(_worker(accept)),
+                self.pool.submit(_worker(cancel)),
+            )
+        )
+        self.assertEqual(results[0][0], "ok")
+        self.assertIn(results[0][1], {"accepted", "cancelled"})
+        self.assertEqual(results[1][0], "refused")
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.state, results[0][1])
+        self.assertEqual(proposal.revision, 2)
+
+    def test_concurrent_accept_and_record_serialize_on_box_lock(self):
+        proposal, _ = box_donation.create_proposal(
+            actor=self.admin,
+            organization=self.org_a,
+            data={**self.payload(self.org_b), "handover_mode": "in_person"},
+        )
+        barrier = threading.Barrier(2)
+
+        def accept():
+            barrier.wait(WAIT)
+            return box_donation.accept_proposal(
+                actor=self.admin_b,
+                organization=self.org_b,
+                proposal_id=proposal.proposal_id,
+                data={"expected_revision": 1},
+            ).state
+
+        def record():
+            barrier.wait(WAIT)
+            create_biological_measurement(
+                box_id=self.box.pk,
+                organization_ids=[self.org_a.pk],
+                user=self.admin,
+                data={
+                    "measured_on": self.today - timedelta(days=3),
+                    "polyp_count": 7,
+                    "ephyrae_count": 0,
+                },
+            )
+            return "recorded"
+
+        accept_future = self.pool.submit(_worker(accept))
+        record_future = self.pool.submit(_worker(record))
+        accept_res = accept_future.result(WAIT)
+        record_res = record_future.result(WAIT)
+
+        # Measurement always succeeds (box stays active whether pending or accepted).
+        self.assertEqual(record_res, ("ok", "recorded"))
+        proposal.refresh_from_db()
+        if accept_res[0] == "ok":
+            # Accept committed first, then measurement succeeded on the active box.
+            self.assertEqual(proposal.state, "accepted")
+        else:
+            # Measurement committed first, so accept observed stale history.
+            self.assertEqual(accept_res, ("refused", "source_history_changed"))
+            self.assertEqual(proposal.state, "pending")
+
+    def test_concurrent_handover_and_record_serialize_on_box_lock(self):
+        proposal, _ = box_donation.create_proposal(
+            actor=self.admin,
+            organization=self.org_a,
+            data={**self.payload(self.org_b), "handover_mode": "shipped"},
+        )
+        box_donation.accept_proposal(
+            actor=self.admin_b,
+            organization=self.org_b,
+            proposal_id=proposal.proposal_id,
+            data={"expected_revision": 1},
+        )
+        barrier = threading.Barrier(2)
+        handover_day = self.today - timedelta(days=5)
+        record_day = self.today - timedelta(days=2)
+
+        def handover():
+            barrier.wait(WAIT)
+            return box_donation.handover_proposal(
+                actor=self.admin,
+                organization=self.org_a,
+                proposal_id=proposal.proposal_id,
+                data={
+                    "expected_revision": 2,
+                    "handover_date": handover_day.isoformat(),
+                },
+            ).state
+
+        def record():
+            barrier.wait(WAIT)
+            create_biological_measurement(
+                box_id=self.box.pk,
+                organization_ids=[self.org_a.pk],
+                user=self.admin,
+                data={"measured_on": record_day, "polyp_count": 4, "ephyrae_count": 0},
+            )
+            return "recorded"
+
+        h_res = self.pool.submit(_worker(handover))
+        r_res = self.pool.submit(_worker(record))
+        handover_res, record_res = h_res.result(WAIT), r_res.result(WAIT)
+
+        # Exactly one wins: either handover wins and record gets box_transferred,
+        # or record wins and earlier handover_date is refused.
+        self.assertEqual(sorted([handover_res[0], record_res[0]]), ["ok", "refused"])
+        self.box.refresh_from_db()
+        if handover_res[0] == "ok":
+            self.assertEqual(record_res, ("refused", "box_transferred"))
+            self.assertEqual(self.box.status, Box.Status.TRANSFERRED)
+        else:
+            self.assertEqual(
+                handover_res, ("refused", "handover_date_before_last_event")
+            )
+            self.assertEqual(self.box.status, Box.Status.ACTIVE)
+
+    def test_concurrent_handover_and_refuse_have_one_winner_without_deadlock(self):
+        proposal, _ = box_donation.create_proposal(
+            actor=self.admin,
+            organization=self.org_a,
+            data={**self.payload(self.org_b), "handover_mode": "in_person"},
+        )
+        box_donation.accept_proposal(
+            actor=self.admin_b,
+            organization=self.org_b,
+            proposal_id=proposal.proposal_id,
+            data={"expected_revision": 1},
+        )
+        barrier = threading.Barrier(2)
+
+        def handover():
+            barrier.wait(WAIT)
+            return box_donation.handover_proposal(
+                actor=self.admin,
+                organization=self.org_a,
+                proposal_id=proposal.proposal_id,
+                data={"expected_revision": 2, "handover_date": self.today.isoformat()},
+            ).state
+
+        def refuse():
+            barrier.wait(WAIT)
+            return box_donation.refuse_proposal(
+                actor=self.admin_b,
+                organization=self.org_b,
+                proposal_id=proposal.proposal_id,
+                data={"expected_revision": 2},
+            ).state
+
+        results = sorted(
+            f.result(WAIT)
+            for f in (
+                self.pool.submit(_worker(handover)),
+                self.pool.submit(_worker(refuse)),
+            )
+        )
+        self.assertEqual(results[0][0], "ok")
+        self.assertIn(results[0][1], {"given", "refused"})
+        self.assertEqual(results[1][0], "refused")
+        self.box.refresh_from_db()
+        if results[0][1] == "given":
+            self.assertEqual(self.box.status, Box.Status.TRANSFERRED)
+        else:
+            self.assertEqual(self.box.status, Box.Status.ACTIVE)
+
+    def test_concurrent_cancel_and_not_received_after_handover_return_once(self):
+        proposal, _ = box_donation.create_proposal(
+            actor=self.admin,
+            organization=self.org_a,
+            data={**self.payload(self.org_b), "handover_mode": "shipped"},
+        )
+        box_donation.accept_proposal(
+            actor=self.admin_b,
+            organization=self.org_b,
+            proposal_id=proposal.proposal_id,
+            data={"expected_revision": 1},
+        )
+        box_donation.handover_proposal(
+            actor=self.admin,
+            organization=self.org_a,
+            proposal_id=proposal.proposal_id,
+            data={
+                "expected_revision": 2,
+                "handover_date": (self.today - timedelta(days=1)).isoformat(),
+            },
+        )
+        barrier = threading.Barrier(2)
+
+        def cancel():
+            barrier.wait(WAIT)
+            return box_donation.cancel_proposal(
+                actor=self.admin,
+                organization=self.org_a,
+                proposal_id=proposal.proposal_id,
+                data={"expected_revision": 3, "thermal_zone_id": self.zone_a.pk},
+            ).state
+
+        def not_received():
+            barrier.wait(WAIT)
+            return box_donation.mark_not_received_proposal(
+                actor=self.admin2,
+                organization=self.org_a,
+                proposal_id=proposal.proposal_id,
+                data={"expected_revision": 3, "thermal_zone_id": self.zone_a2.pk},
+            ).state
+
+        results = sorted(
+            f.result(WAIT)
+            for f in (
+                self.pool.submit(_worker(cancel)),
+                self.pool.submit(_worker(not_received)),
+            )
+        )
+        self.assertEqual(results[0][0], "ok")
+        self.assertIn(results[0][1], {"cancelled", "not_received"})
+        self.assertEqual(results[1][0], "refused")
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.status, Box.Status.ACTIVE)
+        self.assertEqual(
+            BoxMovement.objects.filter(
+                box=self.box, kind=BoxMovement.Kind.REACTIVATION
+            ).count(),
+            1,
+        )
+
+    def test_concurrent_idempotent_accept_commits_once(self):
+        proposal, _ = box_donation.create_proposal(
+            actor=self.admin,
+            organization=self.org_a,
+            data={**self.payload(self.org_b), "handover_mode": "in_person"},
+        )
+        request_id = str(uuid4())
+        barrier = threading.Barrier(2)
+
+        def accept():
+            barrier.wait(WAIT)
+            updated = box_donation.accept_proposal(
+                actor=self.admin_b,
+                organization=self.org_b,
+                proposal_id=proposal.proposal_id,
+                data={"expected_revision": 1, "request_id": request_id},
+            )
+            return (updated.state, updated.revision)
+
+        results = [
+            f.result(WAIT)
+            for f in (
+                self.pool.submit(_worker(accept)),
+                self.pool.submit(_worker(accept)),
+            )
+        ]
+        self.assertEqual(results, [("ok", ("accepted", 2)), ("ok", ("accepted", 2))])
+        self.assertEqual(
+            AuditLog.objects.filter(
+                organization=self.org_b, metadata__event="box_donation_accepted"
+            ).count(),
+            1,
+        )

@@ -365,7 +365,11 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
                 )
             # A qualification to active without a paired movement assigns no location.
             continue
-        if transition not in ("active->inactive", "pending_review->inactive"):
+        if transition not in (
+            "active->inactive",
+            "active->transferred",
+            "pending_review->inactive",
+        ):
             continue
         closed_ids = metadata.get("closed_location_ids")
         valid_ids = isinstance(closed_ids, list) and all(
@@ -377,10 +381,15 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
             and len(set(closed_ids)) == len(closed_ids)
             and all(closure_claims.get(value) == 1 for value in closed_ids)
         )
-        if transition == "active->inactive":
+        if transition in ("active->inactive", "active->transferred"):
+            expected_action = (
+                AuditLog.Action.TRANSFER
+                if transition == "active->transferred"
+                else AuditLog.Action.UPDATE
+            )
             changed_at = (
                 _aware_audit_datetime(metadata.get("changed_at"))
-                if audit.action == AuditLog.Action.UPDATE
+                if audit.action == expected_action
                 else None
             )
             closed = [

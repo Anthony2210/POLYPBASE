@@ -218,6 +218,37 @@ TRANSFERRED_REQUIRED = {
     f"{TRANSFERRED_LABELS[1]}.ClosedEpisodeDefenseTests."
     "test_write_on_a_row_that_no_longer_holds_the_box_is_refused",
 }
+# Migration 0037: donation proposal steps, idempotent transition receipts,
+# PostgreSQL row-lock concurrency, and guarded rollback.
+DONATION_STEPS_LABELS = (
+    "apps.cultures.test_box_donation_migrations.BoxDonationStepsMigrationTests",
+    "apps.cultures.test_box_donation_migrations.BoxDonationStepsRollbackGuardPostgresTests",
+    "apps.cultures.test_box_donation_steps",
+    "apps.cultures.test_box_donation_postgres",
+)
+DONATION_STEPS_REQUIRED = {
+    (
+        "apps.cultures.test_box_donation_migrations."
+        "BoxDonationStepsMigrationTests."
+        "test_forward_keeps_existing_rows_running_code_compatible_and_guards_reverse"
+    ),
+    (
+        "apps.cultures.test_box_donation_migrations."
+        "BoxDonationStepsRollbackGuardPostgresTests."
+        "test_guard_requires_an_atomic_read_committed_migration"
+    ),
+    *(
+        f"apps.cultures.test_box_donation_postgres.BoxDonationPostgresTests.{method}"
+        for method in (
+            "test_concurrent_accept_and_cancel_have_one_winner_without_deadlock",
+            "test_concurrent_accept_and_record_serialize_on_box_lock",
+            "test_concurrent_handover_and_record_serialize_on_box_lock",
+            "test_concurrent_handover_and_refuse_have_one_winner_without_deadlock",
+            "test_concurrent_cancel_and_not_received_after_handover_return_once",
+            "test_concurrent_idempotent_accept_commits_once",
+        )
+    ),
+}
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:5],
     (
@@ -548,6 +579,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="transferred",
                     required=TRANSFERRED_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    DONATION_STEPS_LABELS,
+                    template=template,
+                    suffix="donation_steps",
+                    required=DONATION_STEPS_REQUIRED,
                 )
                 test_suite(
                     service,
