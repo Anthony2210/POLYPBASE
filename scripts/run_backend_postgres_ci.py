@@ -277,8 +277,11 @@ PLANNED_WEEKDAY_REQUIRED = {
 # entry date bounds serialized with measurement and movement writes on it.
 INACTIVE_REPAIR_LABEL = "apps.cultures.test_inactive_status_repairs_postgres"
 INACTIVE_REPAIR_REQUIRED = {
-    f"{INACTIVE_REPAIR_LABEL}.InactiveStatusRepairConcurrencyTests."
-    "test_same_plan_submitted_concurrently_writes_one_receipt"
+    f"{INACTIVE_REPAIR_LABEL}.InactiveStatusRepairConcurrencyTests.{method}"
+    for method in (
+        "test_same_plan_submitted_concurrently_writes_one_receipt",
+        "test_join_releases_the_next_movement_foreign_key_before_period_deletion",
+    )
 }
 BOX_DETAILS_LABELS = ("apps.cultures.test_box_details_postgres",)
 BOX_DETAILS_REQUIRED = {

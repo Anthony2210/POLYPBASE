@@ -19,6 +19,24 @@ from .test_inactive_status_repairs import RepairFixture
 class InactiveStatusRepairConcurrencyTests(
     RepairFixture, DisposablePostgresFlushMixin, TransactionTestCase
 ):
+    def test_join_releases_the_next_movement_foreign_key_before_period_deletion(self):
+        stop = self.deactivate()
+        reactivation = self.reactivate(self.zone)
+        departed = self.depart(self.other)
+        receipt = self.apply(self.selection(stop, "cancel_pair"))
+        departed.refresh_from_db()
+        self.period.refresh_from_db()
+        self.assertEqual(departed.origin_location_id, self.period.pk)
+        self.assertEqual(departed.revision, 1)
+        self.assertEqual(departed.moved_at, self.period.ends_at)
+        self.assertFalse(
+            self.box.locations.filter(pk=reactivation.destination_location_id).exists()
+        )
+        self.assertEqual(
+            receipt.metadata["next_departure_change"]["before"]["origin_location_id"],
+            reactivation.destination_location_id,
+        )
+
     def test_same_plan_submitted_concurrently_writes_one_receipt(self):
         selection = self.selection(self.deactivate(), "cancel_deactivation")
         fingerprint = repairs.plan_inactive_status_repair(**selection)["fingerprint"]
