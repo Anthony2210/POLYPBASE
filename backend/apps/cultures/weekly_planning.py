@@ -14,6 +14,7 @@ from apps.measurements.models import BiologicalMeasurement
 
 from .box_history import _aware_audit_datetime, effective_box_audits
 from .inactive_status_receipts import EVENT as STATUS_REPAIR_EVENT
+from .inactive_status_receipts import repaired_last_tracked_on
 from .models import Box, BoxPlannedWeekdayChange
 
 TRANSITIONS = {
@@ -54,8 +55,16 @@ def effective_transition_days(audits_by_box, *, tz, since=None, today=None):
             at = audit.created_at
             if getattr(audit, "is_status_repair_overlay", False):
                 at = _aware_audit_datetime(audit.metadata.get("changed_at")) or at
-            day = timezone.localdate(at, tz)
-            if (since is None or day >= since) and (today is None or day <= today):
+            last = repaired_last_tracked_on(audit)
+            day = (
+                last + timedelta(days=1)
+                if last is not None
+                else timezone.localdate(at, tz)
+            )
+            # Current status is already inactive when today is the last tracked day.
+            if (since is None or day >= since) and (
+                today is None or day <= today or last == today
+            ):
                 dated.append((at, audit.pk, day, TRANSITIONS[transition]))
         transitions[box_id] = [
             (day, transition) for _, _, day, transition in sorted(dated, reverse=True)

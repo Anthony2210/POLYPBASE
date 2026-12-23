@@ -40,6 +40,13 @@ stored rows or journal projections. When a legacy zone label has no verifiable
 zone ID, it is withheld; the audit event and any recorded movement instant
 remain visible. An audit receipt does not create a new movement.
 
+For an inactive-status repair, effective readers apply only the exact audit
+replacements named by its receipt. A changed next-origin link is replayed as a
+movement revision, so its original audit still proves the movement. A repaired
+stop has an exact period boundary in `occurred_at`, but Details and the chart
+use `evidence.last_tracked_on` for its date-only marker. Temperature coverage
+still uses the exact boundary.
+
 ## Previewing a correction
 
 `GET /api/boxes/<box_id>/history/preview/?start=…&end=…` returns the initial state for two ISO8601 bounds with time zones. `POST` to the same route simulates a complete draft in a JSON body, with no query parameters. A session, CSRF, and an active Admin role in the explicitly selected institution are required. Missing, merged, or out-of-institution boxes are indistinguishable (`404`). The response is private and `no-store`. Neither superuser status alone nor a client-supplied identity confers authority.

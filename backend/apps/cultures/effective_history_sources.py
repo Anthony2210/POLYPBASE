@@ -49,6 +49,7 @@ from .historical_movements import (
     _plan,
     fingerprint,
 )
+from .inactive_status_receipts import status_departure_changes
 from .movement_removal_history import without_intentionally_removed_references
 from .location_history_diagnostics import _read_only_snapshot
 from .models import MOVEMENT_WEEK_TIME_ZONE, Box, BoxMovement, ThermalZone
@@ -261,6 +262,13 @@ def _add_movements(
                     movement_id=movement.pk,
                     side=side,
                 )
+    for audit, change in status_departure_changes(audits, box=box):
+        key = f"movement:{change['movement_id']}"
+        if key in builder.events:
+            builder.attach(
+                key,
+                SourceRef("audit_log", audit.pk, "departure_repair", exclusive=False),
+            )
     for audit in audits:
         metadata = audit.metadata
         if not isinstance(metadata, dict) or "transition" in metadata:

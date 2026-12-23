@@ -184,6 +184,32 @@ class InactiveStatusHistoryTests(RepairFixture, TestCase):
         self.assertEqual(source.kind, EventKind.MOVEMENT)
         self.assertTrue(source.details["recorded_via_polypbase"])
 
+    def test_joined_departure_replays_its_original_audit_and_later_correction(self):
+        stop = self.deactivate()
+        self.reactivate(self.zone)
+        departed = self.depart(self.other)
+        original = AuditLog.objects.get(metadata__movement_id=departed.pk)
+        receipt = self.apply(self.selection(stop, "cancel_pair"))
+        self.box.refresh_from_db()
+        key = f"movement:{departed.pk}"
+        self.assertTrue(self.events()[key]["evidence"]["recorded_via_polypbase"])
+        correct_box_movement(
+            box_id=self.box.pk,
+            movement_id=departed.pk,
+            organization_ids=[self.org.pk],
+            user=self.actor,
+            data={"expected_revision": 1, "notes": "A later correction"},
+        )
+        self.assertTrue(self.events()[key]["evidence"]["recorded_via_polypbase"])
+        source = self.source_events()[key]
+        self.assertTrue(source.details["recorded_via_polypbase"])
+        self.assertEqual(
+            AuditLog.objects.get(pk=original.pk).metadata, original.metadata
+        )
+        self.assertIn(
+            receipt.pk, {source_ref.source_id for source_ref in source.sources}
+        )
+
     def test_unrepaired_movement_cannot_supply_a_nonzero_baseline(self):
         self.deactivate()
         movement = self.reactivate(self.other)
@@ -212,15 +238,17 @@ class InactiveStatusHistoryTests(RepairFixture, TestCase):
         self.apply(self.selection(stop, "extend_to_date", end_on=revised_day))
         self.box.refresh_from_db()
         key = f"lifecycle:{stop.pk}"
-        at = datetime.combine(revised_day, time.min, tzinfo=PARIS)
+        first_untracked = revised_day + timedelta(days=1)
+        at = datetime.combine(first_untracked, time.min, tzinfo=PARIS)
         detail = self.events()[key]
         self.assertEqual(datetime.fromisoformat(detail["occurred_at"]), at)
         self.assertEqual(detail["evidence"]["recorded_at"], stop.created_at.isoformat())
+        self.assertEqual(detail["evidence"]["last_tracked_on"], revised_day.isoformat())
         self.assertEqual(
             box_chart_lifecycle_events(boxes=[self.box])[self.box.pk], [detail]
         )
         self.assertEqual(self.source_events()[key].temporal.instant, at)
-        transition = [(revised_day, TRANSITIONS["active->inactive"])]
+        transition = [(first_untracked, TRANSITIONS["active->inactive"])]
         self.assertEqual(self.transition_days(since=instant(10).date()), transition)
         with self.assertNumQueries(1):
             health = _lifecycle_transitions(
@@ -298,10 +326,10 @@ class InactiveStatusHistoryTests(RepairFixture, TestCase):
         )
         self.assertEqual(
             max(point["interval_end"] for point in box_setpoint_weeks(self.box)),
-            repaired_day.isoformat(),
+            end_day.isoformat(),
         )
         with self.assertRaises(MeasurementWriteInvalid):
-            record(end_day)
-        written = record(repaired_day)
+            record(end_day + timedelta(days=1))
+        written = record(end_day)
         self.assertEqual(written.polyp_count, 0)
         self.assertNotIn(week, [row["iso_week"] for row in missing()])

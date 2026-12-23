@@ -18,7 +18,11 @@ from .historical_location_transitions import (
     project_historical_transitions,
     project_starting_location,
 )
-from .inactive_status_receipts import effective_status_audits
+from .inactive_status_receipts import (
+    effective_status_audits,
+    repaired_last_tracked_on,
+    status_departure_changes,
+)
 from .movement_removal_history import without_intentionally_removed_references
 from .historical_movements import PROVENANCE, _plan
 from .read_only_snapshot import read_only_snapshot
@@ -34,7 +38,7 @@ from .zone_visibility import visible_zone
 
 def effective_box_audits(audits, *, box_id):
     """Apply the overlay and mark replacement objects, never stored metadata."""
-    return effective_status_audits(audits, box_ids={box_id})
+    return effective_status_audits(audits, box_ids={box_id}, keep_receipts=True)
 
 
 def box_history(*, box, user):
@@ -407,6 +411,11 @@ def _lifecycle_events(
         date_evidence = (
             {"lifecycle_date_source": "audit_recorded_at"} if date_from_audit else {}
         )
+        if (
+            kind == "deactivation"
+            and (day := repaired_last_tracked_on(audit)) is not None
+        ):
+            date_evidence["last_tracked_on"] = day.isoformat()
         events.append(
             event(
                 f"lifecycle:{audit.pk}",
@@ -931,6 +940,8 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
                 inserted_receipts.setdefault(change["movement_id"], []).append(
                     (audit, change)
                 )
+    for audit, change in status_departure_changes(audits, box=box):
+        inserted_receipts.setdefault(change["movement_id"], []).append((audit, change))
     recorded = set()
     for movement_id, receipts in originals.items():
         movement = by_movement[movement_id]
