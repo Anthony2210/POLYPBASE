@@ -797,7 +797,11 @@ def _original_movement_state(
             or not set(fields) <= {"moved_at", "to_thermal_zone", "notes"}
         ):
             return None
-        changed = {key for key in before if before[key] != after[key]}
+        # The stored ISO week follows moved_at: a correction to another week
+        # changes both, but records only the date it was asked to change.
+        changed = {key for key in before if before[key] != after[key]} - {
+            "iso_week_start"
+        }
         if (
             changed != set(fields)
             or before["from_thermal_zone"] != after["from_thermal_zone"]
@@ -964,21 +968,32 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
         if len(receipts) != 1:
             continue
         movement = by_movement[movement_id]
+        if movement.box_id != box.pk or movement.user_id != receipts[0].user_id:
+            continue
+        # Replay later corrections and departure changes back to the receipt.
+        state = _original_movement_state(
+            movement=movement,
+            original=receipts[0],
+            corrections=corrections.get(movement_id, []),
+            insertion_changes=inserted_receipts.get(movement_id, []),
+            box=box,
+            zones=zones,
+        )
+        if state is None:
+            continue
         metadata = receipts[0].metadata
         expected = {
             "movement_kind": movement.kind,
-            "iso_week_start": movement.iso_week_start.isoformat(),
-            "origin_location_id": movement.origin_location_id,
-            "destination_location_id": movement.destination_location_id,
-            "from_thermal_zone_id": movement.from_thermal_zone_id,
-            "to_thermal_zone_id": movement.to_thermal_zone_id,
-            "note": movement.notes,
+            "iso_week_start": state["iso_week_start"],
+            "origin_location_id": state["origin_location_id"],
+            "destination_location_id": state["destination_location_id"],
+            "from_thermal_zone_id": state["from_thermal_zone"],
+            "to_thermal_zone_id": state["to_thermal_zone"],
+            "note": state["notes"],
         }
         if (
-            movement.box_id == box.pk
-            and movement.user_id == receipts[0].user_id
-            and all(metadata.get(key) == value for key, value in expected.items())
-            and _aware_audit_datetime(metadata.get("moved_at")) == movement.moved_at
+            all(metadata.get(key) == value for key, value in expected.items())
+            and _aware_audit_datetime(metadata.get("moved_at")) == state["moved_at"]
         ):
             recorded.add(movement_id)
     return recorded
