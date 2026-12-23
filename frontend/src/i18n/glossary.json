@@ -1,6 +1,33 @@
 {
   "entries": [
     {
+      "id": "box-inactive-status",
+      "domain": "boxes",
+      "fr": "statut inactif",
+      "en": "inactive status",
+      "ja": "停止状態",
+      "context": "The lifecycle status of a box whose tracking has stopped.",
+      "usage": "Do not use for a box awaiting qualification or transferred to another institution.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "4eed1d1ea522f747e749cc9927944f0adbee25b5ba9d1e4673cf5681f6fe45b9",
+          "text_sha256": "4eed1d1ea522f747e749cc9927944f0adbee25b5ba9d1e4673cf5681f6fe45b9"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "4eed1d1ea522f747e749cc9927944f0adbee25b5ba9d1e4673cf5681f6fe45b9",
+          "text_sha256": "86d408e5badddc9347c8457a4de9f9aa220d0482428d367d7512786c693ad960"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "86d408e5badddc9347c8457a4de9f9aa220d0482428d367d7512786c693ad960",
+          "text_sha256": "4d8cb8cc0c58d66899713f729062ba61619ddbdb958077419cd9eca853c9d908"
+        }
+      }
+    },
+    {
       "id": "time-zone",
       "domain": "institutions",
       "fr": "Fuseau horaire",
@@ -2953,6 +2980,60 @@
           "status": "ai",
           "source_sha256": "79e1d925e79c904a9cf8ef433d2eb255d5e3f1a881e45d7e3ea1121a86da1749",
           "text_sha256": "b218f6da3908dd28fd4364d1981e3272b3fcbe0f6e13432688e5abc1d83bb6fe"
+        }
+      }
+    },
+    {
+      "id": "tracking-start",
+      "domain": "lifecycle",
+      "fr": "Début du suivi",
+      "en": "Tracking start",
+      "ja": "管理開始日",
+      "context": "The date a box entered tracking: its recorded entry date, otherwise the date of its first record as a display fallback.",
+      "usage": "Use for the box header and the box details edit. Never store the first record date as the entry date.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "9793689e777258992263eb56253262879fafdf1e6dae27007dcbeb3ec717d63f",
+          "text_sha256": "9793689e777258992263eb56253262879fafdf1e6dae27007dcbeb3ec717d63f"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "9793689e777258992263eb56253262879fafdf1e6dae27007dcbeb3ec717d63f",
+          "text_sha256": "5ca33b99504b0a7ff33e762d9d0fbf05af1e8944fd1d4dca793302cee2e38497"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "5ca33b99504b0a7ff33e762d9d0fbf05af1e8944fd1d4dca793302cee2e38497",
+          "text_sha256": "3f8334177bc5bf1875d8dadfa6ebd16b31d61838f53d51a0dff647abd1106a74"
+        }
+      }
+    },
+    {
+      "id": "tracking-end",
+      "domain": "lifecycle",
+      "fr": "Fin du suivi",
+      "en": "Tracking end",
+      "ja": "管理終了日",
+      "context": "The deactivation date of an inactive box.",
+      "usage": "Use only for an inactive box. Not for a transferred box; an unknown date stays missing.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "e0dab4513252edf933c54532c7b6ea1f82d13149fb26052b12b5b130ee821db0",
+          "text_sha256": "e0dab4513252edf933c54532c7b6ea1f82d13149fb26052b12b5b130ee821db0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "e0dab4513252edf933c54532c7b6ea1f82d13149fb26052b12b5b130ee821db0",
+          "text_sha256": "9b03f53c687dc6b4379701e7e4607f85dbffb8e350a5415e7692df3cb35cb37a"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "9b03f53c687dc6b4379701e7e4607f85dbffb8e350a5415e7692df3cb35cb37a",
+          "text_sha256": "635236c9e150a3afdbcc993b1302f7ada62a1e9b0cbe08c6f0780f65110425fe"
         }
       }
     }

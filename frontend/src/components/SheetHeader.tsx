@@ -10,6 +10,8 @@ type SheetHeaderProps = {
   subtitle: ReactNode;
   fields: ReactNode;
   actions?: ReactNode;
+  /** A full-width row under the fields; nothing is rendered when absent. */
+  footer?: ReactNode;
   tools?: ReactNode;
   tone?: BoxStatusTone;
   temperatureLevel?: 'normal' | 'watch' | 'out';
@@ -17,7 +19,10 @@ type SheetHeaderProps = {
   titleCompanion?: ReactNode;
   identityExtra?: ReactNode;
   hooks?: Partial<
-    Record<'identity' | 'title' | 'fields' | 'tools' | 'actions', string>
+    Record<
+      'identity' | 'title' | 'fields' | 'tools' | 'actions' | 'footer',
+      string
+    >
   >;
 };
 
@@ -27,6 +32,7 @@ export default function SheetHeader({
   subtitle,
   fields,
   actions,
+  footer,
   tools,
   tone,
   temperatureLevel,
@@ -62,6 +68,11 @@ export default function SheetHeader({
         {actions && (
           <div className={className(styles.actions, hooks?.actions)}>
             {actions}
+          </div>
+        )}
+        {footer && (
+          <div className={className(styles.footer, hooks?.footer)}>
+            {footer}
           </div>
         )}
       </div>

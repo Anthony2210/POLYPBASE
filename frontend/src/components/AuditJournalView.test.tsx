@@ -217,6 +217,40 @@ describe('AuditJournalView', () => {
     ).toBeTruthy();
   });
 
+  it('labels the box entry date with the box header tracking start', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            action_code: 'box_details_updated',
+            group: 'boxes',
+            sentence_key: 'auditActionBoxDetailsUpdatedText',
+            details: {
+              date_entree: { before: '2026-10-01', after: '2026-10-15' },
+            },
+            comparison: null,
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const row = (await screen.findByText('Informations modifiées')).closest(
+      'li',
+    ) as HTMLElement;
+    expect(row.textContent).toContain('Début du suivi');
+    expect(row.textContent).not.toContain('Date d’entrée');
+  });
+
   it.each<{
     variant: string;
     title: string;

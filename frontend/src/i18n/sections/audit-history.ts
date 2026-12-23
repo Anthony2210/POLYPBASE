@@ -72,6 +72,11 @@ export const auditHistory = {
     en: 'Tracking deactivated for {boxCode}',
     ja: '{boxCode}の追跡を停止しました',
   },
+  auditActionBoxInactiveStatusRepairedText: {
+    fr: 'Statut inactif rectifié pour {boxCode}',
+    en: 'Inactive status repaired for {boxCode}',
+    ja: '{boxCode}の停止状態を修正しました',
+  },
   auditActionBoxDetailsUpdatedText: {
     fr: 'Informations modifiées pour {boxCode}',
     en: 'Details updated for {boxCode}',

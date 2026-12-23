@@ -1,6 +1,12 @@
 {
   "version": 1,
   "exceptions": {
+    "backend/apps/cultures/inactive_status_repairs.py": {
+      "reason": "Append the prepared inactive-status receipt in the same transaction as the repaired location history.",
+      "sites": [
+        {"scope": "apply_inactive_status_repair", "operation": "create", "fingerprint": "88087a30b8d533d0aee82d252042ff45349e7bbfee979bc8f4db834fc7f708d8", "count": 1}
+      ]
+    },
     "backend/apps/accounts/api_views.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [

@@ -101,14 +101,16 @@ async function checkView(page, role, width, code, boxPath, orgId) {
   const labels = await header.locator('dt').allTextContents();
   const expectedLabels =
     detail.status === 'inactive'
-      ? ['Premier relevé']
+      ? ['Début du suivi', 'Fin du suivi']
       : [
           'Emplacement',
           'Jour de relevé',
           'Température (°C)',
           'Salinité (PSU)',
-          'Premier relevé',
+          'Début du suivi',
         ];
+  // The note row is the only optional element, shown when the box has a note.
+  if (detail.notes?.trim()) expectedLabels.push('Note');
   assert(
     JSON.stringify(labels) === JSON.stringify(expectedLabels),
     `${role} ${width}px ${code}: info labels ${JSON.stringify(labels)}`,

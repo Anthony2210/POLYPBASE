@@ -106,7 +106,7 @@ function renderHeader({
     actions: actionsFor(t, { active, busy, write, status }),
     onAction,
     isBoxActive: active,
-    date: { label: 'Premier relevé', value: '01/11/2026' },
+    date: { label: 'Début du suivi', value: '01/11/2026' },
     location: { label: t('zoneLabel'), value: 'Demo rack 4' },
     plannedWeekday: {
       label: t('plannedWeekdayLabel'),
@@ -136,7 +136,7 @@ describe('BoxHeader fields', () => {
   for (const layout of layouts) {
     it(`shows every field on ${layout}`, () => {
       renderHeader({ layout });
-      expect(fieldValue('Premier relevé')).toBe('01/11/2026');
+      expect(fieldValue('Début du suivi')).toBe('01/11/2026');
       expect(fieldValue('Emplacement')).toBe('Demo rack 4');
       expect(fieldValue('Jour de relevé')).toBe('aucun jour');
       expect(fieldValue('Salinité (PSU)')).toBe('31.0');
@@ -153,7 +153,7 @@ describe('BoxHeader fields', () => {
         'Jour de relevé',
         'Température (°C)',
         'Salinité (PSU)',
-        'Premier relevé',
+        'Début du suivi',
       ]);
       expect(screen.queryByText('Suivi actif')).toBeNull();
     },
@@ -169,7 +169,7 @@ describe('BoxHeader fields', () => {
       'Jour de relevé',
       'Température (°C)',
       'Salinité (PSU)',
-      'Premier relevé',
+      'Début du suivi',
     ]);
     expect(
       Array.from(
@@ -578,5 +578,136 @@ describe('BoxHeader permission and busy variants', () => {
     fireEvent.click(qr);
     fireEvent.click(move);
     expect(onAction.mock.calls).toEqual([['qr'], ['move']]);
+  });
+});
+
+describe('BoxHeader note and tracking dates', () => {
+  it.each(layouts)(
+    'adds no element for a box without a note on %s',
+    (layout) => {
+      const { container } = renderHeader({ layout });
+      expect(container.querySelector('.box-header-note')).toBeNull();
+      expect(screen.queryByText('Note')).toBeNull();
+      cleanup();
+      const blank = renderHeader({ layout, note: '  \n ' });
+      expect(blank.container.querySelector('.box-header-note')).toBeNull();
+      cleanup();
+    },
+  );
+
+  it.each(layouts)(
+    'shows a short note under the fields without a toggle on %s',
+    (layout) => {
+      const { container } = renderHeader({
+        layout,
+        note: 'Demo note: keep away from the door.',
+      });
+      const row = container.querySelector('.box-header-note') as HTMLElement;
+      expect(within(row).getByText('Note')).toBeDefined();
+      expect(
+        within(row).getByText('Demo note: keep away from the door.'),
+      ).toBeDefined();
+      expect(within(row).queryByRole('button')).toBeNull();
+      // The note row follows every header field.
+      const fields = container.querySelector('.box-header-fields');
+      expect(
+        fields?.compareDocumentPosition(row) ===
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBe(true);
+      cleanup();
+    },
+  );
+
+  it('clamps a long note to two lines behind Voir plus and Voir moins', () => {
+    const heights = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(120);
+    const clients = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(40);
+    try {
+      const { container } = renderHeader({
+        note: 'Demo long note. '.repeat(40),
+      });
+      const row = container.querySelector('.box-header-note') as HTMLElement;
+      const text = row.querySelector('p') as HTMLElement;
+      expect(text.hasAttribute('data-expanded')).toBe(false);
+      const more = within(row).getByRole('button', { name: 'Voir plus' });
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      expect(more.getAttribute('aria-controls')).toBe(text.id);
+      fireEvent.click(more);
+      expect(text.hasAttribute('data-expanded')).toBe(true);
+      const less = within(row).getByRole('button', { name: 'Voir moins' });
+      expect(less.getAttribute('aria-expanded')).toBe('true');
+      fireEvent.click(less);
+      expect(text.hasAttribute('data-expanded')).toBe(false);
+    } finally {
+      heights.mockRestore();
+      clients.mockRestore();
+      cleanup();
+    }
+  });
+
+  it('shows the tracking end after the start for an inactive box', () => {
+    const { container } = renderHeader({
+      active: false,
+      endDate: { label: 'Fin du suivi', value: '3 déc. 2026' },
+    });
+    expect(labels(container)).toEqual(['Début du suivi', 'Fin du suivi']);
+    expect(fieldValue('Fin du suivi')).toBe('3 déc. 2026');
+    cleanup();
+  });
+
+  it('puts the details edit in the more-actions menu before deactivation', () => {
+    const t = createTranslator('fr');
+    const { container, onAction } = renderHeader({
+      actions: [
+        { action: 'details', label: t('boxInfoEditAction') },
+        ...actionsFor(t),
+      ],
+    });
+    const actionsArea = container.querySelector(
+      '.box-header-actions',
+    ) as HTMLElement;
+    expect(
+      within(actionsArea).queryByRole('button', {
+        name: 'Modifier les informations',
+      }),
+    ).toBeNull();
+    fireEvent.click(
+      within(actionsArea).getByRole('button', { name: /Plus d’actions/ }),
+    );
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Modifier les informations',
+      'Désactiver le suivi',
+    ]);
+    fireEvent.click(items[0]);
+    expect(onAction).toHaveBeenCalledWith('details');
+    cleanup();
+  });
+
+  it('opens a more-actions menu on an inactive box only for the details edit', () => {
+    const t = createTranslator('fr');
+    const { container } = renderHeader({
+      active: false,
+      actions: [
+        { action: 'details', label: t('boxInfoEditAction') },
+        ...actionsFor(t, { active: false, write: false }),
+      ],
+    });
+    const actionsArea = container.querySelector(
+      '.box-header-actions',
+    ) as HTMLElement;
+    expect(
+      within(actionsArea).getByRole('button', { name: 'Réactiver le suivi' }),
+    ).toBeDefined();
+    fireEvent.click(
+      within(actionsArea).getByRole('button', { name: /Plus d’actions/ }),
+    );
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Modifier les informations']);
+    cleanup();
   });
 });

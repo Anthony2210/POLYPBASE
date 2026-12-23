@@ -107,6 +107,7 @@ test('phone menu omits Move for inactive boxes and gates Subculture to active bo
     const context = {
       canWriteLabData: write,
       canShowStatusButton: false,
+      canEditDetails: false,
       isBoxActive: active,
       qr: null,
       t: (key) => `translated:${key}`,

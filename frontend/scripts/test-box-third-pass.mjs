@@ -43,6 +43,7 @@ function render({
   const context = {
     canWriteLabData: write,
     canShowStatusButton: status,
+    canEditDetails: false,
     isBoxActive: active,
     isChangingBoxStatus: busy,
     qr: qr ? { imageUrl: '/same-qr.svg', scanUrl: '/bac/7' } : null,

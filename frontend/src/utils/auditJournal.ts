@@ -164,7 +164,7 @@ const FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
   code_global: 'auditMetaGlobalCode',
   date: 'auditMetaDate',
   date_deplacement: 'auditMetaMovementDate',
-  date_entree: 'commonEntryDate',
+  date_entree: 'boxHeaderTrackingStart',
   ephyrules: 'auditMetaEphyrae',
   ephyrules_estime: 'measurementEstimation',
   global_code: 'auditMetaGlobalCode',
