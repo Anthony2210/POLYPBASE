@@ -657,4 +657,57 @@ describe('BoxHeader note and tracking dates', () => {
     expect(fieldValue('Fin du suivi')).toBe('3 déc. 2026');
     cleanup();
   });
+
+  it('puts the details edit in the more-actions menu before deactivation', () => {
+    const t = createTranslator('fr');
+    const { container, onAction } = renderHeader({
+      actions: [
+        { action: 'details', label: t('boxInfoEditAction') },
+        ...actionsFor(t),
+      ],
+    });
+    const actionsArea = container.querySelector(
+      '.box-header-actions',
+    ) as HTMLElement;
+    expect(
+      within(actionsArea).queryByRole('button', {
+        name: 'Modifier les informations',
+      }),
+    ).toBeNull();
+    fireEvent.click(
+      within(actionsArea).getByRole('button', { name: /Plus d’actions/ }),
+    );
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Modifier les informations',
+      'Désactiver le suivi',
+    ]);
+    fireEvent.click(items[0]);
+    expect(onAction).toHaveBeenCalledWith('details');
+    cleanup();
+  });
+
+  it('opens a more-actions menu on an inactive box only for the details edit', () => {
+    const t = createTranslator('fr');
+    const { container } = renderHeader({
+      active: false,
+      actions: [
+        { action: 'details', label: t('boxInfoEditAction') },
+        ...actionsFor(t, { active: false, write: false }),
+      ],
+    });
+    const actionsArea = container.querySelector(
+      '.box-header-actions',
+    ) as HTMLElement;
+    expect(
+      within(actionsArea).getByRole('button', { name: 'Réactiver le suivi' }),
+    ).toBeDefined();
+    fireEvent.click(
+      within(actionsArea).getByRole('button', { name: /Plus d’actions/ }),
+    );
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Modifier les informations']);
+    cleanup();
+  });
 });

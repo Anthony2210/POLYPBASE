@@ -22,7 +22,12 @@ import SheetHeader, {
   type SheetHeaderLayout,
 } from './SheetHeader';
 
-export type BoxHeaderAction = 'qr' | 'move' | 'subculture' | 'tracking';
+export type BoxHeaderAction =
+  | 'qr'
+  | 'move'
+  | 'subculture'
+  | 'details'
+  | 'tracking';
 export type BoxHeaderLayout = SheetHeaderLayout;
 
 export interface BoxHeaderField {
@@ -124,14 +129,17 @@ export default function BoxHeader({
   const isPhone = layout === 'phone';
   const weekdayId = useId();
   const weekdayEditor = plannedWeekday.editor;
+  const isMenuAction = (item: RowActionMenuItem<BoxHeaderAction>) =>
+    item.action === 'details' || (item.action === 'tracking' && isBoxActive);
   const buttonActions = actions.filter(
-    (item) =>
-      item.action !== 'qr' && !(item.action === 'tracking' && isBoxActive),
+    (item) => item.action !== 'qr' && !isMenuAction(item),
   );
   // Deactivation is destructive and stays behind the more-actions menu.
   const menuActions = actions
-    .filter((item) => item.action === 'tracking' && isBoxActive)
-    .map((item) => ({ ...item, danger: true }));
+    .filter(isMenuAction)
+    .map((item) =>
+      item.action === 'tracking' ? { ...item, danger: true } : item,
+    );
   const fields: HeaderField[] = [
     ...(isBoxActive
       ? [

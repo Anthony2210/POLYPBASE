@@ -134,6 +134,91 @@ export const boxSheet = {
     en: 'Tracking start',
     ja: '管理開始日',
   },
+  boxInfoConflict: {
+    fr: 'Ces informations ont été modifiées entre-temps. Vos saisies sont conservées : comparez-les aux valeurs actuelles avant d’enregistrer.',
+    en: 'These details were changed in the meantime. Your entries are kept: compare them with the current values before saving.',
+    ja: 'この情報はすでに変更されています。入力内容は保持されています。現在の値と比べてから保存してください。',
+  },
+  boxInfoCurrentValue: {
+    fr: 'Valeur actuelle : {value}',
+    en: 'Current value: {value}',
+    ja: '現在の値：{value}',
+  },
+  boxInfoEditAction: {
+    fr: 'Modifier les informations',
+    en: 'Edit details',
+    ja: '基本情報を編集',
+  },
+  boxInfoForbidden: {
+    fr: 'Seul un administrateur peut modifier les informations de cette boîte. Merci de contacter un administrateur.',
+    en: 'Only an administrator can edit the details of this box. Please contact your administrator.',
+    ja: 'この容器の基本情報を編集できるのは管理者のみです。管理者にお問い合わせください。',
+  },
+  boxInfoNoNote: {
+    fr: 'aucune note',
+    en: 'no note',
+    ja: 'メモなし',
+  },
+  boxInfoNoteInvalid: {
+    fr: 'Cette note n’a pas été acceptée.',
+    en: 'This note was not accepted.',
+    ja: 'このメモは受け付けられませんでした。',
+  },
+  boxInfoTrackingStartAfterFirstRecord: {
+    fr: 'Le début du suivi ne peut pas être après le premier relevé, du {date}.',
+    en: 'The tracking start cannot be after the first record, on {date}.',
+    ja: '管理開始日は初回測定記録の日（{date}）より後にできません。',
+  },
+  boxInfoTrackingStartAfterHistoricalMove: {
+    fr: 'Le début du suivi ne peut pas être après la semaine d’un déplacement reconstitué, terminée le {date}.',
+    en: 'The tracking start cannot be after the week of a reconstructed move, ending on {date}.',
+    ja: '管理開始日は再構成された移動の週の最終日（{date}）より後にできません。',
+  },
+  boxInfoTrackingStartAfterMove: {
+    fr: 'Le début du suivi ne peut pas être après le premier déplacement, du {date}.',
+    en: 'The tracking start cannot be after the first move, on {date}.',
+    ja: '管理開始日は最初の移動の日（{date}）より後にできません。',
+  },
+  boxInfoTrackingStartAfterTransplant: {
+    fr: 'Le début du suivi ne peut pas être après un repiquage depuis cette boîte, le {date}.',
+    en: 'The tracking start cannot be after a transplant from this box, on {date}.',
+    ja: '管理開始日はこの容器からの移植の日（{date}）より後にできません。',
+  },
+  boxInfoTrackingStartFuture: {
+    fr: 'Le début du suivi ne peut pas être dans le futur.',
+    en: 'The tracking start cannot be in the future.',
+    ja: '管理開始日に未来の日付は指定できません。',
+  },
+  boxInfoTrackingStartRequired: {
+    fr: 'Une date enregistrée ne peut pas être effacée.',
+    en: 'A recorded date cannot be cleared.',
+    ja: '記録済みの日付は削除できません。',
+  },
+  boxInfoTrackingStartSetByTransplant: {
+    fr: 'Fixé par le repiquage du {date}. Cette date n’est pas modifiable.',
+    en: 'Set by the transplant on {date}. This date cannot be changed.',
+    ja: '{date}の移植で決まった日付のため、変更できません。',
+  },
+  boxInfoTrackingStartSetByTransplantNoDate: {
+    fr: 'Fixé par le repiquage d’origine. Cette date n’est pas modifiable.',
+    en: 'Set by the original transplant. This date cannot be changed.',
+    ja: '移植で決まった日付のため、変更できません。',
+  },
+  boxInfoTrackingStartUnknown: {
+    fr: 'Date non renseignée. L’en-tête affiche le premier relevé, du {date}.',
+    en: 'Not recorded. The header shows the first record date, {date}.',
+    ja: '未記録です。見出しには初回測定記録の日付（{date}）を表示しています。',
+  },
+  boxInfoTrackingStartUnknownNoRecord: {
+    fr: 'Date non renseignée. Aucun relevé n’est enregistré pour cette boîte.',
+    en: 'Not recorded. This box has no record yet.',
+    ja: '未記録です。この容器にはまだ測定記録がありません。',
+  },
+  boxInfoTransferred: {
+    fr: 'Cette boîte a été transférée : ses informations ne sont plus modifiables.',
+    en: 'This box was transferred, so its details can no longer be edited.',
+    ja: 'この容器は移管済みのため、基本情報は編集できません。',
+  },
   boxNotFound: {
     fr: 'Boîte introuvable',
     en: 'Box not found',

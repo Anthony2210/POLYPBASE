@@ -503,6 +503,10 @@ export type DnaValidationMutation =
 export type BoxDetail = BoxItem & {
   dna_validation: DnaValidation | null;
   can_edit_dna_validation: boolean;
+  // Whether PATCH /api/boxes/<id>/details/ accepts this actor; Django decides.
+  readonly can_edit_details?: boolean;
+  // False for a box created by a transplant: its entry date is the transplant date.
+  readonly can_edit_entered_on?: boolean;
   created_on: string;
   volume_liters: string | null;
   stop_reason: string;
