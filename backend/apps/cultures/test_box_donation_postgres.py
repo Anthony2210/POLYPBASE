@@ -69,10 +69,14 @@ class BoxDonationPostgresTests(DisposablePostgresFlushMixin, TransactionTestCase
         self.org_a = Organization.objects.create(name="PG donor A", slug="pg-don-a")
         self.org_b = Organization.objects.create(name="PG receiver B", slug="pg-don-b")
         self.org_c = Organization.objects.create(name="PG receiver C", slug="pg-don-c")
-        self.admin = User.objects.create_user(username="pg-don-admin", password="pw")
-        self.admin2 = User.objects.create_user(username="pg-don-admin2", password="pw")
+        self.admin = User.objects.create_user(
+            username="pg-don-admin", email="pg-don-admin@example.org", password="pw"
+        )
+        self.admin2 = User.objects.create_user(
+            username="pg-don-admin2", email="pg-don-admin2@example.org", password="pw"
+        )
         self.admin_b = User.objects.create_user(
-            username="pg-don-admin-b", password="pw"
+            username="pg-don-admin-b", email="pg-don-admin-b@example.org", password="pw"
         )
         for user in (self.admin, self.admin2):
             OrganizationMembership.objects.create(
