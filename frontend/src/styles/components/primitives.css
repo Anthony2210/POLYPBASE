@@ -4,7 +4,6 @@
   .measurement-form-section,
   .box-insights-section,
   .zone-page-section,
-  .export-preview,
   .profile-block,
   .profile-organization-options button,
   .member-add-form
@@ -87,7 +86,7 @@
   gap: var(--space-3);
 }
 
-:where(.section-title, .export-step-heading) {
+:where(.section-title) {
   display: flex;
   align-items: center;
   justify-content: space-between;

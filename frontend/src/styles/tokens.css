@@ -65,6 +65,7 @@
   --font-size-ui-100: 1rem;
   --font-size-ui-105: 1.05rem;
   --font-size-ui-110: 1.1rem;
+  --font-size-ui-115: 1.15rem;
   --font-size-ui-120: 1.2rem;
   --font-size-ui-125: 1.25rem;
   --font-size-ui-135: 1.35rem;
@@ -154,8 +155,8 @@
   --shadow-focus: 0 0 0 3px var(--palette-cyan-600-alpha-16);
   --shadow-selected-inset: inset 3px 0 0 var(--color-primary);
 
-  /* Overlay stacking roles. First entry; dialogs, menus, toasts and sticky
-     bars follow in later steps. */
+  /* Overlay stacking roles. */
+  --z-export-picker: 16;
   --z-popover: 180;
 
   --space-half: 2px;
