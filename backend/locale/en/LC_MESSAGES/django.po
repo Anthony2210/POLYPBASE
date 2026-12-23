@@ -491,6 +491,41 @@ msgstr "The current destination must be active."
 msgid "Unexpected field."
 msgstr "Unexpected field."
 
+#: apps/cultures/box_details.py
+msgid "The entry date cannot be in the future."
+msgstr "The entry date cannot be in the future."
+
+msgid "Provide at least one field to update."
+msgstr "Provide at least one field to update."
+
+msgid "Provide the previous value of this field."
+msgstr "Provide the previous value of this field."
+
+msgid "This field is not being updated."
+msgstr "This field is not being updated."
+
+msgid "The box details changed. Reload the box."
+msgstr "The box details changed. Reload the box."
+
+msgid "The entry date cannot be after the first record of the box."
+msgstr "The entry date cannot be after the first record of the box."
+
+msgid "The entry date cannot be after a move of the box."
+msgstr "The entry date cannot be after a move of the box."
+
+msgid "The entry date cannot be after a transplant from the box."
+msgstr "The entry date cannot be after a transplant from the box."
+
+msgid "The entry date cannot be after the week of a reconstructed move of the box."
+msgstr "The entry date cannot be after the week of a reconstructed move of the box."
+
+msgid "The entry date of a box created by a transplant is the transplant date."
+msgstr "The entry date of a box created by a transplant is the transplant date."
+
+#: apps/cultures/automatic_box_creation.py apps/cultures/box_details.py
+msgid "The volume cannot be negative."
+msgstr "The volume cannot be negative."
+
 msgid "Transferred"
 msgstr "Transferred"
 

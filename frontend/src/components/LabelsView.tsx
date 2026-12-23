@@ -19,6 +19,7 @@ import BoxTrackingPreview from './BoxTrackingPreview';
 import ExpandCollapseAll from './ExpandCollapseAll';
 import FilterBar from './FilterBar';
 import LabelPrintConfirmationDialog from './LabelPrintConfirmationDialog';
+import styles from './LabelsView.module.css';
 import PageLoader from './PageLoader';
 import SegmentedControl from './SegmentedControl';
 
@@ -308,7 +309,7 @@ export default function LabelsView({
   }
 
   return (
-    <section className="profile-page labels-page">
+    <section className={`profile-page labels-page ${styles.root}`}>
       <section className="profile-block profile-label-section">
         <section className="label-step-card label-selection-card">
           <FilterBar

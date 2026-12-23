@@ -78,6 +78,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/activate/` | `POST` | `apps.cultures.api_views.BoxActivateAPIView` |
 | `/api/boxes/<int:box_id>/archive/` | `POST` | `apps.cultures.api_views.BoxDeactivateAPIView` |
 | `/api/boxes/<int:box_id>/deactivate/` | `POST` | `apps.cultures.api_views.BoxDeactivateAPIView` |
+| `/api/boxes/<int:box_id>/details/` | `PATCH` | `apps.cultures.box_details_api.BoxDetailsAPIView` |
 | `/api/boxes/<int:box_id>/dna-validation/` | `PATCH`, `POST` | `apps.cultures.dna_validation_api.BoxDnaValidationAPIView` |
 | `/api/boxes/<int:box_id>/dna-validation/revoke/` | `POST` | `apps.cultures.dna_validation_api.BoxDnaValidationRevokeAPIView` |
 | `/api/boxes/<int:box_id>/historical-temperatures/` | `GET` | `apps.cultures.api_views.BoxHistoricalTemperatureAPIView` |

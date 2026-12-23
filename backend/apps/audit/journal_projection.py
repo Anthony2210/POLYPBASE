@@ -539,10 +539,52 @@ def _species_edit_details(metadata):
     return details
 
 
+_BOX_DETAILS_PATTERNS = {
+    "date_entree": re.compile(r"\d{4}-\d{2}-\d{2}"),
+    "volume_litres": re.compile(r"-?\d{1,3}\.\d{2}"),
+}
+
+
+def _box_details_value(field, value):
+    """Return ``(ok, display)``; None is an empty value, never 0."""
+    if value is None:
+        return True, None
+    if not isinstance(value, str):
+        return False, None
+    if field == "note":
+        if value == "":
+            return True, None
+        safe = _safe_text(value, maximum=500)
+        return safe is not None, safe
+    return bool(_BOX_DETAILS_PATTERNS[field].fullmatch(value)), value
+
+
+def _box_details_edit_details(metadata):
+    """Project only the recorded before/after pairs of a box details edit.
+
+    An unsafe or malformed side omits that pair rather than guessing a value.
+    """
+    changes = metadata.get("modifications")
+    if not isinstance(changes, dict):
+        return {}
+    details = {}
+    for field in ("date_entree", "volume_litres", "note"):
+        raw = changes.get(field)
+        if not isinstance(raw, dict) or not {"avant", "apres"} <= raw.keys():
+            continue
+        before_ok, before = _box_details_value(field, raw["avant"])
+        after_ok, after = _box_details_value(field, raw["apres"])
+        if before_ok and after_ok and before != after:
+            details[field] = {"before": before, "after": after}
+    return details
+
+
 def _detail_facts(log, group_code, action_code):
     metadata = _metadata(log)
     if action_code == "institution_species_updated":
         return _species_edit_details(metadata)
+    if action_code == "box_details_updated":
+        return _box_details_edit_details(metadata)
     allowed = DETAIL_FIELDS.get(group_code, set())
     values = metadata.get("valeurs")
     values = values if isinstance(values, dict) else {}
