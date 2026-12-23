@@ -29,6 +29,22 @@
         "3"
       ]
     },
+    "src/components/LabelsView.module.css": {
+      "border-radius": [
+        "calc(var(--radius-md) * 2)"
+      ],
+      "font-size": [
+        "0.69rem",
+        "0.71rem",
+        "0.94rem",
+        "0.98rem",
+        "1.04rem"
+      ],
+      "z-index": [
+        "-1",
+        "90"
+      ]
+    },
     "src/components/ProbeSeriesChart.module.css": {
       "border-radius": [
         "2px"
@@ -402,24 +418,11 @@
       ]
     },
     "src/styles/pages/exports-labels.css": {
-      "--label-selection-clearance": [
-        "calc( 150px + var(--phone-nav-clearance, calc(100px + env(safe-area-inset-bottom))) )"
-      ],
-      "border-radius": [
-        "calc(var(--radius-md) * 2)"
-      ],
       "font-size": [
-        "0.69rem",
-        "0.71rem",
-        "0.94rem",
-        "0.98rem",
-        "1.04rem",
         "1.15rem"
       ],
       "z-index": [
-        "-1",
-        "16",
-        "90"
+        "16"
       ]
     },
     "src/styles/pages/pilotage.css": {

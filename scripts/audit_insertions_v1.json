@@ -323,6 +323,12 @@
         {"scope": "WeeklyRecordGapTests._transition", "operation": "create", "fingerprint": "f942a3207f1514bb636aae3771af0350e16e2abb333275fbb305911d81291163", "count": 1}
       ]
     },
+    "backend/apps/cultures/test_movement_week_correction.py": {
+      "reason": "Allow the synthetic lifecycle-transition fixture to create an audit row for week correction inactive-date and barrier coverage.",
+      "sites": [
+        {"scope": "MovementWeekCorrectionTests.lifecycle", "operation": "create", "fingerprint": "1d5610f5cec2f576afd091fd9d69ef2d984eb954033bcff2247374602e0c5f37", "count": 1}
+      ]
+    },
     "backend/apps/cultures/test_movement_removals.py": {
       "reason": "Allow the synthetic lifecycle-boundary fixture to create an audit row for plan refusal coverage.",
       "sites": [

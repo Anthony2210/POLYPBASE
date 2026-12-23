@@ -623,7 +623,7 @@ test('mutation errors stay in the scroll body, not between the body and its acti
 
 // This parser inspects source contracts, not computed browser styles. It keeps
 // media ancestry so a phone-only declaration cannot satisfy a desktop check.
-function cssRules(source, media = []) {
+function cssRules(source, media = [], layer) {
   source = source.replace(/\/\*[\s\S]*?\*\//g, '');
   const result = [];
   let cursor = 0;
@@ -640,13 +640,16 @@ function cssRules(source, media = []) {
     assert.equal(depth, 0, `Unbalanced CSS block: ${selector}`);
     const body = source.slice(opening + 1, end - 1);
     if (selector.startsWith('@media '))
-      result.push(...cssRules(body, [...media, selector.slice(7)]));
+      result.push(...cssRules(body, [...media, selector.slice(7)], layer));
+    else if (selector.startsWith('@layer '))
+      result.push(...cssRules(body, media, selector.slice(7)));
     else if (selector.startsWith('@') || selector === ':global')
-      result.push(...cssRules(body, media));
+      result.push(...cssRules(body, media, layer));
     else
       result.push({
         selector,
         media,
+        layer,
         declarations: Object.fromEntries(
           body
             .split(';')
@@ -1009,8 +1012,20 @@ test('local utility screen styling does not override physical print geometry or 
     'Move dialog module overrides are screen-only',
   );
   assert.ok(
-    qrModuleRules.every((entry) => entry.media.includes('screen')),
-    'QR dialog module overrides are screen-only',
+    qrModuleRules
+      .filter((entry) => entry.layer !== 'pages')
+      .every((entry) => entry.media.includes('screen')),
+    'QR dialog overrides of the page defaults are screen-only',
+  );
+  assert.ok(
+    qrModuleRules
+      .filter((entry) => !entry.media.includes('screen'))
+      .every(
+        (entry) =>
+          entry.layer === 'pages' &&
+          !entry.selector.includes('.qr-label-print-sheet'),
+      ),
+    'Co-located page defaults do not target the physical print sheet',
   );
   for (const rules of [
     utilityRules,
