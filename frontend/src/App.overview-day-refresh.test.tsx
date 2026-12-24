@@ -73,6 +73,16 @@ function overviewRequests(fetchMock: ReturnType<typeof vi.fn>) {
   );
 }
 
+async function renderOverview(app = <App />) {
+  await act(async () => {
+    render(app);
+  });
+  // Wait for the lazy route to commit without racing the DOM polling timeout.
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+}
+
 describe('Overview day-change refresh', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/overview');
@@ -113,13 +123,13 @@ describe('Overview day-change refresh', () => {
     vi.setSystemTime(new Date(2026, 11, 15, 12, 0)); // Tuesday 2026-12-15
     const fetchMock = mockFetch(() => overviewPage('2026-12-15', 0));
 
-    render(
+    await renderOverview(
       <StrictMode>
         <App />
       </StrictMode>,
     );
 
-    await screen.findByRole('button', { name: 'Anomalies: 0' });
+    screen.getByRole('button', { name: 'Anomalies: 0' });
     expect(overviewRequests(fetchMock)).toHaveLength(1);
   });
 
@@ -135,10 +145,10 @@ describe('Overview day-change refresh', () => {
         : overviewPage('2026-12-16', 1);
     });
 
-    render(<App />);
+    await renderOverview();
 
     // Tuesday's counters are on screen.
-    const tuesdayAnomalies = await screen.findByRole('button', {
+    const tuesdayAnomalies = screen.getByRole('button', {
       name: 'Anomalies: 0',
     });
     expect(overviewRequests(fetchMock)).toHaveLength(1);
@@ -171,8 +181,8 @@ describe('Overview day-change refresh', () => {
         : overviewPage('2026-12-16', 1);
     });
 
-    render(<App />);
-    await screen.findByRole('button', { name: 'Anomalies: 0' });
+    await renderOverview();
+    screen.getByRole('button', { name: 'Anomalies: 0' });
 
     const search = screen.getByRole('searchbox') as HTMLInputElement;
     fireEvent.change(search, { target: { value: 'DEMO' } });
@@ -195,8 +205,8 @@ describe('Overview day-change refresh', () => {
     vi.setSystemTime(new Date(2026, 11, 15, 12, 0)); // Tuesday 2026-12-15
     const fetchMock = mockFetch(() => overviewPage('2026-12-15', 0));
 
-    render(<App />);
-    await screen.findByRole('button', { name: 'Anomalies: 0' });
+    await renderOverview();
+    screen.getByRole('button', { name: 'Anomalies: 0' });
     expect(overviewRequests(fetchMock)).toHaveLength(1);
 
     // Same day: waking up must not poll the server again.

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone as datetime_timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -52,6 +53,8 @@ class ThermalZoneSummaryApiTests(TestCase):
         )
 
     def setUp(self):
+        # Keep SQLite's one-time JSON capability probe outside the query budgets.
+        _ = connection.features.has_json_object_function
         self.client = APIClient()
         self.client.force_authenticate(self.user)
 
