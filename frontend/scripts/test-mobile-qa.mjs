@@ -190,21 +190,25 @@ test('phone fields use two columns and non-phone fields can wrap', () => {
 });
 test('phone scan uses a reserved larger button track and shared navigation clearance', () => {
   assert.match(phoneCss, /--phone-qr-size: 76px;/);
+  const navigationCss = readFileSync(
+    new URL('../src/components/MainNavigation.module.css', import.meta.url),
+    'utf8',
+  );
   assert.match(
-    phoneCss,
+    navigationCss,
     /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) var\(--phone-qr-size\) repeat\(\s*2,\s*minmax\(0, 1fr\)\s*\)/,
   );
   assert.match(
-    phoneCss,
-    /\.phone-nav-qr\s*\{[^}]*width: var\(--phone-qr-size\);[^}]*height: var\(--phone-qr-size\)/,
+    navigationCss,
+    /\.phoneQr\s*\{[^}]*width: var\(--phone-qr-size\);[^}]*height: var\(--phone-qr-size\)/,
   );
   assert.match(
     resolveStyleValues(phoneCss, (name) => name === '--space-2-5'),
     /padding: var\(--space-4\) 10px var\(--phone-nav-clearance\)/,
   );
-  const navCap = Number(phoneCss.match(/width: min\(100%, (\d+)px\)/)[1]);
+  const navCap = Number(navigationCss.match(/width: min\(100%, (\d+)px\)/)[1]);
   const scan = Number(phoneCss.match(/--phone-qr-size: (\d+)px/)[1]);
-  const navSpacing = resolveStyleValues(phoneCss, (name) =>
+  const navSpacing = resolveStyleValues(navigationCss, (name) =>
     name.startsWith('--space-'),
   );
   const gap = Number(navSpacing.match(/gap: 0 (\d+)px/)[1]);

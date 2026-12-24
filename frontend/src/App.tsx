@@ -68,9 +68,11 @@ import PilotageView from './components/PilotageView';
 import LoginPage from './components/LoginPage';
 import PasswordResetPage from './components/PasswordResetPage';
 import PageLoader from './components/PageLoader';
-import PolypbaseIcon, {
-  type PolypbaseIconName,
-} from './components/PolypbaseIcon';
+import PolypbaseIcon from './components/PolypbaseIcon';
+import {
+  PhoneBottomNavigation,
+  SidebarNavigation,
+} from './components/MainNavigation';
 import ProfileView from './components/ProfileView';
 import QrSearchModal from './components/QrSearchModal';
 import TabletQrScannerModal from './components/TabletQrScannerModal';
@@ -161,10 +163,7 @@ import {
   shouldRedirectToLogin,
 } from './utils/authRouting';
 import { createInAppHistory } from './utils/inAppHistory';
-import {
-  PHONE_NAVIGATION_ITEMS,
-  type PhoneDestination,
-} from './utils/phoneNavigation';
+import type { NavigationTab } from './utils/mainNavigation';
 import {
   getLabelsViewLabels,
   getProfileLabels,
@@ -205,24 +204,7 @@ declare const __API_PROXY_ORIGIN__: string | null;
 // The full box list is filtered client-side and loaded on demand; exhaust pages rather than assuming a total limit.
 const BOX_LIST_LIMIT = 100;
 
-type TabId =
-  | 'pilotage'
-  | 'overview'
-  | 'zones'
-  | 'exports'
-  | 'labels'
-  | 'admin'
-  | 'profile';
-
-const TAB_ICONS: Record<TabId, PolypbaseIconName> = {
-  pilotage: 'box-alt',
-  overview: 'overview',
-  zones: 'location',
-  exports: 'export-data',
-  labels: 'qr-scan',
-  admin: 'settings',
-  profile: 'user',
-};
+type TabId = NavigationTab;
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'polypbase.sidebarCollapsed';
 
@@ -531,8 +513,6 @@ export default function App() {
   }
 
   const isEffectiveCollapsed = isDesktopApp && isSidebarCollapsed;
-  // The tablet rail is always icon-only, so it hides labels just like the collapsed desktop sidebar.
-  const isNavLabelHidden = isEffectiveCollapsed || isTabletLayout;
   const hasAdminRole = userHasAdminRole(data.profile, activeOrganizationId);
   const canUseAdmin = userCanAccessAdministration(
     data.profile,
@@ -3885,72 +3865,25 @@ export default function App() {
           </button>
         ) : null}
 
-        {!isDesktopApp || data.profile ? (
-          <nav className="tabbar" aria-label={t('mainNavigation')}>
-            {availableTabs.map((tab) => {
-              const label = t(tab);
-              return (
-                <button
-                  key={tab}
-                  className={
-                    tab === activeTab
-                      ? `tab tab-${tab} is-active`
-                      : `tab tab-${tab}`
-                  }
-                  type="button"
-                  aria-label={isNavLabelHidden ? label : undefined}
-                  title={isNavLabelHidden ? label : undefined}
-                  onClick={() => openTab(tab)}
-                >
-                  {isDesktopApp || isTabletLayout ? (
-                    <span className="tab-icon-slot" aria-hidden="true">
-                      <PolypbaseIcon
-                        name={
-                          tab === 'labels' && isTabletLayout
-                            ? 'label-qr'
-                            : TAB_ICONS[tab]
-                        }
-                        size={isTabletLayout ? 22 : 19}
-                        className="tab-icon"
-                      />
-                    </span>
-                  ) : null}
-                  <span className="tab-label">{label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        ) : null}
-
         {isPhoneLayout ? (
           <PhoneBottomNavigation
             activeTab={activeTab}
+            identity={data.profile}
             t={t}
             onOpenQr={() => setIsPhoneQrOpen(true)}
             onSelectTab={openTab}
           />
-        ) : null}
-
-        {isDesktopApp ? (
-          <div className="sidebar-footer">
-            <button
-              className="sidebar-toggle"
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={
-                isSidebarCollapsed ? t('sidebarExpand') : t('sidebarCollapse')
-              }
-              title={
-                isSidebarCollapsed ? t('sidebarExpand') : t('sidebarCollapse')
-              }
-            >
-              <PolypbaseIcon
-                name={isSidebarCollapsed ? 'chevrons-right' : 'chevrons-left'}
-                size={18}
-                className="sidebar-toggle-icon"
-              />
-            </button>
-          </div>
+        ) : !isDesktopApp || data.profile ? (
+          <SidebarNavigation
+            tabs={availableTabs}
+            activeTab={activeTab}
+            variant={isTabletLayout ? 'rail' : 'sidebar'}
+            isCollapsed={isEffectiveCollapsed}
+            identity={data.profile}
+            t={t}
+            onSelectTab={openTab}
+            onToggleCollapsed={isDesktopApp ? toggleSidebar : undefined}
+          />
         ) : null}
       </aside>
 
@@ -4510,60 +4443,6 @@ export default function App() {
         />
       ) : null}
     </main>
-  );
-}
-
-function PhoneBottomNavigation({
-  activeTab,
-  t,
-  onOpenQr,
-  onSelectTab,
-}: {
-  activeTab: TabId;
-  t: TFunction;
-  onOpenQr: () => void;
-  onSelectTab: (tab: PhoneDestination) => void;
-}) {
-  return (
-    <nav className="phone-bottom-nav" aria-label={t('mainNavigation')}>
-      {PHONE_NAVIGATION_ITEMS.map((item) => {
-        const label = t(item.labelKey);
-
-        if (item.kind === 'action') {
-          return (
-            <button
-              key={item.action}
-              className="phone-nav-item phone-nav-qr"
-              type="button"
-              aria-label={t('searchOrScan')}
-              title={label}
-              onClick={onOpenQr}
-            >
-              <span className="phone-nav-icon" aria-hidden="true">
-                <PolypbaseIcon name={item.icon} size={28} />
-              </span>
-            </button>
-          );
-        }
-
-        const isActive = item.tab === activeTab;
-        return (
-          <button
-            key={item.tab}
-            className={isActive ? 'phone-nav-item is-active' : 'phone-nav-item'}
-            type="button"
-            aria-label={label}
-            title={label}
-            aria-current={isActive ? 'page' : undefined}
-            onClick={() => onSelectTab(item.tab)}
-          >
-            <span className="phone-nav-icon" aria-hidden="true">
-              <PolypbaseIcon name={item.icon} size={24} />
-            </span>
-          </button>
-        );
-      })}
-    </nav>
   );
 }
 

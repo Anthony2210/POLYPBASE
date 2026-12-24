@@ -88,14 +88,6 @@
   place-items: center;
 }
 
-.tab-icon-slot {
-  display: grid;
-  width: var(--sidebar-icon-slot);
-  height: 38px;
-  flex: 0 0 var(--sidebar-icon-slot);
-  place-items: center;
-}
-
 .brand-mark img {
   display: block;
   width: 28px;
@@ -111,52 +103,6 @@
   opacity: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tabbar {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.sidebar-footer {
-  display: flex;
-  align-items: center;
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line-soft);
-}
-
-.sidebar.is-collapsed .sidebar-footer {
-  justify-content: center;
-}
-
-.sidebar-toggle {
-  display: flex;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast);
-}
-
-.sidebar-toggle:focus-visible {
-  outline: none;
-  box-shadow: var(--shadow-focus);
-}
-
-.sidebar-toggle-icon {
-  flex-shrink: 0;
 }
 
 .tablet-qr-action {
@@ -333,11 +279,6 @@
   font-size: var(--font-size-ui-070);
   font-weight: var(--font-weight-bold-strong);
   text-transform: uppercase;
-}
-
-.sidebar-toggle:hover {
-  color: var(--color-ink);
-  background: var(--color-line-soft);
 }
 
 .organization-choice-card:hover {

@@ -233,11 +233,14 @@ async function captureZoneCases({
     await go('/', home);
     const locations =
       layout === 'phone'
-        ? page.locator('.phone-bottom-nav').getByRole('button', {
+        ? page.locator('[data-navigation="phone"]').getByRole('button', {
             name: 'Emplacements',
             exact: true,
           })
-        : page.locator('.is-tablet-rail .tabbar .tab-zones');
+        : page.locator('[data-navigation="rail"]').getByRole('button', {
+            name: 'Emplacements',
+            exact: true,
+          });
     const failedResponses = [];
     const pageErrors = [];
     const recordResponse = (response) => {
@@ -319,7 +322,7 @@ async function captureScannerCases({ page, go, capture, layout, activate }) {
   await activate(
     page.locator(
       phone
-        ? '.phone-bottom-nav .phone-nav-qr'
+        ? '[data-navigation="phone"] button[aria-label="Recherche ou scan"]'
         : '.is-tablet-rail .tablet-qr-action',
     ),
   );
@@ -358,7 +361,7 @@ export async function captureLabCases({
   waitForImage,
 }) {
   await go('/', home);
-  const layout = (await page.locator('.phone-bottom-nav').isVisible())
+  const layout = (await page.locator('[data-navigation="phone"]').isVisible())
     ? 'phone'
     : (await page.locator('.is-tablet-rail').isVisible())
       ? 'tablet'

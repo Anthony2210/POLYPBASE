@@ -1,0 +1,29 @@
+@layer components {
+  /* Public custom properties: --user-badge-size, --user-badge-background,
+     --user-badge-ink. */
+  .badge {
+    display: grid;
+    width: var(--user-badge-size, var(--space-8));
+    height: var(--user-badge-size, var(--space-8));
+    flex: 0 0 auto;
+    place-items: center;
+    overflow: hidden;
+    color: var(--user-badge-ink, var(--color-nav-selected-ink));
+    background: var(--user-badge-background, var(--color-primary-soft));
+    border-radius: var(--radius-circle);
+  }
+
+  .initials {
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-heavy);
+    line-height: var(--line-height-single);
+    white-space: nowrap;
+  }
+
+  .photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
