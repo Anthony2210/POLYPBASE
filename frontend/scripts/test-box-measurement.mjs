@@ -180,19 +180,14 @@ test('imported unknown metadata stays null in reads without changing interactive
     notes: null,
   });
   const h = appHarness();
-  h.evaluate(functionNode('getLatestComment').getText());
+  h.evaluate(functionNode('getLastComment').getText());
   const { context } = h;
-  assert.equal(
-    context.getLatestComment([imported], { latest_measurement: imported }),
-    undefined,
-  );
-  assert.equal(
-    context.getLatestComment(
-      [imported, measurement({ notes: 'Recorded comment' })],
-      { latest_measurement: imported },
-    ),
-    'Recorded comment',
-  );
+  assert.equal(context.getLastComment([imported], imported), null);
+  const commented = measurement({ id: 2, notes: 'Recorded comment' });
+  const found = context.getLastComment([imported, commented], imported);
+  assert.equal(found.notes, 'Recorded comment');
+  assert.equal(found.record, commented);
+  assert.equal(found.isFromSummaryRecord, false);
   assert.equal(exports.getMeasurementFormValues(imported).notes, '');
   assert.equal(imported.notes, null);
   assert.equal(imported.culture_status, null);
@@ -405,7 +400,7 @@ test('weekly measurement defaults to one compact server-authorized summary', () 
   assert.match(appSource, /formatMeasurementCount\(/);
 
   const summaryStart = appSource.indexOf(
-    '<div className="last-reading-comment-header">',
+    '<div className="last-reading-heading">',
   );
   const summarySource = appSource.slice(
     summaryStart,
@@ -519,15 +514,35 @@ test('measurement summary and editor are mutually exclusive states of one anchor
     appSource,
     /className="measurement-summary-editing"|t\('measurementEditing'\)/,
   );
-  assert.match(appSource, /<div className="last-reading-comment-header">/);
+  assert.match(appSource, /<div className="last-reading-heading">/);
   assert.doesNotMatch(appSource, /measurement-summary-action/);
   assert.match(
     css,
-    /grid-template-columns: minmax\(150px, 0?\.75fr\) repeat\(2, minmax\(110px, 0?\.45fr\)\) minmax\(\s*220px,\s*1\.8fr\s*\);/,
+    /grid-template-areas: "reading polyps ephyrae comment \. action";/,
+  );
+  // The edit action owns its grid track, so it never overlaps the comment.
+  const editButton = resolveControlSizes(css).match(
+    /\.measurement-summary-edit-button \{[^}]*\}/,
+  )?.[0];
+  assert.match(editButton, /grid-area: action;/);
+  assert.doesNotMatch(editButton, /position: absolute/);
+  // The icon button keeps its 44px target; the desktop button is labelled
+  // at the header actions' height.
+  assert.match(
+    resolveControlSizes(css).match(
+      /\.measurement-summary-edit-button\.icon-button \{[^}]*\}/,
+    )?.[0],
+    /width: 44px;[^}]*height: 44px;/s,
   );
   assert.match(
-    resolveControlSizes(css),
-    /\.measurement-summary-edit-button \{[^}]*position: absolute;[^}]*width: 44px;[^}]*height: 44px;/s,
+    css.match(
+      /\.measurement-summary-edit-button\.secondary-button \{[^}]*\}/,
+    )?.[0],
+    /--control-height: var\(--control-height-base\);/,
+  );
+  assert.match(
+    appSource,
+    /className="secondary-button measurement-summary-edit-button"[^>]*>\s*<Pencil aria-hidden="true" size=\{18\} \/>\s*\{t\('modifyWeeklyMeasurement'\)\}/,
   );
   assert.match(
     css,

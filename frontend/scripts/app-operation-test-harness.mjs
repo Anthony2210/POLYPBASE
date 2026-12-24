@@ -62,7 +62,7 @@ export const boxFunctionNames = [
   'getDefaultMeasurementSalinity',
   'getTodayDateValue',
   'getMeasurementHistory',
-  'getLatestComment',
+  'getLastComment',
 
   'buildMeasurementPayload',
   'parsePositiveInteger',

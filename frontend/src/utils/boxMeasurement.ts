@@ -1,5 +1,6 @@
 import type { BiologicalMeasurement } from '../types';
 import { parseIsoCalendarDate } from './dateFormat';
+import { formatReadableUserIdentity } from './userIdentity';
 
 export type MeasurementEditorMode = 'create' | 'edit' | 'locked' | 'read_only';
 
@@ -118,4 +119,22 @@ export function isMeasurementEditWindowExpired(error: unknown): boolean {
     candidate.status === 403 &&
     getMeasurementErrorCode(error) === 'edit_window_expired'
   );
+}
+
+/**
+ * The person who made a record: its original observer, only when the server
+ * marks that observer as known, whatever the record's origin. user_identity is
+ * never used: it names the creation actor, then the latest corrector, and for
+ * a file import the importer. A legacy or unrecorded observer has no author.
+ * Returns null when the API returns no readable identity (absent, deleted or
+ * hidden).
+ */
+export function getMeasurementAuthor(
+  measurement: BiologicalMeasurement,
+): string | null {
+  const identity =
+    measurement.observer_status === 'known'
+      ? measurement.original_observer_identity
+      : null;
+  return formatReadableUserIdentity(identity) || null;
 }

@@ -397,9 +397,6 @@
       ]
     },
     "src/styles/pages/box-detail.css": {
-      "--metric-background": [
-        "rgb(255 255 255 / 72%)"
-      ],
       "z-index": [
         "1"
       ]

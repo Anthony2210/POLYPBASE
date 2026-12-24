@@ -88,30 +88,6 @@
     white-space: normal;
   }
 
-  .box-page.is-read-only .last-reading-card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .box-page.is-read-only .last-reading-card > :first-child,
-  .box-page.is-read-only .last-reading-comment {
-    grid-column: 1 / -1;
-  }
-
-  .box-page.is-read-only .last-reading-card .metric {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .box-page.is-read-only .last-reading-comment-header {
-    flex-wrap: wrap;
-  }
-
-  .box-page.is-read-only .last-reading-comment p {
-    display: block;
-    overflow: visible;
-    -webkit-line-clamp: unset;
-  }
-
   .zone-sheet-hero {
     --entity-columns: minmax(0, 1fr);
     --entity-areas: "identity";
