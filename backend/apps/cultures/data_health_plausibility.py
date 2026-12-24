@@ -103,8 +103,6 @@ def _lifecycle_transitions(gaps):
     rows = (
         AuditLog.objects.filter(
             LIFECYCLE_AUDIT_FILTER,
-            object_type="box",
-            action=AuditLog.Action.UPDATE,
             organization_id__in=set(organization_by_box.values()),
         )
         .alias(audited_box_id=AuditBoxId("metadata"))

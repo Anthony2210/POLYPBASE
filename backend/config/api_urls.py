@@ -23,12 +23,17 @@ from apps.accounts.session_api import (
     ProfileSessionListAPIView,
 )
 from apps.cultures.box_donation_api import (
+    BoxDonationAcceptAPIView,
     BoxDonationCancelAPIView,
     BoxDonationDestinationsAPIView,
     BoxDonationDetailAPIView,
+    BoxDonationHandoverAPIView,
     BoxDonationIncomingAPIView,
+    BoxDonationNotReceivedAPIView,
     BoxDonationOutgoingAPIView,
     BoxDonationPreflightAPIView,
+    BoxDonationRefuseAPIView,
+    BoxDonationReverifyAPIView,
 )
 from apps.cultures.history_api import BoxHistoryAPIView
 from apps.cultures.missing_measurement_weeks_api import (
@@ -624,9 +629,34 @@ urlpatterns = [
         name="api_box_donation_detail",
     ),
     path(
+        "box-donations/<uuid:proposal_id>/reverify/",
+        BoxDonationReverifyAPIView.as_view(),
+        name="api_box_donation_reverify",
+    ),
+    path(
+        "box-donations/<uuid:proposal_id>/accept/",
+        BoxDonationAcceptAPIView.as_view(),
+        name="api_box_donation_accept",
+    ),
+    path(
+        "box-donations/<uuid:proposal_id>/refuse/",
+        BoxDonationRefuseAPIView.as_view(),
+        name="api_box_donation_refuse",
+    ),
+    path(
+        "box-donations/<uuid:proposal_id>/handover/",
+        BoxDonationHandoverAPIView.as_view(),
+        name="api_box_donation_handover",
+    ),
+    path(
         "box-donations/<uuid:proposal_id>/cancel/",
         BoxDonationCancelAPIView.as_view(),
         name="api_box_donation_cancel",
+    ),
+    path(
+        "box-donations/<uuid:proposal_id>/not-received/",
+        BoxDonationNotReceivedAPIView.as_view(),
+        name="api_box_donation_not_received",
     ),
     path(
         "organizations/<int:pk>/",

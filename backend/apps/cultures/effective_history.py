@@ -1417,7 +1417,10 @@ def _current_conflict(current, walk):
     elif state == OccupancyState.LOCATED:
         matches = current.thermal_zone_id == zone_id and current.status != "inactive"
     elif state == OccupancyState.INACTIVE:
-        matches = current.thermal_zone_id is None and current.status == "inactive"
+        matches = current.thermal_zone_id is None and current.status in (
+            "inactive",
+            "transferred",
+        )
     else:
         matches = current.thermal_zone_id is None
     if matches:

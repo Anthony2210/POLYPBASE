@@ -1,28 +1,55 @@
 """Organization-scoped typed identities; codes remain ambiguous evidence."""
 
-from django.db.models import BooleanField, Case, Value, When
+from django.db.models import BooleanField, Case, Q, Value, When
 
 from .expressions import AuditBoxId
 from .models import AuditLog
 
 
-def box_audits(*, organization_id, box_ids, codes=()):
+DONATION_LIFECYCLE_AUDIT_FILTER = Q(object_type="box_donation_proposal") & (
+    Q(action=AuditLog.Action.TRANSFER, metadata__transition="active->transferred")
+    | Q(action=AuditLog.Action.ARCHIVE, metadata__transition="transferred->active")
+)
+
+
+def box_audits(*, organization_id, box_ids, codes=(), include_donation_lifecycle=False):
     scoped = AuditLog.objects.filter(organization_id=organization_id, object_type="box")
-    numeric = scoped.alias(box_identity=AuditBoxId("metadata")).filter(box_identity__in=box_ids)
-    if not codes:
-        return numeric.annotate(is_numeric_box_audit=Value(True, output_field=BooleanField()))
+    numeric = scoped.alias(box_identity=AuditBoxId("metadata")).filter(
+        box_identity__in=box_ids
+    )
+    if not codes and not include_donation_lifecycle:
+        return numeric.annotate(
+            is_numeric_box_audit=Value(True, output_field=BooleanField())
+        )
     # Separate PK branches let each identity use its own composite index. UNION
-    # deduplicates audits matching both identities before loading model instances.
+    # deduplicates audits matching multiple identities before loading instances.
     numeric_ids = numeric.order_by().values("pk")
-    legacy_ids = scoped.filter(object_id__in=codes).order_by().values("pk")
-    # Both branches enforce scope; fetch only those PKs, without encouraging an
-    # outer organization/date scan instead of primary-key lookups on SQLite.
-    return (AuditLog.objects.filter(pk__in=numeric_ids.union(legacy_ids))
+    identity_ids = [numeric_ids]
+    if codes:
+        identity_ids.append(scoped.filter(object_id__in=codes).order_by().values("pk"))
+    if include_donation_lifecycle:
+        identity_ids.append(
+            AuditLog.objects.filter(
+                DONATION_LIFECYCLE_AUDIT_FILTER, organization_id=organization_id
+            )
             .alias(box_identity=AuditBoxId("metadata"))
-            .annotate(is_numeric_box_audit=Case(
+            .filter(box_identity__in=box_ids)
+            .order_by()
+            .values("pk")
+        )
+    # Every branch enforces organization scope; fetch selected rows by PK rather
+    # than encouraging an outer organization/date scan instead of PK lookups.
+    return (
+        AuditLog.objects.filter(pk__in=identity_ids[0].union(*identity_ids[1:]))
+        .alias(box_identity=AuditBoxId("metadata"))
+        .annotate(
+            is_numeric_box_audit=Case(
                 When(box_identity__in=box_ids, then=Value(True)),
-                default=Value(False), output_field=BooleanField(),
-            )))
+                default=Value(False),
+                output_field=BooleanField(),
+            )
+        )
+    )
 
 
 def numeric_box_audit_values(audits):

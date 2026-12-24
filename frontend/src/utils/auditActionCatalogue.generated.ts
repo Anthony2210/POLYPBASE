@@ -776,6 +776,120 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "box_donation_history_reverified",
+      "group": "transfers",
+      "order": 6,
+      "sentence_key": "auditActionBoxDonationHistoryReverifiedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxDonationHistoryReverifiedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "box_donation_accepted",
+      "group": "transfers",
+      "order": 7,
+      "sentence_key": "auditActionBoxDonationAcceptedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "box_donation_refused",
+      "group": "transfers",
+      "order": 8,
+      "sentence_key": "auditActionBoxDonationRefusedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "box_donation_given",
+      "group": "transfers",
+      "order": 9,
+      "sentence_key": "auditActionBoxDonationGivenText",
+      "fact_schema_version": 1,
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxDonationGivenFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "box_donation_shipped",
+      "group": "transfers",
+      "order": 10,
+      "sentence_key": "auditActionBoxDonationShippedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxDonationShippedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "box_donation_not_received",
+      "group": "transfers",
+      "order": 11,
+      "sentence_key": "auditActionBoxDonationNotReceivedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "boxCode": {
+          "type": "box_code",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionBoxDonationNotReceivedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "location_created",
       "group": "environment",
       "order": 1,

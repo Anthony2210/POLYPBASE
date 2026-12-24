@@ -63,6 +63,7 @@ _MOVEMENT_KINDS = {
 # Lifecycle transitions that open a location through a movement of this kind.
 _OPENING_TRANSITIONS = {
     "inactive->active": BoxMovement.Kind.REACTIVATION,
+    "transferred->active": BoxMovement.Kind.REACTIVATION,
     "pending_review->active": BoxMovement.Kind.QUALIFICATION,
 }
 STARTING_LOCATION_KEY = "starting-location"
@@ -132,7 +133,10 @@ def _load(*, organization_id, box_id):
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
     raw_audits = list(
         box_audits(
-            organization_id=organization_id, box_ids=[box.pk], codes=codes
+            organization_id=organization_id,
+            box_ids=[box.pk],
+            codes=codes,
+            include_donation_lifecycle=True,
         ).order_by("created_at", "pk")
     )
     audits = without_intentionally_removed_references(
@@ -323,11 +327,16 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
             movement = (
                 by_movement.get(movement_id) if type(movement_id) is int else None
             )
+            expected_action = (
+                AuditLog.Action.ARCHIVE
+                if transition == "transferred->active"
+                else AuditLog.Action.UPDATE
+            )
             paired = bool(
                 movement
                 and movement.kind == _OPENING_TRANSITIONS[transition]
                 and movement.user_id == audit.user_id
-                and audit.action == AuditLog.Action.UPDATE
+                and audit.action == expected_action
                 and movement_claims[movement.pk] == 1
                 and movement.pk in recorded_ids
             )
@@ -366,7 +375,11 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
                 )
             # A legacy qualification without a movement does not prove a location.
             continue
-        if transition not in ("active->inactive", "pending_review->inactive"):
+        if transition not in (
+            "active->inactive",
+            "active->transferred",
+            "pending_review->inactive",
+        ):
             continue
         closed_ids = metadata.get("closed_location_ids")
         valid_ids = isinstance(closed_ids, list) and all(
@@ -378,10 +391,15 @@ def _add_lifecycle(builder, box, audits, by_movement, by_period, recorded_ids):
             and len(set(closed_ids)) == len(closed_ids)
             and all(closure_claims.get(value) == 1 for value in closed_ids)
         )
-        if transition == "active->inactive":
+        if transition in ("active->inactive", "active->transferred"):
+            expected_action = (
+                AuditLog.Action.TRANSFER
+                if transition == "active->transferred"
+                else AuditLog.Action.UPDATE
+            )
             changed_at = (
                 _aware_audit_datetime(metadata.get("changed_at"))
-                if audit.action == AuditLog.Action.UPDATE
+                if audit.action == expected_action
                 else None
             )
             closed = [

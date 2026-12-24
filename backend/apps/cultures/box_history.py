@@ -9,7 +9,11 @@ from django.utils.dateparse import parse_datetime
 from apps.accounts.identity import serialize_user_identity
 from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import user_can_write_lab_data
-from apps.audit.box_lookup import box_audits, numeric_box_audit_values
+from apps.audit.box_lookup import (
+    DONATION_LIFECYCLE_AUDIT_FILTER,
+    box_audits,
+    numeric_box_audit_values,
+)
 from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
@@ -153,9 +157,18 @@ def _box_chart_lifecycle_events(boxes):
         .order_by()
         .values("pk")
     )
+    donation_ids = (
+        AuditLog.objects.filter(
+            DONATION_LIFECYCLE_AUDIT_FILTER, organization_id__in=organization_ids
+        )
+        .alias(box_identity=AuditBoxId("metadata"))
+        .filter(box_identity__in=stopped)
+        .order_by()
+        .values("pk")
+    )
     audits_by_box = defaultdict(list)
     for audit in (
-        AuditLog.objects.filter(pk__in=numeric_ids.union(legacy_ids))
+        AuditLog.objects.filter(pk__in=numeric_ids.union(legacy_ids, donation_ids))
         .alias(box_identity=AuditBoxId("metadata"))
         .annotate(matched_box=_matched_box(stopped))
         .select_related("user")
@@ -163,7 +176,11 @@ def _box_chart_lifecycle_events(boxes):
     ):
         for box_id in stopped:
             if audit.organization_id == by_id[box_id].organization_id and (
-                audit.matched_box == box_id or audit.object_id in codes_by_box[box_id]
+                audit.matched_box == box_id
+                or (
+                    audit.object_type == "box"
+                    and audit.object_id in codes_by_box[box_id]
+                )
             ):
                 audits_by_box[box_id].append(audit)
     measurements_by_box = defaultdict(list)
@@ -340,9 +357,45 @@ def _lifecycle_events(
         transition = metadata.get("transition")
         if not isinstance(transition, str):
             continue
+        if transition == "active->transferred":
+            changed_at = None
+            if audit.action == AuditLog.Action.TRANSFER and isinstance(
+                metadata.get("changed_at"), str
+            ):
+                try:
+                    changed_at = parse_datetime(metadata["changed_at"])
+                except ValueError:
+                    pass
+                if changed_at is not None and changed_at.utcoffset() is None:
+                    changed_at = None
+            values = metadata.get("closed_location_ids", [])
+            if (
+                changed_at is not None
+                and isinstance(values, list)
+                and all(type(value) is int for value in values)
+            ):
+                closed = [
+                    p
+                    for p in by_period.values()
+                    if p.pk in values
+                    and p.ends_at == changed_at
+                    and p.starts_at < changed_at
+                    and not p.end_date_unknown
+                ]
+                if (
+                    len(closed) == len(values)
+                    and len(set(values)) == len(values)
+                    and all(closure_claims[value] == 1 for value in values)
+                    and len(closed) == 1
+                ):
+                    lifecycle_period_pairs.setdefault(closed[0].pk, []).append(
+                        (audit.pk, changed_at)
+                    )
+            continue
         kind = {
             "active->inactive": "deactivation",
             "inactive->active": "reactivation",
+            "transferred->active": "reactivation",
             "pending_review->active": "qualification",
             "pending_review->inactive": "qualification",
         }.get(transition)
@@ -350,12 +403,18 @@ def _lifecycle_events(
             continue
         movement_id = metadata.get("movement_id")
         movement = by_movement.get(movement_id) if type(movement_id) is int else None
+        expected_action = (
+            AuditLog.Action.ARCHIVE
+            if transition == "transferred->active"
+            else AuditLog.Action.UPDATE
+        )
         paired = bool(
             movement
             and movement.kind == kind
             and movement.user_id == audit.user_id
-            and audit.action == AuditLog.Action.UPDATE
-            and transition in ("inactive->active", "pending_review->active")
+            and audit.action == expected_action
+            and transition
+            in ("inactive->active", "transferred->active", "pending_review->active")
             and movement_claims[movement.pk] == 1
             and movement.pk in recorded_movement_ids
             and movement.to_thermal_zone_id in zones
@@ -512,7 +571,12 @@ def _box_history(*, box, user):
     by_movement = {m.pk: m for m in movements}
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
     raw_audits = list(
-        box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
+        box_audits(
+            organization_id=organization_id,
+            box_ids=[box.pk],
+            codes=codes,
+            include_donation_lifecycle=True,
+        )
         .select_related("user")
         .order_by("created_at", "pk")
     )
@@ -904,12 +968,22 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
     originals, corrections, insertions = {}, {}, {}
     for audit in audits:
         metadata = audit.metadata
-        if (
-            audit.organization_id != box.organization_id
-            or audit.object_type != "box"
-            or audit.action != AuditLog.Action.UPDATE
-            or not isinstance(metadata, dict)
+        if audit.organization_id != box.organization_id or not isinstance(
+            metadata, dict
         ):
+            continue
+        if (
+            audit.object_type == "box_donation_proposal"
+            and audit.action == AuditLog.Action.ARCHIVE
+            and metadata.get("transition") == "transferred->active"
+            and type(metadata.get("box_id")) is int
+            and metadata["box_id"] == box.pk
+        ):
+            movement_id = metadata.get("movement_id")
+            if type(movement_id) is int and movement_id in by_movement:
+                originals.setdefault(movement_id, []).append(audit)
+            continue
+        if audit.object_type != "box" or audit.action != AuditLog.Action.UPDATE:
             continue
         if "box_id" in metadata:
             if type(metadata["box_id"]) is not int or metadata["box_id"] != box.pk:

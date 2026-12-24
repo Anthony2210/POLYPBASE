@@ -45,7 +45,10 @@ replacements named by its receipt. A changed next-origin link is replayed as a
 movement revision, so its original audit still proves the movement. A repaired
 stop has an exact period boundary in `occurred_at`, but Details and the chart
 use `evidence.last_tracked_on` for its date-only marker. Temperature coverage
-still uses the exact boundary.
+still uses the exact boundary. Donation handover and return are separate from
+inactive-status repairs, even on the same box. Readers keep the handover
+boundary and the return movement, and do not treat the absence as a
+wrong deactivation or as time spent in a location.
 
 ## Previewing a correction
 

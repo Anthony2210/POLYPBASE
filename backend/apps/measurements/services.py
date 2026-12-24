@@ -164,7 +164,7 @@ def _get_measurement_box(*, box_id, organization_ids, for_update=False):
     )
     if for_update:
         lock_local_id_registry()
-        queryset = queryset.select_for_update()
+        queryset = queryset.select_for_update(of=("self",))
     try:
         return queryset.get(pk=box_id)
     except Box.DoesNotExist as exc:

@@ -97,6 +97,11 @@ export const auditHistory = {
     en: 'DNA validation updated for {boxCode}',
     ja: '{boxCode}のDNA確認情報を変更しました',
   },
+  auditActionBoxDonationAcceptedText: {
+    fr: 'Don accepté',
+    en: 'Donation accepted',
+    ja: '寄贈を承認しました',
+  },
   auditActionBoxDonationCancelledFallbackText: {
     fr: 'Don annulé',
     en: 'Donation cancelled',
@@ -107,10 +112,55 @@ export const auditHistory = {
     en: 'Donation cancelled for {boxCode}',
     ja: '{boxCode}の譲渡提案を取り消しました',
   },
+  auditActionBoxDonationGivenFallbackText: {
+    fr: 'Don remis en main propre',
+    en: 'Donation given in person',
+    ja: '直接手渡しで寄贈しました',
+  },
+  auditActionBoxDonationGivenText: {
+    fr: 'Don remis en main propre pour {boxCode}',
+    en: 'Donation given in person for {boxCode}',
+    ja: '{boxCode}を直接手渡しで寄贈しました',
+  },
+  auditActionBoxDonationHistoryReverifiedFallbackText: {
+    fr: 'Historique du don vérifié à nouveau',
+    en: 'Donation history rechecked',
+    ja: '寄贈履歴を再確認しました',
+  },
+  auditActionBoxDonationHistoryReverifiedText: {
+    fr: 'Historique du don vérifié à nouveau pour {boxCode}',
+    en: 'Donation history rechecked for {boxCode}',
+    ja: '{boxCode}の寄贈履歴を再確認しました',
+  },
+  auditActionBoxDonationNotReceivedFallbackText: {
+    fr: 'Don non reçu',
+    en: 'Donation not received',
+    ja: '寄贈が未受領として記録されました',
+  },
+  auditActionBoxDonationNotReceivedText: {
+    fr: 'Don non reçu pour {boxCode}',
+    en: 'Donation not received for {boxCode}',
+    ja: '{boxCode}の寄贈が未受領として記録されました',
+  },
   auditActionBoxDonationProposedText: {
     fr: 'Don proposé pour {boxCode}',
     en: 'Donation proposed for {boxCode}',
     ja: '{boxCode}の譲渡を提案しました',
+  },
+  auditActionBoxDonationRefusedText: {
+    fr: 'Don refusé',
+    en: 'Donation refused',
+    ja: '寄贈を辞退しました',
+  },
+  auditActionBoxDonationShippedFallbackText: {
+    fr: 'Don expédié',
+    en: 'Donation shipped',
+    ja: '寄贈品を発送しました',
+  },
+  auditActionBoxDonationShippedText: {
+    fr: 'Don expédié pour {boxCode}',
+    en: 'Donation shipped for {boxCode}',
+    ja: '{boxCode}の寄贈品を発送しました',
   },
   auditActionBoxGlobalIdentityEnrolledText: {
     fr: 'Identité globale enregistrée pour {boxCode}',

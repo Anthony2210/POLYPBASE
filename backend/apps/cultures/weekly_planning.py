@@ -2,12 +2,12 @@
 
 from bisect import bisect_right
 from collections import defaultdict
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from apps.audit.box_lookup import box_audits
+from apps.audit.box_lookup import DONATION_LIFECYCLE_AUDIT_FILTER
 from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
@@ -17,13 +17,16 @@ from .inactive_status_receipts import EVENT as STATUS_REPAIR_EVENT
 from .inactive_status_receipts import repaired_last_tracked_on
 from .models import Box, BoxPlannedWeekdayChange
 
-TRANSITIONS = {
+_ORDINARY_TRANSITIONS = {
     "active->inactive": (Box.Status.ACTIVE, Box.Status.INACTIVE),
     "inactive->active": (Box.Status.INACTIVE, Box.Status.ACTIVE),
     "pending_review->active": (Box.Status.PENDING_REVIEW, Box.Status.ACTIVE),
     "pending_review->inactive": (Box.Status.PENDING_REVIEW, Box.Status.INACTIVE),
-    # Donation steps (not written yet): from the handover the Box is out of the
-    # institution; a cancelled or "not received" donation returns it active.
+}
+TRANSITIONS = {
+    **_ORDINARY_TRANSITIONS,
+    # From handover the Box is out of the institution; cancelling or marking
+    # "not received" after handover returns it active.
     "active->transferred": (Box.Status.ACTIVE, Box.Status.TRANSFERRED),
     "transferred->active": (Box.Status.TRANSFERRED, Box.Status.ACTIVE),
 }
@@ -38,9 +41,13 @@ def _week_id(monday):
     return f"{year:04d}-W{week:02d}"
 
 
-LIFECYCLE_AUDIT_FILTER = Q(metadata__transition__in=tuple(TRANSITIONS)) | Q(
-    metadata__event=STATUS_REPAIR_EVENT
-)
+LIFECYCLE_AUDIT_FILTER = (
+    Q(object_type="box", action=AuditLog.Action.UPDATE)
+    & (
+        Q(metadata__transition__in=tuple(_ORDINARY_TRANSITIONS))
+        | Q(metadata__event=STATUS_REPAIR_EVENT)
+    )
+) | DONATION_LIFECYCLE_AUDIT_FILTER
 
 
 def effective_transition_days(audits_by_box, *, tz, since=None, today=None):
@@ -61,20 +68,29 @@ def effective_transition_days(audits_by_box, *, tz, since=None, today=None):
                 if last is not None
                 else timezone.localdate(at, tz)
             )
+            if transition == "active->transferred":
+                handed_over_on = audit.metadata.get("handed_over_on")
+                if isinstance(handed_over_on, str):
+                    try:
+                        day = date.fromisoformat(handed_over_on)
+                    except ValueError:
+                        pass
             # Current status is already inactive when today is the last tracked day.
             if (since is None or day >= since) and (
                 today is None or day <= today or last == today
             ):
-                dated.append((at, audit.pk, day, TRANSITIONS[transition]))
+                dated.append((day, at, audit.pk, TRANSITIONS[transition]))
         transitions[box_id] = [
-            (day, transition) for _, _, day, transition in sorted(dated, reverse=True)
+            (day, transition) for day, _, _, transition in sorted(dated, reverse=True)
         ]
     return transitions
 
 
 def _recent_transitions(*, organization_id, box_ids, since, today, tz):
-    queryset = box_audits(organization_id=organization_id, box_ids=box_ids).filter(
-        LIFECYCLE_AUDIT_FILTER, action=AuditLog.Action.UPDATE
+    queryset = (
+        AuditLog.objects.filter(LIFECYCLE_AUDIT_FILTER, organization_id=organization_id)
+        .alias(box_identity=AuditBoxId("metadata"))
+        .filter(box_identity__in=box_ids)
     )
     window = Q(
         created_at__lt=datetime.combine(today + timedelta(days=1), time.min, tzinfo=tz)
