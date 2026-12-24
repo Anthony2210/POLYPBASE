@@ -1,0 +1,141 @@
+@layer components {
+  /* The bubble is a decorative box placed behind the label and the text in
+     the same grid, so the phone can lift the badge and name out of it while
+     the DOM order stays badge, label, text. Its tail points to the badge when
+     there is one, otherwise toward the reading. */
+  .root {
+    --reading-comment-tail: var(--space-2-5);
+    position: relative;
+    display: grid;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "label" "text";
+    align-content: start;
+  }
+
+  .root[data-author="known"] {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "badge label" "badge text";
+    column-gap: var(--space-3);
+  }
+
+  .badge {
+    grid-area: badge;
+    align-self: start;
+  }
+
+  .bubble {
+    position: relative;
+    grid-area: label-start / label-start / text-end / text-end;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  .root[data-tone="current"] .bubble {
+    background: var(--color-primary-soft);
+  }
+
+  .bubble::before {
+    position: absolute;
+    top: var(--space-3);
+    left: calc(var(--reading-comment-tail) / -2 - 1px);
+    width: var(--reading-comment-tail);
+    height: var(--reading-comment-tail);
+    content: "";
+    background: inherit;
+    border: solid var(--color-line);
+    border-width: 0 0 1px 1px;
+    transform: rotate(45deg);
+  }
+
+  .root[data-author="known"] .bubble::before {
+    top: calc(
+      var(--user-badge-size, var(--space-8)) /
+      2 -
+      var(--reading-comment-tail) /
+      2
+    );
+  }
+
+  .label {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    grid-area: label;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-2) var(--space-3) 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-ui);
+  }
+
+  /* A long name ends with an ellipsis; it never takes width from the text. */
+  .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .date {
+    flex: none;
+    font-weight: var(--font-weight-regular);
+    white-space: nowrap;
+  }
+
+  .text {
+    position: relative;
+    grid-area: text;
+    padding: var(--space-1) var(--space-3) var(--space-2);
+    color: var(--color-ink);
+  }
+
+  .root[data-layout="phone"] {
+    row-gap: var(--space-2);
+  }
+
+  .root[data-layout="phone"][data-author="known"] {
+    grid-template-areas: "badge label" "text text";
+  }
+
+  .root[data-layout="phone"] .badge {
+    align-self: center;
+  }
+
+  .root[data-layout="phone"] .bubble {
+    grid-area: text;
+  }
+
+  .root[data-layout="phone"] .bubble::before {
+    top: calc(var(--reading-comment-tail) / -2 - 1px);
+    left: var(--space-4);
+    border-width: 1px 0 0 1px;
+  }
+
+  .root[data-layout="phone"][data-author="known"] .bubble::before {
+    left: calc(
+      var(--user-badge-size, var(--space-8)) /
+      2 -
+      var(--reading-comment-tail) /
+      2
+    );
+  }
+
+  .root[data-layout="phone"] .label {
+    align-self: center;
+    padding: 0;
+  }
+
+  .root[data-layout="phone"] .text {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .empty {
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+  }
+}

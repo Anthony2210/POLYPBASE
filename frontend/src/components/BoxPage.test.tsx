@@ -1593,6 +1593,16 @@ describe('BoxPage note, tracking dates and details edit', () => {
 
 describe('BoxPage last comment', () => {
   const t = createTranslator('fr');
+  const camille = {
+    first_name: 'Camille',
+    last_name: 'Martin',
+    email: 'camille.martin@example.test',
+  };
+  const importer = {
+    first_name: 'Import',
+    last_name: 'Operator',
+    email: 'importer@example.test',
+  };
 
   function todayValue() {
     const today = new Date();
@@ -1604,6 +1614,7 @@ describe('BoxPage last comment', () => {
     id: number,
     measuredOn: string,
     notes: string | null,
+    overrides: Record<string, unknown> = {},
   ): BiologicalMeasurement {
     return {
       ...makeMeasurement(),
@@ -1613,7 +1624,11 @@ describe('BoxPage last comment', () => {
       ephyrae_count: 0,
       notes,
       origin: 'direct_entry',
+      observer_status: 'known',
+      user_identity: camille,
+      original_observer_identity: camille,
       duplicate_of: null,
+      ...overrides,
     } as BiologicalMeasurement;
   }
 
@@ -1628,32 +1643,52 @@ describe('BoxPage last comment', () => {
     } as BoxDetail;
   }
 
-  function commentBlock(container: HTMLElement) {
-    const block = container.querySelector<HTMLElement>('.last-reading-comment');
-    if (!block) throw new Error('the last comment block must render');
-    return block;
+  function commentRoot(container: HTMLElement) {
+    const root = container.querySelector<HTMLElement>('.last-reading-comment');
+    if (!root) throw new Error('the last comment block must render');
+    expect(within(root).getByRole('heading', { level: 3 }).textContent).toBe(
+      t('lastComment'),
+    );
+    return root;
+  }
+
+  function date(value: string) {
+    return formatDisplayCalendarDate(value) as string;
   }
 
   function expectComment(
     container: HTMLElement,
-    expected: { notes: string; date: string; current: boolean },
+    expected: {
+      notes: string;
+      tone: 'current' | 'older';
+      label: string;
+      dateSuffix?: string;
+      initials?: string;
+    },
   ) {
-    const block = commentBlock(container);
-    const body = block.querySelector<HTMLElement>('.last-reading-comment-body');
-    expect(body).not.toBeNull();
-    expect(body?.classList.contains('is-current')).toBe(expected.current);
-    const time = body?.querySelector('time');
-    expect(time?.getAttribute('datetime')).toBe(expected.date);
-    expect(time?.textContent).toBe(formatDisplayCalendarDate(expected.date));
-    expect(body?.querySelector('p')?.textContent).toBe(expected.notes);
-    expect(block.querySelector('.last-reading-comment-empty')).toBeNull();
+    const root = commentRoot(container);
+    expect(root.dataset.tone).toBe(expected.tone);
+    const [label, text] = root.querySelectorAll('p');
+    const [name, suffix] = label.querySelectorAll('span');
+    expect(name.textContent).toBe(expected.label);
+    expect(suffix?.textContent).toBe(expected.dateSuffix);
+    expect(text.textContent).toBe(expected.notes);
+    if (expected.initials) {
+      expect(root.dataset.author).toBe('known');
+      const badge = within(root).getByText(expected.initials);
+      expect(badge.closest('[aria-hidden="true"]')).not.toBeNull();
+    } else {
+      expect(root.dataset.author).toBeUndefined();
+      expect(root.querySelector('img')).toBeNull();
+      expect(root.querySelectorAll('span[aria-hidden="true"]').length).toBe(1);
+    }
+    expect(within(root).queryByText(t('noComment'))).toBeNull();
   }
 
   function expectNoComment(container: HTMLElement) {
-    const block = commentBlock(container);
-    expect(block.querySelector('.last-reading-comment-body')).toBeNull();
-    const empty = block.querySelector('.last-reading-comment-empty');
-    expect(empty?.textContent).toBe(t('noComment'));
+    const root = commentRoot(container);
+    expect(root.dataset.tone).toBeUndefined();
+    expect(root.querySelector('p')?.textContent).toBe(t('noComment'));
   }
 
   afterEach(() => {
@@ -1661,7 +1696,7 @@ describe('BoxPage last comment', () => {
     cleanup();
   });
 
-  it('emphasizes the comment of the latest record with its date', async () => {
+  it('labels the displayed record comment with its author and no date', async () => {
     const { container } = await renderBoxPageView({
       box: detailWith([
         record(2, '2020-03-09', 'Latest demo comment.'),
@@ -1670,12 +1705,13 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: 'Latest demo comment.',
-      date: '2020-03-09',
-      current: true,
+      tone: 'current',
+      label: 'Camille MARTIN',
+      initials: 'CM',
     });
   });
 
-  it('keeps an older comment neutral with the date of its own record', async () => {
+  it('labels an older comment with its author and its own date', async () => {
     const { container } = await renderBoxPageView({
       box: detailWith([
         record(3, '2020-03-16', '  '),
@@ -1685,9 +1721,120 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: 'Older demo comment.',
-      date: '2020-03-02',
-      current: false,
+      tone: 'older',
+      label: 'Camille MARTIN',
+      dateSuffix: `le ${date('2020-03-02')}`,
+      initials: 'CM',
     });
+  });
+
+  it('names no author and shows no badge without a known identity', async () => {
+    const current = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Anonymous demo comment.', {
+          user_identity: null,
+        }),
+      ]),
+    });
+    expectComment(current.container, {
+      notes: 'Anonymous demo comment.',
+      tone: 'current',
+      label: t('commonComment'),
+    });
+    cleanup();
+
+    const older = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-02', 'Anonymous demo comment.', {
+          user_identity: null,
+        }),
+      ]),
+    });
+    expectComment(older.container, {
+      notes: 'Anonymous demo comment.',
+      tone: 'older',
+      label: `Commentaire du ${date('2020-03-02')}`,
+    });
+  });
+
+  it('treats an identity the API returns empty as unknown', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Hidden author demo comment.', {
+          user_identity: { first_name: '', last_name: '', email: '' },
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Hidden author demo comment.',
+      tone: 'current',
+      label: t('commonComment'),
+    });
+  });
+
+  it('names the original observer of an imported record, never the importer', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Imported demo comment.', {
+          origin: 'file_import',
+          observer_status: 'known',
+          user_identity: importer,
+          original_observer_identity: camille,
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Imported demo comment.',
+      tone: 'current',
+      label: 'Camille MARTIN',
+      initials: 'CM',
+    });
+    expect(container.textContent).not.toContain('Import OPERATOR');
+  });
+
+  it('names no author for an imported record without an original observer', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-02', 'Imported demo comment.', {
+          origin: 'file_import',
+          observer_status: 'not_recorded',
+          user_identity: importer,
+          original_observer_identity: null,
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Imported demo comment.',
+      tone: 'older',
+      label: `Commentaire du ${date('2020-03-02')}`,
+    });
+    expect(container.textContent).not.toContain('Import OPERATOR');
+    expect(within(commentRoot(container)).queryByText('IO')).toBeNull();
+  });
+
+  it('keeps a long author name whole for the ellipsis and its title', async () => {
+    const longName = {
+      first_name: 'Marie-Dominique-Alexandrine',
+      last_name: 'De La Fontaine-Vasconcelos-Ribeiro',
+      email: 'long.name@example.test',
+    };
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Demo comment.', { user_identity: longName }),
+      ]),
+    });
+    const fullName =
+      'Marie-Dominique-Alexandrine DE LA FONTAINE-VASCONCELOS-RIBEIRO';
+    expectComment(container, {
+      notes: 'Demo comment.',
+      tone: 'current',
+      label: fullName,
+      initials: 'MD',
+    });
+    const name = commentRoot(container).querySelector('p span');
+    expect(name?.getAttribute('title')).toBe(fullName);
   });
 
   it('shows the discreet no-comment text when no record has a comment', async () => {
@@ -1706,8 +1853,10 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: 'Same-day demo comment.',
-      date: '2020-03-09',
-      current: false,
+      tone: 'older',
+      label: 'Camille MARTIN',
+      dateSuffix: `le ${date('2020-03-09')}`,
+      initials: 'CM',
     });
   });
 
@@ -1715,7 +1864,12 @@ describe('BoxPage last comment', () => {
     const { container } = await renderBoxPageView({
       box: detailWith([record(1, '2020-03-02', '0')]),
     });
-    expectComment(container, { notes: '0', date: '2020-03-02', current: true });
+    expectComment(container, {
+      notes: '0',
+      tone: 'current',
+      label: 'Camille MARTIN',
+      initials: 'CM',
+    });
   });
 
   it('keeps line breaks and shows markup as plain text', async () => {
@@ -1723,8 +1877,40 @@ describe('BoxPage last comment', () => {
     const { container } = await renderBoxPageView({
       box: detailWith([record(1, '2020-03-02', notes)]),
     });
-    expectComment(container, { notes, date: '2020-03-02', current: true });
-    expect(commentBlock(container).querySelector('b')).toBeNull();
+    expectComment(container, {
+      notes,
+      tone: 'current',
+      label: 'Camille MARTIN',
+      initials: 'CM',
+    });
+    expect(commentRoot(container).querySelector('b')).toBeNull();
+  });
+
+  it('clamps a long comment behind Voir plus and Voir moins', async () => {
+    const heights = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(200);
+    const clients = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(80);
+    try {
+      const { container } = await renderBoxPageView({
+        box: detailWith([
+          record(1, '2020-03-02', 'Long demo comment. '.repeat(40)),
+        ]),
+      });
+      const root = commentRoot(container);
+      const text = root.querySelectorAll('p')[1];
+      const more = within(root).getByRole('button', { name: 'Voir plus' });
+      expect(more.getAttribute('aria-controls')).toBe(text.id);
+      fireEvent.click(more);
+      expect(text.hasAttribute('data-expanded')).toBe(true);
+      fireEvent.click(within(root).getByRole('button', { name: 'Voir moins' }));
+      expect(text.hasAttribute('data-expanded')).toBe(false);
+    } finally {
+      heights.mockRestore();
+      clients.mockRestore();
+    }
   });
 
   it('applies the same rules in the weekly summary', async () => {
@@ -1738,18 +1924,66 @@ describe('BoxPage last comment', () => {
     ).not.toBeNull();
     expectComment(view.container, {
       notes: 'Weekly demo comment.',
-      date: today,
-      current: true,
+      tone: 'current',
+      label: 'Camille MARTIN',
+      initials: 'CM',
     });
 
     view.refreshBox(detailWith([record(2, today, null), older]));
     expectComment(view.container, {
       notes: 'Older demo comment.',
-      date: '2020-03-02',
-      current: false,
+      tone: 'older',
+      label: 'Camille MARTIN',
+      dateSuffix: `le ${date('2020-03-02')}`,
+      initials: 'CM',
     });
 
     view.refreshBox(detailWith([record(2, today, null)]));
+    expectNoComment(view.container);
+  });
+
+  it('keeps the locked-record message readable beside the comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, todayValue(), 'Weekly demo comment.', {
+          can_edit: false,
+          edit_restriction: 'edit_window_expired',
+        }),
+      ]),
+    });
+    const card = container.querySelector('.last-reading-card') as HTMLElement;
+    expect(
+      within(card).getByText(t('weeklyMeasurementWindowExpired')),
+    ).toBeDefined();
+    expect(
+      within(card).queryByRole('button', {
+        name: t('modifyWeeklyMeasurement'),
+      }),
+    ).toBeNull();
+  });
+
+  it('colors recorded counts, zero included, and keeps a missing count neutral', async () => {
+    const view = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', null)]),
+    });
+    const polyps = view.container.querySelector(
+      '.last-reading-count.is-polyps',
+    );
+    const ephyrae = view.container.querySelector(
+      '.last-reading-count.is-ephyrae',
+    );
+    expect(polyps?.querySelector('strong')?.textContent).toBe('7');
+    expect(ephyrae?.querySelector('strong')?.textContent).toBe('0');
+    expect(polyps?.classList.contains('is-missing')).toBe(false);
+    expect(ephyrae?.classList.contains('is-missing')).toBe(false);
+
+    view.refreshBox(detailWith([]));
+    for (const count of view.container.querySelectorAll(
+      '.last-reading-count',
+    )) {
+      expect(count.querySelector('strong')?.textContent).toBe('-');
+      expect(count.classList.contains('is-missing')).toBe(true);
+    }
     expectNoComment(view.container);
   });
 
@@ -1760,8 +1994,10 @@ describe('BoxPage last comment', () => {
     });
     expectComment(view.container, {
       notes: 'Older demo comment.',
-      date: '2020-03-02',
-      current: false,
+      tone: 'older',
+      label: 'Camille MARTIN',
+      dateSuffix: `le ${date('2020-03-02')}`,
+      initials: 'CM',
     });
 
     view.refreshBox(
@@ -1769,8 +2005,9 @@ describe('BoxPage last comment', () => {
     );
     expectComment(view.container, {
       notes: 'Saved demo comment.',
-      date: '2020-03-09',
-      current: true,
+      tone: 'current',
+      label: 'Camille MARTIN',
+      initials: 'CM',
     });
 
     view.refreshBox(
@@ -1778,28 +2015,42 @@ describe('BoxPage last comment', () => {
     );
     expectComment(view.container, {
       notes: 'Corrected demo comment.',
-      date: '2020-03-09',
-      current: true,
+      tone: 'current',
+      label: 'Camille MARTIN',
+      initials: 'CM',
     });
 
     view.refreshBox(detailWith([record(2, '2020-03-09', ''), older]));
     expectComment(view.container, {
       notes: 'Older demo comment.',
-      date: '2020-03-02',
-      current: false,
+      tone: 'older',
+      label: 'Camille MARTIN',
+      dateSuffix: `le ${date('2020-03-02')}`,
+      initials: 'CM',
     });
   });
 
-  it('renders the same block on desktop and phone', async () => {
-    for (const device of ['desktop', 'phone'] as const) {
+  it('stacks the bubble on the phone and keeps it inline elsewhere', async () => {
+    for (const [device, expected] of [
+      ['desktop', 'inline'],
+      ['tablet', 'inline'],
+      ['phone', 'phone'],
+    ] as const) {
       layout = device;
       const { container } = await renderBoxPageView({
         box: detailWith([record(1, '2020-03-02', 'Demo comment.')]),
       });
+      expect(commentRoot(container).dataset.layout).toBe(expected);
+      expect(
+        container
+          .querySelector('.last-reading-card')
+          ?.getAttribute('data-layout'),
+      ).toBe(expected === 'phone' ? 'phone' : null);
       expectComment(container, {
         notes: 'Demo comment.',
-        date: '2020-03-02',
-        current: true,
+        tone: 'current',
+        label: 'Camille MARTIN',
+        initials: 'CM',
       });
       cleanup();
     }

@@ -35,14 +35,13 @@
   grid-template: "last" auto "insights" auto / minmax(0, 1fr);
 }
 
+/* The card is its own size container: the reading, the counts, the comment
+   and the edit action share one row when there is room, wrap the comment
+   below when space is short, and stack on the phone. */
 .last-reading-card {
-  --metric-background: rgb(255 255 255 / 72%);
-  position: relative;
-  display: grid;
+  container: last-reading / inline-size;
   min-width: 0;
   padding: var(--space-5);
-  align-content: start;
-  gap: var(--space-3);
   background: linear-gradient(
     145deg,
     var(--color-primary-faint),
@@ -58,113 +57,99 @@
   font-style: italic;
 }
 
-.last-reading-card .metric {
-  min-height: 64px;
-  padding: var(--space-3);
+.last-reading-layout {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  grid-template-areas:
+    "reading reading action"
+    "polyps ephyrae ephyrae"
+    "comment comment comment";
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
 }
 
-.movement-zone strong {
+@container last-reading (width >= 480px) {
+  .last-reading-layout {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "reading polyps ephyrae action"
+      "comment comment comment comment";
+  }
+}
+
+@container last-reading (width >= 760px) {
+  .last-reading-layout {
+    grid-template-columns: minmax(120px, 0.8fr) auto auto minmax(240px, 2.2fr) auto;
+    grid-template-areas: "reading polyps ephyrae comment action";
+  }
+}
+
+.last-reading-card[data-layout="phone"] .last-reading-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  grid-template-areas:
+    "reading reading action"
+    "polyps ephyrae ephyrae"
+    "comment comment comment";
+}
+
+.last-reading-heading {
+  min-width: 0;
+  grid-area: reading;
+}
+
+/* Counts read like the search suggestions: no tile, larger colored numbers,
+   neutral labels. A missing value keeps its dash in a neutral color. */
+.last-reading-card .metric {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
   overflow-wrap: anywhere;
+  background: transparent;
+  border-radius: 0;
+}
+
+.last-reading-card .metric small {
+  color: var(--color-ink-soft);
 }
 
 .last-reading-card .metric strong {
-  font-size: var(--font-size-ui-125);
+  font-size: var(--font-size-ui-175);
+  line-height: var(--line-height-compact);
 }
 
-:is(
-  .last-reading-card.measurement-summary,
-  .box-page.is-read-only .last-reading-card.measurement-summary
-) {
-  grid-template-columns: minmax(150px, 0.75fr) repeat(2, minmax(110px, 0.45fr)) minmax(
-      220px,
-      1.8fr
-    );
-  align-items: center;
+.last-reading-count.is-polyps {
+  grid-area: polyps;
 }
 
-.last-reading-comment-header {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+.last-reading-count.is-ephyrae {
+  grid-area: ephyrae;
 }
 
-.measurement-summary-edit-button {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
-  width: var(--control-height-base);
-  min-width: var(--control-height-base);
-  height: var(--control-height-base);
-  color: var(--color-primary-hover);
+.last-reading-count.is-polyps strong {
+  color: var(--color-data-polyps);
+}
+
+.last-reading-count.is-ephyrae strong {
+  color: var(--color-data-ephyrae-text);
+}
+
+.last-reading-count.is-missing strong {
+  color: var(--color-ink-soft);
 }
 
 .last-reading-comment {
   min-width: 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line);
+  grid-area: comment;
 }
 
-.last-reading-card.measurement-summary .last-reading-comment {
-  padding: 0 0 0 var(--space-3);
-  border-top: 0;
-  border-left: 1px solid var(--color-line);
-}
-
-.measurement-summary.has-edit-capability .last-reading-comment {
-  padding-right: calc(44px + var(--space-2));
-}
-
-.box-page.is-read-only .last-reading-comment {
-  padding: 0 0 0 var(--space-3);
-  border-top: 0;
-  border-left: 1px solid var(--color-line);
-}
-
-.last-reading-comment p {
-  display: -webkit-box;
-  margin: var(--space-1) 0 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-/* The date names the record holding the comment. A comment from the record
-   shown in the card gets the accent bar and a heavier weight, so the emphasis
-   never relies on color alone. An older comment stays neutral. */
-.last-reading-comment-body {
-  margin-top: var(--space-1);
-}
-
-.last-reading-comment-body time {
-  display: block;
-  color: var(--color-ink-soft);
-  font-size: var(--font-size-ui-080);
-}
-
-.last-reading-comment-body p {
-  white-space: pre-line;
-}
-
-.last-reading-comment-body.is-current {
-  padding-inline-start: var(--space-3);
-  box-shadow: var(--shadow-selected-inset);
-}
-
-.last-reading-comment-body.is-current time {
+.measurement-summary-edit-button {
+  width: var(--control-height-base);
+  min-width: var(--control-height-base);
+  height: var(--control-height-base);
+  grid-area: action;
+  justify-self: end;
   color: var(--color-primary-hover);
-  font-weight: var(--font-weight-semibold);
-}
-
-.last-reading-comment-body.is-current p {
-  font-weight: var(--font-weight-medium);
-}
-
-.last-reading-comment-empty {
-  color: var(--color-ink-soft);
-  font-style: italic;
 }
 
 .measurement-form-section,
@@ -189,14 +174,6 @@
 
 .box-page-grid > .measurement-module {
   grid-area: last;
-}
-
-.box-page.is-read-only .last-reading-card {
-  grid-template-columns: minmax(160px, 0.8fr) repeat(2, minmax(130px, 0.55fr)) minmax(
-      220px,
-      1.4fr
-    );
-  align-items: center;
 }
 
 .measurement-form-section .fake-form {
@@ -233,8 +210,9 @@
   line-height: var(--line-height-body-relaxed);
 }
 
-.last-reading-comment-header .measurement-lock-note {
-  margin: 0;
+/* The card's faint tint leaves the muted token under AA for small text. */
+.last-reading-card .measurement-lock-note {
+  color: var(--color-ink-soft);
 }
 
 /* The current week already has its measurement and this account cannot change
@@ -506,18 +484,6 @@
   .box-page-grid.has-measurement-module {
     grid-template: "last" auto "insights" auto / minmax(0, 1fr);
   }
-  .last-reading-card {
-    grid-template-columns: minmax(130px, 0.7fr) repeat(2, minmax(100px, 0.45fr)) minmax(
-        180px,
-        1fr
-      );
-    align-items: center;
-  }
-  .last-reading-comment {
-    padding: 0 0 0 var(--space-3);
-    border-top: 0;
-    border-left: 1px solid var(--color-line);
-  }
   .measurement-date-field {
     display: none;
   }
@@ -550,28 +516,7 @@
     gap: var(--space-3);
   }
   .last-reading-card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: var(--space-4);
-  }
-  :is(
-    .last-reading-card.measurement-summary,
-    .box-page.is-read-only .last-reading-card.measurement-summary
-  ) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .last-reading-card > :first-child,
-  .last-reading-comment {
-    grid-column: 1 / -1;
-  }
-  .measurement-summary.has-edit-capability > :first-child {
-    padding-right: calc(44px + var(--space-2));
-  }
-  .last-reading-comment,
-  .box-page.is-read-only .last-reading-comment,
-  .last-reading-card.measurement-summary .last-reading-comment {
-    padding: var(--space-3) 0 0;
-    border-top: 1px solid var(--color-line);
-    border-left: 0;
   }
   .measurement-form-section,
   .box-insights-section {

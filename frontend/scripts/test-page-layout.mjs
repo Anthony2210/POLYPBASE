@@ -504,70 +504,61 @@ const filterBarCss = readSource('src/components/FilterBar.module.css');
 const tabletCss = readSource('src/styles/responsive/tablet.css');
 const phoneCss = readSource('src/styles/responsive/phone.css');
 
-test('phone readonly last reading overrides fixed desktop tracks without clipping values or notes', () => {
-  assert.match(
-    cssRule(phoneCss, '.box-page.is-read-only .last-reading-card'),
-    /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
-  );
-  assert.match(
-    cssRule(phoneCss, '.box-page.is-read-only .last-reading-card .metric'),
-    /min-width:\s*0/,
-  );
-  assert.match(
-    cssRule(phoneCss, '.box-page.is-read-only .last-reading-card .metric'),
-    /overflow-wrap:\s*anywhere/,
-  );
-  assert.match(
-    cssRule(phoneCss, '.box-page.is-read-only .last-reading-comment p'),
-    /overflow:\s*visible/,
-  );
-  assert.match(
-    cssRule(phoneCss, '.box-page.is-read-only .last-reading-comment p'),
-    /-webkit-line-clamp:\s*unset/,
-  );
-  assert.match(
-    cssRule(phoneCss, '.box-page.is-read-only .last-reading-comment-header'),
-    /flex-wrap:\s*wrap/,
-  );
-});
+function containerQuery(source, name, condition) {
+  const marker = `@container ${name} (${condition})`;
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, `missing ${marker}`);
+  const opening = source.indexOf('{', start);
+  let depth = 1;
+  for (let index = opening + 1; index < source.length; index += 1) {
+    if (source[index] === '{') depth += 1;
+    if (source[index] === '}') depth -= 1;
+    if (depth === 0) return source.slice(opening + 1, index);
+  }
+  assert.fail(`unclosed ${marker}`);
+}
 
-test('smaller tablet weekly summary uses available width and overrides readonly desktop specificity', () => {
-  const compact = containerBlock(tabletCss, 'box-detail', 760);
-  const selector = '.box-page-grid > .last-reading-card.measurement-summary';
+test('the last reading card lays out by its own width and stacks on the phone', () => {
   assert.match(
-    cssRule(compact, selector),
-    /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    cssRule(boxDetailCss, '.last-reading-card'),
+    /container:\s*last-reading\s*\/\s*inline-size/,
+  );
+  // Narrow by default: reading and action, then counts, then the comment.
+  assert.match(
+    cssRule(boxDetailCss, '.last-reading-layout'),
+    /"reading reading action"\s*"polyps ephyrae ephyrae"\s*"comment comment comment"/,
   );
   assert.match(
-    cssRule(compact, `${selector} .metric`),
-    /overflow-wrap:\s*anywhere/,
-  );
-  const commentDeclarations = cssRules(compact)
-    .filter((rule) =>
-      splitTopLevel(rule.selector)
-        .map((part) => part.replace(/\s+/g, ' '))
-        .includes(`${selector} .last-reading-comment`),
-    )
-    .map((rule) => rule.declarations)
-    .join('\n');
-  assert.match(commentDeclarations, /grid-column:\s*1\s*\/\s*-1/);
-  assert.match(commentDeclarations, /border-inline:\s*0/);
-  assert.match(
-    cssRule(compact, `${selector} .last-reading-comment p`),
-    /-webkit-line-clamp:\s*unset/,
-  );
-  assert.match(
-    cssRule(compact, `${selector}.has-edit-capability > :first-child`),
-    /padding-inline-end:\s*calc\(44px/,
-  );
-  assert.match(
-    tabletCss.slice(
-      0,
-      tabletCss.indexOf('@container box-detail (width < 760px)'),
+    cssRule(
+      containerQuery(boxDetailCss, 'last-reading', 'width >= 480px'),
+      '.last-reading-layout',
     ),
-    /max-width:\s*1023px[\s\S]*pointer:\s*coarse/,
+    /"reading polyps ephyrae action"\s*"comment comment comment comment"/,
   );
-  assert.doesNotMatch(compact, /display:\s*none|overflow:\s*hidden/);
+  assert.match(
+    cssRule(
+      containerQuery(boxDetailCss, 'last-reading', 'width >= 760px'),
+      '.last-reading-layout',
+    ),
+    /"reading polyps ephyrae comment action"/,
+  );
+  // The phone always stacks, whatever its width.
+  assert.match(
+    cssRule(
+      boxDetailCss,
+      '.last-reading-card[data-layout="phone"] .last-reading-layout',
+    ),
+    /"reading reading action"\s*"polyps ephyrae ephyrae"\s*"comment comment comment"/,
+  );
+  // Counts never clip, and the edit action owns a track instead of overlapping.
+  const metric = cssRule(boxDetailCss, '.last-reading-card .metric');
+  assert.match(metric, /min-width:\s*0/);
+  assert.match(metric, /overflow-wrap:\s*anywhere/);
+  const action = cssRule(boxDetailCss, '.measurement-summary-edit-button');
+  assert.match(action, /grid-area:\s*action/);
+  assert.doesNotMatch(action, /position:\s*absolute/);
+  for (const source of [tabletCss, phoneCss])
+    assert.doesNotMatch(source, /last-reading/);
 });
 
 const boxHeaderCss = readBoxHeaderCss();

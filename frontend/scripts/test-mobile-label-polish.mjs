@@ -577,6 +577,10 @@ function expandSheetHeader(node) {
       )
     : node;
 }
+const expandableText = evaluate(read('components/ExpandableText.tsx'), {
+  react: React,
+  'react/jsx-runtime': jsxRuntime,
+});
 const BoxHeader = evaluate(read('components/BoxHeader.tsx'), {
   react: { useId: () => 'weekday-select' },
   'react/jsx-runtime': jsxRuntime,
@@ -588,6 +592,7 @@ const BoxHeader = evaluate(read('components/BoxHeader.tsx'), {
   '../utils/memberSpecies': {
     memberSpeciesPath: (speciesId) => `/species/${speciesId}`,
   },
+  './ExpandableText': expandableText,
   './PolypbaseIcon': { default: PolypbaseIcon },
   './PlannedWeekdaySelect': { default: EmptyIcon },
   './QrLabel': { default: QrLabel },

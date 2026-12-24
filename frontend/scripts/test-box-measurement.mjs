@@ -400,7 +400,7 @@ test('weekly measurement defaults to one compact server-authorized summary', () 
   assert.match(appSource, /formatMeasurementCount\(/);
 
   const summaryStart = appSource.indexOf(
-    '<div className="last-reading-comment-header">',
+    '<div className="last-reading-heading">',
   );
   const summarySource = appSource.slice(
     summaryStart,
@@ -514,16 +514,21 @@ test('measurement summary and editor are mutually exclusive states of one anchor
     appSource,
     /className="measurement-summary-editing"|t\('measurementEditing'\)/,
   );
-  assert.match(appSource, /<div className="last-reading-comment-header">/);
+  assert.match(appSource, /<div className="last-reading-heading">/);
   assert.doesNotMatch(appSource, /measurement-summary-action/);
   assert.match(
     css,
-    /grid-template-columns: minmax\(150px, 0?\.75fr\) repeat\(2, minmax\(110px, 0?\.45fr\)\) minmax\(\s*220px,\s*1\.8fr\s*\);/,
+    /grid-template-areas: "reading polyps ephyrae comment action";/,
   );
+  // The edit action owns its grid track, so it never overlaps the comment.
+  const editButton = resolveControlSizes(css).match(
+    /\.measurement-summary-edit-button \{[^}]*\}/,
+  )?.[0];
   assert.match(
-    resolveControlSizes(css),
-    /\.measurement-summary-edit-button \{[^}]*position: absolute;[^}]*width: 44px;[^}]*height: 44px;/s,
+    editButton,
+    /width: 44px;[^}]*height: 44px;[^}]*grid-area: action;/s,
   );
+  assert.doesNotMatch(editButton, /position: absolute/);
   assert.match(
     css,
     /\.box-page-grid\.has-measurement-module \{\s*grid-template: "last" auto "insights" auto \/ minmax\(0, 1fr\);\s*\}/s,

@@ -89,6 +89,10 @@ function TestMetric({ value }) {
   return React.createElement('strong', null, value);
 }
 
+function TestReadingComment() {
+  return null;
+}
+
 test('the box summary renders the existing no-date fallback without hiding zero counts', () => {
   function findSummary(node) {
     if (
@@ -126,7 +130,11 @@ test('the box summary renders the existing no-date fallback without hiding zero 
         '2026-03-02',
       ),
       showWeeklyMeasurementSummary: false,
-      lastComment: undefined,
+      isPhoneLayout: false,
+      summaryRecord: latestMeasurement,
+      lastComment: null,
+      getMeasurementAuthor: () => null,
+      ReadingComment: TestReadingComment,
       box: { latest_measurement: latestMeasurement },
       formatDisplayCalendarDate,
       formatMeasurementCount,

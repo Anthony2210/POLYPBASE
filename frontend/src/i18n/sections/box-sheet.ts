@@ -15,6 +15,11 @@ export const boxSheet = {
     ja: '系譜',
   },
 
+  boxCommentOnDate: {
+    fr: 'Commentaire du {date}',
+    en: 'Comment from {date}',
+    ja: '{date}のコメント',
+  },
   boxDetailsAllAuthors: {
     fr: 'Tous les auteurs',
     en: 'All authors',

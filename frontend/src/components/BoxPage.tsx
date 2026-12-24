@@ -49,6 +49,7 @@ import { LoadingState } from './states';
 import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
 import QrLabelModal from './QrLabelModal';
+import ReadingComment from './ReadingComment';
 import SubcultureModal from './SubcultureModal';
 import { useBoxModifications } from '../hooks/useBoxModifications';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
@@ -81,6 +82,7 @@ import {
   findMeasurementForWeek,
   formatMeasurementCount,
   getMeasurementEditorMode,
+  getMeasurementAuthor,
   getMeasurementErrorCode,
   getMeasurementFormValues,
   isMeasurementEditWindowExpired,
@@ -1029,37 +1031,18 @@ export default function BoxPage({
         {showWeeklyMeasurementSummary || (!weeklyMeasurement && isBoxActive) ? (
           <section
             className={`last-reading-card${showWeeklyMeasurementSummary ? ' measurement-summary measurement-module' : ''}${showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? ' has-edit-capability' : ''}`}
+            data-layout={isPhoneLayout ? 'phone' : undefined}
           >
-            <div>
-              <h2>{t('lastMeasurement')}</h2>
-              <span>
-                {formatDisplayCalendarDate(
-                  weeklyMeasurement && showWeeklyMeasurementSummary
-                    ? weeklyMeasurement.measured_on
-                    : box.latest_measurement?.measured_on,
-                ) ?? t('noDate')}
-              </span>
-            </div>
-            <Metric
-              label={t('polypCountLabel')}
-              value={formatMeasurementCount(
-                weeklyMeasurement && showWeeklyMeasurementSummary
-                  ? weeklyMeasurement.polyp_count
-                  : box.latest_measurement?.polyp_count,
-              )}
-            />
-            <Metric
-              label={t('ephyraeCountLabel')}
-              value={formatMeasurementCount(
-                weeklyMeasurement && showWeeklyMeasurementSummary
-                  ? weeklyMeasurement.ephyrae_count
-                  : box.latest_measurement?.ephyrae_count,
-              )}
-            />
-
-            <div className="last-reading-comment">
-              <div className="last-reading-comment-header">
-                <small>{t('lastComment')}</small>
+            <div className="last-reading-layout">
+              <div className="last-reading-heading">
+                <h2>{t('lastMeasurement')}</h2>
+                <span>
+                  {formatDisplayCalendarDate(
+                    weeklyMeasurement && showWeeklyMeasurementSummary
+                      ? weeklyMeasurement.measured_on
+                      : box.latest_measurement?.measured_on,
+                  ) ?? t('noDate')}
+                </span>
                 {showWeeklyMeasurementSummary &&
                 weeklyMeasurement &&
                 !weeklyMeasurement.can_edit ? (
@@ -1071,32 +1054,54 @@ export default function BoxPage({
                   </p>
                 ) : null}
               </div>
-              {lastComment ? (
-                <div
-                  className={`last-reading-comment-body${lastComment.isFromSummaryRecord ? ' is-current' : ''}`}
+              <Metric
+                className={`last-reading-count is-polyps${summaryRecord?.polyp_count == null ? ' is-missing' : ''}`}
+                label={t('polypCountLabel')}
+                value={formatMeasurementCount(
+                  weeklyMeasurement && showWeeklyMeasurementSummary
+                    ? weeklyMeasurement.polyp_count
+                    : box.latest_measurement?.polyp_count,
+                )}
+              />
+              <Metric
+                className={`last-reading-count is-ephyrae${summaryRecord?.ephyrae_count == null ? ' is-missing' : ''}`}
+                label={t('ephyraeCountLabel')}
+                value={formatMeasurementCount(
+                  weeklyMeasurement && showWeeklyMeasurementSummary
+                    ? weeklyMeasurement.ephyrae_count
+                    : box.latest_measurement?.ephyrae_count,
+                )}
+              />
+              <ReadingComment
+                className="last-reading-comment"
+                layout={isPhoneLayout ? 'phone' : 'inline'}
+                comment={
+                  lastComment
+                    ? {
+                        notes: lastComment.notes,
+                        isCurrent: lastComment.isFromSummaryRecord,
+                        date:
+                          formatDisplayCalendarDate(
+                            lastComment.record.measured_on,
+                          ) ?? t('noDate'),
+                        author: getMeasurementAuthor(lastComment.record),
+                      }
+                    : null
+                }
+                t={t}
+              />
+              {showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? (
+                <button
+                  className="icon-button measurement-summary-edit-button"
+                  type="button"
+                  aria-label={t('modifyWeeklyMeasurement')}
+                  title={t('modifyWeeklyMeasurement')}
+                  onClick={openWeeklyMeasurementEditor}
                 >
-                  <time dateTime={lastComment.record.measured_on}>
-                    {formatDisplayCalendarDate(
-                      lastComment.record.measured_on,
-                    ) ?? t('noDate')}
-                  </time>
-                  <p>{lastComment.notes}</p>
-                </div>
-              ) : (
-                <p className="last-reading-comment-empty">{t('noComment')}</p>
-              )}
+                  <Pencil aria-hidden="true" size={18} />
+                </button>
+              ) : null}
             </div>
-            {showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? (
-              <button
-                className="icon-button measurement-summary-edit-button"
-                type="button"
-                aria-label={t('modifyWeeklyMeasurement')}
-                title={t('modifyWeeklyMeasurement')}
-                onClick={openWeeklyMeasurementEditor}
-              >
-                <Pencil aria-hidden="true" size={18} />
-              </button>
-            ) : null}
           </section>
         ) : null}
 

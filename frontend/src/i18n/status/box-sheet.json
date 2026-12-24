@@ -44,7 +44,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
-
+  "boxCommentOnDate": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "52cd04fa21eb4e9171a831d2d8c976d09c8934063f8169b34e044c1e1a74ec9e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "52cd04fa21eb4e9171a831d2d8c976d09c8934063f8169b34e044c1e1a74ec9e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4cd1e61573c54b98f05f2131c8552e355bd8777c4d991e9c494f79dfc08d8066"
+    }
+  },
   "boxDetailsAllAuthors": {
     "fr": {
       "status": "ai",
