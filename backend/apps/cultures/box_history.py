@@ -27,7 +27,11 @@ from .inactive_status_receipts import (
     repaired_last_tracked_on,
     status_departure_changes,
 )
-from .movement_removal_history import without_intentionally_removed_references
+from .movement_removal_history import (
+    REMOVAL_EVENT,
+    removal_departure_changes,
+    without_intentionally_removed_references,
+)
 from .historical_movements import PROVENANCE, _plan
 from .read_only_snapshot import read_only_snapshot
 from .models import (
@@ -321,6 +325,12 @@ def _lifecycle_events(
     marker is the same wherever it is drawn.
     """
     # Numeric identity establishes lifecycle facts; legacy codes remain barriers.
+    endpoint_receipts = [
+        audit
+        for audit in audits
+        if isinstance(audit.metadata, dict)
+        and audit.metadata.get("event") in ("box_movement_inserted", REMOVAL_EVENT)
+    ]
     audits = without_intentionally_removed_references(audits)
     audits = [
         audit
@@ -503,17 +513,23 @@ def _lifecycle_events(
             )
         )
 
-    for receipt in audits:
+    # An insertion splitting the last period, or a removal merging it into the
+    # period before, hands the audited deactivation end to the period it names.
+    endpoint_keys = {
+        "box_movement_inserted": ("destination_location_id", "destination_period"),
+        REMOVAL_EVENT: ("retained_location_id", "retained_period"),
+    }
+    for receipt in endpoint_receipts:
         metadata = receipt.metadata
+        period_key, snapshot_key = endpoint_keys[metadata["event"]]
         if (
-            not isinstance(metadata, dict)
-            or metadata.get("event") != "box_movement_inserted"
-            or type(metadata.get("deactivation_audit_id")) is not int
-            or type(metadata.get("destination_location_id")) is not int
+            type(metadata.get("deactivation_audit_id")) is not int
+            or type(metadata.get(period_key)) is not int
+            or metadata.get("box_id") != box.pk
         ):
             continue
         deactivation_id = metadata["deactivation_audit_id"]
-        destination_id = metadata["destination_location_id"]
+        destination_id = metadata[period_key]
         deactivation = next(
             (audit for audit in audits if audit.pk == deactivation_id), None
         )
@@ -528,9 +544,8 @@ def _lifecycle_events(
                 and row["evidence"].get("transition") == "active->inactive"
                 for row in events
             )
-            or not isinstance(metadata.get("destination_period"), dict)
-            or metadata["destination_period"].get("ends_at")
-            != period.ends_at.isoformat()
+            or not isinstance(metadata.get(snapshot_key), dict)
+            or metadata[snapshot_key].get("ends_at") != period.ends_at.isoformat()
         ):
             continue
         lifecycle_period_pairs.setdefault(period.pk, []).append(
@@ -580,11 +595,16 @@ def _box_history(*, box, user):
         .select_related("user")
         .order_by("created_at", "pk")
     )
-    audits = without_intentionally_removed_references(
-        effective_box_audits(raw_audits, box_id=box.pk)
-    )
+    effective_audits = effective_box_audits(raw_audits, box_id=box.pk)
+    audits = without_intentionally_removed_references(effective_audits)
+    # Receipt chains need every receipt: a removal's own departure change, and
+    # the insertion receipts of a removed movement, still replay a survivor.
     recorded_movement_ids = _service_recorded_movement_ids(
-        box=box, audits=audits, by_movement=by_movement, zones=zones, codes=codes
+        box=box,
+        audits=effective_audits,
+        by_movement=by_movement,
+        zones=zones,
+        codes=codes,
     )
     events = []
     writable = user.is_active and user_can_write_lab_data(user, box.organization)
@@ -1015,6 +1035,8 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
                     (audit, change)
                 )
     for audit, change in status_departure_changes(audits, box=box):
+        inserted_receipts.setdefault(change["movement_id"], []).append((audit, change))
+    for audit, change in removal_departure_changes(audits, box=box):
         inserted_receipts.setdefault(change["movement_id"], []).append((audit, change))
     recorded = set()
     for movement_id, receipts in originals.items():
