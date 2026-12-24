@@ -524,11 +524,26 @@ test('measurement summary and editor are mutually exclusive states of one anchor
   const editButton = resolveControlSizes(css).match(
     /\.measurement-summary-edit-button \{[^}]*\}/,
   )?.[0];
-  assert.match(
-    editButton,
-    /width: 44px;[^}]*height: 44px;[^}]*grid-area: action;/s,
-  );
+  assert.match(editButton, /grid-area: action;/);
   assert.doesNotMatch(editButton, /position: absolute/);
+  // The icon button keeps its 44px target; the desktop button is labelled
+  // at the header actions' height.
+  assert.match(
+    resolveControlSizes(css).match(
+      /\.measurement-summary-edit-button\.icon-button \{[^}]*\}/,
+    )?.[0],
+    /width: 44px;[^}]*height: 44px;/s,
+  );
+  assert.match(
+    css.match(
+      /\.measurement-summary-edit-button\.secondary-button \{[^}]*\}/,
+    )?.[0],
+    /--control-height: var\(--control-height-base\);/,
+  );
+  assert.match(
+    appSource,
+    /className="secondary-button measurement-summary-edit-button"[^>]*>\s*<Pencil aria-hidden="true" size=\{18\} \/>\s*\{t\('modifyWeeklyMeasurement'\)\}/,
+  );
   assert.match(
     css,
     /\.box-page-grid\.has-measurement-module \{\s*grid-template: "last" auto "insights" auto \/ minmax\(0, 1fr\);\s*\}/s,

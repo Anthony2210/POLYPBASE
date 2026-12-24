@@ -131,6 +131,7 @@ test('the box summary renders the existing no-date fallback without hiding zero 
       ),
       showWeeklyMeasurementSummary: false,
       isPhoneLayout: false,
+      isDesktopApp: false,
       summaryRecord: latestMeasurement,
       lastComment: null,
       showsComment: false,

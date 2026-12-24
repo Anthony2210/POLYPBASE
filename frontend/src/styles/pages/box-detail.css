@@ -39,10 +39,12 @@
    below when space is short, and stack on the phone. */
 .last-reading-card {
   --last-reading-padding: var(--space-5);
+  --last-reading-padding-block: var(--last-reading-padding);
+  --last-reading-padding-inline: var(--last-reading-padding);
 
   container: last-reading / inline-size;
   min-width: 0;
-  padding: var(--last-reading-padding);
+  padding: var(--last-reading-padding-block) var(--last-reading-padding-inline);
   overflow: clip;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
@@ -84,9 +86,9 @@
   grid-row: reading-start / ephyrae-end;
   grid-column: reading-start / ephyrae-end;
   align-self: stretch;
-  margin: calc(-1 * var(--last-reading-padding)) 0
+  margin: calc(-1 * var(--last-reading-padding-block)) 0
     calc(-1 * var(--last-reading-row-gap))
-    calc(-1 * var(--last-reading-padding));
+    calc(-1 * var(--last-reading-padding-inline));
   background:
     linear-gradient(to right, transparent 75%, var(--color-surface)),
     linear-gradient(
@@ -99,7 +101,7 @@
 }
 
 .last-reading-layout.is-without-comment::before {
-  margin-bottom: calc(-1 * var(--last-reading-padding));
+  margin-bottom: calc(-1 * var(--last-reading-padding-block));
 }
 
 @container last-reading (width >= 480px) {
@@ -133,10 +135,10 @@
 
   .last-reading-layout::before,
   .last-reading-layout.is-without-comment::before {
-    margin: calc(-1 * var(--last-reading-padding))
+    margin: calc(-1 * var(--last-reading-padding-block))
       calc(-1 * var(--last-reading-column-gap))
-      calc(-1 * var(--last-reading-padding))
-      calc(-1 * var(--last-reading-padding));
+      calc(-1 * var(--last-reading-padding-block))
+      calc(-1 * var(--last-reading-padding-inline));
     background: linear-gradient(
       to right,
       var(--color-primary-soft) 50%,
@@ -217,12 +219,63 @@
 }
 
 .measurement-summary-edit-button {
+  grid-area: action;
+  justify-self: end;
+}
+
+.measurement-summary-edit-button.icon-button {
   width: var(--control-height-base);
   min-width: var(--control-height-base);
   height: var(--control-height-base);
-  grid-area: action;
-  justify-self: end;
   color: var(--color-primary-hover);
+}
+
+/* The labelled desktop action matches the header's Déplacer and Repiquer. */
+.measurement-summary-edit-button.secondary-button {
+  --control-height: var(--control-height-base);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+/* Desktop lines the card up with the box header above: same padding, so
+   the reading starts under the header content and the edit button ends
+   under its last action, with a wider regular gap between the columns. */
+.last-reading-card[data-layout="desktop"] {
+  --last-reading-padding-inline: var(--space-6);
+}
+
+.last-reading-card[data-layout="desktop"] .last-reading-layout {
+  --last-reading-column-gap: var(--space-8);
+}
+
+/* On one row, the labels, the reading title and the first comment line
+   share a baseline. The row keeps the comment's height with or without a
+   comment, so the card never changes height. */
+@container last-reading (width >= 760px) {
+  .last-reading-card[data-layout="desktop"] .last-reading-layout {
+    --reading-comment-align: start;
+    --reading-comment-items: first baseline;
+
+    grid-template-rows: minmax(
+        calc(
+          2 *
+          var(--line-height-body) *
+          1em +
+          var(--space-1) +
+          var(--font-size-ui-078) *
+          var(--line-height-ui)
+        ),
+        auto
+      );
+    align-items: first baseline;
+  }
+
+  .last-reading-card[data-layout="desktop"] .measurement-summary-edit-button {
+    align-self: center;
+  }
 }
 
 .measurement-form-section,

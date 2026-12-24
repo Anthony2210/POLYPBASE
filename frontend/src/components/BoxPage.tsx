@@ -1035,7 +1035,9 @@ export default function BoxPage({
         {showWeeklyMeasurementSummary || (!weeklyMeasurement && isBoxActive) ? (
           <section
             className={`last-reading-card${showWeeklyMeasurementSummary ? ' measurement-summary measurement-module' : ''}${showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? ' has-edit-capability' : ''}`}
-            data-layout={isPhoneLayout ? 'phone' : undefined}
+            data-layout={
+              isDesktopApp ? 'desktop' : isPhoneLayout ? 'phone' : undefined
+            }
           >
             <div
               className={`last-reading-layout${showsComment ? '' : ' is-without-comment'}`}
@@ -1098,15 +1100,27 @@ export default function BoxPage({
                 />
               ) : null}
               {showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? (
-                <button
-                  className="icon-button measurement-summary-edit-button"
-                  type="button"
-                  aria-label={t('modifyWeeklyMeasurement')}
-                  title={t('modifyWeeklyMeasurement')}
-                  onClick={openWeeklyMeasurementEditor}
-                >
-                  <Pencil aria-hidden="true" size={18} />
-                </button>
+                isDesktopApp ? (
+                  // Desktop names the action like the header's own buttons.
+                  <button
+                    className="secondary-button measurement-summary-edit-button"
+                    type="button"
+                    onClick={openWeeklyMeasurementEditor}
+                  >
+                    <Pencil aria-hidden="true" size={18} />
+                    {t('modifyWeeklyMeasurement')}
+                  </button>
+                ) : (
+                  <button
+                    className="icon-button measurement-summary-edit-button"
+                    type="button"
+                    aria-label={t('modifyWeeklyMeasurement')}
+                    title={t('modifyWeeklyMeasurement')}
+                    onClick={openWeeklyMeasurementEditor}
+                  >
+                    <Pencil aria-hidden="true" size={18} />
+                  </button>
+                )
               ) : null}
             </div>
           </section>

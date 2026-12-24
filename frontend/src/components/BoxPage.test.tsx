@@ -2193,12 +2193,34 @@ describe('BoxPage last comment', () => {
         container
           .querySelector('.last-reading-card')
           ?.getAttribute('data-layout'),
-      ).toBe(device === 'phone' ? 'phone' : null);
+      ).toBe(device === 'tablet' ? null : device);
       expectComment(container, {
         notes: 'Demo comment.',
         tone: 'current',
         meta: `Camille MARTIN, ${date('2020-03-02')}`,
       });
+      cleanup();
+    }
+  });
+
+  it('names the edit action on desktop and keeps the icon elsewhere', async () => {
+    for (const device of ['desktop', 'tablet', 'phone'] as const) {
+      layout = device;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, todayValue(), 'Weekly demo comment.')]),
+      });
+      const card = container.querySelector('.last-reading-card') as HTMLElement;
+      const edit = within(card).getByRole('button', {
+        name: t('modifyWeeklyMeasurement'),
+      });
+      if (device === 'desktop') {
+        expect(edit.classList.contains('secondary-button')).toBe(true);
+        expect(edit.textContent).toBe(t('modifyWeeklyMeasurement'));
+        expect(edit.getAttribute('aria-label')).toBeNull();
+      } else {
+        expect(edit.classList.contains('icon-button')).toBe(true);
+        expect(edit.textContent).toBe('');
+      }
       cleanup();
     }
   });
