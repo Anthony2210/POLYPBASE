@@ -194,9 +194,9 @@ class BoxPlannedWeekdayRollbackGuardPostgresTests(
         self.assertFalse(Box.objects.exists())
 
     def test_busy_box_table_is_refused_at_once_without_any_downgrade(self):
-        # Roll back the migrations above 0027 respecting protected 0036, then
-        # the protected weekday history migration, so the plan below unapplies
-        # 0026 alone.
+        # Roll back the migrations above 0027 respecting protected 0037 and
+        # 0036, then the protected weekday history migration, so the plan
+        # below unapplies 0026 alone.
         latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
         rollback_identity_link_migrations()

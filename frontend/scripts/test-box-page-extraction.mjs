@@ -164,11 +164,13 @@ test('BoxPage alone imports and renders the movement history correction editor w
     isOperationCurrent:
       '() => operationLifetimeRef.current && isOperationCurrent()',
     onCorrect: 'onCorrectMovement',
+    onCorrected: '() => setModificationsRefreshToken((value) => value + 1)',
     correctionRequest: 'movementCorrectionRequest',
     onCorrectionRequestHandled: '() => setMovementCorrectionRequest(null)',
     onRefresh: 'onRefreshMovementState',
     t: 't',
   });
+  let refreshCount = 0;
   const context = {
     React: { createElement: (type, props) => ({ type, props }) },
     MovementCorrectionEditor: 'MovementCorrectionEditor',
@@ -184,13 +186,24 @@ test('BoxPage alone imports and renders the movement history correction editor w
     t: () => 'translated',
     movementCorrectionRequest: null,
     setMovementCorrectionRequest: () => {},
+    setModificationsRefreshToken: (updater) => {
+      refreshCount = updater(refreshCount);
+    },
   };
   const render = () => evaluate(`(() => (${calls[0].getText()}))()`, context);
   assert.equal(render().type, context.MovementCorrectionEditor);
   for (const [prop, expression] of Object.entries(expressions)) {
-    if (!['isOperationCurrent', 'onCorrectionRequestHandled'].includes(prop))
+    if (
+      ![
+        'isOperationCurrent',
+        'onCorrectionRequestHandled',
+        'onCorrected',
+      ].includes(prop)
+    )
       assert.equal(render().props[prop], context[expression], prop);
   }
+  render().props.onCorrected();
+  assert.equal(refreshCount, 1);
   assert.equal(render().props.isOperationCurrent(), true);
   context.operationLifetimeRef.current = false;
   assert.equal(render().props.isOperationCurrent(), false);
@@ -264,6 +277,7 @@ const wiring = {
   onMutateDnaValidation: 'mutateDnaValidation',
   onRefreshDnaValidation: 'refreshDnaValidation',
   onUpdatePlannedWeekday: 'updatePlannedWeekday',
+  onUpdateBoxDetails: 'updateBoxDetails',
   onDeactivateBox: 'deactivateBox',
   onReactivateBox: 'reactivateBox',
   onLoadLineageGraph: 'loadLineageGraph',
@@ -352,6 +366,7 @@ test('real App JSX forwards fixture identities, loading flags and current-operat
       'mutateDnaValidation',
       'refreshDnaValidation',
       'updatePlannedWeekday',
+      'updateBoxDetails',
       'deactivateBox',
       'reactivateBox',
       'loadLineageGraph',

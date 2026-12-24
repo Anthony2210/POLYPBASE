@@ -188,16 +188,17 @@ def _prove_split(box, origin, next_movement, periods, transitions, audits, at):
     return next_period, deactivation_id
 
 
-def _plan(box, movements, periods, day, destination):
+def movement_day_instant(day):
+    """A date-only movement is stored at noon Europe/Paris."""
+    return datetime.combine(day, time(12), tzinfo=PARIS)
+
+
+def lifecycle_audits(box):
+    """Load the box's effective lifecycle and its proven status transitions."""
     from apps.audit.models import AuditLog
 
-    today = timezone.localdate(timezone=PARIS)
-    if day > today:
-        raise BoxMovementConflict(
-            _("The movement date is in the future."),
-            error_code="movement_date_in_future",
-        )
-    at = datetime.combine(day, time(12), tzinfo=PARIS)
+    from .inactive_status_receipts import EVENT, effective_status_audits
+
     audits = list(
         AuditLog.objects.filter(
             organization_id=box.organization_id,
@@ -205,10 +206,14 @@ def _plan(box, movements, periods, day, destination):
             metadata__box_id=box.pk,
         ).filter(
             Q(metadata__transition__isnull=False)
-            | Q(metadata__event="box_movement_inserted")
+            | Q(metadata__event__in=("box_movement_inserted", EVENT))
         )
     )
-    transitions = _transitions(audits)
+    audits = effective_status_audits(audits, box_ids={box.pk})
+    return audits, _transitions(audits)
+
+
+def refuse_before_first_record(box, transitions, day, today):
     first_day = box.entered_on
     if first_day is None:
         first_measurement = (
@@ -234,15 +239,49 @@ def _plan(box, movements, periods, day, destination):
             error_code="movement_before_creation",
         )
 
+
+def occupied_week_movement(movements, at, *, ignore=None):
+    """Return the movement of any kind that already occupies the ISO week of at."""
     week = BoxMovement.week_start_for(at)
-    for movement in movements:
-        if BoxMovement.week_start_for(movement.moved_at) == week:
-            raise _week_conflict(movement, week)
+    return next(
+        (
+            movement
+            for movement in movements
+            if movement != ignore
+            and BoxMovement.week_start_for(movement.moved_at) == week
+        ),
+        None,
+    )
+
+
+def refuse_inactive_date(box, transitions, at):
     if _status_at(box, transitions, at) != Box.Status.ACTIVE:
         raise BoxMovementConflict(
             _("The box was not active on the movement date."),
             error_code="movement_box_inactive",
         )
+
+
+def touches_reconstructed_evidence(period_ids):
+    return HistoricalBoxMovement.objects.filter(
+        Q(origin_location_id__in=period_ids) | Q(destination_location_id__in=period_ids)
+    ).exists()
+
+
+def _plan(box, movements, periods, day, destination):
+    today = timezone.localdate(timezone=PARIS)
+    if day > today:
+        raise BoxMovementConflict(
+            _("The movement date is in the future."),
+            error_code="movement_date_in_future",
+        )
+    at = movement_day_instant(day)
+    audits, transitions = lifecycle_audits(box)
+    refuse_before_first_record(box, transitions, day, today)
+    blocking = occupied_week_movement(movements, at)
+    if blocking is not None:
+        raise _week_conflict(blocking, BoxMovement.week_start_for(at))
+    refuse_inactive_date(box, transitions, at)
 
     candidates = [
         period
@@ -297,10 +336,7 @@ def _plan(box, movements, periods, day, destination):
     touched_period_ids = (
         [origin.pk] if next_period is None else [origin.pk, next_period.pk]
     )
-    if HistoricalBoxMovement.objects.filter(
-        Q(origin_location_id__in=touched_period_ids)
-        | Q(destination_location_id__in=touched_period_ids)
-    ).exists():
+    if touches_reconstructed_evidence(touched_period_ids):
         raise BoxMovementConflict(
             _("The insertion would alter reconstructed movement evidence."),
             error_code="movement_historical_evidence",

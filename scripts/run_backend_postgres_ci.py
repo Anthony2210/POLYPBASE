@@ -21,6 +21,7 @@ SPECIES_LABELS = (
 )
 MOVEMENT_LABELS = (
     "apps.cultures.test_movement_insertions",
+    "apps.cultures.test_movement_week_correction",
     "apps.cultures.test_movement_removals",
     "apps.cultures.test_movement_removal_history",
     "apps.cultures.test_historical_movements_postgres_ci",
@@ -47,6 +48,12 @@ MOVEMENT_INSERTION_REQUIRED = {
     for method in (
         "test_two_insertions_with_one_revision_only_commit_once",
         "test_add_column_forward_is_no_rewrite_and_reverse_preserves_history",
+    )
+} | {
+    f"{MOVEMENT_LABELS[1]}.MovementWeekCorrectionPostgresTests.{method}"
+    for method in (
+        "test_two_corrections_into_the_same_free_week_commit_once",
+        "test_correction_racing_an_insertion_into_the_same_week",
     )
 }
 BOX_LABELS = ("apps.cultures.test_box_1902_correction_v2_postgres",)
@@ -218,7 +225,46 @@ TRANSFERRED_REQUIRED = {
     f"{TRANSFERRED_LABELS[1]}.ClosedEpisodeDefenseTests."
     "test_write_on_a_row_that_no_longer_holds_the_box_is_refused",
 }
-# Migrations cultures.0037 + taxonomy.0019: per-institution code namespaces;
+# Migration 0037: donation proposal steps, idempotent transition receipts,
+# PostgreSQL row-lock concurrency, and guarded rollback.
+DONATION_STEPS_LABELS = (
+    "apps.cultures.test_box_donation_migrations.BoxDonationStepsMigrationTests",
+    "apps.cultures.test_box_donation_migrations.BoxDonationStepsRollbackGuardPostgresTests",
+    "apps.cultures.test_box_donation_steps",
+    "apps.cultures.test_box_donation_postgres",
+)
+DONATION_STEPS_REQUIRED = {
+    (
+        "apps.cultures.test_box_donation_migrations."
+        "BoxDonationStepsMigrationTests."
+        "test_forward_keeps_existing_rows_running_code_compatible_and_guards_reverse"
+    ),
+    (
+        "apps.cultures.test_box_donation_migrations."
+        "BoxDonationStepsRollbackGuardPostgresTests."
+        "test_guard_requires_an_atomic_read_committed_migration"
+    ),
+    *(
+        "apps.cultures.test_box_donation_steps.DonationAndInactiveRepairReadersTests."
+        + method
+        for method in (
+            "test_repair_then_donation_and_cancel_across_readers",
+            "test_not_received_return_is_not_an_inactive_repair_candidate",
+        )
+    ),
+    *(
+        f"apps.cultures.test_box_donation_postgres.BoxDonationPostgresTests.{method}"
+        for method in (
+            "test_concurrent_accept_and_cancel_have_one_winner_without_deadlock",
+            "test_concurrent_accept_and_record_serialize_on_box_lock",
+            "test_concurrent_handover_and_record_serialize_on_box_lock",
+            "test_concurrent_handover_and_refuse_have_one_winner_without_deadlock",
+            "test_concurrent_cancel_and_not_received_after_handover_return_once",
+            "test_concurrent_idempotent_accept_commits_once",
+        )
+    ),
+}
+# Migrations cultures.0038 + taxonomy.0019: per-institution code namespaces;
 # two-institution workflows, backfill/rollback guard, and PostgreSQL triggers/concurrency.
 CODE_NAMESPACES_LABELS = (
     "apps.cultures.test_per_institution_code_namespaces",
@@ -256,11 +302,11 @@ CODE_NAMESPACES_REQUIRED = {
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
     "test_taxonomy_0019_locked_table_fails_quickly_forward_and_reverse",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_cultures_0037_atomic_forward_failure_and_restart",
+    "test_cultures_0038_atomic_forward_failure_and_restart",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_cultures_0037_atomic_reverse_failure_and_restart",
+    "test_cultures_0038_atomic_reverse_failure_and_restart",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_cultures_0037_locked_table_fails_quickly_forward_and_reverse",
+    "test_cultures_0038_locked_table_fails_quickly_forward_and_reverse",
     f"{CODE_NAMESPACES_LABELS[1]}.LocalIdGuardSearchPathTests."
     "test_guards_accept_valid_and_refuse_invalid_writes_under_restricted_search_path",
 }
@@ -311,6 +357,34 @@ PLANNED_WEEKDAY_REQUIRED = {
             "test_busy_box_table_is_refused_at_once_without_any_downgrade",
         )
     ),
+}
+INACTIVE_REPAIR_LABEL = "apps.cultures.test_inactive_status_repairs_postgres"
+INACTIVE_REPAIR_REQUIRED = {
+    f"{INACTIVE_REPAIR_LABEL}.InactiveStatusRepairConcurrencyTests.{method}"
+    for method in (
+        "test_same_plan_submitted_concurrently_writes_one_receipt",
+        "test_join_releases_the_next_movement_foreign_key_before_period_deletion",
+    )
+}
+INACTIVE_ROUTE_LABEL = "apps.cultures.test_inactive_status_repair_api_postgres"
+INACTIVE_ROUTE_REQUIRED = {
+    f"{INACTIVE_ROUTE_LABEL}.InactiveStatusRepairRouteConcurrencyTests.{method}"
+    for method in (
+        "test_same_apply_submitted_twice_repairs_once",
+        "test_apply_against_a_move_never_mixes_both_histories",
+        "test_apply_against_a_record_after_the_new_end_serializes",
+    )
+}
+INACTIVE_READER_LABEL = "apps.cultures.test_inactive_status_history"
+INACTIVE_READER_REQUIRED = {
+    f"{INACTIVE_READER_LABEL}.InactiveStatusReaderIntegrationTests.{method}"
+    for method in (
+        "test_terminal_cancel",
+        "test_same_location_pair_ten_minutes_apart_with_later_departure",
+        "test_different_location_pair_keeps_the_move_on_its_recorded_day",
+        "test_inactive_qualification",
+        "test_extended_stop_includes_the_last_tracked_day",
+    )
 }
 # Box details edit: expected values compared under the Box row lock, and the
 # entry date bounds serialized with measurement and movement writes on it.
@@ -576,10 +650,18 @@ def run(service, evidence_dir):
                 )
                 test_suite(
                     service,
-                    BOX_DETAILS_LABELS,
+                    (
+                        *BOX_DETAILS_LABELS,
+                        INACTIVE_REPAIR_LABEL,
+                        INACTIVE_ROUTE_LABEL,
+                        INACTIVE_READER_LABEL,
+                    ),
                     template=template,
                     suffix="box_details",
-                    required=BOX_DETAILS_REQUIRED,
+                    required=BOX_DETAILS_REQUIRED
+                    | INACTIVE_REPAIR_REQUIRED
+                    | INACTIVE_ROUTE_REQUIRED
+                    | INACTIVE_READER_REQUIRED,
                 )
                 test_suite(
                     service,
@@ -615,6 +697,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="transferred",
                     required=TRANSFERRED_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    DONATION_STEPS_LABELS,
+                    template=template,
+                    suffix="donation_steps",
+                    required=DONATION_STEPS_REQUIRED,
                 )
                 test_suite(
                     service,

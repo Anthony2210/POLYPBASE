@@ -107,6 +107,7 @@ test('phone menu omits Move for inactive boxes and gates Subculture to active bo
     const context = {
       canWriteLabData: write,
       canShowStatusButton: false,
+      canEditDetails: false,
       isBoxActive: active,
       qr: null,
       t: (key) => `translated:${key}`,
@@ -428,9 +429,18 @@ function navigationFixture(
   };
 }
 
+// App renders the hook-free SidebarNavigation component; expand it in place.
 const mainNavigation = (tree) =>
   elements(
-    tree,
+    [
+      tree,
+      ...elements(
+        tree,
+        (node) =>
+          typeof node.type === 'function' &&
+          node.type.name === 'SidebarNavigation',
+      ).map((node) => node.type(node.props)),
+    ],
     (node) =>
       node.type === 'nav' && node.props['aria-label'] === 'Main navigation',
   )[0];

@@ -41,6 +41,7 @@ REVERSE_GUARDS = {
     ("cultures", "0026_box_planned_weekday"): "refuse_planned_weekday_loss",
     ("cultures", "0027_box_planned_weekday_change"): "refuse_history_loss",
     ("cultures", "0036_box_transferred_status"): "refuse_transferred_loss",
+    ("cultures", "0037_box_donation_proposal_steps"): "refuse_donation_steps_loss",
     ("measurements", "0019_box_creation_initial_origin"): "refuse_populated_rollback",
     ("measurements", "0020_bonus_record_week_slot"): "refuse_bonus_week_rollback",
     ("taxonomy", "0013_institutionstraincreationrequest"): "refuse_receipt_loss",

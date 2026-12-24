@@ -36,6 +36,17 @@ export type HistoryEvent = {
   notes: string;
 };
 
+export function lastTrackedDay(
+  event: Pick<HistoryEvent, 'kind'> & Partial<Pick<HistoryEvent, 'evidence'>>,
+) {
+  const day = event.evidence?.last_tracked_on;
+  return event.kind === 'deactivation' &&
+    typeof day === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(day)
+    ? day
+    : null;
+}
+
 export function historyKindLabel(event: HistoryEvent, t: Translator): string {
   const keys = {
     ordinary: 'movementKindOrdinary',
@@ -818,19 +829,22 @@ export function historyTimelineEntries(
 }
 
 function exactHistoryChartEvent(
-  event: Pick<HistoryEvent, 'id' | 'from_thermal_zone' | 'to_thermal_zone'> & {
-    kind: 'ordinary' | 'unclassified' | 'deactivation' | 'reactivation';
-    occurred_at: string;
-  },
+  event: Pick<HistoryEvent, 'id' | 'from_thermal_zone' | 'to_thermal_zone'> &
+    Partial<Pick<HistoryEvent, 'evidence'>> & {
+      kind: 'ordinary' | 'unclassified' | 'deactivation' | 'reactivation';
+      occurred_at: string;
+    },
   t: Translator,
 ): TrendEvent {
   const kind =
     event.kind === 'ordinary' || event.kind === 'unclassified'
       ? 'movement'
       : event.kind;
+  const trackedDay = lastTrackedDay(event);
   return {
     id: event.id,
-    date: localHistoryDay(event.occurred_at),
+    date: trackedDay ?? localHistoryDay(event.occurred_at),
+    displayDateOnly: trackedDay !== null,
     instant: event.occurred_at,
     title: t(
       kind === 'movement'

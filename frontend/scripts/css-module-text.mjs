@@ -1,4 +1,5 @@
 import postcss from 'postcss';
+import { readFileSync } from 'node:fs';
 
 const ANCHOR = /^:where\(\.root\) ?:global\(/;
 
@@ -31,4 +32,21 @@ export function globalSelectorText(source) {
     rule.selector = rule.selectors.map(unwrapSelector).join(',\n');
   });
   return root.toString();
+}
+
+/** Location page CSS Modules that replaced `styles/pages/zones.css`. */
+export const LOCATION_STYLE_MODULES = [
+  'LocationPage',
+  'ZonesView',
+  'ZoneMovementHistory',
+  'ZoneProbeCharts',
+].map((name) => `src/components/${name}.module.css`);
+
+/** Returns the global selector text of every location page module. */
+export function locationStylesText() {
+  return LOCATION_STYLE_MODULES.map((file) =>
+    globalSelectorText(
+      readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'),
+    ),
+  ).join('\n');
 }

@@ -1,6 +1,18 @@
 {
   "version": 1,
   "exceptions": {
+    "backend/apps/cultures/test_inactive_status_history.py": {
+      "reason": "Create a synthetic dangling audit to prove a status receipt hides only the exact audits it names.",
+      "sites": [
+        {"scope": "InactiveStatusHistoryTests.test_same_zone_cancel_restores_planning_and_ignores_only_named_dangling_audits", "operation": "create", "fingerprint": "c715b59d0e7f23d63c74f9dad0585a6c6364c2fcba097ee3ec6e5c53bfe822e5", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/inactive_status_repairs.py": {
+      "reason": "Append the prepared inactive-status receipt in the same transaction as the repaired location history.",
+      "sites": [
+        {"scope": "apply_inactive_status_repair", "operation": "create", "fingerprint": "88087a30b8d533d0aee82d252042ff45349e7bbfee979bc8f4db834fc7f708d8", "count": 1}
+      ]
+    },
     "backend/apps/accounts/api_views.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [
@@ -206,13 +218,6 @@
         {"scope": "update_box_details", "operation": "create", "fingerprint": "ef79bc6d5fdffabcaf30eba5e43164c8b07b6f9bfd69b2dcaac4fe338a4e230f", "count": 1}
       ]
     },
-    "backend/apps/cultures/box_donation.py": {
-      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
-      "sites": [
-        {"scope": "cancel_proposal", "operation": "create", "fingerprint": "fae93f660f517ad9901d05513779190bec5b1ff4cea37fea9adeeae8c100e599", "count": 1},
-        {"scope": "create_proposal", "operation": "create", "fingerprint": "8118435832b62b3be655320514ed3a6a8b9036b56c47bfac05f01086ad0592f6", "count": 1}
-      ]
-    },
     "backend/apps/cultures/box_ownership.py": {
       "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
       "sites": [
@@ -321,6 +326,12 @@
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [
         {"scope": "WeeklyRecordGapTests._transition", "operation": "create", "fingerprint": "f942a3207f1514bb636aae3771af0350e16e2abb333275fbb305911d81291163", "count": 1}
+      ]
+    },
+    "backend/apps/cultures/test_movement_week_correction.py": {
+      "reason": "Allow the synthetic lifecycle-transition fixture to create an audit row for week correction inactive-date and barrier coverage.",
+      "sites": [
+        {"scope": "MovementWeekCorrectionTests.lifecycle", "operation": "create", "fingerprint": "1d5610f5cec2f576afd091fd9d69ef2d984eb954033bcff2247374602e0c5f37", "count": 1}
       ]
     },
     "backend/apps/cultures/test_movement_removals.py": {
@@ -490,7 +501,7 @@
         {"scope": "WeeklyMeasurementCSVExportAPIView.get", "operation": "create", "fingerprint": "f7a43ecfe6892fd82157954d838d87ef22563ed774dae3bc37170058028a8c51", "count": 1}
       ]
     },
-    "backend/apps/cultures/migrations/0037_per_institution_code_namespaces.py": {
+    "backend/apps/cultures/migrations/0038_per_institution_code_namespaces.py": {
       "reason": "Freeze the already approved box 1902 correction SQL inside the migration.",
       "sites": [
         {"scope": "<module>", "operation": "sql_insert", "fingerprint": "b05aad15bc3e7f247be6c7341cbdc3ebd4f4cf0c0ef332ff7723385051f2b92f", "count": 1}
@@ -564,9 +575,10 @@
       ]
     },
     "backend/apps/audit/writer.py": {
-      "reason": "Write narrowly scoped, catalogue-validated account security events and movement insertion receipts.",
+      "reason": "Write narrowly scoped, catalogue-validated account security events, movement insertion receipts, and donation proposal step transitions.",
       "sites": [
         {"scope": "write_account_security_action", "operation": "create", "fingerprint": "26f337855f18d01ad2bf1eace04dac3b22f910de5324d0ecee272e352b5078a0", "count": 1},
+        {"scope": "write_box_donation_action", "operation": "create", "fingerprint": "83639cd0188aafade6e410e8b22f528963df07c5ec761b7b35f046ba7af3f595", "count": 1},
         {"scope": "write_box_movement_inserted", "operation": "create", "fingerprint": "cfb99cf1c7bde657f9d19e9a5086f7fd39c30a464a41d20ba212bfd38b999ff3", "count": 1}
       ]
     },

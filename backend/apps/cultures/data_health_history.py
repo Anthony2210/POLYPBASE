@@ -24,6 +24,7 @@ from django.db.models import (
     Value,
     Window,
 )
+from django.db.models.expressions import RawSQL
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast, Concat, Coalesce
 
@@ -32,6 +33,10 @@ from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement, ProbeLocationAssignment
 
 from .data_health import ERROR, WARNING, _FAR_FUTURE, _boxes, _finish, _ids
+from .inactive_status_receipts import (
+    EVENT as STATUS_REPAIR_EVENT,
+    effective_status_audits,
+)
 from .models import (
     BoxPlannedWeekdayChange,
     BoxLocation,
@@ -501,6 +506,35 @@ def audits_with_dangling_movement_reference(organization_id):
     return qs
 
 
+def _effective_dangling_audit_ids(candidates, organization_id):
+    """Apply receipts to the dangling candidates, not to other references to their IDs."""
+    receipts = AuditLog.objects.filter(
+        object_type="box",
+        action=AuditLog.Action.UPDATE,
+        metadata__event=STATUS_REPAIR_EVENT,
+    )
+    if organization_id is not None:
+        receipts = receipts.filter(organization_id=organization_id)
+    columns = ("pk", "metadata", "organization_id", "object_type", "action")
+    # Fetch only SQL-selected candidates and scoped receipts in one query. A
+    # receipt may also appear on the candidate side if its metadata is malformed.
+    candidates = candidates.order_by().values(*columns, dangling_candidate=Value(True))
+    receipts = receipts.order_by().values(*columns, dangling_candidate=Value(False))
+    audits, candidate_ids, box_ids = {}, set(), set()
+    for row in candidates.union(receipts, all=True):
+        candidate = row.pop("dangling_candidate")
+        if candidate:
+            candidate_ids.add(row["pk"])
+        elif type(row["metadata"].get("box_id")) is int:
+            box_ids.add(row["metadata"]["box_id"])
+        audits[row["pk"]] = AuditLog(**row)
+    return sorted(
+        audit.pk
+        for audit in effective_status_audits(list(audits.values()), box_ids=box_ids)
+        if audit.pk in candidate_ids
+    )
+
+
 def check_audit_dangling_movement_reference(*, organization_id, example_limit):
     """Audit entries referencing a movement id that is not persisted.
 
@@ -517,7 +551,8 @@ def check_audit_dangling_movement_reference(*, organization_id, example_limit):
         .exclude(pk__in=KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS)
         .exclude(movement_key__in=removed_ids)
     )
-    return _ids("audit_dangling_movement_reference", qs, example_limit)
+    ids = _effective_dangling_audit_ids(qs, organization_id)
+    return _finish("audit_dangling_movement_reference", len(ids), ids[:example_limit])
 
 
 def check_legacy_audit_dangling_movement_reference(*, organization_id, example_limit):
@@ -529,8 +564,12 @@ def check_legacy_audit_dangling_movement_reference(*, organization_id, example_l
     qs = audits_with_dangling_movement_reference(organization_id).filter(
         pk__in=KNOWN_DELETED_TEST_MOVEMENT_AUDIT_IDS
     )
-    return _ids(
-        "legacy_audit_dangling_movement_reference", qs, example_limit, severity=WARNING
+    ids = _effective_dangling_audit_ids(qs, organization_id)
+    return _finish(
+        "legacy_audit_dangling_movement_reference",
+        len(ids),
+        ids[:example_limit],
+        severity=WARNING,
     )
 
 
@@ -629,9 +668,9 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
                WHERE json_type(a.metadata -> 'legacy_closed_location_ids') = 'array'
                  AND j.type <> 'integer'{org_clause})
         """
+    candidates = AuditLog.objects.filter(pk__in=RawSQL(sql, params))
+    ids = _effective_dangling_audit_ids(candidates, organization_id)
     with connection.cursor() as cursor:
-        cursor.execute(sql, params)
-        ids = [row[0] for row in cursor.fetchall()]
         cursor.execute(skipped_sql, params)
         skipped = cursor.fetchone()[0]
     return _finish(

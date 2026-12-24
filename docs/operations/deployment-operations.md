@@ -1236,7 +1236,7 @@ lock on `cultures_box` until commit: box writes wait, reads continue. The
 backfill inserts and the key validation scale with the number of boxes that
 have a planned weekday; nothing scales with measurements or audit rows.
 
-#### Per-institution code namespaces (`taxonomy.0019` and `cultures.0037`)
+#### Per-institution code namespaces (`taxonomy.0019` and `cultures.0038`)
 
 These two migrations rewrite the code-uniqueness constraints on
 `taxonomy_strain`, `cultures_box`, `cultures_boxlocalidalias`,
@@ -1251,7 +1251,7 @@ them through the exceptional migration procedure with the application stopped:
   change).
 - Use the dedicated-migrator exceptional procedure with a verified pre-migration
   backup and reviewed commit/plan, rather than running against live traffic.
-- **Atomicity and restartability:** both `taxonomy.0019` and `cultures.0037`
+- **Atomicity and restartability:** both `taxonomy.0019` and `cultures.0038`
   run fully atomically inside one database transaction each (everything or
   nothing; no `CONCURRENTLY` DDL outside transactions). Any failure mid-migration
   rolls back all schema changes, backfills, trigger updates, and
@@ -1260,7 +1260,7 @@ them through the exceptional migration procedure with the application stopped:
   `SET LOCAL lock_timeout = '2s'` at the start of the transaction (forward and
   reverse). On PostgreSQL, `taxonomy.0019` takes a `SHARE` lock for the two
   partial unique indexes and an `ACCESS EXCLUSIVE` lock on `taxonomy_strain` to
-  drop `unique_strain_per_species`; `cultures.0037` takes `ACCESS EXCLUSIVE`
+  drop `unique_strain_per_species`; `cultures.0038` takes `ACCESS EXCLUSIVE`
   locks on `cultures_box`, `cultures_boxlocalidalias`,
   `cultures_boxcodenamespace`, and `cultures_identificationtag` for the column,
   `NOT NULL`, foreign-key, and unique-constraint changes, plus brief function
@@ -1271,7 +1271,9 @@ them through the exceptional migration procedure with the application stopped:
   with nothing changed.
 - **Rollback safety:** reversing either migration is refused with
   `IrreversibleError` if two institutions share a code, and otherwise runs
-  atomically with the same `SET LOCAL lock_timeout = '2s'`.
+  atomically with the same `SET LOCAL lock_timeout = '2s'`. `cultures.0038`
+  depends on the protected `cultures.0037_box_donation_proposal_steps`: unapply
+  `cultures.0038` alone first, then 0037 alone under its own guard.
 
 ### Box 1902 PostgreSQL setup and resuming a prepared release
 

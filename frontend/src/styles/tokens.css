@@ -3,6 +3,7 @@
 
   /* Private color palette. Steps preserve the existing light theme, not a new scale. */
   --palette-neutral-0: #ffffff;
+  --palette-neutral-0-alpha-88: rgb(255 255 255 / 88%);
   --palette-neutral-1000: #000000;
   --palette-slate-25: #f7fafb;
   --palette-slate-50: #f4f7f9;
@@ -46,7 +47,9 @@
   /* Exact existing UI sizes in hundredths of a rem; not a new type scale. */
   --font-size-mobile-input: 16px;
   --font-size-ui-062: 0.62rem;
+  --font-size-ui-064: 0.64rem;
   --font-size-ui-066: 0.66rem;
+  --font-size-ui-067: 0.67rem;
   --font-size-ui-068: 0.68rem;
   --font-size-ui-070: 0.7rem;
   --font-size-ui-072: 0.72rem;
@@ -58,6 +61,7 @@
   --font-size-ui-082: 0.82rem;
   --font-size-ui-084: 0.84rem;
   --font-size-ui-086: 0.86rem;
+  --font-size-ui-087: 0.87rem;
   --font-size-ui-088: 0.88rem;
   --font-size-ui-090: 0.9rem;
   --font-size-ui-092: 0.92rem;
@@ -65,6 +69,8 @@
   --font-size-ui-100: 1rem;
   --font-size-ui-105: 1.05rem;
   --font-size-ui-110: 1.1rem;
+  --font-size-ui-115: 1.15rem;
+  --font-size-ui-116: 1.16rem;
   --font-size-ui-120: 1.2rem;
   --font-size-ui-125: 1.25rem;
   --font-size-ui-135: 1.35rem;
@@ -73,6 +79,9 @@
   --font-size-ui-200: 2rem;
   --font-size-ui-220: 2.2rem;
   --font-size-ui-250: 2.5rem;
+  /* SVG axis labels keep their pixel size; relative text follows its parent. */
+  --font-size-chart-axis: 11px;
+  --font-size-relative-smaller: smaller;
 
   --font-weight-regular: 400;
   --font-weight-medium: 500;
@@ -100,6 +109,7 @@
   --color-surface: var(--palette-neutral-0);
   --color-print-ink: var(--palette-neutral-1000);
   --color-surface-subtle: var(--palette-slate-25);
+  --color-surface-translucent: var(--palette-neutral-0-alpha-88);
   --color-surface-info: var(--palette-cyan-50);
   --color-line: var(--palette-slate-200);
   --color-line-soft: var(--palette-slate-100);
@@ -154,8 +164,8 @@
   --shadow-focus: 0 0 0 3px var(--palette-cyan-600-alpha-16);
   --shadow-selected-inset: inset 3px 0 0 var(--color-primary);
 
-  /* Overlay stacking roles. First entry; dialogs, menus, toasts and sticky
-     bars follow in later steps. */
+  /* Overlay stacking roles. */
+  --z-export-picker: 16;
   --z-popover: 180;
 
   --space-half: 2px;

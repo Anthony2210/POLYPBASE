@@ -1,7 +1,7 @@
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readBoxHeaderCss } from './box-header-css.mjs';
-import { globalSelectorText } from './css-module-text.mjs';
+import { globalSelectorText, locationStylesText } from './css-module-text.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -17,8 +17,10 @@ const appSource = readSource('src/App.tsx');
 const boxSource = readSource('src/components/BoxPage.tsx');
 const tokensSource = readSource('src/styles/tokens.css');
 const layoutSource = readSource('src/styles/layout.css');
-const zonesSource = readSource('src/styles/pages/zones.css');
-const exportsLabelsSource = readSource('src/styles/pages/exports-labels.css');
+const zonesSource = locationStylesText();
+const labelsCss = globalSelectorText(
+  readSource('src/components/LabelsView.module.css'),
+);
 const adminViewSource = readSource('src/components/AdminView.tsx');
 const exportsViewSource = readSource('src/components/ExportsView.tsx');
 const labelsViewSource = readSource('src/components/LabelsView.tsx');
@@ -365,12 +367,12 @@ test('no page-width category shell class remains', () => {
 });
 
 test('the Labels local width hack remains absent', () => {
-  assert.doesNotMatch(exportsLabelsSource, /\.workspace-page:has\(/);
-  assert.doesNotMatch(
-    exportsLabelsSource,
-    /:where\(\.export-page, \.labels-page\)\s*\{[^}]*max-width/s,
-  );
-  assert.doesNotMatch(exportsLabelsSource, /\.labels-page\s*\{[^}]*max-width/s);
+  assert.doesNotMatch(labelsCss, /\.workspace-page:has\(/);
+  for (const { selector, declarations } of cssRules(labelsCss)) {
+    if (subjectClasses(selector).has('labels-page')) {
+      assert.doesNotMatch(declarations, OUTER_FRAME_OWNERSHIP);
+    }
+  }
 });
 
 test('the Emplacements whole-page cap remains absent', () => {
@@ -585,7 +587,14 @@ test('Box header adapts to its own width inside the box page container', () => {
   assert.match(cssRule(boxHeaderCss, '.actions'), /flex-wrap:\s*wrap/);
   assert.doesNotMatch(boxHeaderCss, /display:\s*none/);
   // Header controls must keep their focus indicators outside their bounds.
-  assert.doesNotMatch(boxHeaderCss, /overflow:\s*hidden/);
+  // Only the note text clips, for its two-line clamp; it holds no control.
+  for (const rule of cssRules(boxHeaderCss))
+    if (rule.selector !== '.noteText')
+      assert.doesNotMatch(
+        rule.declarations,
+        /overflow:\s*hidden/,
+        rule.selector,
+      );
 
   const phoneMenu = cssRule(
     boxHeaderCss,

@@ -415,6 +415,18 @@ async function demoPage(
         )
       )
         return json({ results: [] });
+      if (
+        detailFixtures.some(
+          (box) => path === `/api/boxes/${box.id}/modifications/`,
+        )
+      )
+        return json({
+          results: [],
+          limit: 40,
+          total_count: 0,
+          has_more: false,
+          next_cursor: null,
+        });
       const fixture = detailFixtures.find((box) =>
         [
           `/api/boxes/by-code/${box.global_code}/`,
@@ -537,6 +549,43 @@ test('Labels keeps the selection dock visible with Print disabled at zero', asyn
   assert.ok(await print.isDisabled(), 'Print is disabled at zero');
 });
 
+test('Labels dock follows the desktop sidebar and the wide touch-tablet rail', async (t) => {
+  const desktop = await openPicker(t);
+  async function assertDockOffset(page, token) {
+    const offset = await page
+      .locator('.label-selection-dock')
+      .evaluate((dock, name) => {
+        const style = getComputedStyle(dock);
+        return {
+          actual: style.left,
+          expected: style.getPropertyValue(name).trim(),
+        };
+      }, token);
+    assert.match(offset.expected, /^\d+px$/);
+    assert.equal(offset.actual, offset.expected);
+  }
+  await assertDockOffset(desktop.page, '--sidebar-width');
+  await desktop.page.getByRole('button', { name: 'Collapse menu' }).click();
+  await desktop.page.locator('.app-shell.is-sidebar-collapsed').waitFor();
+  await assertDockOffset(desktop.page, '--sidebar-collapsed-width');
+
+  const tablet = await openPicker(t, {
+    width: 1100,
+    height: 700,
+    hasTouch: true,
+  });
+  await tablet.page.locator('.app-shell.is-tablet-rail').waitFor();
+  await assertDockOffset(tablet.page, '--tablet-rail-width');
+  await tablet.search.fill('ATL-CCH-1.00');
+  const tracks = await tablet.page
+    .locator('.label-species-rows:visible')
+    .first()
+    .evaluate(
+      (rows) => getComputedStyle(rows).gridTemplateColumns.split(' ').length,
+    );
+  assert.equal(tracks, 3, 'Wide touch tablets keep the three-column group');
+});
+
 test('Labels counts only the results that would actually be added', async (t) => {
   const { page, search } = await openPicker(t);
   await search.fill('ATL-CCH-1.00');
@@ -618,30 +667,27 @@ async function assertPhoneDestination(nav, name) {
       ),
     [name],
   );
-  const markers = await nav.locator('.phone-nav-icon').evaluateAll((icons) =>
-    icons
-      .filter((icon) => {
-        const mark = getComputedStyle(icon, '::after');
-        const alpha = document.createElement('canvas').getContext('2d');
-        alpha.fillStyle = mark.backgroundColor;
-        alpha.fillRect(0, 0, 1, 1);
-        return (
-          icon.getClientRects().length > 0 &&
-          !['none', 'normal'].includes(mark.content) &&
-          mark.display !== 'none' &&
-          mark.visibility === 'visible' &&
-          Number(mark.opacity) > 0 &&
-          Number.parseFloat(mark.width) > 0 &&
-          Number.parseFloat(mark.height) > 0 &&
-          alpha.getImageData(0, 0, 1, 1).data[3] > 0
-        );
-      })
-      .map((icon) => icon.closest('button').getAttribute('aria-label')),
-  );
+  // The current destination is the only one whose icon tile is filled, a
+  // shape cue that does not rely on the ink color alone.
+  const markers = await nav
+    .locator('button[aria-label] > span[aria-hidden="true"]')
+    .evaluateAll((tiles) =>
+      tiles
+        .filter((tile) => {
+          const fill = document.createElement('canvas').getContext('2d');
+          fill.fillStyle = getComputedStyle(tile).backgroundColor;
+          fill.fillRect(0, 0, 1, 1);
+          return (
+            tile.getClientRects().length > 0 &&
+            fill.getImageData(0, 0, 1, 1).data[3] > 0
+          );
+        })
+        .map((tile) => tile.closest('button').getAttribute('aria-label')),
+    );
   assert.deepEqual(
-    markers,
+    markers.filter((label) => label !== 'Search or scan'),
     [name],
-    'Only the current destination has a painted non-color marker',
+    'Only the current destination has a filled non-color marker',
   );
 }
 
@@ -978,6 +1024,50 @@ test('batch print hands off two complete, escaped labels and produces two PDF pa
     await pageCount(),
     2,
     'Batch printing forces a break between labels',
+  );
+});
+
+test('native QR print keeps only the decoded physical label visible', async (t) => {
+  const { page } = await openQrModal(t, named);
+  const label = page.locator('.qr-label-print-sheet.qr-label-print-svg');
+  await label.waitFor({ state: 'attached' });
+  await page.emulateMedia({ media: 'print' });
+  const print = await label.evaluate(async (image) => {
+    await image.decode();
+    const { width, height } = image.getBoundingClientRect();
+    const svg = new DOMParser().parseFromString(
+      decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1)),
+      'image/svg+xml',
+    );
+    return {
+      width,
+      height,
+      visible: getComputedStyle(image).visibility === 'visible',
+      code: Array.from(
+        svg.querySelectorAll('.label-code'),
+        (node) => node.textContent,
+      ).join(''),
+      taxon: Array.from(
+        svg.querySelectorAll('.label-species'),
+        (node) => node.textContent,
+      ).join(' '),
+      qr: svg
+        .querySelector('image')
+        ?.getAttribute('href')
+        ?.startsWith('data:image/svg+xml'),
+    };
+  });
+  assertNear(print.width, 41, 'native label width');
+  assertNear(print.height, 28, 'native label height');
+  assert.ok(print.visible);
+  assert.ok(print.qr, 'The printable SVG embeds the QR vector');
+  assert.equal(print.code, named.global_code);
+  for (const word of ['Chrysaora', 'chesapeakei', 'Moonlight', '&', '<Blue>']) {
+    assert.ok(print.taxon.includes(word), `Missing native print text: ${word}`);
+  }
+  assert.equal(
+    await page.locator('.qr-label-modal-preview').isVisible(),
+    false,
   );
 });
 

@@ -44,6 +44,7 @@
       "reviewer": "japanese-reviewer"
     }
   },
+
   "boxDetailsAllAuthors": {
     "fr": {
       "status": "ai",
@@ -296,6 +297,20 @@
       "source_sha256": "f8d46c2570e70736d62beb6e2e8df321d7cb4842a2b894f2025c47b31871d9f1"
     }
   },
+  "boxHeaderNoteShowLess": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e7bd64d3ec4d6954450521697ecd8192137d66c797fb771bd477d311c5bf74b3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e7bd64d3ec4d6954450521697ecd8192137d66c797fb771bd477d311c5bf74b3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "94ea9b1d33a02975ea6b71d6cf87d461a48de07869c047b5daeb1654e9d539f8"
+    }
+  },
   "boxHeaderTemperature": {
     "fr": {
       "status": "ai",
@@ -336,6 +351,314 @@
     "ja": {
       "status": "ai",
       "source_sha256": "92340695899bd2d86223e4a007620e0d6502fc0e08809773634c7e0743764a9c"
+    }
+  },
+  "boxHeaderTrackingEnd": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e0dab4513252edf933c54532c7b6ea1f82d13149fb26052b12b5b130ee821db0"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e0dab4513252edf933c54532c7b6ea1f82d13149fb26052b12b5b130ee821db0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9b03f53c687dc6b4379701e7e4607f85dbffb8e350a5415e7692df3cb35cb37a"
+    }
+  },
+  "boxHeaderTrackingStart": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "9793689e777258992263eb56253262879fafdf1e6dae27007dcbeb3ec717d63f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "9793689e777258992263eb56253262879fafdf1e6dae27007dcbeb3ec717d63f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5ca33b99504b0a7ff33e762d9d0fbf05af1e8944fd1d4dca793302cee2e38497"
+    }
+  },
+  "boxInfoConflict": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "83e66b38f1a51cc4ea9308d52d67da7b429bfbea5fc67c2cca157bc80b993a0f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "83e66b38f1a51cc4ea9308d52d67da7b429bfbea5fc67c2cca157bc80b993a0f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c80e1d6c362a6dd5e1ae2a1d9eb24ba80484faec20842d8f791c9361d6049a0c"
+    }
+  },
+  "boxInfoCurrentValue": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "88f33138195885da2f7b308acc3856f68966edcbedc262f844fb0b25a3ff4276"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "88f33138195885da2f7b308acc3856f68966edcbedc262f844fb0b25a3ff4276"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0e3d0b3c9fdae0536ba489b8ab6d95765b2aeddfdf16b467c679511878965ed4"
+    }
+  },
+  "boxInfoEditAction": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "298997b53099917300388712fdff60bbcf6ab851f2eb627d04ad79a1803c4696"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "298997b53099917300388712fdff60bbcf6ab851f2eb627d04ad79a1803c4696"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fd9c61ac500e51185a5844b7f373df989d56c8e19246f3a34700aadc853e93b2"
+    }
+  },
+  "boxInfoForbidden": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "79443675a757036820d86600faae1fcb456e283fa2a89a3e1d100bca209a7a2c"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "79443675a757036820d86600faae1fcb456e283fa2a89a3e1d100bca209a7a2c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7154ec6b75cadba86e317b7b227d10ddb4be0661e4bc6d617b6629670bee3873"
+    }
+  },
+  "boxInfoNoNote": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "854f8b739736aa9d4f6d0185d31849d0c4e6f70c3f5509cb07e3f5687b251958"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "854f8b739736aa9d4f6d0185d31849d0c4e6f70c3f5509cb07e3f5687b251958"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9c38cf32485383ada527a20243d23caaf563fce211033f71a353a44adeaa4164"
+    }
+  },
+  "boxInfoNoteInvalid": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "8c644e8bd5b78812eb814cfcc24b7a44bc25ad96f907e487f5ec18ad528d219d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "8c644e8bd5b78812eb814cfcc24b7a44bc25ad96f907e487f5ec18ad528d219d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e9523d3e14304aef9e4251fdab13ffb46ff4b0f6e53de11a3136667585227767"
+    }
+  },
+  "boxInfoTrackingStartAfterFirstRecord": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d060650eff459b907d4e08f712312fd0fbf9ccaf965f4525cf378d5cb077dadd"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d060650eff459b907d4e08f712312fd0fbf9ccaf965f4525cf378d5cb077dadd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5287b5250eb9f05d275ef52217cff77cd4757e8124dd1fe35775e773cd38950f"
+    }
+  },
+  "boxInfoTrackingStartAfterHistoricalMove": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cc983e859925852462589b60e96c939cf964b45e95b845662caab6d76b723d69"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cc983e859925852462589b60e96c939cf964b45e95b845662caab6d76b723d69"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "44743f142efc85ca1930ec5fe65221b033227450aa148419c66b68065c5792f0"
+    }
+  },
+  "boxInfoTrackingStartAfterMove": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "59f551037088278216c9e002b69165c8bc4b4b3dfa44e368475fb593b49e2953"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "59f551037088278216c9e002b69165c8bc4b4b3dfa44e368475fb593b49e2953"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8e0736c8995f7988dc26623ffa025a707aa2e909978a8c71939a1f9351c33a21"
+    }
+  },
+  "boxInfoTrackingStartAfterTransplant": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4f8253f2a3f939539338af96e4390334f49bc274515033b344e49422df792343"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4f8253f2a3f939539338af96e4390334f49bc274515033b344e49422df792343"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bc9d283c180caf49947717959254c21ce7aa05bde78f8b9ac308c685eff102f4"
+    }
+  },
+  "boxInfoTrackingStartFuture": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6d9e193ded445660ee482b908e8da305a46bc32a56cafcfca9a3c75d7eb40050"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6d9e193ded445660ee482b908e8da305a46bc32a56cafcfca9a3c75d7eb40050"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4c8957c4bcb1b9131016b7bc8fb28c2d0352298f2faf4e6fd267219875208632"
+    }
+  },
+  "boxInfoTrackingStartRequired": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e7e1ddcfab142dd63cc4d31d37038399a66c74b5eb23ad47cf98f7ec4c1e8a4f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e7e1ddcfab142dd63cc4d31d37038399a66c74b5eb23ad47cf98f7ec4c1e8a4f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d6431ea3f4ba4729a6b6ffb7cbf7538900165d1a00bfdec3882179be51ef30e6"
+    }
+  },
+  "boxInfoTrackingStartSetByTransplant": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "31ae0b795ad7032b2761f76b4e018779c8341267dc3502590824b3e709c4f3bc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "31ae0b795ad7032b2761f76b4e018779c8341267dc3502590824b3e709c4f3bc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0fb8228c9f3fdf5b2eb463968dbd9d19fe1085dee136ed74015e444f5844e50a"
+    }
+  },
+  "boxInfoTrackingStartSetByTransplantNoDate": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e1ecc85ac56861456702f60d587c4389a33d4bfca931951caebcdc95d0c77d19"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e1ecc85ac56861456702f60d587c4389a33d4bfca931951caebcdc95d0c77d19"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "41cd45f84533295fd69e8b4aa8d9f8321fe1fb3216032c2f00ef17e42f03ccac"
+    }
+  },
+  "boxInfoTrackingStartUnknown": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "8a392242ec9bde7b45e36d56d809662838b7490504b7cda35b35453f712285dd"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "8a392242ec9bde7b45e36d56d809662838b7490504b7cda35b35453f712285dd"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4658188df7b46c113bc0571541d5a8375eec9548316373459826596cdb6baa3d"
+    }
+  },
+  "boxInfoTrackingStartUnknownNoRecord": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "7e6eaefaea83e3a0c572f9a61958e86b04843a4dfbe6bc999f459fe57d19c528"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "7e6eaefaea83e3a0c572f9a61958e86b04843a4dfbe6bc999f459fe57d19c528"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "eefd4a3fcf8bc021adb15121719c5cac9924ca0e549dc9cde3cda83b54645d49"
+    }
+  },
+  "boxInfoTransferred": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "3e1dda27ed1b06a7b283e47fe17539d1c7183c64d9b8e973b830014c5d69fb09"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "3e1dda27ed1b06a7b283e47fe17539d1c7183c64d9b8e973b830014c5d69fb09"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "531f0fde14ced1eb566f875ea23ea3e386454445fddcd6748ae8d72742a2bdf9"
+    }
+  },
+  "boxModificationsEmpty": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "27861cb99ae0a2811a8b4238e8ca897fd4e1356ef90944f8c34e38ecf3228ee3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "27861cb99ae0a2811a8b4238e8ca897fd4e1356ef90944f8c34e38ecf3228ee3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1589e276e9476455058dbcc679e7a3a468ce1fb218e66fb40d89e41b28d3ccf8"
+    }
+  },
+  "boxModificationsErrorTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b47db7d79a5c2db58333e6a48c1e979ff06beca487a8a181919ca6f7c0962a97"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b47db7d79a5c2db58333e6a48c1e979ff06beca487a8a181919ca6f7c0962a97"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f60190a31acad5e684f330867640b3965774e6946fb02b3e93b7d942e51a2176"
+    }
+  },
+  "boxModificationsRefreshing": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b3bc3a2c00061f70ff57977237066134c06d60fd2a4e9c84ae38bc1557a859ea"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b3bc3a2c00061f70ff57977237066134c06d60fd2a4e9c84ae38bc1557a859ea"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "a6bab7b773c7667fb03b13c95936691aca733f904462394f9af9df7dee2e8c94"
     }
   },
   "boxNotFound": {

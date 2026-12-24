@@ -2,7 +2,7 @@
 
 ## Identifiers: Local ID and Global ID
 
-Despite its technical name, `Box.global_code` is the institution's **Local ID** (the `AAA-BBB-X.YYY` code). It is unique within its institution only (`cultures.0037_per_institution_code_namespaces`), never across institutions; it is neither renamed nor changed. The **Global ID** is a permanent UUID that identifies the same physical Box across institutions and remains globally unique everywhere: the `BoxGlobalIdentity` registry (unique `global_id`) and the nullable `Box.global_identity` foreign key (`global_id` column). Several institutional records can reference the same identity. The database allows at most one live record (`merged_into IS NULL`) per institution and identity.
+Despite its technical name, `Box.global_code` is the institution's **Local ID** (the `AAA-BBB-X.YYY` code). It is unique within its institution only (`cultures.0038_per_institution_code_namespaces`), never across institutions; it is neither renamed nor changed. The **Global ID** is a permanent UUID that identifies the same physical Box across institutions and remains globally unique everywhere: the `BoxGlobalIdentity` registry (unique `global_id`) and the nullable `Box.global_identity` foreign key (`global_id` column). Several institutional records can reference the same identity. The database allows at most one live record (`merged_into IS NULL`) per institution and identity.
 
 - Allocation: only `create_automatic_box` and `create_subculture` allocate a Global ID. Each child receives a new identity. Reassigning Species/Strain does not change the Global ID. Historical imports, Transfer v1, and other technical creation paths leave it `NULL`.
 - Permanence: once assigned, the Global ID cannot be changed or cleared (`Box.save()` + SQL triggers); the registry is immutable.
@@ -45,6 +45,80 @@ Deactivating an active box requires the reason specified by the model. It closes
 Reactivating an inactive box requires an explicitly selected active zone in the same institution. This opens a new location period; the old location is never restored automatically.
 
 Historical status review from `pending_review -> active` exceptionally allows a box with no location. This exception does not apply to normal manual creation or reactivation. Such a box must remain identifiable as active with no location until one is assigned explicitly.
+
+### Inactive-status repairs
+
+`plan_inactive_status_repair` previews one exact inactive audit in the active
+institution. `apply_inactive_status_repair` takes the same selection and the
+preview fingerprint. The service revalidates the Admin and the plan under the
+local ID registry, box, movement, and location-period locks, in that order.
+Existing historical writers share the registry and box lock. The transaction
+writes the changed state and one `box_inactive_status_repaired` receipt; it does
+not change existing audit rows. The receipt is visible in the journals and box
+Modifications, but is not a journal correction.
+
+The preview returns the exact before/after box, period, movement, and audit
+changes. A same-location repair joins the periods and relinks the next movement
+when its endpoints are proven. Only the origin link and revision change; the
+receipt records the link before and after. A different-location repair retains
+the original reactivation timestamp and author, proves the next departure by
+the same rule, and refuses an occupied Paris ISO week. The repaired qualification
+starts on the recorded Paris date, with the period stored from UTC midnight so
+UTC daily temperatures do not show the location on the previous date. A corrected
+stop date is the last tracked day, inclusive; the period closes at the following
+Paris midnight.
+
+#### Repair routes
+
+Three routes expose the service; no screen uses them yet. Each requires the
+`X-Organization-Id` header, looks the box up in that institution first (another
+institution's box, or a merged source box, is `404`), then requires an Admin of
+it or a platform superuser (`403 inactive_repair_forbidden`) before any repair
+query. Responses are `no-store`.
+
+- `GET /api/boxes/<box_id>/inactive-status-repairs/` lists the box's lifecycle
+  events that have a repair today: `audit_id`, `transition`, Paris `date`, and
+  `operations` (`cancel_deactivation`, `cancel_pair`, `qualify_active`,
+  `extend_to_date`). Each option is a full service plan, so this is a separate
+  read and not part of the box detail or lists, which keep their query budgets.
+  The probe uses today for `extend_to_date` (the latest end meets the fewest
+  records and transplants) and any active location for `qualify_active`; the
+  preview of the exact date or location still decides.
+- `GET .../inactive-status-repairs/preview/?stop_audit_id=&operation=` with
+  `end_on` (`YYYY-MM-DD`) for `extend_to_date` or `zone_id` for
+  `qualify_active` writes nothing, audits and session included. It returns the
+  `fingerprint` and an explanation: `status.before` and `status.after` (status,
+  location, `deactivated_on`, stop reason), `events` (each lifecycle audit
+  `removed` or `changed`, with its instant), `periods` (`changed`, `removed` or
+  `created`, with location and instants), and `movements` (the reactivation
+  `removed` or `reclassified`, and the next departure `relinked` or
+  `unchanged`, with its unchanged date, locations and note). After
+  `extend_to_date`, `deactivated_on` is the last tracked day and the period
+  ends at the following Paris midnight. Locations are named only inside the
+  institution.
+- `POST .../inactive-status-repairs/apply/` takes the same selection as JSON
+  integers and the `expected_fingerprint`, and returns `receipt_id`,
+  `operation`, `stop_audit_id`, `fingerprint` and `replayed`. A changed history
+  returns `409 inactive_repair_stale`. The same caller repeating an applied
+  request gets `200` with `replayed: true` and the original receipt; nothing is
+  written again. Another admin repeating it gets `409 inactive_repair_stale`.
+
+Refusals return `code` and `detail`, plus the blocking fact with its date when
+there is one:
+
+| Code | Status | Facts |
+|---|---|---|
+| `inactive_repair_invalid` | 400 | Missing or malformed selection or fingerprint. |
+| `inactive_repair_zone_invalid` | 400 | None: the location is never echoed. |
+| `inactive_repair_end_invalid` | 400 | `stopped_on`, `latest_end_on` |
+| `box_transferred` | 409 | None. |
+| `inactive_repair_merged`, `inactive_repair_unproven`, `inactive_repair_stale` | 409 | None. |
+| `inactive_repair_pair_required` | 409 | `blocking_event` (`audit_id`, `transition`, `date`) |
+| `inactive_repair_movement_conflict` | 409 | `blocking_movement` (`id`, `kind`, `date`) |
+| `box_movement_week_conflict` | 409 | `conflicting_movement_id`, `iso_week_start`, `iso_year`, `iso_week`, `blocking_movement` |
+| `inactive_repair_historical_movement` | 409 | `blocking_historical_movement` (`id`, `iso_year`, `iso_week`, `week_start`) |
+| `inactive_repair_record_conflict` | 409 | `blocking_record` (`id`, `date`, `week_start`, `temporal_precision`) |
+| `inactive_repair_transplant_conflict` | 409 | `blocking_transplant` (`id`, `date`) |
 
 ## Transferred boxes
 
@@ -99,14 +173,15 @@ New movements reference the periods they wrote (`origin_location`, `destination_
 
 ## Correcting a movement
 
-`PATCH /api/boxes/<box_id>/movements/<id>/` (service `movement_corrections.correct_box_movement`) requires `expected_revision` and at least one of `notes`, `moved_at`, or `to_thermal_zone_id`. Active Admins and Technicians in the institution may correct movements, without a time limit or original-author restriction. The original ID, kind, and author are retained. Every correction increments `revision` and adds an `AuditLog` (`event: box_movement_correction`) with before and after values, affected periods, and any change to the current zone. No movement is created, deleted, or merged. The correction response and audit mask foreign zone identities. A masked response is not a request to clear the destination: an omitted destination leaves the stored zone unchanged, and an explicit `null` destination is invalid.
+`PATCH /api/boxes/<box_id>/movements/<id>/` (service `movement_corrections.correct_box_movement`) requires `expected_revision` and at least one of `notes`, `moved_at`, `date`, or `to_thermal_zone_id`. Active Admins and Technicians in the institution may correct movements, without a time limit or original-author restriction. The original ID, kind, and author are retained. Every correction increments `revision` and adds an `AuditLog` (`event: box_movement_correction`) with before and after values, affected periods, and any change to the current zone. No movement is created, deleted, or merged. The correction response and audit mask foreign zone identities. A masked response is not a request to clear the destination: an omitted destination leaves the stored zone unchanged, and an explicit `null` destination is invalid.
 
 - Notes: always correctable, including for `unclassified`. Only a proven copy in the destination period is updated to match.
-- Date: only for `ordinary` movements with consistent links, and only within the movement's original Europe/Paris ISO week (Monday 00:00 to Sunday 23:59:59, `400 movement_date_outside_week`; never another week, even if free). It must be strictly between the start of the origin period and the end of the destination period, never in the future, with no other movement or overlapping period. `iso_week_start` remains consistent.
+- Date: only for `ordinary` movements with consistent links. `moved_at` stays within the movement's original Europe/Paris ISO week (Monday 00:00 to Sunday 23:59:59, `400 movement_date_outside_week`). It must be strictly between the start of the origin period and the end of the destination period, never in the future, with no other movement or overlapping period. `iso_week_start` remains consistent.
+- Another week: active institution Admins only (`403 movement_week_correction_forbidden`, rechecked under the box lock). Send a local ISO `date` (`YYYY-MM-DD`) instead of `moved_at`; the movement is stored at noon Europe/Paris. The date must fall in another ISO week (`400 movement_date_same_week`) and follows the past insertion bounds: never in the future (`400 movement_date_in_future`), not before the first box record (`movement_before_creation`), not on an inactive date (`movement_box_inactive`) or across a lifecycle event (`movement_lifecycle_barrier`), no other movement of any kind in that week, including one with unestablished provenance (`box_movement_week_conflict` with `conflicting_movement_id`), and no reconstructed evidence on either linked period (`movement_historical_evidence`). The movement stays between its previous and next movements and is never reordered: `movement_chronology_conflict` then carries `blocking_movement` (`id`, `kind`, Paris `date`). Both linked periods, `iso_week_start`, the movement `revision`, and the box `movement_history_revision` advance together; the audit is the same `box_movement_correction` with `changed_fields: ["moved_at"]`. A legacy movement without recorded period links keeps `movement_period_link_missing`. The history readers replay the correction and keep the evidence of the movement and of its neighbours.
 - Destination: only for the terminal movement (open and current destination period, active box, no later movement). It updates the period and the current pointer. Allowed for `ordinary`, `initial_location`, `qualification`, `reactivation`, and `unclassified` with a recorded, consistent destination-period link. A legacy movement without a link (`has_destination_link` false) is limited to notes. No link is reconstructed.
 - The API exposes `has_origin_link` / `has_destination_link` (booleans, not IDs) so the UI does not offer fields it knows will be rejected.
 
-`409` rejections: `box_movement_changed`, `box_movement_week_conflict`, `movement_provenance_unresolved`, `movement_date_not_correctable`, `movement_period_link_missing`, `movement_period_mismatch`, `movement_period_overlap`, `movement_chronology_conflict`, `movement_not_terminal`. `400` rejections: validation, `movement_same_zone`, `movement_date_in_future`, `movement_correction_no_change`. The generic Django admin is read-only for `BoxMovement` and `BoxLocation`, and `Box.thermal_zone` cannot be edited there for an existing box.
+`409` rejections: `box_movement_changed`, `box_movement_week_conflict`, `movement_provenance_unresolved`, `movement_date_not_correctable`, `movement_period_link_missing`, `movement_period_mismatch`, `movement_period_overlap`, `movement_chronology_conflict`, `movement_not_terminal`, and for another week `movement_before_creation`, `movement_box_inactive`, `movement_lifecycle_barrier`, `movement_lifecycle_unproven`, `movement_historical_evidence`. `400` rejections: validation, `movement_same_zone`, `movement_date_in_future`, `movement_date_outside_week`, `movement_date_same_week`, `movement_correction_no_change`. The generic Django admin is read-only for `BoxMovement` and `BoxLocation`, and `Box.thermal_zone` cannot be edited there for an existing box.
 
 ## Inserting a past movement
 

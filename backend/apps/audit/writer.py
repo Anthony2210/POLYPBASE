@@ -125,6 +125,39 @@ def write_box_movement_inserted(*, box, actor, metadata):
     return audit
 
 
+def write_box_donation_action(
+    code,
+    *,
+    organization,
+    actor,
+    action,
+    proposal_id,
+    description,
+    facts,
+    metadata,
+):
+    """Record one catalogue-validated donation proposal step audit row."""
+    envelope = prepare_audit_action(
+        code,
+        action=action,
+        object_type="box_donation_proposal",
+        facts=facts,
+    )
+    return AuditLog.objects.create(
+        organization=organization,
+        user=actor,
+        action=action,
+        object_type="box_donation_proposal",
+        object_id=str(proposal_id),
+        description=description,
+        metadata={
+            **metadata,
+            "event": code,
+            "catalogue_action": envelope,
+        },
+    )
+
+
 def write_account_security_action(code, *, actor):
     """Record an account-only event without request, credential or device details.
 

@@ -7,6 +7,7 @@ import type { QrLabelItem } from '../utils/qrLabels';
 import ModalPortal from './ModalPortal';
 
 import styles from './LabelPrintConfirmationDialog.module.css';
+import searchLabelStyles from './SearchLabel.module.css';
 
 export type LabelPrintConfirmationCopy = {
   question: string;
@@ -141,7 +142,7 @@ export default function LabelPrintConfirmationDialog({
             </>
           ) : (
             <>
-              <label className={`admin-label-search ${styles.search}`}>
+              <label className={`${searchLabelStyles.field} ${styles.search}`}>
                 <span>{copy.search}</span>
                 <input
                   ref={searchRef}

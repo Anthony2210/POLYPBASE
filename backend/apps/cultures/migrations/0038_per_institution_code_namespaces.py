@@ -33,7 +33,7 @@ def _set_pg_lock_timeout(apps, schema_editor):
     if schema_editor.connection.vendor != "postgresql":
         return
     if not schema_editor.connection.in_atomic_block:
-        raise RuntimeError("cultures.0037 must run inside a database transaction.")
+        raise RuntimeError("cultures.0038 must run inside a database transaction.")
     schema_editor.execute(f"SET LOCAL lock_timeout = '{PG_LOCK_TIMEOUT}'")
 
 
@@ -1270,7 +1270,7 @@ def refuse_lossy_reverse(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("cultures", "0036_box_transferred_status"),
+        ("cultures", "0037_box_donation_proposal_steps"),
         ("organizations", "0001_initial"),
         ("taxonomy", "0004_strain_organization"),
     ]

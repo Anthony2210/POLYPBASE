@@ -32,3 +32,31 @@ export function formatReadableUserIdentity(
     (identity.email ?? '').trim()
   );
 }
+
+// A letter with its combining marks, so a decomposed accent stays attached.
+const FIRST_LETTER = /\p{L}\p{M}*/u;
+
+function firstLetter(value: string): string {
+  const letter = value.normalize('NFC').match(FIRST_LETTER)?.[0] ?? '';
+  const upper = letter.toLocaleUpperCase('fr-FR');
+  // Keep one glyph per name: some letters expand when uppercased (ß -> SS).
+  return [...upper].length === [...letter].length ? upper : letter;
+}
+
+/**
+ * Initials for a user badge: the first letter of the first name and of the
+ * last name. Without either, falls back to the first letter of the e-mail
+ * local part, the identifier shown in place of a name (legacy usernames are
+ * not displayable). Returns an empty string when nothing is usable.
+ */
+export function getUserInitials(
+  identity: ReadableUserIdentity | null | undefined,
+): string {
+  if (!identity) return '';
+  const initials =
+    firstLetter(identity.first_name ?? '') +
+    firstLetter(identity.last_name ?? '');
+  if (initials) return initials;
+  const [localPart = ''] = (identity.email ?? '').trim().split('@');
+  return firstLetter(localPart);
+}

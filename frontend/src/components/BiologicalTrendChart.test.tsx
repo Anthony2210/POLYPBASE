@@ -189,6 +189,29 @@ describe('BiologicalTrendChart movement legend', () => {
     },
   );
 
+  it('keeps a date-only stop marker on the last tracked day inside the range', () => {
+    render(
+      <BiologicalTrendChart
+        endDate="2026-01-12"
+        events={[
+          {
+            id: 'repaired-stop',
+            kind: 'deactivation',
+            date: '2026-01-12',
+            instant: '2026-01-13T04:30:00Z',
+            displayDateOnly: true,
+            title: 'Désactivation',
+          },
+        ]}
+        labels={labels}
+        measurements={[]}
+        startDate="2026-01-01"
+      />,
+    );
+    const marker = screen.getByRole('button', { name: /^Désactivation - / });
+    expect(marker.getAttribute('aria-label')).not.toContain('UTC');
+  });
+
   it('hides recorded movement markers without hiding lifecycle markers and restores their detail', async () => {
     const user = userEvent.setup();
     const { container } = render(
