@@ -9,6 +9,7 @@ import {
   createBoxHarness,
   plain,
 } from './create-box-harness.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
 
 // Optional DNA evidence in "New box": the Box page URL rule, sent with the
 // creation intent only when filled in, and kept in the recovery envelope.
@@ -315,7 +316,9 @@ test('recovery envelope restores evidence and keeps digests of envelopes without
 });
 
 test('layout: DNA evidence sits right of the initial count and stacks in the single-column layout', () => {
-  const css = read('../src/styles/pages/pilotage.css');
+  const css = globalSelectorText(
+    read('../src/components/CreateBoxPanel.module.css'),
+  );
   assert.match(css, /\.create-box-dna-field \{\s*grid-area: dna;\s*\}/);
   assert.equal((css.match(/"initial dna"/g) ?? []).length, 3);
   assert.doesNotMatch(css, /"initial \."/);

@@ -10,6 +10,7 @@ import {
   functionNode,
   tick,
 } from './app-operation-test-harness.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
 import { pilotageHarness, searchBox } from './pilotage-test-harness.mjs';
 import { resolveStyleValues } from './resolve-style-values.mjs';
 
@@ -20,6 +21,9 @@ const pilotageSource = readSource('../src/components/PilotageView.tsx');
 const suggestionSource = readSource('../src/components/SuggestionList.tsx');
 const createBoxSource = readSource('../src/components/CreateBoxPanel.tsx');
 const pilotageCss = readSource('../src/styles/pages/pilotage.css');
+const createBoxCss = globalSelectorText(
+  readSource('../src/components/CreateBoxPanel.module.css'),
+);
 const layoutCss = readSource('../src/styles/layout.css');
 
 function loadTypeScript(relativePath) {
@@ -314,11 +318,11 @@ test('Pilotage retains the shared page frame and the phone workflow branch', () 
     /presentation === 'inline' \? \(\s*<button\s*className="create-box-toggle"/s,
   );
   assert.match(
-    pilotageCss,
+    createBoxCss,
     /\.create-box-panel:not\(\.is-modal\):has\(\.create-box-form\)\s*\{[^}]*position:\s*fixed/s,
   );
   assert.match(
-    resolveStyleValues(pilotageCss, (name) => name === '--radius-circle'),
+    resolveStyleValues(createBoxCss, (name) => name === '--radius-circle'),
     /\.create-box-toggle > span\s*\{[^}]*border-radius:\s*50%/s,
   );
 });

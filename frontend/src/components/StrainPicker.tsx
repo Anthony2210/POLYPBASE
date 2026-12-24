@@ -3,6 +3,7 @@ import { type KeyboardEvent, useMemo, useState } from 'react';
 import type { Translator } from '../i18n';
 import type { BoxStrainOption } from '../types';
 import PolypbaseIcon from './PolypbaseIcon';
+import styles from './StrainPicker.module.css';
 
 const LISTBOX_ID = 'create-box-strain-listbox';
 
@@ -121,7 +122,7 @@ export default function StrainPicker({
   }
 
   return (
-    <div className="strain-picker">
+    <div className={`strain-picker ${styles.root}`}>
       <label className="strain-picker-search">
         <PolypbaseIcon name="search" size={16} />
         <span className="sr-only">{t('createBoxStrainSearch')}</span>
