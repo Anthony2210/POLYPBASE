@@ -2,8 +2,10 @@
 
 `remove_erroneous_box_movements` is a server-side operator command for removing
 an explicitly selected, consecutive round trip from one Box. It has no UI or
-API entry point. Production use is a mutation and requires the approval and
-operational safeguards described in [deployment and operations](deployment-operations.md).
+API entry point; institution Admins remove a single wrong movement through the
+[movement removal routes](../reference/boxes-lifecycle.md#removing-a-movement),
+which share its receipt writer. Production use is a mutation and requires the
+approval and operational safeguards described in [deployment and operations](deployment-operations.md).
 
 The command accepts only Box and movement IDs, a reason, and an actor user ID.
 Do not put real identifiers, names, or production output in source control,

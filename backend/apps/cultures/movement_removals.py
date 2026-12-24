@@ -429,56 +429,17 @@ def apply_movement_removal_plan(
         origin_period.save(update_fields=["ends_at", "end_date_unknown"])
         BoxLocation.objects.filter(pk__in=removed_period_ids).delete()
 
-        zone_map = {
-            zone.pk: zone
-            for movement in selected
-            for zone in (movement.from_thermal_zone, movement.to_thermal_zone)
-            if zone is not None
-        }
-        audit_rows = []
-        for movement, movement_id in zip(selected, movement_ids_to_remove):
-            movement_snapshot = movement_snapshots_by_id[movement_id]
-            origin_zone = zone_map[movement.from_thermal_zone_id]
-            destination_zone = zone_map[movement.to_thermal_zone_id]
-            moved_date = (
-                movement.moved_at.astimezone(MOVEMENT_WEEK_TIME_ZONE).date().isoformat()
-            )
-            audit_rows.append(
-                AuditLog.objects.create(
-                    organization=box.organization,
-                    user=actor,
-                    action=AuditLog.Action.DELETION,
-                    object_type="box",
-                    object_id=box.global_code,
-                    description=f"Box movement removed: {box.global_code}",
-                    metadata={
-                        "event": "box_movement_removed",
-                        "box_id": box.pk,
-                        "movement_id": movement_id,
-                        "movement_kind": movement_snapshot["kind"],
-                        "removed_period_ids": removed_period_ids,
-                        "movement_snapshot": movement_snapshot,
-                        "period_changes": period_changes,
-                        "reason": reason.strip(),
-                        "plan_fingerprint": expected_fingerprint,
-                        "valeurs": {
-                            "ancienne_zone": origin_zone.name,
-                            "nouvelle_zone": destination_zone.name,
-                            "date_deplacement": moved_date,
-                            "note": reason.strip(),
-                        },
-                    },
-                )
-            )
-        projected = ensure_journal_projections(
-            organization_id=box.organization_id,
+        audit_rows = write_removal_audits(
+            box=box,
             actor=actor,
-            audit_ids=[audit.pk for audit in audit_rows],
+            movements=selected,
+            snapshots=[movement_snapshots_by_id[pk] for pk in movement_ids_to_remove],
+            removed_period_ids=removed_period_ids,
+            period_changes=period_changes,
+            reason=reason,
+            fingerprint=expected_fingerprint,
         )
-        if projected != len(audit_rows):
-            raise MovementRemovalRefused(
-                "The audit journal projection could not be refreshed for every removal."
-            )
+        projected = len(audit_rows)
         return {
             "box_id": box.pk,
             "movement_ids": movement_ids_to_remove,
@@ -487,3 +448,75 @@ def apply_movement_removal_plan(
             "projected_count": projected,
             "plan_fingerprint": expected_fingerprint,
         }
+
+
+def write_removal_audits(
+    *,
+    box,
+    actor,
+    movements,
+    snapshots,
+    removed_period_ids,
+    period_changes,
+    reason,
+    fingerprint,
+    extra_metadata=None,
+):
+    """Append one ``box_movement_removed`` receipt per deleted movement and project it.
+
+    The caller holds the Box lock inside the removal transaction and has
+    already deleted the rows. ``extra_metadata`` is an optional list of
+    per-movement additions; existing audits are never modified.
+    """
+    zones = {
+        zone.pk: zone
+        for movement in movements
+        for zone in (movement.from_thermal_zone, movement.to_thermal_zone)
+        if zone is not None
+    }
+    reason = reason.strip()
+    audit_rows = []
+    for index, (movement, snapshot) in enumerate(zip(movements, snapshots)):
+        origin_zone = zones.get(movement.from_thermal_zone_id)
+        destination_zone = zones[movement.to_thermal_zone_id]
+        moved_date = (
+            movement.moved_at.astimezone(MOVEMENT_WEEK_TIME_ZONE).date().isoformat()
+        )
+        audit_rows.append(
+            AuditLog.objects.create(
+                organization=box.organization,
+                user=actor,
+                action=AuditLog.Action.DELETION,
+                object_type="box",
+                object_id=box.global_code,
+                description=f"Box movement removed: {box.global_code}",
+                metadata={
+                    "event": "box_movement_removed",
+                    "box_id": box.pk,
+                    "movement_id": snapshot["id"],
+                    "movement_kind": snapshot["kind"],
+                    "removed_period_ids": removed_period_ids,
+                    "movement_snapshot": snapshot,
+                    "period_changes": period_changes,
+                    "reason": reason,
+                    "plan_fingerprint": fingerprint,
+                    "valeurs": {
+                        "ancienne_zone": origin_zone.name if origin_zone else None,
+                        "nouvelle_zone": destination_zone.name,
+                        "date_deplacement": moved_date,
+                        "note": reason,
+                    },
+                    **(extra_metadata[index] if extra_metadata else {}),
+                },
+            )
+        )
+    projected = ensure_journal_projections(
+        organization_id=box.organization_id,
+        actor=actor,
+        audit_ids=[audit.pk for audit in audit_rows],
+    )
+    if projected != len(audit_rows):
+        raise MovementRemovalRefused(
+            "The audit journal projection could not be refreshed for every removal."
+        )
+    return audit_rows
