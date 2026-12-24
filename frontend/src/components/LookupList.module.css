@@ -1,0 +1,71 @@
+/* Keep the recent-strip layout here so its tablet rules bracket the shared phone grid. */
+@layer pages {
+  :where(.root) :global(.recent-strip),
+  :where(.root) :global(.suggestion-list) {
+    display: grid;
+  }
+
+  :where(.root) :global(.recent-strip) {
+    grid-template-columns: repeat(5, minmax(130px, 1fr));
+    gap: 0;
+    overflow: hidden;
+    background: var(--color-recent-strip-surface);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root) :global(.recent-strip button),
+  :where(.root) :global(.suggestion-row) {
+    color: var(--color-ink);
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.recent-strip strong),
+  :where(.root) :global(.recent-strip small),
+  :where(.root) :global(.suggestion-row strong),
+  :where(.root) :global(.suggestion-row small) {
+    display: block;
+  }
+
+  :where(.root) :global(.recent-strip small),
+  :where(.root) :global(.suggestion-row small) {
+    color: var(--color-muted);
+  }
+
+  @media (min-width: 901px), (min-width: 760px) and (orientation: landscape) {
+    :where(.root) :global(.recent-strip) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      overflow: visible;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+    }
+  }
+
+  @media (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root) :global(.recent-strip) {
+      grid-template-columns: repeat(5, minmax(110px, 1fr));
+    }
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(.suggestion-list),
+    :where(.root) :global(.recent-strip) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+
+  @media (min-width: 760px) and (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root) :global(.recent-strip) {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-2);
+    }
+  }
+}

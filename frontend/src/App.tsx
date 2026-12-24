@@ -62,7 +62,9 @@ import {
   RouteErrorBoundary,
   SessionExpiredScreen,
 } from './components/states';
+import styles from './App.module.css';
 import CreateBoxPanel from './components/CreateBoxPanel';
+import createBoxStyles from './components/CreateBoxPanel.module.css';
 import DemoModeBanner from './components/DemoModeBanner';
 import PilotageView from './components/PilotageView';
 import LoginPage from './components/LoginPage';
@@ -3794,7 +3796,7 @@ export default function App() {
 
   return (
     <main
-      className={`app-shell${isEffectiveCollapsed ? ' is-sidebar-collapsed' : ''}${isTabletLayout ? ' is-tablet-rail' : ''}`}
+      className={`app-shell${isEffectiveCollapsed ? ' is-sidebar-collapsed' : ''}${isTabletLayout ? ' is-tablet-rail' : ''} ${createBoxStyles.root}`}
     >
       <aside
         className={isEffectiveCollapsed ? 'sidebar is-collapsed' : 'sidebar'}
@@ -3901,7 +3903,7 @@ export default function App() {
           <header
             className={
               activeTab === 'pilotage'
-                ? 'page-heading pilotage-page-heading'
+                ? `page-heading pilotage-page-heading ${styles.root}`
                 : activeTab === 'admin'
                   ? 'page-heading admin-page-heading'
                   : 'page-heading'

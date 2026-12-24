@@ -44,12 +44,19 @@ const presentationModules = {
   ...runtimeModules,
   './PolypbaseIcon': { default: PolypbaseIcon },
 };
+const lookupStyles = { default: { root: 'lookup-root' } };
+const resultStyles = { default: { root: 'result-root' } };
 const boxFunctions = {
-  BoxSearchStatus: loadComponent('BoxSearchStatus', runtimeModules),
+  BoxSearchStatus: loadComponent('BoxSearchStatus', {
+    ...runtimeModules,
+    './BoxSearchResults.module.css': resultStyles,
+  }),
   RecentAccessList: loadComponent('RecentAccessList', {
     ...presentationModules,
+    './LookupList.module.css': lookupStyles,
     './RecentAccessList.module.css': {
       default: {
+        root: 'recent-root',
         compact: 'compact',
         compactPanel: 'compactPanel',
         loadingCard: 'loadingCard',
@@ -66,6 +73,8 @@ const boxFunctions = {
     ...presentationModules,
     react: { useEffect: noop, useRef: (initial) => ({ current: initial }) },
     './BoxSearch.css': {},
+    './BoxSearchResults.module.css': resultStyles,
+    './LookupList.module.css': lookupStyles,
     '../utils/boxLookup': { getMatchedFormerCode: () => null },
     '../utils/dateFormat': dateFormatExports,
     './BoxSearchResultStatus': {

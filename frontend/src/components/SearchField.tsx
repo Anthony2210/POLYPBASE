@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react';
 
 import PolypbaseIcon from './PolypbaseIcon';
+import styles from './SearchField.module.css';
 
 type SearchFieldLabels = {
   label: string;
@@ -38,8 +39,8 @@ export default function SearchField({
     <form
       className={
         variant === 'control-deck'
-          ? 'search-field is-control-deck'
-          : 'search-field'
+          ? `search-field is-control-deck ${styles.root}`
+          : `search-field ${styles.root}`
       }
       onSubmit={(event) => {
         event.preventDefault();

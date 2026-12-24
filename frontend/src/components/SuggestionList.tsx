@@ -4,7 +4,9 @@ import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
 import { getMatchedFormerCode } from '../utils/boxLookup';
 import { formatDisplayDate } from '../utils/dateFormat';
+import styles from './BoxSearchResults.module.css';
 import BoxSearchResultStatus from './BoxSearchResultStatus';
+import listStyles from './LookupList.module.css';
 import PolypbaseIcon from './PolypbaseIcon';
 import './BoxSearch.css';
 
@@ -59,7 +61,9 @@ export default function SuggestionList({
   return (
     <section
       className={
-        isPhoneLayout ? 'suggestion-panel is-phone' : 'suggestion-panel'
+        isPhoneLayout
+          ? `suggestion-panel is-phone ${styles.root} ${listStyles.root}`
+          : `suggestion-panel ${styles.root} ${listStyles.root}`
       }
       aria-label={heading}
     >

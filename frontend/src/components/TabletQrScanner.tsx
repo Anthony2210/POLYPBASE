@@ -9,6 +9,7 @@ import {
   getBoxIdFromQrValue,
   getGlobalBoxIdFromQrValue,
 } from '../utils/qrScanner';
+import styles from './TabletQrScanner.module.css';
 
 export type TabletQrScannerLabels = {
   found: string;
@@ -163,7 +164,9 @@ export default function TabletQrScanner({
   return (
     <section
       className={
-        isScanning ? 'tablet-scanner-panel is-scanning' : 'tablet-scanner-panel'
+        isScanning
+          ? `tablet-scanner-panel is-scanning ${styles.root}`
+          : `tablet-scanner-panel ${styles.root}`
       }
     >
       <button
