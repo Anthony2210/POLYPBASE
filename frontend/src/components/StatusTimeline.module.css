@@ -38,17 +38,17 @@
     border-radius: var(--radius-sm);
   }
 
-  .bar[data-status='active'] {
+  .bar[data-status="active"] {
     color: var(--color-on-solid);
     background: var(--color-feedback-success);
   }
 
-  .bar[data-status='stopped'] {
+  .bar[data-status="stopped"] {
     color: var(--color-on-solid);
     background: var(--color-ink-soft);
   }
 
-  .bar[data-status='unknown'] {
+  .bar[data-status="unknown"] {
     color: var(--color-ink);
     background: var(--color-surface);
     border: 2px dashed var(--color-ink-soft);
@@ -86,7 +86,7 @@
     width: 2px;
     height: var(--space-2);
     background: var(--color-ink);
-    content: '';
+    content: "";
   }
 
   .change[data-pending] {

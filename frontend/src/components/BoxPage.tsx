@@ -5,6 +5,7 @@ import {
   type FormEvent,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -52,6 +53,13 @@ import QrLabelModal from './QrLabelModal';
 import ReadingComment from './ReadingComment';
 import SubcultureModal from './SubcultureModal';
 import { useBoxModifications } from '../hooks/useBoxModifications';
+import { useInactiveStatusRepairs } from '../hooks/useInactiveStatusRepairs';
+import type {
+  InactiveStatusRepairApplyPayload,
+  InactiveStatusRepairEvent,
+  InactiveStatusRepairReceipt,
+} from '../utils/inactiveStatusRepair';
+import InactiveStatusRepairDialog from './InactiveStatusRepairDialog';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import type {
@@ -147,6 +155,7 @@ export default function BoxPage({
   onMoveBox,
   onDeactivateBox,
   onReactivateBox,
+  onRepairInactiveStatus,
   onLoadLineageGraph,
   measurementPrefill,
   onMeasurementPrefillConsumed,
@@ -209,6 +218,11 @@ export default function BoxPage({
     boxId: number,
     payload: BoxActivatePayload,
   ) => Promise<void>;
+  /** Applies a previewed inactive-status repair; absent where none is offered. */
+  onRepairInactiveStatus?: (
+    boxId: number,
+    payload: InactiveStatusRepairApplyPayload,
+  ) => Promise<InactiveStatusRepairReceipt>;
   onLoadLineageGraph: (boxId: number) => Promise<LineageGraph>;
   measurementPrefill: MeasurementCorrectionHandle | null;
   onMeasurementPrefillConsumed: () => void;
@@ -308,6 +322,32 @@ export default function BoxPage({
   });
   const showModificationsTab =
     canViewModifications && modifications.totalCount > 0;
+  // The interface offers repairs to Admins on desktop only; Django rechecks the Admin.
+  const canRepairInactiveStatus =
+    box != null &&
+    isDesktopApp &&
+    !isBoxTransferred &&
+    onRepairInactiveStatus != null &&
+    activeOrganizationId === box.organization.id &&
+    userHasAdminRole(profile, box.organization.id);
+  const [repairRefreshToken, setRepairRefreshToken] = useState(0);
+  const repairHistoryKey = box && 'movements' in box ? box.movements : box?.id;
+  const repairRefreshKey = useMemo(
+    () => ({ repairHistoryKey, repairRefreshToken }),
+    [repairHistoryKey, repairRefreshToken],
+  );
+  const inactiveStatusRepairs = useInactiveStatusRepairs(
+    box?.id,
+    canRepairInactiveStatus && activeInsightTab === 'details',
+    repairRefreshKey,
+  );
+  const [repairRequest, setRepairRequest] = useState<{
+    boxId: number;
+    organizationId: number;
+    event: InactiveStatusRepairEvent;
+  } | null>(null);
+  const [repairSaved, setRepairSaved] = useState<number | null>(null);
+  const insightsSectionRef = useRef<HTMLElement>(null);
   const canCreateMeasurement =
     box && 'can_create_measurement' in box ? box.can_create_measurement : false;
   const isBoxActive = box?.status === 'active';
@@ -1513,7 +1553,10 @@ export default function BoxPage({
             t={t}
           />
 
-          <section className="box-insights-section">
+          <section className="box-insights-section" ref={insightsSectionRef}>
+            <p className="sr-only" role="status">
+              {repairSaved === box.id ? t('movementSaved') : ''}
+            </p>
             <Suspense
               fallback={<LoadingState label={t('loading')} shape="chart" />}
             >
@@ -1552,6 +1595,23 @@ export default function BoxPage({
                 onCorrectMovement={(movementId, returnFocus) =>
                   setMovementCorrectionRequest({ movementId, returnFocus })
                 }
+                inactiveStatusRepairs={
+                  canRepairInactiveStatus
+                    ? inactiveStatusRepairs.events
+                    : undefined
+                }
+                onRepairInactiveStatus={
+                  canRepairInactiveStatus
+                    ? (event) => {
+                        setRepairSaved(null);
+                        setRepairRequest({
+                          boxId: box.id,
+                          organizationId: box.organization.id,
+                          event,
+                        });
+                      }
+                    : undefined
+                }
                 onLoadLineageGraph={handleLoadLineageGraph}
                 onSelectBox={onOpenBox}
                 onSelectTab={setActiveInsightTab}
@@ -1560,6 +1620,39 @@ export default function BoxPage({
             </Suspense>
           </section>
         </div>
+
+        {repairRequest &&
+        canRepairInactiveStatus &&
+        repairRequest.boxId === box.id &&
+        repairRequest.organizationId === box.organization.id ? (
+          <InactiveStatusRepairDialog
+            key={`${repairRequest.organizationId}:${repairRequest.boxId}:${repairRequest.event.audit_id}`}
+            boxId={repairRequest.boxId}
+            event={repairRequest.event}
+            zones={zones.filter(
+              (zone) => zone.organization.id === repairRequest.organizationId,
+            )}
+            t={t}
+            onApply={(payload) =>
+              onRepairInactiveStatus(repairRequest.boxId, payload)
+            }
+            onApplied={() => {
+              setRepairRequest(null);
+              setRepairSaved(repairRequest.boxId);
+              setModificationsRefreshToken((value) => value + 1);
+              setRepairRefreshToken((value) => value + 1);
+              // The repaired row and its menu leave the list: focus the Details tab.
+              requestAnimationFrame(() =>
+                insightsSectionRef.current
+                  ?.querySelector<HTMLElement>(
+                    '[role="tab"][aria-selected="true"]',
+                  )
+                  ?.focus(),
+              );
+            }}
+            onClose={() => setRepairRequest(null)}
+          />
+        ) : null}
 
         {isMoveOpen ? (
           <MoveBoxModal

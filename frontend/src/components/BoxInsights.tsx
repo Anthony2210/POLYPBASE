@@ -20,6 +20,7 @@ import type {
 } from '../types';
 import { createTranslator, type Language, type Translator } from '../i18n';
 import type { BiologicalTimelineEntry } from '../utils/biologicalTimeline';
+import type { InactiveStatusRepairEvent } from '../utils/inactiveStatusRepair';
 
 import type { getBoxInsightsLabels } from '../utils/presentationLabels';
 import { useBoxHistory } from '../hooks/useBoxHistory';
@@ -54,6 +55,8 @@ export default function BoxInsights({
   modifications,
   showModificationsTab = false,
   onCorrectMovement,
+  inactiveStatusRepairs,
+  onRepairInactiveStatus,
   onLoadLineageGraph,
   onSelectBox,
   onSelectTab,
@@ -79,6 +82,11 @@ export default function BoxInsights({
   showModificationsTab?: boolean;
   onCorrectMovement?: (
     movementId: number,
+    returnFocus: HTMLButtonElement,
+  ) => void;
+  inactiveStatusRepairs?: readonly InactiveStatusRepairEvent[];
+  onRepairInactiveStatus?: (
+    event: InactiveStatusRepairEvent,
     returnFocus: HTMLButtonElement,
   ) => void;
   onLoadLineageGraph: () => void;
@@ -241,6 +249,8 @@ export default function BoxInsights({
             timeline={biologicalTimeline}
             correctableMovementIds={correctableMovementIds}
             onCorrectMovement={onCorrectMovement}
+            repairs={inactiveStatusRepairs}
+            onRepairStatus={onRepairInactiveStatus}
             onSelectBox={onSelectBox}
           />
         </div>

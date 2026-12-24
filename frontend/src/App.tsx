@@ -171,6 +171,10 @@ import {
 import type { QrLabelItem } from './utils/qrLabels';
 import type { BoxDetailsPayload } from './utils/boxDetailsEdit';
 import { isBoxLocationChangedError } from './utils/boxErrors';
+import type {
+  InactiveStatusRepairApplyPayload,
+  InactiveStatusRepairReceipt,
+} from './utils/inactiveStatusRepair';
 import { isRouteRequestCurrent } from './utils/routeSafety';
 import { isSharedPath, navigateShared } from './utils/boxSharing';
 
@@ -3317,6 +3321,49 @@ export default function App() {
     assertCurrent();
   }
 
+  /**
+   * Apply a previewed inactive-status repair, then refresh the box, its lists
+   * and location counts. The route returns a receipt, not the box, and a
+   * replayed request returns the original receipt without writing again.
+   */
+  async function repairInactiveStatus(
+    boxId: number,
+    payload: InactiveStatusRepairApplyPayload,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation(true);
+    const receipt = await apiPost<InactiveStatusRepairReceipt>(
+      `/api/boxes/${boxId}/inactive-status-repairs/apply/`,
+      payload,
+    );
+    assertCurrent();
+    const publication = commit(boxId);
+    await refreshAfterMutation(
+      async () => {
+        const {
+          apiGet,
+          setData,
+          assertCurrent: assertReadCurrent,
+        } = getOperationRequests(operationGeneration);
+        const [detail] = await Promise.all([
+          apiGet<BoxDetail>(`/api/boxes/${boxId}/`),
+          refreshZones('/api/thermal-zones/'),
+        ]);
+        assertReadCurrent();
+        setData((current) => ({
+          ...mergeBoxDetail(current, detail),
+          overview: null,
+          exportOptions: null,
+        }));
+      },
+      assertCurrent,
+      publication.isCurrent,
+    );
+    assertCurrent();
+    return receipt;
+  }
+
   async function qualifyBox(boxId: number, payload: BoxQualifyPayload) {
     const { apiPost, assertCurrent } =
       getOperationRequests(operationGeneration);
@@ -4016,6 +4063,7 @@ export default function App() {
                     onMoveBox={moveBox}
                     onDeactivateBox={deactivateBox}
                     onReactivateBox={reactivateBox}
+                    onRepairInactiveStatus={repairInactiveStatus}
                     onLoadLineageGraph={loadLineageGraph}
                     measurementPrefill={measurementPrefill}
                     onMeasurementPrefillConsumed={() =>

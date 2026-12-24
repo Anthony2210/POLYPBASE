@@ -1,0 +1,77 @@
+@layer components {
+  .title {
+    font-size: var(--font-size-ui-150);
+  }
+
+  .choices {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* The border width never changes: selection must not move anything. */
+  .choice {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  .choice[data-selected] {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-selected-inset);
+  }
+
+  .choiceLabel {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--touch-target);
+    cursor: pointer;
+  }
+
+  .choiceTitle {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-115);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .kept {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-100);
+  }
+
+  .kept svg {
+    flex: none;
+    color: var(--color-feedback-success);
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-100);
+  }
+
+  /* Reserved room so a status or refusal never pushes the buttons. */
+  .message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: calc(2 * var(--control-height));
+  }
+
+  .message p {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: var(--font-size-ui-100);
+  }
+}

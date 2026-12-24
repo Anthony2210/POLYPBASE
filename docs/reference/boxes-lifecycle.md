@@ -70,7 +70,8 @@ Paris midnight.
 
 #### Repair routes
 
-Three routes expose the service; no screen uses them yet. Each requires the
+Three routes expose the service; the box Details tab uses them (see
+[Repair screen](#repair-screen)). Each requires the
 `X-Organization-Id` header, looks the box up in that institution first (another
 institution's box, or a merged source box, is `404`), then requires an Admin of
 it or a platform superuser (`403 inactive_repair_forbidden`) before any repair
@@ -119,6 +120,24 @@ there is one:
 | `inactive_repair_historical_movement` | 409 | `blocking_historical_movement` (`id`, `iso_year`, `iso_week`, `week_start`) |
 | `inactive_repair_record_conflict` | 409 | `blocking_record` (`id`, `date`, `week_start`, `temporal_precision`) |
 | `inactive_repair_transplant_conflict` | 409 | `blocking_transplant` (`id`, `date`) |
+
+#### Repair screen
+
+Only an Admin on desktop sees it. The list is read only while the Details tab
+is open; a loading or failed list offers no repair and never blocks Details. A
+deactivation row, or a "classified inactive" row, gets "Correct this
+deactivation" in its menu only when the list names its audit. The classified
+row is otherwise hidden, as before, and disappears once repaired.
+
+The dialog asks one question per case: stopped then restarted (`cancel_pair`),
+still inactive (`cancel_deactivation` or `extend_to_date`, chosen by the
+Admin), or classified inactive (`qualify_active`, with a required location
+that is never preselected). Its `StatusTimeline` bars show order, not
+duration. Every date, location and timeline comes from the preview of the
+exact selection; Apply sends that preview's fingerprint. A stale answer says
+the history changed and reloads the preview; the Admin applies again. After
+success, the box detail, lists, locations, Details, chart and Journal tab are
+refreshed.
 
 ## Transferred boxes
 

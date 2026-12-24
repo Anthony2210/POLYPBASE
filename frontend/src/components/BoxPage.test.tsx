@@ -13,6 +13,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api/client';
 import * as boxHistory from '../hooks/useBoxHistory';
+import * as inactiveStatusRepairs from '../hooks/useInactiveStatusRepairs';
 import { createTranslator } from '../i18n';
 import type {
   BiologicalMeasurement,
@@ -185,6 +186,7 @@ async function renderBoxPageView({
   onUpdatePlannedWeekday = vi.fn(),
   onUpdateBoxDetails = vi.fn(async () => {}),
   onRefreshMeasurementState = vi.fn(async () => makeBoxDetail()),
+  onRepairInactiveStatus,
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
@@ -202,12 +204,19 @@ async function renderBoxPageView({
   onRefreshMeasurementState?: ComponentProps<
     typeof BoxPage
   >['onRefreshMeasurementState'];
+  onRepairInactiveStatus?: ComponentProps<
+    typeof BoxPage
+  >['onRepairInactiveStatus'];
 } = {}) {
-  const page = (box: BoxItem | null, isLoading = false) => (
+  const page = (
+    box: BoxItem | null,
+    isLoading = false,
+    viewer: UserProfile = profile,
+  ) => (
     <BoxPage
       box={box}
       zones={zones}
-      profile={profile}
+      profile={viewer}
       language="fr"
       qrLabelSelection={[]}
       isLoading={isLoading}
@@ -225,6 +234,7 @@ async function renderBoxPageView({
       onMoveBox={vi.fn(async () => makeBoxDetail())}
       onDeactivateBox={onDeactivateBox}
       onReactivateBox={onReactivateBox}
+      onRepairInactiveStatus={onRepairInactiveStatus}
       onLoadLineageGraph={vi.fn()}
       measurementPrefill={measurementPrefill}
       onMeasurementPrefillConsumed={vi.fn()}
@@ -255,6 +265,8 @@ async function renderBoxPageView({
     header,
     refreshBox: (next: BoxItem | null, isLoading = false) =>
       rerender(page(next, isLoading)),
+    changeProfile: (next: UserProfile, nextBox: BoxItem | null = box) =>
+      rerender(page(nextBox, false, next)),
   };
 }
 
@@ -2222,6 +2234,183 @@ describe('BoxPage last comment', () => {
         expect(edit.textContent).toBe('');
       }
       cleanup();
+    }
+  });
+});
+
+describe('BoxPage inactive status repairs', () => {
+  const t = createTranslator('fr');
+  const admin = makeProfile({
+    memberships: [
+      {
+        organization,
+        role: 'admin',
+        role_label: 'Administrateur',
+        is_responsable: false,
+      },
+    ],
+  });
+  const repairEvent = {
+    audit_id: 51,
+    transition: 'active->inactive',
+    date: '2026-04-10',
+    operations: ['cancel_deactivation' as const],
+  };
+  const deactivation: HistoryEvent = {
+    id: 'lifecycle:51',
+    kind: 'deactivation',
+    temporal_precision: 'exact',
+    occurred_at: '2026-04-10T08:00:00Z',
+    iso_year: null,
+    iso_week: null,
+    from_thermal_zone: { id: 2, name: 'Armoire 4' },
+    to_thermal_zone: null,
+    actor: null,
+    provenance: 'lifecycle_audit',
+    evidence: { audit_id: 51 },
+    reconciliation_status: 'recorded',
+    recorded_movement_id: null,
+    can_correct: false,
+    notes: '',
+  };
+  const inactiveBox = () =>
+    ({
+      ...makeBoxDetail(),
+      status: 'inactive',
+      thermal_zone: null,
+      movements: [],
+      locations: [],
+    }) as unknown as BoxItem;
+
+  function spyHooks() {
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [deactivation],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    const repairs = vi
+      .spyOn(inactiveStatusRepairs, 'useInactiveStatusRepairs')
+      .mockImplementation((_boxId, enabled) => ({
+        events: enabled ? [repairEvent] : [],
+        loading: false,
+        failed: false,
+      }));
+    // Keep the dialog's preview read pending: these tests cover gating only.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => new Promise(() => {}));
+    return () => {
+      history.mockRestore();
+      repairs.mockRestore();
+      fetchSpy.mockRestore();
+    };
+  }
+
+  const enabledCalls = (spy: unknown) =>
+    (spy as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[1]);
+
+  it('loads repairs only for an Admin on desktop with Details open', async () => {
+    layout = 'desktop';
+    const restore = spyHooks();
+    try {
+      const view = await renderBoxPageView({
+        box: inactiveBox(),
+        profile: admin,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      const hook = inactiveStatusRepairs.useInactiveStatusRepairs;
+      expect(enabledCalls(hook)).not.toContain(true);
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(enabledCalls(hook).slice(-1)[0]).toBe(true);
+      const row = screen.getByRole('row', { name: /Désactivation/ });
+      await userEvent.click(
+        within(row).getByRole('button', { name: t('boxHeaderMoreActions') }),
+      );
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('boxLifecycleRepairAction') }),
+      );
+      expect(
+        screen.getByRole('dialog', {
+          name: t('boxLifecycleRepairInactiveTitle'),
+        }),
+      ).toBeTruthy();
+
+      // A role change closes the dialog and stops the reads.
+      view.changeProfile(makeProfile());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(enabledCalls(hook).slice(-1)[0]).toBe(false);
+      expect(
+        screen.queryByRole('button', { name: t('boxHeaderMoreActions') }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('closes the dialog when another box opens', async () => {
+    layout = 'desktop';
+    const restore = spyHooks();
+    try {
+      const view = await renderBoxPageView({
+        box: inactiveBox(),
+        profile: admin,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      await userEvent.click(
+        within(screen.getByRole('row', { name: /Désactivation/ })).getByRole(
+          'button',
+          { name: t('boxHeaderMoreActions') },
+        ),
+      );
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('boxLifecycleRepairAction') }),
+      );
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      view.refreshBox({
+        ...inactiveBox(),
+        id: 18,
+        global_code: 'ATL-AAU-1.002',
+      } as BoxItem);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it.each([
+    ['a technician on desktop', 'desktop' as const, makeProfile()],
+    ['an Admin on tablet', 'tablet' as const, admin],
+  ])('never loads repairs for %s', async (_label, device, profile) => {
+    layout = device;
+    const restore = spyHooks();
+    try {
+      await renderBoxPageView({
+        box: inactiveBox(),
+        profile,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(
+        enabledCalls(inactiveStatusRepairs.useInactiveStatusRepairs),
+      ).not.toContain(true);
+      expect(
+        screen.queryByRole('menuitem', {
+          name: t('boxLifecycleRepairAction'),
+        }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
     }
   });
 });
