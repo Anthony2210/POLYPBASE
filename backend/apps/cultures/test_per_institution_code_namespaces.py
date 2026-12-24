@@ -5,17 +5,20 @@ Fixture names and codes are synthetic; no real aquarium data.
 
 from concurrent.futures import ThreadPoolExecutor
 import csv
-from datetime import date
+from datetime import date, datetime, time
+from decimal import Decimal
 from importlib import import_module
 import inspect
 from io import StringIO
 from threading import Barrier, Event
 from time import monotonic
 from unittest import skipUnless
+from unittest import mock
 from unittest.mock import patch
 import uuid
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.core.exceptions import ValidationError
 from django.db import (
     DatabaseError,
@@ -33,6 +36,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import OrganizationMembership
+from apps.audit.models import AuditJournalProjection, AuditLog
 from apps.measurements import box_1902_sql
 from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
@@ -57,16 +61,35 @@ from config.migration_test_utils import MigrationExecutor, historical_targets
 from .automatic_box_creation import create_automatic_box
 from .box_aliases import register_box_local_id_alias
 from .box_codes import allocate_box_codes
+from .box_history import box_history
+from .inactive_status_repairs import (
+    InactiveStatusRepairRefused,
+    apply_inactive_status_repair,
+    plan_inactive_status_repair,
+)
 from .models import (
     Box,
     BoxCodeNamespace,
+    BoxDonationProposal,
+    BoxLocation,
     BoxOwnershipEpisode,
     GlobalBoxIdentity,
     IdentificationTag,
     ThermalZone,
 )
 from .qr import sync_box_qr_tag
-from .services import create_subculture, resolve_current_polyp_state
+from .services import (
+    create_subculture,
+    deactivate_box,
+    reactivate_box,
+    resolve_current_polyp_state,
+)
+from .test_box_donation_steps import (
+    DonationStepsBase,
+    Role,
+    accept_url,
+    handover_url,
+)
 
 BEFORE_CULTURES = ("cultures", "0037_box_donation_proposal_steps")
 AFTER_CULTURES = ("cultures", "0038_per_institution_code_namespaces")
@@ -924,6 +947,205 @@ class PerInstitutionCodeNamespacesMigrationTests(
         # Rows remain intact after refused rollback.
         self.assertEqual(Box.objects.filter(global_code="REV-LAB-1.001").count(), 2)
         self.assertEqual(Strain.objects.filter(code="REV-LAB-1").count(), 2)
+
+    def _seed_donation_steps(self, apps):
+        """Create accepted, given and not-received (returned) 0037 proposals."""
+        Organization = apps.get_model("organizations", "Organization")
+        Box = apps.get_model("cultures", "Box")
+        Identity = apps.get_model("cultures", "GlobalBoxIdentity")
+        Episode = apps.get_model("cultures", "BoxOwnershipEpisode")
+        Proposal = apps.get_model("cultures", "BoxDonationProposal")
+        Receipt = apps.get_model("cultures", "BoxDonationTransitionReceipt")
+        source = Organization.objects.create(name="Donor lab", slug="ns-don-a")
+        destination = Organization.objects.create(name="Receiver lab", slug="ns-don-b")
+        user = apps.get_model("auth", "User").objects.create(
+            username="ns-donation-admin", email="ns-donation-admin@example.test"
+        )
+        species = apps.get_model("taxonomy", "Species").objects.create(
+            scientific_name="Donatia namespacea"
+        )
+        strain = apps.get_model("taxonomy", "Strain").objects.create(
+            species=species, organization=source, code="NSD-LAB-1"
+        )
+        zone = apps.get_model("cultures", "ThermalZone").objects.create(
+            organization=source, name="Donation bench"
+        )
+        now = timezone.now()
+        accepted = {"accepted_by_id": user.pk, "accepted_at": now}
+        handed_over = {
+            **accepted,
+            "handed_over_by_id": user.pk,
+            "handed_over_at": now,
+            "handed_over_on": date(2026, 12, 1),
+        }
+        steps = {
+            "accepted": ("active", zone.pk, 2, accepted),
+            "given": (
+                "transferred",
+                None,
+                3,
+                {**handed_over, "handover_mode": "in_person"},
+            ),
+            "not_received": (
+                "active",
+                zone.pk,
+                4,
+                {
+                    **handed_over,
+                    "handover_mode": "shipped",
+                    "not_received_by_id": user.pk,
+                    "not_received_at": now,
+                },
+            ),
+        }
+        proposals = {}
+        for number, (state, (status, zone_id, revision, fields)) in enumerate(
+            steps.items(), start=1
+        ):
+            box = Box.objects.create(
+                organization=source,
+                strain=strain,
+                thermal_zone_id=zone_id,
+                global_code=f"NSD-LAB-1.{number:03}",
+                box_number=f"{number:03}",
+                status=status,
+                entered_on=date(2026, 1, 1),
+                # 0 is a real measurement and must survive both directions.
+                volume_liters=Decimal("0.00"),
+            )
+            identity = Identity.objects.create(global_box_id=uuid.uuid4())
+            episode = Episode.objects.create(
+                identity=identity,
+                sequence=1,
+                organization_id=source.pk,
+                local_box_id=box.pk,
+            )
+            proposals[state] = Proposal.objects.create(
+                source_organization_id=source.pk,
+                destination_organization_id=destination.pk,
+                source_box_id=box.pk,
+                identity_id=identity.pk,
+                source_episode_id=episode.pk,
+                source_ownership_sequence=1,
+                source_institution_name=source.name,
+                destination_institution_name=destination.name,
+                source_box_code=box.global_code,
+                source_strain_code=strain.code,
+                species_scientific_name=species.scientific_name,
+                global_strain_id=uuid.uuid4(),
+                history_verified_by_id=user.pk,
+                history_verified_at=now,
+                history_snapshot_version="1.0",
+                history_sha256="0" * 64,
+                source_polyp_state_revision=1,
+                created_by_id=user.pk,
+                created_at=now,
+                request_id=uuid.uuid4(),
+                request_fingerprint="0" * 64,
+                state=state,
+                revision=revision,
+                **fields,
+            )
+        Receipt.objects.create(
+            proposal_id=proposals["accepted"].pk,
+            organization_id=destination.pk,
+            actor_id=user.pk,
+            action="accept",
+            request_id=uuid.uuid4(),
+            request_fingerprint="1" * 64,
+            resulting_state="accepted",
+            resulting_revision=2,
+        )
+        return source, destination, strain, proposals
+
+    @staticmethod
+    def _donation_snapshot(apps):
+        Proposal = apps.get_model("cultures", "BoxDonationProposal")
+        return {
+            "proposals": list(Proposal.objects.order_by("pk").values()),
+            "receipts": list(
+                apps.get_model("cultures", "BoxDonationTransitionReceipt")
+                .objects.order_by("pk")
+                .values()
+            ),
+            "boxes": list(
+                apps.get_model("cultures", "Box")
+                .objects.order_by("pk")
+                .values_list(
+                    "pk",
+                    "organization_id",
+                    "global_code",
+                    "status",
+                    "thermal_zone_id",
+                    "volume_liters",
+                )
+            ),
+        }
+
+    def test_0037_donation_steps_survive_0038_forward_and_reverse(self):
+        before_apps = self.migrate_to(cultures=BEFORE_CULTURES)
+        _, destination, _, proposals = self._seed_donation_steps(before_apps)
+        before = self._donation_snapshot(before_apps)
+        self.assertEqual(
+            [row["state"] for row in before["proposals"]],
+            ["accepted", "given", "not_received"],
+        )
+        self.assertEqual([row[5] for row in before["boxes"]], [Decimal("0.00")] * 3)
+
+        after_apps = self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertEqual(self._donation_snapshot(after_apps), before)
+
+        # The destination may now hold the given box's code: codes are per institution.
+        AfterBox = after_apps.get_model("cultures", "Box")
+        given_code = proposals["given"].source_box_code
+        species = after_apps.get_model("taxonomy", "Species").objects.get(
+            scientific_name="Donatia namespacea"
+        )
+        destination_strain = after_apps.get_model("taxonomy", "Strain").objects.create(
+            species=species, organization_id=destination.pk, code="NSD-LAB-1"
+        )
+        twin = AfterBox.objects.create(
+            organization_id=destination.pk,
+            strain=destination_strain,
+            global_code=given_code,
+            box_number="001",
+            status="active",
+        )
+        with_twin = self._donation_snapshot(after_apps)
+
+        # Reverse is refused while two institutions share the code, through the
+        # operator path too, and nothing is changed or unapplied.
+        refusal = "Cannot restore global uniqueness on Box.global_code"
+        with self.assertRaisesRegex(IrreversibleError, refusal):
+            self.migrate_to(cultures=BEFORE_CULTURES)
+        with self.assertRaisesRegex(IrreversibleError, refusal):
+            call_command("migrate", *BEFORE_CULTURES, verbosity=0, interactive=False)
+        applied = MigrationExecutor(connection).loader.applied_migrations
+        self.assertIn(AFTER_CULTURES, applied)
+        self.assertEqual(self._donation_snapshot(after_apps), with_twin)
+
+        # Without the shared code, the operator reverse to 0037 keeps every row.
+        AfterBox.objects.filter(pk=twin.pk).delete()
+        after_apps.get_model("taxonomy", "Strain").objects.filter(
+            pk=destination_strain.pk
+        ).delete()
+        call_command("migrate", *BEFORE_CULTURES, verbosity=0, interactive=False)
+        applied = MigrationExecutor(connection).loader.applied_migrations
+        self.assertNotIn(AFTER_CULTURES, applied)
+        self.assertIn(BEFORE_CULTURES, applied)
+        reverted_apps = (
+            MigrationExecutor(connection)
+            .loader.project_state(
+                historical_targets(
+                    MigrationLoader(None), {"cultures"}, [BEFORE_CULTURES]
+                )
+            )
+            .apps
+        )
+        self.assertEqual(self._donation_snapshot(reverted_apps), before)
+
+        reupgraded_apps = self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertEqual(self._donation_snapshot(reupgraded_apps), before)
 
     def test_frozen_box_1902_sql_matches_current_contract(self):
         self.assertEqual(
@@ -1802,3 +2024,223 @@ class PerInstitutionCodeNamespacesPostgresTests(
             self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True),
             before_rev,
         )
+
+
+class SharedBoxCodeDonationRepairHistorySearchTests(DonationStepsBase):
+    """Two institutions hold the same Local ID; each workflow touches its own box."""
+
+    def day(self, day):
+        return date(2026, 9, day)
+
+    def at(self, day):
+        return datetime.combine(
+            self.day(day), time(12), tzinfo=timezone.get_default_timezone()
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.code = self.box.global_code
+        strain_b = Strain.objects.create(
+            species=self.species, organization=self.org_b, code=self.strain.code
+        )
+        # Same Local ID at the receiving institution, with its own history.
+        self.twin = Box.objects.create(
+            organization=self.org_b,
+            strain=strain_b,
+            global_code=self.code,
+            box_number=self.box.box_number,
+            thermal_zone=self.zone_b,
+            entered_on=self.day(1),
+        )
+        BoxLocation.objects.create(
+            box=self.twin, thermal_zone=self.zone_b, starts_at=self.at(1)
+        )
+        BiologicalMeasurement.objects.create(
+            box=self.twin, user=self.admin_b, measured_on=self.day(1), polyp_count=0
+        )
+        Box.objects.filter(pk__in=[self.box.pk, self.twin.pk]).update(
+            created_on=self.day(1), entered_on=self.day(1), planned_weekday=1
+        )
+        BoxLocation.objects.filter(pk=self.location.pk).update(starts_at=self.at(1))
+        BiologicalMeasurement.objects.filter(pk=self.measurement.pk).update(
+            measured_on=self.day(1),
+            week_start=BiologicalMeasurement.week_start_for(self.day(1)),
+        )
+        # The same former code is registered in both institutions.
+        register_box_local_id_alias(
+            box=self.box, code="STP-OLD.001", organization_id=self.org_a.pk
+        )
+        register_box_local_id_alias(
+            box=self.twin, code="STP-OLD.001", organization_id=self.org_b.pk
+        )
+        # One person administers both institutions; the active one decides.
+        self.bridge = get_user_model().objects.create_user(
+            username="step-bridge", email="bridge@example.test", password="pw"
+        )
+        for org in (self.org_a, self.org_b):
+            OrganizationMembership.objects.create(
+                user=self.bridge, organization=org, role=Role.ADMIN
+            )
+        # Both boxes get an identical inactive period, audited under the same code.
+        self.stops = {}
+        for box, user, zone in (
+            (self.box, self.admin_a, self.zone_a1),
+            (self.twin, self.admin_b, self.zone_b),
+        ):
+            box.refresh_from_db()
+            with mock.patch("django.utils.timezone.now", return_value=self.at(7)):
+                deactivate_box(box=box, user=user, reason="Incorrect")
+            self.stops[box.pk] = AuditLog.objects.get(
+                organization_id=box.organization_id,
+                metadata__transition="active->inactive",
+            )
+            box.refresh_from_db()
+            with mock.patch("django.utils.timezone.now", return_value=self.at(9)):
+                reactivate_box(box=box, thermal_zone=zone, user=user)
+        self.assertEqual(
+            AuditLog.objects.filter(object_type="box", object_id=self.code)
+            .values("organization_id")
+            .distinct()
+            .count(),
+            2,
+        )
+
+    def selection(self, box, actor, stop):
+        return dict(
+            organization_id=box.organization_id,
+            actor_id=actor.pk,
+            box_id=box.pk,
+            stop_audit_id=stop.pk,
+            operation="cancel_pair",
+        )
+
+    def search(self, org, query):
+        client = self.client_for(self.bridge, org)
+        response = client.get(reverse("api_box_list"), {"q": query})
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = (
+            response.data["results"]
+            if isinstance(response.data, dict)
+            else (response.data)
+        )
+        return {row["id"] for row in rows}
+
+    def journal_box_codes(self, org, box):
+        response = self.client_for(self.bridge, org).get(
+            reverse("api_account_audit_journal"), {"period": "all"}
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return set(
+            AuditJournalProjection.objects.filter(
+                audit__organization=org, box_id=box.pk
+            ).values_list("action_code", flat=True)
+        )
+
+    def test_donation_repair_history_and_search_touch_only_their_own_box(self):
+        twin_before = Box.objects.values(
+            "status",
+            "thermal_zone_id",
+            "polyp_state_revision",
+            "movement_history_revision",
+        ).get(pk=self.twin.pk)
+
+        # Search: the same current and former code resolve per active institution.
+        for query in (self.code, "STP-OLD.001"):
+            self.assertEqual(self.search(self.org_a, query), {self.box.pk})
+            self.assertEqual(self.search(self.org_b, query), {self.twin.pk})
+
+        # Repair: the other institution's stop audit is never a candidate.
+        with self.assertRaises(InactiveStatusRepairRefused):
+            plan_inactive_status_repair(
+                **self.selection(self.box, self.admin_a, self.stops[self.twin.pk])
+            )
+        with self.assertRaises(InactiveStatusRepairRefused):
+            plan_inactive_status_repair(
+                **self.selection(self.twin, self.admin_b, self.stops[self.box.pk])
+            )
+        selection = self.selection(self.box, self.admin_a, self.stops[self.box.pk])
+        with mock.patch("django.utils.timezone.now", return_value=self.at(10)):
+            plan = plan_inactive_status_repair(**selection)
+            apply_inactive_status_repair(
+                **selection, expected_fingerprint=plan["fingerprint"]
+            )
+        # The twin's identical inactive period is untouched and still repairable.
+        with mock.patch("django.utils.timezone.now", return_value=self.at(10)):
+            twin_plan = plan_inactive_status_repair(
+                **self.selection(self.twin, self.admin_b, self.stops[self.twin.pk])
+            )
+        self.assertTrue(twin_plan["fingerprint"])
+        self.assertFalse(
+            AuditLog.objects.filter(
+                organization=self.org_b,
+                description__startswith="Box inactive status repaired",
+            ).exists()
+        )
+
+        # Donation to the institution that holds the twin.
+        self.box.refresh_from_db()
+        with mock.patch("django.utils.timezone.now", return_value=self.at(17)):
+            pid = self.propose().data["proposal_id"]
+            accepted = self.client_for(self.admin_b, self.org_b).post(
+                accept_url(pid), {"expected_revision": 1}, format="json"
+            )
+            self.assertEqual(accepted.status_code, 200, accepted.data)
+            handed = self.client_for(self.admin_a, self.org_a).post(
+                handover_url(pid),
+                {"expected_revision": 2, "handover_date": self.day(16).isoformat()},
+                format="json",
+            )
+            self.assertEqual(handed.status_code, 200, handed.data)
+        proposal = BoxDonationProposal.objects.get(proposal_id=pid)
+        self.assertEqual(proposal.source_box_id, self.box.pk)
+        self.assertEqual(proposal.state, BoxDonationProposal.State.GIVEN)
+        self.box.refresh_from_db()
+        self.assertEqual(self.box.status, Box.Status.TRANSFERRED)
+        self.assertEqual(
+            Box.objects.values(
+                "status",
+                "thermal_zone_id",
+                "polyp_state_revision",
+                "movement_history_revision",
+            ).get(pk=self.twin.pk),
+            twin_before,
+        )
+
+        # History: each box shows only its own audits.
+        box_events = box_history(box=self.box, user=self.admin_a)["events"]
+        twin_events = box_history(box=self.twin, user=self.admin_b)["events"]
+        self.assertFalse(any(e["kind"] == "deactivation" for e in box_events))
+        self.assertTrue(any(e["kind"] == "deactivation" for e in twin_events))
+        self.assertFalse(any("donation" in e["kind"] for e in twin_events))
+
+        # Journal and box modifications: nothing crosses through the shared code.
+        self.assertIn(
+            "box_inactive_status_repaired", self.journal_box_codes(self.org_a, self.box)
+        )
+        twin_codes = self.journal_box_codes(self.org_b, self.twin)
+        self.assertTrue({"box_deactivated", "box_reactivated"} <= twin_codes)
+        self.assertFalse(
+            {"box_inactive_status_repaired", "box_donation_given"} & twin_codes
+        )
+        self.assertFalse(
+            AuditJournalProjection.objects.filter(
+                audit__organization=self.org_b, box_id=self.box.pk
+            ).exists()
+        )
+        modifications = {}
+        for org, box in ((self.org_a, self.box), (self.org_b, self.twin)):
+            response = self.client_for(self.bridge, org).get(
+                reverse("api_box_modifications", args=[box.pk])
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+            modifications[org.pk] = [
+                row["action_code"] for row in response.data["results"]
+            ]
+        self.assertEqual(
+            modifications,
+            {self.org_a.pk: ["box_inactive_status_repaired"], self.org_b.pk: []},
+        )
+        # Each institution still resolves its own representation of the code.
+        self.assertNotIn(self.box.pk, self.search(self.org_b, self.code))
+        self.assertEqual(self.search(self.org_b, "STP-OLD.001"), {self.twin.pk})
+        self.assertNotIn(self.twin.pk, self.search(self.org_a, self.code))
