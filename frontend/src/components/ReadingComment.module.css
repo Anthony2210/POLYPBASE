@@ -93,6 +93,10 @@
     color: var(--color-ink);
   }
 
+  /* Stacked: badge and name on one line above the bubble, tail on top. The
+     phone always stacks. Elsewhere the bubble stacks whenever the card puts
+     the comment below its counts, which the page does while its
+     `last-reading` container is under 760px: keep both thresholds equal. */
   .root[data-layout="phone"] {
     row-gap: var(--space-2);
   }
@@ -131,6 +135,50 @@
 
   .root[data-layout="phone"] .text {
     padding: var(--space-2) var(--space-3);
+  }
+
+  @container last-reading (width < 760px) {
+    .root {
+      row-gap: var(--space-2);
+    }
+
+    .root[data-author="known"] {
+      grid-template-areas: "badge label" "text text";
+    }
+
+    .root .badge {
+      align-self: center;
+    }
+
+    .root .bubble {
+      grid-area: text;
+    }
+
+    .root .bubble::before {
+      top: calc(var(--reading-comment-tail) / -2 - 1px);
+      left: var(--space-4);
+      border-width: 1px 0 0 1px;
+    }
+
+    /* Outranks the inline badge rule, which sets the tail's top. */
+    .root[data-author="known"] .bubble::before {
+      top: calc(var(--reading-comment-tail) / -2 - 1px);
+      left: calc(
+        var(--user-badge-size, var(--space-8)) /
+        2 -
+        var(--reading-comment-tail) /
+        2
+      );
+    }
+
+    .root .label {
+      align-self: center;
+      padding: 0;
+    }
+
+    .root .text {
+      padding: var(--space-2) var(--space-3);
+    }
   }
 
   .empty {

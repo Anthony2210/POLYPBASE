@@ -559,6 +559,18 @@ test('the last reading card lays out by its own width and stacks on the phone', 
   assert.doesNotMatch(action, /position:\s*absolute/);
   for (const source of [tabletCss, phoneCss])
     assert.doesNotMatch(source, /last-reading/);
+  // The bubble stacks, tail on top, exactly while the card wraps the comment
+  // below its counts: the module and the page share the 760px threshold.
+  const commentCss = readSource('src/components/ReadingComment.module.css');
+  const stacked = containerQuery(commentCss, 'last-reading', 'width < 760px');
+  assert.match(
+    cssRule(stacked, '.root .bubble::before'),
+    /border-width:\s*1px 0 0 1px/,
+  );
+  assert.match(
+    cssRule(stacked, '.root[data-author="known"] .bubble::before'),
+    /top:\s*calc\(var\(--reading-comment-tail\) \/ -2 - 1px\)/,
+  );
 });
 
 const boxHeaderCss = readBoxHeaderCss();
