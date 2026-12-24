@@ -24,6 +24,7 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_movement_week_correction",
     "apps.cultures.test_movement_removals",
     "apps.cultures.test_movement_removal_history",
+    "apps.cultures.test_admin_movement_removals",
     "apps.cultures.test_historical_movements_postgres_ci",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",
@@ -43,19 +44,33 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_box_strain_names",
     "apps.exports.test_zone_visibility",
 )
-MOVEMENT_INSERTION_REQUIRED = {
-    f"{MOVEMENT_LABELS[0]}.MovementInsertionPostgresTests.{method}"
-    for method in (
-        "test_two_insertions_with_one_revision_only_commit_once",
-        "test_add_column_forward_is_no_rewrite_and_reverse_preserves_history",
-    )
-} | {
-    f"{MOVEMENT_LABELS[1]}.MovementWeekCorrectionPostgresTests.{method}"
-    for method in (
-        "test_two_corrections_into_the_same_free_week_commit_once",
-        "test_correction_racing_an_insertion_into_the_same_week",
-    )
-}
+MOVEMENT_INSERTION_REQUIRED = (
+    {
+        f"{MOVEMENT_LABELS[0]}.MovementInsertionPostgresTests.{method}"
+        for method in (
+            "test_two_insertions_with_one_revision_only_commit_once",
+            "test_add_column_forward_is_no_rewrite_and_reverse_preserves_history",
+        )
+    }
+    | {
+        f"{MOVEMENT_LABELS[1]}.MovementWeekCorrectionPostgresTests.{method}"
+        for method in (
+            "test_two_corrections_into_the_same_free_week_commit_once",
+            "test_correction_racing_an_insertion_into_the_same_week",
+        )
+    }
+    | {
+        "apps.cultures.test_admin_movement_removals.AdminMovementRemovalPostgresTests."
+        + method
+        for method in (
+            "test_two_admins_removing_the_same_movement_remove_it_once",
+            "test_two_overlapping_removals_apply_only_one",
+            "test_a_removal_racing_a_new_move",
+            "test_a_removal_racing_a_correction_of_the_next_departure",
+            "test_a_removal_racing_a_past_insertion",
+        )
+    }
+)
 BOX_LABELS = ("apps.cultures.test_box_1902_correction_v2_postgres",)
 LOCATION_BLOCK_LABELS = ("apps.cultures.test_location_blocks_postgres",)
 LOCATION_BLOCK_REQUIRED = {
