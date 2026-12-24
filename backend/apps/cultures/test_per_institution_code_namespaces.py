@@ -5,6 +5,7 @@ Fixture names and codes are synthetic; no real aquarium data.
 
 from concurrent.futures import ThreadPoolExecutor
 import csv
+import hashlib
 from datetime import date, datetime, time
 from decimal import Decimal
 from importlib import import_module
@@ -1147,14 +1148,39 @@ class PerInstitutionCodeNamespacesMigrationTests(
         reupgraded_apps = self.migrate_to(cultures=AFTER_CULTURES)
         self.assertEqual(self._donation_snapshot(reupgraded_apps), before)
 
-    def test_frozen_box_1902_sql_matches_current_contract(self):
+    def test_box_1902_apply_edit_switches_only_the_namespace_statements(self):
+        current = box_1902_sql.EXPECTED_DEFINITIONS["public.box_1902_apply_v2"]
+        module = _NAMESPACE_MIGRATION
         self.assertEqual(
-            _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC,
-            box_1902_sql.EXPECTED_DEFINITIONS["public.box_1902_apply_v2"],
+            hashlib.sha256(current.encode()).hexdigest(),
+            module.BOX_1902_APPLY_SCOPED_SHA256,
+        )
+        previous = module.rewrite_box_1902_apply_source(current, scoped=False)
+        self.assertEqual(
+            hashlib.sha256(previous.encode()).hexdigest(),
+            module.BOX_1902_APPLY_GLOBAL_SHA256,
         )
         self.assertEqual(
-            _NAMESPACE_MIGRATION._BOX_1902_APPLY_SQL, box_1902_sql.APPLY_SQL
+            module.rewrite_box_1902_apply_source(previous, scoped=True), current
         )
+        changed = [
+            (old, new)
+            for old, new in zip(
+                previous.splitlines(), current.splitlines(), strict=False
+            )
+            if old != new
+        ]
+        self.assertEqual(len(previous.splitlines()) + 1, len(current.splitlines()))
+        self.assertTrue(changed)
+        for direction in (True, False):
+            with self.assertRaisesMessage(RuntimeError, "is not the expected"):
+                module.rewrite_box_1902_apply_source(
+                    current + "-- edited\n", scoped=direction
+                )
+        # The migration names only the changed statements, never the whole body.
+        migration_source = inspect.getsource(module)
+        self.assertNotIn("box_1902_manifest_v2", migration_source)
+        self.assertNotIn("approval_v2", migration_source)
 
     def test_migrations_are_fully_atomic_without_concurrently(self):
         self.assertTrue(_TAXONOMY_MIGRATION.Migration.atomic)
@@ -1634,100 +1660,206 @@ class PerInstitutionCodeNamespacesPostgresTests(
             outcomes = [future.result(timeout=20) for future in futures]
         self.assertCountEqual(outcomes, ["committed", "rejected"])
 
-    def test_box_1902_sync_noop_when_function_absent(self):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "DROP FUNCTION IF EXISTS public.box_1902_apply_v2(bigint, text)"
-                )
-                cursor.execute(
-                    "SELECT to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
-                )
-                self.assertIsNone(cursor.fetchone()[0])
-            with (
-                CaptureQueriesContext(connection) as queries,
-                connection.schema_editor(atomic=False) as editor,
-            ):
-                _NAMESPACE_MIGRATION._sync_box_1902_apply_if_present(None, editor)
-            self.assertFalse(
-                any("CREATE OR REPLACE FUNCTION" in q["sql"].upper() for q in queries)
-            )
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
-                )
-                self.assertIsNone(cursor.fetchone()[0])
-            transaction.set_rollback(True)
-
-    def test_box_1902_sync_updates_old_definition_in_place(self):
-        legacy_body = (
-            "\nBEGIN\n"
-            "    -- pre-0038 definition without organization_id\n"
-            "    RETURN;\n"
-            "END\n"
-        )
-        with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT oid, proowner, proacl FROM pg_catalog.pg_proc "
-                    "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
-                )
-                before_meta = cursor.fetchone()
-                self.assertIsNotNone(before_meta)
-                cursor.execute(
-                    "CREATE OR REPLACE FUNCTION public.box_1902_apply_v2"
-                    "(actor_id bigint, plan_hash text) RETURNS void\n"
-                    "LANGUAGE plpgsql SECURITY DEFINER "
-                    "SET search_path = pg_catalog, pg_temp SET TimeZone = 'UTC' "
-                    "SET DateStyle = 'ISO, YMD' "
-                    f"AS $${legacy_body}$$;"
-                )
-            with (
-                CaptureQueriesContext(connection) as queries,
-                connection.schema_editor(atomic=False) as editor,
-            ):
-                _NAMESPACE_MIGRATION._sync_box_1902_apply_if_present(None, editor)
-            self.assertTrue(
-                any("CREATE OR REPLACE FUNCTION" in q["sql"].upper() for q in queries)
-            )
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT oid, proowner, proacl, prosrc FROM pg_catalog.pg_proc "
-                    "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
-                )
-                oid, proowner, proacl, prosrc = cursor.fetchone()
-            self.assertEqual((oid, proowner, proacl), before_meta)
-            self.assertEqual(prosrc, _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC)
-            self.assertEqual(
-                prosrc, box_1902_sql.EXPECTED_DEFINITIONS["public.box_1902_apply_v2"]
-            )
-            transaction.set_rollback(True)
-
-    def test_box_1902_sync_leaves_current_definition_unchanged(self):
+    def _box_1902_apply(self):
+        """Complete definition of the installed function, or None if absent."""
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT prosrc FROM pg_catalog.pg_proc "
-                "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+                """
+                SELECT p.prosrc, pg_catalog.pg_get_functiondef(p.oid),
+                       p.proowner::regrole::text, p.proacl::text, p.prosecdef,
+                       p.proconfig, p.provolatile,
+                       obj_description(p.oid, 'pg_proc')
+                FROM pg_catalog.pg_proc p
+                WHERE p.oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')
+                """
             )
-            row = cursor.fetchone()
-            self.assertIsNotNone(row)
-            self.assertEqual(row[0], _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC)
-        with (
-            CaptureQueriesContext(connection) as queries,
-            connection.schema_editor(atomic=False) as editor,
-        ):
-            _NAMESPACE_MIGRATION._sync_box_1902_apply_if_present(None, editor)
-        self.assertFalse(
-            any("CREATE OR REPLACE FUNCTION" in q["sql"].upper() for q in queries)
+            return cursor.fetchone()
+
+    def _sha(self, definition):
+        return hashlib.sha256(definition[0].encode()).hexdigest()
+
+    def _rewrite(self, *, scoped):
+        with connection.schema_editor(atomic=False) as editor:
+            _NAMESPACE_MIGRATION._rewrite_box_1902_apply(editor, scoped=scoped)
+
+    def test_box_1902_apply_forward_reverse_forward_restores_complete_definition(
+        self,
+    ):
+        scoped = self._box_1902_apply()
+        self.assertIsNotNone(scoped, "the CI template installs measurements.0018")
+        self.assertEqual(
+            self._sha(scoped), _NAMESPACE_MIGRATION.BOX_1902_APPLY_SCOPED_SHA256
         )
+        self.assertEqual(scoped[2], box_1902_sql.OWNER)
+        self.assertTrue(scoped[4])
+
+        self.migrate_to(cultures=BEFORE_CULTURES)
+        unscoped = self._box_1902_apply()
+        self.assertEqual(
+            self._sha(unscoped), _NAMESPACE_MIGRATION.BOX_1902_APPLY_GLOBAL_SHA256
+        )
+        # Only the source changed: owner, privileges, SECURITY DEFINER, settings,
+        # volatility and comment are those installed by the provisioning.
+        self.assertEqual(unscoped[2:], scoped[2:])
+        self.assertEqual(unscoped[1], scoped[1].replace(scoped[0], unscoped[0], 1))
+
+        self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertEqual(self._box_1902_apply(), scoped)
+        self.migrate_to(cultures=BEFORE_CULTURES)
+        self.assertEqual(self._box_1902_apply(), unscoped)
+        self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertEqual(self._box_1902_apply(), scoped)
+
+    def test_box_1902_apply_is_replaced_only_by_its_owner_role(self):
+        before = self._box_1902_apply()
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(f"SET LOCAL ROLE {box_1902_sql.MIGRATOR}")
+            # SET-only membership does not confer ownership without SET ROLE.
+            with self.assertRaisesMessage(RuntimeError, "cannot act as its owner"):
+                self._rewrite(scoped=False)
+            self.assertEqual(self._box_1902_apply(), before)
+            with connection.cursor() as cursor:
+                cursor.execute(f"SET LOCAL ROLE {box_1902_sql.OWNER}")
+                cursor.execute("SELECT session_user, current_user")
+                self.assertEqual(cursor.fetchone()[1], box_1902_sql.OWNER)
+            self._rewrite(scoped=False)
+            self.assertEqual(
+                self._sha(self._box_1902_apply()),
+                _NAMESPACE_MIGRATION.BOX_1902_APPLY_GLOBAL_SHA256,
+            )
+            self._rewrite(scoped=True)
+            self.assertEqual(self._box_1902_apply(), before)
+            transaction.set_rollback(True)
+
+    def test_box_1902_apply_absent_is_left_absent_both_ways(self):
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute("DROP FUNCTION public.box_1902_apply_v2(bigint, text)")
+            for scoped in (True, False):
+                with CaptureQueriesContext(connection) as queries:
+                    self._rewrite(scoped=scoped)
+                self.assertFalse(
+                    any("CREATE OR REPLACE" in q["sql"].upper() for q in queries)
+                )
+                self.assertIsNone(self._box_1902_apply())
+            transaction.set_rollback(True)
+
+    def test_box_1902_apply_unexpected_source_is_refused_without_change(self):
+        original = self._box_1902_apply()
+        tampered_source = original[0] + "-- local edit\n"
+        with connection.cursor() as cursor:
+            cursor.execute(original[1].replace(original[0], tampered_source, 1))
+        self.addCleanup(self._restore_box_1902_apply, original)
+        tampered = self._box_1902_apply()
+        self.assertEqual(tampered[2:], original[2:])
+        for scoped in (True, False):
+            with transaction.atomic():
+                with self.assertRaisesMessage(RuntimeError, "nothing was changed"):
+                    self._rewrite(scoped=scoped)
+            self.assertEqual(self._box_1902_apply(), tampered)
+        # Through the migration: the reverse is refused and nothing is unapplied.
+        with self.assertRaisesMessage(RuntimeError, "is not the expected definition"):
+            self.migrate_to(cultures=BEFORE_CULTURES)
+        self.assertIn(
+            AFTER_CULTURES, MigrationExecutor(connection).loader.applied_migrations
+        )
+        self.assertEqual(self._box_1902_apply(), tampered)
+
+    def _restore_box_1902_apply(self, original):
+        with connection.cursor() as cursor:
+            cursor.execute(original[1])
+        self.assertEqual(self._box_1902_apply(), original)
+
+    def _catalog(self):
+        tables = (*_CULTURES_MIGRATION_TABLES, "taxonomy_strain")
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT prosrc FROM pg_catalog.pg_proc "
-                "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+                """
+                SELECT table_name, column_name, is_nullable, data_type,
+                       character_maximum_length, column_default
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = ANY(%s)
+                ORDER BY table_name, column_name
+                """,
+                [list(tables)],
             )
-            self.assertEqual(
-                cursor.fetchone()[0], _NAMESPACE_MIGRATION._BOX_1902_APPLY_PROSRC
+            columns = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT c.relname, con.conname, con.contype, con.condeferrable,
+                       con.condeferred, pg_get_constraintdef(con.oid)
+                FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relname = ANY(%s)
+                ORDER BY 1, 2
+                """,
+                [list(tables)],
             )
+            constraints = cursor.fetchall()
+            cursor.execute(
+                "SELECT tablename, indexname, indexdef FROM pg_indexes "
+                "WHERE schemaname = 'public' AND tablename = ANY(%s) ORDER BY 1, 2",
+                [list(tables)],
+            )
+            indexes = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT c.relname, t.tgname, t.tgenabled, pg_get_triggerdef(t.oid)
+                FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE NOT t.tgisinternal AND n.nspname = 'public'
+                  AND c.relname = ANY(%s)
+                ORDER BY 1, 2
+                """,
+                [list(tables)],
+            )
+            triggers = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT c.relname, c.relowner::regrole::text, c.relacl::text,
+                       obj_description(c.oid, 'pg_class')
+                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relname = ANY(%s)
+                ORDER BY 1
+                """,
+                [list(tables)],
+            )
+            relations = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT p.oid::regprocedure::text, pg_get_functiondef(p.oid),
+                       p.proowner::regrole::text, p.proacl::text,
+                       obj_description(p.oid, 'pg_proc')
+                FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public' AND p.prokind IN ('f', 'p')
+                ORDER BY 1
+                """
+            )
+            functions = cursor.fetchall()
+        return {
+            "columns": columns,
+            "constraints": constraints,
+            "indexes": indexes,
+            "triggers": triggers,
+            "relations": relations,
+            "functions": functions,
+        }
+
+    def test_cultures_0038_and_taxonomy_0019_reverse_restores_complete_catalog(self):
+        self.migrate_to(cultures=BEFORE_CULTURES, taxonomy=BEFORE_TAXONOMY)
+        before = self._catalog()
+        self.migrate_to(cultures=AFTER_CULTURES, taxonomy=AFTER_TAXONOMY)
+        after = self._catalog()
+        self.assertNotEqual(after["constraints"], before["constraints"])
+        self.migrate_to(cultures=BEFORE_CULTURES, taxonomy=BEFORE_TAXONOMY)
+        reverted = self._catalog()
+        for key in before:
+            self.assertEqual(reverted[key], before[key], key)
+        self.migrate_to(cultures=AFTER_CULTURES, taxonomy=AFTER_TAXONOMY)
+        reapplied = self._catalog()
+        for key in after:
+            self.assertEqual(reapplied[key], after[key], key)
 
     def test_taxonomy_0019_atomic_forward_failure_and_restart(self):
         before_apps = self.migrate_to(taxonomy=BEFORE_TAXONOMY)

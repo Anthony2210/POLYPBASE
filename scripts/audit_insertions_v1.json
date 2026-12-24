@@ -501,12 +501,6 @@
         {"scope": "WeeklyMeasurementCSVExportAPIView.get", "operation": "create", "fingerprint": "f7a43ecfe6892fd82157954d838d87ef22563ed774dae3bc37170058028a8c51", "count": 1}
       ]
     },
-    "backend/apps/cultures/migrations/0038_per_institution_code_namespaces.py": {
-      "reason": "Freeze the already approved box 1902 correction SQL inside the migration.",
-      "sites": [
-        {"scope": "<module>", "operation": "sql_insert", "fingerprint": "b05aad15bc3e7f247be6c7341cbdc3ebd4f4cf0c0ef332ff7723385051f2b92f", "count": 1}
-      ]
-    },
     "backend/apps/measurements/box_1902_sql.py": {
       "reason": "Preserve the audited box 1902 correction inside its database-side transaction.",
       "sites": [

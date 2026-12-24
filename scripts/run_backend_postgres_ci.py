@@ -293,12 +293,16 @@ CODE_NAMESPACES_REQUIRED = {
     "test_postgresql_constraints_indexes_and_trigger_search_path",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
     "test_concurrent_cross_org_same_code_succeeds_while_same_org_conflicts",
-    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_box_1902_sync_noop_when_function_absent",
-    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_box_1902_sync_updates_old_definition_in_place",
-    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_box_1902_sync_leaves_current_definition_unchanged",
+    *(
+        f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests.{test}"
+        for test in (
+            "test_box_1902_apply_forward_reverse_forward_restores_complete_definition",
+            "test_box_1902_apply_is_replaced_only_by_its_owner_role",
+            "test_box_1902_apply_absent_is_left_absent_both_ways",
+            "test_box_1902_apply_unexpected_source_is_refused_without_change",
+            "test_cultures_0038_and_taxonomy_0019_reverse_restores_complete_catalog",
+        )
+    ),
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
     "test_taxonomy_0019_atomic_forward_failure_and_restart",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."

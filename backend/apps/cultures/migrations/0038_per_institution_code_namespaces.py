@@ -8,7 +8,9 @@ Replaces the global unique constraints on:
 
 Updates the PostgreSQL/SQLite Local ID validation triggers installed in
 cultures.0023/0024 so claims are checked per institution while still rejecting
-cross-institution merges, cycles, and mismatched alias institutions.
+cross-institution merges, cycles, and mismatched alias institutions. When the
+one-off ``public.box_1902_apply_v2`` is installed, switches only its namespace
+statements, reversibly, after checking its exact source.
 
 Runs fully atomically inside one database transaction (everything or nothing)
 with a short PostgreSQL ``SET LOCAL lock_timeout`` in both forward and reverse
@@ -16,6 +18,7 @@ directions, intended for deployment with the application stopped.
 """
 
 from contextlib import contextmanager
+import hashlib
 from importlib import import_module
 import re
 
@@ -337,132 +340,126 @@ def _restore_global_guards(apps, schema_editor):
         original.install_guards(apps, schema_editor)
 
 
-_BOX_1902_APPLY_PROSRC = """
-
-DECLARE
-    approved box1902_private.approval_v2%ROWTYPE;
-    fresh jsonb; v_before_box jsonb; v_after_box jsonb; observed jsonb;
-    changed integer; consumed timestamptz; ns text; suffix bigint;
-BEGIN
-    PERFORM public.box_1902_lock_v2(actor_id);
-    SELECT * INTO STRICT approved FROM box1902_private.approval_v2 a WHERE a.id = 1 FOR UPDATE;
-    IF approved.operation <> 'cla_box_1902_preservation_20261109_v2' OR approved.actor_id <> actor_id
-       OR approved.plan_hash IS DISTINCT FROM plan_hash
-       OR approved.plan_hash <> encode(sha256(convert_to(approved.plan_text, 'UTF8')), 'hex')
-       OR approved.consumed_at IS NOT NULL OR approved.expires_at <= clock_timestamp()
-       OR approved.expires_at > clock_timestamp() + interval '1 hour' THEN
-        RAISE EXCEPTION 'No exact independent live approval' USING ERRCODE = '42501';
-    END IF;
-    fresh := public.box_1902_manifest_v2();
-    IF fresh IS DISTINCT FROM approved.manifest THEN
-        RAISE EXCEPTION 'Approved manifest changed' USING ERRCODE = '23514';
-    END IF;
-    SELECT to_jsonb(b) INTO STRICT v_before_box FROM public.cultures_box b
-        WHERE b.id = 1902 AND b.organization_id = 1 AND b.strain_id = 213
-          AND b.global_code = 'CLA-JKA-1.009' AND b.local_code = 'CLA-JKA-1.09'
-          AND b.status = 'inactive' AND b.box_number = '09'
-          AND b.merged_into_id IS NULL AND b.previous_global_code = '';
-    IF NOT EXISTS (SELECT 1 FROM public.taxonomy_strain s
-        JOIN public.taxonomy_species p ON p.id = s.species_id
-        WHERE s.id = 285 AND s.organization_id = 1 AND s.code = 'CLC-JKA-1'
-          AND p.id = 164 AND p.scientific_name = 'Chrysaora lactea')
-       OR NOT EXISTS (SELECT 1 FROM public.taxonomy_strain s
-        JOIN public.taxonomy_species p ON p.id = s.species_id
-        WHERE s.id = 213 AND (s.organization_id IS NULL OR s.organization_id = 1)
-          AND s.code = 'CLA-JKA-1'
-          AND p.id = 131 AND p.scientific_name = 'Cyanea lamarckii') THEN
-        RAISE EXCEPTION 'Exact source and target taxonomy required' USING ERRCODE = '23514';
-    END IF;
-    IF (SELECT array_agg((r->>'id')::bigint ORDER BY (r->>'id')::bigint)
-        FROM jsonb_array_elements(fresh->'readings') r)
-        IS DISTINCT FROM ARRAY(SELECT generate_series(12173::bigint, 12213::bigint))
-       OR EXISTS (SELECT 1 FROM jsonb_array_elements(fresh->'readings') r
-          WHERE r->>'association_status' IS DISTINCT FROM 'confirmed'
-             OR (r->>'iso_year')::int IS DISTINCT FROM 2025
-             OR (r->>'iso_week')::int IS DISTINCT FROM (r->>'id')::int - 12161
-             OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(fresh->'evidence') e
-                 WHERE e->'reading_id' = r->'id'))
-       OR EXISTS (SELECT 1 FROM jsonb_array_elements(fresh->'evidence') e
-          WHERE e->>'source_sha256' IS DISTINCT FROM '0776396ad12b6479e53755496b0e6c51ec3a2e1ff581c983f84f82fe943b84fa'
-             OR e->>'source_file' IS DISTINCT FROM 'Suivi_2025.xlsx'
-             OR e->>'sheet' IS DISTINCT FROM 'Semaestomeae'
-             OR e->>'source_box' IS DISTINCT FROM 'CLA-JKA-1.09'
-             OR (e->>'source_iso_year')::int IS DISTINCT FROM 2025
-             OR (e->>'source_iso_week')::int IS DISTINCT FROM (e->>'reading_id')::int - 12161) THEN
-        RAISE EXCEPTION 'Exact 41 confirmed readings and original source evidence required' USING ERRCODE = '23514';
-    END IF;
-    IF EXISTS (SELECT 1 FROM public.cultures_box WHERE id <> 1902
-        AND organization_id = 1
-        AND global_code IN ('CLA-JKA-1.009', 'CLC-JKA-1.009')) THEN
-        RAISE EXCEPTION 'Historical code collision' USING ERRCODE = '23514';
-    END IF;
-    v_after_box := v_before_box || jsonb_build_object('global_code', 'CLC-JKA-1.009', 'strain_id', 285);
-    INSERT INTO box1902_private.context_v2
-        (approval_id, xid, backend_pid, executor, before_box, after_box)
-        VALUES (approved.id, pg_current_xact_id(), pg_backend_pid(), session_user, v_before_box, v_after_box);
-    -- Same explicit registration as register_box_code: never lower a high-water mark.
-    FOREACH ns IN ARRAY ARRAY['CLA-JKA-1', 'CLC-JKA-1'] LOOP
-        suffix := 9;
-        INSERT INTO public.cultures_boxcodenamespace (organization_id, namespace, high_water) VALUES (1, ns, suffix)
-        ON CONFLICT (organization_id, namespace) DO UPDATE SET high_water = greatest(
-            public.cultures_boxcodenamespace.high_water, EXCLUDED.high_water);
-    END LOOP;
-    UPDATE public.cultures_box SET global_code = 'CLC-JKA-1.009', strain_id = 285
-        WHERE id = 1902 AND organization_id = 1;
-    GET DIAGNOSTICS changed = ROW_COUNT;
-    observed := public.box_1902_manifest_v2();
-    IF changed <> 1 OR observed->'box' IS DISTINCT FROM v_after_box
-       OR (observed - 'box') IS DISTINCT FROM (fresh - 'box')
-       OR NOT EXISTS (SELECT 1 FROM box1902_private.context_v2 c WHERE c.approval_id = approved.id
-           AND c.validated AND c.xid = pg_current_xact_id() AND c.backend_pid = pg_backend_pid()
-           AND c.executor = session_user AND c.before_box = v_before_box AND c.after_box = v_after_box)
-       OR approved.expires_at <= clock_timestamp() THEN
-        RAISE EXCEPTION 'Scientific preservation or trigger acknowledgement failed' USING ERRCODE = '23514';
-    END IF;
-    consumed := clock_timestamp();
-    UPDATE box1902_private.approval_v2 SET consumed_at = consumed WHERE id = approved.id;
-    INSERT INTO box1902_private.correction_v2
-        (approval_id, operation, actor_id, executor, reason, before_box, after_box, manifest, plan_text, plan_hash, consumed_at)
-        VALUES (approved.id, approved.operation, actor_id, session_user, 'Anthony''s explicit product-owner decision, based on laboratory confirmation reported orally to him; not an independently verified laboratory attestation. Correct Box 1902 identity only; preserve scientific history.', v_before_box, v_after_box,
-            fresh, approved.plan_text, approved.plan_hash, consumed);
-    INSERT INTO public.audit_auditlog
-        (organization_id, user_id, action, object_type, object_id, description, metadata, original_values, created_at)
-    SELECT 1, actor_id, 'update', event.object_type, event.object_id,
-        'Anthony''s explicit product-owner decision, based on laboratory confirmation reported orally to him; not an independently verified laboratory attestation. Correct Box 1902 identity only; preserve scientific history.',
-        jsonb_build_object('operation', approved.operation, 'before', v_before_box, 'after', v_after_box,
-            'plan_hash', approved.plan_hash, 'reviewed_plan', approved.plan_text::jsonb,
-            'reason', 'Anthony''s explicit product-owner decision, based on laboratory confirmation reported orally to him; not an independently verified laboratory attestation. Correct Box 1902 identity only; preserve scientific history.', 'scientific_basis', 'Anthony''s explicit product-owner decision, based on laboratory confirmation reported orally to him; not an independently verified laboratory attestation. Correct Box 1902 identity only; preserve scientific history.',
-            'source_species_id', 131, 'actor_id', actor_id, 'approval_id', approved.id),
-        v_before_box, consumed
-    FROM (VALUES ('box', 'CLC-JKA-1.009'), ('cla_box_1902_correction', '1902')) event(object_type, object_id);
-END
-
-"""
-
-_BOX_1902_APPLY_SQL = (
-    "CREATE OR REPLACE FUNCTION public.box_1902_apply_v2"
-    "(actor_id bigint, plan_hash text) RETURNS void\n"
-    "LANGUAGE plpgsql SECURITY DEFINER "
-    "SET search_path = pg_catalog, pg_temp SET TimeZone = 'UTC' SET DateStyle = 'ISO, YMD' "
-    f"AS $${_BOX_1902_APPLY_PROSRC}$$;"
+# public.box_1902_apply_v2 is a one-off, independently provisioned function
+# (measurements.0018). Only the two statements that name the namespace key change
+# here; the rest of its installed source is never copied into this migration.
+# Each direction accepts only the exact expected source, identified by SHA-256.
+BOX_1902_APPLY_SIGNATURE = "public.box_1902_apply_v2(bigint,text)"
+BOX_1902_APPLY_GLOBAL_SHA256 = (
+    "d1929875a8fcf571ef4c296399aff1337497b2c587af8ae2a97892cd2cea8e1a"
+)
+BOX_1902_APPLY_SCOPED_SHA256 = (
+    "d6f51e925b11bf7d3364d047ba63ad9879c522bff72c0f4a3452d2808a83889e"
+)
+BOX_1902_APPLY_EDITS = (
+    (
+        "    IF EXISTS (SELECT 1 FROM public.cultures_box WHERE id <> 1902\n"
+        "        AND global_code IN",
+        "    IF EXISTS (SELECT 1 FROM public.cultures_box WHERE id <> 1902\n"
+        "        AND organization_id = 1\n"
+        "        AND global_code IN",
+    ),
+    (
+        "        INSERT INTO public.cultures_boxcodenamespace (namespace, high_water) "
+        "VALUES (ns, suffix)\n"
+        "        ON CONFLICT (namespace) DO UPDATE",
+        "        INSERT INTO public.cultures_boxcodenamespace "
+        "(organization_id, namespace, high_water) VALUES (1, ns, suffix)\n"
+        "        ON CONFLICT (organization_id, namespace) DO UPDATE",
+    ),
 )
 
 
-def _sync_box_1902_apply_if_present(apps, schema_editor):
-    """If the one-off Box 1902 apply function is still installed, update its SQL."""
-    if schema_editor.connection.vendor != "postgresql":
+def _sha256(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def rewrite_box_1902_apply_source(source, *, scoped):
+    """Return ``source`` with only the namespace statements switched, or refuse."""
+    expected, target = (
+        (BOX_1902_APPLY_GLOBAL_SHA256, BOX_1902_APPLY_SCOPED_SHA256)
+        if scoped
+        else (BOX_1902_APPLY_SCOPED_SHA256, BOX_1902_APPLY_GLOBAL_SHA256)
+    )
+    digest = _sha256(source)
+    if digest != expected:
+        raise RuntimeError(
+            f"Refusing to change {BOX_1902_APPLY_SIGNATURE}: its installed source "
+            f"(sha256 {digest}) is not the expected definition (sha256 {expected}). "
+            "Review it through the Box 1902 provisioning procedure; nothing was changed."
+        )
+    for global_sql, scoped_sql in BOX_1902_APPLY_EDITS:
+        old, new = (global_sql, scoped_sql) if scoped else (scoped_sql, global_sql)
+        if source.count(old) != 1:
+            raise RuntimeError(
+                f"Refusing to change {BOX_1902_APPLY_SIGNATURE}: a statement to "
+                "update is not present exactly once; nothing was changed."
+            )
+        source = source.replace(old, new, 1)
+    if _sha256(source) != target:
+        raise RuntimeError(
+            f"Refusing to change {BOX_1902_APPLY_SIGNATURE}: the edited source does "
+            "not match the expected definition; nothing was changed."
+        )
+    return source
+
+
+def _rewrite_box_1902_apply(schema_editor, *, scoped):
+    """Switch the installed function in place, keeping every other attribute.
+
+    The statement is rebuilt from ``pg_get_functiondef`` so owner, privileges,
+    SECURITY DEFINER, configuration (search_path, TimeZone, DateStyle),
+    volatility and comment stay exactly as installed. Absent: nothing to do.
+    Already at the target source: nothing to do.
+    """
+    connection = schema_editor.connection
+    if connection.vendor != "postgresql":
         return
-    with schema_editor.connection.cursor() as cursor:
+    with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT prosrc FROM pg_catalog.pg_proc "
-            "WHERE oid = to_regprocedure('public.box_1902_apply_v2(bigint,text)')"
+            "SELECT p.prosrc, pg_catalog.pg_get_functiondef(p.oid), "
+            "pg_catalog.pg_has_role(current_user, p.proowner, 'USAGE'), "
+            "p.proowner::regrole::text, current_user "
+            "FROM pg_catalog.pg_proc p WHERE p.oid = to_regprocedure(%s)",
+            [BOX_1902_APPLY_SIGNATURE],
         )
         row = cursor.fetchone()
-        if row is None:
-            return
-        current_src = row[0]
-    if current_src != _BOX_1902_APPLY_PROSRC:
-        schema_editor.execute(_BOX_1902_APPLY_SQL, params=None)
+    if row is None:
+        return
+    source, definition, can_replace, owner, current = row
+    target = BOX_1902_APPLY_SCOPED_SHA256 if scoped else BOX_1902_APPLY_GLOBAL_SHA256
+    if _sha256(source) == target:
+        return
+    replacement = rewrite_box_1902_apply_source(source, scoped=scoped)
+    if not can_replace:
+        raise RuntimeError(
+            f"Refusing to change {BOX_1902_APPLY_SIGNATURE}: current_user {current} "
+            f"cannot act as its owner {owner}. Run migrations with SET ROLE {owner}; "
+            "nothing was changed."
+        )
+    if definition.count(source) != 1:
+        raise RuntimeError(
+            f"Refusing to change {BOX_1902_APPLY_SIGNATURE}: its definition does not "
+            "contain its source exactly once; nothing was changed."
+        )
+    schema_editor.execute(definition.replace(source, replacement, 1), params=None)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT prosrc FROM pg_catalog.pg_proc WHERE oid = to_regprocedure(%s)",
+            [BOX_1902_APPLY_SIGNATURE],
+        )
+        if _sha256(cursor.fetchone()[0]) != target:
+            raise RuntimeError(
+                f"{BOX_1902_APPLY_SIGNATURE} does not match after the update."
+            )
+
+
+def scope_box_1902_apply(apps, schema_editor):
+    _rewrite_box_1902_apply(schema_editor, scoped=True)
+
+
+def unscope_box_1902_apply(apps, schema_editor):
+    _rewrite_box_1902_apply(schema_editor, scoped=False)
 
 
 def _drop_sqlite_triggers_before_rebuild(apps, schema_editor):
@@ -511,6 +508,16 @@ def _pg_drop_like_indexes(schema_editor, table, column):
         names = [row[0] for row in cursor.fetchall()]
     for name in names:
         schema_editor.execute(f"DROP INDEX IF EXISTS {schema_editor.quote_name(name)}")
+
+
+def _pg_restore_like_index(schema_editor, table, column):
+    """Recreate the varchar_pattern_ops index Django builds for a unique CharField."""
+    name = schema_editor._create_index_name(table, [column], suffix="_like")
+    schema_editor.execute(
+        f"CREATE INDEX {schema_editor.quote_name(name)} ON "
+        f"{schema_editor.quote_name(table)} "
+        f"({schema_editor.quote_name(column)} varchar_pattern_ops)"
+    )
 
 
 def _pg_flush_pending_triggers(schema_editor):
@@ -683,6 +690,7 @@ def migrate_box_global_code_reverse(apps, schema_editor):
             "cultures_box_global_code_key",
             ("global_code",),
         )
+        _pg_restore_like_index(schema_editor, "cultures_box", "global_code")
         _pg_drop_unique_constraint(
             schema_editor, "cultures_box", "unique_box_global_code_per_organization"
         )
@@ -815,6 +823,7 @@ def migrate_box_local_id_alias_reverse(apps, schema_editor):
             "cultures_boxlocalidalias_code_key",
             ("code",),
         )
+        _pg_restore_like_index(schema_editor, "cultures_boxlocalidalias", "code")
         _pg_drop_unique_constraint(
             schema_editor,
             "cultures_boxlocalidalias",
@@ -1100,6 +1109,7 @@ def migrate_box_code_namespace_reverse(apps, schema_editor):
             "cultures_boxcodenamespace_namespace_key",
             ("namespace",),
         )
+        _pg_restore_like_index(schema_editor, "cultures_boxcodenamespace", "namespace")
         _pg_drop_unique_constraint(
             schema_editor,
             "cultures_boxcodenamespace",
@@ -1228,6 +1238,7 @@ def migrate_identification_tag_reverse(apps, schema_editor):
             "cultures_identificationtag_code_key",
             ("code",),
         )
+        _pg_restore_like_index(schema_editor, "cultures_identificationtag", "code")
         _pg_drop_unique_constraint(
             schema_editor,
             "cultures_identificationtag",
@@ -1437,10 +1448,7 @@ class Migration(migrations.Migration):
             _install_scoped_guards,
             _drop_sqlite_triggers_before_rebuild,
         ),
-        migrations.RunPython(
-            _sync_box_1902_apply_if_present,
-            migrations.RunPython.noop,
-        ),
+        migrations.RunPython(scope_box_1902_apply, unscope_box_1902_apply),
         # Runs before any reverse DDL to refuse rollback if codes are shared across orgs.
         migrations.RunPython(migrations.RunPython.noop, refuse_lossy_reverse),
         # Last so its reverse runs first on rollback before any lock or DDL.

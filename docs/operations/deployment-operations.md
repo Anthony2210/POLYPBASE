@@ -1273,7 +1273,18 @@ them through the exceptional migration procedure with the application stopped:
   `IrreversibleError` if two institutions share a code, and otherwise runs
   atomically with the same `SET LOCAL lock_timeout = '2s'`. `cultures.0038`
   depends on the protected `cultures.0037_box_donation_proposal_steps`: unapply
-  `cultures.0038` alone first, then 0037 alone under its own guard.
+  `cultures.0038` alone first, then 0037 alone under its own guard. The reverse
+  also recreates the `varchar_pattern_ops` (`_like`) indexes the forward drops.
+- **`public.box_1902_apply_v2`:** when the function is installed, `cultures.0038`
+  changes only its two namespace statements, in both directions. It accepts
+  only the exact expected source, identified by SHA-256, and refuses any other
+  source with a clear error, leaving it unchanged and rolling back the
+  migration. The statement is rebuilt from `pg_get_functiondef`, so the owner,
+  privileges, `SECURITY DEFINER`, settings and comment are kept. Replacing it
+  requires `current_user` to act as its owner: run migrations with the
+  documented `SET ROLE box1902_owner`. The SET-only membership of
+  `box1902_migrator` is not enough on its own. When the function is absent
+  (retired), both directions do nothing.
 
 ### Box 1902 PostgreSQL setup and resuming a prepared release
 
