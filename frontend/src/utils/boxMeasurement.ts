@@ -122,20 +122,20 @@ export function isMeasurementEditWindowExpired(error: unknown): boolean {
 }
 
 /**
- * The person who made a record, as the Details tab names it. A file import
- * names its original observer only when that observer is known: the importer
- * is never presented as the author. Returns null when the API returns no
- * readable identity (absent, deleted or hidden), so no badge shows alone.
+ * The person who made a record: its original observer, only when the server
+ * marks that observer as known, whatever the record's origin. user_identity is
+ * never used: it names the creation actor, then the latest corrector, and for
+ * a file import the importer. A legacy or unrecorded observer has no author.
+ * Returns null when the API returns no readable identity (absent, deleted or
+ * hidden), so no badge shows alone.
  */
 export function getMeasurementAuthor(
   measurement: BiologicalMeasurement,
 ): { name: string; initials: string } | null {
   const identity =
-    measurement.origin === 'file_import'
-      ? measurement.observer_status === 'known'
-        ? measurement.original_observer_identity
-        : null
-      : measurement.user_identity;
+    measurement.observer_status === 'known'
+      ? measurement.original_observer_identity
+      : null;
   const name = formatReadableUserIdentity(identity);
   return name ? { name, initials: getUserInitials(identity) } : null;
 }

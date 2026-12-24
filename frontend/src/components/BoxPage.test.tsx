@@ -1598,6 +1598,11 @@ describe('BoxPage last comment', () => {
     last_name: 'Martin',
     email: 'camille.martin@example.test',
   };
+  const corrector = {
+    first_name: 'Dominique',
+    last_name: 'Petit',
+    email: 'dominique.petit@example.test',
+  };
   const importer = {
     first_name: 'Import',
     last_name: 'Operator',
@@ -1728,52 +1733,66 @@ describe('BoxPage last comment', () => {
     });
   });
 
-  it('names no author and shows no badge without a known identity', async () => {
-    const current = await renderBoxPageView({
-      box: detailWith([
-        record(1, '2020-03-02', 'Anonymous demo comment.', {
-          user_identity: null,
-        }),
-      ]),
-    });
-    expectComment(current.container, {
-      notes: 'Anonymous demo comment.',
-      tone: 'current',
-      label: t('commonComment'),
-    });
-    cleanup();
-
-    const older = await renderBoxPageView({
-      box: detailWith([
-        record(2, '2020-03-09', null),
-        record(1, '2020-03-02', 'Anonymous demo comment.', {
-          user_identity: null,
-        }),
-      ]),
-    });
-    expectComment(older.container, {
-      notes: 'Anonymous demo comment.',
-      tone: 'older',
-      label: `Commentaire du ${date('2020-03-02')}`,
-    });
-  });
-
-  it('treats an identity the API returns empty as unknown', async () => {
+  it('names the original observer of a direct record', async () => {
     const { container } = await renderBoxPageView({
       box: detailWith([
-        record(1, '2020-03-02', 'Hidden author demo comment.', {
-          user_identity: { first_name: '', last_name: '', email: '' },
+        record(1, '2020-03-02', 'Direct demo comment.', {
+          origin: 'direct_entry',
+          observer_status: 'known',
+          user_identity: camille,
+          original_observer_identity: camille,
         }),
       ]),
     });
     expectComment(container, {
-      notes: 'Hidden author demo comment.',
+      notes: 'Direct demo comment.',
       tone: 'current',
-      label: t('commonComment'),
+      label: 'Camille MARTIN',
+      initials: 'CM',
     });
   });
 
-  it('names the original observer of an imported record, never the importer', async () => {
+  it('keeps the original observer of a record corrected by someone else', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Corrected demo comment.', {
+          origin: 'direct_entry',
+          observer_status: 'known',
+          user_identity: corrector,
+          original_observer_identity: camille,
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Corrected demo comment.',
+      tone: 'current',
+      label: 'Camille MARTIN',
+      initials: 'CM',
+    });
+    expect(container.textContent).not.toContain('Dominique PETIT');
+  });
+
+  it('names no author for a legacy record, whatever its user', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-02', 'Legacy demo comment.', {
+          origin: 'legacy_unclassified',
+          observer_status: 'legacy_unestablished',
+          user_identity: corrector,
+          original_observer_identity: null,
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Legacy demo comment.',
+      tone: 'older',
+      label: `Commentaire du ${date('2020-03-02')}`,
+    });
+    expect(container.textContent).not.toContain('Dominique PETIT');
+  });
+
+  it('names the known observer of an imported record, never the importer', async () => {
     const { container } = await renderBoxPageView({
       box: detailWith([
         record(1, '2020-03-02', 'Imported demo comment.', {
@@ -1793,7 +1812,7 @@ describe('BoxPage last comment', () => {
     expect(container.textContent).not.toContain('Import OPERATOR');
   });
 
-  it('names no author for an imported record without an original observer', async () => {
+  it('names no author for an imported record without a known observer', async () => {
     const { container } = await renderBoxPageView({
       box: detailWith([
         record(2, '2020-03-09', null),
@@ -1814,6 +1833,30 @@ describe('BoxPage last comment', () => {
     expect(within(commentRoot(container)).queryByText('IO')).toBeNull();
   });
 
+  it('treats a hidden or empty observer identity as unknown', async () => {
+    for (const hidden of [
+      null,
+      undefined,
+      { first_name: '', last_name: '', email: '' },
+    ]) {
+      const { container } = await renderBoxPageView({
+        box: detailWith([
+          record(1, '2020-03-02', 'Hidden author demo comment.', {
+            observer_status: 'known',
+            user_identity: camille,
+            original_observer_identity: hidden,
+          }),
+        ]),
+      });
+      expectComment(container, {
+        notes: 'Hidden author demo comment.',
+        tone: 'current',
+        label: t('commonComment'),
+      });
+      cleanup();
+    }
+  });
+
   it('keeps a long author name whole for the ellipsis and its title', async () => {
     const longName = {
       first_name: 'Marie-Dominique-Alexandrine',
@@ -1822,7 +1865,9 @@ describe('BoxPage last comment', () => {
     };
     const { container } = await renderBoxPageView({
       box: detailWith([
-        record(1, '2020-03-02', 'Demo comment.', { user_identity: longName }),
+        record(1, '2020-03-02', 'Demo comment.', {
+          original_observer_identity: longName,
+        }),
       ]),
     });
     const fullName =

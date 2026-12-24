@@ -89,8 +89,9 @@ export type BiologicalMeasurement = {
     | 'box_creation'
     | string;
   readonly period_temperature?: RecordPeriodTemperature | null;
-  // Import provenance. For a file import, user_identity is the importer, not
-  // the observer; the original observer is known only when the status says so.
+  // Record provenance. user_identity is the creation actor, then the latest
+  // corrector (the importer for a file import); the original observer is the
+  // author, and is known only when observer_status says so.
   readonly observer_status?:
     | 'known'
     | 'not_recorded'
