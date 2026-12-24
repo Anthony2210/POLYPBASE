@@ -258,7 +258,7 @@ async function captureZoneCases({
     try {
       await activate(locations);
       if (layout === 'tablet')
-        await locations.and(page.locator('.is-active')).waitFor();
+        await locations.and(page.locator('[aria-current="page"]')).waitFor();
       await page.locator('.zone-overview-shell').waitFor();
     } catch (error) {
       const message = ((await page.locator('body').textContent()) ?? '').slice(
