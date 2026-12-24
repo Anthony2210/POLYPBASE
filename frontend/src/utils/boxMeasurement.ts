@@ -1,5 +1,6 @@
 import type { BiologicalMeasurement } from '../types';
 import { parseIsoCalendarDate } from './dateFormat';
+import { formatReadableUserIdentity, getUserInitials } from './userIdentity';
 
 export type MeasurementEditorMode = 'create' | 'edit' | 'locked' | 'read_only';
 
@@ -118,4 +119,23 @@ export function isMeasurementEditWindowExpired(error: unknown): boolean {
     candidate.status === 403 &&
     getMeasurementErrorCode(error) === 'edit_window_expired'
   );
+}
+
+/**
+ * The person who made a record, as the Details tab names it. A file import
+ * names its original observer only when that observer is known: the importer
+ * is never presented as the author. Returns null when the API returns no
+ * readable identity (absent, deleted or hidden), so no badge shows alone.
+ */
+export function getMeasurementAuthor(
+  measurement: BiologicalMeasurement,
+): { name: string; initials: string } | null {
+  const identity =
+    measurement.origin === 'file_import'
+      ? measurement.observer_status === 'known'
+        ? measurement.original_observer_identity
+        : null
+      : measurement.user_identity;
+  const name = formatReadableUserIdentity(identity);
+  return name ? { name, initials: getUserInitials(identity) } : null;
 }

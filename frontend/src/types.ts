@@ -89,6 +89,14 @@ export type BiologicalMeasurement = {
     | 'box_creation'
     | string;
   readonly period_temperature?: RecordPeriodTemperature | null;
+  // Import provenance. For a file import, user_identity is the importer, not
+  // the observer; the original observer is known only when the status says so.
+  readonly observer_status?:
+    | 'known'
+    | 'not_recorded'
+    | 'legacy_unestablished'
+    | string;
+  readonly original_observer_identity?: ReadableUserIdentity | null;
 };
 
 export type CurrentPolypState = {
