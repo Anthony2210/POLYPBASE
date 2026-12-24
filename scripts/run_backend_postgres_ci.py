@@ -282,6 +282,10 @@ CODE_NAMESPACES_REQUIRED = {
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
     "test_reverse_refused_when_two_institutions_share_codes",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_0037_donation_steps_survive_0038_forward_and_reverse",
+    f"{CODE_NAMESPACES_LABELS[0]}.SharedBoxCodeDonationRepairHistorySearchTests."
+    "test_donation_repair_history_and_search_touch_only_their_own_box",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
     "test_migrations_are_fully_atomic_without_concurrently",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
     "test_namespace_owner_map_uses_grouped_queries_without_per_namespace_scans",
