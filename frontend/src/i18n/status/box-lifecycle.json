@@ -346,18 +346,466 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "boxLifecycleReuseLocationAction": {
+  "boxLifecycleRepairAction": {
     "fr": {
       "status": "ai",
-      "source_sha256": "a5b0a53dfa46ee60b6c4d0eeea8a113ea49a8f35b73a44e30ed5caa32696b332"
+      "source_sha256": "db7d67ad3326f340c6c1dee0adb2e32b2755c9988176dbf3f9beff9c8a45c2ed"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "a5b0a53dfa46ee60b6c4d0eeea8a113ea49a8f35b73a44e30ed5caa32696b332"
+      "source_sha256": "db7d67ad3326f340c6c1dee0adb2e32b2755c9988176dbf3f9beff9c8a45c2ed"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "7c975f73751622c709ca95e4cce946a70167c4b04d8c8d8418e2619d9af498ee"
+      "source_sha256": "987fee9fed55b66c6035152d57ec83d1d2141603a665b4fd39a64f2f40c2d901"
+    }
+  },
+  "boxLifecycleRepairActivateSubmit": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "2161aad8adcb2626870a4d3e9bf24e8adb2b7bbc7adca4979e1e6c14fa30e934"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "2161aad8adcb2626870a4d3e9bf24e8adb2b7bbc7adca4979e1e6c14fa30e934"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "027c592e08663b3adc2aa4a6ba300248d758f939a0c0d413f79255fc0bb61441"
+    }
+  },
+  "boxLifecycleRepairAfter": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "32ad37d6fdf9e32bcb6bcde20e2c7c11106a305b5f4ad54e2fd7ffb0fb516f10"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "32ad37d6fdf9e32bcb6bcde20e2c7c11106a305b5f4ad54e2fd7ffb0fb516f10"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5e30c9aef5f899716de31fd15c47e62aaa7bb5226f02cc75ad964baba5bfd2e8"
+    }
+  },
+  "boxLifecycleRepairChangeOn": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "762af08e128d8bbe90a2f426e0b72e5706a2a893fa910e78d0704b6e45deb07a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "762af08e128d8bbe90a2f426e0b72e5706a2a893fa910e78d0704b6e45deb07a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "083d75adc9e92051e7fadac3fafe36814a14b3edbb8a0da30238a611190c290f"
+    }
+  },
+  "boxLifecycleRepairClassifiedEvent": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1ad5998239be598bf041abb04f4ae663c3bcfee78b9ec92920ede82a03165c34"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1ad5998239be598bf041abb04f4ae663c3bcfee78b9ec92920ede82a03165c34"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d6f79d5f75c30a921b06c059af64bf6bb4d0eb4ee309ad43e0157ed9e9d01a81"
+    }
+  },
+  "boxLifecycleRepairClassifiedTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b7ea4f474ad66a3f880369f524da7ee3103795309543ac12260054d67a00ee26"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b7ea4f474ad66a3f880369f524da7ee3103795309543ac12260054d67a00ee26"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "14ba90332c5627e0b4440ebfd9eb739afe7014a30dc0fff2908d6536a42eaab1"
+    }
+  },
+  "boxLifecycleRepairDateSubmit": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "248b3bba701ac7dc769ea013b4a2d04012d10ab6772e6b2d40c72359f107b94c"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "248b3bba701ac7dc769ea013b4a2d04012d10ab6772e6b2d40c72359f107b94c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3a4ae0bf9cf6fc778213bc56165986382663d3edd9bac8ad74ead1ec56753a4f"
+    }
+  },
+  "boxLifecycleRepairDateToChoose": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "604bbb6b8d9691a91865c7e313e87c8ec3a0a556b9d51d90d6e92f2a5bf08332"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "604bbb6b8d9691a91865c7e313e87c8ec3a0a556b9d51d90d6e92f2a5bf08332"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4514a86063c56cb24a13f80d62ff50cbc82863eaa8c4d245ae5b5a60268c7f2f"
+    }
+  },
+  "boxLifecycleRepairEndInvalidError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "577864e3ab76760f586317c6215716b0ccfde9f8baed556600360a2841efd4ca"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "577864e3ab76760f586317c6215716b0ccfde9f8baed556600360a2841efd4ca"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d229d16fd17e30182f130da05350f09342f54a0e773f01230f9126c2ad43b4ad"
+    }
+  },
+  "boxLifecycleRepairForbidden": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f69484e2ff971ea9e98c9d4246881e4a753d700ac71d3d1b08ac3b46a0dda3a7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f69484e2ff971ea9e98c9d4246881e4a753d700ac71d3d1b08ac3b46a0dda3a7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8b8ffee72eb3bcd4a327b2622f9dec4d8397b4f6ac6a3e4126fe01747b51a47d"
+    }
+  },
+  "boxLifecycleRepairHistoricalMovementError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "19c8dbbe72255233474b091bb1af05c642f7c67fad5a6a997e1470903c7bbb4f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "19c8dbbe72255233474b091bb1af05c642f7c67fad5a6a997e1470903c7bbb4f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "99abea2b73dad9e39bd712a4a4b1f4de5c8d953eb39ab74bd5fa9d7dd1ea555b"
+    }
+  },
+  "boxLifecycleRepairInactiveTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e8c1b3bda7aa6aff21443c09c2f00b38407d64ebd176d6323982de358fa62c33"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e8c1b3bda7aa6aff21443c09c2f00b38407d64ebd176d6323982de358fa62c33"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4e59bb846c5694bb3f0a23a7a1e728d554cdb258a71e6325b6aa345ffca86a62"
+    }
+  },
+  "boxLifecycleRepairInvalidError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6c33670a21ed726a61cb5c3fc506f2b54b7ccee4e80bc9587409d11c749bdd96"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6c33670a21ed726a61cb5c3fc506f2b54b7ccee4e80bc9587409d11c749bdd96"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "694e2d7b2f60ebbf9a26bbc38e8b73ea2f1c0b9b1d557ee16d084cd838a71f63"
+    }
+  },
+  "boxLifecycleRepairKeptNote": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "8acdcef1925822f325670891932cd21dc315338d3bba387433634dd9a238fa4e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "8acdcef1925822f325670891932cd21dc315338d3bba387433634dd9a238fa4e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9979c891a60664087d1e440752771c4943952b49db8e083dd780c128d6e94190"
+    }
+  },
+  "boxLifecycleRepairLastTrackedDay": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0246ebd5341939682f2abf67091556635ff6c10f20e0de89547f5357fa3ecf0d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0246ebd5341939682f2abf67091556635ff6c10f20e0de89547f5357fa3ecf0d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "693767a7b4c4fdd33dec52a47ad244a849dcdd837438cc8161d12a8134a2245d"
+    }
+  },
+  "boxLifecycleRepairLaterStopChoice": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b1e6a6e449b970f92462f9089fbced6cf93497406247f5a77882452b0c5f43b8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b1e6a6e449b970f92462f9089fbced6cf93497406247f5a77882452b0c5f43b8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7f9d9280ad25c19560308ed5e3e1b2b138fcbbdc40dd67905242268784750926"
+    }
+  },
+  "boxLifecycleRepairMergedError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "689c7c9db1ab5ba83e03ee97c834ad507ae0e237e3dc6cf56b70a152bc5303ed"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "689c7c9db1ab5ba83e03ee97c834ad507ae0e237e3dc6cf56b70a152bc5303ed"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "086ecd85f4398c503d1202c2be3b5a3ea4491e2b5af89e47b428081eb43f1fbd"
+    }
+  },
+  "boxLifecycleRepairMistakeChoice": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "83a81fdd5decbbbdff03dd204ccd72908c14ccd909cb2b7f356de506ed54e2c4"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "83a81fdd5decbbbdff03dd204ccd72908c14ccd909cb2b7f356de506ed54e2c4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2f2c845c78080376475366ff79222c9e95ddf6f78e372ff513414832a1ea9da8"
+    }
+  },
+  "boxLifecycleRepairMoveKeptNote": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ff7e213ccf9e58e8612876a9c684b7b61da24901784579944e4207284712ba4e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ff7e213ccf9e58e8612876a9c684b7b61da24901784579944e4207284712ba4e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "155d47ca6432d37de1637c40d2cfc1818df5ba77cc910e9186cfcfe792e369c4"
+    }
+  },
+  "boxLifecycleRepairMovementConflictError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "de4c53abb7114649e33dd65925ed646a523c08f7714ab306fd5ee41676fa6c25"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "de4c53abb7114649e33dd65925ed646a523c08f7714ab306fd5ee41676fa6c25"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e520948ca82b3cc3ae5b0d74fbe1948eba1bb172d625274b7fed7fc29332b255"
+    }
+  },
+  "boxLifecycleRepairNotFoundError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "50ddfc8041b478a145e9b08bead9adabe149b4535a85b8db522f61896074ec6d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "50ddfc8041b478a145e9b08bead9adabe149b4535a85b8db522f61896074ec6d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9ca4466b066aee841727ed23b585d4542acdc27615a604f6e0e0399c7a907a46"
+    }
+  },
+  "boxLifecycleRepairPairRequiredError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "587b607e02c9cff51c1c48e6835651cb8af602696a9a994f071303dc6ade644f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "587b607e02c9cff51c1c48e6835651cb8af602696a9a994f071303dc6ade644f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1557b5ead285f9ca08269d81d469630ef49de25c470d0d06bbec195bc58f2b93"
+    }
+  },
+  "boxLifecycleRepairPairTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "46eaea985e409a0c1de3e917c3029697c686309e8e6a30887601257a3bf1cb5f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "46eaea985e409a0c1de3e917c3029697c686309e8e6a30887601257a3bf1cb5f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d27c5601dc402f353a162c9b53e170b0437827991610dd712fc753cc3e03e680"
+    }
+  },
+  "boxLifecycleRepairRecordConflictError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "75b091dc57765ad9787ea08088d93206432a44558619739874a4b642e38308f5"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "75b091dc57765ad9787ea08088d93206432a44558619739874a4b642e38308f5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1642edebd5c1cdfbcd7a64703316b25ba7ea2b633d065fcb5440d39ff3565199"
+    }
+  },
+  "boxLifecycleRepairRemoveSubmit": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4bf8e89f7f3d191a8fee77dcbb7fe8a81d356cf9f9145d510ae5a108f9de9f77"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4bf8e89f7f3d191a8fee77dcbb7fe8a81d356cf9f9145d510ae5a108f9de9f77"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e5ce179141dba8eb56a21ee54a412c65e8eb190733b9f81775999409cfc910f9"
+    }
+  },
+  "boxLifecycleRepairStaleError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b3ec0d8f63af6aae2a50d7942c9484179f2658f18e51e8391f29ecfb9d1208dc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b3ec0d8f63af6aae2a50d7942c9484179f2658f18e51e8391f29ecfb9d1208dc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ac3d33907d8b530e336681470e81f6356dcf8bf126c6d3ad91ad101859740d26"
+    }
+  },
+  "boxLifecycleRepairStopped": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c1d5d88bf7075e396f4494a5945832161ac189c34dd3e23e9e3a8571ac5d9bda"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c1d5d88bf7075e396f4494a5945832161ac189c34dd3e23e9e3a8571ac5d9bda"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1a4f630ac1b69fd00728fa8a672ded71d0eae8516cb23e78f94529113399b79b"
+    }
+  },
+  "boxLifecycleRepairToday": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f2de9e072a83f7c9862a0baf5bcd834663e920bc12b0368e80ada88af511a9a0"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f2de9e072a83f7c9862a0baf5bcd834663e920bc12b0368e80ada88af511a9a0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2b065c7c9ce466e5ebcad757987d5d660ee4c9ea708bc62c43444b53334738ba"
+    }
+  },
+  "boxLifecycleRepairTransplantConflictError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6c9c558fbe78b27421e2dcc858b31f5a6c1e601bc72d3c8a1889c711b0f48444"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6c9c558fbe78b27421e2dcc858b31f5a6c1e601bc72d3c8a1889c711b0f48444"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1082056f220b5e6721a24cf225b9b193526512eecf20b26599a81821d33132de"
+    }
+  },
+  "boxLifecycleRepairUnavailableError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c78c7f978963ef02f47f494e776f16cfbdb31f1a717923c834abb2f75bffe6e7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c78c7f978963ef02f47f494e776f16cfbdb31f1a717923c834abb2f75bffe6e7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b02ff42c233b34f8e25af53fe1d6f31970ad8977ec19a0c9e301a7dc9266c0b6"
+    }
+  },
+  "boxLifecycleRepairUnprovenError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "2ee62cd49085b8def25a0eda071cf3ec78d6315f109b14e294cca1f339c26844"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "2ee62cd49085b8def25a0eda071cf3ec78d6315f109b14e294cca1f339c26844"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6cd2abca7fe778c5a6775a0dc825f19f41d9314df597c8f81c2290d910dbca9e"
+    }
+  },
+  "boxLifecycleRepairWeekConflictError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6b2a5f529adbab8d18496c60028bbf2da78559a010c3a83dea18766ce3c0be1f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6b2a5f529adbab8d18496c60028bbf2da78559a010c3a83dea18766ce3c0be1f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e2bd1d8c469b9364b66cc98d21ed5d1f17ed6a4b7be2ce1d9de571459bfaec6f"
+    }
+  },
+  "boxLifecycleRepairZoneInvalidError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "948c217d827b6f7cfa7b90dee2ea286c32d8ebafeea1f7183b791bce6d930124"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "948c217d827b6f7cfa7b90dee2ea286c32d8ebafeea1f7183b791bce6d930124"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0c7b7a4af08c49f44790d7d33b5a7bd813b1464439a1f2f54ebcf6dc58f16550"
     }
   },
   "boxLifecycleReuseLastLocation": {
@@ -375,6 +823,20 @@
       "status": "validated",
       "source_sha256": "fd010d17b8f7ca82fd59184d13a5ba83c602b1e4f83225e863e3c85f0ada4ea6",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "boxLifecycleReuseLocationAction": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a5b0a53dfa46ee60b6c4d0eeea8a113ea49a8f35b73a44e30ed5caa32696b332"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a5b0a53dfa46ee60b6c4d0eeea8a113ea49a8f35b73a44e30ed5caa32696b332"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7c975f73751622c709ca95e4cce946a70167c4b04d8c8d8418e2619d9af498ee"
     }
   },
   "boxLifecycleStatusActive": {
