@@ -20,6 +20,7 @@
   --palette-cyan-100: #e2f3f7;
   --palette-cyan-600: #0d7890;
   --palette-cyan-600-alpha-16: rgb(13 120 144 / 16%);
+  --palette-cyan-600-alpha-18: rgb(13 120 144 / 18%);
   --palette-cyan-700: #08667b;
   --palette-cyan-800: #075d72;
 
@@ -119,6 +120,7 @@
   --color-primary-hover: var(--palette-cyan-700);
   --color-primary-soft: var(--palette-cyan-100);
   --color-primary-faint: var(--palette-cyan-25);
+  --color-create-box-toggle-border: var(--palette-cyan-600-alpha-18);
 
   --color-success: var(--palette-green-600);
   --color-success-soft: var(--palette-green-50);
@@ -167,6 +169,9 @@
   /* Overlay stacking roles. */
   --z-export-picker: 16;
   --z-popover: 180;
+  --z-create-box-phone-panel: 220;
+
+  --z-local-raised: 1;
 
   --space-half: 2px;
   --space-1: 4px;

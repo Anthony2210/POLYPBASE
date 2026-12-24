@@ -144,6 +144,7 @@ test('Japanese create-box count composition preserves zero and singular/plural s
   const translate = loadI18n().createTranslator('ja');
   const { default: StrainPicker } = moduleLoader({
     'src/components/PolypbaseIcon.tsx': { default: () => null },
+    'src/components/StrainPicker.module.css': { default: { root: 'root' } },
   })('src/components/StrainPicker.tsx');
   for (const count of [0, 1, 2, 12]) {
     const countKeys = [];
