@@ -128,6 +128,20 @@ class RemovalFixture:
             notes=f"Synthetic move on {day.isoformat()}",
         )
 
+    def insert_past(self, day, zone):
+        insert_box_movement(
+            box_id=self.box.pk,
+            organization_ids=[self.org.pk],
+            user=self.admin,
+            data={
+                "date": day.isoformat(),
+                "to_thermal_zone_id": zone.pk,
+                "expected_revision": Box.objects.get(
+                    pk=self.box.pk
+                ).movement_history_revision,
+            },
+        )
+
     def deactivate(self, day):
         with patch("django.utils.timezone.now", return_value=noon(day)):
             deactivate_box(box=self.box, user=self.admin, reason="Synthetic stop")
@@ -486,18 +500,7 @@ class AdminMovementRemovalRouteTests(RemovalFixture, TestCase):
 
     def test_an_inserted_movement_can_be_removed_and_its_next_departure_replays(self):
         following = self.move(self.c, W3)
-        insert_box_movement(
-            box_id=self.box.pk,
-            organization_ids=[self.org.pk],
-            user=self.admin,
-            data={
-                "date": W1.isoformat(),
-                "to_thermal_zone_id": self.b.pk,
-                "expected_revision": Box.objects.get(
-                    pk=self.box.pk
-                ).movement_history_revision,
-            },
-        )
+        self.insert_past(W1, self.b)
         inserted = self.box.movements.get(moved_at=noon(W1))
         self.remove(inserted)
         following.refresh_from_db()
@@ -512,18 +515,7 @@ class AdminMovementRemovalRouteTests(RemovalFixture, TestCase):
 
     def test_a_movement_after_an_insertion_can_be_removed(self):
         following = self.move(self.c, W3)
-        insert_box_movement(
-            box_id=self.box.pk,
-            organization_ids=[self.org.pk],
-            user=self.admin,
-            data={
-                "date": W1.isoformat(),
-                "to_thermal_zone_id": self.b.pk,
-                "expected_revision": Box.objects.get(
-                    pk=self.box.pk
-                ).movement_history_revision,
-            },
-        )
+        self.insert_past(W1, self.b)
         self.remove(following)
         self.assertEqual(self.box.thermal_zone_id, self.b.pk)
         self.assertEqual(
