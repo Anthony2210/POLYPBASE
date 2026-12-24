@@ -15,11 +15,10 @@
   width: 100%;
 }
 
+/* The latest record is a full-width banner above the form on every device. */
 .box-page-grid {
   display: grid;
-  grid-template:
-    "form last" auto
-    "insights insights" auto / minmax(0, 1fr) minmax(250px, 280px);
+  grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -553,12 +552,6 @@
   (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
   .box-action-stack {
     min-width: 0;
-  }
-  .box-page-grid {
-    grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
-  }
-  .box-page-grid.has-measurement-module {
-    grid-template: "last" auto "insights" auto / minmax(0, 1fr);
   }
   .measurement-date-field {
     display: none;
