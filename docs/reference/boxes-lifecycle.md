@@ -66,8 +66,59 @@ the same rule, and refuses an occupied Paris ISO week. The repaired qualificatio
 starts on the recorded Paris date, with the period stored from UTC midnight so
 UTC daily temperatures do not show the location on the previous date. A corrected
 stop date is the last tracked day, inclusive; the period closes at the following
-Paris midnight. Neither a route nor an operator command exposes apply before the reader
-and record-entry integration is merged.
+Paris midnight.
+
+#### Repair routes
+
+Three routes expose the service; no screen uses them yet. Each requires the
+`X-Organization-Id` header, looks the box up in that institution first (another
+institution's box, or a merged source box, is `404`), then requires an Admin of
+it or a platform superuser (`403 inactive_repair_forbidden`) before any repair
+query. Responses are `no-store`.
+
+- `GET /api/boxes/<box_id>/inactive-status-repairs/` lists the box's lifecycle
+  events that have a repair today: `audit_id`, `transition`, Paris `date`, and
+  `operations` (`cancel_deactivation`, `cancel_pair`, `qualify_active`,
+  `extend_to_date`). Each option is a full service plan, so this is a separate
+  read and not part of the box detail or lists, which keep their query budgets.
+  The probe uses today for `extend_to_date` (the latest end meets the fewest
+  records and transplants) and any active location for `qualify_active`; the
+  preview of the exact date or location still decides.
+- `GET .../inactive-status-repairs/preview/?stop_audit_id=&operation=` with
+  `end_on` (`YYYY-MM-DD`) for `extend_to_date` or `zone_id` for
+  `qualify_active` writes nothing, audits and session included. It returns the
+  `fingerprint` and an explanation: `status.before` and `status.after` (status,
+  location, `deactivated_on`, stop reason), `events` (each lifecycle audit
+  `removed` or `changed`, with its instant), `periods` (`changed`, `removed` or
+  `created`, with location and instants), and `movements` (the reactivation
+  `removed` or `reclassified`, and the next departure `relinked` or
+  `unchanged`, with its unchanged date, locations and note). After
+  `extend_to_date`, `deactivated_on` is the last tracked day and the period
+  ends at the following Paris midnight. Locations are named only inside the
+  institution.
+- `POST .../inactive-status-repairs/apply/` takes the same selection as JSON
+  integers and the `expected_fingerprint`, and returns `receipt_id`,
+  `operation`, `stop_audit_id`, `fingerprint` and `replayed`. A changed history
+  returns `409 inactive_repair_stale`. The same caller repeating an applied
+  request gets `200` with `replayed: true` and the original receipt; nothing is
+  written again. Another admin repeating it gets `409 inactive_repair_stale`.
+
+Refusals return `code` and `detail`, plus the blocking fact with its date when
+there is one:
+
+| Code | Status | Facts |
+|---|---|---|
+| `inactive_repair_invalid` | 400 | Missing or malformed selection or fingerprint. |
+| `inactive_repair_zone_invalid` | 400 | None: the location is never echoed. |
+| `inactive_repair_end_invalid` | 400 | `stopped_on`, `latest_end_on` |
+| `box_transferred` | 409 | None. |
+| `inactive_repair_merged`, `inactive_repair_unproven`, `inactive_repair_stale` | 409 | None. |
+| `inactive_repair_pair_required` | 409 | `blocking_event` (`audit_id`, `transition`, `date`) |
+| `inactive_repair_movement_conflict` | 409 | `blocking_movement` (`id`, `kind`, `date`) |
+| `box_movement_week_conflict` | 409 | `conflicting_movement_id`, `iso_week_start`, `iso_year`, `iso_week`, `blocking_movement` |
+| `inactive_repair_historical_movement` | 409 | `blocking_historical_movement` (`id`, `iso_year`, `iso_week`, `week_start`) |
+| `inactive_repair_record_conflict` | 409 | `blocking_record` (`id`, `date`, `week_start`, `temporal_precision`) |
+| `inactive_repair_transplant_conflict` | 409 | `blocking_transplant` (`id`, `date`) |
 
 ## Transferred boxes
 

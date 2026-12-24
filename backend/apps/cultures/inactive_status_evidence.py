@@ -18,7 +18,7 @@ from .movement_period_proof import prove_movement_period_links
 
 
 class InactiveStatusRepairRefused(ValueError):
-    """The stable code and blocking IDs are for the future API adapter."""
+    """A stable code with the IDs and dated facts of what blocks the repair."""
 
     def __init__(self, code, detail, **blocking):
         super().__init__(detail)
@@ -29,6 +29,15 @@ class InactiveStatusRepairRefused(ValueError):
 def _require(condition, code, detail, **blocking):
     if not condition:
         raise InactiveStatusRepairRefused(code, detail, **blocking)
+
+
+def movement_fact(movement):
+    """The blocking movement as the API names it: ID, kind and Paris date."""
+    return {
+        "id": movement.pk,
+        "kind": movement.kind,
+        "date": movement.moved_at.astimezone(PARIS).date().isoformat(),
+    }
 
 
 def _proof(condition):
@@ -81,6 +90,7 @@ def _record_conflicts(
         "inactive_repair_movement_conflict",
         "Another movement conflicts with the repair.",
         movement_id=movement.pk if movement else None,
+        blocking_movement=movement_fact(movement) if movement else None,
     )
     evidence = HistoricalBoxMovement.objects.filter(
         Q(box=box)
@@ -105,6 +115,12 @@ def _record_conflicts(
                 "inactive_repair_historical_movement",
                 "A reconstructed movement conflicts with the repair.",
                 movement_id=row.pk,
+                blocking_historical_movement={
+                    "id": row.pk,
+                    "iso_year": row.iso_year,
+                    "iso_week": row.iso_week,
+                    "week_start": monday.isoformat(),
+                },
             )
     if not check_records:
         return
@@ -130,6 +146,12 @@ def _record_conflicts(
                 "inactive_repair_record_conflict",
                 "A biological record overlaps the affected interval.",
                 record_id=record.pk,
+                blocking_record={
+                    "id": record.pk,
+                    "date": record.measured_on.isoformat(),
+                    "week_start": record.week_start.isoformat(),
+                    "temporal_precision": record.temporal_precision,
+                },
             )
     exact_transplant = Q(occurred_at__gte=start)
     date_only_transplant = Q(occurred_at__isnull=True, event_date__gte=start_day)
@@ -152,4 +174,16 @@ def _record_conflicts(
         "inactive_repair_transplant_conflict",
         "A transplant overlaps the affected interval.",
         transplant_id=transplant.pk if transplant else None,
+        blocking_transplant=(
+            {
+                "id": transplant.pk,
+                "date": (
+                    transplant.occurred_at.astimezone(PARIS).date()
+                    if transplant.occurred_at
+                    else transplant.event_date
+                ).isoformat(),
+            }
+            if transplant
+            else None
+        ),
     )

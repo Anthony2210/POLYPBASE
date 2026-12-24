@@ -281,6 +281,15 @@ INACTIVE_REPAIR_REQUIRED = {
         "test_join_releases_the_next_movement_foreign_key_before_period_deletion",
     )
 }
+INACTIVE_ROUTE_LABEL = "apps.cultures.test_inactive_status_repair_api_postgres"
+INACTIVE_ROUTE_REQUIRED = {
+    f"{INACTIVE_ROUTE_LABEL}.InactiveStatusRepairRouteConcurrencyTests.{method}"
+    for method in (
+        "test_same_apply_submitted_twice_repairs_once",
+        "test_apply_against_a_move_never_mixes_both_histories",
+        "test_apply_against_a_record_after_the_new_end_serializes",
+    )
+}
 INACTIVE_READER_LABEL = "apps.cultures.test_inactive_status_history"
 INACTIVE_READER_REQUIRED = {
     f"{INACTIVE_READER_LABEL}.InactiveStatusReaderIntegrationTests.{method}"
@@ -559,12 +568,14 @@ def run(service, evidence_dir):
                     (
                         *BOX_DETAILS_LABELS,
                         INACTIVE_REPAIR_LABEL,
+                        INACTIVE_ROUTE_LABEL,
                         INACTIVE_READER_LABEL,
                     ),
                     template=template,
                     suffix="box_details",
                     required=BOX_DETAILS_REQUIRED
                     | INACTIVE_REPAIR_REQUIRED
+                    | INACTIVE_ROUTE_REQUIRED
                     | INACTIVE_READER_REQUIRED,
                 )
                 test_suite(

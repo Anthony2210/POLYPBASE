@@ -125,7 +125,10 @@ class UserInterfaceLanguageMiddleware:
         if request.user.is_authenticated and (
             request.path
             in {"/api/measurement-import/inspect/", "/api/measurement-import/preview/"}
-            or re.fullmatch(r"/api/boxes/[0-9]+/history/preview/", request.path)
+            or re.fullmatch(
+                r"/api/boxes/[0-9]+/(history|inactive-status-repairs)/preview/",
+                request.path,
+            )
         ):
             # Read-only diagnostics must not create preferences or persist sessions.
             return (
