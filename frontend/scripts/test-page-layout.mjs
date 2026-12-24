@@ -583,6 +583,16 @@ test('the last reading card lays out by its own width and stacks on the phone', 
   assert.doesNotMatch(action, /position:\s*absolute/);
   for (const source of [tabletCss, phoneCss])
     assert.doesNotMatch(source, /last-reading/);
+  // Desktop keeps the comment's height without a comment: on one row by the
+  // row minimum, and below the counts by an empty row of that height.
+  assert.match(
+    boxDetailCss,
+    /\.last-reading-card\[data-layout="desktop"\] \.last-reading-layout \{[^}]*grid-template-rows:\s*minmax\(\s*calc\(/,
+  );
+  assert.match(
+    containerQuery(boxDetailCss, 'last-reading', 'width < 760px'),
+    /\.last-reading-card\[data-layout="desktop"\]\s*\.last-reading-layout\.is-without-comment::after \{[^}]*block-size:\s*calc\(/,
+  );
   // The comment block has one fixed height, whatever the comment, and its
   // text box holds two lines.
   const commentCss = readSource('src/components/ReadingComment.module.css');

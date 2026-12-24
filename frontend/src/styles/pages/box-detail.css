@@ -162,6 +162,30 @@
     "polyps ephyrae .";
 }
 
+/* When the comment wraps below the counts on desktop, a card without any
+   comment keeps an empty row of the comment's height, so the form below
+   never moves. Tablet and phone drop that row. */
+@container last-reading (width < 760px) {
+  .last-reading-card[data-layout="desktop"]
+    .last-reading-layout.is-without-comment::before {
+    margin-bottom: calc(-1 * var(--last-reading-row-gap));
+  }
+
+  .last-reading-card[data-layout="desktop"]
+    .last-reading-layout.is-without-comment::after {
+    grid-column: 1 / -1;
+    block-size: calc(
+      2 *
+      var(--line-height-body) *
+      1em +
+      var(--space-1) +
+      var(--font-size-ui-078) *
+      var(--line-height-ui)
+    );
+    content: "";
+  }
+}
+
 @media (forced-colors: active) {
   .last-reading-layout::before {
     display: none;
@@ -259,6 +283,7 @@
     --reading-comment-align: start;
     --reading-comment-items: first baseline;
 
+    /* Two comment lines and the meta line, as in ReadingComment.module.css. */
     grid-template-rows: minmax(
         calc(
           2 *
