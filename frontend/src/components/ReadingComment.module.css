@@ -1,0 +1,176 @@
+@layer components {
+  /* The block always takes two text lines and the meta line, so the card
+     never changes height with the comment; shorter content is centered.
+     A page may set --reading-comment-align (align-content) and
+     --reading-comment-items (align-items) to put the first text line on its
+     own rhythm instead. */
+  .root {
+    --reading-comment-line: calc(var(--line-height-body) * 1em);
+
+    position: relative;
+    display: grid;
+    min-width: 0;
+    block-size: calc(
+      2 *
+      var(--reading-comment-line) +
+      var(--space-1) +
+      var(--font-size-ui-078) *
+      var(--line-height-ui)
+    );
+    grid-template-columns: minmax(0, 1fr);
+    align-content: var(--reading-comment-align, center);
+    align-items: var(--reading-comment-items, start);
+    column-gap: var(--space-2);
+    color: var(--color-ink);
+    line-height: var(--line-height-body);
+  }
+
+  .root[data-tone="current"] {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .content {
+    min-width: 0;
+  }
+
+  .unknown {
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-086);
+  }
+
+  /* The mark sits on the first text line with a 24px target. */
+  .mark {
+    display: grid;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    margin-block: calc((var(--reading-comment-line) - var(--space-6)) / 2);
+    padding: 0;
+    place-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-circle);
+    cursor: help;
+  }
+
+  .mark:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 0;
+  }
+
+  /* The darker danger shade keeps the white mark above AA. The transparent
+     border draws the circle in forced colors. */
+  .markDot {
+    display: grid;
+    inline-size: var(--space-4);
+    block-size: var(--space-4);
+    place-items: center;
+    color: var(--color-on-solid);
+    font-size: var(--font-size-ui-075);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-single);
+    background: var(--color-danger-hover);
+    border: 1px solid transparent;
+    border-radius: var(--radius-circle);
+  }
+
+  .tooltip {
+    max-inline-size: 36ch;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--font-size-ui-078);
+  }
+
+  .clamp {
+    position: relative;
+    min-width: 0;
+  }
+
+  .text {
+    max-block-size: calc(2 * var(--reading-comment-line));
+    margin: 0;
+    overflow: hidden;
+    font-weight: var(--font-weight-regular);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  /* A zero-width float fills every line but the last, so the reserved copy
+     of the control clears to the end of the second line and the text wraps
+     around it. */
+  .text[data-clamped] {
+    block-size: calc(2 * var(--reading-comment-line));
+  }
+
+  .text[data-clamped]::before {
+    float: right;
+    block-size: calc(100% - var(--reading-comment-line));
+    content: "";
+  }
+
+  .reserve {
+    float: right;
+    clear: right;
+    visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .text[data-measuring] .reserve {
+    display: none;
+  }
+
+  .more {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    padding: 0;
+    color: var(--color-primary-hover);
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+    line-height: inherit;
+    white-space: nowrap;
+    background: var(--color-surface);
+    border: 0;
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+  }
+
+  .more::after {
+    position: absolute;
+    inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-1));
+    content: "";
+  }
+
+  .more:hover {
+    text-decoration: underline;
+  }
+
+  .more:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
+
+  .ellipsis {
+    color: var(--color-ink);
+    font-weight: var(--font-weight-regular);
+  }
+
+  .meta {
+    display: flex;
+    min-width: 0;
+    margin: var(--space-1) 0 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-078);
+    line-height: var(--line-height-ui);
+    white-space: pre;
+  }
+
+  .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .date {
+    flex: none;
+  }
+}

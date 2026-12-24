@@ -23,7 +23,9 @@ import type {
   UserProfile,
 } from '../types';
 import type { HistoryEvent } from '../utils/boxHistory';
+import { formatDisplayCalendarDate } from '../utils/dateFormat';
 import BoxPage from './BoxPage';
+import ReadingComment from './ReadingComment';
 
 // jsdom does not implement window.matchMedia, which the layout hooks query
 // during render; the stub answers no media query so the tablet layout renders.
@@ -1587,5 +1589,639 @@ describe('BoxPage note, tracking dates and details edit', () => {
     expect(view.container.querySelector('.box-header-note')).toBeNull();
     view.refreshBox(makeDetail({ notes: 'Saved demo note.' }));
     expect(view.header.getByText('Saved demo note.')).toBeDefined();
+  });
+});
+
+describe('BoxPage last comment', () => {
+  const t = createTranslator('fr');
+  const ja = createTranslator('ja');
+  const camille = {
+    first_name: 'Camille',
+    last_name: 'Martin',
+    email: 'camille.martin@example.test',
+  };
+  const corrector = {
+    first_name: 'Dominique',
+    last_name: 'Petit',
+    email: 'dominique.petit@example.test',
+  };
+  const importer = {
+    first_name: 'Import',
+    last_name: 'Operator',
+    email: 'importer@example.test',
+  };
+
+  function todayValue() {
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    return today.toISOString().slice(0, 10);
+  }
+
+  function record(
+    id: number,
+    measuredOn: string,
+    notes: string | null,
+    overrides: Record<string, unknown> = {},
+  ): BiologicalMeasurement {
+    return {
+      ...makeMeasurement(),
+      id,
+      measured_on: measuredOn,
+      polyp_count: 7,
+      ephyrae_count: 0,
+      notes,
+      origin: 'direct_entry',
+      observer_status: 'known',
+      user_identity: camille,
+      original_observer_identity: camille,
+      duplicate_of: null,
+      ...overrides,
+    } as BiologicalMeasurement;
+  }
+
+  // The history is ordered newest first, as the API and the optimistic
+  // update in App deliver it; latest_measurement is its first record.
+  function detailWith(history: BiologicalMeasurement[]): BoxDetail {
+    return {
+      ...makeBox(),
+      latest_measurement: history[0] ?? null,
+      biological_measurements: history,
+      can_create_measurement: true,
+    } as BoxDetail;
+  }
+
+  function commentRoot(container: HTMLElement) {
+    const root = container.querySelector<HTMLElement>('.last-reading-comment');
+    if (!root) throw new Error('the last comment block must render');
+    expect(within(root).getByRole('heading', { level: 3 }).textContent).toBe(
+      t('lastComment'),
+    );
+    return root;
+  }
+
+  function date(value: string) {
+    return formatDisplayCalendarDate(value) as string;
+  }
+
+  // The text a screen reader gets: everything but the hidden reserved copy.
+  function spokenText(element: Element) {
+    const copy = element.cloneNode(true) as Element;
+    for (const hidden of copy.querySelectorAll('[aria-hidden="true"]'))
+      hidden.remove();
+    return copy.textContent;
+  }
+
+  function expectComment(
+    container: HTMLElement,
+    expected: { notes: string; tone: 'current' | 'older'; meta: string },
+  ) {
+    const root = commentRoot(container);
+    expect(root.dataset.tone).toBe(expected.tone);
+    const paragraphs = root.querySelectorAll('p');
+    expect(paragraphs).toHaveLength(2);
+    const [text, meta] = paragraphs;
+    expect(spokenText(text)).toBe(expected.notes);
+    expect(meta.textContent).toBe(expected.meta);
+    const mark = within(root).queryByRole('button', {
+      name: t('boxCommentFromLatestRecord'),
+    });
+    expect(Boolean(mark)).toBe(expected.tone === 'current');
+    expect(root.querySelector('img')).toBeNull();
+    expect(within(root).queryByText(t('noComment'))).toBeNull();
+    expect(
+      container
+        .querySelector('.last-reading-layout')
+        ?.classList.contains('is-without-comment'),
+    ).toBe(false);
+    return root;
+  }
+
+  function expectNothing(container: HTMLElement) {
+    expect(container.querySelector('.last-reading-comment')).toBeNull();
+    expect(
+      container
+        .querySelector('.last-reading-layout')
+        ?.classList.contains('is-without-comment'),
+    ).toBe(true);
+    expect(within(container).queryByText(t('noComment'))).toBeNull();
+  }
+
+  // jsdom has no layout: the text reports these heights to the measurement.
+  function mockTextHeights(scrollHeight: number, clientHeight: number) {
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockReturnValue(scrollHeight);
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(clientHeight);
+    return () => {
+      scroll.mockRestore();
+      client.mockRestore();
+    };
+  }
+
+  afterEach(() => {
+    layout = 'tablet';
+    cleanup();
+  });
+
+  it('marks the displayed record comment and names its author and date', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', 'Latest demo comment.'),
+        record(1, '2020-03-02', 'Older demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Latest demo comment.',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-09')}`,
+    });
+  });
+
+  it('shows an older comment without a mark, with its own date', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(3, '2020-03-16', '  '),
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-02', 'Older demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Older demo comment.',
+      tone: 'older',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+  });
+
+  it('tells two records of the same date apart by record, not by date', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-09', 'Same-day demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Same-day demo comment.',
+      tone: 'older',
+      meta: `Camille MARTIN, ${date('2020-03-09')}`,
+    });
+  });
+
+  it('keeps the original observer of a record corrected by someone else', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Corrected demo comment.', {
+          user_identity: corrector,
+          original_observer_identity: camille,
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Corrected demo comment.',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+    expect(container.textContent).not.toContain('Dominique PETIT');
+  });
+
+  it('names the known observer of an imported record, never the importer', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Imported demo comment.', {
+          origin: 'file_import',
+          user_identity: importer,
+          original_observer_identity: camille,
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Imported demo comment.',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+    expect(container.textContent).not.toContain('Import OPERATOR');
+  });
+
+  it('shows the date alone without a known author', async () => {
+    for (const overrides of [
+      {
+        origin: 'legacy_unclassified',
+        observer_status: 'legacy_unestablished',
+        user_identity: corrector,
+        original_observer_identity: null,
+      },
+      {
+        origin: 'file_import',
+        observer_status: 'not_recorded',
+        user_identity: importer,
+        original_observer_identity: null,
+      },
+      { original_observer_identity: null },
+      { original_observer_identity: undefined },
+      {
+        original_observer_identity: {
+          first_name: '',
+          last_name: '',
+          email: '',
+        },
+      },
+    ]) {
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', 'Demo comment.', overrides)]),
+      });
+      expectComment(container, {
+        notes: 'Demo comment.',
+        tone: 'current',
+        meta: date('2020-03-02'),
+      });
+      expect(container.textContent).not.toMatch(/Dominique PETIT|Import/);
+      cleanup();
+    }
+  });
+
+  it('keeps a long author name whole for the ellipsis and its title', async () => {
+    const longName = {
+      first_name: 'Marie-Dominique-Alexandrine',
+      last_name: 'De La Fontaine-Vasconcelos-Ribeiro',
+      email: 'long.name@example.test',
+    };
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Demo comment.', {
+          original_observer_identity: longName,
+        }),
+      ]),
+    });
+    const fullName =
+      'Marie-Dominique-Alexandrine DE LA FONTAINE-VASCONCELOS-RIBEIRO';
+    const root = expectComment(container, {
+      notes: 'Demo comment.',
+      tone: 'current',
+      meta: `${fullName}, ${date('2020-03-02')}`,
+    });
+    expect(within(root).getByTitle(fullName).textContent).toBe(fullName);
+  });
+
+  it('shows nothing when no record of the full history has a comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', ''),
+        record(1, '2020-03-02', null),
+      ]),
+    });
+    expectNothing(container);
+  });
+
+  it('keeps the uncertain no-comment text when the history is not loaded', async () => {
+    const { container } = await renderBoxPageView({
+      box: {
+        ...makeBox(),
+        latest_measurement: record(1, '2020-03-02', null),
+      },
+    });
+    const root = commentRoot(container);
+    expect(root.querySelector('p')?.textContent).toBe(t('noComment'));
+    expect(root.dataset.tone).toBeUndefined();
+  });
+
+  it('treats a comment equal to 0 as a real comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', '0')]),
+    });
+    expectComment(container, {
+      notes: '0',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+  });
+
+  it('keeps line breaks and shows markup as plain text', async () => {
+    const notes = 'First demo line.\nSecond <b>demo</b> line.\nThird line.';
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', notes)]),
+    });
+    const root = expectComment(container, {
+      notes,
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+    expect(root.querySelector('b')).toBeNull();
+  });
+
+  it('offers Voir plus only when the two lines cut the text', async () => {
+    const view = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', 'Short demo comment.')]),
+    });
+    const root = commentRoot(view.container);
+    expect(
+      within(root).queryByRole('button', { name: 'Voir plus' }),
+    ).toBeNull();
+    expect(root.querySelector('[data-clamped]')).toBeNull();
+    expect(root.querySelector('p [aria-hidden="true"]')).toBeNull();
+  });
+
+  it('opens the full comment with its author and date, then returns focus', async () => {
+    const restore = mockTextHeights(200, 40);
+    try {
+      const notes = `Long demo comment.\n${'Demo words keep going. '.repeat(30)}`;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', notes)]),
+      });
+      const root = expectComment(container, {
+        notes: notes.trim(),
+        tone: 'current',
+        meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      });
+      const text = root.querySelector('p') as HTMLElement;
+      expect(text.hasAttribute('data-clamped')).toBe(true);
+      // The reserved copy of the control is hidden from screen readers.
+      const reserve = text.querySelector('[aria-hidden="true"]');
+      expect(reserve?.textContent).toBe('… Voir plus');
+      const more = within(root).getByRole('button', { name: 'Voir plus' });
+      expect(more.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+
+      fireEvent.click(more);
+      const dialog = screen.getByRole('dialog', { name: t('lastComment') });
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      const [full, meta] = dialog.querySelectorAll('p');
+      expect(full.textContent).toBe(notes.trim());
+      expect(meta.textContent).toBe(`Camille MARTIN, ${date('2020-03-02')}`);
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(more);
+
+      fireEvent.click(more);
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: t('close'),
+        }),
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(more);
+    } finally {
+      restore();
+    }
+  });
+
+  it('clamps a very long word like any other long text', async () => {
+    const restore = mockTextHeights(120, 40);
+    try {
+      const notes = `Demo${'Polypbase'.repeat(40)}`;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', notes)]),
+      });
+      const root = expectComment(container, {
+        notes,
+        tone: 'current',
+        meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      });
+      expect(
+        within(root).getByRole('button', { name: 'Voir plus' }),
+      ).toBeDefined();
+    } finally {
+      restore();
+    }
+  });
+
+  it('measures again when the card is resized', async () => {
+    // Only the comment text's observer is replayed; the chart has its own.
+    const callbacks: ResizeObserverCallback[] = [];
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        if (target.closest('.last-reading-comment'))
+          callbacks.push(this.callback);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', 'Demo comment that wraps.')]),
+      });
+      const root = commentRoot(container);
+      expect(
+        within(root).queryByRole('button', { name: 'Voir plus' }),
+      ).toBeNull();
+
+      const restore = mockTextHeights(80, 40);
+      act(() => {
+        for (const callback of callbacks) callback([], {} as ResizeObserver);
+      });
+      expect(
+        within(root).getByRole('button', { name: 'Voir plus' }),
+      ).toBeDefined();
+      restore();
+
+      act(() => {
+        for (const callback of callbacks) callback([], {} as ResizeObserver);
+      });
+      expect(
+        within(root).queryByRole('button', { name: 'Voir plus' }),
+      ).toBeNull();
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+
+  it('names the mark and shows its tooltip on focus and on tap', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', 'Latest demo comment.')]),
+    });
+    const mark = within(commentRoot(container)).getByRole('button', {
+      name: 'Commentaire du dernier relevé',
+    });
+    act(() => mark.focus());
+    expect(screen.getByRole('tooltip').textContent).toBe(
+      'Commentaire du dernier relevé',
+    );
+    act(() => mark.blur());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(mark);
+    expect(screen.getByRole('tooltip').textContent).toBe(
+      'Commentaire du dernier relevé',
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('joins the author and the date in Japanese and names the mark', () => {
+    const notes =
+      'ポリプは壁面全体にしっかり付着しています。\n来週も観察します。';
+    const { container } = render(
+      <ReadingComment
+        className="last-reading-comment"
+        comment={{
+          notes,
+          isCurrent: true,
+          date: '2026年11月16日',
+          author: 'Camille MARTIN',
+        }}
+        t={ja}
+      />,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    const [text, meta] = root.querySelectorAll('p');
+    expect(spokenText(text)).toBe(notes);
+    expect(meta.textContent).toBe('Camille MARTIN、2026年11月16日');
+    expect(
+      within(root).getByRole('button', { name: '最新の測定記録のコメント' }),
+    ).toBeDefined();
+  });
+
+  it('applies the same rules in the weekly summary', async () => {
+    const today = todayValue();
+    const older = record(1, '2020-03-02', 'Older demo comment.');
+    const view = await renderBoxPageView({
+      box: detailWith([record(2, today, 'Weekly demo comment.'), older]),
+    });
+    expect(
+      view.container.querySelector('.last-reading-card.measurement-summary'),
+    ).not.toBeNull();
+    expectComment(view.container, {
+      notes: 'Weekly demo comment.',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date(today)}`,
+    });
+
+    view.refreshBox(detailWith([record(2, today, null), older]));
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      tone: 'older',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+
+    view.refreshBox(detailWith([record(2, today, null)]));
+    expectNothing(view.container);
+  });
+
+  it('keeps the locked-record message readable beside the comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, todayValue(), 'Weekly demo comment.', {
+          can_edit: false,
+          edit_restriction: 'edit_window_expired',
+        }),
+      ]),
+    });
+    const card = container.querySelector('.last-reading-card') as HTMLElement;
+    expect(
+      within(card).getByText(t('weeklyMeasurementWindowExpired')),
+    ).toBeDefined();
+    expect(
+      within(card).queryByRole('button', {
+        name: t('modifyWeeklyMeasurement'),
+      }),
+    ).toBeNull();
+  });
+
+  it('colors recorded counts, zero included, and keeps a missing count neutral', async () => {
+    const view = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', null)]),
+    });
+    const polyps = view.container.querySelector(
+      '.last-reading-count.is-polyps',
+    );
+    const ephyrae = view.container.querySelector(
+      '.last-reading-count.is-ephyrae',
+    );
+    expect(polyps?.querySelector('strong')?.textContent).toBe('7');
+    expect(ephyrae?.querySelector('strong')?.textContent).toBe('0');
+    expect(polyps?.classList.contains('is-missing')).toBe(false);
+    expect(ephyrae?.classList.contains('is-missing')).toBe(false);
+
+    view.refreshBox(detailWith([]));
+    for (const count of view.container.querySelectorAll(
+      '.last-reading-count',
+    )) {
+      expect(count.querySelector('strong')?.textContent).toBe('-');
+      expect(count.classList.contains('is-missing')).toBe(true);
+    }
+    expectNothing(view.container);
+  });
+
+  it('updates the block at once when a comment is saved, corrected or cleared', async () => {
+    const older = record(1, '2020-03-02', 'Older demo comment.');
+    const olderMeta = `Camille MARTIN, ${date('2020-03-02')}`;
+    const latestMeta = `Camille MARTIN, ${date('2020-03-09')}`;
+    const view = await renderBoxPageView({
+      box: detailWith([record(2, '2020-03-09', null), older]),
+    });
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      tone: 'older',
+      meta: olderMeta,
+    });
+
+    view.refreshBox(
+      detailWith([record(2, '2020-03-09', 'Saved demo comment.'), older]),
+    );
+    expectComment(view.container, {
+      notes: 'Saved demo comment.',
+      tone: 'current',
+      meta: latestMeta,
+    });
+
+    view.refreshBox(
+      detailWith([record(2, '2020-03-09', 'Corrected demo comment.'), older]),
+    );
+    expectComment(view.container, {
+      notes: 'Corrected demo comment.',
+      tone: 'current',
+      meta: latestMeta,
+    });
+
+    view.refreshBox(detailWith([record(2, '2020-03-09', ''), older]));
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      tone: 'older',
+      meta: olderMeta,
+    });
+  });
+
+  it('renders the same comment block on every device', async () => {
+    for (const device of ['desktop', 'tablet', 'phone'] as const) {
+      layout = device;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', 'Demo comment.')]),
+      });
+      expect(
+        container
+          .querySelector('.last-reading-card')
+          ?.getAttribute('data-layout'),
+      ).toBe(device === 'tablet' ? null : device);
+      expectComment(container, {
+        notes: 'Demo comment.',
+        tone: 'current',
+        meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      });
+      cleanup();
+    }
+  });
+
+  it('names the edit action on desktop and keeps the icon elsewhere', async () => {
+    for (const device of ['desktop', 'tablet', 'phone'] as const) {
+      layout = device;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, todayValue(), 'Weekly demo comment.')]),
+      });
+      const card = container.querySelector('.last-reading-card') as HTMLElement;
+      const edit = within(card).getByRole('button', {
+        name: t('modifyWeeklyMeasurement'),
+      });
+      if (device === 'desktop') {
+        expect(edit.classList.contains('secondary-button')).toBe(true);
+        expect(edit.textContent).toBe(t('modifyWeeklyMeasurement'));
+        expect(edit.getAttribute('aria-label')).toBeNull();
+      } else {
+        expect(edit.classList.contains('icon-button')).toBe(true);
+        expect(edit.textContent).toBe('');
+      }
+      cleanup();
+    }
   });
 });

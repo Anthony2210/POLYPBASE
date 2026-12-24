@@ -49,6 +49,7 @@ import { LoadingState } from './states';
 import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
 import QrLabelModal from './QrLabelModal';
+import ReadingComment from './ReadingComment';
 import SubcultureModal from './SubcultureModal';
 import { useBoxModifications } from '../hooks/useBoxModifications';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
@@ -81,6 +82,7 @@ import {
   findMeasurementForWeek,
   formatMeasurementCount,
   getMeasurementEditorMode,
+  getMeasurementAuthor,
   getMeasurementErrorCode,
   getMeasurementFormValues,
   isMeasurementEditWindowExpired,
@@ -550,8 +552,17 @@ export default function BoxPage({
     );
   }
 
-  const lastComment = getLatestComment(measurements, box);
-  const summaryComment = weeklyMeasurement?.notes?.trim() || lastComment;
+  // The record whose date and counts the summary card shows. Its comment is
+  // emphasized; an older record's comment stays neutral and keeps its date.
+  const summaryRecord =
+    weeklyMeasurement && showWeeklyMeasurementSummary
+      ? weeklyMeasurement
+      : box.latest_measurement;
+  const lastComment = getLastComment(measurements, summaryRecord);
+  // Without a comment, the card says nothing once the whole history is
+  // known; a partial history keeps the no-comment text, which is not certain.
+  const isHistoryComplete = 'biological_measurements' in box;
+  const showsComment = Boolean(lastComment) || !isHistoryComplete;
   const qr =
     !['inactive', 'transferred'].includes(box.status) && 'qr_image_url' in box
       ? { imageUrl: getBoxQrImageUrl(box), scanUrl: getBoxScanUrl(box) }
@@ -1024,37 +1035,22 @@ export default function BoxPage({
         {showWeeklyMeasurementSummary || (!weeklyMeasurement && isBoxActive) ? (
           <section
             className={`last-reading-card${showWeeklyMeasurementSummary ? ' measurement-summary measurement-module' : ''}${showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? ' has-edit-capability' : ''}`}
+            data-layout={
+              isDesktopApp ? 'desktop' : isPhoneLayout ? 'phone' : undefined
+            }
           >
-            <div>
-              <h2>{t('lastMeasurement')}</h2>
-              <span>
-                {formatDisplayCalendarDate(
-                  weeklyMeasurement && showWeeklyMeasurementSummary
-                    ? weeklyMeasurement.measured_on
-                    : box.latest_measurement?.measured_on,
-                ) ?? t('noDate')}
-              </span>
-            </div>
-            <Metric
-              label={t('polypCountLabel')}
-              value={formatMeasurementCount(
-                weeklyMeasurement && showWeeklyMeasurementSummary
-                  ? weeklyMeasurement.polyp_count
-                  : box.latest_measurement?.polyp_count,
-              )}
-            />
-            <Metric
-              label={t('ephyraeCountLabel')}
-              value={formatMeasurementCount(
-                weeklyMeasurement && showWeeklyMeasurementSummary
-                  ? weeklyMeasurement.ephyrae_count
-                  : box.latest_measurement?.ephyrae_count,
-              )}
-            />
-
-            <div className="last-reading-comment">
-              <div className="last-reading-comment-header">
-                <small>{t('lastComment')}</small>
+            <div
+              className={`last-reading-layout${showsComment ? '' : ' is-without-comment'}`}
+            >
+              <div className="last-reading-heading">
+                <h2>{t('lastMeasurement')}</h2>
+                <span>
+                  {formatDisplayCalendarDate(
+                    weeklyMeasurement && showWeeklyMeasurementSummary
+                      ? weeklyMeasurement.measured_on
+                      : box.latest_measurement?.measured_on,
+                  ) ?? t('noDate')}
+                </span>
                 {showWeeklyMeasurementSummary &&
                 weeklyMeasurement &&
                 !weeklyMeasurement.can_edit ? (
@@ -1066,25 +1062,67 @@ export default function BoxPage({
                   </p>
                 ) : null}
               </div>
-              {showWeeklyMeasurementSummary ? (
-                summaryComment ? (
-                  <p>{summaryComment}</p>
-                ) : null
-              ) : (
-                <p>{lastComment || t('noComment')}</p>
-              )}
+              <Metric
+                className={`last-reading-count is-polyps${summaryRecord?.polyp_count == null ? ' is-missing' : ''}`}
+                label={t('polypCountLabel')}
+                value={formatMeasurementCount(
+                  weeklyMeasurement && showWeeklyMeasurementSummary
+                    ? weeklyMeasurement.polyp_count
+                    : box.latest_measurement?.polyp_count,
+                )}
+              />
+              <Metric
+                className={`last-reading-count is-ephyrae${summaryRecord?.ephyrae_count == null ? ' is-missing' : ''}`}
+                label={t('ephyraeCountLabel')}
+                value={formatMeasurementCount(
+                  weeklyMeasurement && showWeeklyMeasurementSummary
+                    ? weeklyMeasurement.ephyrae_count
+                    : box.latest_measurement?.ephyrae_count,
+                )}
+              />
+              {showsComment ? (
+                <ReadingComment
+                  className="last-reading-comment"
+                  comment={
+                    lastComment
+                      ? {
+                          notes: lastComment.notes,
+                          isCurrent: lastComment.isFromSummaryRecord,
+                          date:
+                            formatDisplayCalendarDate(
+                              lastComment.record.measured_on,
+                            ) ?? t('noDate'),
+                          author: getMeasurementAuthor(lastComment.record),
+                        }
+                      : null
+                  }
+                  t={t}
+                />
+              ) : null}
+              {showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? (
+                isDesktopApp ? (
+                  // Desktop names the action like the header's own buttons.
+                  <button
+                    className="secondary-button measurement-summary-edit-button"
+                    type="button"
+                    onClick={openWeeklyMeasurementEditor}
+                  >
+                    <Pencil aria-hidden="true" size={18} />
+                    {t('modifyWeeklyMeasurement')}
+                  </button>
+                ) : (
+                  <button
+                    className="icon-button measurement-summary-edit-button"
+                    type="button"
+                    aria-label={t('modifyWeeklyMeasurement')}
+                    title={t('modifyWeeklyMeasurement')}
+                    onClick={openWeeklyMeasurementEditor}
+                  >
+                    <Pencil aria-hidden="true" size={18} />
+                  </button>
+                )
+              ) : null}
             </div>
-            {showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? (
-              <button
-                className="icon-button measurement-summary-edit-button"
-                type="button"
-                aria-label={t('modifyWeeklyMeasurement')}
-                title={t('modifyWeeklyMeasurement')}
-                onClick={openWeeklyMeasurementEditor}
-              >
-                <Pencil aria-hidden="true" size={18} />
-              </button>
-            ) : null}
           </section>
         ) : null}
 
@@ -1695,17 +1733,27 @@ function getMeasurementHistory(box: BoxItem | BoxDetail) {
   return box.latest_measurement ? [box.latest_measurement] : [];
 }
 
-function getLatestComment(
+/**
+ * Returns the comment for the summary card with the record that holds it.
+ *
+ * The summary record's own comment wins. Otherwise the newest commented record
+ * of the history is used; the history is ordered newest first, like the API.
+ * Records are compared by id, so two records on one date are never confused.
+ */
+function getLastComment(
   measurements: BiologicalMeasurement[],
-  box: BoxItem | BoxDetail,
+  summaryRecord: BiologicalMeasurement | null | undefined,
 ) {
-  const measurementWithComment = measurements.find((measurement) =>
-    measurement.notes?.trim(),
-  );
-  return (
-    measurementWithComment?.notes?.trim() ||
-    box.latest_measurement?.notes?.trim()
-  );
+  const record = summaryRecord?.notes?.trim()
+    ? summaryRecord
+    : measurements.find((measurement) => measurement.notes?.trim());
+  const notes = record?.notes?.trim();
+  if (!record || !notes) return null;
+  return {
+    record,
+    notes,
+    isFromSummaryRecord: record.id === summaryRecord?.id,
+  };
 }
 
 // Builds the payload sent to the API. Kept in one place so the dirty-state

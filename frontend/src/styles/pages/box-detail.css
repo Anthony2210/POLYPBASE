@@ -15,11 +15,10 @@
   width: 100%;
 }
 
+/* The latest record is a full-width banner above the form on every device. */
 .box-page-grid {
   display: grid;
-  grid-template:
-    "form last" auto
-    "insights insights" auto / minmax(0, 1fr) minmax(250px, 280px);
+  grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -35,19 +34,19 @@
   grid-template: "last" auto "insights" auto / minmax(0, 1fr);
 }
 
+/* The card is its own size container: the reading, the counts, the comment
+   and the edit action share one row when there is room, wrap the comment
+   below when space is short, and stack on the phone. */
 .last-reading-card {
-  --metric-background: rgb(255 255 255 / 72%);
-  position: relative;
-  display: grid;
+  --last-reading-padding: var(--space-5);
+  --last-reading-padding-block: var(--last-reading-padding);
+  --last-reading-padding-inline: var(--last-reading-padding);
+
+  container: last-reading / inline-size;
   min-width: 0;
-  padding: var(--space-5);
-  align-content: start;
-  gap: var(--space-3);
-  background: linear-gradient(
-    145deg,
-    var(--color-primary-faint),
-    var(--color-surface)
-  );
+  padding: var(--last-reading-padding-block) var(--last-reading-padding-inline);
+  overflow: clip;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
 }
@@ -58,77 +57,250 @@
   font-style: italic;
 }
 
-.last-reading-card .metric {
-  min-height: 64px;
-  padding: var(--space-3);
+.last-reading-layout {
+  --last-reading-row-gap: var(--space-3);
+  --last-reading-column-gap: var(--space-4);
+
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  grid-template-areas:
+    "reading reading action"
+    "polyps ephyrae ."
+    "comment comment comment";
+  align-items: start;
+  gap: var(--last-reading-row-gap) var(--last-reading-column-gap);
 }
 
-.movement-zone strong {
+.last-reading-layout.is-without-comment {
+  grid-template-areas:
+    "reading reading action"
+    "polyps ephyrae .";
+}
+
+/* A light primary tint lies behind the reading and the counts, out to the
+   card edges, and fades to the surface where the comment starts, so the
+   comment and the edit action always sit on the surface. As the first grid
+   item, it paints below the others. */
+.last-reading-layout::before {
+  grid-row: reading-start / ephyrae-end;
+  grid-column: reading-start / ephyrae-end;
+  align-self: stretch;
+  margin: calc(-1 * var(--last-reading-padding-block)) 0
+    calc(-1 * var(--last-reading-row-gap))
+    calc(-1 * var(--last-reading-padding-inline));
+  background:
+    linear-gradient(to right, transparent 75%, var(--color-surface)),
+    linear-gradient(
+      to bottom,
+      var(--color-primary-soft) 40%,
+      var(--color-surface)
+    );
+  content: "";
+  pointer-events: none;
+}
+
+.last-reading-layout.is-without-comment::before {
+  margin-bottom: calc(-1 * var(--last-reading-padding-block));
+}
+
+@container last-reading (width >= 480px) {
+  .last-reading-layout {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "reading polyps ephyrae action"
+      "comment comment comment comment";
+  }
+
+  .last-reading-layout.is-without-comment {
+    grid-template-areas: "reading polyps ephyrae action";
+  }
+}
+
+/* Wide cards read from the left with one regular gap; the comment keeps a
+   comfortable measure and the edit action stays at the far right. */
+@container last-reading (width >= 760px) {
+  .last-reading-layout {
+    --last-reading-column-gap: var(--space-6);
+
+    grid-template-columns: auto auto auto minmax(0, 60ch) minmax(0, 1fr) auto;
+    grid-template-areas: "reading polyps ephyrae comment . action";
+    align-items: center;
+  }
+
+  .last-reading-layout.is-without-comment {
+    grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "reading polyps ephyrae . action";
+  }
+
+  .last-reading-layout::before,
+  .last-reading-layout.is-without-comment::before {
+    margin: calc(-1 * var(--last-reading-padding-block))
+      calc(-1 * var(--last-reading-column-gap))
+      calc(-1 * var(--last-reading-padding-block))
+      calc(-1 * var(--last-reading-padding-inline));
+    background: linear-gradient(
+      to right,
+      var(--color-primary-soft) 50%,
+      var(--color-surface)
+    );
+  }
+}
+
+.last-reading-card[data-layout="phone"] .last-reading-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  grid-template-areas:
+    "reading reading action"
+    "polyps ephyrae ."
+    "comment comment comment";
+}
+
+.last-reading-card[data-layout="phone"]
+  .last-reading-layout.is-without-comment {
+  grid-template-areas:
+    "reading reading action"
+    "polyps ephyrae .";
+}
+
+/* When the comment wraps below the counts on desktop, a card without any
+   comment keeps an empty row of the comment's height, so the form below
+   never moves. Tablet and phone drop that row. */
+@container last-reading (width < 760px) {
+  .last-reading-card[data-layout="desktop"]
+    .last-reading-layout.is-without-comment::before {
+    margin-bottom: calc(-1 * var(--last-reading-row-gap));
+  }
+
+  .last-reading-card[data-layout="desktop"]
+    .last-reading-layout.is-without-comment::after {
+    grid-column: 1 / -1;
+    block-size: calc(
+      2 *
+      var(--line-height-body) *
+      1em +
+      var(--space-1) +
+      var(--font-size-ui-078) *
+      var(--line-height-ui)
+    );
+    content: "";
+  }
+}
+
+@media (forced-colors: active) {
+  .last-reading-layout::before {
+    display: none;
+  }
+}
+
+.last-reading-heading {
+  min-width: 0;
+  grid-area: reading;
+}
+
+/* Counts read like the search suggestions: no tile, larger colored numbers,
+   neutral labels. A missing value keeps its dash in a neutral color. */
+.last-reading-card .metric {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
   overflow-wrap: anywhere;
+  background: transparent;
+  border-radius: 0;
+}
+
+.last-reading-card .metric small {
+  color: var(--color-ink-soft);
 }
 
 .last-reading-card .metric strong {
-  font-size: var(--font-size-ui-125);
+  font-size: var(--font-size-ui-175);
+  line-height: var(--line-height-compact);
 }
 
-:is(
-  .last-reading-card.measurement-summary,
-  .box-page.is-read-only .last-reading-card.measurement-summary
-) {
-  grid-template-columns: minmax(150px, 0.75fr) repeat(2, minmax(110px, 0.45fr)) minmax(
-      220px,
-      1.8fr
-    );
-  align-items: center;
+.last-reading-count.is-polyps {
+  grid-area: polyps;
 }
 
-.last-reading-comment-header {
-  display: flex;
+.last-reading-count.is-ephyrae {
+  grid-area: ephyrae;
+}
+
+.last-reading-count.is-polyps strong {
+  color: var(--color-data-polyps);
+}
+
+.last-reading-count.is-ephyrae strong {
+  color: var(--color-data-ephyrae-text);
+}
+
+.last-reading-count.is-missing strong {
+  color: var(--color-ink-soft);
+}
+
+.last-reading-comment {
   min-width: 0;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
+  grid-area: comment;
 }
 
 .measurement-summary-edit-button {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
+  grid-area: action;
+  justify-self: end;
+}
+
+.measurement-summary-edit-button.icon-button {
   width: var(--control-height-base);
   min-width: var(--control-height-base);
   height: var(--control-height-base);
   color: var(--color-primary-hover);
 }
 
-.last-reading-comment {
-  min-width: 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line);
+/* The labelled desktop action matches the header's Déplacer and Repiquer. */
+.measurement-summary-edit-button.secondary-button {
+  --control-height: var(--control-height-base);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
 }
 
-.last-reading-card.measurement-summary .last-reading-comment {
-  padding: 0 0 0 var(--space-3);
-  border-top: 0;
-  border-left: 1px solid var(--color-line);
+/* Desktop lines the card up with the box header above: same padding, so
+   the reading starts under the header content and the edit button ends
+   under its last action, with a wider regular gap between the columns. */
+.last-reading-card[data-layout="desktop"] {
+  --last-reading-padding-inline: var(--space-6);
 }
 
-.measurement-summary.has-edit-capability .last-reading-comment {
-  padding-right: calc(44px + var(--space-2));
+.last-reading-card[data-layout="desktop"] .last-reading-layout {
+  --last-reading-column-gap: var(--space-8);
 }
 
-.box-page.is-read-only .last-reading-comment {
-  padding: 0 0 0 var(--space-3);
-  border-top: 0;
-  border-left: 1px solid var(--color-line);
-}
+/* On one row, the labels, the reading title and the first comment line
+   share a baseline. The row keeps the comment's height with or without a
+   comment, so the card never changes height. */
+@container last-reading (width >= 760px) {
+  .last-reading-card[data-layout="desktop"] .last-reading-layout {
+    --reading-comment-align: start;
+    --reading-comment-items: first baseline;
 
-.last-reading-comment p {
-  display: -webkit-box;
-  margin: var(--space-1) 0 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+    /* Two comment lines and the meta line, as in ReadingComment.module.css. */
+    grid-template-rows: minmax(
+        calc(
+          2 *
+          var(--line-height-body) *
+          1em +
+          var(--space-1) +
+          var(--font-size-ui-078) *
+          var(--line-height-ui)
+        ),
+        auto
+      );
+    align-items: first baseline;
+  }
+
+  .last-reading-card[data-layout="desktop"] .measurement-summary-edit-button {
+    align-self: center;
+  }
 }
 
 .measurement-form-section,
@@ -153,14 +325,6 @@
 
 .box-page-grid > .measurement-module {
   grid-area: last;
-}
-
-.box-page.is-read-only .last-reading-card {
-  grid-template-columns: minmax(160px, 0.8fr) repeat(2, minmax(130px, 0.55fr)) minmax(
-      220px,
-      1.4fr
-    );
-  align-items: center;
 }
 
 .measurement-form-section .fake-form {
@@ -197,8 +361,11 @@
   line-height: var(--line-height-body-relaxed);
 }
 
-.last-reading-comment-header .measurement-lock-note {
-  margin: 0;
+/* The card's faint tint leaves the muted token under AA for small text. A
+   shorter measure keeps the reading column from pushing the comment away. */
+.last-reading-card .measurement-lock-note {
+  max-width: 32ch;
+  color: var(--color-ink-soft);
 }
 
 /* The current week already has its measurement and this account cannot change
@@ -464,24 +631,6 @@
   .box-action-stack {
     min-width: 0;
   }
-  .box-page-grid {
-    grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
-  }
-  .box-page-grid.has-measurement-module {
-    grid-template: "last" auto "insights" auto / minmax(0, 1fr);
-  }
-  .last-reading-card {
-    grid-template-columns: minmax(130px, 0.7fr) repeat(2, minmax(100px, 0.45fr)) minmax(
-        180px,
-        1fr
-      );
-    align-items: center;
-  }
-  .last-reading-comment {
-    padding: 0 0 0 var(--space-3);
-    border-top: 0;
-    border-left: 1px solid var(--color-line);
-  }
   .measurement-date-field {
     display: none;
   }
@@ -514,28 +663,7 @@
     gap: var(--space-3);
   }
   .last-reading-card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: var(--space-4);
-  }
-  :is(
-    .last-reading-card.measurement-summary,
-    .box-page.is-read-only .last-reading-card.measurement-summary
-  ) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .last-reading-card > :first-child,
-  .last-reading-comment {
-    grid-column: 1 / -1;
-  }
-  .measurement-summary.has-edit-capability > :first-child {
-    padding-right: calc(44px + var(--space-2));
-  }
-  .last-reading-comment,
-  .box-page.is-read-only .last-reading-comment,
-  .last-reading-card.measurement-summary .last-reading-comment {
-    padding: var(--space-3) 0 0;
-    border-top: 1px solid var(--color-line);
-    border-left: 0;
+    --last-reading-padding: var(--space-4);
   }
   .measurement-form-section,
   .box-insights-section {

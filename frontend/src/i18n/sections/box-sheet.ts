@@ -15,6 +15,16 @@ export const boxSheet = {
     ja: '系譜',
   },
 
+  boxCommentAuthorDate: {
+    fr: '{name}, {date}',
+    en: '{name}, {date}',
+    ja: '{name}、{date}',
+  },
+  boxCommentFromLatestRecord: {
+    fr: 'Commentaire du dernier relevé',
+    en: 'Comment from the latest record',
+    ja: '最新の測定記録のコメント',
+  },
   boxDetailsAllAuthors: {
     fr: 'Tous les auteurs',
     en: 'All authors',

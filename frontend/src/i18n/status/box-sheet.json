@@ -44,7 +44,34 @@
       "reviewer": "japanese-reviewer"
     }
   },
-
+  "boxCommentAuthorDate": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "7c3bb98cfccd3a9a96051d3a02521db307e9fc636fd91ef7dcbcb5a6a3475282"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "7c3bb98cfccd3a9a96051d3a02521db307e9fc636fd91ef7dcbcb5a6a3475282"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7c3bb98cfccd3a9a96051d3a02521db307e9fc636fd91ef7dcbcb5a6a3475282"
+    }
+  },
+  "boxCommentFromLatestRecord": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "418838e4659c1f72cf35e35a8c06b20157dd3d888fd777f6efd4c2b488e91a40"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "418838e4659c1f72cf35e35a8c06b20157dd3d888fd777f6efd4c2b488e91a40"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "dc32b3150515edcaa8b0778c0e89154242a6a63164f703b4d2738989c481d34c"
+    }
+  },
   "boxDetailsAllAuthors": {
     "fr": {
       "status": "ai",
