@@ -1,0 +1,96 @@
+@layer components {
+  .timeline {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+  }
+
+  .caption {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-100);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /* Room below the bars for the dates of the change points. */
+  .track {
+    --status-timeline-gap: var(--space-1);
+
+    display: flex;
+    gap: var(--status-timeline-gap);
+    padding-block-end: var(--space-8);
+  }
+
+  /* Equal widths: bars show order, not duration. */
+  .segment {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .bar {
+    display: grid;
+    align-content: center;
+    gap: var(--space-half);
+    min-height: calc(var(--control-height) + var(--space-4));
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid transparent;
+    border-radius: var(--radius-sm);
+  }
+
+  .bar[data-status='active'] {
+    color: var(--color-on-solid);
+    background: var(--color-feedback-success);
+  }
+
+  .bar[data-status='stopped'] {
+    color: var(--color-on-solid);
+    background: var(--color-ink-soft);
+  }
+
+  .bar[data-status='unknown'] {
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border: 2px dashed var(--color-ink-soft);
+  }
+
+  .word {
+    font-size: var(--font-size-ui-120);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--line-height-compact);
+  }
+
+  .location {
+    overflow: hidden;
+    font-size: var(--font-size-ui-095);
+    line-height: var(--line-height-compact);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Centered on the gap between two bars, with a tick up to the point of change. */
+  .change {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: calc(var(--status-timeline-gap) / -2);
+    display: grid;
+    justify-items: center;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-100);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+    transform: translateX(50%);
+  }
+
+  .change::before {
+    width: 2px;
+    height: var(--space-2);
+    background: var(--color-ink);
+    content: '';
+  }
+
+  .change[data-pending] {
+    color: var(--color-ink-soft);
+    font-weight: var(--font-weight-regular);
+  }
+}
