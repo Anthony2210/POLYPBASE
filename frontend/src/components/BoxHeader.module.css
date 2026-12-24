@@ -221,9 +221,25 @@
     margin: 0;
   }
 
-  /* Clamping and the toggle come from ExpandableText. */
   .noteText {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
     font-weight: var(--font-weight-regular);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .noteText[data-expanded] {
+    display: block;
+  }
+
+  .note :global(.text-button) {
+    min-height: var(--control-height-base);
+    font-size: var(--font-size-ui-078);
   }
 
   .header[data-layout="phone"] {

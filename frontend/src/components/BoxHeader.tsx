@@ -1,11 +1,17 @@
-import { type MouseEvent, type ReactNode, useId } from 'react';
+import {
+  type MouseEvent,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import type { BoxStatusTone } from '../boxStatus';
 import type { Translator } from '../i18n';
 import type { PlannedWeekday } from '../types';
 import { formatSalinity, formatTemperature } from '../utils/environmentFormat';
 import type { QrLabelItem } from '../utils/qrLabels';
-import ExpandableText from './ExpandableText';
 import PlannedWeekdaySelect from './PlannedWeekdaySelect';
 import QrLabel from './QrLabel';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
@@ -302,16 +308,43 @@ export default function BoxHeader({
 
 /** The box note: two lines, then the shared "Show more" control. */
 function BoxHeaderNote({ note, t }: { note: string; t: Translator }) {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const textId = useId();
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isLong, setIsLong] = useState(false);
+  useLayoutEffect(() => {
+    const text = textRef.current;
+    // An expanded note keeps its toggle so it can be collapsed again.
+    if (!text || isExpanded) return;
+    const measure = () => setIsLong(text.scrollHeight > text.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [isExpanded]);
   return (
     <dl className={styles.note}>
       <SheetHeaderField label={t('auditMetaNote')}>
-        <ExpandableText
-          text={note}
-          lines={2}
-          showMoreLabel={t('searchShowMore')}
-          showLessLabel={t('boxHeaderNoteShowLess')}
-          textClassName={styles.noteText}
-        />
+        <p
+          ref={textRef}
+          id={textId}
+          className={styles.noteText}
+          data-expanded={isExpanded || undefined}
+        >
+          {note}
+        </p>
+        {isLong ? (
+          <button
+            className="text-button"
+            type="button"
+            aria-expanded={isExpanded}
+            aria-controls={textId}
+            onClick={() => setIsExpanded((value) => !value)}
+          >
+            {t(isExpanded ? 'boxHeaderNoteShowLess' : 'searchShowMore')}
+          </button>
+        ) : null}
       </SheetHeaderField>
     </dl>
   );
