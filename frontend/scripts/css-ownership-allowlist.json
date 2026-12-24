@@ -258,14 +258,6 @@
         "2.25rem"
       ]
     },
-    "src/styles/components/buttons.css": {
-      "border-radius": [
-        "10px"
-      ],
-      "z-index": [
-        "-1"
-      ]
-    },
     "src/styles/components/entity-header.css": {
       "--entity-columns": [
         "minmax(280px, 1.1fr) minmax(320px, 1fr) auto"
@@ -458,22 +450,6 @@
         "3"
       ]
     },
-    "src/styles/pages/zones.css": {
-      "background": [
-        "rgb(255 255 255 / 88%)"
-      ],
-      "border-radius": [
-        "calc(var(--radius-sm) - 2px)"
-      ],
-      "font-size": [
-        "0.64rem",
-        "0.67rem",
-        "0.87rem",
-        "1.16rem",
-        "11px",
-        "smaller"
-      ]
-    },
     "src/styles/responsive/phone.css": {
       "--control-height": [
         "50px"
@@ -484,15 +460,11 @@
       "--phone-qr-size": [
         "76px"
       ],
-      "background": [
-        "rgb(255 255 255 / 96%)"
-      ],
       "font-size": [
         "1.7rem",
         "14px"
       ],
       "z-index": [
-        "1",
         "100"
       ]
     },

@@ -17,7 +17,7 @@ from apps.measurements.models import BiologicalMeasurement
 
 from .data_health import WARNING, _finish
 from .models import Box
-from .weekly_planning import TRANSITIONS
+from .weekly_planning import LIFECYCLE_AUDIT_FILTER, effective_transition_days
 
 # Warning threshold, in missing weeks between two consecutive weekly records.
 DEFAULT_RECORD_GAP_WEEKS = 8
@@ -95,34 +95,30 @@ def _as_date(value):
 def _lifecycle_transitions(gaps):
     """Lifecycle audit transitions of the gap boxes, newest first, in one query.
 
-    Same evidence as weekly planning: the ``transition`` of same-institution
-    box audits, dated by the local day of ``created_at``.
+    Uses the same effective dates as weekly planning.
     """
-    box_ids = sorted({gap["box_id"] for gap in gaps})
     organization_by_box = {gap["box_id"]: gap["organization_id"] for gap in gaps}
-    transitions = defaultdict(list)
-    if not box_ids:
-        return transitions
+    if not organization_by_box:
+        return {}
     rows = (
         AuditLog.objects.filter(
-            object_type="box",
-            action=AuditLog.Action.UPDATE,
-            metadata__transition__in=tuple(TRANSITIONS),
+            LIFECYCLE_AUDIT_FILTER,
+            organization_id__in=set(organization_by_box.values()),
         )
-        .annotate(audited_box_id=AuditBoxId("metadata"))
-        .filter(audited_box_id__in=box_ids)
-        .order_by("-created_at", "-pk")
-        .values_list(
-            "audited_box_id", "organization_id", "metadata__transition", "created_at"
-        )
+        .alias(audited_box_id=AuditBoxId("metadata"))
+        .filter(audited_box_id__in=list(organization_by_box))
+        .order_by()
+        .only("metadata", "created_at", "organization_id", "object_type", "action")
     )
-    for box_id, organization_id, transition, created_at in rows:
-        if organization_by_box.get(box_id) != organization_id:
-            continue
-        transitions[box_id].append(
-            (timezone.localdate(created_at), TRANSITIONS[transition])
-        )
-    return transitions
+    audits_by_box = defaultdict(list)
+    for audit in rows:
+        box_id = audit.metadata.get("box_id")
+        if (
+            type(box_id) is int
+            and organization_by_box.get(box_id) == audit.organization_id
+        ):
+            audits_by_box[box_id].append(audit)
+    return effective_transition_days(audits_by_box, tz=timezone.get_current_timezone())
 
 
 def _active_through(status, transitions, first_day, end_day):

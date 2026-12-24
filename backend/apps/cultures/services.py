@@ -375,6 +375,119 @@ def reactivate_box(*, box, thermal_zone, user, notes=""):
     return box
 
 
+def transfer_box_for_donation(*, box, closed_at):
+    """Transition an already-locked active box to transferred for donation handover.
+
+    Caller must hold ``lock_local_id_registry()`` and the ``Box`` row lock
+    inside an atomic transaction, and must write the single donation audit row
+    with the returned lifecycle metadata.
+    """
+    if box.status != Box.Status.ACTIVE:
+        raise ValidationError("Only an active box can be handed over for donation.")
+    before_values = _status_values(box)
+    closed_locations = _close_current_locations(box=box, ended_at=closed_at)
+    box.status = Box.Status.TRANSFERRED
+    box.thermal_zone = None
+    box.save(update_fields=["status", "thermal_zone"])
+    if not closed_locations:
+        Box.objects.filter(pk=box.pk).update(
+            movement_history_revision=F("movement_history_revision") + 1
+        )
+    after_values = _status_values(box)
+    return {
+        "transition": f"{Box.Status.ACTIVE}->{Box.Status.TRANSFERRED}",
+        "before": before_values,
+        "after": after_values,
+        "closed_location_ids": [location.id for location in closed_locations],
+        "changed_at": closed_at.isoformat(),
+    }
+
+
+def return_transferred_box_to_active(*, box, thermal_zone, user, returned_at):
+    """Return an already-locked transferred box to active in a chosen location.
+
+    Caller must hold ``lock_local_id_registry()``, the ``Box`` lock, and the
+    active same-institution ``ThermalZone`` lock inside an atomic transaction,
+    and must write the single donation audit row with the returned metadata.
+    """
+    if box.status != Box.Status.TRANSFERRED:
+        raise ValidationError("Only a transferred box can return to active.")
+    if thermal_zone.organization_id != box.organization_id:
+        raise ValidationError("The thermal zone must belong to the box organization.")
+    if not thermal_zone.is_active:
+        raise ValidationError("The selected thermal zone must be active.")
+
+    before_values = _status_values(box)
+    legacy_open_locations = _close_current_locations(
+        box=box,
+        end_date_unknown=True,
+    )
+    later_closed = (
+        BoxLocation.objects.select_for_update()
+        .filter(
+            box=box,
+            end_date_unknown=False,
+            ends_at__gt=returned_at,
+        )
+        .exists()
+    )
+    if later_closed:
+        raise ValidationError(
+            "The return timestamp cannot precede an existing location period end."
+        )
+    destination_location = BoxLocation.objects.create(
+        box=box,
+        thermal_zone=thermal_zone,
+        starts_at=returned_at,
+        notes="",
+    )
+    movement = BoxMovement.objects.create(
+        box=box,
+        from_thermal_zone=None,
+        to_thermal_zone=thermal_zone,
+        moved_at=returned_at,
+        user=user,
+        notes="",
+        kind=BoxMovement.Kind.REACTIVATION,
+        origin_location=None,
+        destination_location=destination_location,
+    )
+    box.status = Box.Status.ACTIVE
+    box.thermal_zone = thermal_zone
+    box.stop_reason = ""
+    box.stop_reason_missing_from_history = False
+    box.deactivated_on = None
+    box.save(
+        update_fields=[
+            "status",
+            "thermal_zone",
+            "stop_reason",
+            "stop_reason_missing_from_history",
+            "deactivated_on",
+        ]
+    )
+    after_values = _status_values(box)
+    return {
+        "transition": f"{Box.Status.TRANSFERRED}->{Box.Status.ACTIVE}",
+        "before": before_values,
+        "after": after_values,
+        "movement_id": movement.pk,
+        "movement_kind": movement.kind,
+        "iso_week_start": None,
+        "origin_location_id": None,
+        "destination_location_id": destination_location.pk,
+        "from_thermal_zone_id": None,
+        "from_thermal_zone_name": None,
+        "to_thermal_zone_id": thermal_zone.pk,
+        "to_thermal_zone_name": thermal_zone.name,
+        "moved_at": returned_at.isoformat(),
+        "note": "",
+        "legacy_closed_location_ids": [
+            location.id for location in legacy_open_locations
+        ],
+    }
+
+
 def _record_planned_weekday_changes(changes):
     """Date the given ``(box, before)`` changes with one instant, as the last write.
 

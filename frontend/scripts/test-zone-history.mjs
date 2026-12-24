@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { locationStylesText } from './css-module-text.mjs';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
 
 const appSource = readFileSync(
@@ -15,10 +16,7 @@ const previewSource = readFileSync(
   new URL('../src/components/BoxTrackingPreview.tsx', import.meta.url),
   'utf8',
 );
-const stylesSource = readFileSync(
-  new URL('../src/styles/pages/zones.css', import.meta.url),
-  'utf8',
-);
+const stylesSource = locationStylesText();
 const { fr, en } = loadI18n().translations;
 
 const historyKeys = [

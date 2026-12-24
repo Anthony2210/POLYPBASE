@@ -15,6 +15,7 @@ from apps.audit.journal_projection import ensure_journal_projections
 from apps.audit.models import AuditLog
 
 from .box_codes import lock_local_id_registry
+from .inactive_status_receipts import effective_status_audits
 from .movement_history_locks import lock_movement_history
 from .transferred_boxes import refuse_transferred_box
 from .movement_removal_history import (
@@ -282,7 +283,10 @@ def build_movement_removal_plan(*, box_id, movement_ids, reason, actor_id):
         organization_id=box.organization_id, box_ids=[box.pk], codes=box_codes
     ).order_by("pk")
     lifecycle_audit_id = _lifecycle_barrier(
-        audits=list(audits), box_id=box.pk, start=first.moved_at, end=last.moved_at
+        audits=effective_status_audits(list(audits), box_ids={box.pk}),
+        box_id=box.pk,
+        start=first.moved_at,
+        end=last.moved_at,
     )
     if lifecycle_audit_id is not None:
         raise MovementRemovalRefused(

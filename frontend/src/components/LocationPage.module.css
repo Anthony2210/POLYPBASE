@@ -1,0 +1,84 @@
+/*
+ * Location page frame shared by the locations directory, the location sheet,
+ * the boxes-by-species directory and the movement history. Each `.zone-page`
+ * and `.zone-overview` carries the root; `:where(.root)` keeps the specificity
+ * of the global class names read by tests and QA scripts. Components that
+ * override these rules import this module before their own.
+ */
+@layer pages {
+  :where(.root):global(.zone-page),
+  :where(.root):global(.zone-overview) {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  :where(.root):global(.zone-page) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :where(.root) :global(.zone-sheet-hero) {
+    --entity-columns: minmax(0, 1fr);
+    --entity-areas: "identity";
+  }
+
+  :where(.root) :global(.zone-sheet-title) {
+    display: grid;
+    min-width: 0;
+    align-content: center;
+  }
+
+  :where(.root) :global(.zone-sheet-title span) {
+    margin-top: var(--space-1);
+    color: var(--color-muted);
+  }
+
+  :where(.root) :global(.zone-page-section) {
+    display: grid;
+    min-width: 0;
+    padding: var(--space-4);
+    gap: var(--space-3);
+    background: var(--color-surface-translucent);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  :where(.root) :global(.zone-functional-section) {
+    padding: var(--space-3);
+    align-content: start;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.zone-functional-section h2) {
+    margin: 0;
+    font-size: var(--font-size-ui-100);
+    font-style: italic;
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(.zone-sheet-hero .box-page-label) {
+      display: block;
+    }
+
+    :where(.root) :global(.zone-page-section) {
+      padding: var(--space-3);
+    }
+  }
+
+  :where(.root) :global(.zone-probe-chart-section) {
+    position: relative;
+    overflow: hidden;
+  }
+
+  :where(.root) :global(.zone-probe-chart-heading) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  :where(.root) :global(.zone-probe-chart-heading h2) {
+    margin: 0;
+    font-size: var(--font-size-ui-100);
+  }
+}

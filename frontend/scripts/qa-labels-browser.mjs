@@ -667,30 +667,27 @@ async function assertPhoneDestination(nav, name) {
       ),
     [name],
   );
-  const markers = await nav.locator('.phone-nav-icon').evaluateAll((icons) =>
-    icons
-      .filter((icon) => {
-        const mark = getComputedStyle(icon, '::after');
-        const alpha = document.createElement('canvas').getContext('2d');
-        alpha.fillStyle = mark.backgroundColor;
-        alpha.fillRect(0, 0, 1, 1);
-        return (
-          icon.getClientRects().length > 0 &&
-          !['none', 'normal'].includes(mark.content) &&
-          mark.display !== 'none' &&
-          mark.visibility === 'visible' &&
-          Number(mark.opacity) > 0 &&
-          Number.parseFloat(mark.width) > 0 &&
-          Number.parseFloat(mark.height) > 0 &&
-          alpha.getImageData(0, 0, 1, 1).data[3] > 0
-        );
-      })
-      .map((icon) => icon.closest('button').getAttribute('aria-label')),
-  );
+  // The current destination is the only one whose icon tile is filled, a
+  // shape cue that does not rely on the ink color alone.
+  const markers = await nav
+    .locator('button[aria-label] > span[aria-hidden="true"]')
+    .evaluateAll((tiles) =>
+      tiles
+        .filter((tile) => {
+          const fill = document.createElement('canvas').getContext('2d');
+          fill.fillStyle = getComputedStyle(tile).backgroundColor;
+          fill.fillRect(0, 0, 1, 1);
+          return (
+            tile.getClientRects().length > 0 &&
+            fill.getImageData(0, 0, 1, 1).data[3] > 0
+          );
+        })
+        .map((tile) => tile.closest('button').getAttribute('aria-label')),
+    );
   assert.deepEqual(
-    markers,
+    markers.filter((label) => label !== 'Search or scan'),
     [name],
-    'Only the current destination has a painted non-color marker',
+    'Only the current destination has a filled non-color marker',
   );
 }
 

@@ -61,7 +61,12 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/auth/password-reset/confirm/` | `GET`, `POST` | `apps.accounts.api_views.PasswordResetConfirmAPIView` |
 | `/api/auth/session/` | `GET`, `POST` | `apps.accounts.api_views.SessionLoginAPIView` |
 | `/api/box-donations/<uuid:proposal_id>/` | `GET` | `apps.cultures.box_donation_api.BoxDonationDetailAPIView` |
+| `/api/box-donations/<uuid:proposal_id>/accept/` | `POST` | `apps.cultures.box_donation_api.BoxDonationAcceptAPIView` |
 | `/api/box-donations/<uuid:proposal_id>/cancel/` | `POST` | `apps.cultures.box_donation_api.BoxDonationCancelAPIView` |
+| `/api/box-donations/<uuid:proposal_id>/handover/` | `POST` | `apps.cultures.box_donation_api.BoxDonationHandoverAPIView` |
+| `/api/box-donations/<uuid:proposal_id>/not-received/` | `POST` | `apps.cultures.box_donation_api.BoxDonationNotReceivedAPIView` |
+| `/api/box-donations/<uuid:proposal_id>/refuse/` | `POST` | `apps.cultures.box_donation_api.BoxDonationRefuseAPIView` |
+| `/api/box-donations/<uuid:proposal_id>/reverify/` | `POST` | `apps.cultures.box_donation_api.BoxDonationReverifyAPIView` |
 | `/api/box-donations/destinations/` | `GET` | `apps.cultures.box_donation_api.BoxDonationDestinationsAPIView` |
 | `/api/box-donations/incoming/` | `GET` | `apps.cultures.box_donation_api.BoxDonationIncomingAPIView` |
 | `/api/box-donations/outgoing/` | `GET`, `POST` | `apps.cultures.box_donation_api.BoxDonationOutgoingAPIView` |
@@ -79,6 +84,9 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/historical-temperatures/` | `GET` | `apps.cultures.api_views.BoxHistoricalTemperatureAPIView` |
 | `/api/boxes/<int:box_id>/history/` | `GET` | `apps.cultures.history_api.BoxHistoryAPIView` |
 | `/api/boxes/<int:box_id>/history/preview/` | `GET`, `POST` | `apps.cultures.history_preview_api.BoxHistoryPreviewAPIView` |
+| `/api/boxes/<int:box_id>/inactive-status-repairs/` | `GET` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairListAPIView` |
+| `/api/boxes/<int:box_id>/inactive-status-repairs/apply/` | `POST` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairApplyAPIView` |
+| `/api/boxes/<int:box_id>/inactive-status-repairs/preview/` | `GET` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairPreviewAPIView` |
 | `/api/boxes/<int:box_id>/lineage/` | `GET` | `apps.cultures.api_views.BoxLineageGraphAPIView` |
 | `/api/boxes/<int:box_id>/measurements/` | `GET`, `POST` | `apps.cultures.api_views.BoxMeasurementListCreateAPIView` |
 | `/api/boxes/<int:box_id>/measurements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMeasurementDetailAPIView` |

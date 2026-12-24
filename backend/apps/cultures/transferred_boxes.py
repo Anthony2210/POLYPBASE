@@ -14,11 +14,14 @@ Besides the stored status, a row whose latest ownership episode is closed no
 longer holds the Box and is refused the same way.
 """
 
+from datetime import datetime, time
+
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
-from .models import Box, BoxOwnershipEpisode
+from .models import Box, BoxDonationProposal, BoxOwnershipEpisode
 
 BOX_TRANSFERRED = "box_transferred"
 TRANSFERRED_MESSAGE = _(
@@ -76,12 +79,29 @@ def refuse_transferred_box(box):
 def sender_history_end(box):
     """End of this institution's history of a transferred Box, or None.
 
-    The handover date is recorded by the donation step (not yet built); until
-    then the end of the row's latest closed ownership episode is the only
-    recorded bound. None means no recorded bound, never "no end".
+    Before reception, the sender's history ends on the declared handover date
+    of the open ``given`` or ``shipped`` proposal. After reception, the end of
+    the row's latest closed ownership episode bounds the history. None means
+    no recorded bound, never "no end".
     """
     if not is_transferred(box):
         return None
+    handed_over_on = (
+        BoxDonationProposal.objects.filter(
+            source_box_id=box.pk,
+            state__in=BoxDonationProposal.HANDED_OVER_STATES,
+            handed_over_on__isnull=False,
+        )
+        .order_by("-handed_over_at", "-pk")
+        .values_list("handed_over_on", flat=True)
+        .first()
+    )
+    if handed_over_on is not None:
+        return datetime.combine(
+            handed_over_on,
+            time(23, 59, 59, 999999),
+            tzinfo=timezone.get_default_timezone(),
+        )
     episode = (
         BoxOwnershipEpisode.objects.filter(local_box_id=box.pk)
         .order_by("-sequence")

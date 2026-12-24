@@ -3036,6 +3036,33 @@
           "text_sha256": "635236c9e150a3afdbcc993b1302f7ada62a1e9b0cbe08c6f0780f65110425fe"
         }
       }
+    },
+    {
+      "id": "laboratory",
+      "domain": "institutions",
+      "fr": "Laboratoire",
+      "en": "Laboratory",
+      "ja": "ラボ",
+      "context": "The laboratory as the place where boxes are tracked, recorded and located; names the lab-work group of the main navigation.",
+      "usage": "Use for the laboratory as a workplace. Do not use for a location inside it or for the laboratory technician role.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "3aeb4e5ecce00619aed6a9f701d3dc11185cb5eed1d1dbc09f3c77af227a30cf",
+          "text_sha256": "3aeb4e5ecce00619aed6a9f701d3dc11185cb5eed1d1dbc09f3c77af227a30cf"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "3aeb4e5ecce00619aed6a9f701d3dc11185cb5eed1d1dbc09f3c77af227a30cf",
+          "text_sha256": "5e37d1bb9d04a94d036998712b34544c1cc14e85c5ba6d76125881dedc390c33"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "5e37d1bb9d04a94d036998712b34544c1cc14e85c5ba6d76125881dedc390c33",
+          "text_sha256": "e632b7997a2274a0be664ecbf719520dd11439f289c59c40c5a50f951df0b919"
+        }
+      }
     }
   ]
 }

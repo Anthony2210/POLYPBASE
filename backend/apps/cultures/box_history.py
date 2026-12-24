@@ -9,7 +9,11 @@ from django.utils.dateparse import parse_datetime
 from apps.accounts.identity import serialize_user_identity
 from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import user_can_write_lab_data
-from apps.audit.box_lookup import box_audits, numeric_box_audit_values
+from apps.audit.box_lookup import (
+    DONATION_LIFECYCLE_AUDIT_FILTER,
+    box_audits,
+    numeric_box_audit_values,
+)
 from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
@@ -17,6 +21,11 @@ from apps.measurements.models import BiologicalMeasurement
 from .historical_location_transitions import (
     project_historical_transitions,
     project_starting_location,
+)
+from .inactive_status_receipts import (
+    effective_status_audits,
+    repaired_last_tracked_on,
+    status_departure_changes,
 )
 from .movement_removal_history import without_intentionally_removed_references
 from .historical_movements import PROVENANCE, _plan
@@ -29,6 +38,11 @@ from .models import (
     ThermalZone,
 )
 from .zone_visibility import visible_zone
+
+
+def effective_box_audits(audits, *, box_id):
+    """Apply the overlay and mark replacement objects, never stored metadata."""
+    return effective_status_audits(audits, box_ids={box_id}, keep_receipts=True)
 
 
 def box_history(*, box, user):
@@ -143,9 +157,18 @@ def _box_chart_lifecycle_events(boxes):
         .order_by()
         .values("pk")
     )
+    donation_ids = (
+        AuditLog.objects.filter(
+            DONATION_LIFECYCLE_AUDIT_FILTER, organization_id__in=organization_ids
+        )
+        .alias(box_identity=AuditBoxId("metadata"))
+        .filter(box_identity__in=stopped)
+        .order_by()
+        .values("pk")
+    )
     audits_by_box = defaultdict(list)
     for audit in (
-        AuditLog.objects.filter(pk__in=numeric_ids.union(legacy_ids))
+        AuditLog.objects.filter(pk__in=numeric_ids.union(legacy_ids, donation_ids))
         .alias(box_identity=AuditBoxId("metadata"))
         .annotate(matched_box=_matched_box(stopped))
         .select_related("user")
@@ -153,7 +176,11 @@ def _box_chart_lifecycle_events(boxes):
     ):
         for box_id in stopped:
             if audit.organization_id == by_id[box_id].organization_id and (
-                audit.matched_box == box_id or audit.object_id in codes_by_box[box_id]
+                audit.matched_box == box_id
+                or (
+                    audit.object_type == "box"
+                    and audit.object_id in codes_by_box[box_id]
+                )
             ):
                 audits_by_box[box_id].append(audit)
     measurements_by_box = defaultdict(list)
@@ -178,7 +205,7 @@ def _box_chart_lifecycle_events(boxes):
         periods = periods_by_box[box_id]
         movements = movements_by_box[box_id]
         by_movement = {m.pk: m for m in movements}
-        audits = audits_by_box[box_id]
+        audits = effective_box_audits(audits_by_box[box_id], box_id=box_id)
         _, event = _event_factory(
             zones=zones, member_ids=members_by_org[box.organization_id]
         )
@@ -330,9 +357,45 @@ def _lifecycle_events(
         transition = metadata.get("transition")
         if not isinstance(transition, str):
             continue
+        if transition == "active->transferred":
+            changed_at = None
+            if audit.action == AuditLog.Action.TRANSFER and isinstance(
+                metadata.get("changed_at"), str
+            ):
+                try:
+                    changed_at = parse_datetime(metadata["changed_at"])
+                except ValueError:
+                    pass
+                if changed_at is not None and changed_at.utcoffset() is None:
+                    changed_at = None
+            values = metadata.get("closed_location_ids", [])
+            if (
+                changed_at is not None
+                and isinstance(values, list)
+                and all(type(value) is int for value in values)
+            ):
+                closed = [
+                    p
+                    for p in by_period.values()
+                    if p.pk in values
+                    and p.ends_at == changed_at
+                    and p.starts_at < changed_at
+                    and not p.end_date_unknown
+                ]
+                if (
+                    len(closed) == len(values)
+                    and len(set(values)) == len(values)
+                    and all(closure_claims[value] == 1 for value in values)
+                    and len(closed) == 1
+                ):
+                    lifecycle_period_pairs.setdefault(closed[0].pk, []).append(
+                        (audit.pk, changed_at)
+                    )
+            continue
         kind = {
             "active->inactive": "deactivation",
             "inactive->active": "reactivation",
+            "transferred->active": "reactivation",
             "pending_review->active": "qualification",
             "pending_review->inactive": "qualification",
         }.get(transition)
@@ -340,12 +403,18 @@ def _lifecycle_events(
             continue
         movement_id = metadata.get("movement_id")
         movement = by_movement.get(movement_id) if type(movement_id) is int else None
+        expected_action = (
+            AuditLog.Action.ARCHIVE
+            if transition == "transferred->active"
+            else AuditLog.Action.UPDATE
+        )
         paired = bool(
             movement
             and movement.kind == kind
             and movement.user_id == audit.user_id
-            and audit.action == AuditLog.Action.UPDATE
-            and transition in ("inactive->active", "pending_review->active")
+            and audit.action == expected_action
+            and transition
+            in ("inactive->active", "transferred->active", "pending_review->active")
             and movement_claims[movement.pk] == 1
             and movement.pk in recorded_movement_ids
             and movement.to_thermal_zone_id in zones
@@ -391,10 +460,21 @@ def _lifecycle_events(
         date_from_audit = not paired and kind in ("reactivation", "qualification")
         at = movement.moved_at if paired else changed_at
         if date_from_audit:
-            at = audit.created_at
+            effective_at = (
+                _aware_audit_datetime(metadata.get("changed_at"))
+                if getattr(audit, "is_status_repair_overlay", False)
+                else None
+            )
+            at = effective_at if effective_at is not None else audit.created_at
+            date_from_audit = effective_at is None
         date_evidence = (
             {"lifecycle_date_source": "audit_recorded_at"} if date_from_audit else {}
         )
+        if (
+            kind == "deactivation"
+            and (day := repaired_last_tracked_on(audit)) is not None
+        ):
+            date_evidence["last_tracked_on"] = day.isoformat()
         events.append(
             event(
                 f"lifecycle:{audit.pk}",
@@ -490,12 +570,18 @@ def _box_history(*, box, user):
     )
     by_movement = {m.pk: m for m in movements}
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
-    audits = without_intentionally_removed_references(
-        list(
-            box_audits(organization_id=organization_id, box_ids=[box.pk], codes=codes)
-            .select_related("user")
-            .order_by("created_at", "pk")
+    raw_audits = list(
+        box_audits(
+            organization_id=organization_id,
+            box_ids=[box.pk],
+            codes=codes,
+            include_donation_lifecycle=True,
         )
+        .select_related("user")
+        .order_by("created_at", "pk")
+    )
+    audits = without_intentionally_removed_references(
+        effective_box_audits(raw_audits, box_id=box.pk)
     )
     recorded_movement_ids = _service_recorded_movement_ids(
         box=box, audits=audits, by_movement=by_movement, zones=zones, codes=codes
@@ -833,9 +919,19 @@ def _original_movement_state(
             audit,
         )
 
-    if set(steps) != set(range(1, movement.revision + 1)):
+    # A status repair converts a reactivation in place at revision 1. Its
+    # replacement receipt is the new baseline, not a missing correction step.
+    baseline = 0
+    if getattr(original, "is_status_repair_overlay", False):
+        revision = original.metadata.get("revision")
+        if type(revision) is not int or revision != 1:
+            return None
+        baseline = revision
+    if movement.revision < baseline or set(steps) != set(
+        range(baseline + 1, movement.revision + 1)
+    ):
         return None
-    while state["revision"] > 0:
+    while state["revision"] > baseline:
         step = steps.get(state["revision"])
         if step is None:
             return None
@@ -872,12 +968,22 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
     originals, corrections, insertions = {}, {}, {}
     for audit in audits:
         metadata = audit.metadata
-        if (
-            audit.organization_id != box.organization_id
-            or audit.object_type != "box"
-            or audit.action != AuditLog.Action.UPDATE
-            or not isinstance(metadata, dict)
+        if audit.organization_id != box.organization_id or not isinstance(
+            metadata, dict
         ):
+            continue
+        if (
+            audit.object_type == "box_donation_proposal"
+            and audit.action == AuditLog.Action.ARCHIVE
+            and metadata.get("transition") == "transferred->active"
+            and type(metadata.get("box_id")) is int
+            and metadata["box_id"] == box.pk
+        ):
+            movement_id = metadata.get("movement_id")
+            if type(movement_id) is int and movement_id in by_movement:
+                originals.setdefault(movement_id, []).append(audit)
+            continue
+        if audit.object_type != "box" or audit.action != AuditLog.Action.UPDATE:
             continue
         if "box_id" in metadata:
             if type(metadata["box_id"]) is not int or metadata["box_id"] != box.pk:
@@ -908,6 +1014,8 @@ def _service_recorded_movement_ids(*, box, audits, by_movement, zones, codes):
                 inserted_receipts.setdefault(change["movement_id"], []).append(
                     (audit, change)
                 )
+    for audit, change in status_departure_changes(audits, box=box):
+        inserted_receipts.setdefault(change["movement_id"], []).append((audit, change))
     recorded = set()
     for movement_id, receipts in originals.items():
         movement = by_movement[movement_id]

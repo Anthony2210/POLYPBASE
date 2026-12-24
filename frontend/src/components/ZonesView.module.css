@@ -1,0 +1,313 @@
+/*
+ * Location sheet and boxes-by-species directory. The root sits on the
+ * `.zone-page` sections rendered by ZonesView, next to the shared
+ * LocationPage root; `:where(.root)` keeps the specificity of the global class
+ * names read by tests and QA scripts.
+ */
+@layer pages {
+  :where(.root) :global(.zone-species-directory) {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  :where(.root) :global(.zone-species-section) {
+    min-width: 0;
+  }
+
+  :where(.root) :global(.zone-species-heading) {
+    display: flex;
+    min-height: 82px;
+    padding: var(--space-3) var(--space-4);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    background: linear-gradient(
+      90deg,
+      var(--color-primary-faint),
+      var(--color-surface) 72%
+    );
+    border-block: 1px solid
+      color-mix(in srgb, var(--color-primary) 20%, var(--color-line));
+    border-left: 4px solid var(--color-primary);
+  }
+
+  :where(.root) :global(.zone-species-heading > div) {
+    display: grid;
+    min-width: 0;
+    gap: 1px;
+  }
+
+  :where(.root) :global(.zone-species-heading small) {
+    color: var(--color-primary-hover);
+    font-size: var(--font-size-ui-068);
+    font-weight: var(--font-weight-heavy-strong);
+  }
+
+  :where(.root) :global(.zone-species-heading h2) {
+    margin: 0;
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-116);
+    font-style: italic;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.zone-species-heading > div > span) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+  }
+
+  :where(.root) :global(.zone-species-heading p) {
+    display: grid;
+    min-width: 64px;
+    margin: 0;
+    justify-items: end;
+    gap: 1px;
+  }
+
+  :where(.root) :global(.zone-species-heading p strong) {
+    color: var(--color-primary-hover);
+    font-size: var(--font-size-ui-120);
+  }
+
+  :where(.root) :global(.zone-species-heading p span) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-070);
+    font-weight: var(--font-weight-bold);
+  }
+
+  :where(.root) :global(.zone-strain-list) {
+    display: grid;
+  }
+
+  :where(.root) :global(.zone-strain-section) {
+    display: grid;
+    padding: var(--space-3) 0 0 var(--space-4);
+    grid-template-columns: minmax(130px, 0.18fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  :where(.root) :global(.zone-strain-section + .zone-strain-section) {
+    margin-top: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.zone-strain-heading) {
+    display: flex;
+    min-width: 0;
+    padding-top: 11px;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.zone-strain-heading > div) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-half);
+  }
+
+  :where(.root) :global(.zone-strain-heading small) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-067);
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  :where(.root) :global(.zone-strain-heading strong) {
+    overflow: hidden;
+    color: var(--color-primary-hover);
+    font-size: var(--font-size-ui-087);
+    text-overflow: ellipsis;
+  }
+
+  :where(.root) :global(.zone-strain-heading > span) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-068);
+    font-weight: var(--font-weight-bold);
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.zone-directory-box-list) {
+    display: grid;
+    min-width: 0;
+    gap: 7px;
+  }
+
+  :where(.root) :global(.zone-directory-box-row) {
+    display: grid;
+    min-width: 0;
+    min-height: 64px;
+    padding: 9px var(--space-3);
+    grid-template-columns: minmax(170px, 0.72fr) minmax(0, 1.28fr);
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-left: 3px solid
+      color-mix(in srgb, var(--color-primary) 38%, var(--color-line));
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root) :global(.zone-directory-box-identity) {
+    min-height: 44px;
+  }
+
+  :where(.root) :global(.zone-directory-box-identity a) {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    text-decoration: none;
+    text-underline-offset: 3px;
+  }
+
+  @media (hover: hover) {
+    :where(.root) :global(.zone-directory-box-identity a:hover) {
+      text-decoration: underline;
+    }
+  }
+
+  :where(.root) :global(.zone-directory-box-identity a:focus-visible),
+  :where(.root) :global(.zone-directory-box-open:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+
+  :where(.root) :global(.zone-directory-box-open) {
+    display: grid;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    grid-template-columns: minmax(190px, 1fr) minmax(170px, 0.72fr);
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.zone-directory-counts) {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: var(--space-3);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-070);
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.zone-directory-counts strong) {
+    color: var(--color-data-polyps);
+    font-size: var(--font-size-ui-087);
+  }
+
+  :where(.root) :global(.zone-directory-counts .is-ephyrae strong) {
+    color: var(--color-data-ephyrae-text);
+  }
+
+  :where(.root) :global(.zone-directory-dates) {
+    display: grid;
+    justify-items: stretch;
+    gap: var(--space-half);
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.zone-directory-dates > span) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.zone-directory-dates small) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-064);
+    font-weight: var(--font-weight-bold);
+  }
+
+  :where(.root) :global(.zone-directory-dates :is(time, strong)) {
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-072);
+    font-weight: var(--font-weight-bold-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.root) :global(.zone-directory-empty) {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.zone-temperature-action) {
+    min-height: var(--touch-target);
+    justify-self: start;
+  }
+
+  :where(.root) :global(.zone-probe-empty) {
+    margin: 0;
+    color: var(--color-muted);
+  }
+
+  @media (max-width: 1023px) {
+    :where(.root) :global(.zone-strain-section) {
+      padding-left: 0;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :where(.root) :global(.zone-strain-heading) {
+      padding: 0 var(--space-1);
+    }
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(.zone-directory-hero .zone-sheet-title h2) {
+      overflow: hidden;
+      max-width: calc(100vw - 106px);
+      font-size: var(--font-size-ui-200);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    :where(.root) :global(.zone-species-heading) {
+      min-height: 72px;
+      padding-inline: var(--space-3);
+    }
+
+    :where(.root) :global(.zone-directory-box-row) {
+      grid-template-columns: minmax(140px, 0.72fr) minmax(0, 1.28fr);
+    }
+
+    :where(.root) :global(.zone-directory-box-open) {
+      grid-template-columns: minmax(120px, 1fr) auto;
+    }
+  }
+
+  @media (max-width: 420px) {
+    :where(.root) :global(.zone-directory-box-row) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+    }
+
+    :where(.root) :global(.zone-directory-box-open) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+
+  :where(.root) :global(.zone-probe-last-reading) {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-relative-smaller);
+  }
+
+  :where(.root) :global(.zone-probe-manual-fallback) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+  }
+}

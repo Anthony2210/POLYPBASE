@@ -28,9 +28,19 @@ from rest_framework import serializers
 from apps.accounts.identity import serialize_user_identity
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
+from apps.audit.writer import write_box_donation_action
 from apps.measurements.scientific_snapshot import SELECTORS, canonical_json
 from apps.organizations.models import Organization
 
+from .box_donation_steps import (
+    StrictChoiceField,
+    accept_proposal as accept_proposal,
+    cancel_proposal as cancel_proposal,
+    handover_proposal as handover_proposal,
+    mark_not_received_proposal as mark_not_received_proposal,
+    refuse_proposal as refuse_proposal,
+    reverify_proposal as reverify_proposal,
+)
 from .box_ownership import enroll_origin_box_as_admin, latest_episode_of_box
 from .models import Box, BoxDonationProposal, BoxOwnershipEpisode, BoxTransferImport
 from .scientific_projection import project_verified_source_box_snapshot
@@ -101,10 +111,10 @@ class CreateSerializer(PreflightSerializer):
     request_id = StrictUUIDField()
     history_verified = StrictBooleanField()
     history_sha256 = StrictStringField(validators=[RegexValidator(r"^[0-9a-f]{64}\Z")])
-
-
-class CancelSerializer(StrictSerializer):
-    expected_revision = StrictIntegerField(min_value=1)
+    handover_mode = StrictChoiceField(
+        choices=BoxDonationProposal.HandoverMode.choices,
+        required=False,
+    )
 
 
 def _validated(serializer_class, data):
@@ -265,13 +275,13 @@ def _current_episode_problem(source, episode):
 def _pending_conflict(identity_id):
     pending = BoxDonationProposal.objects.filter(
         identity_id=identity_id,
-        state=BoxDonationProposal.State.PENDING,
+        state__in=BoxDonationProposal.OPEN_STATES,
     )
     if pending.exists():
         return DonationError(
             "donation_already_pending",
             409,
-            "This Box already has a pending donation proposal.",
+            "This Box already has an open donation proposal.",
         )
     return None
 
@@ -344,6 +354,7 @@ def preflight_proposal(*, actor, organization, data):
         "history": {
             **history,
             "polyp_state_revision": box.polyp_state_revision,
+            "movement_history_revision": box.movement_history_revision,
         },
     }
 
@@ -368,6 +379,8 @@ def _fingerprint(values):
         "history_verified": values["history_verified"],
         "history_sha256": values["history_sha256"],
     }
+    if "handover_mode" in values:
+        normalized["handover_mode"] = values["handover_mode"]
     return hashlib.sha256(
         json.dumps(normalized, sort_keys=True).encode("ascii")
     ).hexdigest()
@@ -448,6 +461,8 @@ def create_proposal(*, actor, organization, data):
                     history_snapshot_version=history["snapshot_version"],
                     history_sha256=history["sha256"],
                     source_polyp_state_revision=box.polyp_state_revision,
+                    source_movement_history_revision=box.movement_history_revision,
+                    handover_mode=values.get("handover_mode"),
                     created_by=actor,
                     created_at=now,
                     request_id=values["request_id"],
@@ -461,13 +476,14 @@ def create_proposal(*, actor, organization, data):
                 409,
                 "A conflicting donation proposal was recorded concurrently.",
             ) from error
-        AuditLog.objects.create(
+        write_box_donation_action(
+            "box_donation_proposed",
             organization=source,
-            user=actor,
+            actor=actor,
             action=AuditLog.Action.TRANSFER,
-            object_type="box_donation_proposal",
-            object_id=str(proposal.proposal_id),
+            proposal_id=proposal.proposal_id,
             description="Box donation proposed",
+            facts={"boxCode": box.global_code},
             metadata={
                 "box_id": box.pk,
                 "box_code": box.global_code,
@@ -475,61 +491,13 @@ def create_proposal(*, actor, organization, data):
                 "ownership_sequence": episode.sequence,
                 "destination_institution_id": str(destination.portable_id),
                 "destination_institution_name": destination.name,
+                "handover_mode": values.get("handover_mode"),
                 "history_snapshot_version": history["snapshot_version"],
                 "history_sha256": history["sha256"],
                 "request_id": str(values["request_id"]),
             },
         )
     return proposal, True
-
-
-# Cancellation -----------------------------------------------------------------
-
-
-def cancel_proposal(*, actor, organization, proposal_id, data):
-    """Source-only cancellation of a pending proposal at the expected revision."""
-    values = _validated(CancelSerializer, data)
-    with transaction.atomic():
-        source, actor = _locked_admin(actor, organization)
-        proposal = (
-            BoxDonationProposal.objects.select_for_update(of=("self",))
-            .filter(proposal_id=proposal_id, source_organization_id=source.pk)
-            .first()
-        )
-        if proposal is None:
-            raise _proposal_not_found()
-        if proposal.state != BoxDonationProposal.State.PENDING:
-            raise DonationError(
-                "proposal_not_pending",
-                409,
-                "Only a pending donation proposal can be cancelled.",
-                state=proposal.state,
-                revision=proposal.revision,
-            )
-        if proposal.revision != values["expected_revision"]:
-            raise DonationError(
-                "stale_proposal_revision",
-                409,
-                "The donation proposal changed. Reload it.",
-                revision=proposal.revision,
-            )
-        proposal.state = BoxDonationProposal.State.CANCELLED
-        proposal.revision += 1
-        proposal.cancelled_by = actor
-        proposal.cancelled_at = timezone.now()
-        proposal.save(
-            update_fields=["state", "revision", "cancelled_by", "cancelled_at"]
-        )
-        AuditLog.objects.create(
-            organization=source,
-            user=actor,
-            action=AuditLog.Action.ARCHIVE,
-            object_type="box_donation_proposal",
-            object_id=str(proposal.proposal_id),
-            description="Box donation proposal cancelled",
-            metadata={"box_id": proposal.source_box_id, "revision": proposal.revision},
-        )
-    return proposal
 
 
 # Reads ------------------------------------------------------------------------
@@ -555,7 +523,9 @@ def _proposals():
         "source_organization",
         "created_by",
         "history_verified_by",
+        "handed_over_by",
         "cancelled_by",
+        "not_received_by",
     )
 
 
@@ -597,39 +567,68 @@ def proposal_for_institution(*, actor, organization, proposal_id):
     raise _proposal_not_found()
 
 
-def history_verification_current(proposal):
-    """Whether the source history still matches the reviewed reference (source view).
-
-    An observation, not a reservation: any later change to the scientific
-    snapshot (new, corrected or deleted measurement, code or strain identity)
-    makes the verification stale; future acceptance must recheck under lock.
-    """
+def _history_verification_status(proposal):
+    """Return ``(current, current_sha256)`` for a pending proposal (source view)."""
     if proposal.state != BoxDonationProposal.State.PENDING:
-        return None
+        return None, None
     box = Box.objects.filter(
         pk=proposal.source_box_id,
         organization_id=proposal.source_organization_id,
+        merged_into__isnull=True,
     ).first()
     if box is None:
-        return False
+        return False, None
     try:
         reference = source_history_reference(proposal.source_organization, box)
     except DonationError:
-        return False
-    return (
-        reference["snapshot_version"] == proposal.history_snapshot_version
+        return False, None
+    current = (
+        box.status == Box.Status.ACTIVE
+        and box.polyp_state_revision == proposal.source_polyp_state_revision
+        and (
+            proposal.source_movement_history_revision is None
+            or box.movement_history_revision
+            == proposal.source_movement_history_revision
+        )
+        and reference["snapshot_version"] == proposal.history_snapshot_version
         and reference["sha256"] == proposal.history_sha256
     )
+    return current, reference["sha256"]
+
+
+def history_verification_current(proposal):
+    """Whether the source history and stock still match the reviewed reference.
+
+    An observation, not a reservation: any later change to the scientific
+    snapshot, polyp stock, movements or status makes the verification stale;
+    acceptance rechecks under the Box lock.
+    """
+    current, _sha256 = _history_verification_status(proposal)
+    return current
 
 
 def _common_data(proposal):
     return {
         "proposal_id": str(proposal.proposal_id),
         "state": proposal.state,
+        "handover_mode": proposal.handover_mode,
         "revision": proposal.revision,
         "created_at": proposal.created_at.isoformat(),
+        "accepted_at": proposal.accepted_at.isoformat()
+        if proposal.accepted_at
+        else None,
+        "handed_over_at": proposal.handed_over_at.isoformat()
+        if proposal.handed_over_at
+        else None,
+        "handed_over_on": proposal.handed_over_on.isoformat()
+        if proposal.handed_over_on
+        else None,
+        "refused_at": proposal.refused_at.isoformat() if proposal.refused_at else None,
         "cancelled_at": proposal.cancelled_at.isoformat()
         if proposal.cancelled_at
+        else None,
+        "not_received_at": proposal.not_received_at.isoformat()
+        if proposal.not_received_at
         else None,
         "source_institution": {"name": proposal.source_institution_name},
         "destination_institution": {"name": proposal.destination_institution_name},
@@ -645,23 +644,30 @@ def _common_data(proposal):
 
 
 def source_data(proposal, *, include_current=False):
+    """Source view: source-side actors and verification; never receiver accounts."""
     data = _common_data(proposal)
     data["box"]["id"] = proposal.source_box_id
     data["box"]["ownership_sequence"] = proposal.source_ownership_sequence
     data["created_by"] = serialize_user_identity(proposal.created_by)
+    data["handed_over_by"] = serialize_user_identity(proposal.handed_over_by)
     data["cancelled_by"] = serialize_user_identity(proposal.cancelled_by)
+    data["not_received_by"] = serialize_user_identity(proposal.not_received_by)
     data["history_verification"] = {
         "verified_by": serialize_user_identity(proposal.history_verified_by),
         "verified_at": proposal.history_verified_at.isoformat(),
         "snapshot_version": proposal.history_snapshot_version,
         "sha256": proposal.history_sha256,
         "polyp_state_revision": proposal.source_polyp_state_revision,
+        "movement_history_revision": proposal.source_movement_history_revision,
     }
     if include_current:
-        data["history_verification"]["current"] = history_verification_current(proposal)
+        current, current_sha256 = _history_verification_status(proposal)
+        data["history_verification"]["current"] = current
+        if current_sha256 is not None:
+            data["history_verification"]["current_sha256"] = current_sha256
     return data
 
 
 def destination_data(proposal):
-    """Summary only: no source accounts, local Box id or history content."""
+    """Summary only: no notes, person names, foreign locations, local Box id or history."""
     return _common_data(proposal)

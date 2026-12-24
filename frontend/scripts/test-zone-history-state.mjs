@@ -178,6 +178,8 @@ function createView(kind = 'history', overrides = {}) {
     './SkeletonRows': loadModule('../src/components/SkeletonRows.tsx', {
       'react/jsx-runtime': jsxRuntime,
     }),
+    './LocationPage.module.css': { default: { root: 'location-page-root' } },
+    './ZoneMovementHistory.module.css': { default: { root: 'history-root' } },
   });
   const component =
     kind === 'history' ? components.default : components.ZoneRecentMovements;

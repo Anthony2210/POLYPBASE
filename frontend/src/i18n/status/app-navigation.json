@@ -408,6 +408,48 @@
       "source_sha256": "96a28904b714745cc4a772c20cf186fff509e900e59073ebf3939137beedd252"
     }
   },
+  "navGroupLaboratory": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "3aeb4e5ecce00619aed6a9f701d3dc11185cb5eed1d1dbc09f3c77af227a30cf"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "3aeb4e5ecce00619aed6a9f701d3dc11185cb5eed1d1dbc09f3c77af227a30cf"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5e37d1bb9d04a94d036998712b34544c1cc14e85c5ba6d76125881dedc390c33"
+    }
+  },
+  "navGroupManagement": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1af142ee9616762e6af6b22e4519b153b0322387240689bcc482f7eb30412504"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1af142ee9616762e6af6b22e4519b153b0322387240689bcc482f7eb30412504"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e51248773b9a3f59f75fe3ad6e5fe45a760035a7380d0b5ce46076c1dfc3735a"
+    }
+  },
+  "navGroupTools": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "8c54187d131cad9a3dcc5ced02c19aeaf713ba8fd2329fab8072f33d70802f37"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "8c54187d131cad9a3dcc5ced02c19aeaf713ba8fd2329fab8072f33d70802f37"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ea93d6a262ecb87a9fa4d09edbd7654c046597936a8e235fc3949eb01775ff99"
+    }
+  },
   "noComment": {
     "fr": {
       "status": "validated",

@@ -930,7 +930,7 @@ class CancellationTests(DonationTestCase):
             cancel_url(self.proposal_id), {"expected_revision": 1}, format="json"
         )
         self.assertEqual(
-            (again.status_code, again.data["code"]), (409, "proposal_not_pending")
+            (again.status_code, again.data["code"]), (409, "proposal_not_open")
         )
         self.assertEqual(
             AuditLog.objects.filter(action=AuditLog.Action.ARCHIVE).count(), 1

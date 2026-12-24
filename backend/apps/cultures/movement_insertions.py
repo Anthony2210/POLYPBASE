@@ -194,8 +194,10 @@ def movement_day_instant(day):
 
 
 def lifecycle_audits(box):
-    """Load the box lifecycle receipts and their proven status transitions."""
+    """Load the box's effective lifecycle and its proven status transitions."""
     from apps.audit.models import AuditLog
+
+    from .inactive_status_receipts import EVENT, effective_status_audits
 
     audits = list(
         AuditLog.objects.filter(
@@ -204,9 +206,10 @@ def lifecycle_audits(box):
             metadata__box_id=box.pk,
         ).filter(
             Q(metadata__transition__isnull=False)
-            | Q(metadata__event="box_movement_inserted")
+            | Q(metadata__event__in=("box_movement_inserted", EVENT))
         )
     )
+    audits = effective_status_audits(audits, box_ids={box.pk})
     return audits, _transitions(audits)
 
 

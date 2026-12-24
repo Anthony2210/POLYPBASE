@@ -1,6 +1,12 @@
 {
   "version": 1,
   "exceptions": {
+    "backend/apps/cultures/test_inactive_status_history.py": {
+      "reason": "Create a synthetic dangling audit to prove a status receipt hides only the exact audits it names.",
+      "sites": [
+        {"scope": "InactiveStatusHistoryTests.test_same_zone_cancel_restores_planning_and_ignores_only_named_dangling_audits", "operation": "create", "fingerprint": "c715b59d0e7f23d63c74f9dad0585a6c6364c2fcba097ee3ec6e5c53bfe822e5", "count": 1}
+      ]
+    },
     "backend/apps/cultures/inactive_status_repairs.py": {
       "reason": "Append the prepared inactive-status receipt in the same transaction as the repaired location history.",
       "sites": [
@@ -210,13 +216,6 @@
       "reason": "Write the catalogue-validated box details edit audit row under the Box lock, in the same transaction as the change.",
       "sites": [
         {"scope": "update_box_details", "operation": "create", "fingerprint": "ef79bc6d5fdffabcaf30eba5e43164c8b07b6f9bfd69b2dcaac4fe338a4e230f", "count": 1}
-      ]
-    },
-    "backend/apps/cultures/box_donation.py": {
-      "reason": "Preserve the existing direct audit writers until they are explicitly migrated.",
-      "sites": [
-        {"scope": "cancel_proposal", "operation": "create", "fingerprint": "fae93f660f517ad9901d05513779190bec5b1ff4cea37fea9adeeae8c100e599", "count": 1},
-        {"scope": "create_proposal", "operation": "create", "fingerprint": "8118435832b62b3be655320514ed3a6a8b9036b56c47bfac05f01086ad0592f6", "count": 1}
       ]
     },
     "backend/apps/cultures/box_ownership.py": {
@@ -570,9 +569,10 @@
       ]
     },
     "backend/apps/audit/writer.py": {
-      "reason": "Write narrowly scoped, catalogue-validated account security events and movement insertion receipts.",
+      "reason": "Write narrowly scoped, catalogue-validated account security events, movement insertion receipts, and donation proposal step transitions.",
       "sites": [
         {"scope": "write_account_security_action", "operation": "create", "fingerprint": "26f337855f18d01ad2bf1eace04dac3b22f910de5324d0ecee272e352b5078a0", "count": 1},
+        {"scope": "write_box_donation_action", "operation": "create", "fingerprint": "83639cd0188aafade6e410e8b22f528963df07c5ec761b7b35f046ba7af3f595", "count": 1},
         {"scope": "write_box_movement_inserted", "operation": "create", "fingerprint": "cfb99cf1c7bde657f9d19e9a5086f7fd39c30a464a41d20ba212bfd38b999ff3", "count": 1}
       ]
     },

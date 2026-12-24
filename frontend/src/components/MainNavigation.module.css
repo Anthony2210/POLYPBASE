@@ -1,0 +1,322 @@
+@layer components {
+  /* Sidebar geometry (--sidebar-icon-slot) and rail geometry
+     (--tablet-rail-target) come from the shell in layout.css and tablet.css. */
+  .nav {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  /* Scrolls on short screens while the Profile footer stays in view. The
+     padding keeps focus outlines inside the scroll box. */
+  .destinations {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: calc(-1 * var(--space-1));
+    padding: var(--space-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-half);
+  }
+
+  .groupLabel {
+    margin: 0 0 var(--space-1);
+    padding-inline: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-070);
+    font-weight: var(--font-weight-bold-strong);
+    text-transform: uppercase;
+  }
+
+  .entry {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-height-base);
+    padding: 0 var(--space-3) 0 0;
+    align-items: center;
+    gap: var(--space-3);
+    text-align: left;
+    color: var(--color-ink-soft);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    /* No color or fill fade: the shared button transition would show the old
+       and new entries selected at once. */
+    transition: none;
+  }
+
+  .entry:hover {
+    color: var(--color-primary-hover);
+    background: var(--color-primary-faint);
+  }
+
+  /* Selected entry on every device: solid primary with on-solid ink. Only
+     colors change, never the weight, so labels keep their width. */
+  .selected {
+    --user-badge-background: var(--color-surface);
+    --user-badge-ink: var(--color-nav-selected-ink);
+    color: var(--color-on-solid);
+  }
+
+  .entry.selected {
+    background: var(--color-primary);
+  }
+
+  .entry.selected:hover {
+    color: var(--color-on-solid);
+    background: var(--color-primary-hover);
+  }
+
+  .icon {
+    display: grid;
+    width: var(--sidebar-icon-slot);
+    height: var(--sidebar-icon-slot);
+    flex: 0 0 var(--sidebar-icon-slot);
+    place-items: center;
+  }
+
+  .label,
+  .caption {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Profile takes the full width; the collapse button has its own row below. */
+  .footer {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  .profile {
+    min-height: var(--touch-target);
+  }
+
+  .identity {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    line-height: var(--line-height-compact);
+  }
+
+  /* Up to two lines, then an ellipsis; the full name is the tooltip. */
+  .name {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-084);
+    font-weight: var(--font-weight-semibold);
+    overflow-wrap: break-word;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .caption {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .selected .name,
+  .selected .caption {
+    color: var(--color-on-solid);
+  }
+
+  .toggle {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    align-self: flex-start;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-muted);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .toggle:hover {
+    color: var(--color-ink);
+    background: var(--color-line-soft);
+  }
+
+  /* Focus is an outline, distinct from the hover and selected fills. */
+  .entry:focus-visible,
+  .toggle:focus-visible,
+  .phoneEntry:focus-visible,
+  .phoneQr:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Collapsed desktop sidebar: icons only, a thin separator between groups. */
+  .collapsed .destinations {
+    gap: var(--space-2);
+  }
+
+  .collapsed .group {
+    align-items: center;
+  }
+
+  .collapsed .group + .group::before {
+    width: var(--sidebar-icon-slot);
+    margin-bottom: var(--space-2);
+    border-top: 1px solid var(--color-line);
+    content: "";
+  }
+
+  .collapsed .entry {
+    width: var(--control-height-base);
+    padding: 0;
+    align-self: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+  }
+
+  .collapsed .footer {
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .collapsed .profile {
+    min-height: var(--control-height-base);
+  }
+
+  .collapsed .toggle {
+    align-self: center;
+  }
+
+  /* Match the non-desktop app mode, as buttons.css does for UI icons. */
+  @media not all and (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    :is(.icon, .phoneIcon) > :global(.polypbase-icon) {
+      stroke-width: 1.25;
+    }
+  }
+}
+
+@layer responsive {
+  /* Phone bottom bar, positioned by the sidebar shell in phone.css. It stays in
+     this layer so the raised QR action keeps its offset over shared button rules. */
+  .phoneBar {
+    position: relative;
+    display: grid;
+    width: min(100%, 420px);
+    margin-inline: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) var(--phone-qr-size) repeat(
+        2,
+        minmax(0, 1fr)
+      );
+    align-items: end;
+    justify-items: center;
+    gap: 0 var(--space-1);
+  }
+
+  /* No vertical padding: each slot's bottom edge rests on the safe-area
+     boundary, which is what centers the destinations in the band. */
+  .phoneEntry,
+  .phoneQr {
+    display: grid;
+    min-width: 0;
+    padding: 0;
+    place-items: center;
+    align-content: center;
+    overflow: visible;
+    color: var(--color-muted);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+
+  .phoneEntry {
+    width: 100%;
+    min-height: var(--touch-target);
+    /* Same as .entry: exactly one destination is filled at any time. */
+    transition: none;
+  }
+
+  .phoneIcon {
+    display: grid;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    place-items: center;
+    border-radius: var(--radius-md);
+  }
+
+  .phoneQr .phoneIcon {
+    width: 56px;
+    height: 56px;
+    color: var(--color-primary-hover);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+  }
+
+  .phoneEntry.selected {
+    color: var(--color-on-solid);
+  }
+
+  .phoneEntry.selected .phoneIcon {
+    background: var(--color-primary);
+  }
+
+  .phoneQr {
+    width: var(--phone-qr-size);
+    height: var(--phone-qr-size);
+    transform: translateY(-12px);
+    border-radius: var(--radius-circle);
+  }
+
+  .phoneQr:is(:hover, :focus-visible) .phoneIcon {
+    background: var(--color-primary-faint);
+    border-color: var(--color-primary);
+  }
+
+  /* Tablet rail: icon-only entries on one centered axis, Profile at the bottom. */
+  .rail {
+    width: var(--tablet-rail-target);
+    flex: 1;
+  }
+
+  .rail .destinations {
+    gap: var(--space-2);
+  }
+
+  .rail .entry {
+    width: var(--tablet-rail-target);
+    min-height: var(--tablet-rail-target);
+    padding: 0;
+    justify-content: center;
+    border-radius: var(--radius-md);
+  }
+
+  .rail .footer {
+    margin-top: auto;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .rail .profile {
+    flex: 0 0 auto;
+  }
+}

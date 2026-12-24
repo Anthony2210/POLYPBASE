@@ -93,9 +93,22 @@ test('shared lightening targets only UI icon roots in the inverse desktop media 
   assert.ok(rule);
   assert.equal(
     rule[1].replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')'),
-    ':is(.lucide, .polypbase-icon--ui, .phone-nav-icon > .polypbase-icon, .tab-icon-slot > .polypbase-icon, .tablet-qr-action > .polypbase-icon)',
+    ':is(.lucide, .polypbase-icon--ui, .tablet-qr-action > .polypbase-icon)',
   );
   assert.equal(rule[2].trim(), 'stroke-width: 1.25;');
+  // Navigation icons follow the same query in their owning module.
+  const navigationCss = read('../src/components/MainNavigation.module.css');
+  assert.ok(navigationCss.includes(`@media not all and ${query} {`));
+  const navigationRule = navigationCss.match(
+    /@media not all[^{]+\{\s*(:is\([^)]+\)[^{]+)\{([^}]+)\}/,
+  );
+  assert.ok(navigationRule);
+  assert.equal(
+    navigationRule[1].trim(),
+    ':is(.icon, .phoneIcon) > :global(.polypbase-icon)',
+  );
+  assert.equal(navigationRule[2].trim(), 'stroke-width: 1.25;');
+  assert.equal((navigationCss.match(/stroke-width:/g) ?? []).length, 1);
   assert.match(
     renderToStaticMarkup(React.createElement(ArrowLeft)),
     /class="lucide lucide-arrow-left"/,
