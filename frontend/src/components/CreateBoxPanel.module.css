@@ -1,0 +1,394 @@
+@layer pages {
+  :where(.root) :global(.create-box-form label) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-1-5);
+    font-size: var(--font-size-ui-082);
+  }
+
+  :where(.root):global(.create-box-panel) {
+    margin-top: var(--space-3);
+  }
+
+  :where(.root) :global(.create-box-toggle) {
+    display: inline-flex;
+    width: fit-content;
+    min-height: 38px;
+    padding: 0 var(--space-3);
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-muted);
+    background: transparent;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  :where(.root) :global(.create-box-toggle > span) {
+    display: grid;
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    color: var(--color-primary);
+    background: transparent;
+    line-height: var(--line-height-single);
+  }
+
+  :where(.root) :global(.create-box-toggle strong) {
+    font-size: var(--font-size-ui-080);
+  }
+
+  :where(.root) :global(.create-box-toggle:hover) {
+    color: var(--color-primary-hover);
+    background: var(--color-primary-faint);
+    border-color: var(--color-primary);
+  }
+
+  :where(.root) :global(.create-box-form) {
+    display: grid;
+    width: min(960px, 100%);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "title title"
+      "strain strain"
+      "location date"
+      "initial dna"
+      "notes notes"
+      "actions actions";
+    align-items: start;
+    gap: var(--space-3-5) var(--space-4);
+    margin-top: var(--space-3);
+    padding: 18px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  :where(.root) :global(.create-box-form > .section-title) {
+    grid-area: title;
+  }
+  :where(.root) :global(.create-box-strain-field) {
+    grid-area: strain;
+  }
+  :where(.root) :global(.create-box-location-field) {
+    grid-area: location;
+  }
+  :where(.root) :global(.create-box-date-field) {
+    grid-area: date;
+  }
+  :where(.root) :global(.create-box-notes-field) {
+    grid-area: notes;
+  }
+  :where(.root) :global(.create-box-initial-polyps-field) {
+    grid-area: initial;
+  }
+  :where(.root) :global(.create-box-dna-field) {
+    grid-area: dna;
+  }
+
+  :where(.root) :global(.create-box-form > *) {
+    min-width: 0;
+  }
+  :where(.root) :global(.create-box-form :is(input, select, textarea)) {
+    min-width: 0;
+    width: 100%;
+  }
+  :where(.root) :global(.create-box-form :is(label > span, legend)) {
+    color: var(--color-ink-soft);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+  :where(.root) :global(.create-box-form :is(input, select)) {
+    min-height: 40px;
+  }
+  :where(.root) :global(.create-box-form textarea) {
+    min-height: 62px;
+    resize: vertical;
+  }
+
+  :where(.root) :global(.create-box-strain-field) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-1-5);
+    margin: 0;
+    padding: 0;
+    font-size: var(--font-size-ui-082);
+    border: 0;
+  }
+
+  :where(.root) :global(.create-box-strain-field > legend) {
+    margin-bottom: var(--space-1-5);
+    padding: 0;
+  }
+
+  :where(.root) :global(.create-box-locked-strain-legend) {
+    width: 100%;
+  }
+  :where(.root) :global(.create-box-locked-strain-legend > span) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.create-box-locked-strain-legend svg) {
+    flex: 0 0 auto;
+    color: var(--color-muted);
+  }
+
+  :where(.root) :global(.create-box-selected-strain) {
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.create-box-selected-strain-identity) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-half);
+    overflow-wrap: anywhere;
+  }
+  :where(.root)
+    :global(.create-box-selected-strain-identity > span:first-child) {
+    color: var(--color-ink-soft);
+  }
+
+  :where(.root) :global(.create-box-form label > small) {
+    color: var(--color-muted);
+  }
+
+  :where(.root) :global(.create-box-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-top: var(--space-3-5);
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.create-box-form > .create-box-actions) {
+    grid-area: actions;
+  }
+
+  :where(.root) :global(.create-box-feedback) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-1-5);
+  }
+  :where(.root) :global(.create-box-feedback .inline-error) {
+    margin: 0;
+  }
+
+  :where(.root) :global(.create-box-notice) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1-5) var(--space-2);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+  }
+
+  :where(.root) :global(.create-box-retry-now) {
+    padding: 0;
+    color: var(--color-primary-hover);
+    font: inherit;
+    font-weight: var(--font-weight-bold);
+    text-decoration: underline;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.create-box-submit) {
+    min-width: 180px;
+  }
+
+  :where(.root) :global(.create-box-result) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "identifier" "actions";
+  }
+
+  :where(.root) :global(.create-box-result > .created-box-identifier) {
+    grid-area: identifier;
+  }
+
+  :where(.root) :global(.create-box-result .create-box-actions) {
+    justify-content: flex-end;
+  }
+  :where(.root) :global(.create-box-also-created) {
+    margin: 0 auto 0 0;
+  }
+
+  :where(.root):global(.create-box-panel.is-modal) {
+    margin: 0;
+  }
+
+  :where(.root):global(.create-box-panel.is-modal .create-box-form) {
+    width: 100%;
+    margin: 0;
+    padding: var(--space-5);
+    border: 0;
+    border-radius: 0;
+  }
+
+  :where(.root):global(
+    .create-box-panel.is-modal .create-box-form:not(.create-box-result)
+  ) {
+    grid-template-areas:
+      "strain strain"
+      "location date"
+      "initial dna"
+      "notes notes"
+      "actions actions";
+  }
+
+  :where(.root):global(
+    .create-box-panel.is-modal .create-box-form > .section-title
+  ) {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    :where(.root) :global(.create-box-form:not(.create-box-result)),
+    :where(.root):global(
+        .create-box-panel.is-modal .create-box-form:not(.create-box-result)
+      ) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas:
+        "title title"
+        "strain strain"
+        "location date"
+        "initial dna"
+        "notes notes"
+        "actions actions";
+    }
+  }
+
+  @media (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root) :global(.create-box-form :is(input, select, button)) {
+      min-height: var(--touch-target);
+    }
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(.create-box-actions > button) {
+      width: 100%;
+      min-height: 54px;
+    }
+
+    :where(.root) :global(.create-box-toggle) {
+      width: 100%;
+      min-height: 54px;
+      padding: 0 18px 0 9px;
+      justify-content: center;
+      gap: var(--space-2-5);
+      color: var(--color-primary);
+      background: var(--color-surface);
+      border-color: var(--color-create-box-toggle-border);
+      border-radius: var(--radius-pill);
+      font-weight: var(--font-weight-heavy);
+    }
+
+    :where(.root) :global(.create-box-toggle > span) {
+      width: 32px;
+      height: 32px;
+      color: var(--color-on-solid);
+      background: var(--color-primary);
+      border-radius: var(--radius-circle);
+    }
+
+    :where(.root) :global(.create-box-toggle strong) {
+      font-size: var(--font-size-ui-086);
+    }
+
+    :where(.root):global(
+        .create-box-panel:not(.is-modal):has(.create-box-form)
+      ) {
+      position: fixed;
+      inset: 0;
+      z-index: var(--z-create-box-phone-panel);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: var(--space-3);
+      min-height: 0;
+      margin: 0;
+      overflow: hidden;
+      padding: calc(var(--space-4) + env(safe-area-inset-top)) 14px
+        calc(var(--space-4) + env(safe-area-inset-bottom));
+      background: var(--color-page);
+    }
+
+    :where(.root):global(
+        .create-box-panel:has(.create-box-form) .create-box-toggle
+      ) {
+      justify-self: end;
+      width: auto;
+      min-height: var(--touch-target);
+      padding-right: var(--space-3-5);
+      box-shadow: none;
+    }
+
+    :where(.root) :global(.create-box-form:not(.create-box-result)) {
+      width: 100%;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "title"
+        "strain"
+        "location"
+        "date"
+        "initial"
+        "dna"
+        "notes"
+        "actions";
+      margin: 0;
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
+    }
+
+    :where(.root):global(.create-box-panel:not(.is-modal) > .create-box-form) {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    :where(.root):global(
+        .create-box-panel.is-modal .create-box-form:not(.create-box-result)
+      ) {
+      width: 100%;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "title"
+        "strain"
+        "location"
+        "date"
+        "initial"
+        "dna"
+        "notes"
+        "actions";
+      margin: 0;
+      padding: var(--space-4);
+      border-radius: var(--radius-md);
+    }
+
+    :where(.root) :global(.create-box-result) {
+      width: 100%;
+      margin: 0;
+      padding: var(--space-4);
+    }
+    :where(.root) :global(.create-box-form :is(input, select)) {
+      min-height: var(--touch-target);
+      font-size: var(--font-size-mobile-input);
+    }
+    :where(.root) :global(.create-box-form textarea) {
+      min-height: 92px;
+      font-size: var(--font-size-mobile-input);
+    }
+
+    :where(.root) :global(.create-box-form .create-box-actions) {
+      flex-direction: column-reverse;
+      align-items: stretch;
+      padding-bottom: var(--space-2);
+      background: var(--color-surface);
+    }
+  }
+}
