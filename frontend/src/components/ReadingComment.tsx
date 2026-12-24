@@ -1,7 +1,16 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+
+import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import type { Translator } from '../i18n';
-import ExpandableText from './ExpandableText';
 import styles from './ReadingComment.module.css';
-import UserBadge from './UserBadge';
+import { TextPopover } from './TextPopover';
 
 export type ReadingCommentValue = {
   notes: string;
@@ -9,26 +18,25 @@ export type ReadingCommentValue = {
   isCurrent: boolean;
   /** Display date of the record holding the comment. */
   date: string;
-  author: { name: string; initials: string } | null;
+  /** Readable name of the record's known original observer. */
+  author: string | null;
 };
 
 type ReadingCommentProps = {
+  /** `null` when the history is incomplete and no comment is known. */
   comment: ReadingCommentValue | null;
-  /** Phone stacks the badge and name above the bubble, tail on top. */
-  layout: 'phone' | 'inline';
   t: Translator;
   className?: string;
 };
 
 /**
- * The comment of a reading as a speech bubble. The displayed record's comment
- * is tinted; an older one is white and its label carries its own date. The
- * author's badge only appears with the author's name. Without a comment, a
- * discreet line replaces the bubble.
+ * The comment of a reading: at most two lines, then "… Voir plus" at the end
+ * of the second line opens the full comment. One secondary line gives the
+ * author, when known, and the date of the record holding the comment. A
+ * comment from the displayed record carries a mark naming it as such.
  */
 export default function ReadingComment({
   comment,
-  layout,
   t,
   className,
 }: ReadingCommentProps) {
@@ -37,46 +45,229 @@ export default function ReadingComment({
     return (
       <div className={rootClass}>
         <h3 className="sr-only">{t('lastComment')}</h3>
-        <p className={styles.empty}>{t('noComment')}</p>
+        <p className={styles.unknown}>{t('noComment')}</p>
       </div>
     );
   }
   const { author, date, isCurrent, notes } = comment;
-  const label = author
-    ? author.name
-    : isCurrent
-      ? t('commonComment')
-      : t('boxCommentOnDate').replace('{date}', () => date);
-  const dateSuffix =
-    author && !isCurrent
-      ? t('profileSessionAbsoluteDateText').replace('{date}', () => date)
-      : null;
+  const template = t('boxCommentAuthorDate');
   return (
-    <div
-      className={rootClass}
-      data-layout={layout}
-      data-tone={isCurrent ? 'current' : 'older'}
-      data-author={author ? 'known' : undefined}
-    >
+    <div className={rootClass} data-tone={isCurrent ? 'current' : 'older'}>
       <h3 className="sr-only">{t('lastComment')}</h3>
-      {author ? (
-        <UserBadge className={styles.badge} initials={author.initials} />
+      {isCurrent ? (
+        <LatestRecordMark label={t('boxCommentFromLatestRecord')} />
       ) : null}
-      <span className={styles.bubble} aria-hidden="true" />
-      <p className={styles.label}>
-        <span className={styles.name} title={author ? author.name : undefined}>
-          {label}
-        </span>
-        {dateSuffix ? <span className={styles.date}>{dateSuffix}</span> : null}
-      </p>
-      <ExpandableText
-        key={notes}
-        className={styles.text}
-        text={notes}
-        lines={4}
-        showMoreLabel={t('searchShowMore')}
-        showLessLabel={t('boxHeaderNoteShowLess')}
-      />
+      <div className={styles.content}>
+        <ClampedText
+          text={notes}
+          moreLabel={t('searchShowMore')}
+          popover={{
+            label: t('lastComment'),
+            closeLabel: t('close'),
+            meta: author
+              ? template
+                  .replace('{name}', () => author)
+                  .replace('{date}', () => date)
+              : date,
+          }}
+        />
+        <p className={styles.meta}>
+          {author ? (
+            <AuthorDate template={template} author={author} date={date} />
+          ) : (
+            date
+          )}
+        </p>
+      </div>
     </div>
+  );
+}
+
+/**
+ * Two lines of text. When they cut the text, an invisible copy of the control
+ * floats at the end of the second line so the text wraps around it, and the
+ * real control sits over that copy, after the text in reading order.
+ */
+function ClampedText({
+  text,
+  moreLabel,
+  popover,
+}: {
+  text: string;
+  moreLabel: string;
+  popover: { label: string; closeLabel: string; meta: string };
+}) {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [isClamped, setIsClamped] = useState(false);
+
+  useLayoutEffect(() => {
+    const node = textRef.current;
+    if (!node || !text) return;
+    // Measured without the reserved control, so only the text decides.
+    function measure() {
+      if (!node) return;
+      node.setAttribute('data-measuring', '');
+      const clamped = node.scrollHeight > node.clientHeight + 1;
+      node.removeAttribute('data-measuring');
+      setIsClamped(clamped);
+    }
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [text]);
+
+  const control = (
+    <>
+      <span className={styles.ellipsis} aria-hidden="true">
+        …{' '}
+      </span>
+      {moreLabel}
+    </>
+  );
+  return (
+    <div className={styles.clamp}>
+      <p
+        ref={textRef}
+        className={styles.text}
+        data-clamped={isClamped ? '' : undefined}
+      >
+        {isClamped ? (
+          <span className={styles.reserve} aria-hidden="true">
+            {control}
+          </span>
+        ) : null}
+        {text}
+      </p>
+      {isClamped ? (
+        <TextPopover
+          label={popover.label}
+          closeLabel={popover.closeLabel}
+          text={text}
+          meta={popover.meta}
+          trigger={{ content: control, className: styles.more }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** "Name, date" where only the name shortens with an ellipsis. */
+function AuthorDate({
+  template,
+  author,
+  date,
+}: {
+  template: string;
+  author: string;
+  date: string;
+}) {
+  return template.split(/(\{name\}|\{date\})/).map((part, index) => {
+    const key = `${index}-${part}`;
+    if (part === '{name}')
+      return (
+        <span key={key} className={styles.name} title={author}>
+          {author}
+        </span>
+      );
+    if (part === '{date}')
+      return (
+        <span key={key} className={styles.date}>
+          {date}
+        </span>
+      );
+    return part ? <span key={key}>{part}</span> : null;
+  });
+}
+
+/**
+ * A small mark before the displayed record's comment. Its name is also a
+ * tooltip shown on hover, focus and tap.
+ */
+function LatestRecordMark({ label }: { label: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const closeTimer = useRef<number>();
+  const pointerInside = useRef(false);
+  const button = useRef<HTMLButtonElement | null>(null);
+  const clearCloseTimer = useCallback(
+    () => window.clearTimeout(closeTimer.current),
+    [],
+  );
+  // A tooltip never takes focus, so closing it has no focus to return; a
+  // returned focus would reopen it.
+  const close = useCallback(() => {
+    clearCloseTimer();
+    pointerInside.current = false;
+    setIsOpen(false);
+  }, [clearCloseTimer]);
+  const { anchorRef, panelRef, position, id } =
+    useAnchoredPopover<HTMLButtonElement>(isOpen, close);
+
+  useEffect(() => clearCloseTimer, [clearCloseTimer]);
+
+  // A short delay lets the pointer move onto the tooltip without closing it.
+  function scheduleClose() {
+    clearCloseTimer();
+    closeTimer.current = window.setTimeout(() => {
+      if (!pointerInside.current && document.activeElement !== button.current)
+        close();
+    }, 180);
+  }
+
+  return (
+    <>
+      <button
+        ref={(node) => {
+          button.current = node;
+          anchorRef.current = node;
+        }}
+        type="button"
+        className={styles.mark}
+        aria-label={label}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'mouse') return;
+          pointerInside.current = true;
+          clearCloseTimer();
+          setIsOpen(true);
+        }}
+        onPointerLeave={() => {
+          pointerInside.current = false;
+          scheduleClose();
+        }}
+        onFocus={() => {
+          clearCloseTimer();
+          setIsOpen(true);
+        }}
+        onBlur={() => close()}
+        onClick={() => setIsOpen(true)}
+      >
+        <span className={styles.markDot} aria-hidden="true">
+          !
+        </span>
+      </button>
+      {isOpen
+        ? createPortal(
+            <div
+              ref={panelRef}
+              id={id}
+              className={`anchored-popover ${styles.tooltip}`}
+              role="tooltip"
+              style={position}
+              onPointerEnter={() => {
+                pointerInside.current = true;
+                clearCloseTimer();
+              }}
+              onPointerLeave={() => {
+                pointerInside.current = false;
+                scheduleClose();
+              }}
+            >
+              {label}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }

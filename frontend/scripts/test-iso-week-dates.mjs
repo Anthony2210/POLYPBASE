@@ -133,6 +133,7 @@ test('the box summary renders the existing no-date fallback without hiding zero 
       isPhoneLayout: false,
       summaryRecord: latestMeasurement,
       lastComment: null,
+      showsComment: false,
       getMeasurementAuthor: () => null,
       ReadingComment: TestReadingComment,
       box: { latest_measurement: latestMeasurement },

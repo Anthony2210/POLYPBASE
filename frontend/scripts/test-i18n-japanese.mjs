@@ -52,6 +52,11 @@ test('explicit Japanese values display Japanese rather than copied FR/EN text', 
       assert.equal(value, '{device}、{details}');
       continue;
     }
+    if (key === 'boxCommentAuthorDate') {
+      // The author and the date are inserted; the separator is Japanese punctuation.
+      assert.equal(value, '{name}、{date}');
+      continue;
+    }
     if (key === 'auditFieldWormsAphiaId') {
       // WoRMS uses the same identifier label in every locale.
       assert.deepEqual(

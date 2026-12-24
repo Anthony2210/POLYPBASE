@@ -1,189 +1,173 @@
 @layer components {
-  /* The bubble is a decorative box placed behind the label and the text in
-     the same grid, so the phone can lift the badge and name out of it while
-     the DOM order stays badge, label, text. Its tail points to the badge when
-     there is one, otherwise toward the reading. */
+  /* The block always takes two text lines and the meta line, so the card
+     never changes height with the comment; shorter content is centered. */
   .root {
-    --reading-comment-tail: var(--space-2-5);
+    --reading-comment-line: calc(var(--line-height-body) * 1em);
+
     position: relative;
     display: grid;
     min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "label" "text";
-    align-content: start;
-  }
-
-  .root[data-author="known"] {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas: "badge label" "badge text";
-    column-gap: var(--space-3);
-  }
-
-  .badge {
-    grid-area: badge;
-    align-self: start;
-  }
-
-  .bubble {
-    position: relative;
-    grid-area: label-start / label-start / text-end / text-end;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
-  }
-
-  .root[data-tone="current"] .bubble {
-    background: var(--color-primary-soft);
-  }
-
-  .bubble::before {
-    position: absolute;
-    top: var(--space-3);
-    left: calc(var(--reading-comment-tail) / -2 - 1px);
-    width: var(--reading-comment-tail);
-    height: var(--reading-comment-tail);
-    content: "";
-    background: inherit;
-    border: solid var(--color-line);
-    border-width: 0 0 1px 1px;
-    transform: rotate(45deg);
-  }
-
-  .root[data-author="known"] .bubble::before {
-    top: calc(
-      var(--user-badge-size, var(--space-8)) /
-      2 -
-      var(--reading-comment-tail) /
-      2
+    block-size: calc(
+      2 *
+      var(--reading-comment-line) +
+      var(--space-1) +
+      var(--font-size-ui-078) *
+      var(--line-height-ui)
     );
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    align-items: start;
+    column-gap: var(--space-2);
+    color: var(--color-ink);
+    line-height: var(--line-height-body);
   }
 
-  .label {
+  .root[data-tone="current"] {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .content {
+    min-width: 0;
+  }
+
+  .unknown {
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-086);
+  }
+
+  /* The mark sits on the first text line with a 24px target. */
+  .mark {
+    display: grid;
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+    margin-block: calc((var(--reading-comment-line) - var(--space-6)) / 2);
+    padding: 0;
+    place-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-circle);
+    cursor: help;
+  }
+
+  .mark:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 0;
+  }
+
+  /* The darker danger shade keeps the white mark above AA. The transparent
+     border draws the circle in forced colors. */
+  .markDot {
+    display: grid;
+    inline-size: var(--space-4);
+    block-size: var(--space-4);
+    place-items: center;
+    color: var(--color-on-solid);
+    font-size: var(--font-size-ui-075);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-single);
+    background: var(--color-danger-hover);
+    border: 1px solid transparent;
+    border-radius: var(--radius-circle);
+  }
+
+  .tooltip {
+    max-inline-size: 36ch;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--font-size-ui-078);
+  }
+
+  .clamp {
     position: relative;
+    min-width: 0;
+  }
+
+  .text {
+    max-block-size: calc(2 * var(--reading-comment-line));
+    margin: 0;
+    overflow: hidden;
+    font-weight: var(--font-weight-regular);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  /* A zero-width float fills every line but the last, so the reserved copy
+     of the control clears to the end of the second line and the text wraps
+     around it. */
+  .text[data-clamped] {
+    block-size: calc(2 * var(--reading-comment-line));
+  }
+
+  .text[data-clamped]::before {
+    float: right;
+    block-size: calc(100% - var(--reading-comment-line));
+    content: "";
+  }
+
+  .reserve {
+    float: right;
+    clear: right;
+    visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .text[data-measuring] .reserve {
+    display: none;
+  }
+
+  .more {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    padding: 0;
+    color: var(--color-primary-hover);
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+    line-height: inherit;
+    white-space: nowrap;
+    background: var(--color-surface);
+    border: 0;
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+  }
+
+  .more::after {
+    position: absolute;
+    inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-1));
+    content: "";
+  }
+
+  .more:hover {
+    text-decoration: underline;
+  }
+
+  .more:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
+
+  .ellipsis {
+    color: var(--color-ink);
+    font-weight: var(--font-weight-regular);
+  }
+
+  .meta {
     display: flex;
     min-width: 0;
-    grid-area: label;
-    gap: var(--space-1);
-    margin: 0;
-    padding: var(--space-2) var(--space-3) 0;
+    margin: var(--space-1) 0 0;
     color: var(--color-ink-soft);
-    font-size: var(--font-size-ui-080);
-    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-ui-078);
     line-height: var(--line-height-ui);
+    white-space: pre;
   }
 
-  /* A long name ends with an ellipsis; it never takes width from the text. */
   .name {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .date {
     flex: none;
-    font-weight: var(--font-weight-regular);
-    white-space: nowrap;
-  }
-
-  .text {
-    position: relative;
-    grid-area: text;
-    padding: var(--space-1) var(--space-3) var(--space-2);
-    color: var(--color-ink);
-  }
-
-  /* Stacked: badge and name on one line above the bubble, tail on top. The
-     phone always stacks. Elsewhere the bubble stacks whenever the card puts
-     the comment below its counts, which the page does while its
-     `last-reading` container is under 760px: keep both thresholds equal. */
-  .root[data-layout="phone"] {
-    row-gap: var(--space-2);
-  }
-
-  .root[data-layout="phone"][data-author="known"] {
-    grid-template-areas: "badge label" "text text";
-  }
-
-  .root[data-layout="phone"] .badge {
-    align-self: center;
-  }
-
-  .root[data-layout="phone"] .bubble {
-    grid-area: text;
-  }
-
-  .root[data-layout="phone"] .bubble::before {
-    top: calc(var(--reading-comment-tail) / -2 - 1px);
-    left: var(--space-4);
-    border-width: 1px 0 0 1px;
-  }
-
-  .root[data-layout="phone"][data-author="known"] .bubble::before {
-    left: calc(
-      var(--user-badge-size, var(--space-8)) /
-      2 -
-      var(--reading-comment-tail) /
-      2
-    );
-  }
-
-  .root[data-layout="phone"] .label {
-    align-self: center;
-    padding: 0;
-  }
-
-  .root[data-layout="phone"] .text {
-    padding: var(--space-2) var(--space-3);
-  }
-
-  @container last-reading (width < 760px) {
-    .root {
-      row-gap: var(--space-2);
-    }
-
-    .root[data-author="known"] {
-      grid-template-areas: "badge label" "text text";
-    }
-
-    .root .badge {
-      align-self: center;
-    }
-
-    .root .bubble {
-      grid-area: text;
-    }
-
-    .root .bubble::before {
-      top: calc(var(--reading-comment-tail) / -2 - 1px);
-      left: var(--space-4);
-      border-width: 1px 0 0 1px;
-    }
-
-    /* Outranks the inline badge rule, which sets the tail's top. */
-    .root[data-author="known"] .bubble::before {
-      top: calc(var(--reading-comment-tail) / -2 - 1px);
-      left: calc(
-        var(--user-badge-size, var(--space-8)) /
-        2 -
-        var(--reading-comment-tail) /
-        2
-      );
-    }
-
-    .root .label {
-      align-self: center;
-      padding: 0;
-    }
-
-    .root .text {
-      padding: var(--space-2) var(--space-3);
-    }
-  }
-
-  .empty {
-    margin: 0;
-    color: var(--color-ink-soft);
-    font-size: var(--font-size-ui-080);
   }
 }

@@ -559,6 +559,10 @@ export default function BoxPage({
       ? weeklyMeasurement
       : box.latest_measurement;
   const lastComment = getLastComment(measurements, summaryRecord);
+  // Without a comment, the card says nothing once the whole history is
+  // known; a partial history keeps the no-comment text, which is not certain.
+  const isHistoryComplete = 'biological_measurements' in box;
+  const showsComment = Boolean(lastComment) || !isHistoryComplete;
   const qr =
     !['inactive', 'transferred'].includes(box.status) && 'qr_image_url' in box
       ? { imageUrl: getBoxQrImageUrl(box), scanUrl: getBoxScanUrl(box) }
@@ -1033,7 +1037,9 @@ export default function BoxPage({
             className={`last-reading-card${showWeeklyMeasurementSummary ? ' measurement-summary measurement-module' : ''}${showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? ' has-edit-capability' : ''}`}
             data-layout={isPhoneLayout ? 'phone' : undefined}
           >
-            <div className="last-reading-layout">
+            <div
+              className={`last-reading-layout${showsComment ? '' : ' is-without-comment'}`}
+            >
               <div className="last-reading-heading">
                 <h2>{t('lastMeasurement')}</h2>
                 <span>
@@ -1072,24 +1078,25 @@ export default function BoxPage({
                     : box.latest_measurement?.ephyrae_count,
                 )}
               />
-              <ReadingComment
-                className="last-reading-comment"
-                layout={isPhoneLayout ? 'phone' : 'inline'}
-                comment={
-                  lastComment
-                    ? {
-                        notes: lastComment.notes,
-                        isCurrent: lastComment.isFromSummaryRecord,
-                        date:
-                          formatDisplayCalendarDate(
-                            lastComment.record.measured_on,
-                          ) ?? t('noDate'),
-                        author: getMeasurementAuthor(lastComment.record),
-                      }
-                    : null
-                }
-                t={t}
-              />
+              {showsComment ? (
+                <ReadingComment
+                  className="last-reading-comment"
+                  comment={
+                    lastComment
+                      ? {
+                          notes: lastComment.notes,
+                          isCurrent: lastComment.isFromSummaryRecord,
+                          date:
+                            formatDisplayCalendarDate(
+                              lastComment.record.measured_on,
+                            ) ?? t('noDate'),
+                          author: getMeasurementAuthor(lastComment.record),
+                        }
+                      : null
+                  }
+                  t={t}
+                />
+              ) : null}
               {showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? (
                 <button
                   className="icon-button measurement-summary-edit-button"

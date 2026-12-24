@@ -524,10 +524,10 @@ test('the last reading card lays out by its own width and stacks on the phone', 
     /container:\s*last-reading\s*\/\s*inline-size/,
   );
   // Narrow by default: reading and action, then counts, then the comment.
-  assert.match(
-    cssRule(boxDetailCss, '.last-reading-layout'),
-    /"reading reading action"\s*"polyps ephyrae ephyrae"\s*"comment comment comment"/,
-  );
+  // The action column stays empty below the action, off the tint.
+  const narrow =
+    /"reading reading action"\s*"polyps ephyrae \."\s*"comment comment comment"/;
+  assert.match(cssRule(boxDetailCss, '.last-reading-layout'), narrow);
   assert.match(
     cssRule(
       containerQuery(boxDetailCss, 'last-reading', 'width >= 480px'),
@@ -535,20 +535,44 @@ test('the last reading card lays out by its own width and stacks on the phone', 
     ),
     /"reading polyps ephyrae action"\s*"comment comment comment comment"/,
   );
-  assert.match(
-    cssRule(
-      containerQuery(boxDetailCss, 'last-reading', 'width >= 760px'),
-      '.last-reading-layout',
-    ),
-    /"reading polyps ephyrae comment action"/,
+  // Wide: one row from the left, a capped comment measure, free space
+  // before the action at the far right.
+  const wide = cssRule(
+    containerQuery(boxDetailCss, 'last-reading', 'width >= 760px'),
+    '.last-reading-layout',
   );
+  assert.match(wide, /"reading polyps ephyrae comment \. action"/);
+  assert.match(
+    wide,
+    /grid-template-columns:\s*auto auto auto minmax\(0, 60ch\) minmax\(0, 1fr\) auto/,
+  );
+  assert.match(wide, /align-items:\s*center/);
   // The phone always stacks, whatever its width.
   assert.match(
     cssRule(
       boxDetailCss,
       '.last-reading-card[data-layout="phone"] .last-reading-layout',
     ),
-    /"reading reading action"\s*"polyps ephyrae ephyrae"\s*"comment comment comment"/,
+    narrow,
+  );
+  // Without any comment, no layout keeps a comment area.
+  for (const source of [
+    boxDetailCss,
+    containerQuery(boxDetailCss, 'last-reading', 'width >= 480px'),
+    containerQuery(boxDetailCss, 'last-reading', 'width >= 760px'),
+  ])
+    assert.doesNotMatch(
+      cssRule(source, '.last-reading-layout.is-without-comment'),
+      /comment/,
+    );
+  // The tint covers the reading and the counts only, and leaves forced colors.
+  const tint = cssRule(boxDetailCss, '.last-reading-layout::before');
+  assert.match(tint, /grid-row:\s*reading-start \/ ephyrae-end/);
+  assert.match(tint, /grid-column:\s*reading-start \/ ephyrae-end/);
+  assert.match(tint, /var\(--color-primary-soft\)/);
+  assert.match(
+    boxDetailCss,
+    /@media \(forced-colors: active\) \{\s*\.last-reading-layout::before \{\s*display: none;/,
   );
   // Counts never clip, and the edit action owns a track instead of overlapping.
   const metric = cssRule(boxDetailCss, '.last-reading-card .metric');
@@ -559,17 +583,16 @@ test('the last reading card lays out by its own width and stacks on the phone', 
   assert.doesNotMatch(action, /position:\s*absolute/);
   for (const source of [tabletCss, phoneCss])
     assert.doesNotMatch(source, /last-reading/);
-  // The bubble stacks, tail on top, exactly while the card wraps the comment
-  // below its counts: the module and the page share the 760px threshold.
+  // The comment block has one fixed height, whatever the comment, and its
+  // text box holds two lines.
   const commentCss = readSource('src/components/ReadingComment.module.css');
-  const stacked = containerQuery(commentCss, 'last-reading', 'width < 760px');
   assert.match(
-    cssRule(stacked, '.root .bubble::before'),
-    /border-width:\s*1px 0 0 1px/,
+    cssRule(commentCss, '.root'),
+    /block-size:\s*calc\(\s*2 \*\s*var\(--reading-comment-line\)/,
   );
   assert.match(
-    cssRule(stacked, '.root[data-author="known"] .bubble::before'),
-    /top:\s*calc\(var\(--reading-comment-tail\) \/ -2 - 1px\)/,
+    cssRule(commentCss, '.text'),
+    /max-block-size:\s*calc\(2 \* var\(--reading-comment-line\)\)/,
   );
 });
 

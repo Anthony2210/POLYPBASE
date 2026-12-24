@@ -518,7 +518,7 @@ test('measurement summary and editor are mutually exclusive states of one anchor
   assert.doesNotMatch(appSource, /measurement-summary-action/);
   assert.match(
     css,
-    /grid-template-areas: "reading polyps ephyrae comment action";/,
+    /grid-template-areas: "reading polyps ephyrae comment \. action";/,
   );
   // The edit action owns its grid track, so it never overlaps the comment.
   const editButton = resolveControlSizes(css).match(

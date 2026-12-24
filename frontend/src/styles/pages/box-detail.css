@@ -39,14 +39,13 @@
    and the edit action share one row when there is room, wrap the comment
    below when space is short, and stack on the phone. */
 .last-reading-card {
+  --last-reading-padding: var(--space-5);
+
   container: last-reading / inline-size;
   min-width: 0;
-  padding: var(--space-5);
-  background: linear-gradient(
-    145deg,
-    var(--color-primary-faint),
-    var(--color-surface)
-  );
+  padding: var(--last-reading-padding);
+  overflow: clip;
+  background: var(--color-surface);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
 }
@@ -58,15 +57,50 @@
 }
 
 .last-reading-layout {
+  --last-reading-row-gap: var(--space-3);
+  --last-reading-column-gap: var(--space-4);
+
   display: grid;
   min-width: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   grid-template-areas:
     "reading reading action"
-    "polyps ephyrae ephyrae"
+    "polyps ephyrae ."
     "comment comment comment";
   align-items: start;
-  gap: var(--space-3) var(--space-4);
+  gap: var(--last-reading-row-gap) var(--last-reading-column-gap);
+}
+
+.last-reading-layout.is-without-comment {
+  grid-template-areas:
+    "reading reading action"
+    "polyps ephyrae .";
+}
+
+/* A light primary tint lies behind the reading and the counts, out to the
+   card edges, and fades to the surface where the comment starts, so the
+   comment and the edit action always sit on the surface. As the first grid
+   item, it paints below the others. */
+.last-reading-layout::before {
+  grid-row: reading-start / ephyrae-end;
+  grid-column: reading-start / ephyrae-end;
+  align-self: stretch;
+  margin: calc(-1 * var(--last-reading-padding)) 0
+    calc(-1 * var(--last-reading-row-gap))
+    calc(-1 * var(--last-reading-padding));
+  background:
+    linear-gradient(to right, transparent 75%, var(--color-surface)),
+    linear-gradient(
+      to bottom,
+      var(--color-primary-soft) 40%,
+      var(--color-surface)
+    );
+  content: "";
+  pointer-events: none;
+}
+
+.last-reading-layout.is-without-comment::before {
+  margin-bottom: calc(-1 * var(--last-reading-padding));
 }
 
 @container last-reading (width >= 480px) {
@@ -76,12 +110,39 @@
       "reading polyps ephyrae action"
       "comment comment comment comment";
   }
+
+  .last-reading-layout.is-without-comment {
+    grid-template-areas: "reading polyps ephyrae action";
+  }
 }
 
+/* Wide cards read from the left with one regular gap; the comment keeps a
+   comfortable measure and the edit action stays at the far right. */
 @container last-reading (width >= 760px) {
   .last-reading-layout {
-    grid-template-columns: minmax(120px, 0.8fr) auto auto minmax(240px, 2.2fr) auto;
-    grid-template-areas: "reading polyps ephyrae comment action";
+    --last-reading-column-gap: var(--space-6);
+
+    grid-template-columns: auto auto auto minmax(0, 60ch) minmax(0, 1fr) auto;
+    grid-template-areas: "reading polyps ephyrae comment . action";
+    align-items: center;
+  }
+
+  .last-reading-layout.is-without-comment {
+    grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "reading polyps ephyrae . action";
+  }
+
+  .last-reading-layout::before,
+  .last-reading-layout.is-without-comment::before {
+    margin: calc(-1 * var(--last-reading-padding))
+      calc(-1 * var(--last-reading-column-gap))
+      calc(-1 * var(--last-reading-padding))
+      calc(-1 * var(--last-reading-padding));
+    background: linear-gradient(
+      to right,
+      var(--color-primary-soft) 50%,
+      var(--color-surface)
+    );
   }
 }
 
@@ -89,8 +150,21 @@
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   grid-template-areas:
     "reading reading action"
-    "polyps ephyrae ephyrae"
+    "polyps ephyrae ."
     "comment comment comment";
+}
+
+.last-reading-card[data-layout="phone"]
+  .last-reading-layout.is-without-comment {
+  grid-template-areas:
+    "reading reading action"
+    "polyps ephyrae .";
+}
+
+@media (forced-colors: active) {
+  .last-reading-layout::before {
+    display: none;
+  }
 }
 
 .last-reading-heading {
@@ -210,8 +284,10 @@
   line-height: var(--line-height-body-relaxed);
 }
 
-/* The card's faint tint leaves the muted token under AA for small text. */
+/* The card's faint tint leaves the muted token under AA for small text. A
+   shorter measure keeps the reading column from pushing the comment away. */
 .last-reading-card .measurement-lock-note {
+  max-width: 32ch;
   color: var(--color-ink-soft);
 }
 
@@ -516,7 +592,7 @@
     gap: var(--space-3);
   }
   .last-reading-card {
-    padding: var(--space-4);
+    --last-reading-padding: var(--space-4);
   }
   .measurement-form-section,
   .box-insights-section {
