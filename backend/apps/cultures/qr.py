@@ -74,6 +74,7 @@ def sync_box_qr_tag(box: Box) -> IdentificationTag:
     """
     box = _canonical_box(box)
     tag, _ = IdentificationTag.objects.update_or_create(
+        organization=box.organization,
         box=box,
         tag_type=IdentificationTag.TagType.QR,
         defaults={"code": f"box:{box.id}", "url": box_scan_url(box)},

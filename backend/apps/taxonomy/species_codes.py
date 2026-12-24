@@ -16,14 +16,14 @@ A name without a specific epithet ("Aurelia", "Aurelia sp.", "Aurelia sp. 2")
 uses step 5 only. Qualifiers (sp., cf., aff., var., ...) and hybrid markers
 are never read as an epithet; nothing else is inferred from the name.
 
-A candidate is skipped when it is unsafe:
+A candidate is skipped when it is unsafe inside the active institution:
 
 - already assigned to another Species in the active institution;
-- already assigned to another Species by any institution, or used as the
-  prefix of an existing Strain or Box code of another Species. This is the
-  automatic generator's conservative selection rule, not global AAA ownership:
-  the legacy assignment API permits cross-institution reuse. Box namespaces
-  remain keyed by the full Strain code, with globally unique Box codes.
+- already used as the prefix of an existing Strain or Box code of another
+  Species in the active institution.
+
+Other institutions' codes, Strains, and Boxes are ignored so code selection
+never leaks or collides across institutional namespaces.
 
 For an existing Species, a single canonical prefix already carried by its
 Strains in the active institution is reused first, so that historical
@@ -58,7 +58,9 @@ class SpeciesCodeError(Exception):
 
 
 def _letters(value):
-    ascii_value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    ascii_value = (
+        unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    )
     return re.sub(r"[^A-Za-z]", "", ascii_value).upper()
 
 
@@ -97,14 +99,26 @@ def candidate_codes(scientific_name):
         ordered += [g1 + e[0] + e[1]] if len(e) > 1 else []
         ordered += [g1 + e[0] + letter for letter in e[2:]]
         ordered += [g1 + letter + e[0] for letter in g_rest]
-        ordered += [g1 + e[i] + e[k] for i in range(1, len(e)) for k in range(i + 1, len(e))]
-    ordered += [g1 + g_rest[i] + g_rest[k] for i in range(len(g_rest)) for k in range(i + 1, len(g_rest))]
+        ordered += [
+            g1 + e[i] + e[k] for i in range(1, len(e)) for k in range(i + 1, len(e))
+        ]
+    ordered += [
+        g1 + g_rest[i] + g_rest[k]
+        for i in range(len(g_rest))
+        for k in range(i + 1, len(g_rest))
+    ]
     seen = set()
-    return [code for code in ordered if len(code) == 3 and not (code in seen or seen.add(code))]
+    return [
+        code
+        for code in ordered
+        if len(code) == 3 and not (code in seen or seen.add(code))
+    ]
 
 
 def _historical_prefixes(organization, species):
-    codes = Strain.objects.filter(organization=organization, species=species).values_list("code", flat=True)
+    codes = Strain.objects.filter(
+        organization=organization, species=species
+    ).values_list("code", flat=True)
     prefixes = set()
     for code in codes:
         match = CANONICAL_STRAIN_CODE.fullmatch(code or "")
@@ -114,12 +128,24 @@ def _historical_prefixes(organization, species):
 
 
 def _is_safe(code, organization, species):
-    if OrganizationSpeciesCode.objects.filter(code=code).exclude(species=species).exists():
+    if (
+        OrganizationSpeciesCode.objects.filter(organization=organization, code=code)
+        .exclude(species=species)
+        .exists()
+    ):
         return False
     prefix = f"{code}-"
-    if Strain.objects.filter(code__startswith=prefix).exclude(species=species).exists():
+    if (
+        Strain.objects.filter(organization=organization, code__startswith=prefix)
+        .exclude(species=species)
+        .exists()
+    ):
         return False
-    return not Box.objects.filter(global_code__startswith=prefix).exclude(strain__species=species).exists()
+    return not (
+        Box.objects.filter(organization=organization, global_code__startswith=prefix)
+        .exclude(strain__species=species)
+        .exists()
+    )
 
 
 def is_safe_recorded_code(code, organization, species):
@@ -163,7 +189,9 @@ def allocate_species_code(*, organization, species, recorded_code=None):
     lock_species_code_allocation()
     Organization.objects.select_for_update().get(pk=organization.pk)
 
-    existing = OrganizationSpeciesCode.objects.filter(organization=organization, species=species).first()
+    existing = OrganizationSpeciesCode.objects.filter(
+        organization=organization, species=species
+    ).first()
     if existing is not None:
         return existing, False
 
@@ -174,10 +202,14 @@ def allocate_species_code(*, organization, species, recorded_code=None):
         historical.add(recorded_code)
     if len(historical) > 1:
         raise SpeciesCodeError("historical_code_conflict")
-    generated = candidate_codes(species.scientific_name) if recorded_code is None else []
+    generated = (
+        candidate_codes(species.scientific_name) if recorded_code is None else []
+    )
     if not generated and not historical:
         raise SpeciesCodeError("name_not_derivable")
-    candidates = list(historical) + [code for code in generated if code not in historical]
+    candidates = list(historical) + [
+        code for code in generated if code not in historical
+    ]
 
     for code in candidates:
         if not _is_safe(code, organization, species):
@@ -187,11 +219,15 @@ def allocate_species_code(*, organization, species, recorded_code=None):
         try:
             with transaction.atomic():
                 assignment = OrganizationSpeciesCode.objects.create(
-                    organization=organization, species=species, code=code,
+                    organization=organization,
+                    species=species,
+                    code=code,
                 )
         except IntegrityError:
             # A concurrent writer took this code or assigned this Species.
-            existing = OrganizationSpeciesCode.objects.filter(organization=organization, species=species).first()
+            existing = OrganizationSpeciesCode.objects.filter(
+                organization=organization, species=species
+            ).first()
             if existing is not None:
                 return existing, False
             if recorded_code is not None:

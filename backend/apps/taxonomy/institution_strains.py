@@ -20,6 +20,7 @@ import unicodedata
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from apps.audit.models import AuditLog
 from apps.organizations.models import Organization
@@ -201,38 +202,65 @@ def _resolve_location(*, user, organization, cleaned):
 # X allocation -------------------------------------------------------------------
 
 
-def _used_numbers(prefix):
-    """X values already carried by any Strain code or Box Local ID with this prefix.
+def _used_numbers(organization, prefix):
+    """X values already carried by this institution's Strain codes or Box Local IDs.
 
-    Codes are compared numerically (``AAA-BBB-01`` uses X=1) across all Species and
-    institutions: a Strain code is also the global Box Local ID namespace.
+    Codes are compared numerically (``AAA-BBB-01`` uses X=1) across Species
+    within the active institution: a Strain code is also its institutional Box
+    Local ID namespace.
     """
-    from apps.cultures.models import Box
+    from apps.cultures.models import Box, BoxLocalIdAlias
 
     strain_pattern = re.compile(rf"^{re.escape(prefix)}-0*(\d+)$")
     box_pattern = re.compile(rf"^{re.escape(prefix)}-0*(\d+)\.")
     used = set()
-    for code in Strain.objects.filter(code__startswith=f"{prefix}-").values_list(
+    institution_strains = Strain.objects.filter(
+        Q(organization=organization)
+        | Q(organization__isnull=True, boxes__organization=organization)
+    ).distinct()
+    for code in institution_strains.filter(code__startswith=f"{prefix}-").values_list(
         "code", flat=True
     ):
         match = strain_pattern.match(code)
         if match:
             used.add(int(match.group(1)))
-    for code in Box.objects.filter(global_code__startswith=f"{prefix}-").values_list(
-        "global_code", flat=True
-    ):
-        match = box_pattern.match(code)
-        if match:
-            used.add(int(match.group(1)))
+    box_sources = (
+        Box.objects.filter(
+            organization=organization, global_code__startswith=f"{prefix}-"
+        ).values_list("global_code", flat=True),
+        Box.objects.filter(
+            organization=organization, previous_global_code__startswith=f"{prefix}-"
+        ).values_list("previous_global_code", flat=True),
+        BoxLocalIdAlias.objects.filter(
+            organization=organization, code__startswith=f"{prefix}-"
+        ).values_list("code", flat=True),
+    )
+    for codes in box_sources:
+        for code in codes:
+            match = box_pattern.match(code)
+            if match:
+                used.add(int(match.group(1)))
     return used
 
 
-def _code_in_use(code):
-    from apps.cultures.models import Box
+def _code_in_use(organization, code):
+    from apps.cultures.models import Box, BoxLocalIdAlias
 
     return (
-        Strain.objects.filter(code=code).exists()
-        or Box.objects.filter(global_code__startswith=f"{code}.").exists()
+        Strain.objects.filter(
+            Q(organization=organization)
+            | Q(organization__isnull=True, boxes__organization=organization),
+            code=code,
+        ).exists()
+        or Box.objects.filter(organization=organization)
+        .filter(
+            Q(global_code__startswith=f"{code}.")
+            | Q(previous_global_code__startswith=f"{code}.")
+        )
+        .exists()
+        or BoxLocalIdAlias.objects.filter(
+            organization=organization, code__startswith=f"{code}."
+        ).exists()
     )
 
 
@@ -240,7 +268,7 @@ def _allocate_code(*, organization, species, provenance, prefix):
     """Return (code, X): the counter's next free X, serialized on its Box namespace."""
     from apps.cultures.box_codes import locked_namespace
 
-    used = _used_numbers(prefix)
+    used = _used_numbers(organization, prefix)
     for _attempt in range(MAX_ALLOCATION_ATTEMPTS):
         number = allocate_next_local_strain_number(
             organization=organization,
@@ -250,10 +278,10 @@ def _allocate_code(*, organization, species, provenance, prefix):
         if number in used:
             continue  # Gaps are allowed; an existing identifier is never reused.
         code = f"{prefix}-{number}"
-        # Serialize writers of this code across Species and institutions, then
-        # recheck with a fresh READ COMMITTED snapshot.
-        locked_namespace(code, reconcile=False)
-        if _code_in_use(code):
+        # Serialize writers of this code across Species in this institution,
+        # then recheck with a fresh READ COMMITTED snapshot.
+        locked_namespace(code, organization=organization, reconcile=False)
+        if _code_in_use(organization, code):
             continue
         return code, number
     raise InstitutionSpeciesConflict("strain_number_unavailable")

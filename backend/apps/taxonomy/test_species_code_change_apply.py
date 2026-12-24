@@ -475,7 +475,7 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
         )
         with transaction.atomic():
             self.assertEqual(
-                allocate_box_codes("AUR-BRE-1", 2),
+                allocate_box_codes("AUR-BRE-1", 2, organization=self.a),
                 [("AUR-BRE-1.071", "071"), ("AUR-BRE-1.072", "072")],
             )
 
@@ -793,7 +793,6 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
             "assignment",
             "current",
             "alias_same",
-            "alias_foreign",
             "previous",
             "namespace",
         ):
@@ -801,7 +800,7 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
                 args = self.arguments()
                 if kind == "namespace":
                     BoxCodeNamespace.objects.create(
-                        namespace="AUR-BRE-1", high_water=40
+                        organization=self.a, namespace="AUR-BRE-1", high_water=40
                     )
                 elif kind == "assignment":
                     OrganizationSpeciesCode.objects.filter(
@@ -809,18 +808,15 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
                         species=self.other_species,
                     ).update(code="AUR")
                 else:
-                    organization = (
-                        self.b if kind in ("current", "alias_foreign") else self.a
-                    )
                     holder = self.owned_strain(
                         "CAN-EXT-8",
                         species=self.other_species,
-                        organization=organization,
+                        organization=self.a,
                     )
                     box = self.box(
                         "AUR-BRE-1.001" if kind == "current" else "CAN-EXT-8.001",
                         strain=holder,
-                        organization=organization,
+                        organization=self.a,
                         **(
                             {"previous_global_code": "AUR-BRE-1.001"}
                             if kind == "previous"
@@ -835,10 +831,6 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
                 )
                 self.assertTrue(error.details["blockers"])
                 self.assertNotIn(self.b.name, str(error.details))
-                for blocker in error.details["blockers"]:
-                    if blocker.get("scope") == "outside_institution":
-                        self.assertNotIn("conflicting_box_id", blocker)
-                        self.assertNotIn("conflicting_strain_id", blocker)
                 transaction.set_rollback(True)
 
     def test_identity_changes_invalidate_confirmed_fingerprint(self):
@@ -876,33 +868,39 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
                 self.assert_rejected(args, code="species_code_change_plan_changed")
                 transaction.set_rollback(True)
 
-    def raw_foreign_source_alias(self, box=None):
+    def raw_same_org_source_alias(self, box=None):
         if box is None:
             holder = self.owned_strain(
-                "CAN-EXT-8", species=self.other_species, organization=self.b
+                "CAN-EXT-8", species=self.other_species, organization=self.a
             )
-            box = self.box("CAN-EXT-8.001", strain=holder, organization=self.b)
+            box = self.box("CAN-EXT-8.001", strain=holder, organization=self.a)
         # Bypass Python's namespace reconciliation, not SQL identity guards.
         table = connection.ops.quote_name(BoxLocalIdAlias._meta.db_table)
         with connection.cursor() as cursor:
             cursor.execute(
-                f"INSERT INTO {table} (code, box_id, created_at) VALUES (%s, %s, %s)",
-                ["AAU-BRE-1.999", box.pk, timezone.now()],
+                f"INSERT INTO {table} (organization_id, code, box_id, created_at) "
+                "VALUES (%s, %s, %s, %s)",
+                [box.organization_id, "AAU-BRE-1.999", box.pk, timezone.now()],
             )
         return box
 
-    def test_raw_alias_on_foreign_box_invalidates_effective_source_floor(self):
+    def test_raw_alias_on_other_species_box_invalidates_effective_source_floor(self):
         holder = self.owned_strain(
-            "CAN-EXT-8", species=self.other_species, organization=self.b
+            "CAN-EXT-8", species=self.other_species, organization=self.a
         )
-        foreign = self.box("CAN-EXT-8.001", strain=holder, organization=self.b)
+        other_box = self.box("CAN-EXT-8.001", strain=holder, organization=self.a)
         args = self.arguments()
         original = self.make_plan()
-        stored = BoxCodeNamespace.objects.get(namespace=self.strain.code).high_water
-        self.assertNotIn(foreign.pk, {item["id"] for item in original["boxes"]})
-        self.raw_foreign_source_alias(foreign)
+        stored = BoxCodeNamespace.objects.get(
+            organization=self.a, namespace=self.strain.code
+        ).high_water
+        self.assertNotIn(other_box.pk, {item["id"] for item in original["boxes"]})
+        self.raw_same_org_source_alias(other_box)
         self.assertEqual(
-            BoxCodeNamespace.objects.get(namespace=self.strain.code).high_water, stored
+            BoxCodeNamespace.objects.get(
+                organization=self.a, namespace=self.strain.code
+            ).high_water,
+            stored,
         )
         fresh = self.make_plan()
         self.assertTrue(fresh["feasible"])
@@ -913,31 +911,47 @@ class SpeciesCodeChangeApplyTests(SpeciesCodeChangePreviewBase):
         self.assertTrue(created)
         self.assertEqual(receipt.result["new_code"], "AUR")
         self.assertEqual(
-            BoxCodeNamespace.objects.get(namespace="AAU-BRE-1").high_water, 999
+            BoxCodeNamespace.objects.get(
+                organization=self.a, namespace="AAU-BRE-1"
+            ).high_water,
+            999,
         )
         self.assertEqual(
-            BoxCodeNamespace.objects.get(namespace="AUR-BRE-1").high_water, 999
+            BoxCodeNamespace.objects.get(
+                organization=self.a, namespace="AUR-BRE-1"
+            ).high_water,
+            999,
         )
         self.assertEqual(
-            BoxLocalIdAlias.objects.get(code="AAU-BRE-1.999").box_id, foreign.pk
+            BoxLocalIdAlias.objects.get(
+                organization=self.a, code="AAU-BRE-1.999"
+            ).box_id,
+            other_box.pk,
         )
 
     def test_source_namespace_absent_then_created_invalidates_fingerprint(self):
-        BoxCodeNamespace.objects.filter(namespace=self.strain.code).delete()
+        BoxCodeNamespace.objects.filter(
+            organization=self.a, namespace=self.strain.code
+        ).delete()
         args = self.arguments()
         # The effective floor remains 1; existence of the stored row changes.
-        BoxCodeNamespace.objects.create(namespace=self.strain.code, high_water=1)
+        BoxCodeNamespace.objects.create(
+            organization=self.a, namespace=self.strain.code, high_water=1
+        )
         self.assertTrue(self.make_plan()["feasible"])
         self.assert_rejected(args, code="species_code_change_plan_changed")
         receipt, created = service.apply_species_code_change(**self.arguments())
         self.assertTrue(created)
         self.assertEqual(receipt.result["new_code"], "AUR")
         self.assertEqual(
-            BoxCodeNamespace.objects.get(namespace="AUR-BRE-1").high_water, 1
+            BoxCodeNamespace.objects.get(
+                organization=self.a, namespace="AUR-BRE-1"
+            ).high_water,
+            1,
         )
 
     def test_source_namespace_reconciliation_failure_rolls_back_written_floor(self):
-        self.raw_foreign_source_alias()
+        self.raw_same_org_source_alias()
         args = self.arguments()
         before = _snapshot()
         original = BoxCodeNamespace.save
@@ -1232,7 +1246,7 @@ class SpeciesCodeChangeMigrationTests(SpeciesCodeChangeTransactionBase):
     old = ("taxonomy", "0013_institutionstraincreationrequest")
     new = ("taxonomy", "0014_speciescodechangerequest")
     # Later additive migrations are unapplied with 0014 and must be reapplied.
-    latest = ("taxonomy", "0018_strain_revision")
+    latest = ("taxonomy", "0019_per_institution_strain_code_namespace")
 
     def setUp(self):
         super().setUp()
@@ -1331,11 +1345,17 @@ class SpeciesCodeChangePostgresTests(SpeciesCodeChangeTransactionBase):
         self.assertEqual(self.apply(), "species_code_change_plan_changed")
         self.assertEqual(_snapshot(), before)
 
-    def test_raw_other_species_insert_after_authorization_invalidates_plan(self):
+    def test_raw_other_species_collision_after_authorization_invalidates_plan(self):
         competitor_species = Species.objects.create(
             scientific_name="Cassiopea andromeda"
         )
-        competitor_org = Organization.objects.create(name="Raw insert competitor")
+        competitor = Strain.objects.create(
+            organization=self.a,
+            species=competitor_species,
+            code="CAS-BRE-1",
+            number=1,
+            origin_code="BRE",
+        )
         authorized, release = Event(), Event()
         original = service._fence_identity_writers
 
@@ -1357,17 +1377,12 @@ class SpeciesCodeChangePostgresTests(SpeciesCodeChangeTransactionBase):
             future = pool.submit(self.worker, self.apply)
             try:
                 self.assertTrue(authorized.wait(timeout=10))
-                # Strain alone does not take the Box registry gate. Use another
-                # organization so its FK check cannot wait on the worker's
-                # authorized organization row. Codes still collide globally.
+                # Update only code on an existing same-institution Strain of
+                # another species so PostgreSQL's FK check does not wait on the
+                # worker's authorized organization row, while still colliding
+                # inside the institution's code namespace.
                 with transaction.atomic():
-                    competitor = Strain.objects.create(
-                        organization=competitor_org,
-                        species=competitor_species,
-                        code="AUR-BRE-1",
-                        number=1,
-                        origin_code="BRE",
-                    )
+                    Strain.objects.filter(pk=competitor.pk).update(code="AUR-BRE-1")
                 before_rejection = _snapshot()
             finally:
                 release.set()

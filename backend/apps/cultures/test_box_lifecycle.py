@@ -829,7 +829,7 @@ class HistoricalInventoryInitializationTests(TestCase):
             (BoxTransferImport, transfer_import.pk),
         )
 
-    def test_historical_import_refuses_a_code_owned_by_another_organization(self):
+    def test_historical_import_isolates_code_owned_by_another_organization(self):
         command = HistoricalImportCommand()
         command.counts = defaultdict(int)
         with TemporaryDirectory() as directory:
@@ -839,15 +839,17 @@ class HistoricalInventoryInitializationTests(TestCase):
                 encoding="utf-8",
             )
 
-            with self.assertRaises(CommandError):
-                command._import_boxes(
-                    Path(directory),
-                    self.organization,
-                    {"1": self.strain},
-                )
+            imported = command._import_boxes(
+                Path(directory),
+                self.organization,
+                {"1": self.strain},
+            )
 
         self.other_box.refresh_from_db()
         self.assertEqual(self.other_box.organization, self.other_organization)
+        self.assertEqual(imported["42"].organization, self.organization)
+        self.assertNotEqual(imported["42"].pk, self.other_box.pk)
+        self.assertEqual(imported["42"].global_code, self.other_box.global_code)
 
     def test_data_migration_converts_every_legacy_status_to_inactive(self):
         legacy_boxes = []

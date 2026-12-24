@@ -383,7 +383,9 @@ class DirectBoxCreationDnaEvidenceTests(
 
     def assert_rollback_and_retry(self, target, method):
         BoxCodeNamespace.objects.update_or_create(
-            namespace=self.strain.code, defaults={"high_water": 7}
+            organization=self.org,
+            namespace=self.strain.code,
+            defaults={"high_water": 7},
         )
         before = self.snapshot()
         payload = {**self.payload, "dna_evidence_url": EVIDENCE_URL}

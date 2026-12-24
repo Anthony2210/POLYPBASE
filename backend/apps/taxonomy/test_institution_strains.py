@@ -607,21 +607,33 @@ class InstitutionStrainCreationTests(InstitutionStrainBase):
 
     def test_existing_identifiers_are_never_reused_or_rewritten(self):
         location = self.location(self.a, "France", "FRA", "FR")
-        # Historical identifiers anywhere: unowned legacy code, zero-padded X, a
-        # Box Local ID of another Species, and another institution's Strain.
+        # Historical identifiers in this institution: unowned legacy code used
+        # here (zero-padded X=01), a previous Box Local ID (X=2), and an owned
+        # Strain of this Species (X=3). Another institution's Strain with X=4
+        # does not block this institution's namespace.
         legacy = Strain.objects.create(species=self.species, code="AAU-FRA-01")
+        Box.objects.create(
+            organization=self.a,
+            strain=legacy,
+            global_code="AAU-FRA-01.001",
+            box_number="001",
+        )
         legacy_box_species = Species.objects.create(
             scientific_name="Legacy box species"
         )
         old = Strain.objects.create(species=legacy_box_species, code="OLD-STRAIN")
         Box.objects.create(
-            organization=self.b,
+            organization=self.a,
             strain=old,
-            global_code="AAU-FRA-2.001",
+            global_code="OLD-STRAIN.001",
+            previous_global_code="AAU-FRA-2.001",
             box_number="001",
         )
         Strain.objects.create(
-            species=self.other_species, organization=self.b, code="AAU-FRA-3"
+            species=self.species, organization=self.a, code="AAU-FRA-3"
+        )
+        Strain.objects.create(
+            species=self.species, organization=self.b, code="AAU-FRA-4"
         )
         before = _snapshot()
         response = self.reuse(location)
@@ -1312,12 +1324,15 @@ class InstitutionStrainConcurrencyTests(SpeciesReviewTransactionTestCase):
             1,
         )
 
-    def test_identical_prefixes_across_institutions_never_share_a_code(self):
+    def test_identical_prefixes_across_institutions_allocate_independently(self):
         results = self.run_parallel([(self.a, self.lagoon()), (self.b, self.lagoon())])
         self.assertEqual(
-            sorted(code for code, _created in results), ["RAC-LAG-1", "RAC-LAG-2"]
+            sorted(code for code, _created in results), ["RAC-LAG-1", "RAC-LAG-1"]
         )
-        self.assertEqual(len(set(Strain.objects.values_list("code", flat=True))), 2)
+        self.assertEqual(
+            set(Strain.objects.values_list("organization_id", "code")),
+            {(self.a.pk, "RAC-LAG-1"), (self.b.pk, "RAC-LAG-1")},
+        )
 
     def test_concurrent_identical_submissions_create_exactly_one_strain(self):
         payload = self.lagoon()

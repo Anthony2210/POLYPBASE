@@ -264,6 +264,60 @@ DONATION_STEPS_REQUIRED = {
         )
     ),
 }
+# Migrations cultures.0038 + taxonomy.0019: per-institution code namespaces;
+# two-institution workflows, backfill/rollback guard, and PostgreSQL triggers/concurrency.
+CODE_NAMESPACES_LABELS = (
+    "apps.cultures.test_per_institution_code_namespaces",
+    "apps.cultures.test_local_id_guard_search_path",
+)
+CODE_NAMESPACES_REQUIRED = {
+    f"{CODE_NAMESPACES_LABELS[0]}.TwoInstitutionCodeNamespacesTests."
+    "test_end_to_end_workflows_with_identical_aaa_and_bbb_codes",
+    f"{CODE_NAMESPACES_LABELS[0]}.TwoInstitutionCodeNamespacesTests."
+    "test_donated_box_keeps_former_local_code_reserved_at_departed_institution",
+    f"{CODE_NAMESPACES_LABELS[0]}.TwoInstitutionCodeNamespacesTests."
+    "test_species_code_generation_and_code_change_preview_ignore_other_institution",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_forward_backfills_preserves_zero_values_and_reverses_when_single_org",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_refused_when_two_institutions_share_codes",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_0037_donation_steps_survive_0038_forward_and_reverse",
+    f"{CODE_NAMESPACES_LABELS[0]}.SharedBoxCodeDonationRepairHistorySearchTests."
+    "test_donation_repair_history_and_search_touch_only_their_own_box",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_migrations_are_fully_atomic_without_concurrently",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_namespace_owner_map_uses_grouped_queries_without_per_namespace_scans",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_postgresql_constraints_indexes_and_trigger_search_path",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_concurrent_cross_org_same_code_succeeds_while_same_org_conflicts",
+    *(
+        f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests.{test}"
+        for test in (
+            "test_box_1902_apply_forward_reverse_forward_restores_complete_definition",
+            "test_box_1902_apply_is_replaced_only_by_its_owner_role",
+            "test_box_1902_apply_absent_is_left_absent_both_ways",
+            "test_box_1902_apply_unexpected_source_is_refused_without_change",
+            "test_cultures_0038_and_taxonomy_0019_reverse_restores_complete_catalog",
+        )
+    ),
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_taxonomy_0019_atomic_forward_failure_and_restart",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_taxonomy_0019_atomic_reverse_failure_and_restart",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_taxonomy_0019_locked_table_fails_quickly_forward_and_reverse",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_cultures_0038_atomic_forward_failure_and_restart",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_cultures_0038_atomic_reverse_failure_and_restart",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
+    "test_cultures_0038_locked_table_fails_quickly_forward_and_reverse",
+    f"{CODE_NAMESPACES_LABELS[1]}.LocalIdGuardSearchPathTests."
+    "test_guards_accept_valid_and_refuse_invalid_writes_under_restricted_search_path",
+}
 PLANNED_WEEKDAY_REQUIRED = {
     *PLANNED_WEEKDAY_LABELS[2:5],
     (
@@ -658,6 +712,13 @@ def run(service, evidence_dir):
                     template=template,
                     suffix="donation_steps",
                     required=DONATION_STEPS_REQUIRED,
+                )
+                test_suite(
+                    service,
+                    CODE_NAMESPACES_LABELS,
+                    template=template,
+                    suffix="code_namespaces",
+                    required=CODE_NAMESPACES_REQUIRED,
                 )
                 test_suite(
                     service,

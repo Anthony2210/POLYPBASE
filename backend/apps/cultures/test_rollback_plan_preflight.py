@@ -53,12 +53,21 @@ CULTURES_0034 = ("cultures", "0034_ownership_episode_row_reuse")
 CULTURES_0035 = ("cultures", "0035_box_movement_history_revision")
 CULTURES_0036 = ("cultures", "0036_box_transferred_status")
 CULTURES_0037 = ("cultures", "0037_box_donation_proposal_steps")
+CULTURES_0038 = ("cultures", "0038_per_institution_code_namespaces")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
 def sqlstate(error):
     cause = error.__cause__
     return getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", None)
+
+
+def rollback_identity_link_migrations():
+    """Unapply cultures migrations above 0027, respecting each protected step."""
+    # 0038 sits above protected 0037 and 0036: unapply 0038 first, then 0037
+    # alone, then 0036 alone, then the unguarded 0035..0028 migrations together.
+    for target in (CULTURES_0037, CULTURES_0036, CULTURES_0035, CULTURES_0027):
+        call_command("migrate", *target, verbosity=0, interactive=False)
 
 
 class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCase):
@@ -81,10 +90,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         call_command("migrate", *target, verbosity=0, interactive=False)
 
     def rollback_identity_link_migrations(self):
-        # 0037 and 0036 are protected: unapply each alone first, as an operator would.
-        self.migrate(CULTURES_0036)
-        self.migrate(CULTURES_0035)
-        self.migrate(CULTURES_0027)
+        rollback_identity_link_migrations()
         applied = MigrationExecutor(connection).loader.applied_migrations
         self.assertNotIn(CULTURES_0028, applied)
         self.assertNotIn(CULTURES_0029, applied)
@@ -207,6 +213,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
+                "cultures.0038_per_institution_code_namespaces",
                 "cultures.0037_box_donation_proposal_steps",
                 "cultures.0036_box_transferred_status",
                 "cultures.0035_box_movement_history_revision",
@@ -232,6 +239,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(TAXONOMY_0012),
             [
+                "taxonomy.0019_per_institution_strain_code_namespace",
                 "taxonomy.0018_strain_revision",
                 "taxonomy.0017_institutionspeciespreviousname",
                 "taxonomy.0016_provenance_locations",
@@ -340,6 +348,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0038, True),
                 (*CULTURES_0037, True),
                 (*CULTURES_0036, True),
                 (*CULTURES_0035, True),
@@ -527,8 +536,12 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
     def test_single_guarded_rollback_is_still_allowed_without_its_evidence(self):
         box, identity = self.assigned_global_id()
         before = self.snapshot()
-        # One migration per plan: the later additive revision column and empty history table first.
+        # One migration per plan: the later namespace migration, additive revision column, and empty history table first.
         for target, unapplied in (
+            (
+                ("taxonomy", "0018_strain_revision"),
+                ("taxonomy", "0019_per_institution_strain_code_namespace"),
+            ),
             (
                 ("taxonomy", "0017_institutionspeciespreviousname"),
                 ("taxonomy", "0018_strain_revision"),
@@ -744,7 +757,11 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
 
     @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL advisory locks")
     def test_passed_preflight_blocks_new_evidence_until_the_rollback_ends(self):
-        # Both 0024 branches and 0025 reverse without a protected step.
+        # Unapply migrations above 0025 respecting each protected step, then
+        # both 0024 branches and 0025 reverse without a protected step.
+        self.rollback_identity_link_migrations()
+        self.migrate(CULTURES_0026)
+        self.migrate(CULTURES_0025)
         self.migrate(CULTURES_0023)
         executor = MigrationExecutor(connection)
         plan = executor.migration_plan([CULTURES_0022])

@@ -212,9 +212,23 @@ class Command(BaseCommand):
             }
             strain = (
                 Strain.objects.select_for_update()
-                .filter(species=related_species, code=code)
+                .filter(
+                    species=related_species,
+                    code=code,
+                    organization=organization,
+                )
                 .first()
             )
+            if strain is None:
+                strain = (
+                    Strain.objects.select_for_update()
+                    .filter(
+                        species=related_species,
+                        code=code,
+                        organization__isnull=True,
+                    )
+                    .first()
+                )
             created = strain is None
             if created:
                 strain = Strain.objects.create(
@@ -227,11 +241,6 @@ class Command(BaseCommand):
                 for field, value in imported_values.items():
                     setattr(strain, field, value)
                 strain.save(update_fields=list(imported_values))
-            elif strain.organization_id is not None:
-                raise CommandError(
-                    f"Strain {related_species.scientific_name} / {code} "
-                    "already belongs to another organization."
-                )
             elif strain.pk not in legacy_strain_ids:
                 raise CommandError(
                     f"Legacy strain {related_species.scientific_name} / {code} "
@@ -308,22 +317,18 @@ class Command(BaseCommand):
                 self.counts["boxes_skipped"] += 1
                 continue
             imported_values = {
-                "organization": organization,
                 "local_code": row["code_local"].strip(),
                 "box_number": (row.get("numero_boite_local") or "").strip(),
                 "strain": strain,
             }
             box, created = Box.objects.get_or_create(
+                organization=organization,
                 global_code=global_codes[row["id_boite"]],
                 defaults={
                     **imported_values,
                     "status": Box.Status.PENDING_REVIEW,
                 },
             )
-            if not created and box.organization_id != organization.id:
-                raise CommandError(
-                    f"Box code {box.global_code} already belongs to another organization."
-                )
             if not created:
                 for field, value in imported_values.items():
                     setattr(box, field, value)

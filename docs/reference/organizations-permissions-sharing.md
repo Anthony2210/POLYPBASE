@@ -33,7 +33,7 @@ Not implemented. The institution-onboarding decisions of December 22, 2026 are r
 - An invisible platform privilege "can create institutions" is granted and revoked only by a controlled command. It appears in the interface only as access to the institution creation screen, and it is held at first by two people.
 - The privilege holder creates the institution (name, city, country chosen from a list, time zone chosen once and locked) and enters the email of its future Responsable. The invitee accepts with a new or existing account and becomes Admin and Responsable. The creator gets no membership or access unless invited.
 - A new institution starts empty; nothing is copied from another institution.
-- Box Local IDs and strain codes are unique within an institution only; the permanent Global ID stays unique everywhere.
+- Box Local IDs, their aliases, code namespaces, identification tag codes, and strain codes are unique within an institution only, and automatic species `AAA` generation and code-change preview ignore other institutions; the permanent Global ID stays unique everywhere. Implemented in #236; see [data model](data-model.md), [boxes](boxes-lifecycle.md), and [taxonomy](taxonomy-species.md).
 - An institution creation invitation is valid 7 days and can be resent or cancelled.
 - The inviter chooses the email language (FR, EN, or JA) for every invitation.
 - A mistaken institution can be cancelled while its invitation is not accepted (the empty institution is deleted); afterwards, deactivation is by command only.

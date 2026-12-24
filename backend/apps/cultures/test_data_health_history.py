@@ -487,20 +487,80 @@ class DataHealthUniqueConstraintPostgresTests(
     def test_strain_species_code_duplicate(self):
         code, report = self.run_json()
         self.assert_clean(report, "strain_species_code_duplicate")
-        duplicate = None
-        self._drop_constraint(
-            Strain, "unique_strain_per_species", fakes=lambda: [duplicate.pk]
-        )
-        duplicate = Strain.objects.create(
+        # The same (species, code) in another institution or as a single unowned
+        # legacy strain is valid and never reported.
+        other_org_strain = Strain.objects.create(
             species=self.species, organization=self.other_org, code="AAA-BBB-1"
         )
+        unowned_strain = Strain.objects.create(
+            species=self.species, organization=None, code="AAA-BBB-1"
+        )
+        for args in (
+            (),
+            ("--organization-id", str(self.org.pk)),
+            ("--organization-id", str(self.other_org.pk)),
+        ):
+            _, report = self.run_json(*args)
+            self.assert_clean(report, "strain_species_code_duplicate")
+
+        # Duplicate owned (organization, species, code) inside one institution is reported.
+        duplicate = None
+        self._drop_constraint(
+            Strain,
+            "unique_owned_strain_per_organization_species_code",
+            fakes=lambda: [duplicate.pk] if duplicate is not None else [],
+        )
+        duplicate = Strain.objects.create(
+            species=self.species, organization=self.org, code="AAA-BBB-1"
+        )
         code, report = self.run_json()
+        self.assertEqual(code, 1)
         result = self.check(report, "strain_species_code_duplicate")
         self.assertEqual(result["count"], 2)
         self.assertEqual(
             {e["id"] for e in result["examples"]}, {self.strain.pk, duplicate.pk}
         )
+        self.assertNotIn(other_org_strain.pk, {e["id"] for e in result["examples"]})
+        self.assertNotIn(unowned_strain.pk, {e["id"] for e in result["examples"]})
         self.assertEqual({e["code"] for e in result["examples"]}, {"AAA-BBB-1"})
+
+        _, scoped_report = self.run_json("--organization-id", str(self.org.pk))
+        scoped = self.check(scoped_report, "strain_species_code_duplicate")
+        self.assertEqual(scoped["count"], 2)
+        self.assertEqual(
+            {e["id"] for e in scoped["examples"]}, {self.strain.pk, duplicate.pk}
+        )
+        _, other_report = self.run_json("--organization-id", str(self.other_org.pk))
+        self.assert_clean(other_report, "strain_species_code_duplicate")
+
+    def test_unowned_strain_species_code_duplicate(self):
+        first_unowned = Strain.objects.create(
+            species=self.species, organization=None, code="AAA-BBB-1"
+        )
+        _, report = self.run_json()
+        self.assert_clean(report, "strain_species_code_duplicate")
+
+        second_unowned = None
+        self._drop_constraint(
+            Strain,
+            "unique_unowned_strain_per_species",
+            fakes=lambda: [second_unowned.pk] if second_unowned is not None else [],
+        )
+        second_unowned = Strain.objects.create(
+            species=self.species, organization=None, code="AAA-BBB-1"
+        )
+        code, report = self.run_json()
+        self.assertEqual(code, 1)
+        result = self.check(report, "strain_species_code_duplicate")
+        self.assertEqual(result["count"], 2)
+        self.assertEqual(
+            {e["id"] for e in result["examples"]},
+            {first_unowned.pk, second_unowned.pk},
+        )
+        self.assertNotIn(self.strain.pk, {e["id"] for e in result["examples"]})
+        self.assertEqual({e["code"] for e in result["examples"]}, {"AAA-BBB-1"})
+        _, scoped_report = self.run_json("--organization-id", str(self.org.pk))
+        self.assert_clean(scoped_report, "strain_species_code_duplicate")
 
     def test_owned_strain_global_duplicate(self):
         code, report = self.run_json()

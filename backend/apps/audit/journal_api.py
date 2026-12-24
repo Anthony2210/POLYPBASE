@@ -226,6 +226,7 @@ def _apply_search(queryset, search, *, organization_id):
     for term in search.split():
         alias_match = BoxLocalIdAlias.objects.filter(
             Q(box_id=OuterRef("box_id")) | Q(box__merged_into_id=OuterRef("box_id")),
+            organization_id=organization_id,
             box__organization_id=organization_id,
             code__icontains=term,
         )

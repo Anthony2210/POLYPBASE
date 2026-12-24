@@ -32,15 +32,23 @@ class Command(BaseCommand):
                 self.stdout.write(f"  - {old_code} -> {new_code or '-'} : {reason}")
 
         if not candidates:
-            self.stdout.write(self.style.WARNING("Aucune correction applicable sans collision."))
+            self.stdout.write(
+                self.style.WARNING("Aucune correction applicable sans collision.")
+            )
             return
 
-        self.stdout.write("Corrections prévues :" if not apply_changes else "Corrections appliquées :")
+        self.stdout.write(
+            "Corrections prévues :" if not apply_changes else "Corrections appliquées :"
+        )
         for box, new_code in candidates:
             self.stdout.write(f"  - {box.global_code} -> {new_code}")
 
         if not apply_changes:
-            self.stdout.write(self.style.WARNING("Simulation seulement. Relancer avec --apply pour appliquer."))
+            self.stdout.write(
+                self.style.WARNING(
+                    "Simulation seulement. Relancer avec --apply pour appliquer."
+                )
+            )
             return
 
         with transaction.atomic():
@@ -49,14 +57,18 @@ class Command(BaseCommand):
                 box.global_code = new_code
                 box.save(update_fields=["global_code"])
 
-                AuditLog.objects.filter(object_type="box", object_id=old_code).update(object_id=new_code)
-                self._update_qr_tag(old_code, new_code)
+                AuditLog.objects.filter(
+                    organization_id=box.organization_id,
+                    object_type="box",
+                    object_id=old_code,
+                ).update(object_id=new_code)
+                self._update_qr_tag(box.organization_id, old_code, new_code)
 
         self.stdout.write(self.style.SUCCESS(f"{len(candidates)} code(s) corrigé(s)."))
 
     def _build_candidates(self):
         boxes = Box.objects.select_related("strain").order_by("id")
-        existing_codes = set(Box.objects.values_list("global_code", flat=True))
+        existing_codes = set(Box.objects.values_list("organization_id", "global_code"))
         planned_codes = set()
         candidates = []
         skipped = []
@@ -72,21 +84,30 @@ class Command(BaseCommand):
                 continue
 
             new_code = f"{expected_prefix}{number}"
-            if new_code in existing_codes or new_code in planned_codes:
-                skipped.append(("collision avec un code existant", box.global_code, new_code))
+            scoped_key = (box.organization_id, new_code)
+            if scoped_key in existing_codes or scoped_key in planned_codes:
+                skipped.append(
+                    ("collision avec un code existant", box.global_code, new_code)
+                )
                 continue
 
             candidates.append((box, new_code))
-            planned_codes.add(new_code)
+            planned_codes.add(scoped_key)
 
         return candidates, skipped
 
-    def _update_qr_tag(self, old_code, new_code):
+    def _update_qr_tag(self, organization_id, old_code, new_code):
         old_tag_code = f"QR-{old_code}"
         new_tag_code = f"QR-{new_code}"
-        if IdentificationTag.objects.filter(code=new_tag_code).exists():
+        if IdentificationTag.objects.filter(
+            organization_id=organization_id,
+            code=new_tag_code,
+        ).exists():
             return
-        IdentificationTag.objects.filter(code=old_tag_code).update(code=new_tag_code)
+        IdentificationTag.objects.filter(
+            organization_id=organization_id,
+            code=old_tag_code,
+        ).update(code=new_tag_code)
 
 
 def _extract_box_number(global_code):
