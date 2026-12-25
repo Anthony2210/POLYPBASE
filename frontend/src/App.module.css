@@ -1,0 +1,21 @@
+@layer pages {
+  @media (min-width: 901px), (min-width: 760px) and (orientation: landscape) {
+    :where(.root):global(.pilotage-page-heading) {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-4);
+    }
+
+    :where(.root) :global(.pilotage-create-action) {
+      min-height: 40px;
+    }
+  }
+
+  @media (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root) :global(.pilotage-create-action) {
+      min-height: var(--touch-target);
+    }
+  }
+}

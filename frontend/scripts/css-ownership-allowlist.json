@@ -406,42 +406,6 @@
         "5"
       ]
     },
-    "src/styles/pages/pilotage.css": {
-      "--scan-frame-height": [
-        "110px"
-      ],
-      "--scan-frame-width": [
-        "150px"
-      ],
-      "--scan-height": [
-        "150px",
-        "174px",
-        "min(58vw, 214px)"
-      ],
-      "--scan-width": [
-        "190px",
-        "220px",
-        "min(76vw, 280px)"
-      ],
-      "background": [
-        "#29abcd",
-        "rgb(16 25 35 / 76%)",
-        "rgb(255 255 255 / 72%)",
-        "rgb(255 255 255 / 90%)"
-      ],
-      "box-shadow": [
-        "0 0 14px rgb(41 171 205 / 90%)"
-      ],
-      "outline": [
-        "2px solid rgb(13 120 144 / 34%)"
-      ],
-      "z-index": [
-        "2",
-        "221",
-        "230",
-        "3"
-      ]
-    },
     "src/styles/responsive/phone.css": {
       "--control-height": [
         "50px"

@@ -20,6 +20,10 @@ import {
   isExactBoxMatch,
 } from '../utils/boxLookup';
 import { userCanCreateBoxes } from '../utils/profilePermissions';
+// Keep the legacy pages-layer base rules ahead of BoxSearch.css overrides.
+import resultStyles from './BoxSearchResults.module.css';
+import searchStyles from './SearchField.module.css';
+import './LookupList.module.css';
 import BoxSearchFilterControl from './BoxSearchFilterControl';
 import BoxSearchStatus from './BoxSearchStatus';
 import CreateBoxPanel from './CreateBoxPanel';
@@ -27,6 +31,7 @@ import PageLoader from './PageLoader';
 import PersonalJournalModal from './PersonalJournalModal';
 import PilotageToday from './PilotageToday';
 import planningStyles from './PilotageToday.module.css';
+import styles from './PilotageView.module.css';
 import RecentAccessList from './RecentAccessList';
 import SearchField from './SearchField';
 import SuggestionList from './SuggestionList';
@@ -233,10 +238,10 @@ export default function PilotageView({
   }
 
   return (
-    <section className="pilotage-flow">
+    <section className={`pilotage-flow ${styles.root}`}>
       <div className="lookup-panel">
         {!isPhoneLayout ? (
-          <div className="pilotage-search-surface">
+          <div className={`pilotage-search-surface ${resultStyles.root}`}>
             <div className="box-search-controls">
               <SearchField
                 {...searchFieldProps}
@@ -325,7 +330,9 @@ export default function PilotageView({
                   onSelectBox={onSelectBox}
                 />
               ) : (
-                <div className="tablet-manual-search box-search-controls">
+                <div
+                  className={`tablet-manual-search box-search-controls ${searchStyles.root}`}
+                >
                   <SearchField {...searchFieldProps} />
                   <BoxSearchFilterControl
                     value={statusFilter}
@@ -336,7 +343,7 @@ export default function PilotageView({
               )}
             </section>
 
-            <div className="mobile-suggestion-slot">
+            <div className={`mobile-suggestion-slot ${resultStyles.root}`}>
               {tabletLookupMode === 'search' &&
               hasSuggestionQuery &&
               !isBoxCollectionReady ? (

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
+import postcss from 'postcss';
 
 const assets = new URL('../dist/assets/', import.meta.url);
 const files = (await readdir(assets)).filter((name) => name.endsWith('.css'));
-const css = (
-  await Promise.all(
-    files.map((name) => readFile(new URL(name, assets), 'utf8')),
-  )
-).join('\n');
+const sheets = await Promise.all(
+  files.map(async (name) => ({
+    name,
+    css: await readFile(new URL(name, assets), 'utf8'),
+  })),
+);
+const css = sheets.map((sheet) => sheet.css).join('\n');
 
 assert(
   /\.box-search-controls\s*\{[^}]*display:\s*flex\b/.test(css),
@@ -27,4 +30,130 @@ for (const status of ['active', 'pending_review', 'inactive']) {
     `Built CSS is missing the status band color for ${status}`,
   );
 }
-console.log('Built CSS includes the box search controls and status bands.');
+const owners = [
+  ['App', '.pilotage-page-heading', 'src'],
+  ['PilotageView', '.pilotage-flow'],
+  ['SearchField', '.search-field'],
+  ['BoxSearchResults', '.suggestion-panel'],
+  ['LookupList', ' .recent-strip'],
+  ['RecentAccessList', '.recent-panel'],
+  ['TabletQrScanner', '.tablet-scanner-panel'],
+];
+const anchor = /^:where\(\.[\w-]+\)/;
+const sourceAnchor = /^:where\(\.root\)(\s*):global\((.*)\)$/s;
+const normalizeQuery = (text) =>
+  text
+    .replace(/max-width\s*:\s*/g, 'width<=')
+    .replace(/min-width\s*:\s*/g, 'width>=')
+    .replace(/\s*([,:])\s*/g, '$1')
+    .replace(/\s+/g, ' ');
+const normalizeSelector = (text) =>
+  text
+    .replace(/::(before|after)\b/g, ':$1')
+    .replace(/\s*([>,])\s*/g, '$1')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/\s+/g, ' ')
+    .trimEnd();
+
+function entries(text, asset) {
+  const result = [];
+  postcss.parse(text).walkRules((rule) => {
+    const context = [];
+    for (
+      let parent = rule.parent;
+      parent.type === 'atrule';
+      parent = parent.parent
+    ) {
+      context.unshift([parent.name, normalizeQuery(parent.params)]);
+    }
+    if (!context.some(([name, value]) => name === 'layer' && value === 'pages'))
+      return;
+    for (const selector of rule.selectors)
+      result.push({ selector, context, asset, rule });
+  });
+  return result;
+}
+
+const built = sheets.flatMap(({ name, css: text }) => entries(text, name));
+const compiledRoots = new Map();
+const order = (selector, declaration) =>
+  built.findIndex(
+    (entry) =>
+      entry.selector === selector &&
+      (!declaration || entry.rule.nodes.some(declaration)),
+  );
+
+for (const [owner, marker, directory = 'src/components'] of owners) {
+  const entry = built.find(
+    ({ selector }) =>
+      anchor.test(selector) && selector.replace(anchor, '') === marker,
+  );
+  assert.ok(entry, `Missing compiled marker for ${owner}`);
+  const [root] = entry.selector.match(anchor);
+  compiledRoots.set(owner, root);
+  const source = await readFile(
+    new URL(`../${directory}/${owner}.module.css`, import.meta.url),
+    'utf8',
+  );
+  const expected = entries(source)
+    .filter(({ context }) => !context.some(([name]) => name === 'keyframes'))
+    .map(({ selector, context }) => {
+      const scope = selector.match(sourceAnchor);
+      assert.ok(scope, `${owner}: missing module anchor: ${selector}`);
+      return [
+        normalizeSelector(`${scope[1] ? ' ' : ''}${scope[2].trim()}`),
+        context,
+      ];
+    });
+  const actual = built.filter(({ selector }) => selector.startsWith(root));
+  assert.ok(
+    actual.every(({ asset }) => /^App-.*\.css$/.test(asset)),
+    `${owner} must ship with the App`,
+  );
+  assert.deepEqual(
+    actual.map(({ selector, context }) => [
+      normalizeSelector(selector.slice(root.length)),
+      context,
+    ]),
+    expected,
+    `${owner}: emitted selectors, layer, media or order`,
+  );
+}
+assert.equal(new Set(compiledRoots.values()).size, owners.length);
+
+const sharedRow = `${compiledRoots.get('LookupList')} .recent-strip button`;
+const recentRow = `${compiledRoots.get('RecentAccessList')} .recent-strip button`;
+const recentOrder = order(recentRow);
+assert.ok(
+  order(sharedRow) >= 0 && order(sharedRow) < recentOrder,
+  'Recent button background overrides its shared default',
+);
+const phoneRowOrder = order('.suggestion-panel.is-phone .suggestion-row');
+const resultsRow = `${compiledRoots.get('BoxSearchResults')} .suggestion-row`;
+assert.ok(
+  order(resultsRow) >= 0 && order(resultsRow) < phoneRowOrder,
+  'BoxSearch.css must retain its position after base result styles',
+);
+
+const scanLine = `${compiledRoots.get('TabletQrScanner')}.tablet-scanner-panel.is-scanning .scanner-preview:after`;
+const animation = built
+  .find(({ selector }) => normalizeSelector(selector) === scanLine)
+  ?.rule.nodes.find(({ prop }) => prop === 'animation');
+assert.ok(animation, 'Missing scanner animation');
+const animationName = animation.value.match(/\b_?scanner-sweep[\w-]*\b/)?.[0];
+assert.ok(
+  animationName && css.includes(`@keyframes ${animationName}`),
+  'Scanner animation must reference emitted keyframes',
+);
+assert.ok(
+  order(
+    scanLine,
+    ({ prop, value }) => prop === 'animation' && value === 'none',
+  ) > order(scanLine),
+  'Reduced motion must take precedence',
+);
+
+console.log(
+  'Built CSS includes scoped home and lookup rules, controls and status bands.',
+);
