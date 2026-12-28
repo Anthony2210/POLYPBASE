@@ -1,8 +1,6 @@
 name: Pixel proof
 
 on:
-  push:
-    branches: [ci/pixel-proof]
   workflow_dispatch:
     inputs:
       target:
@@ -34,7 +32,7 @@ jobs:
       - name: Resolve same-repository target
         id: target
         env:
-          PIXEL_PROOF_TARGET: ${{ inputs.target || github.ref_name }}
+          PIXEL_PROOF_TARGET: ${{ inputs.target }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 -B scripts/pixel_proof_ci.py resolve
 

@@ -25,6 +25,7 @@ CASE_LINE_RE = re.compile(
 )
 FORBIDDEN_BRANCH_FRAGMENTS = ("..", "@{", "//", "\\")
 BRANCH_CHARS_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+WIDTHS = ("1440", "1024", "768", "390")
 
 
 @dataclass(frozen=True)
@@ -74,22 +75,21 @@ def is_print_case(case_id: str) -> bool:
 
 
 def run_git(*args: str, cwd: Path = REPO_ROOT) -> str:
-    result = subprocess.run(
+    return subprocess.run(
         ["git", "--no-pager", *args],
         cwd=cwd,
         check=True,
         capture_output=True,
         text=True,
         timeout=60,
-    )
-    return result.stdout
+    ).stdout
 
 
 def validate_branch_name(name: str) -> str:
-    if not name or not BRANCH_CHARS_RE.fullmatch(name):
-        raise ValueError(f"Invalid branch name: {name!r}")
     if (
-        name.startswith(("-", "/", ".", "refs/"))
+        not name
+        or not BRANCH_CHARS_RE.fullmatch(name)
+        or name.startswith(("-", "/", ".", "refs/"))
         or name.endswith(("/", ".", ".lock"))
         or any(fragment in name for fragment in FORBIDDEN_BRANCH_FRAGMENTS)
     ):
@@ -168,8 +168,7 @@ def resolve_target(
         pr_number = match.group(1)
         payload = fetch_pull_request(repository, pr_number, api_url, token)
         head = payload.get("head") or {}
-        head_repo = head.get("repo") or {}
-        head_full_name = str(head_repo.get("full_name") or "")
+        head_full_name = str((head.get("repo") or {}).get("full_name") or "")
         if head_full_name.lower() != repository.lower():
             raise ValueError(
                 f"Pull request #{pr_number} comes from {head_full_name or 'a fork'}; "
@@ -208,9 +207,7 @@ def write_github_output(output_path: Path, values: dict[str, str]) -> None:
 
 
 def load_report(path: Path) -> dict | None:
-    if not path.is_file():
-        return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
 def analyze_report(
@@ -218,40 +215,31 @@ def analyze_report(
 ) -> ReportAnalysis:
     if report is None:
         return ReportAnalysis(
-            total_cases=0,
-            screen_cases=0,
-            print_cases=0,
-            counts={},
-            screen_diffs={},
-            print_diffs={},
-            failures={"runner": ["Missing report.json"]},
-            missing=sorted(expected_cases or ()),
+            0,
+            0,
+            0,
+            {},
+            {},
+            {},
+            {"runner": ["Missing report.json"]},
+            sorted(expected_cases or ()),
         )
-
-    raw_counts = report.get("counts") or {}
-    counts: dict[str, int | None] = {
-        str(case_id): (None if value is None else int(value))
-        for case_id, value in raw_counts.items()
+    counts = {
+        str(k): (None if v is None else int(v))
+        for k, v in (report.get("counts") or {}).items()
     }
-    raw_failures = report.get("failures") or {}
-    failures: dict[str, list[str]] = {
-        str(key): [str(item) for item in value] for key, value in raw_failures.items()
+    failures = {
+        str(k): [str(item) for item in v]
+        for k, v in (report.get("failures") or {}).items()
     }
-    missing_set = {str(item) for item in (report.get("missing") or [])}
+    missing = {str(item) for item in (report.get("missing") or [])}
     if expected_cases:
-        missing_set.update(expected_cases - set(counts))
-
+        missing.update(expected_cases - set(counts))
     screen_diffs = {
-        case_id: value
-        for case_id, value in counts.items()
-        if value is not None and value > 0 and not is_print_case(case_id)
+        k: v for k, v in counts.items() if v and v > 0 and not is_print_case(k)
     }
-    print_diffs = {
-        case_id: value
-        for case_id, value in counts.items()
-        if value is not None and value > 0 and is_print_case(case_id)
-    }
-    print_cases = sum(1 for case_id in counts if is_print_case(case_id))
+    print_diffs = {k: v for k, v in counts.items() if v and v > 0 and is_print_case(k)}
+    print_cases = sum(1 for k in counts if is_print_case(k))
     return ReportAnalysis(
         total_cases=len(counts),
         screen_cases=len(counts) - print_cases,
@@ -260,19 +248,18 @@ def analyze_report(
         screen_diffs=screen_diffs,
         print_diffs=print_diffs,
         failures=failures,
-        missing=sorted(missing_set),
+        missing=sorted(missing),
     )
 
 
 def run_visual_phase(frontend_dir: Path, args: list[str]) -> PhaseResult:
-    command = ["node", "scripts/visual-baseline.mjs", *args]
     start = time.monotonic()
     width_first: dict[str, float] = {}
     width_last: dict[str, float] = {}
     previous_width: str | None = None
 
     process = subprocess.Popen(
-        command,
+        ["node", "scripts/visual-baseline.mjs", *args],
         cwd=frontend_dir,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -288,25 +275,19 @@ def run_visual_phase(frontend_dir: Path, args: list[str]) -> PhaseResult:
             now = time.monotonic()
             width = match.group(1)
             if width not in width_first:
-                # Charge the time from the previous width's last capture (or phase start)
-                # so setup/navigation into this width is reflected in its elapsed time.
-                anchor = width_last[previous_width] if previous_width else start
-                width_first[width] = anchor
+                width_first[width] = (
+                    width_last[previous_width] if previous_width else start
+                )
             width_last[width] = now
             previous_width = width
 
     exit_code = process.wait()
-    total = round(time.monotonic() - start, 2)
     width_durations = {
-        width: round(width_last[width] - width_first[width], 2)
-        for width in ("1440", "1024", "768", "390")
-        if width in width_first and width in width_last
+        w: round(width_last[w] - width_first[w], 2)
+        for w in WIDTHS
+        if w in width_first and w in width_last
     }
-    return PhaseResult(
-        exit_code=exit_code,
-        duration_s=total,
-        width_durations_s=width_durations,
-    )
+    return PhaseResult(exit_code, round(time.monotonic() - start, 2), width_durations)
 
 
 def stage_diff_images(
@@ -335,9 +316,17 @@ def format_duration(seconds: float | None) -> str:
     if seconds is None:
         return "—"
     minutes, rem = divmod(seconds, 60)
-    if minutes >= 1:
-        return f"{int(minutes)}m {rem:04.1f}s"
-    return f"{rem:.1f}s"
+    return f"{int(minutes)}m {rem:04.1f}s" if minutes >= 1 else f"{rem:.1f}s"
+
+
+def _phase_time(timings: dict[str, PhaseResult | None], key: str) -> str:
+    phase = timings.get(key)
+    return format_duration(phase.duration_s if phase else None)
+
+
+def _width_time(timings: dict[str, PhaseResult | None], key: str, width: str) -> str:
+    phase = timings.get(key)
+    return format_duration(phase.width_durations_s.get(width) if phase else None)
 
 
 def render_summary(
@@ -353,39 +342,35 @@ def render_summary(
     branch_analysis: ReportAnalysis | None,
     timings: dict[str, PhaseResult | None],
 ) -> str:
-    verdict_titles = {
+    titles = {
         "pass": "PASS — 0 differing pixels",
         "fail": "FAIL — Branch differs from main",
         "inconclusive": "INCONCLUSIVE — Not a branch failure",
     }
+    total_s = sum(p.duration_s for p in timings.values() if p is not None)
+    pr_suffix = f" (PR #{pr_number})" if pr_number else ""
     lines = [
-        f"## Pixel proof: {verdict_titles[verdict]}",
+        f"## Pixel proof: {titles[verdict]}",
         "",
         reason,
         "",
         "| Field | Value |",
         "| --- | --- |",
-        f"| Branch | `{branch}`{f' (PR #{pr_number})' if pr_number else ''} |",
+        f"| Branch | `{branch}`{pr_suffix} |",
         f"| `main` SHA | `{main_sha}` |",
         f"| Branch SHA | `{branch_sha}` |",
         f"| Cases | {ref_analysis.total_cases} total ({ref_analysis.screen_cases} screen, {ref_analysis.print_cases} print) |",
+        f"| Reference (`record-extended --main`) | {_phase_time(timings, 'reference')} |",
+        f"| Repeat (`main` vs `main`) | {_phase_time(timings, 'main_repeat')} |",
+        f"| Branch (`branch` vs `main`) | {_phase_time(timings, 'branch')} |",
+        f"| Total suite time | {format_duration(total_s)} |",
+        "",
     ]
-    total_s = sum(phase.duration_s for phase in timings.values() if phase is not None)
-    lines.extend(
-        [
-            f"| Reference (`record-extended --main`) | {format_duration(timings.get('reference').duration_s if timings.get('reference') else None)} |",
-            f"| Repeat (`main` vs `main`) | {format_duration(timings.get('main_repeat').duration_s if timings.get('main_repeat') else None)} |",
-            f"| Branch (`branch` vs `main`) | {format_duration(timings.get('branch').duration_s if timings.get('branch') else None)} |",
-            f"| Total suite time | {format_duration(total_s)} |",
-            "",
-        ]
-    )
 
-    # Per-width timing breakdown if recorded
     recorded_widths = [
-        width
-        for width in ("1440", "1024", "768", "390")
-        if any(phase and width in phase.width_durations_s for phase in timings.values())
+        w
+        for w in WIDTHS
+        if any(p and w in p.width_durations_s for p in timings.values())
     ]
     if recorded_widths:
         lines.extend(
@@ -394,34 +379,17 @@ def render_summary(
                 "",
                 "| Width | Reference | `main` vs `main` | Branch vs `main` |",
                 "| --- | --- | --- | --- |",
+                *(
+                    f"| `{w}px` | {_width_time(timings, 'reference', w)} | "
+                    f"{_width_time(timings, 'main_repeat', w)} | {_width_time(timings, 'branch', w)} |"
+                    for w in recorded_widths
+                ),
+                "",
             ]
         )
-        for width in recorded_widths:
-            ref_w = (
-                timings["reference"].width_durations_s.get(width)
-                if timings.get("reference")
-                else None
-            )
-            rep_w = (
-                timings["main_repeat"].width_durations_s.get(width)
-                if timings.get("main_repeat")
-                else None
-            )
-            br_w = (
-                timings["branch"].width_durations_s.get(width)
-                if timings.get("branch")
-                else None
-            )
-            lines.append(
-                f"| `{width}px` | {format_duration(ref_w)} | {format_duration(rep_w)} | {format_duration(br_w)} |"
-            )
-        lines.append("")
 
-    # Print cases apart
-    print_case_ids = sorted(
-        case_id for case_id in ref_analysis.counts if is_print_case(case_id)
-    )
-    if print_case_ids:
+    print_ids = sorted(k for k in ref_analysis.counts if is_print_case(k))
+    if print_ids:
         lines.extend(
             [
                 "### Print cases (native and popup)",
@@ -430,30 +398,20 @@ def render_summary(
                 "| --- | --- | --- |",
             ]
         )
-        for case_id in print_case_ids:
-            rep_val = (
-                main_repeat.counts.get(case_id) if main_repeat is not None else None
+        for case_id in print_ids:
+            rep = main_repeat.counts.get(case_id) if main_repeat else None
+            br = branch_analysis.counts.get(case_id) if branch_analysis else None
+            lines.append(
+                f"| `{case_id}` | {'—' if rep is None else f'{rep} px'} | "
+                f"{'—' if br is None else f'{br} px'} |"
             )
-            br_val = (
-                branch_analysis.counts.get(case_id)
-                if branch_analysis is not None
-                else None
-            )
-            rep_cell = "—" if rep_val is None else f"{rep_val} px"
-            br_cell = "—" if br_val is None else f"{br_val} px"
-            lines.append(f"| `{case_id}` | {rep_cell} | {br_cell} |")
         lines.append("")
 
-    def append_diff_section(title: str, diffs: dict[str, int]) -> None:
+    def add_diffs(title: str, diffs: dict[str, int]) -> None:
         if not diffs:
             return
         lines.extend(
-            [
-                f"### {title}",
-                "",
-                "| Case | Differing pixels |",
-                "| --- | --- |",
-            ]
+            [f"### {title}", "", "| Case | Differing pixels |", "| --- | --- |"]
         )
         for case_id, count in sorted(
             diffs.items(), key=lambda item: (-item[1], item[0])
@@ -462,22 +420,19 @@ def render_summary(
         lines.append("")
 
     if verdict == "inconclusive" and main_repeat is not None:
-        append_diff_section(
+        add_diffs(
             "Inconclusive: `main` vs `main` screen differences",
             main_repeat.screen_diffs,
         )
-        append_diff_section(
-            "Inconclusive: `main` vs `main` print differences",
-            main_repeat.print_diffs,
+        add_diffs(
+            "Inconclusive: `main` vs `main` print differences", main_repeat.print_diffs
         )
     elif branch_analysis is not None:
-        append_diff_section(
-            "Differing screen cases (branch vs `main`)",
-            branch_analysis.screen_diffs,
+        add_diffs(
+            "Differing screen cases (branch vs `main`)", branch_analysis.screen_diffs
         )
-        append_diff_section(
-            "Differing print cases (branch vs `main`)",
-            branch_analysis.print_diffs,
+        add_diffs(
+            "Differing print cases (branch vs `main`)", branch_analysis.print_diffs
         )
 
     for label, analysis in (
@@ -485,15 +440,12 @@ def render_summary(
         ("`main` vs `main` repeat", main_repeat),
         ("Branch vs `main`", branch_analysis),
     ):
-        if analysis is None:
-            continue
-        if analysis.failures or analysis.missing:
-            lines.append(f"### {label} errors")
-            lines.append("")
+        if analysis and (analysis.failures or analysis.missing):
+            lines.extend([f"### {label} errors", ""])
             if analysis.missing:
+                missing_list = ", ".join(f"`{c}`" for c in analysis.missing)
                 lines.append(
-                    f"- Missing cases ({len(analysis.missing)}): "
-                    + ", ".join(f"`{case}`" for case in analysis.missing)
+                    f"- Missing cases ({len(analysis.missing)}): {missing_list}"
                 )
             for key, messages in sorted(analysis.failures.items()):
                 lines.append(f"- `{key}`: {'; '.join(messages)}")
@@ -502,20 +454,24 @@ def render_summary(
     return "\n".join(lines).rstrip() + "\n"
 
 
-def cmd_resolve(_args: argparse.Namespace) -> int:
-    target = os.environ.get("PIXEL_PROOF_TARGET", "")
-    repository = os.environ.get("GITHUB_REPOSITORY", "")
-    api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
-    token = os.environ.get("GITHUB_TOKEN", "")
-    resolved = resolve_target(target, repository, api_url=api_url, token=token)
+def _copy_if_file(src: Path, dst: Path) -> None:
+    if src.is_file():
+        shutil.copy2(src, dst)
 
+
+def cmd_resolve(_args: argparse.Namespace) -> int:
+    resolved = resolve_target(
+        os.environ.get("PIXEL_PROOF_TARGET", ""),
+        os.environ.get("GITHUB_REPOSITORY", ""),
+        api_url=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
+        token=os.environ.get("GITHUB_TOKEN", ""),
+    )
+    pr_part = f" pr=#{resolved.pr_number}" if resolved.pr_number else ""
     print(
         f"Resolved target: branch={resolved.branch} "
-        f"branch_sha={resolved.branch_sha} main_sha={resolved.main_sha}"
-        + (f" pr=#{resolved.pr_number}" if resolved.pr_number else "")
+        f"branch_sha={resolved.branch_sha} main_sha={resolved.main_sha}{pr_part}"
     )
-    output_file = os.environ.get("GITHUB_OUTPUT")
-    if output_file:
+    if output_file := os.environ.get("GITHUB_OUTPUT"):
         write_github_output(Path(output_file), asdict(resolved))
     return 0
 
@@ -533,24 +489,18 @@ def cmd_run(_args: argparse.Namespace) -> int:
     )
     artifact_dir.mkdir(parents=True, exist_ok=True)
 
-    head_sha = run_git("rev-parse", "HEAD").strip()
-    origin_main_sha = run_git("rev-parse", "origin/main^{commit}").strip()
-    if head_sha != branch_sha:
+    if run_git("rev-parse", "HEAD").strip() != branch_sha:
+        raise RuntimeError(f"HEAD does not match resolved branch SHA ({branch_sha}).")
+    if run_git("rev-parse", "origin/main^{commit}").strip() != main_sha:
         raise RuntimeError(
-            f"Checked-out HEAD ({head_sha}) does not match resolved branch SHA ({branch_sha})."
-        )
-    if origin_main_sha != main_sha:
-        raise RuntimeError(
-            f"origin/main ({origin_main_sha}) does not match resolved main SHA ({main_sha})."
+            f"origin/main does not match resolved main SHA ({main_sha})."
         )
 
     frontend_dir = REPO_ROOT / "frontend"
     baseline_dir = VISUAL_BASELINE_DIR / f"extended-main-{main_sha[:12]}"
-    main_repeat_dir = VISUAL_BASELINE_DIR / "main-repeat"
+    repeat_dir = VISUAL_BASELINE_DIR / "main-repeat"
     branch_dir = VISUAL_BASELINE_DIR / "branch-head"
-
-    # Clean any stale directories if reused
-    for directory in (baseline_dir, main_repeat_dir, branch_dir):
+    for directory in (baseline_dir, repeat_dir, branch_dir):
         if directory.exists():
             shutil.rmtree(directory)
 
@@ -559,7 +509,6 @@ def cmd_run(_args: argparse.Namespace) -> int:
         "main_repeat": None,
         "branch": None,
     }
-
     print(
         f"::group::1/3 Record extended reference from main ({main_sha[:12]})",
         flush=True,
@@ -567,54 +516,44 @@ def cmd_run(_args: argparse.Namespace) -> int:
     ref_phase = run_visual_phase(frontend_dir, ["record-extended", "--main"])
     print("::endgroup::", flush=True)
     timings["reference"] = ref_phase
-    ref_report = load_report(baseline_dir / "report.json")
-    ref_analysis = analyze_report(ref_report)
-    if (baseline_dir / "report.json").is_file():
-        shutil.copy2(
-            baseline_dir / "report.json", artifact_dir / "reference-report.json"
-        )
+    ref_analysis = analyze_report(load_report(baseline_dir / "report.json"))
+    _copy_if_file(baseline_dir / "report.json", artifact_dir / "reference-report.json")
 
-    main_repeat_analysis: ReportAnalysis | None = None
+    repeat_analysis: ReportAnalysis | None = None
     branch_analysis: ReportAnalysis | None = None
     verdict = "inconclusive"
-    reason = ""
-
     if ref_phase.exit_code != 0 or not ref_analysis.is_clean:
-        verdict = "inconclusive"
         reason = (
             "Reference recording of `main` did not complete cleanly. "
             "This run is inconclusive and is not a branch failure."
         )
     else:
-        expected_cases = set(ref_analysis.counts)
+        expected = set(ref_analysis.counts)
         print(f"::group::2/3 Compare main against itself ({main_sha[:12]})", flush=True)
         repeat_phase = run_visual_phase(
-            frontend_dir,
-            ["compare-extended", "main-repeat", "--main", "--reference"],
+            frontend_dir, ["compare-extended", "main-repeat", "--main", "--reference"]
         )
         print("::endgroup::", flush=True)
         timings["main_repeat"] = repeat_phase
-        repeat_report = load_report(main_repeat_dir / "report.json")
-        main_repeat_analysis = analyze_report(repeat_report, expected_cases)
-        if (main_repeat_dir / "report.json").is_file():
-            shutil.copy2(
-                main_repeat_dir / "report.json",
-                artifact_dir / "main-repeat-report.json",
-            )
+        repeat_analysis = analyze_report(
+            load_report(repeat_dir / "report.json"), expected
+        )
+        _copy_if_file(
+            repeat_dir / "report.json", artifact_dir / "main-repeat-report.json"
+        )
 
-        if repeat_phase.exit_code != 0 or not main_repeat_analysis.is_clean:
-            verdict = "inconclusive"
+        if repeat_phase.exit_code != 0 or not repeat_analysis.is_clean:
             reason = (
                 "`main` against itself did not produce 0 differing pixels across all cases. "
                 "This run is inconclusive and is not a branch failure; branch comparison was skipped."
             )
-            if main_repeat_analysis.all_diffs:
+            if repeat_analysis.all_diffs:
                 stage_diff_images(
                     baseline_dir,
-                    main_repeat_dir,
+                    repeat_dir,
                     artifact_dir,
                     "main-repeat",
-                    list(main_repeat_analysis.all_diffs),
+                    list(repeat_analysis.all_diffs),
                 )
         else:
             print(
@@ -622,19 +561,16 @@ def cmd_run(_args: argparse.Namespace) -> int:
                 flush=True,
             )
             branch_phase = run_visual_phase(
-                frontend_dir,
-                ["compare-extended", "branch-head", "--main"],
+                frontend_dir, ["compare-extended", "branch-head", "--main"]
             )
             print("::endgroup::", flush=True)
             timings["branch"] = branch_phase
-            branch_report = load_report(branch_dir / "report.json")
-            branch_analysis = analyze_report(branch_report, expected_cases)
-            if (branch_dir / "report.json").is_file():
-                shutil.copy2(
-                    branch_dir / "report.json",
-                    artifact_dir / "branch-report.json",
-                )
-
+            branch_analysis = analyze_report(
+                load_report(branch_dir / "report.json"), expected
+            )
+            _copy_if_file(
+                branch_dir / "report.json", artifact_dir / "branch-report.json"
+            )
             if branch_phase.exit_code == 0 and branch_analysis.is_clean:
                 verdict = "pass"
                 reason = (
@@ -644,10 +580,9 @@ def cmd_run(_args: argparse.Namespace) -> int:
                 )
             else:
                 verdict = "fail"
-                diff_count = len(branch_analysis.all_diffs)
                 reason = (
                     f"`main` vs `main` was verified at 0, and `{branch}` differs from `main` "
-                    f"in {diff_count} case(s)."
+                    f"in {len(branch_analysis.all_diffs)} case(s)."
                 )
                 if branch_analysis.all_diffs:
                     stage_diff_images(
@@ -666,43 +601,33 @@ def cmd_run(_args: argparse.Namespace) -> int:
         main_sha=main_sha,
         branch_sha=branch_sha,
         ref_analysis=ref_analysis,
-        main_repeat=main_repeat_analysis,
+        main_repeat=repeat_analysis,
         branch_analysis=branch_analysis,
         timings=timings,
     )
-    summary_payload = {
+    payload = {
         "verdict": verdict,
         "reason": reason,
         "branch": branch,
         "pr_number": pr_number,
         "main_sha": main_sha,
         "branch_sha": branch_sha,
-        "timings": {
-            key: (asdict(value) if value is not None else None)
-            for key, value in timings.items()
-        },
+        "timings": {k: (asdict(v) if v else None) for k, v in timings.items()},
         "cases": {
             "total": ref_analysis.total_cases,
             "screen": ref_analysis.screen_cases,
             "print": ref_analysis.print_cases,
         },
-        "main_repeat_diffs": (
-            main_repeat_analysis.all_diffs if main_repeat_analysis is not None else {}
-        ),
-        "branch_diffs": (
-            branch_analysis.all_diffs if branch_analysis is not None else {}
-        ),
+        "main_repeat_diffs": repeat_analysis.all_diffs if repeat_analysis else {},
+        "branch_diffs": branch_analysis.all_diffs if branch_analysis else {},
     }
     (artifact_dir / "summary.json").write_text(
-        json.dumps(summary_payload, indent=2) + "\n", encoding="utf-8"
+        json.dumps(payload, indent=2) + "\n", encoding="utf-8"
     )
     (artifact_dir / "summary.md").write_text(summary_md, encoding="utf-8")
-
-    step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
-    if step_summary:
+    if step_summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with Path(step_summary).open("a", encoding="utf-8") as handle:
             handle.write(summary_md)
-
     print(summary_md, flush=True)
     if verdict == "inconclusive":
         print(f"::warning::{reason}", flush=True)
@@ -719,9 +644,7 @@ def main(argv: list[str] | None = None) -> int:
     subparsers.add_parser("resolve", help="Resolve a same-repo branch or PR target.")
     subparsers.add_parser("run", help="Run reference, main repeat, and branch proof.")
     args = parser.parse_args(argv)
-    if args.command == "resolve":
-        return cmd_resolve(args)
-    return cmd_run(args)
+    return cmd_resolve(args) if args.command == "resolve" else cmd_run(args)
 
 
 if __name__ == "__main__":
