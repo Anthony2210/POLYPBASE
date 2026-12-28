@@ -23,7 +23,7 @@ export const boxSheet = {
   boxCommentFromLatestRecord: {
     fr: 'Observation du dernier relevé',
     en: 'Observation on the latest record',
-    ja: '最新の測定記録の観察',
+    ja: '最新の測定記録の観察記録',
   },
   boxDetailsAllAuthors: {
     fr: 'Tous les auteurs',
@@ -88,7 +88,7 @@ export const boxSheet = {
   boxDetailsSearchPlaceholder: {
     fr: 'Observation, emplacement ou code de boîte',
     en: 'Observation, location or box code',
-    ja: '観察、設置場所、容器コード',
+    ja: '観察記録、設置場所、容器コード',
   },
   boxDetailsShowMore: {
     fr: 'Afficher {count} événements de plus',

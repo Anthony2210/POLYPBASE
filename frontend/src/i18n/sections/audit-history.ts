@@ -1204,9 +1204,9 @@ export const auditHistory = {
     ja: '今月',
   },
   auditJournalPersonalSearchPlaceholder: {
-    fr: 'Boîte, ancien code, espèce, emplacement, observation ou note',
-    en: 'Box, former code, species, location, observation, or note',
-    ja: '容器、旧コード、種、設置場所、観察、メモ',
+    fr: 'Note, observation',
+    en: 'Note, observation',
+    ja: 'メモ、観察記録',
   },
   auditJournalPersonalTitle: {
     fr: 'Mon journal d’activité',
@@ -1234,9 +1234,9 @@ export const auditHistory = {
     ja: '履歴を検索',
   },
   auditJournalSearchPlaceholder: {
-    fr: 'Boîte, ancien code, espèce, emplacement, personne, observation ou note',
-    en: 'Box, former code, species, location, person, observation, or note',
-    ja: '容器、旧コード、種、設置場所、担当者、観察、メモ',
+    fr: 'Observation, note',
+    en: 'Observation, note',
+    ja: '観察記録、メモ',
   },
   auditJournalShortcutsLabel: {
     fr: 'Raccourcis',

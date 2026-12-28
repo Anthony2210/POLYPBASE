@@ -2069,7 +2069,7 @@ describe('BoxPage last comment', () => {
     expect(spokenText(text)).toBe(notes);
     expect(meta.textContent).toBe('Camille MARTIN、2026年11月16日');
     expect(
-      within(root).getByRole('button', { name: '最新の測定記録の観察' }),
+      within(root).getByRole('button', { name: '最新の測定記録の観察記録' }),
     ).toBeDefined();
   });
 

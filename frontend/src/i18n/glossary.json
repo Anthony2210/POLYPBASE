@@ -1613,7 +1613,7 @@
       "domain": "records",
       "fr": "Observation",
       "en": "Observation",
-      "ja": "観察",
+      "ja": "観察記録",
       "context": "Text attached to a record or measurement.",
       "usage": "Use for free text attached to a record or measurement, including salinity. Do not use for other free text.",
       "forbidden": [],
@@ -1631,7 +1631,7 @@
         "ja": {
           "status": "ai",
           "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
-          "text_sha256": "74c7a3e6cac2aeb61de29ef761083ab03886faa7c7b3e20d06ae9dede2819bd6"
+          "text_sha256": "72cfc701aff9f91fb5b79229480577264231f16092d992728b9a070d376b8209"
         }
       }
     },
