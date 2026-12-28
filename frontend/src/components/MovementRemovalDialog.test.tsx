@@ -14,6 +14,10 @@ import {
 } from '../utils/movementRemoval';
 import MovementRemovalDialog from './MovementRemovalDialog';
 import StatusTimeline from './StatusTimeline';
+import {
+  resizableLabel,
+  stubQuietResizeObserver,
+} from '../test/resizeObserver';
 
 const t = createTranslator('fr');
 const day = (value: string) => formatDisplayDate(value);
@@ -106,14 +110,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(body), { status });
   });
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
+  stubQuietResizeObserver();
 });
 
 afterEach(() => {
@@ -736,49 +733,6 @@ describe('MovementRemovalDialog', () => {
     ).toBe(button);
   });
 });
-
-/**
- * A ResizeObserver that reports only to the nodes it still watches in the
- * page, as browsers do, and a width switch for one label.
- */
-function resizableLabel(label: string) {
-  type Watch = { callback: ResizeObserverCallback; nodes: Element[] };
-  const watches = new Set<Watch>();
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      watch: Watch;
-      constructor(callback: ResizeObserverCallback) {
-        this.watch = { callback, nodes: [] };
-        watches.add(this.watch);
-      }
-      observe(node: Element) {
-        this.watch.nodes.push(node);
-      }
-      unobserve() {}
-      disconnect() {
-        watches.delete(this.watch);
-      }
-    },
-  );
-  let narrow = false;
-  const widths = vi
-    .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
-    .mockImplementation(function (this: HTMLElement) {
-      return narrow && this.textContent === label ? 400 : 0;
-    });
-  return {
-    resize(next: boolean) {
-      narrow = next;
-      act(() => {
-        for (const watch of [...watches])
-          if (watch.nodes.some((node) => node.isConnected))
-            watch.callback([], {} as ResizeObserver);
-      });
-    },
-    restore: () => widths.mockRestore(),
-  };
-}
 
 describe('StatusTimeline locations', () => {
   it('makes a name cut short after a resize reachable by keyboard, and back', async () => {
