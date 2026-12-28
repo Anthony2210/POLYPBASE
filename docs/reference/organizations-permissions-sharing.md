@@ -175,10 +175,12 @@ institution's `now`, `today`, and ISO week from `Organization.time_zone`
   weekday PATCH planning snapshots, and missing measurement weeks
   (`missing_measurement_weeks.py`).
 - **Stays on `Europe/Paris` for now:** the "one ordinary movement per week"
-  rule and every movement or location date (including initial location
-  `starts_at` and comparing `entered_on` against the earliest movement day in
-  `box_details.py`), temperatures, charts, exports, probes, inactive-status
-  repairs, donation handovers, and Admin inventory filters.
+  rule and every movement or location date (including Overview movement window
+  and `TruncDate` day bounds, `missing_measurement_weeks.py` location/movement
+  fallbacks when `entered_on` is empty, initial location `starts_at`, and
+  comparing `entered_on` against the earliest movement day in `box_details.py`),
+  temperatures, charts, exports, probes, inactive-status repairs, donation
+  handovers, and Admin inventory filters.
 - **Follows the viewer's device:** displayed times and browser-side date input
   defaults (until screens read the institution calendar in a later change).
 

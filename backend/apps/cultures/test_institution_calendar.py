@@ -13,7 +13,13 @@ from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
-from .models import Box, BoxPlannedWeekdayChange, ThermalZone
+from .models import (
+    Box,
+    BoxLocation,
+    BoxMovement,
+    BoxPlannedWeekdayChange,
+    ThermalZone,
+)
 from .polyp_state import resolve_current_polyp_state
 from .services import create_subculture
 
@@ -492,3 +498,256 @@ class InstitutionCalendarTests(TestCase):
                 **self._headers(self.new_york),
             )
             self.assertEqual(accepted.status_code, 201, accepted.content)
+
+    def test_overview_movement_window_and_day_stay_on_paris_for_tokyo_and_new_york(
+        self,
+    ):
+        self.client.force_login(self.admin)
+
+        # Tokyo: at 2026-06-15 16:00Z, Tokyo is 2026-06-16 01:00 (months=3 -> start 2026-03-16).
+        # A movement at 2026-03-15 15:30Z is 2026-03-16 00:30 in Tokyo, but 2026-03-15 16:30 in Paris.
+        # Because movements stay on Europe/Paris, it is outside [2026-03-16, 2026-06-16] Paris.
+        tokyo_dest = ThermalZone.objects.create(
+            organization=self.tokyo, name="Zone tokyo 2"
+        )
+        tokyo_move = BoxMovement.objects.create(
+            box=self.boxes["tokyo"],
+            from_thermal_zone=self.zones["tokyo"],
+            to_thermal_zone=tokyo_dest,
+            moved_at=datetime(2026, 3, 15, 15, 30, 0, tzinfo=dt_timezone.utc),
+            kind=BoxMovement.Kind.ORDINARY,
+        )
+        tokyo_instant = datetime(2026, 6, 15, 16, 0, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=tokyo_instant):
+            windowed = self.client.get(
+                reverse("api_overview_active_boxes") + "?months=3",
+                **self._headers(self.tokyo),
+            ).json()
+        self.assertEqual(windowed["history_start_date"], "2026-03-16")
+        self.assertEqual(windowed["history_end_date"], "2026-06-16")
+        self.assertEqual(windowed["results"][0]["movements"], [])
+
+        # In history=full, TruncDate("moved_at", tzinfo=Paris) gives 2026-03-15 (not Tokyo 2026-03-16):
+        # a measurement on 2026-03-16 does not qualify the Paris-March-15 movement, while 2026-03-15 does.
+        m_after = BiologicalMeasurement.objects.create(
+            box=self.boxes["tokyo"],
+            measured_on=date(2026, 3, 16),
+            polyp_count=5,
+            ephyrae_count=0,
+        )
+        with patch("django.utils.timezone.now", return_value=tokyo_instant):
+            full_after = self.client.get(
+                reverse("api_overview_active_boxes") + "?months=3&history=full",
+                **self._headers(self.tokyo),
+            ).json()
+        self.assertEqual(full_after["results"][0]["movements"], [])
+
+        m_after.delete()
+        BiologicalMeasurement.objects.create(
+            box=self.boxes["tokyo"],
+            measured_on=date(2026, 3, 15),
+            polyp_count=5,
+            ephyrae_count=0,
+        )
+        with patch("django.utils.timezone.now", return_value=tokyo_instant):
+            full_on_day = self.client.get(
+                reverse("api_overview_active_boxes") + "?months=3&history=full",
+                **self._headers(self.tokyo),
+            ).json()
+        self.assertEqual(
+            [m["id"] for m in full_on_day["results"][0]["movements"]],
+            [tokyo_move.pk],
+        )
+
+        # New York: at 2026-06-15 02:30Z, New York is 2026-06-14 22:30 (reference_date=2026-06-14).
+        # movement_end in Europe/Paris is 2026-06-15 00:00 CEST = 2026-06-14 22:00Z.
+        ny_dest = ThermalZone.objects.create(
+            organization=self.new_york, name="Zone ny 2"
+        )
+        ny_inside = BoxMovement.objects.create(
+            box=self.boxes["new_york"],
+            from_thermal_zone=self.zones["new_york"],
+            to_thermal_zone=ny_dest,
+            moved_at=datetime(2026, 6, 14, 21, 30, 0, tzinfo=dt_timezone.utc),
+            kind=BoxMovement.Kind.ORDINARY,
+        )
+        BoxMovement.objects.create(
+            box=self.boxes["new_york"],
+            from_thermal_zone=ny_dest,
+            to_thermal_zone=self.zones["new_york"],
+            moved_at=datetime(2026, 6, 14, 22, 30, 0, tzinfo=dt_timezone.utc),
+            kind=BoxMovement.Kind.INITIAL_LOCATION,
+        )
+        ny_instant = datetime(2026, 6, 15, 2, 30, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=ny_instant):
+            ny_overview = self.client.get(
+                reverse("api_overview_active_boxes") + "?months=3",
+                **self._headers(self.new_york),
+            ).json()
+        self.assertEqual(ny_overview["history_end_date"], "2026-06-14")
+        self.assertEqual(
+            [m["id"] for m in ny_overview["results"][0]["movements"]],
+            [ny_inside.pk],
+        )
+
+    def test_missing_weeks_fallback_location_and_movement_stay_on_paris(self):
+        self.client.force_login(self.admin)
+
+        # Tokyo box without entered_on: location starts at 2026-06-07 15:30Z,
+        # which is Sunday 2026-06-07 (2026-W23) in Paris vs Monday 2026-06-08 (2026-W24) in Tokyo.
+        tokyo_legacy = Box.objects.create(
+            organization=self.tokyo,
+            strain=self.strains["tokyo"],
+            thermal_zone=self.zones["tokyo"],
+            global_code="AAB-TOK-2.099",
+            box_number="099",
+            entered_on=None,
+            planned_weekday=7,  # Sunday
+        )
+        BoxLocation.objects.create(
+            box=tokyo_legacy,
+            thermal_zone=self.zones["tokyo"],
+            starts_at=datetime(2026, 6, 7, 15, 30, 0, tzinfo=dt_timezone.utc),
+        )
+        # At 2026-06-15 16:00Z, Tokyo is Tuesday 2026-06-16 (2026-W25).
+        tokyo_instant = datetime(2026, 6, 15, 16, 0, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=tokyo_instant):
+            tokyo_missing = self.client.get(
+                reverse("api_box_missing_measurement_weeks", args=[tokyo_legacy.pk]),
+                **self._headers(self.tokyo),
+            ).json()
+        self.assertEqual(tokyo_missing["reference_date"], "2026-06-16")
+        self.assertEqual(tokyo_missing["range_start_week"], "2026-06-01")
+        self.assertEqual(
+            [w["iso_week"] for w in tokyo_missing["missing_weeks"]],
+            ["2026-W24", "2026-W23"],
+        )
+
+        # New York box without entered_on: movement at 2026-06-07 22:30Z,
+        # which is Monday 2026-06-08 (2026-W24) in Paris vs Sunday 2026-06-07 (2026-W23) in New York.
+        ny_dest = ThermalZone.objects.create(
+            organization=self.new_york, name="Zone ny fallback"
+        )
+        ny_legacy = Box.objects.create(
+            organization=self.new_york,
+            strain=self.strains["new_york"],
+            thermal_zone=ny_dest,
+            global_code="AAC-NYC-3.099",
+            box_number="099",
+            entered_on=None,
+            planned_weekday=1,  # Monday
+        )
+        BoxMovement.objects.create(
+            box=ny_legacy,
+            from_thermal_zone=self.zones["new_york"],
+            to_thermal_zone=ny_dest,
+            moved_at=datetime(2026, 6, 7, 22, 30, 0, tzinfo=dt_timezone.utc),
+            kind=BoxMovement.Kind.ORDINARY,
+        )
+        # At 2026-06-15 15:00Z, New York is Monday 2026-06-15 (2026-W25).
+        ny_instant = datetime(2026, 6, 15, 15, 0, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=ny_instant):
+            ny_missing = self.client.get(
+                reverse("api_box_missing_measurement_weeks", args=[ny_legacy.pk]),
+                **self._headers(self.new_york),
+            ).json()
+        self.assertEqual(ny_missing["reference_date"], "2026-06-15")
+        self.assertEqual(ny_missing["range_start_week"], "2026-06-08")
+        self.assertEqual(
+            [w["iso_week"] for w in ny_missing["missing_weeks"]],
+            ["2026-W24"],
+        )
+
+    def test_first_eligible_day_uses_later_of_created_on_and_entered_on(self):
+        self.client.force_login(self.admin)
+
+        # Box created at 01:00 JST on Tuesday 2026-06-16 (2026-06-15 16:00Z):
+        # server created_on is Monday 2026-06-15 (Paris), entered_on is Tuesday 2026-06-16 (Tokyo).
+        # Planned on Monday (1): no record is expected for Monday 2026-06-15.
+        tokyo_box = self.boxes["tokyo"]
+        Box.objects.filter(pk=tokyo_box.pk).update(
+            created_on=date(2026, 6, 15),
+            entered_on=date(2026, 6, 16),
+            planned_weekday=1,
+        )
+        tuesday_tokyo_01 = datetime(2026, 6, 15, 16, 0, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=tuesday_tokyo_01):
+            plan = self.client.get(
+                reverse("api_overview_active_boxes") + "?planning_only=1",
+                **self._headers(self.tokyo),
+            ).json()
+        self.assertEqual(plan["planning"]["reference_date"], "2026-06-16")
+        self.assertEqual(plan["results"][0]["weekly_status"], "upcoming")
+        self.assertEqual(plan["results"][0]["missed_weeks"], [])
+
+        # Next week (Tuesday 2026-06-23 01:00 JST): 2026-W25 is still not missed in
+        # Overview or missing-measurement-weeks; 2026-W26 (Monday 2026-06-22) is missed.
+        next_tuesday_tokyo = datetime(2026, 6, 22, 16, 0, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=next_tuesday_tokyo):
+            plan_next = self.client.get(
+                reverse("api_overview_active_boxes") + "?planning_only=1",
+                **self._headers(self.tokyo),
+            ).json()
+            missing_next = self.client.get(
+                reverse("api_box_missing_measurement_weeks", args=[tokyo_box.pk]),
+                **self._headers(self.tokyo),
+            ).json()
+        self.assertEqual(plan_next["results"][0]["weekly_status"], "missed")
+        self.assertEqual(plan_next["results"][0]["missed_weeks"], ["2026-W26"])
+        self.assertEqual(missing_next["missing_weeks"], [])
+
+        # Paris box whose entered_on was corrected to a later day:
+        # created_on=2026-06-01 (W23), entered_on=2026-06-09 (Tue W24), planned Monday (1).
+        # On Wednesday 2026-06-17 (W25), W24's Monday (2026-06-08 < entered_on) is not missed.
+        paris_box = self.boxes["paris"]
+        Box.objects.filter(pk=paris_box.pk).update(
+            created_on=date(2026, 6, 1),
+            entered_on=date(2026, 6, 9),
+            planned_weekday=1,
+        )
+        wednesday_paris = datetime(2026, 6, 17, 10, 0, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=wednesday_paris):
+            paris_plan = self.client.get(
+                reverse("api_overview_active_boxes") + "?planning_only=1",
+                **self._headers(self.paris),
+            ).json()
+            paris_missing = self.client.get(
+                reverse("api_box_missing_measurement_weeks", args=[paris_box.pk]),
+                **self._headers(self.paris),
+            ).json()
+        self.assertEqual(paris_plan["results"][0]["weekly_status"], "missed")
+        self.assertEqual(paris_plan["results"][0]["missed_weeks"], ["2026-W25"])
+        self.assertEqual(paris_missing["missing_weeks"], [])
+
+        # New York box around midnight: created_on=2026-06-15 (Paris), entered_on=2026-06-14 (NY Sun),
+        # planned Sunday (7). On Monday 2026-06-15 in New York, first eligible day is max(15, 14)=15.
+        ny_box = self.boxes["new_york"]
+        Box.objects.filter(pk=ny_box.pk).update(
+            created_on=date(2026, 6, 15),
+            entered_on=date(2026, 6, 14),
+            planned_weekday=7,
+        )
+        monday_ny = datetime(2026, 6, 15, 14, 0, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=monday_ny):
+            ny_plan = self.client.get(
+                reverse("api_overview_active_boxes") + "?planning_only=1",
+                **self._headers(self.new_york),
+            ).json()
+        self.assertEqual(ny_plan["planning"]["reference_date"], "2026-06-15")
+        self.assertEqual(ny_plan["results"][0]["weekly_status"], "upcoming")
+        self.assertEqual(ny_plan["results"][0]["missed_weeks"], [])
+
+        # Empty entered_on falls back to created_on alone.
+        Box.objects.filter(pk=paris_box.pk).update(
+            created_on=date(2026, 6, 8),
+            entered_on=None,
+            planned_weekday=1,
+        )
+        tuesday_paris = datetime(2026, 6, 9, 10, 0, 0, tzinfo=dt_timezone.utc)
+        with patch("django.utils.timezone.now", return_value=tuesday_paris):
+            paris_empty_plan = self.client.get(
+                reverse("api_overview_active_boxes") + "?planning_only=1",
+                **self._headers(self.paris),
+            ).json()
+        self.assertEqual(paris_empty_plan["results"][0]["weekly_status"], "missed")
+        self.assertEqual(paris_empty_plan["results"][0]["missed_weeks"], ["2026-W24"])

@@ -9,7 +9,7 @@ planning.
 
 Every result includes a `movements` array with the same item shape as box detail.
 It contains only recorded `BoxMovement` rows through `history_end_date`,
-inclusive in Django's configured time zone. In windowed mode the lower bound is
+inclusive in `Europe/Paris` (`MOVEMENT_WEEK_TIME_ZONE`). In windowed mode the lower bound is
 `history_start_date`, set by `months` (1–12, default 3). With `history=full`,
 each box's movement window starts on the earlier of `history_start_date` and
 its first canonical measurement date. Boxes without a canonical measurement
@@ -290,8 +290,10 @@ Weekly obligations follow the planned weekday **in force on each day**
 in force at the end of D, in server local time, was D's weekday. A week is
 missed from the day after its first passed obligation until a record for that
 week exists; a record on any day of the week satisfies it. A week with no day
-in force is never missed. A box must have been created by the obligation date
-(`Box.created_on`) and active at the end of that local day. The server works
+in force is never missed. A box must have reached its first eligible day by the obligation date — the
+later of `Box.created_on` and `Box.entered_on`, or `Box.created_on` alone when
+`Box.entered_on` is empty (no record is expected before the box entry date) —
+and be active at the end of that local day. The server works
 back from the current active state through later dated lifecycle audits
 (including reactivation and qualification); it does not infer activity from a
 location. If the recent audit sequence is inconsistent, it does not establish a

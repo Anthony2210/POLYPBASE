@@ -116,6 +116,18 @@ def _recent_transitions(*, organization_id, box_ids, since, today, tz):
     return effective_transition_days(audits_by_box, tz=tz, since=since, today=today)
 
 
+def first_eligible_day(box):
+    """Return the first day a box can incur a weekly record obligation.
+
+    No record is expected before the box entry date (``entered_on``), nor before
+    its creation date (``created_on``). When ``entered_on`` is empty, fall back
+    to ``created_on``.
+    """
+    if box.entered_on is None:
+        return box.created_on
+    return max(box.created_on, box.entered_on)
+
+
 def _was_active(
     box,
     planned_date,
@@ -124,7 +136,7 @@ def _was_active(
     start_date=None,
     current_status=Box.Status.ACTIVE,
 ):
-    first_day = box.created_on if start_date is None else start_date
+    first_day = first_eligible_day(box) if start_date is None else start_date
     if first_day > planned_date:
         return False
     # Roll back later lifecycle transitions from the known current state. Use
@@ -249,7 +261,7 @@ def overview_weekly_status(*, boxes, organization_ids, today, tz):
                 box,
                 week,
                 box_changes,
-                start_date=box.created_on,
+                start_date=first_eligible_day(box),
                 end_exclusive=today,
             ):
                 candidates[box.pk].append((week, day))
