@@ -121,7 +121,12 @@ async function openPage(
   t,
   width,
   count,
-  { hasTouch = false, height = 900, reducedMotion = 'reduce' } = {},
+  {
+    hasTouch = false,
+    height = 900,
+    reducedMotion = 'reduce',
+    forcedColors,
+  } = {},
 ) {
   const fixtures = adminFixtures(count);
   const context = await browser.newContext({
@@ -129,6 +134,7 @@ async function openPage(
     locale: 'fr-FR',
     hasTouch,
     reducedMotion,
+    forcedColors,
     serviceWorkers: 'block',
   });
   const unexpected = [];

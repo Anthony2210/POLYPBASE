@@ -1074,8 +1074,11 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(response.json()["timezone"], "America/Los_Angeles")
 
         now = datetime(2026, 12, 14, 12, tzinfo=datetime_timezone.utc)
+        # Isolate the patched clock's session expiry from self.admin_client.
+        patched_clock_client = self.client_class()
+        patched_clock_client.force_login(self.admin)
         with patch("apps.audit.journal_api.timezone.now", return_value=now):
-            default = self._admin_get()
+            default = self._admin_get(client=patched_clock_client)
         self.assertEqual(default.json()["period"], "7d")
         self.assertEqual(default.json()["total_count"], 0)
         self.assertEqual(
