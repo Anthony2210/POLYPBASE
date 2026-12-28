@@ -1,7 +1,8 @@
 import { ApiError, apiGetResource } from '../api/client';
 import type { StatusTimelineData } from '../components/StatusTimeline';
 import type { Translator } from '../i18n';
-import type { BoxDetail } from '../types';
+import type { BoxDetail, BoxMovement } from '../types';
+import { movementKindKey } from './boxMovementCorrection';
 import { formatDisplayDate } from './dateFormat';
 import type { InactiveStatusRepairRefusal } from './inactiveStatusRepair';
 
@@ -258,7 +259,11 @@ function factDate(facts: Record<string, unknown>, key: string, field: string) {
   return isRecord(value) ? day(value[field]) : null;
 }
 
-/** One plain sentence per refusal, with the blocking fact and its date. */
+/**
+ * One plain sentence per refusal, with the blocking fact as the API names it:
+ * its date, the kind of a blocking movement and the transition of a blocking
+ * lifecycle event. A blocking movement is always named a movement.
+ */
 export function removalRefusalMessage(
   refusal: InactiveStatusRepairRefusal | null,
   t: Translator,
@@ -271,6 +276,17 @@ export function removalRefusalMessage(
     fallback: Parameters<Translator>[0],
   ) => (date ? t(key).replace('{date}', date) : t(fallback));
   const movementDate = factDate(facts, 'blocking_movement', 'date');
+  const blocking = isRecord(facts.blocking_movement)
+    ? facts.blocking_movement
+    : null;
+  const kind =
+    typeof blocking?.kind === 'string' && blocking.kind
+      ? t(movementKindKey({ kind: blocking.kind } as BoxMovement))
+      : null;
+  const withKind = (key: Parameters<Translator>[0]) =>
+    t(key)
+      .replace('{date}', movementDate ?? '')
+      .replace('{kind}', kind ?? '');
   switch (code) {
     case 'movement_removal_invalid':
       return t('movementRemovalInvalidError');
@@ -279,25 +295,40 @@ export function removalRefusalMessage(
     case 'box_transferred':
       return t('boxInfoTransferred');
     case 'movement_removal_kind':
-      return t('movementRemovalKindError');
+      return movementDate && kind
+        ? withKind('movementRemovalKindDatedError')
+        : t('movementRemovalKindError');
     case 'movement_removal_pair_kind':
-      return withDate(
-        'movementRemovalPairKindError',
-        movementDate,
-        'movementRemovalKindError',
-      );
+      return movementDate && kind
+        ? withKind('movementRemovalPairKindError')
+        : t('movementRemovalKindError');
     case 'movement_period_unproven':
       return withDate(
         'movementRemovalUnprovenDatedError',
         movementDate,
         'movementRemovalUnprovenError',
       );
-    case 'movement_lifecycle_barrier':
-      return withDate(
-        'movementRemovalLifecycleBarrierError',
-        factDate(facts, 'blocking_event', 'date') ?? movementDate,
-        'movementRemovalLifecycleUnprovenError',
-      );
+    case 'movement_lifecycle_barrier': {
+      if (isRecord(facts.blocking_event)) {
+        const transition = facts.blocking_event.transition;
+        const [from, to] =
+          typeof transition === 'string' ? transition.split('->') : [];
+        return withDate(
+          to === 'inactive'
+            ? 'movementRemovalStopBarrierError'
+            : from === 'inactive' && to === 'active'
+              ? 'movementRemovalReactivationBarrierError'
+              : 'movementRemovalLifecycleBarrierError',
+          factDate(facts, 'blocking_event', 'date'),
+          'movementRemovalLifecycleBarrierUndatedError',
+        );
+      }
+      if (movementDate)
+        return blocking?.kind === 'ordinary' || !kind
+          ? withKind('movementRemovalMovementBarrierError')
+          : withKind('movementRemovalMovementKindBarrierError');
+      return t('movementRemovalLifecycleBarrierUndatedError');
+    }
     case 'movement_lifecycle_unproven':
       return t('movementRemovalLifecycleUnprovenError');
     case 'movement_historical_evidence':

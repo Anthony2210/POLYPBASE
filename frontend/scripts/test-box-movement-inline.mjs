@@ -1747,3 +1747,29 @@ test('a day in another week is blocked once the user is no longer an Admin', asy
   );
   assert.equal(saveButton(h).props.disabled, false);
 });
+
+for (const [language, contact] of [
+  ['fr', /Merci de contacter un administrateur\.$/],
+  ['en', /Please contact your administrator\.$/],
+  ['ja', /管理者にお問い合わせください。$/],
+]) {
+  test(`a missing right to correct says to contact an administrator (${language})`, async () => {
+    for (const [code, status] of [
+      ['movement_week_correction_forbidden', 403],
+      ['permission_denied', 403],
+    ]) {
+      const h = editorHarness({
+        language,
+        allowAnotherWeek: true,
+        onCorrect: async () => {
+          throw new ApiError(status, 'Test refusal', { code });
+        },
+      });
+      h.openMovement();
+      h.change('date', '2026-06-22');
+      h.submit();
+      await h.settle();
+      assert.match(feedbackText(h), contact, code);
+    }
+  });
+}

@@ -310,9 +310,9 @@ export const movements = {
     ja: '移動を削除しました。',
   },
   movementRemovalForbidden: {
-    fr: 'Seul un administrateur de la structure peut supprimer un déplacement.',
-    en: 'Only an administrator of the institution can delete a move.',
-    ja: '移動を削除できるのは機関の管理者だけです。',
+    fr: 'Seul un administrateur de la structure peut supprimer un déplacement. Merci de contacter un administrateur.',
+    en: 'Only an administrator of the institution can delete a move. Please contact your administrator.',
+    ja: '移動を削除できるのは機関の管理者のみです。管理者にお問い合わせください。',
   },
   movementRemovalHistoricalError: {
     fr: 'La semaine du {date} contient un déplacement reconstitué à partir des données historiques.',
@@ -334,6 +334,11 @@ export const movements = {
     en: 'Your records are kept. The temperature curve will be recalculated.',
     ja: '測定記録はそのまま残ります。水温グラフは再計算されます。',
   },
+  movementRemovalKindDatedError: {
+    fr: 'Le déplacement du {date} est enregistré comme « {kind} » : seuls les déplacements entre deux emplacements peuvent être supprimés.',
+    en: 'The move on {date} is recorded as “{kind}”: only moves between two locations can be deleted.',
+    ja: '{date}の移動は「{kind}」として記録されています。削除できるのは2つの設置場所間の移動のみです。',
+  },
   movementRemovalKindError: {
     fr: 'Seuls les déplacements entre deux emplacements peuvent être supprimés.',
     en: 'Only moves between two locations can be deleted.',
@@ -345,9 +350,14 @@ export const movements = {
     ja: '容器は現在、再び{location}にあります。',
   },
   movementRemovalLifecycleBarrierError: {
-    fr: 'Un arrêt ou une réactivation du {date} se trouve dans la période concernée.',
-    en: 'A stop or reactivation on {date} falls within the period concerned.',
-    ja: '対象期間に{date}の停止または再有効化があります。',
+    fr: 'Un changement d’état de la boîte du {date} se trouve dans la période concernée.',
+    en: 'A change of box status on {date} falls within the period concerned.',
+    ja: '{date}の容器の状態変更が対象期間内にあります。',
+  },
+  movementRemovalLifecycleBarrierUndatedError: {
+    fr: 'Un changement d’état de la boîte se trouve dans la période concernée.',
+    en: 'A change of box status falls within the period concerned.',
+    ja: '容器の状態変更が対象期間内にあります。',
   },
   movementRemovalLifecycleUnprovenError: {
     fr: 'L’historique d’activité de la boîte n’est pas assez établi pour supprimer ce déplacement.',
@@ -364,15 +374,30 @@ export const movements = {
     en: 'The box stays in {location} until {date}, then goes to {next}.',
     ja: '容器は{date}まで{location}にあり、その後{next}に移ります。',
   },
+  movementRemovalMovementBarrierError: {
+    fr: 'Le déplacement du {date} empêche d’établir la fin de la période concernée.',
+    en: 'The move on {date} prevents establishing the end of the period concerned.',
+    ja: '{date}の移動があるため、対象期間の終了を確定できません。',
+  },
+  movementRemovalMovementKindBarrierError: {
+    fr: 'Le déplacement du {date}, enregistré comme « {kind} », empêche d’établir la fin de la période concernée.',
+    en: 'The move on {date}, recorded as “{kind}”, prevents establishing the end of the period concerned.',
+    ja: '{date}の移動（「{kind}」として記録）があるため、対象期間の終了を確定できません。',
+  },
   movementRemovalPairKindError: {
-    fr: 'Le déplacement du {date} ramènerait la boîte au même emplacement, mais il ne peut pas être supprimé.',
-    en: 'The move on {date} would bring the box back to the same location, but it cannot be deleted.',
-    ja: '{date}の移動で容器は同じ設置場所に戻ることになりますが、この移動は削除できません。',
+    fr: 'Le déplacement du {date}, enregistré comme « {kind} », ramènerait la boîte au même emplacement, mais il ne peut pas être supprimé.',
+    en: 'The move on {date}, recorded as “{kind}”, would bring the box back to the same location, but it cannot be deleted.',
+    ja: '{date}の移動（「{kind}」として記録）は容器を同じ設置場所に戻しますが、削除できません。',
   },
   movementRemovalPairSummary: {
     fr: 'Sans ce déplacement, le retour du {date} n’a plus de sens. Les deux sont supprimés ensemble.',
     en: 'Without this move, the return on {date} no longer makes sense. Both are deleted together.',
     ja: 'この移動がなければ、{date}の戻りの移動は意味を持ちません。2件とも一緒に削除されます。',
+  },
+  movementRemovalReactivationBarrierError: {
+    fr: 'La réactivation du {date} se trouve dans la période concernée.',
+    en: 'The reactivation on {date} falls within the period concerned.',
+    ja: '{date}の再有効化が対象期間内にあります。',
   },
   movementRemovalReason: {
     fr: 'Motif (facultatif)',
@@ -398,6 +423,11 @@ export const movements = {
     fr: 'L’historique de cette boîte a changé depuis l’ouverture. Rechargez pour voir l’état actuel.',
     en: 'The history of this box changed since this window opened. Reload to see the current state.',
     ja: 'この画面を開いた後に容器の履歴が変わりました。再読み込みして現在の状態を確認してください。',
+  },
+  movementRemovalStopBarrierError: {
+    fr: 'La fin du suivi du {date} se trouve dans la période concernée.',
+    en: 'The tracking end on {date} falls within the period concerned.',
+    ja: '{date}の管理終了が対象期間内にあります。',
   },
   movementRemovalStopSummary: {
     fr: 'La boîte reste dans {location} jusqu’à son arrêt du {date}.',
@@ -490,8 +520,8 @@ export const movements = {
     ja: '{date}の週にはすでに別の移動があります。',
   },
   movementWeekForbiddenError: {
-    fr: 'Seul un administrateur peut placer un déplacement dans une autre semaine.',
-    en: 'Only an administrator can move a move to another week.',
-    ja: '移動を別の週に変更できるのは管理者だけです。',
+    fr: 'Seul un administrateur peut placer un déplacement dans une autre semaine. Merci de contacter un administrateur.',
+    en: 'Only an administrator can place a move in another week. Please contact your administrator.',
+    ja: '移動を別の週に変更できるのは管理者のみです。管理者にお問い合わせください。',
   },
 };

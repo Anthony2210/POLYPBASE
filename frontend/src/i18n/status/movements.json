@@ -1001,15 +1001,15 @@
   "movementRemovalForbidden": {
     "fr": {
       "status": "ai",
-      "source_sha256": "2234d44cd900fd85d0401756be137920a88fcf609764eccf14e53aec9cd2d569"
+      "source_sha256": "fe4ba90b94dfd87b27ca760fc6cd2fdca9ed8cd899e7f8485f83ce210ccce51c"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "2234d44cd900fd85d0401756be137920a88fcf609764eccf14e53aec9cd2d569"
+      "source_sha256": "fe4ba90b94dfd87b27ca760fc6cd2fdca9ed8cd899e7f8485f83ce210ccce51c"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "7a8fbb9ba0a2fadc699cf3ff34c1e8c4fdcf53715842e829133f254db3286339"
+      "source_sha256": "be1e98f9be68a959947a6f8d25ad56c08534175f50568e8faab10bb84ad3cd36"
     }
   },
   "movementRemovalHistoricalError": {
@@ -1068,6 +1068,20 @@
       "source_sha256": "a4cf5a5145afe509d13c62be36f2f4a228a62a534e3a38cfa71483d03a9e8f8c"
     }
   },
+  "movementRemovalKindDatedError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ee3ae8e69f522943420ecea450e1f9e31a311a3c1d89de5dddedd3ff7bf14e78"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ee3ae8e69f522943420ecea450e1f9e31a311a3c1d89de5dddedd3ff7bf14e78"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7c5c174cbc62b760c4591a8fbd195a1118e3de1695770c2bae21b4c96e15755e"
+    }
+  },
   "movementRemovalKindError": {
     "fr": {
       "status": "ai",
@@ -1099,15 +1113,29 @@
   "movementRemovalLifecycleBarrierError": {
     "fr": {
       "status": "ai",
-      "source_sha256": "6c8051926b40cda48a55cb4c04f5197ffbf811ef944da0a52135ef76873c15e7"
+      "source_sha256": "19a44fcc62a2da9cef75db74a146ecbae914438b8c6b7848425a235cb2ec64a7"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "6c8051926b40cda48a55cb4c04f5197ffbf811ef944da0a52135ef76873c15e7"
+      "source_sha256": "19a44fcc62a2da9cef75db74a146ecbae914438b8c6b7848425a235cb2ec64a7"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "936d9ac145bb45d89a236fbdfffec5de6add41956bc66e5b8ead3db576772ad9"
+      "source_sha256": "fdb43886a285267007508e2e40102cb648d1041cb7bfe6d9c06bc2a85878db3d"
+    }
+  },
+  "movementRemovalLifecycleBarrierUndatedError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "387ba28fc6b17856013ed0d3ec43ce5a224ecb7f41c0115d47b9ae33dbd501b8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "387ba28fc6b17856013ed0d3ec43ce5a224ecb7f41c0115d47b9ae33dbd501b8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "96c2de6cea447760280f858b417f0d2e885885334f94cc09a10f1e57feec6310"
     }
   },
   "movementRemovalLifecycleUnprovenError": {
@@ -1152,18 +1180,46 @@
       "source_sha256": "3ca95e3cf6df0238f9d9d999a9bedd85af347cef34f084ce10559162155f0524"
     }
   },
-  "movementRemovalPairKindError": {
+  "movementRemovalMovementBarrierError": {
     "fr": {
       "status": "ai",
-      "source_sha256": "7e9bbaaaf3bf6c07305ca8c4d6eef54be907cea7f51ab13fbbf04964f0e284c0"
+      "source_sha256": "a22732745fc5f02adbfef1a33c799d7d2475a2d32c37868ce6624bf08b98a825"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "7e9bbaaaf3bf6c07305ca8c4d6eef54be907cea7f51ab13fbbf04964f0e284c0"
+      "source_sha256": "a22732745fc5f02adbfef1a33c799d7d2475a2d32c37868ce6624bf08b98a825"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "ba6e89c8eccaf064ce9f4877716c30f20909b0c868397ef93d6da67c858698b6"
+      "source_sha256": "a4a673a080d38a52c8c6b37f3e85d9e2d0eda9077dcbf8fd155f0cef9f8d565f"
+    }
+  },
+  "movementRemovalMovementKindBarrierError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "60eadd4b9dd1da1e5f572e848ecc090a26c181fd92e9ae469fa3903c3622766a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "60eadd4b9dd1da1e5f572e848ecc090a26c181fd92e9ae469fa3903c3622766a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f62f4cb88051dda96b823984573cde9ba143fd020c2ba4a411387f266014a17c"
+    }
+  },
+  "movementRemovalPairKindError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "400c78d4136dd739b3e2981bfec8deb540ebe2059f6d99c2070e7df190a26adb"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "400c78d4136dd739b3e2981bfec8deb540ebe2059f6d99c2070e7df190a26adb"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "334bb332b0dc334005aa7741a5a34aaa0a8f23e7e4d9ddeefc0ef982bfdf5e55"
     }
   },
   "movementRemovalPairSummary": {
@@ -1178,6 +1234,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "1871156dc7d5193d352cf3a955d64b046bffdea94c1d3d2704ae8ffd805a0f37"
+    }
+  },
+  "movementRemovalReactivationBarrierError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "08bcf8cb0f4a68882401594af83550be5f3c768dd625f929c3302809d7b7f352"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "08bcf8cb0f4a68882401594af83550be5f3c768dd625f929c3302809d7b7f352"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0398106c5e6fcdf3c748e352f785462180bbc64346573481a841873b3c5a0903"
     }
   },
   "movementRemovalReason": {
@@ -1248,6 +1318,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "2e6ed497e5d4f8455a64bf743bb158b0d838406492bab9d7199a2936e7163979"
+    }
+  },
+  "movementRemovalStopBarrierError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "912e0cb2d383b6e97eba7368eb8fb1b0d6deeacf35ab0cce822deecbdfc5c0c9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "912e0cb2d383b6e97eba7368eb8fb1b0d6deeacf35ab0cce822deecbdfc5c0c9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "31f30eb31949602e97206f66b3779d8d23854b6e2090c3ab5a406bb65edf8c83"
     }
   },
   "movementRemovalStopSummary": {
@@ -1527,15 +1611,15 @@
   "movementWeekForbiddenError": {
     "fr": {
       "status": "ai",
-      "source_sha256": "1120d72abd70e2fbcdea3345d1d3b8e586254cf7bf0bf970066cf77bb1630b92"
+      "source_sha256": "c2f0a624b716f9e4340ddbda854d078648e72273d236b1c703be6dbb20ec1ba7"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "1120d72abd70e2fbcdea3345d1d3b8e586254cf7bf0bf970066cf77bb1630b92"
+      "source_sha256": "c2f0a624b716f9e4340ddbda854d078648e72273d236b1c703be6dbb20ec1ba7"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "8191d01758ac5d29785371a7a1b479c9516bd76abea7367f0ec346d99018fc24"
+      "source_sha256": "f7e209dbd631e9e9ab42ed8ee29d9daa64a1d8c386962b3c8e2a04222af15ed1"
     }
   }
 }

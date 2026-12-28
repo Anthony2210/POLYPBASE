@@ -174,6 +174,13 @@ function spoken(caption: string) {
   );
 }
 
+const kindKeys: Record<string, Parameters<typeof t>[0]> = {
+  ordinary: 'movementKindOrdinary',
+  qualification: 'movementKindQualification',
+  reactivation: 'movementKindReactivation',
+  unclassified: 'movementKindUnclassified',
+};
+
 const submit = (name = t('movementRemovalAction')) =>
   screen.getByRole('button', { name });
 
@@ -313,7 +320,7 @@ describe('MovementRemovalDialog', () => {
           date: '2026-03-02',
         },
       },
-      'movementRemovalKindError',
+      'movementRemovalKindDatedError',
     ],
     [
       'movement_removal_pair_kind',
@@ -337,14 +344,14 @@ describe('MovementRemovalDialog', () => {
           date: '2026-03-10',
         },
       },
-      'movementRemovalLifecycleBarrierError',
+      'movementRemovalStopBarrierError',
     ],
     [
       'movement_lifecycle_barrier',
       {
         blocking_movement: { id: 33, kind: 'reactivation', date: '2026-03-10' },
       },
-      'movementRemovalLifecycleBarrierError',
+      'movementRemovalMovementKindBarrierError',
     ],
     [
       'movement_lifecycle_unproven',
@@ -406,9 +413,11 @@ describe('MovementRemovalDialog', () => {
         facts_.blocking_event?.date ??
         facts_.blocking_movement?.date ??
         facts_.blocking_historical_movement?.week_start;
+      const kind = facts_.blocking_movement?.kind;
       expect(message).toBe(
         t(key)
           .replace('{date}', date ? day(date) : '{date}')
+          .replace('{kind}', kind ? t(kindKeys[kind]) : '{kind}')
           .replace('{location}', 'Armoire 4'),
       );
       expect(message).not.toContain('{');
@@ -848,6 +857,106 @@ describe('StatusTimeline locations', () => {
 });
 
 describe('removalRefusalMessage', () => {
+  const refusal = (
+    code: string,
+    facts: Record<string, unknown> = {},
+    status = 409,
+  ) => ({ code, status, facts });
+  const event = (transition: string | null, date?: string) => ({
+    blocking_event: { audit_id: 9, transition, date },
+  });
+  const movement = (kind: string, date = '2026-03-10') => ({
+    blocking_movement: { id: 33, kind, date },
+  });
+  const barrier = 'movement_lifecycle_barrier';
+
+  it.each([
+    [
+      'the end of tracking it crosses',
+      refusal(barrier, event('active->inactive', '2026-03-10')),
+      t('movementRemovalStopBarrierError').replace('{date}', day('2026-03-10')),
+    ],
+    [
+      'the reactivation it crosses',
+      refusal(barrier, event('inactive->active', '2026-03-12')),
+      t('movementRemovalReactivationBarrierError').replace(
+        '{date}',
+        day('2026-03-12'),
+      ),
+    ],
+    [
+      'another change of status it crosses',
+      refusal(barrier, event('transferred->active', '2026-03-12')),
+      t('movementRemovalLifecycleBarrierError').replace(
+        '{date}',
+        day('2026-03-12'),
+      ),
+    ],
+    [
+      'an undated change of status',
+      refusal(barrier, event('active->inactive')),
+      t('movementRemovalLifecycleBarrierUndatedError'),
+    ],
+    [
+      'a blocking ordinary movement as a movement',
+      refusal(barrier, movement('ordinary')),
+      t('movementRemovalMovementBarrierError').replace(
+        '{date}',
+        day('2026-03-10'),
+      ),
+    ],
+    [
+      'a blocking movement with its own kind',
+      refusal(barrier, movement('reactivation')),
+      t('movementRemovalMovementKindBarrierError')
+        .replace('{date}', day('2026-03-10'))
+        .replace('{kind}', t('movementKindReactivation')),
+    ],
+    [
+      'a return with its own kind',
+      refusal('movement_removal_pair_kind', movement('qualification')),
+      t('movementRemovalPairKindError')
+        .replace('{date}', day('2026-03-10'))
+        .replace('{kind}', t('movementKindQualification')),
+    ],
+    [
+      'the selected movement with its own kind',
+      refusal('movement_removal_kind', movement('qualification')),
+      t('movementRemovalKindDatedError')
+        .replace('{date}', day('2026-03-10'))
+        .replace('{kind}', t('movementKindQualification')),
+    ],
+  ])('names %s', (_label, answer, expected) => {
+    expect(removalRefusalMessage(answer, t)).toBe(expected);
+  });
+
+  it('never calls a blocking movement a stop or a reactivation', () => {
+    for (const kind of ['ordinary', 'unclassified', 'reactivation']) {
+      const sentence = removalRefusalMessage(
+        refusal(barrier, movement(kind)),
+        t,
+      );
+      expect(sentence).toMatch(/^Le déplacement du /);
+      expect(sentence).not.toMatch(/arrêt|fin du suivi/i);
+    }
+  });
+
+  it.each([
+    ['fr', /Merci de contacter un administrateur\.$/],
+    ['en', /Please contact your administrator\.$/],
+    ['ja', /管理者にお問い合わせください。$/],
+  ] as const)(
+    'asks to contact an administrator for a missing right (%s)',
+    (language, contact) => {
+      expect(
+        removalRefusalMessage(
+          refusal('movement_removal_forbidden', {}, 403),
+          createTranslator(language),
+        ),
+      ).toMatch(contact);
+    },
+  );
+
   it('falls back to a plain sentence for an unknown answer', () => {
     expect(removalRefusalMessage(null, t)).toBe(t('commonRequestFailed'));
     expect(
