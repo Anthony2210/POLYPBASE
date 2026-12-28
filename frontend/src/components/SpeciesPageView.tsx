@@ -10,6 +10,7 @@ import type {
 } from '../utils/memberSpecies';
 import type { SpeciesStrain } from '../utils/speciesCatalog';
 import styles from './SpeciesPageView.module.css';
+import feedbackStyles from './SpeciesFeedback.module.css';
 import SpeciesStrainsPanel from './SpeciesStrainsPanel';
 
 // The one species page rendered by both entries: the member-facing route
@@ -108,7 +109,10 @@ export default function SpeciesPageView({
   }
 
   return (
-    <section className="species-page" aria-labelledby="species-page-title">
+    <section
+      className={`species-page ${styles.root}`}
+      aria-labelledby="species-page-title"
+    >
       {back}
 
       <header className={`species-page-header ${styles.header}`}>
@@ -189,7 +193,11 @@ export default function SpeciesPageView({
       </header>
 
       {canAddStrain && !canCreateStrain ? (
-        <p id="species-code-issue" className="species-code-issues" role="alert">
+        <p
+          id="species-code-issue"
+          className={`species-code-issues ${feedbackStyles.root}`}
+          role="alert"
+        >
           {t(strainIssueKey)}
         </p>
       ) : null}

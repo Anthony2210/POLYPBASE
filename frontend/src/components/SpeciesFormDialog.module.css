@@ -1,0 +1,313 @@
+@layer pages {
+  :where(.root) :global(.species-admin-link) {
+    min-height: 32px;
+    padding: 0 var(--space-2);
+    flex: 0 0 auto;
+    color: var(--color-primary-hover);
+    font-size: var(--font-size-ui-074);
+    font-weight: var(--font-weight-bold);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.species-admin-link:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  :where(.root) :global(.species-admin-link:hover:not(:disabled)) {
+    background: var(--color-primary-soft);
+  }
+
+  :where(.root) :global(.species-search-results) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.species-search-results > h3) {
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root) :global(.species-search-field),
+  :where(.root) :global(.species-name-field) {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.species-search-field > label),
+  :where(.root) :global(.species-name-field > label) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root) :global(.species-search-input-wrap) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  :where(.root) :global(.species-manual-action),
+  :where(.root) :global(.species-change-search) {
+    justify-self: start;
+    min-height: 32px;
+    padding: var(--space-1) 0;
+    color: var(--color-primary-hover);
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-semibold);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.species-form-actions > .species-manual-action) {
+    margin-inline-end: auto;
+  }
+
+  :where(.root) :global(.species-manual-action:disabled),
+  :where(.root) :global(.species-change-search:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  :where(.root) :global(.species-manual-action:hover:not(:disabled)),
+  :where(.root) :global(.species-change-search:hover:not(:disabled)) {
+    text-decoration: underline;
+  }
+
+  :where(.root) :global(.species-final-heading) {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  :where(.root) :global(.species-name-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.species-name-row.is-edit) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :where(.root):global(.species-form-dialog .species-name-input) {
+    min-height: 44px;
+    font-size: var(--font-size-ui-100);
+    font-style: italic;
+  }
+
+  /* Keep the example upright so it cannot be mistaken for an entered italic name. */
+  :where(.root):global(.species-form-dialog .species-name-input::placeholder) {
+    color: var(--color-muted);
+    font-style: normal;
+    opacity: 1;
+  }
+
+  :where(.root) :global(.species-worms-button) {
+    display: inline-flex;
+    min-height: var(--control-height-base);
+    align-items: center;
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.species-worms-reference) {
+    display: flex;
+    padding: var(--space-2) var(--space-3);
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--font-size-ui-076);
+    background: var(--color-surface-subtle);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root) :global(.species-worms-reference-main) {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.species-worms-reference a) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-bold);
+    text-decoration: none;
+  }
+
+  :where(.root) :global(.species-worms-reference a:hover) {
+    text-decoration: underline;
+  }
+
+  :where(.root) :global(.species-worms-accepted) {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    color: var(--color-ink-soft);
+  }
+
+  :where(.root) :global(.species-worms-status) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-body);
+  }
+
+  :where(.root) :global(.species-worms-status.is-accepted) {
+    color: var(--color-ink-soft);
+  }
+
+  :where(.root) :global(.species-worms-authority) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-074);
+  }
+
+  :where(.root) :global(.species-worms-feedback:empty) {
+    display: none;
+  }
+
+  :where(.root) :global(.species-worms-results) {
+    max-height: 264px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root) :global(.species-worms-results li + li) {
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.species-worms-result) {
+    display: grid;
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-half) var(--space-3);
+    color: var(--color-ink);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-left: 3px solid transparent;
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.species-worms-result:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  :where(.root) :global(.species-worms-result.is-selected) {
+    background: var(--color-primary-soft);
+    border-left-color: var(--color-primary);
+  }
+
+  :where(.root) :global(.species-worms-result:focus-visible) {
+    outline-offset: -2px;
+  }
+
+  :where(.root) :global(.species-worms-result:hover:not(:disabled)) {
+    background: var(--color-primary-faint);
+  }
+
+  :where(.root) :global(.species-worms-result-name) {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+    font-size: var(--font-size-ui-086);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.root) :global(.species-worms-result-meta) {
+    display: flex;
+    min-width: 0;
+    grid-column: 1;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.species-worms-result-accepted) {
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-074);
+  }
+
+  :where(.root) :global(.species-worms-recorded),
+  :where(.root) :global(.species-selection-label) {
+    grid-column: 2;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-070);
+    font-weight: var(--font-weight-semibold);
+    text-align: right;
+  }
+
+  :where(.root) :global(.species-worms-recorded) {
+    grid-row: 1 / span 2;
+  }
+
+  :where(.root) :global(.species-selection-label) {
+    font-size: var(--font-size-ui-078);
+    text-align: start;
+  }
+
+  :where(.root)
+    :global(.species-worms-result.is-recorded .species-worms-result-name) {
+    color: var(--color-ink-soft);
+  }
+
+  :where(.root) :global(.species-worms-rank) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-body);
+  }
+
+  /* An adjusted name no longer matches the selected WoRMS record. */
+  :where(.root) :global(.species-worms-reference.is-mismatch) {
+    background: var(--color-warning-soft);
+    border-left: 3px solid var(--color-warning);
+  }
+
+  :where(.root) :global(.species-worms-mismatch) {
+    width: 100%;
+    margin: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root):global(.species-form-dialog .species-search-input-wrap input) {
+    min-height: 48px;
+
+    font-size: var(--font-size-ui-100);
+  }
+}

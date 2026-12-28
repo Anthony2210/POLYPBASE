@@ -1,0 +1,81 @@
+@layer pages {
+  :where(.root):global(.species-admin-notice) {
+    display: flex;
+    padding: var(--space-2) var(--space-3);
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-082);
+    background: var(--color-surface-info);
+    border-left: 3px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root):global(.species-admin-notice p) {
+    margin: 0;
+  }
+
+  :where(.root):global(.species-admin-notice .secondary-button) {
+    min-height: 36px;
+  }
+
+  :where(.root):global(.species-admin-notice.is-error) {
+    color: var(--color-danger);
+    background: var(--color-danger-soft);
+    border-left-color: var(--color-danger);
+  }
+
+  :where(.root):global(:where(.species-detail-message)) {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+    background: var(--color-surface-subtle);
+    border-left: 3px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root):global(.species-detail-message strong) {
+    color: var(--color-primary-hover);
+    letter-spacing: 0.04em;
+  }
+
+  :where(.root):global(.species-code-issues) {
+    display: flex;
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    color: var(--color-danger-hover);
+    font-size: var(--font-size-ui-078);
+    background: var(--color-danger-soft);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root):global(.species-code-issues p) {
+    margin: 0;
+    font-weight: var(--font-weight-bold);
+  }
+
+  :where(.root):global(.species-code-issues ul) {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    list-style: none;
+  }
+
+  :where(.root):global(.species-code-issues a) {
+    color: var(--color-primary-hover);
+    text-decoration: none;
+    text-underline-offset: 3px;
+  }
+
+  :where(.root):global(.species-code-issues a:hover) {
+    text-decoration: underline;
+  }
+}
