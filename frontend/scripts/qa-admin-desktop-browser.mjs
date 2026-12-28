@@ -11,6 +11,7 @@ import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { adminFixtures, organization } from './fixtures/admin-desktop.mjs';
+import { registerNavigationStillnessCases } from './navigation-stillness-browser-cases.mjs';
 
 const sections = [
   {
@@ -116,13 +117,18 @@ after(async () => {
   if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
-async function openPage(t, width, count, { hasTouch = false } = {}) {
+async function openPage(
+  t,
+  width,
+  count,
+  { hasTouch = false, height = 900, reducedMotion = 'reduce' } = {},
+) {
   const fixtures = adminFixtures(count);
   const context = await browser.newContext({
-    viewport: { width, height: 900 },
+    viewport: { width, height },
     locale: 'fr-FR',
     hasTouch,
-    reducedMotion: 'reduce',
+    reducedMotion,
     serviceWorkers: 'block',
   });
   const unexpected = [];
@@ -167,6 +173,8 @@ async function openPage(t, width, count, { hasTouch = false } = {}) {
   page.setDefaultTimeout(10_000);
   return page;
 }
+
+registerNavigationStillnessCases(openPage, () => origin);
 
 async function assertSameLine(first, second, message) {
   assert.equal(await first.count(), 1, `${message}: ${first}`);

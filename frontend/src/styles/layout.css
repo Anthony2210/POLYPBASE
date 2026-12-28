@@ -34,9 +34,7 @@
 
 .sidebar.is-collapsed {
   width: var(--sidebar-collapsed-width);
-  /* Balance the border-right with equal left padding so the collapsed content
-     box stays centered on the 68px frame and centered icons share the 34px axis. */
-  padding: var(--space-6) 0 var(--space-6) var(--sidebar-border-width);
+  padding-inline-end: 0;
 }
 
 .brand-block {
@@ -51,14 +49,6 @@
   color: var(--color-ink);
   background: transparent;
   border: 0;
-}
-
-.sidebar.is-collapsed .brand-block {
-  display: grid;
-  grid-template-columns: var(--sidebar-icon-slot);
-  width: 44px;
-  margin-inline: auto;
-  justify-content: center;
 }
 
 .sidebar.is-collapsed .brand-text {
