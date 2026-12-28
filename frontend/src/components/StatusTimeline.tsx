@@ -144,8 +144,9 @@ export default function StatusTimeline({
 
 /**
  * One bar. Its words are hidden from assistive technology, which reads the
- * list instead; a bar whose name is cut short becomes a focusable tooltip
- * trigger so that keyboard users can read the full name too.
+ * list instead; a bar whose name is cut short gets a focusable tooltip
+ * trigger laid over it so that keyboard users can read the full name too.
+ * The bar and its words never remount, so a resize is always measured.
  */
 function SegmentBar({
   status,
@@ -183,8 +184,8 @@ function SegmentBar({
     if (!truncated) setIsOpen(false);
   }, [truncated]);
 
-  const content = (
-    <>
+  const bar = (
+    <div className={styles.bar} data-status={status}>
       <span ref={wordRef} className={styles.word} aria-hidden="true">
         {word}
       </span>
@@ -193,15 +194,10 @@ function SegmentBar({
           {location || ' '}
         </span>
       ) : null}
-    </>
+    </div>
   );
 
-  if (!truncated)
-    return (
-      <div className={styles.bar} data-status={status}>
-        {content}
-      </div>
-    );
+  if (!truncated) return bar;
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     // Escape hides the tooltip first; the dialog keeps its own Escape after.
@@ -214,11 +210,11 @@ function SegmentBar({
 
   return (
     <>
+      {bar}
       <button
         ref={anchorRef}
         type="button"
-        className={styles.bar}
-        data-status={status}
+        className={styles.trigger}
         aria-label={full}
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse') setIsOpen(true);
@@ -228,9 +224,7 @@ function SegmentBar({
         onBlur={close}
         onClick={() => setIsOpen(true)}
         onKeyDown={onKeyDown}
-      >
-        {content}
-      </button>
+      />
       {isOpen
         ? createPortal(
             <div

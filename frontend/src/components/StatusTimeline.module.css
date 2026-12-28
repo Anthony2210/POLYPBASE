@@ -47,12 +47,20 @@
     text-align: start;
   }
 
-  /* A bar is a button only when its name is cut short: it opens the tooltip. */
-  button.bar {
+  /* Laid over a bar only when its name is cut short: it opens the tooltip.
+     The bar and its text stay in place, so they are measured again on resize. */
+  .trigger {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
     cursor: default;
   }
 
-  button.bar:focus-visible {
+  .trigger:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
@@ -118,7 +126,9 @@
   }
 
   .tooltip {
+    z-index: var(--z-dialog-popover);
     max-inline-size: 36ch;
+    pointer-events: none;
     padding: var(--space-1) var(--space-2);
     font-size: var(--font-size-ui-095);
   }

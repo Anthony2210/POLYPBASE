@@ -271,6 +271,57 @@ test('previews a return that the server removes together', async () => {
   assert.equal(await dialog().count(), 0);
 });
 
+test('a location cut short by a resize opens a tooltip above the dialog', async () => {
+  await openRowMenu(/Cabinet 15 C → Cabinet 10 C/);
+  await page
+    .getByRole('menuitem', { name: 'Supprimer le déplacement' })
+    .click();
+  await removeButton().and(page.locator(':enabled')).waitFor();
+  const triggers = dialog().getByRole('button', { name: 'Cabinet 15 C' });
+  assert.equal(await triggers.count(), 0);
+  // Narrow the dialog after it opened: the bars are measured again.
+  await dialog().evaluate((node) => {
+    node.style.width = '240px';
+  });
+  await triggers.first().waitFor();
+  // Reached from the keyboard, inside the dialog's focus loop.
+  for (let step = 0; step < 8; step += 1) {
+    if (
+      await triggers.first().evaluate((node) => node === document.activeElement)
+    )
+      break;
+    await page.keyboard.press('Shift+Tab');
+  }
+  assert.equal(
+    await triggers.first().evaluate((node) => node === document.activeElement),
+    true,
+  );
+  const tooltip = page.getByRole('tooltip');
+  assert.equal(await tooltip.textContent(), 'Cabinet 15 C');
+  const box = await tooltip.boundingBox();
+  assert.ok(box);
+  // The tooltip is the topmost element where it shows, above the backdrop.
+  // It ignores the pointer, so it takes hits for this one probe only.
+  assert.equal(
+    await page.evaluate(
+      ([x, y]) => {
+        const node = document.querySelector('[role="tooltip"]');
+        node.style.pointerEvents = 'auto';
+        const hit = document.elementFromPoint(x, y)?.getAttribute('role');
+        node.style.pointerEvents = '';
+        return hit ?? null;
+      },
+      [box.x + box.width / 2, box.y + box.height / 2],
+    ),
+    'tooltip',
+  );
+  await page.keyboard.press('Escape');
+  assert.equal(await tooltip.count(), 0);
+  assert.equal(await dialog().count(), 1);
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog().count(), 0);
+});
+
 test('removes a middle movement and keeps it in the journal', async () => {
   const before = await boxByCode(boxCode);
   const target = before.movements.find((movement) =>

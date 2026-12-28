@@ -180,6 +180,8 @@
   /* Overlay stacking roles. */
   --z-export-picker: 16;
   --z-popover: 180;
+  /* Above .modal-backdrop (1000): a tooltip opened from inside a dialog. */
+  --z-dialog-popover: 1010;
   --z-create-box-phone-panel: 220;
   --z-create-box-phone-lookup: 221;
   --z-create-box-phone-workspace: 230;
