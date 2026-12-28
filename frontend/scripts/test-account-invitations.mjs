@@ -97,6 +97,7 @@ const pending = (overrides = {}) => ({
   role: 'viewer',
   role_label: 'Lecteur',
   status: 'pending',
+  email_language: 'fr',
   expires_at: '2026-10-06T09:59:00Z',
   can_resend: false,
   ...overrides,
@@ -109,6 +110,7 @@ const legacy = (overrides = {}) =>
     last_name: '',
     email: 'old@example.org',
     status: 'expired',
+    email_language: 'en',
     expires_at: null,
     can_resend: true,
     ...overrides,
@@ -284,7 +286,9 @@ test('rendering shows the countdown for a pending row and no resend when the bac
 
 test('an expired legacy row is expired, has no fabricated date and stays actionable', () => {
   const calls = [];
-  const tree = render([legacy()], { onResend: (item) => calls.push(item.id) });
+  const tree = render([legacy()], {
+    onResend: (item, emailLanguage) => calls.push([item.id, emailLanguage]),
+  });
   const [row] = rows(tree);
   assert.ok(hasClass(row, 'is-expired'));
   assert.match(text(tree), /Expirée/);
@@ -300,7 +304,7 @@ test('an expired legacy row is expired, has no fabricated date and stays actiona
     /^Renvoyer l’invitation à old@example\.org$/,
   );
   button.props.onClick();
-  assert.deepEqual(calls, [2]);
+  assert.deepEqual(calls, [[2, 'en']]);
 });
 
 test('a pending row turns expired visually when the server clock passes its expiry', () => {
@@ -385,6 +389,11 @@ test('resend feedback is positive and translated', () => {
 
 const NEW_KEYS = [
   'manageInvitationsTitle',
+  'manageInvitationEmailLanguage',
+  'manageInvitationEmailLanguageFr',
+  'manageInvitationEmailLanguageEn',
+  'manageInvitationEmailLanguageJa',
+  'manageInvitationEmailLanguageFor',
   'manageInvitationPending',
   'manageInvitationExpired',
   'manageInvitationExpiresIn',
