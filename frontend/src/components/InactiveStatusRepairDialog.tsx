@@ -264,7 +264,15 @@ export default function InactiveStatusRepairDialog({
       ? t('boxLifecycleRepairUnavailableError')
       : repairRefusalMessage(selectedEntry.refusal, t);
   })();
-  const message = isBusy ? t('saving') : (applyMessage ?? previewMessage);
+  // A refused or failed preview outranks the apply message: after a stale
+  // apply, the reloaded preview may say the repair is no longer possible.
+  const previewBlocks =
+    selectedEntry?.state === 'refused' || selectedEntry?.state === 'failed';
+  const message = isBusy
+    ? t('saving')
+    : previewBlocks
+      ? previewMessage
+      : (applyMessage ?? previewMessage);
   const isError =
     !isBusy &&
     (applyMessage != null ||

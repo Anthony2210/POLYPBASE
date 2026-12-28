@@ -815,6 +815,42 @@ describe('InactiveStatusRepairDialog: refusals and stale history', () => {
     expect(onApplied).toHaveBeenCalledTimes(1);
   });
 
+  it('says the repair is no longer possible when the reloaded preview is refused', async () => {
+    let served = 0;
+    routes.cancel_pair = () => {
+      served += 1;
+      return served === 1
+        ? { status: 200, body: pairPreview }
+        : {
+            status: 409,
+            body: { code: 'inactive_repair_stale', detail: 'No evidence.' },
+          };
+    };
+    const user = userEvent.setup();
+    const onApply = vi.fn().mockRejectedValue(
+      new ApiError(409, '', {
+        code: 'inactive_repair_stale',
+        detail: 'The repair plan changed. Preview it again.',
+      }),
+    );
+    const { onApplied } = renderDialog({ onApply });
+    const submit = screen.getByRole('button', {
+      name: t('boxLifecycleRepairRemoveSubmit'),
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(submit.disabled).toBe(false));
+    await user.click(submit);
+
+    await waitFor(() => expect(served).toBe(2));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        t('boxLifecycleRepairUnavailableError'),
+      ),
+    );
+    expect(submit.disabled).toBe(true);
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
   it('shows the blocking fact of an apply refusal and keeps the dialog open', async () => {
     routes.cancel_pair = { status: 200, body: pairPreview };
     const user = userEvent.setup();
