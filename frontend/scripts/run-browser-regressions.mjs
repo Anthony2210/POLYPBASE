@@ -30,6 +30,7 @@ const required = new Set([
   'Overview draws the reconstructed historical move like the box page',
   'a checkbox is a small mark, not a full-width 44 px field, on desktop',
   'the label hit area reaches 44 px on coarse pointers without enlarging the box',
+  'Chromium reading comments fill the second line when clamped',
 ]);
 let summary;
 
@@ -53,6 +54,7 @@ const files = [
   fileURLToPath(
     new URL('./qa-overview-movements-browser.mjs', import.meta.url),
   ),
+  fileURLToPath(new URL('./qa-reading-comment-browser.mjs', import.meta.url)),
 ];
 for await (const line of run({ files }).compose(observe).compose(spec())) {
   process.stdout.write(line);

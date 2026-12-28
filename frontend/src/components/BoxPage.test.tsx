@@ -2006,6 +2006,98 @@ describe('BoxPage last comment', () => {
     },
   );
 
+  // Two lines hold `budget` graphemes, control included: the measure fits any
+  // content up to that many user-perceived characters.
+  function mockGraphemeBudget(budget: number) {
+    const segmenter = new Intl.Segmenter(undefined, {
+      granularity: 'grapheme',
+    });
+    const count = (value: string) =>
+      Array.from(segmenter.segment(value)).length;
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return count(this.textContent ?? '') > budget ? 80 : 40;
+      });
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(40);
+    return () => {
+      scroll.mockRestore();
+      client.mockRestore();
+    };
+  }
+
+  const control = '… Voir plus';
+  const budget = 80;
+  const room = budget - Array.from(control).length;
+  const family = '👨‍👩‍👧';
+  it.each([
+    [
+      'a short word then a long URL',
+      `Voir https://example.test/${'culture-observation-'.repeat(10)}`,
+      (notes: string) => Array.from(notes).slice(0, room).join(''),
+    ],
+    [
+      'a sentence then a long word crossing line 2',
+      `Counted under the lamp today. Demo${'Polypbase'.repeat(20)}`,
+      (notes: string) => notes.slice(0, room),
+    ],
+    [
+      'Japanese with one early space',
+      `観察 ${'ポリプの観察記録です。'.repeat(10)}`,
+      (notes: string) => Array.from(notes).slice(0, room).join(''),
+    ],
+    [
+      'an emoji at the cut',
+      `${'あ'.repeat(room - 1)}${family}${'い'.repeat(30)}`,
+      () => `${'あ'.repeat(room - 1)}${family}`,
+    ],
+    [
+      'a normal sentence',
+      'Polyps counted under the lamp. '.repeat(8),
+      // Graphemes 0-68 end inside "counted": the cut goes back to its space.
+      (notes: string) => notes.slice(0, notes.lastIndexOf(' ', room)).trimEnd(),
+    ],
+  ])(
+    'fills the second line when it clamps %s',
+    async (_label, notes, expected) => {
+      const restore = mockGraphemeBudget(budget);
+      const consoleError = vi.spyOn(console, 'error');
+      try {
+        const { container } = await renderBoxPageView({
+          box: detailWith([record(1, '2020-03-02', notes)]),
+        });
+        const root = expectComment(container, {
+          notes: notes.trim(),
+          tone: 'current',
+          meta: `Camille MARTIN, ${date('2020-03-02')}`,
+        });
+        const text = root.querySelector('p') as HTMLElement;
+        expect(text.hasAttribute('data-clamped')).toBe(true);
+        const visible = text.querySelector(
+          ':scope > [aria-hidden="true"]',
+        ) as HTMLElement;
+        expect(visible.textContent).toBe(expected(notes));
+        // The visible prefix never ends on half an emoji or a lone surrogate.
+        expect(visible.textContent).not.toMatch(/[\uD800-\uDBFF]$|‍$/u);
+
+        // The paragraph holds phrasing content only; the dialog is portaled.
+        expect(text.querySelector('div, p, section, dialog')).toBeNull();
+        fireEvent.click(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        );
+        const dialog = screen.getByRole('dialog', { name: t('lastComment') });
+        expect(text.contains(dialog)).toBe(false);
+        expect(dialog.parentElement).toBe(document.body);
+        expect(consoleError).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
+        restore();
+      }
+    },
+  );
+
   it('measures again when the card is resized', async () => {
     // Only the comment text's observer is replayed; the chart has its own.
     const callbacks: ResizeObserverCallback[] = [];

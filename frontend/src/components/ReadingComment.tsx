@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import type { Translator } from '../i18n';
+import { clampedPrefix, textGraphemes } from '../utils/clampedText';
 import styles from './ReadingComment.module.css';
 import { TextPopover } from './TextPopover';
 
@@ -84,9 +85,12 @@ export default function ReadingComment({
 }
 
 /**
- * Two lines of text. The hidden measure finds the longest prefix that fits
- * beside the control, so the control remains part of the second line in every
- * browser's inline layout.
+ * Two lines of text. The hidden measure finds the longest prefix, in whole
+ * graphemes, that fits beside the control, so the control remains part of the
+ * second line in every browser's inline layout. A cut inside a short word
+ * goes back to the previous space; a long word is cut where it stops fitting.
+ * The trigger is phrasing content inside the paragraph; its popover renders
+ * in a portal.
  */
 function ClampedText({
   text,
@@ -105,7 +109,7 @@ function ClampedText({
     const node = measureRef.current;
     if (!node) return;
     const measureNode = node;
-    const characters = Array.from(text);
+    const characters = textGraphemes(text);
     const probe = document.createElement('button');
     probe.type = 'button';
     probe.className = styles.more;
@@ -132,12 +136,7 @@ function ClampedText({
         else high = middle - 1;
       }
 
-      let prefix = characters.slice(0, low).join('').trimEnd();
-      if (low < characters.length && !/\s/u.test(characters[low] ?? '')) {
-        const lastSpace = prefix.search(/\s+[^\s]*$/u);
-        if (lastSpace > 0) prefix = prefix.slice(0, lastSpace).trimEnd();
-      }
-      setVisibleText(prefix);
+      setVisibleText(clampedPrefix(characters, low));
       setIsClamped(true);
     }
 
