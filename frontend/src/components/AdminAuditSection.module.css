@@ -1,0 +1,10 @@
+@layer pages {
+  :where(.root):global(.admin-audit-page) {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  :where(.root):global(:where(.admin-audit-page)) {
+    gap: var(--space-4);
+  }
+}
