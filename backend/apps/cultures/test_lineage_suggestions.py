@@ -249,10 +249,15 @@ class LineageSuggestionsApiTests(TestCase):
         s_003 = by_id[box_003.id]
         self.assertEqual(s_003["level"], LEVEL_TO_CHECK)
         self.assertEqual(s_003["reasons"], [REASON_CONTINUING_CANDIDATES])
-        self.assertEqual([c["box"]["id"] for c in s_003["candidates"]], [box_002.id, box_001.id])
+        self.assertEqual(
+            [c["box"]["id"] for c in s_003["candidates"]], [box_002.id, box_001.id]
+        )
         self.assertFalse(s_003["candidates"][0]["is_continuing"])
         self.assertEqual(s_003["candidates"][0]["week_gap"], 1)
-        self.assertEqual(s_003["candidates"][0]["box"]["last_location"], {"id": self.zone_a.id, "name": "Room 15C"})
+        self.assertEqual(
+            s_003["candidates"][0]["box"]["last_location"],
+            {"id": self.zone_a.id, "name": "Room 15C"},
+        )
         self.assertTrue(s_003["candidates"][1]["is_continuing"])
 
         # 3.004 has ONLY 3.001 stopped in window (gap=1), no other continuing box -> probable!
@@ -306,7 +311,12 @@ class LineageSuggestionsApiTests(TestCase):
         self.assertEqual(item["level"], LEVEL_TO_CHECK)
         self.assertEqual(item["reasons"], [REASON_MULTIPLE_STOPPED_CANDIDATES])
         self.assertEqual(len(item["candidates"]), 2)
-        self.assertTrue(all(c["week_gap"] == 0 and not c["is_continuing"] for c in item["candidates"]))
+        self.assertTrue(
+            all(
+                c["week_gap"] == 0 and not c["is_continuing"]
+                for c in item["candidates"]
+            )
+        )
 
     def test_one_mother_with_several_children(self):
         w1 = date(2024, 3, 4)
@@ -323,7 +333,9 @@ class LineageSuggestionsApiTests(TestCase):
         for child in (child_a, child_b):
             self.assertEqual(by_id[child.id]["level"], LEVEL_TO_CHECK)
             self.assertEqual(by_id[child.id]["reasons"], [REASON_SHARED_CANDIDATE])
-            self.assertEqual([c["box"]["id"] for c in by_id[child.id]["candidates"]], [mother.id])
+            self.assertEqual(
+                [c["box"]["id"] for c in by_id[child.id]["candidates"]], [mother.id]
+            )
 
     def test_continuing_mother_by_later_records_and_by_active_status(self):
         w1 = date(2024, 4, 1)
@@ -345,8 +357,12 @@ class LineageSuggestionsApiTests(TestCase):
         self.assertEqual(item1["candidates"][0]["week_gap"], -3)
 
         # Case 2: active mother whose last record is 1 week before child -> has not stopped.
-        mother_active = self.create_box("003", strain=self.other_strain, status=Box.Status.ACTIVE)
-        child_2 = self.create_box("004", strain=self.other_strain, status=Box.Status.ACTIVE)
+        mother_active = self.create_box(
+            "003", strain=self.other_strain, status=Box.Status.ACTIVE
+        )
+        child_2 = self.create_box(
+            "004", strain=self.other_strain, status=Box.Status.ACTIVE
+        )
         self.add_record(mother_active, w1, polyp_count=40)
         self.add_record(child_2, w1 + timedelta(weeks=1), polyp_count=10)
 
@@ -388,8 +404,12 @@ class LineageSuggestionsApiTests(TestCase):
         self.assertEqual(item["reasons"], [REASON_CHILD_FIRST_COUNT_ABOVE_MOTHER])
 
         # Equal count (15 == 15) is allowed and yields probable.
-        mother2 = self.create_box("001", strain=self.other_strain, status=Box.Status.INACTIVE)
-        equal_child = self.create_box("002", strain=self.other_strain, status=Box.Status.ACTIVE)
+        mother2 = self.create_box(
+            "001", strain=self.other_strain, status=Box.Status.INACTIVE
+        )
+        equal_child = self.create_box(
+            "002", strain=self.other_strain, status=Box.Status.ACTIVE
+        )
         self.add_record(mother2, w1, polyp_count=15)
         self.add_record(equal_child, w1 + timedelta(weeks=1), polyp_count=15)
 
@@ -463,7 +483,9 @@ class LineageSuggestionsApiTests(TestCase):
     def test_other_strain_and_other_institution_isolation(self):
         w1 = date(2024, 7, 1)
         # Mother in another strain of same species.
-        other_strain_mother = self.create_box("001", strain=self.other_strain, status=Box.Status.INACTIVE)
+        other_strain_mother = self.create_box(
+            "001", strain=self.other_strain, status=Box.Status.INACTIVE
+        )
         self.add_record(other_strain_mother, w1, polyp_count=30)
 
         # Mother in another institution of the SAME strain, with a foreign zone.
@@ -520,8 +542,12 @@ class LineageSuggestionsApiTests(TestCase):
 
         # Also test cycle prevention: box_a -> box_b recorded in BoxLineage,
         # even if box_b has an earlier record date than box_a, box_b must never be suggested for box_a.
-        box_a = self.create_box("010", strain=self.other_strain, status=Box.Status.ACTIVE)
-        box_b = self.create_box("011", strain=self.other_strain, status=Box.Status.INACTIVE)
+        box_a = self.create_box(
+            "010", strain=self.other_strain, status=Box.Status.ACTIVE
+        )
+        box_b = self.create_box(
+            "011", strain=self.other_strain, status=Box.Status.INACTIVE
+        )
         self.add_record(box_b, w1, polyp_count=20)
         self.add_record(box_a, w1 + timedelta(weeks=1), polyp_count=10)
         BoxLineage.objects.create(parent_box=box_a, child_box=box_b)
@@ -564,8 +590,12 @@ class LineageSuggestionsApiTests(TestCase):
         by_id = self._by_box_id(data)
         self.assertNotIn(merged.id, by_id)
         self.assertEqual(by_id[child.id]["level"], LEVEL_PROBABLE)
-        self.assertEqual([c["box"]["id"] for c in by_id[child.id]["candidates"]], [survivor.id])
-        self.assertEqual(by_id[child.id]["candidates"][0]["box"]["last_record"]["polyp_count"], 30)
+        self.assertEqual(
+            [c["box"]["id"] for c in by_id[child.id]["candidates"]], [survivor.id]
+        )
+        self.assertEqual(
+            by_id[child.id]["candidates"][0]["box"]["last_record"]["polyp_count"], 30
+        )
 
     def test_initial_counts_transferred_boxes_and_week_only_precision(self):
         w1 = date(2024, 10, 7)
@@ -597,9 +627,15 @@ class LineageSuggestionsApiTests(TestCase):
         data = self.get_suggestions().json()
         item = self._by_box_id(data)[child.id]
         self.assertEqual(item["level"], LEVEL_PROBABLE)
-        self.assertEqual(item["box"]["first_record"]["origin"], BiologicalMeasurement.Origin.BOX_CREATION)
+        self.assertEqual(
+            item["box"]["first_record"]["origin"],
+            BiologicalMeasurement.Origin.BOX_CREATION,
+        )
         self.assertEqual(item["box"]["first_record"]["polyp_count"], 20)
-        self.assertEqual(item["box"]["last_record"]["origin"], BiologicalMeasurement.Origin.DIRECT_ENTRY)
+        self.assertEqual(
+            item["box"]["last_record"]["origin"],
+            BiologicalMeasurement.Origin.DIRECT_ENTRY,
+        )
         self.assertEqual(item["box"]["last_record"]["polyp_count"], 35)
         self.assertEqual(
             item["candidates"][0]["box"]["last_record"]["temporal_precision"],
@@ -619,7 +655,9 @@ class LineageSuggestionsApiTests(TestCase):
 
         # Admin in another org they don't belong to
         self.assertEqual(
-            self.get_suggestions(user=self.admin, org=self.other_organization).status_code,
+            self.get_suggestions(
+                user=self.admin, org=self.other_organization
+            ).status_code,
             403,
         )
 
@@ -628,7 +666,9 @@ class LineageSuggestionsApiTests(TestCase):
 
         # Superuser in active org
         self.assertEqual(
-            self.get_suggestions(user=self.superuser, org=self.organization).status_code,
+            self.get_suggestions(
+                user=self.superuser, org=self.organization
+            ).status_code,
             200,
         )
 
@@ -641,8 +681,12 @@ class LineageSuggestionsApiTests(TestCase):
         self.add_record(c1, w1 + timedelta(weeks=1), polyp_count=10)
 
         # Strain 2 (species 2): mother -> no_candidate child (gap 6 weeks)
-        m2 = self.create_box("001", strain=self.other_species_strain, status=Box.Status.INACTIVE)
-        c2 = self.create_box("002", strain=self.other_species_strain, status=Box.Status.ACTIVE)
+        m2 = self.create_box(
+            "001", strain=self.other_species_strain, status=Box.Status.INACTIVE
+        )
+        c2 = self.create_box(
+            "002", strain=self.other_species_strain, status=Box.Status.ACTIVE
+        )
         self.add_record(m2, w1, polyp_count=20)
         self.add_record(c2, w1 + timedelta(weeks=6), polyp_count=10)
 
@@ -737,7 +781,9 @@ class LineageSuggestionsApiTests(TestCase):
                     zone=self.zone_b if b_idx % 2 == 1 else None,
                 )
                 self.add_record(box, w1 + timedelta(weeks=b_idx * 2), polyp_count=30)
-                self.add_record(box, w1 + timedelta(weeks=b_idx * 2 + 1), polyp_count=25)
+                self.add_record(
+                    box, w1 + timedelta(weeks=b_idx * 2 + 1), polyp_count=25
+                )
                 self.add_location(
                     box,
                     self.zone_a,

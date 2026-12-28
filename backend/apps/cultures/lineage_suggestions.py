@@ -160,7 +160,10 @@ def _load_record_bounds(box_ids) -> dict[int, tuple[RecordEndpoint, RecordEndpoi
             last_rows[box_id] = (key, row)
 
     return {
-        box_id: (_row_to_endpoint(first_rows[box_id][1]), _row_to_endpoint(last_rows[box_id][1]))
+        box_id: (
+            _row_to_endpoint(first_rows[box_id][1]),
+            _row_to_endpoint(last_rows[box_id][1]),
+        )
         for box_id in first_rows
     }
 
@@ -310,7 +313,9 @@ def _evaluate_strain(
     return results
 
 
-def load_last_locations_for_boxes(*, organization_id: int, box_ids) -> dict[int, dict | None]:
+def load_last_locations_for_boxes(
+    *, organization_id: int, box_ids
+) -> dict[int, dict | None]:
     """Return latest in-institution location per box in a single query."""
     ids = list(box_ids)
     if not ids:
