@@ -100,8 +100,7 @@ class InactiveStatusReaderIntegrationTests(RepairFixture, TestCase):
         ] + [
             {"kind": event["kind"], "occurred_at": event["occurred_at"]}
             for event in events
-            if event["provenance"] == "box_movement"
-            and event["kind"] == "reactivation"
+            if event["provenance"] == "box_movement" and event["kind"] == "reactivation"
         ]
         self.assertEqual(lineage_node["lifecycle_events"], expected_lineage_events)
         if last_tracked is not None:
