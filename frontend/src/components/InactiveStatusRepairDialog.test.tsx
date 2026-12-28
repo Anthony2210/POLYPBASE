@@ -330,7 +330,13 @@ describe('kept-data sentence', () => {
       null,
       'boxLifecycleRepairKeptNote',
     ],
-  ] as const)('stays true for %s', async (_label, event, route, body, key) => {
+  ] satisfies [
+    string,
+    InactiveStatusRepairEvent,
+    string | null,
+    InactiveStatusRepairPreview | null,
+    Parameters<typeof t>[0],
+  ][])('stays true for %s', async (_label, event, route, body, key) => {
     if (route) routes[route] = { status: 200, body };
     renderDialog({ event });
     await waitFor(() => expect(keptNote()).toBe(t(key)));
