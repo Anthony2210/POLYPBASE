@@ -67,6 +67,8 @@ type MovementDraft = {
   capabilities: ReturnType<typeof movementCorrectionCapabilities>;
   /** Opened on an older movement: its staleness is checked by its own ID. */
   byId: boolean;
+  /** Opened by an Admin on desktop: the day and time fields, kept for the draft's life. */
+  split: boolean;
   /** The Paris day and wall time, kept apart so clearing one never shifts the other. */
   day: string;
   clock: string;
@@ -159,10 +161,10 @@ function MovementCorrectionState({
       zone.id !== draft?.movement.from_thermal_zone?.id,
   );
   // An Admin on desktop edits the day and the time apart; a day in another
-  // ISO week is sent alone and the time field steps aside.
-  const splitDate = Boolean(
-    allowAnotherWeek && isDesktop && draft?.capabilities.date,
-  );
+  // ISO week is sent alone and the time field steps aside. The fields stay as
+  // they opened, so a lost right never swaps them and drops what was typed.
+  const adminAccess = allowAnotherWeek && isDesktop;
+  const splitDate = Boolean(draft?.split);
   const draftDay = draft?.day ?? '';
   const draftClock = draft?.clock ?? '';
   const draftInput = draftDay || draftClock ? `${draftDay}T${draftClock}` : '';
@@ -185,6 +187,11 @@ function MovementCorrectionState({
   const inputError: TranslationKey | null = dayError
     ? 'speciesStrainEditInvalidDate'
     : timeError;
+  // An older movement or another week needs an Admin on desktop. If that right
+  // goes while the draft is open, Save waits and the draft stays as typed.
+  const accessLost = Boolean(
+    draft && !adminAccess && (draft.byId || anotherWeek),
+  );
   const weekBounds = draft?.capabilities.date
     ? parisMovementWeekBounds(draft.movement.moved_at)
     : null;
@@ -224,6 +231,7 @@ function MovementCorrectionState({
       movement: { ...target, to_thermal_zone: destination },
       capabilities: targetCapabilities,
       byId: latest?.id !== target.id,
+      split: Boolean(allowAnotherWeek && isDesktop && targetCapabilities.date),
       day: toParisMovementInput(target.moved_at)?.slice(0, 10) ?? '',
       clock: toParisMovementInput(target.moved_at)?.slice(11) ?? '',
       destination: destination.id,
@@ -324,6 +332,7 @@ function MovementCorrectionState({
       !hasChanges ||
       locked ||
       inputError ||
+      accessLost ||
       busy.current ||
       !isOperationCurrent()
     )
@@ -405,6 +414,11 @@ function MovementCorrectionState({
 
   const feedback = (
     <>
+      {accessLost ? (
+        <p className="measurement-lock-note movement-correction-feedback">
+          {t('movementAdminDesktopOnlyNote')}
+        </p>
+      ) : null}
       {inputError && draft ? (
         <p
           id={`movement-${box.organization.id}-${box.id}-${draft.movement.id}-input-error`}
@@ -659,7 +673,7 @@ function MovementCorrectionState({
             {hasChanges ? (
               <MeasurementSaveButton
                 isDesktop={isDesktop}
-                isDisabled={locked || Boolean(inputError)}
+                isDisabled={locked || Boolean(inputError) || accessLost}
                 isSaving={pending}
                 labels={{
                   hold: t('holdToUpdate'),

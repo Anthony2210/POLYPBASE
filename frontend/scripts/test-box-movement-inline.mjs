@@ -1678,3 +1678,72 @@ test('with a new day and a new destination, After names the destination that is 
     to_thermal_zone_id: 3,
   });
 });
+
+const olderHistory = () =>
+  box({
+    movements: [
+      movement({
+        id: 11,
+        revision: 3,
+        moved_at: '2026-05-04T10:00:00Z',
+        from_thermal_zone: alternative,
+        to_thermal_zone: origin,
+      }),
+      movement({ from_thermal_zone: origin }),
+    ],
+  });
+
+for (const [label, lost] of [
+  ['the window becomes tablet width', { isDesktop: false }],
+  ['the role or institution no longer allows it', { allowAnotherWeek: false }],
+]) {
+  test(`an older-movement draft blocks Save and keeps its text when ${label}`, async () => {
+    const h = editorHarness({ box: olderHistory(), allowAnotherWeek: true });
+    h.openMovement(11);
+    h.change('date', '2026-05-18');
+    h.change('notes', 'Typed note');
+    h.setProps(lost);
+    h.flush();
+    // The same fields stay, with what was typed.
+    assert.equal(h.field('date').props.type, 'date');
+    assert.equal(h.field('date').props.value, '2026-05-18');
+    assert.equal(h.field('notes').props.value, 'Typed note');
+    assert.match(nodeTexts(h), new RegExp(h.t('movementAdminDesktopOnlyNote')));
+    assert.equal(saveButton(h).props.disabled, true);
+    assert.equal(h.button('cancel').props.disabled, false);
+    h.submit();
+    await saveButton(h).props.onClick();
+    await h.settle();
+    assert.equal(h.calls.length, 0);
+    // Access back: the same draft saves.
+    h.setProps({ isDesktop: true, allowAnotherWeek: true });
+    assert.equal(saveButton(h).props.disabled, false);
+    h.submit();
+    await h.settle();
+    assert.deepEqual(plain(h.calls[0][2]), {
+      expected_revision: 3,
+      date: '2026-05-18',
+      notes: 'Typed note',
+    });
+  });
+}
+
+test('a day in another week is blocked once the user is no longer an Admin', async () => {
+  const h = adminDesktop();
+  h.openMovement();
+  h.change('date', '2026-06-22');
+  h.setProps({ allowAnotherWeek: false });
+  assert.equal(h.field('date').props.value, '2026-06-22');
+  assert.match(nodeTexts(h), new RegExp(h.t('movementAdminDesktopOnlyNote')));
+  assert.equal(saveButton(h).props.disabled, true);
+  h.submit();
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  // Back in the recorded week, the latest movement stays correctable as today.
+  h.change('date', '2026-07-08');
+  assert.doesNotMatch(
+    nodeTexts(h),
+    new RegExp(h.t('movementAdminDesktopOnlyNote')),
+  );
+  assert.equal(saveButton(h).props.disabled, false);
+});

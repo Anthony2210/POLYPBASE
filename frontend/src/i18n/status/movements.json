@@ -254,6 +254,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "movementAdminDesktopOnlyNote": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "eac20a112e3597fef1d0fe6d6bb0832fdcf0a45ea712dd4e1b0198f40eb03e9a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "eac20a112e3597fef1d0fe6d6bb0832fdcf0a45ea712dd4e1b0198f40eb03e9a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "066aae68b27f468c1597ea163d10184ecc707e1e8f62c8a735dd12c2d4b1bf43"
+    }
+  },
   "movementAtPeriodBoundaryNote": {
     "fr": {
       "status": "validated",

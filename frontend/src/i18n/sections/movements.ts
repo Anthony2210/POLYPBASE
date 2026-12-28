@@ -74,6 +74,11 @@ export const movements = {
     en: 'This box location has changed. Its information has been refreshed: review it before moving the box again.',
     ja: 'この容器の設置場所が変更されました。情報が更新されたので、再度移動する前に内容を確認してください。',
   },
+  movementAdminDesktopOnlyNote: {
+    fr: 'Seul un administrateur sur ordinateur peut enregistrer cette correction. Votre saisie est conservée ; vous pouvez annuler.',
+    en: 'Only an administrator on a computer can save this correction. Your entry is kept; you can cancel.',
+    ja: 'この修正を保存できるのは、パソコンを使用する管理者のみです。入力内容は保持されています。キャンセルできます。',
+  },
   movementAtPeriodBoundaryNote: {
     fr: 'Coïncide avec une limite de période d’emplacement.',
     en: 'Coincides with a location period boundary.',
