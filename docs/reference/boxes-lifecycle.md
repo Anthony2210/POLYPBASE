@@ -352,6 +352,12 @@ Each child takes the parent's [planned weekday](#planned-weekday) by default. Se
 
 The detailed contract, inspected consumers, and concurrency strategy are in [`../../backend/QUANTITATIVE_SUBCULTURE.md`](annexes/quantitative-subculture.md).
 
+### Family read for the box sheet
+
+`GET /api/boxes/<id>/lineage/` (`lineage_graph.build_lineage_graph`) returns the whole connected family of an authorized box, sisters included, following only stored `BoxLineage` rows whose two boxes belong to the active institution. Traversal is breadth-first from the open box and stops at `max_nodes` (250) with `truncated: true`, so the nearest boxes are kept. The query count is fixed whatever the family size: one scoped query reads the link pairs, the traversal runs in memory, then bulk queries load links, records, locations, and allocations.
+
+Each node keeps its earlier fields and adds `records` (canonical records in chronological order, a bonus record first on its day, `0` kept, a week without a record simply absent, estimate flags and `is_initial`), `first_record_on`, `last_record_on`, `deactivated_on`, and `setpoint_temperature_c` with `setpoint_thermal_zone_name` from the current zone, or from the latest location period when the box has none. A zone of another institution is masked to `null`, and `0.0` is a real setpoint. Each edge adds `allocated_polyps`, the immutable allocation of that very event, `0` included; a legacy event or a `historical_import` link without an event reports `null`, never zero.
+
 Do not infer parentage from similar codes. Date-based lineage suggestions are allowed only as unconfirmed guidance for an Admin to review: a suggestion is never a recorded `BoxLineage` link.
 
 ### Date-based lineage suggestions
