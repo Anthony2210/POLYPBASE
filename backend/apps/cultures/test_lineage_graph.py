@@ -81,13 +81,18 @@ class LineageGraphApiTests(TestCase):
 
     def link(self, parent, child, *, on=date(2026, 3, 2), allocated=None, **kwargs):
         event = None
-        if kwargs.get("relationship_type") != BoxLineage.RelationshipType.HISTORICAL_IMPORT:
+        if (
+            kwargs.get("relationship_type")
+            != BoxLineage.RelationshipType.HISTORICAL_IMPORT
+        ):
             self.sequence += 1
             quantitative = allocated is not None
             event = SubcultureEvent.objects.create(
                 parent_box=parent,
                 event_date=on,
-                occurred_at=datetime(on.year, on.month, on.day, 10, tzinfo=dt_timezone.utc)
+                occurred_at=datetime(
+                    on.year, on.month, on.day, 10, tzinfo=dt_timezone.utc
+                )
                 if quantitative
                 else None,
                 parent_state_sequence=self.sequence if quantitative else None,
@@ -155,7 +160,10 @@ class LineageGraphApiTests(TestCase):
         self.assertEqual(mother_node["setpoint_thermal_zone_name"], "Cold room")
         daughter_node = nodes[daughter.id]
         self.assertEqual(
-            [(row["polyp_count"], row["is_initial"]) for row in daughter_node["records"]],
+            [
+                (row["polyp_count"], row["is_initial"])
+                for row in daughter_node["records"]
+            ],
             [(7, True), (9, False)],
         )
         self.assertEqual(daughter_node["setpoint_temperature_c"], "19.0")
@@ -185,7 +193,9 @@ class LineageGraphApiTests(TestCase):
             relationship_type=BoxLineage.RelationshipType.HISTORICAL_IMPORT,
         )
 
-        edges = {edge["target"]: edge for edge in self.get_graph(mother).json()["edges"]}
+        edges = {
+            edge["target"]: edge for edge in self.get_graph(mother).json()["edges"]
+        }
 
         self.assertEqual(edges[zero_daughter.id]["allocated_polyps"], 0)
         self.assertIsNone(edges[legacy_daughter.id]["allocated_polyps"])
