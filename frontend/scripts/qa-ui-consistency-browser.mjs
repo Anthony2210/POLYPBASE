@@ -367,3 +367,177 @@ test('Overview heading matches the shared page-heading size across phone, tablet
     }
   }
 });
+
+async function measureGroupRects(group) {
+  return group.evaluate((fieldset) => {
+    const rect = (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    const buttons = [...fieldset.querySelectorAll('button')];
+    return {
+      tray: rect(fieldset),
+      buttons: buttons.map((button) => ({
+        label: button.textContent?.trim() ?? '',
+        pressed: button.getAttribute('aria-pressed'),
+        rect: rect(button),
+        style: {
+          bg: getComputedStyle(button).backgroundColor,
+          borderColor: getComputedStyle(button).borderTopColor,
+          borderWidth: getComputedStyle(button).borderTopWidth,
+          fontWeight: Number(getComputedStyle(button).fontWeight),
+        },
+      })),
+      trayBg: getComputedStyle(fieldset).backgroundColor,
+    };
+  });
+}
+
+function assertNoLayoutShift(before, after, context) {
+  for (const key of ['x', 'y', 'width', 'height']) {
+    assert.ok(
+      Math.abs(after.tray[key] - before.tray[key]) < 0.25,
+      `${context}: tray ${key} shifted (${before.tray[key]} -> ${after.tray[key]})`,
+    );
+  }
+  assert.equal(after.buttons.length, before.buttons.length);
+  for (let i = 0; i < before.buttons.length; i++) {
+    for (const key of ['x', 'y', 'width', 'height']) {
+      assert.ok(
+        Math.abs(after.buttons[i].rect[key] - before.buttons[i].rect[key]) <
+          0.25,
+        `${context}: button[${i}] (${before.buttons[i].label}) ${key} shifted (${before.buttons[i].rect[key]} -> ${after.buttons[i].rect[key]})`,
+      );
+    }
+  }
+}
+
+test('SegmentedControl uses one unified style, stays still on selection change, and matches FilterBar height', async (t) => {
+  const desktop = { width: 1440, height: 1000, touch: false };
+
+  // 1. Labels (FilterBar height + zero shift + non-color selected state)
+  const labelsPage = await openApp(t, '/labels', desktop);
+  const labelsGroup = labelsPage.locator('.label-to-print-control fieldset');
+  await labelsGroup.waitFor();
+  const labelsSelectHeight = await labelsPage
+    .locator('.label-filter-fields select')
+    .evaluate((el) => el.getBoundingClientRect().height);
+  const labelsBefore = await measureGroupRects(labelsGroup);
+  assert.ok(
+    Math.abs(labelsBefore.tray.height - labelsSelectHeight) <= 1,
+    `Labels tray height (${labelsBefore.tray.height}) must match FilterBar select (${labelsSelectHeight})`,
+  );
+  const labelsSelected = labelsBefore.buttons.find((b) => b.pressed === 'true');
+  const labelsIdle = labelsBefore.buttons.find((b) => b.pressed === 'false');
+  assert.notEqual(labelsSelected.style.bg, labelsIdle.style.bg);
+  assert.notEqual(
+    labelsSelected.style.borderColor,
+    labelsIdle.style.borderColor,
+    'Selected pill must have a visible border distinct from unselected segments',
+  );
+  assert.ok(
+    labelsSelected.style.fontWeight > labelsIdle.style.fontWeight,
+    'Selected pill must use heavier font weight as a non-color cue',
+  );
+  await labelsGroup.locator('button').nth(1).click();
+  const labelsAfter = await measureGroupRects(labelsGroup);
+  assertNoLayoutShift(labelsBefore, labelsAfter, 'Labels desktop');
+
+  // 2. Locations (FilterBar height + same tray look + zero shift)
+  const zonesPage = await openApp(t, '/zones', desktop);
+  const zonesGroup = zonesPage.locator('.zone-overview fieldset');
+  await zonesGroup.waitFor();
+  const zonesSelectHeight = await zonesPage
+    .locator('.zone-overview select')
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().height);
+  const zonesBefore = await measureGroupRects(zonesGroup);
+  assert.equal(zonesBefore.trayBg, labelsBefore.trayBg);
+  assert.ok(
+    Math.abs(zonesBefore.tray.height - zonesSelectHeight) <= 1,
+    `Locations tray height (${zonesBefore.tray.height}) must match FilterBar select (${zonesSelectHeight})`,
+  );
+  await zonesGroup.locator('button').nth(1).click();
+  const zonesAfter = await measureGroupRects(zonesGroup);
+  assertNoLayoutShift(zonesBefore, zonesAfter, 'Locations desktop');
+
+  // 3. Profile preferences (same tray look + zero shift)
+  const profilePage = await openApp(t, '/profile', desktop);
+  const profileGroup = profilePage.locator('.profile-page fieldset').first();
+  await profileGroup.waitFor();
+  const profileBefore = await measureGroupRects(profileGroup);
+  assert.equal(profileBefore.trayBg, labelsBefore.trayBg);
+  await profileGroup.locator('button').nth(1).click();
+  const profileAfter = await measureGroupRects(profileGroup);
+  assertNoLayoutShift(profileBefore, profileAfter, 'Profile desktop');
+
+  // 4. Home search filter (same tray look + keyboard + zero shift)
+  const homePage = await openApp(t, '/', desktop);
+  const searchGroup = homePage.locator('.box-search-controls fieldset');
+  await searchGroup.waitFor();
+  const searchBefore = await measureGroupRects(searchGroup);
+  assert.equal(searchBefore.trayBg, labelsBefore.trayBg);
+  await searchGroup.locator('button[aria-pressed="true"]').focus();
+  await homePage.keyboard.press('ArrowRight');
+  const searchAfter = await measureGroupRects(searchGroup);
+  assertNoLayoutShift(searchBefore, searchAfter, 'Home search desktop');
+  assert.equal(searchAfter.buttons[1].pressed, 'true');
+
+  // 5. Overview weekday picker (same tray look + compact inline + zero shift)
+  const overviewPage = await openApp(t, '/overview', desktop);
+  await overviewPage.locator('.overview-edit-action').click();
+  const weekdayGroup = overviewPage.locator('.overview-page fieldset').first();
+  await weekdayGroup.waitFor();
+  const weekdayBefore = await measureGroupRects(weekdayGroup);
+  assert.equal(weekdayBefore.trayBg, labelsBefore.trayBg);
+  await weekdayGroup.locator('button').nth(3).click();
+  const weekdayAfter = await measureGroupRects(weekdayGroup);
+  assertNoLayoutShift(weekdayBefore, weekdayAfter, 'Overview weekday picker');
+});
+
+test('SegmentedControl reaches 44 px touch targets on phone and tablet', async (t) => {
+  const phone = { width: 390, height: 844, touch: true };
+  const tablet = { width: 768, height: 600, touch: true };
+
+  for (const [label, path, setup] of [
+    ['phone Profile', '/profile'],
+    ['phone Labels', '/labels'],
+    ['phone Locations', '/zones'],
+    [
+      'phone Search',
+      '/',
+      async (page) => {
+        await page.getByText('Recherche', { exact: true }).first().click();
+      },
+    ],
+  ]) {
+    const page = await openApp(t, path, phone);
+    if (setup) await setup(page);
+    const group = page.locator('fieldset').first();
+    await group.waitFor();
+    const metrics = await measureGroupRects(group);
+    for (const button of metrics.buttons) {
+      assert.ok(
+        button.rect.height >= 44,
+        `${label}: button "${button.label}" height is ${button.rect.height}px, expected >= 44px`,
+      );
+    }
+  }
+
+  for (const [label, path] of [
+    ['tablet Labels', '/labels'],
+    ['tablet Locations', '/zones'],
+    ['tablet Search', '/'],
+  ]) {
+    const page = await openApp(t, path, tablet);
+    const group = page.locator('fieldset').first();
+    await group.waitFor();
+    const metrics = await measureGroupRects(group);
+    for (const button of metrics.buttons) {
+      assert.ok(
+        button.rect.height >= 44,
+        `${label}: button "${button.label}" height is ${button.rect.height}px, expected >= 44px`,
+      );
+    }
+  }
+});

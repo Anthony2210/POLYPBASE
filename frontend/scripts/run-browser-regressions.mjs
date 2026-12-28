@@ -39,6 +39,8 @@ const required = new Set([
   'a checkbox is a small mark, not a full-width 44 px field, on desktop',
   'the label hit area reaches 44 px on coarse pointers without enlarging the box',
   'Overview heading matches the shared page-heading size across phone, tablet and desktop',
+  'SegmentedControl uses one unified style, stays still on selection change, and matches FilterBar height',
+  'SegmentedControl reaches 44 px touch targets on phone and tablet',
 ]);
 let summary;
 

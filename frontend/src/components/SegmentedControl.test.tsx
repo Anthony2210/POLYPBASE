@@ -106,4 +106,69 @@ describe('SegmentedControl', () => {
     await user.click(segments()[1]);
     expectSelection('inactive');
   });
+
+  it('prevents pointer and keyboard changes when disabled', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        label="Box status"
+        options={options}
+        value="active"
+        disabled
+        onChange={onChange}
+      />,
+    );
+
+    const group = screen.getByRole('group', { name: 'Box status' });
+    expect((group as HTMLFieldSetElement).disabled).toBe(true);
+    for (const button of segments()) {
+      expect(button.matches(':disabled')).toBe(true);
+    }
+
+    await user.click(segments()[1]);
+    await user.keyboard('{arrowright}');
+    expect(onChange).not.toHaveBeenCalled();
+    expectSelection('active');
+  });
+
+  it('moves focus without selecting in manual mode until activated', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        label="Weekday"
+        options={[
+          { value: '1', label: 'L', ariaLabel: 'lundi' },
+          { value: '2', label: 'M', ariaLabel: 'mardi' },
+          { value: 'none', label: 'aucun jour', ariaLabel: 'Aucun jour prévu' },
+        ]}
+        value="1"
+        compact
+        inline
+        manual
+        onChange={onChange}
+      />,
+    );
+
+    const buttons = segments();
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'lundi',
+      'mardi',
+      'Aucun jour prévu',
+    ]);
+    expect(buttons.map((b) => b.getAttribute('data-label'))).toEqual([
+      'L',
+      'M',
+      'aucun jour',
+    ]);
+
+    buttons[0].focus();
+    await user.keyboard('{arrowright}');
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith('2');
+  });
 });

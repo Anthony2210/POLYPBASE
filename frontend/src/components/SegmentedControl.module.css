@@ -1,29 +1,54 @@
 @layer components {
-  /* Tray height follows the search input of the bar it sits in: contexts
-     override --segmented-control-height (default: the .search-field input). */
+  /* Recessed segmented tray with concentric radii and an elevated active pill.
+     Contexts override --segmented-control-height (total tray height, matching
+     adjacent FilterBar controls) or --segmented-control-button-height (button
+     height, e.g. nested inside a search surface). */
   .control {
     display: flex;
     min-inline-size: 0;
-    min-block-size: var(--segmented-control-height, 42px);
+    min-block-size: var(--segmented-control-height, auto);
     margin: 0;
-    padding: 0;
-    border: 1px solid var(--color-line);
+    gap: var(--space-half);
+    padding: var(--space-half);
+    border: 1px solid var(--color-line-soft);
     border-radius: var(--radius-sm);
-    background: var(--color-surface-subtle);
+    background: var(--color-page);
   }
 
   .control button {
     flex: 1 0 auto;
-    min-block-size: calc(var(--segmented-control-height, 42px) - 2px);
-    padding-inline: var(--space-3);
-    border: 0;
-    border-radius: calc(var(--radius-sm) - 1px);
+    display: inline-grid;
+    grid-template-rows: 1fr 0;
+    place-items: center;
+    min-block-size: var(
+      --segmented-control-button-height,
+      calc(var(--segmented-control-height, 38px) - 6px)
+    );
+    padding-inline: var(--space-2-5);
+    border: 1px solid transparent;
+    border-radius: var(--radius-xs);
     background: transparent;
-    color: var(--color-ink-soft);
-    font-size: var(--font-size-ui-080);
-    font-weight: var(--font-weight-semibold-strong);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-semibold);
     white-space: nowrap;
     cursor: pointer;
+    transition:
+      background var(--transition-fast),
+      border-color var(--transition-fast),
+      color var(--transition-fast);
+  }
+
+  /* Reserve the selected bold label width so switching segments never shifts layout. */
+  .control button::after {
+    content: attr(data-label) / "";
+    grid-area: 2 / 1;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+    font-weight: var(--font-weight-bold);
   }
 
   .compact {
@@ -44,73 +69,46 @@
     flex-wrap: wrap;
   }
 
-  /* Recessed variant for search bars: sits inside a white search surface with
-     concentric radii and no hard vertical dividers between segments. */
-  .embedded {
-    min-block-size: auto;
-    gap: var(--space-half);
-    padding: var(--space-half);
-    border: 1px solid var(--color-line-soft);
-    border-radius: var(--radius-sm);
-    background: var(--color-page);
-  }
-
-  .embedded button {
-    min-block-size: var(--segmented-control-button-height, var(--space-8));
-    padding-inline: var(--space-2-5);
-    border: 1px solid transparent;
-    border-radius: var(--radius-xs);
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-078);
-    font-weight: var(--font-weight-semibold);
-    transition:
-      background var(--transition-fast),
-      border-color var(--transition-fast),
-      color var(--transition-fast);
-  }
-
-  /* Segment separators keep the tray reading as one control. */
-  .control button + button {
-    border-inline-start: 1px solid var(--color-line);
-  }
-
-  .embedded button + button {
-    border-inline-start: 0;
-  }
-
-  .compact:where(:not(.inline)) button:nth-child(4n + 1) {
-    border-inline-start: 0;
-  }
-
-  .compact:where(:not(.inline)) button:nth-child(n + 5) {
-    border-block-start: 1px solid var(--color-line);
-  }
-
-  .control button:hover:where(:enabled) {
-    background: var(--color-primary-faint);
-    color: var(--color-primary-hover);
-  }
-
-  .control button[aria-pressed="true"] {
-    background: var(--color-primary-soft);
-    color: var(--color-primary-hover);
-    font-weight: var(--font-weight-heavy);
-  }
-
   .control button:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: -2px;
   }
 
-  .embedded button:hover:where(:enabled):not([aria-pressed="true"]) {
+  .control button[aria-pressed="true"] {
+    background: var(--color-surface);
+    border-color: var(--color-line-strong);
+    color: var(--color-primary-hover);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .control button:hover:where(:enabled):not([aria-pressed="true"]) {
     background: var(--color-surface-subtle);
     color: var(--color-ink-soft);
   }
 
-  .embedded button[aria-pressed="true"] {
-    background: var(--color-surface);
-    border-color: var(--color-line);
-    color: var(--color-primary-hover);
-    font-weight: var(--font-weight-bold);
+  .control:disabled {
+    cursor: not-allowed;
+  }
+
+  @media (forced-colors: active) {
+    .control button[aria-pressed="true"] {
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+  }
+}
+
+@layer responsive {
+  @media (pointer: coarse) {
+    .control button {
+      min-block-size: max(
+        var(--control-height-base),
+        var(
+          --segmented-control-button-height,
+          calc(var(--segmented-control-height, var(--control-height)) - 6px)
+        )
+      );
+    }
   }
 }

@@ -22,7 +22,6 @@ export default function BoxSearchFilterControl({
       ]}
       value={value}
       onChange={onChange}
-      variant="embedded"
     />
   );
 }
