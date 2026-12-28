@@ -3090,6 +3090,33 @@
           "text_sha256": "e632b7997a2274a0be664ecbf719520dd11439f289c59c40c5a50f951df0b919"
         }
       }
+    },
+    {
+      "id": "invitation-link",
+      "domain": "accounts",
+      "fr": "Lien d’invitation",
+      "en": "Invitation link",
+      "ja": "招待リンク",
+      "context": "The one-time link in an invitation email that lets a newly created account choose its password.",
+      "usage": "Describe it as one-time and valid 24 hours; distinguish it from a password change link. The inviter chooses the email language.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "213a4eff9dcb3bd08c3c484b949fe1153592b814120ded75215e0a5b61350cff",
+          "text_sha256": "213a4eff9dcb3bd08c3c484b949fe1153592b814120ded75215e0a5b61350cff"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "213a4eff9dcb3bd08c3c484b949fe1153592b814120ded75215e0a5b61350cff",
+          "text_sha256": "88c3be35063553d5af8344dc9dca2959c8744c09a2ed9c00c2df90de1bff6ec1"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "88c3be35063553d5af8344dc9dca2959c8744c09a2ed9c00c2df90de1bff6ec1",
+          "text_sha256": "6af02962f17a41adfed86698dcc90cc6c53687720005e8c44738b28f0742a8ba"
+        }
+      }
     }
   ]
 }
