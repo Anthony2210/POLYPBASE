@@ -3390,6 +3390,9 @@ export default function App() {
     );
     assertCurrent();
     const publication = commit(boxId);
+    // The box is published as soon as it is read: a failed locations read
+    // never holds it back, and its recovery reads the locations alone.
+    let detailPublished = false;
     await refreshAfterMutation(
       async () => {
         const {
@@ -3397,16 +3400,19 @@ export default function App() {
           setData,
           assertCurrent: assertReadCurrent,
         } = getOperationRequests(operationGeneration);
-        const [detail] = await Promise.all([
-          apiGet<BoxDetail>(`/api/boxes/${boxId}/`),
-          refreshZones('/api/thermal-zones/'),
-        ]);
-        assertReadCurrent();
-        setData((current) => ({
-          ...mergeBoxDetail(current, detail),
-          overview: null,
-          exportOptions: null,
-        }));
+        const zones = refreshZones('/api/thermal-zones/');
+        zones.catch(() => {});
+        if (!detailPublished) {
+          const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
+          assertReadCurrent();
+          setData((current) => ({
+            ...mergeBoxDetail(current, detail),
+            overview: null,
+            exportOptions: null,
+          }));
+          detailPublished = true;
+        }
+        await zones;
       },
       assertCurrent,
       publication.isCurrent,
