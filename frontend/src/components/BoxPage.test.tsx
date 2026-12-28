@@ -2033,17 +2033,17 @@ describe('BoxPage last comment', () => {
       box: detailWith([record(1, '2020-03-02', 'Latest demo comment.')]),
     });
     const mark = within(commentRoot(container)).getByRole('button', {
-      name: 'Commentaire du dernier relevé',
+      name: 'Observation du dernier relevé',
     });
     act(() => mark.focus());
     expect(screen.getByRole('tooltip').textContent).toBe(
-      'Commentaire du dernier relevé',
+      'Observation du dernier relevé',
     );
     act(() => mark.blur());
     expect(screen.queryByRole('tooltip')).toBeNull();
     fireEvent.click(mark);
     expect(screen.getByRole('tooltip').textContent).toBe(
-      'Commentaire du dernier relevé',
+      'Observation du dernier relevé',
     );
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).toBeNull();
@@ -2069,7 +2069,7 @@ describe('BoxPage last comment', () => {
     expect(spokenText(text)).toBe(notes);
     expect(meta.textContent).toBe('Camille MARTIN、2026年11月16日');
     expect(
-      within(root).getByRole('button', { name: '最新の測定記録のコメント' }),
+      within(root).getByRole('button', { name: '最新の測定記録の観察' }),
     ).toBeDefined();
   });
 

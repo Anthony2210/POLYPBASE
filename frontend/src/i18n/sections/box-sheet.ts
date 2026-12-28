@@ -21,9 +21,9 @@ export const boxSheet = {
     ja: '{name}、{date}',
   },
   boxCommentFromLatestRecord: {
-    fr: 'Commentaire du dernier relevé',
-    en: 'Comment from the latest record',
-    ja: '最新の測定記録のコメント',
+    fr: 'Observation du dernier relevé',
+    en: 'Observation on the latest record',
+    ja: '最新の測定記録の観察',
   },
   boxDetailsAllAuthors: {
     fr: 'Tous les auteurs',
@@ -88,7 +88,7 @@ export const boxSheet = {
   boxDetailsSearchPlaceholder: {
     fr: 'Observation, emplacement ou code de boîte',
     en: 'Observation, location or box code',
-    ja: '観察メモ、設置場所、容器コード',
+    ja: '観察、設置場所、容器コード',
   },
   boxDetailsShowMore: {
     fr: 'Afficher {count} événements de plus',
@@ -441,8 +441,8 @@ export const boxSheet = {
     ja: '記録日なし',
   },
   observationPlaceholder: {
-    fr: 'Note rapide pour le laboratoire',
-    en: 'Quick lab note',
+    fr: 'Observation pour le laboratoire',
+    en: 'Observation for the laboratory',
     ja: '飼育メモ',
   },
   plannedWeekdayForbidden: {

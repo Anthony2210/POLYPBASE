@@ -114,6 +114,34 @@ beforeEach(() => {
 });
 
 describe('AuditJournalView', () => {
+  it('labels measurement text as an observation and box text as a note', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({ details: { note: 'Measurement observation' } }),
+          makeEntry({
+            action_code: 'box_created',
+            group: 'boxes',
+            sentence_key: 'auditActionBoxCreatedText',
+            details: { note: 'Box note' },
+          }),
+        ],
+      }),
+    );
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+    await screen.findByText('Measurement observation');
+    expect(screen.getByText('Observation', { exact: true })).toBeTruthy();
+    expect(screen.getByText('Note', { exact: true })).toBeTruthy();
+  });
+
   it('renders admin rows with day count, author labels, box link with formerly, italic species, zero value, and DNA proof link', async () => {
     const onOpenBoxByCode = vi.fn();
     vi.mocked(apiGet).mockResolvedValueOnce(

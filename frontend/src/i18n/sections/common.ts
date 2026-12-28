@@ -74,11 +74,6 @@ export const common = {
     en: 'Clear filters',
     ja: 'フィルターをクリア',
   },
-  commonComment: {
-    fr: 'Commentaire',
-    en: 'Comment',
-    ja: 'コメント',
-  },
   commonConfirmQualification: {
     fr: 'Confirmer la qualification',
     en: 'Confirm qualification',

@@ -3734,15 +3734,15 @@
   "auditJournalPersonalSearchPlaceholder": {
     "fr": {
       "status": "ai",
-      "source_sha256": "611fb172aabcb2490222511cf6005528eb7509f196fb44b53b52e769cebb64fa"
+      "source_sha256": "66bda8b7b61e7e940a6ec9718c4b32bb9d336481fcb3348bf1b512aa37fa4464"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "611fb172aabcb2490222511cf6005528eb7509f196fb44b53b52e769cebb64fa"
+      "source_sha256": "66bda8b7b61e7e940a6ec9718c4b32bb9d336481fcb3348bf1b512aa37fa4464"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "49937dc9c0ac2be0d75c7d897793abd86d0278c8a175ef10046dd3be84b15210"
+      "source_sha256": "659d69975df1e58896d008a9873ee809b880a3e3f0e0b16e031d9d771c0d7c48"
     }
   },
   "auditJournalPersonalTitle": {
@@ -3818,15 +3818,15 @@
   "auditJournalSearchPlaceholder": {
     "fr": {
       "status": "ai",
-      "source_sha256": "acaacf1ba6839e69a49c11d5abe7d804e12dab18d7d3815400e0fb4e1aa81378"
+      "source_sha256": "80701c13c780df85137e8947b84e9936b0b102320c98c00bd68a44ca6c220bac"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "acaacf1ba6839e69a49c11d5abe7d804e12dab18d7d3815400e0fb4e1aa81378"
+      "source_sha256": "80701c13c780df85137e8947b84e9936b0b102320c98c00bd68a44ca6c220bac"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "4a825eeb1223593a773cc561b3a755be739e85296638ffbc33e652d778c9cf59"
+      "source_sha256": "3533260efe84721a2edaac69aa81fde7f3c1d8620cc94969c6e918ebbefe06bb"
     }
   },
   "auditJournalShortcutsLabel": {

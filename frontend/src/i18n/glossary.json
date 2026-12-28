@@ -1611,27 +1611,54 @@
     {
       "id": "record-comment",
       "domain": "records",
-      "fr": "Commentaire",
-      "en": "Comment",
-      "ja": "コメント",
-      "context": "Free text saved with a biological record by the person who made it, shown on the box card and in the record history.",
-      "usage": "Use for the text attached to one record. Do not use for the box note in the header, a separate permanent text about the box.",
+      "fr": "Observation",
+      "en": "Observation",
+      "ja": "観察",
+      "context": "Text attached to a record or measurement.",
+      "usage": "Use for free text attached to a record or measurement, including salinity. Do not use for other free text.",
       "forbidden": [],
       "review": {
         "fr": {
           "status": "ai",
-          "source_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6",
-          "text_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6"
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57"
         },
         "en": {
           "status": "ai",
-          "source_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6",
-          "text_sha256": "44f5e3fbec57be75ebfb2e42caf7f5ee1542f84748a0380b6f20238c4a257e1b"
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57"
         },
         "ja": {
           "status": "ai",
-          "source_sha256": "44f5e3fbec57be75ebfb2e42caf7f5ee1542f84748a0380b6f20238c4a257e1b",
-          "text_sha256": "6b9190f59aa3a51fcced55744fead599f764c81e4a51d12c2e97af8e7ab31284"
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "74c7a3e6cac2aeb61de29ef761083ab03886faa7c7b3e20d06ae9dede2819bd6"
+        }
+      }
+    },
+    {
+      "id": "free-text-note",
+      "domain": "records",
+      "fr": "Note",
+      "en": "Note",
+      "ja": "メモ",
+      "context": "Free text attached to an entity or event other than a record or measurement.",
+      "usage": "Use for box, movement, subculture, lifecycle, assignment, and donation text.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "99fa5c96e07ec49d52fb7da88d13cbe24a791fbc26775be2549708d75c4a3fa1"
         }
       }
     },
