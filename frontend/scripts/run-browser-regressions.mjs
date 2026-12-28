@@ -38,6 +38,7 @@ const required = new Set([
   'Overview draws the reconstructed historical move like the box page',
   'a checkbox is a small mark, not a full-width 44 px field, on desktop',
   'the label hit area reaches 44 px on coarse pointers without enlarging the box',
+  'Overview heading matches the shared page-heading size across phone, tablet and desktop',
 ]);
 let summary;
 
@@ -61,6 +62,7 @@ const files = [
   fileURLToPath(
     new URL('./qa-overview-movements-browser.mjs', import.meta.url),
   ),
+  fileURLToPath(new URL('./qa-ui-consistency-browser.mjs', import.meta.url)),
 ];
 for await (const line of run({ files }).compose(observe).compose(spec())) {
   process.stdout.write(line);

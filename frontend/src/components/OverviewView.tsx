@@ -522,7 +522,7 @@ export default function OverviewView({
   return (
     <>
       <section className={`overview-page overview-screen ${styles.root}`}>
-        <header className="overview-heading">
+        <header className="page-heading overview-heading">
           <h1>{t('overview')}</h1>
           {actions}
         </header>

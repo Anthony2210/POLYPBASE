@@ -348,3 +348,11 @@
     }
   }
 }
+
+@layer responsive {
+  /* Keep .overview-page's own grid gap as the single space below the Overview
+     heading when .page-heading h1 applies its touch bottom margin. */
+  :where(.root) :global(.page-heading.overview-heading h1) {
+    margin: 0;
+  }
+}

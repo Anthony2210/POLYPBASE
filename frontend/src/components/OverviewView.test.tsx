@@ -1152,3 +1152,15 @@ it('combines species, location and search with plain select values', async () =>
   );
   expect(visibleCodes()).toHaveLength(6);
 });
+
+it('uses the shared page-heading wrapper for the Overview title', () => {
+  render(<OverviewView {...props} overview={overview} />);
+  const heading = screen.getByRole('heading', {
+    level: 1,
+    name: props.t('overview'),
+  });
+  const header = heading.closest('header');
+  expect(header).not.toBeNull();
+  expect(header?.classList.contains('page-heading')).toBe(true);
+  expect(header?.classList.contains('overview-heading')).toBe(true);
+});
