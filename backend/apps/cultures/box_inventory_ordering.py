@@ -1,6 +1,7 @@
 """Ordering rules for the displayed columns of the administration inventory."""
 
 import re
+import unicodedata
 
 from django.db.models import (
     BigIntegerField,
@@ -37,6 +38,14 @@ MEASUREMENT_COUNTS = {"latest_polyps": "polyp_count", "latest_ephyrae": "ephyrae
 # and a temperature in the middle of a name stay part of the location name.
 TEMPERATURE_SUFFIX = re.compile(r"(?:^|\s+)[+-]?[0-9]+(?:[.,][0-9]+)?\s*°?\s*c\s*\Z")
 DIGIT_RUN = re.compile(r"[0-9]+")
+# Combining Diacritical Marks only: Japanese (han)dakuten (U+3099, U+309A)
+# stay significant, so か and が remain distinct.
+LATIN_ACCENT = re.compile("[̀-ͯ]")
+
+
+def _without_latin_accents(value):
+    decomposed = unicodedata.normalize("NFKD", value)
+    return unicodedata.normalize("NFC", LATIN_ACCENT.sub("", decomposed))
 
 
 def parse_inventory_ordering(query_params):
@@ -146,11 +155,14 @@ def _location_ranks(database, organization_ids, *, descending):
     keys = {}
     for zone_id, name, temperature in zones:
         full_name = name.casefold()
-        base_name = _natural_key(TEMPERATURE_SUFFIX.sub("", full_name))
+        base_name = TEMPERATURE_SUFFIX.sub("", full_name)
+        # Compare base names alphabetically without Latin accents, then break
+        # ties with the accented base so "Etuve" and "Étuve" stay distinct.
         # Reverse the null marker as well as the sort so a missing setpoint
         # always follows known setpoints within the same base name.
         keys[zone_id] = (
-            base_name,
+            _natural_key(_without_latin_accents(base_name)),
+            _natural_key(base_name),
             (temperature is None) != descending,
             temperature,
             full_name,

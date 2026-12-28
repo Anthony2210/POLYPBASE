@@ -231,8 +231,6 @@ class AdminBoxInventoryOrderingTests(TestCase):
         self.assert_order(
             "location",
             temperature_only,
-            folded_short,
-            folded_long,
             cool,
             warm,
             same,
@@ -240,10 +238,14 @@ class AdminBoxInventoryOrderingTests(TestCase):
             unknown,
             middle,
             ten,
+            folded_short,
+            folded_long,
             absent,
         )
         self.assert_order(
             "-location",
+            folded_long,
+            folded_short,
             ten,
             middle,
             other_warm,
@@ -251,11 +253,20 @@ class AdminBoxInventoryOrderingTests(TestCase):
             same,
             cool,
             unknown,
-            folded_long,
-            folded_short,
             temperature_only,
             absent,
         )
+
+    def test_location_ignores_latin_accents_then_breaks_ties_on_them(self):
+        etuve_accented = self.box("LAB-1.1", thermal_zone=self.zone("Étuve", 30))
+        frigo = self.box("LAB-1.2", thermal_zone=self.zone("Frigo", 4))
+        etuve = self.box("LAB-1.3", thermal_zone=self.zone("Etuve", 30))
+        entree = self.box("LAB-1.4", thermal_zone=self.zone("Entrée", 20))
+        # Dakuten (U+3099) is not a Latin accent: が must not fold into か.
+        ga = self.box("LAB-1.5", thermal_zone=self.zone("が", 10))
+        ka = self.box("LAB-1.6", thermal_zone=self.zone("か", 10))
+        self.assert_order("location", entree, etuve, etuve_accented, frigo, ka, ga)
+        self.assert_order("-location", ga, ka, frigo, etuve_accented, etuve, entree)
 
     def test_location_with_no_scoped_zones_keeps_box_pk_order(self):
         foreign_zone = self.zone("A 15C", 15, organization=self.other_organization)
