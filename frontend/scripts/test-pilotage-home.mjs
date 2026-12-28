@@ -20,11 +20,26 @@ const appSource = readSource('../src/App.tsx');
 const pilotageSource = readSource('../src/components/PilotageView.tsx');
 const suggestionSource = readSource('../src/components/SuggestionList.tsx');
 const createBoxSource = readSource('../src/components/CreateBoxPanel.tsx');
-const pilotageCss = readSource('../src/styles/pages/pilotage.css');
+const readCss = (path) => globalSelectorText(readSource(path));
+const pilotageCss = readCss('../src/components/PilotageView.module.css');
+const headingCss = readCss('../src/App.module.css');
+const resultCss = readCss('../src/components/BoxSearchResults.module.css');
+const recentCss = readCss('../src/components/RecentAccessList.module.css');
+const listCss = readCss('../src/components/LookupList.module.css');
 const createBoxCss = globalSelectorText(
   readSource('../src/components/CreateBoxPanel.module.css'),
 );
 const layoutCss = readSource('../src/styles/layout.css');
+const migratedCss = [
+  pilotageCss,
+  headingCss,
+  resultCss,
+  recentCss,
+  listCss,
+  createBoxCss,
+  readCss('../src/components/SearchField.module.css'),
+  readCss('../src/components/TabletQrScanner.module.css'),
+].join('\n');
 
 function loadTypeScript(relativePath) {
   const source = readSource(relativePath);
@@ -158,17 +173,20 @@ test('desktop and tablet use one in-flow semantic result surface', () => {
     pilotageSource,
     /desktop-suggestion-slot|tablet-search-panel/,
   );
-  assert.match(pilotageSource, /className="pilotage-search-surface"/);
+  assert.match(
+    pilotageSource,
+    /className=\{`pilotage-search-surface \$\{resultStyles\.root\}`\}/,
+  );
   assert.match(
     pilotageCss,
     /\.pilotage-search-surface\s*\{[^}]*display:\s*grid[^}]*gap:\s*0[^}]*border:\s*1px solid var\(--color-line-strong\)/s,
   );
   assert.match(
-    pilotageCss,
+    resultCss,
     /\.pilotage-search-surface \.suggestion-panel\s*\{[^}]*border-top:\s*1px solid var\(--color-line\)/s,
   );
   assert.doesNotMatch(
-    pilotageCss,
+    migratedCss,
     /\.suggestion-list\s*\{[^}]*overflow-y:\s*auto/s,
   );
   assert.match(
@@ -183,13 +201,13 @@ test('desktop and tablet use one in-flow semantic result surface', () => {
     suggestionSource,
     /<span className="suggestion-chevron"[^>]*>›<\/span>/,
   );
-  assert.doesNotMatch(pilotageCss, /\.desktop-suggestion-slot/);
+  assert.doesNotMatch(migratedCss, /\.desktop-suggestion-slot/);
 });
 
 test('desktop and tablet create boxes from the shared page header and reused modal form', () => {
   assert.match(
     appSource,
-    /<header\s+className=\{\s*activeTab === 'pilotage'\s*\?\s*'page-heading pilotage-page-heading'/,
+    /<header\s+className=\{\s*activeTab === 'pilotage'\s*\?\s*`page-heading pilotage-page-heading \$\{styles\.root\}`/,
   );
   assert.match(
     appSource,
@@ -202,7 +220,7 @@ test('desktop and tablet create boxes from the shared page header and reused mod
   );
   assert.match(
     createBoxSource,
-    /className="create-box-modal"[\s\S]*?role="dialog"[\s\S]*?aria-modal="true"/,
+    /className=\{`create-box-modal \$\{styles\.root\}`\}[\s\S]*?role="dialog"[\s\S]*?aria-modal="true"/,
   );
   assert.equal(
     (createBoxSource.match(/<form\s+className="create-box-form"/g) ?? [])
@@ -235,27 +253,27 @@ test('desktop and tablet create boxes from the shared page header and reused mod
 
 test('landscape tablet result rows retain room for every operational column', () => {
   assert.match(
-    pilotageCss,
+    resultCss,
     /\.pilotage-search-surface \.suggestion-row\s*\{\s*grid-template-columns:\s*minmax\(140px, 1\.1fr\) minmax\(150px, 1\.2fr\) minmax\(\s*140px,\s*1fr\s*\) minmax\(95px, 0?\.7fr\) 20px;/,
   );
 });
 
 test('Pilotage title and recent box codes keep the shared visual hierarchy', () => {
-  assert.doesNotMatch(pilotageCss, /\.pilotage-page-heading h1/);
+  assert.doesNotMatch(migratedCss, /\.pilotage-page-heading h1/);
   assert.match(
-    pilotageCss,
+    headingCss,
     /\.pilotage-page-heading\s*\{[^}]*align-items:\s*baseline[^}]*justify-content:\s*space-between/s,
   );
   assert.match(
-    pilotageCss,
+    recentCss,
     /\.recent-box-heading strong\s*\{[^}]*overflow:\s*visible[^}]*overflow-wrap:\s*anywhere[^}]*text-overflow:\s*clip[^}]*white-space:\s*normal/s,
   );
 });
 
 test('Pilotage heading reuses the shared page frame without a page-specific offset', () => {
-  assert.doesNotMatch(pilotageCss, /\.workspace:has\(\.pilotage-flow\)/);
+  assert.doesNotMatch(migratedCss, /\.workspace:has\(\.pilotage-flow\)/);
   assert.doesNotMatch(
-    pilotageCss,
+    migratedCss,
     /\.pilotage-page-heading\s*\{[^}]*(padding|margin)/s,
   );
   assert.match(layoutCss, /\.workspace\s*\{[^}]*padding:\s*var\(--space-8\)/s);
@@ -291,7 +309,7 @@ test('desktop and tablet result rows show only the canonical box code and specie
     /<strong>\{box\.species\.scientific_name\}<\/strong>/,
   );
   assert.doesNotMatch(
-    pilotageCss,
+    migratedCss,
     /\.suggestion-identity, \.suggestion-context\) small/,
   );
 });

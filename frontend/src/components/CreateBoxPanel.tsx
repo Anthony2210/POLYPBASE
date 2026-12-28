@@ -1033,7 +1033,7 @@ export default function CreateBoxPanel({
         >
           <section
             ref={dialogRef}
-            className="create-box-modal"
+            className={`create-box-modal ${styles.root}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-box-modal-title"

@@ -1,0 +1,122 @@
+@layer pages {
+  :where(.root):global(.pilotage-flow) {
+    --lookup-width: 100%;
+    --scan-width: var(--scanner-default-width);
+    --scan-height: var(--scanner-default-height);
+    --scan-frame-width: var(--scanner-frame-width);
+    --scan-frame-height: var(--scanner-frame-height);
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  :where(.root) :global(.lookup-panel) {
+    width: 100%;
+  }
+
+  :where(.root) :global(.phone-lookup-panel),
+  :where(.root) :global(.mobile-suggestion-slot) {
+    display: none;
+  }
+
+  :where(.root) :global(.pilotage-search-surface) {
+    display: grid;
+    width: 100%;
+    gap: 0;
+    overflow: hidden;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+  }
+
+  :where(.root)
+    :global(
+      .pilotage-search-surface:has(
+        .search-field.is-control-deck input:focus-visible
+      )
+    ) {
+    border-color: var(--color-primary);
+    box-shadow: var(--shadow-focus);
+  }
+
+  @media (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root):global(.pilotage-flow) {
+      --scan-width: var(--scanner-compact-width);
+      --scan-height: var(--scanner-compact-height);
+      min-height: 0;
+      gap: var(--space-3);
+    }
+
+    :where(.root) :global(.mobile-suggestion-slot) {
+      display: block;
+    }
+
+    :where(.root) :global(.lookup-panel) {
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    :where(.root) :global(.pilotage-search-surface) {
+      width: 100%;
+    }
+
+    :where(.root) :global(.tablet-lookup-tabs) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(110px, 1fr));
+      justify-self: center;
+      width: min(100%, 310px);
+      padding: var(--space-1);
+      background: var(--color-lookup-tabs-surface);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-pill);
+    }
+
+    :where(.root) :global(.tablet-lookup-tabs button) {
+      min-height: 40px;
+      color: var(--color-muted);
+      background: transparent;
+      border: 0;
+      border-radius: inherit;
+      font-weight: 780;
+    }
+
+    :where(.root) :global(.tablet-lookup-tabs button.is-active) {
+      color: var(--color-on-solid);
+      background: var(--color-primary);
+    }
+
+    :where(.root) :global(.mobile-suggestion-slot) {
+      width: 100%;
+      margin-bottom: var(--space-2);
+    }
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(.pilotage-search-surface) {
+      display: none;
+    }
+
+    :where(.root) :global(.phone-lookup-panel) {
+      display: grid;
+      gap: var(--space-3);
+    }
+
+    :where(.root):global(.pilotage-flow) {
+      --scan-width: var(--scanner-phone-width);
+      --scan-height: var(--scanner-phone-height);
+      min-height: calc(100svh - 122px);
+    }
+
+    :where(.root) :global(.tablet-lookup-tabs) {
+      width: min(100%, 300px);
+      padding: 5px;
+    }
+    :where(.root) :global(.tablet-lookup-tabs button) {
+      min-height: var(--control-height-base);
+      font-size: var(--font-size-ui-086);
+    }
+    :where(.root) :global(.mobile-suggestion-slot) {
+      margin-top: -4px;
+    }
+  }
+}

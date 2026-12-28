@@ -114,6 +114,7 @@ function harness() {
   };
   const jsx = (type, props) => ({ type, props });
   const runtime = { jsx, jsxs: jsx };
+  const resultStyles = { default: { root: 'result-root' } };
   const searchExports = {};
   vm.runInNewContext(searchCode, {
     exports: searchExports,
@@ -121,6 +122,8 @@ function harness() {
       if (name === 'react') return { useRef: () => ({ current: input }) };
       if (name === 'react/jsx-runtime') return runtime;
       if (name === './PolypbaseIcon') return { default: 'icon' };
+      if (name === './SearchField.module.css')
+        return { default: { root: 'search-root' } };
       throw new Error(`Unexpected import: ${name}`);
     },
   });
@@ -152,6 +155,8 @@ function harness() {
           react: hooks,
           'react/jsx-runtime': runtime,
           './BoxSearch.css': {},
+          './BoxSearchResults.module.css': resultStyles,
+          './LookupList.module.css': { default: { root: 'lookup-root' } },
           './PolypbaseIcon': { default: 'icon' },
           '../utils/boxLookup': lookupExports,
           '../utils/dateFormat': { formatDisplayDate: (value) => value },
@@ -170,6 +175,7 @@ function harness() {
       },
       './BoxSearchStatus': {
         default: loadComponent('BoxSearchStatus', {
+          './BoxSearchResults.module.css': resultStyles,
           'react/jsx-runtime': runtime,
         }),
       },

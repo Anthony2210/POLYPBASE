@@ -1,5 +1,6 @@
 import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
+import listStyles from './LookupList.module.css';
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './RecentAccessList.module.css';
 import { LoadingBlock } from './states/LoadingBlock';
@@ -26,7 +27,9 @@ export default function RecentAccessList({
   return (
     <section
       className={
-        isPhoneLayout ? 'recent-panel' : `recent-panel ${styles.compactPanel}`
+        isPhoneLayout
+          ? `recent-panel ${styles.root} ${listStyles.root}`
+          : `recent-panel ${styles.root} ${listStyles.root} ${styles.compactPanel}`
       }
       aria-label={t('recentAccessAriaLabel')}
       aria-busy={placeholderCount > 0 || undefined}

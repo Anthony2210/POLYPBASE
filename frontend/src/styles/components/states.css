@@ -470,6 +470,16 @@
   }
 }
 
+@media (max-width: 759px) {
+  .loader-label-heading {
+    flex-wrap: wrap;
+  }
+  .loader-label-actions {
+    flex: 0 0 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
   .page-loader {
     min-height: calc(100dvh - 150px);

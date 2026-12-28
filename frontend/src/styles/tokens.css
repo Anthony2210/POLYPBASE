@@ -3,6 +3,8 @@
 
   /* Private color palette. Steps preserve the existing light theme, not a new scale. */
   --palette-neutral-0: #ffffff;
+  --palette-neutral-0-alpha-72: rgb(255 255 255 / 72%);
+  --palette-neutral-0-alpha-90: rgb(255 255 255 / 90%);
   --palette-neutral-0-alpha-88: rgb(255 255 255 / 88%);
   --palette-neutral-1000: #000000;
   --palette-slate-25: #f7fafb;
@@ -13,12 +15,16 @@
   --palette-slate-500: #697886;
   --palette-slate-700: #344451;
   --palette-slate-900: #101923;
+  --palette-slate-900-alpha-76: rgb(16 25 35 / 76%);
   --palette-slate-950-alpha-16: rgb(16 35 45 / 16%);
 
   --palette-cyan-25: #f1fafc;
   --palette-cyan-50: #edf7fa;
   --palette-cyan-100: #e2f3f7;
+  --palette-cyan-500: #29abcd;
+  --palette-cyan-500-alpha-90: rgb(41 171 205 / 90%);
   --palette-cyan-600: #0d7890;
+  --palette-cyan-600-alpha-34: rgb(13 120 144 / 34%);
   --palette-cyan-600-alpha-16: rgb(13 120 144 / 16%);
   --palette-cyan-600-alpha-18: rgb(13 120 144 / 18%);
   --palette-cyan-700: #08667b;
@@ -170,8 +176,28 @@
   --z-export-picker: 16;
   --z-popover: 180;
   --z-create-box-phone-panel: 220;
+  --z-create-box-phone-lookup: 221;
+  --z-create-box-phone-workspace: 230;
 
   --z-local-raised: 1;
+
+  /* Existing lookup and scanner treatments. */
+  --color-recent-strip-surface: var(--palette-neutral-0-alpha-72);
+  --color-lookup-tabs-surface: var(--palette-neutral-0-alpha-90);
+  --color-scanner-focus: var(--palette-cyan-600-alpha-34);
+  --color-scanner-live-label: var(--palette-slate-900-alpha-76);
+  --color-scanner-sweep: var(--palette-cyan-500);
+  --shadow-scanner-sweep: 0 0 14px var(--palette-cyan-500-alpha-90);
+  --z-scanner-sweep: 2;
+  --z-scanner-live-label: 3;
+  --scanner-default-width: 190px;
+  --scanner-default-height: 150px;
+  --scanner-compact-width: 220px;
+  --scanner-compact-height: 174px;
+  --scanner-phone-width: min(76vw, 280px);
+  --scanner-phone-height: min(58vw, 214px);
+  --scanner-frame-width: 150px;
+  --scanner-frame-height: 110px;
 
   --space-half: 2px;
   --space-1: 4px;

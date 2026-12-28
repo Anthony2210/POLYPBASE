@@ -8,12 +8,7 @@ const owners = new Map([
   ['StrainPicker', '.strain-picker'],
   ['CreatedBoxIdentifier', '.created-box-identifier'],
 ]);
-const globalSelectors = new Set([
-  '.create-box-modal',
-  '.create-box-modal-content',
-  '.lookup-panel:has(.create-box-form)',
-  '.workspace-page:has(.create-box-form)',
-]);
+
 const hook = /\.(?:create-box-|strain-picker\b|created-box-identifier\b)/;
 const root = /^:where\(\.[\w-]+\)/;
 const sourceRoot = /^:where\(\.root\)(\s*):global\((.*)\)$/s;
@@ -102,14 +97,9 @@ assert.equal(
   'Distinct module roots',
 );
 assert.deepEqual(
-  built
-    .filter((entry) => !emitted.has(entry))
-    .map(({ selector, asset }) => {
-      assert.match(asset, /^index-.*\.css$/);
-      return selector;
-    }),
-  [...globalSelectors],
-  'Only the modal shell and Pilotage composition remain global',
+  built.filter((entry) => !emitted.has(entry)).map(({ selector }) => selector),
+  [],
+  'Box creation selectors, including the modal shell and phone stack, are scoped',
 );
 
 function expectDeclaration(owner, selector, prop, value) {
