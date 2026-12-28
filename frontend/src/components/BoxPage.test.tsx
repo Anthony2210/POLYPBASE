@@ -2667,6 +2667,59 @@ describe('BoxPage movement removal', () => {
     }
   });
 
+  const twoMoves = () => {
+    const box = movedBox() as unknown as BoxDetail;
+    return {
+      ...box,
+      movements: [
+        ...box.movements,
+        {
+          ...box.movements[0],
+          id: 28,
+          from_thermal_zone: { id: 2, name: 'Armoire 4' },
+          to_thermal_zone: { id: 3, name: 'Étuve B' },
+          moved_at: '2026-02-02T10:00:00Z',
+        },
+      ],
+    } as unknown as BoxItem;
+  };
+
+  it.each([
+    ['an Admin on desktop', 'desktop' as const, admin, true],
+    ['a technician on desktop', 'desktop' as const, makeProfile(), false],
+    ['an Admin on tablet', 'tablet' as const, admin, false],
+  ])(
+    'offers to correct an older movement to %s: %s',
+    async (_label, device, profile, offered) => {
+      layout = device;
+      const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+        events: [
+          event(30, 'ordinary', '2026-03-02T23:30:00Z'),
+          {
+            ...event(28, 'ordinary', '2026-02-02T10:00:00Z'),
+            from_thermal_zone: { id: 2, name: 'Armoire 4' },
+            to_thermal_zone: { id: 3, name: 'Étuve B' },
+          },
+        ],
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      });
+      try {
+        await renderBoxPageView({ box: twoMoves(), profile });
+        await openMenu(/Armoire 4 → Étuve B/);
+        expect(
+          screen.queryAllByRole('menuitem', {
+            name: t('boxDetailsCorrectMove'),
+          }),
+        ).toHaveLength(offered ? 1 : 0);
+      } finally {
+        history.mockRestore();
+        layout = 'tablet';
+      }
+    },
+  );
+
   it.each([
     ['a technician on desktop', 'desktop' as const, makeProfile()],
     ['an Admin on tablet', 'tablet' as const, admin],

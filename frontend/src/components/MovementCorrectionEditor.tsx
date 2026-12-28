@@ -11,18 +11,23 @@ import {
   canCorrectMovement,
   correctableHistoryMovements,
   formatMovementTimestamp,
+  isAnotherParisWeek,
   isLifecycleMovement,
   latestPersistedMovement,
   movementCorrectionCapabilities,
+  movementCorrectionError,
   movementCorrectionErrorCode,
-  movementCorrectionErrorKey,
   movementKindKey,
+  parisMovementDay,
   parisMovementWeekBounds,
   resolveParisMovementTime,
   toParisMovementInput,
 } from '../utils/boxMovementCorrection';
+import { formatDisplayDate } from '../utils/dateFormat';
 
 import MeasurementSaveButton from './MeasurementSaveButton';
+import styles from './MovementCorrectionEditor.module.css';
+import StatusTimeline, { type StatusTimelineSegment } from './StatusTimeline';
 
 export type MovementCorrectionRequest = {
   movementId: number;
@@ -35,6 +40,12 @@ export type MovementCorrectionEditorProps = {
   language: Language;
   canEdit: boolean;
   isDesktop: boolean;
+  /**
+   * An Admin on desktop: every date-correctable movement is offered, and the
+   * date can move to another ISO week (a day without time). Everyone else
+   * keeps the in-week date and time of the latest movement.
+   */
+  allowAnotherWeek?: boolean;
   onCorrect: (
     boxId: number,
     movementId: number,
@@ -53,6 +64,8 @@ type MovementDraft = {
     to_thermal_zone: NonNullable<BoxMovement['to_thermal_zone']>;
   };
   capabilities: ReturnType<typeof movementCorrectionCapabilities>;
+  /** Opened on an older movement: its staleness is checked by its own ID. */
+  byId: boolean;
   time: string;
   destination: number;
   notes: string;
@@ -76,6 +89,7 @@ function MovementCorrectionState({
   language,
   canEdit,
   isDesktop,
+  allowAnotherWeek = false,
   onCorrect,
   onRefresh,
   onCorrected,
@@ -90,7 +104,12 @@ function MovementCorrectionState({
   } | null>(null);
   const [draft, setDraft] = useState<MovementDraft | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<TranslationKey | null>(null);
+  const [error, setErrorState] = useState<{
+    key: TranslationKey;
+    date: string | null;
+  } | null>(null);
+  const setError = (key: TranslationKey | null, date: string | null = null) =>
+    setErrorState(key ? { key, date } : null);
   const [saved, setSaved] = useState(false);
   const [reviewRequired, setReviewRequired] = useState(false);
   const [refreshRequired, setRefreshRequired] = useState(false);
@@ -112,11 +131,16 @@ function MovementCorrectionState({
 
   const displayedBox = refreshed?.base === box ? refreshed.detail : box;
   const draftReference = draft
-    ? latestPersistedMovement(
-        displayedBox,
-        (entry) =>
-          isLifecycleMovement(draft.movement) || !isLifecycleMovement(entry),
-      )
+    ? draft.byId
+      ? latestPersistedMovement(
+          displayedBox,
+          (entry) => entry.id === draft.movement.id,
+        )
+      : latestPersistedMovement(
+          displayedBox,
+          (entry) =>
+            isLifecycleMovement(draft.movement) || !isLifecycleMovement(entry),
+        )
     : null;
   const draftChanged = Boolean(
     draft &&
@@ -131,15 +155,28 @@ function MovementCorrectionState({
       zone.organization.id === box.organization.id &&
       zone.id !== draft?.movement.from_thermal_zone?.id,
   );
-  const draftTime = draft?.capabilities.date
-    ? resolveParisMovementTime(draft.time, draft.movement.moved_at)
-    : null;
+  // An Admin on desktop edits the day and the time apart; a day in another
+  // ISO week is sent alone and the time field steps aside.
+  const splitDate = Boolean(
+    allowAnotherWeek && isDesktop && draft?.capabilities.date,
+  );
+  const draftDay = draft?.time.slice(0, 10) ?? '';
+  const draftClock = draft?.time.slice(11) ?? '';
+  const originalDay = draft ? parisMovementDay(draft.movement.moved_at) : null;
+  const anotherWeek = Boolean(
+    splitDate && draft && isAnotherParisWeek(draft.movement.moved_at, draftDay),
+  );
+  const draftTime =
+    draft?.capabilities.date && !anotherWeek
+      ? resolveParisMovementTime(draft.time, draft.movement.moved_at)
+      : null;
   const weekBounds = draft?.capabilities.date
     ? parisMovementWeekBounds(draft.movement.moved_at)
     : null;
   const hasChanges = Boolean(
     draft &&
       (draft.notes.trim() !== draft.movement.notes ||
+        anotherWeek ||
         (draftTime &&
           (draftTime.error ||
             draftTime.timestamp !== draft.movement.moved_at)) ||
@@ -164,9 +201,14 @@ function MovementCorrectionState({
     )
       return;
     focusOnOpen.current = true;
+    const latest = latestPersistedMovement(
+      displayedBox,
+      (entry) => isLifecycleMovement(target) || !isLifecycleMovement(entry),
+    );
     setDraft({
       movement: { ...target, to_thermal_zone: destination },
       capabilities: targetCapabilities,
+      byId: latest?.id !== target.id,
       time: toParisMovementInput(target.moved_at) ?? '',
       destination: destination.id,
       notes: target.notes,
@@ -187,9 +229,9 @@ function MovementCorrectionState({
   // biome-ignore lint/correctness/useExhaustiveDependencies: correctionRequest owns this one-shot effect lifecycle.
   useEffect(() => {
     if (!correctionRequest) return;
-    const target = correctableHistoryMovements(displayedBox).find(
-      (movement) => movement.id === correctionRequest.movementId,
-    );
+    const target = correctableHistoryMovements(displayedBox, {
+      anotherWeek: allowAnotherWeek && isDesktop,
+    }).find((movement) => movement.id === correctionRequest.movementId);
     if (target) {
       returnFocus.current = correctionRequest.returnFocus;
       // After a saved correction whose refresh failed, reopening only recovers the data; it never writes again.
@@ -278,7 +320,8 @@ function MovementCorrectionState({
     };
     if (draft.notes.trim() !== draft.movement.notes)
       payload.notes = draft.notes.trim();
-    if (draft.capabilities.date) {
+    if (anotherWeek) payload.date = draftDay;
+    else if (draft.capabilities.date) {
       const result = resolveParisMovementTime(
         draft.time,
         draft.movement.moved_at,
@@ -309,7 +352,8 @@ function MovementCorrectionState({
       await onCorrect(box.id, draft.movement.id, payload);
     } catch (failure: unknown) {
       if (!current()) return false;
-      setError(movementCorrectionErrorKey(failure));
+      const refusal = movementCorrectionError(failure);
+      setError(refusal.key, refusal.date);
       if (movementCorrectionErrorCode(failure) === 'box_movement_changed') {
         // Keep the submitted snapshot frozen; refresh never rebases its revision.
         setReviewRequired(true);
@@ -351,7 +395,9 @@ function MovementCorrectionState({
       ) : null}
       {error ? (
         <p className="inline-error movement-correction-feedback" role="alert">
-          {t(error)}
+          {error.date
+            ? t(error.key).replace('{date}', formatDisplayDate(error.date))
+            : t(error.key)}
         </p>
       ) : null}
       {pending ? (
@@ -372,6 +418,11 @@ function MovementCorrectionState({
   );
 
   if (draft) {
+    // The two locations around the movement, before and after the new day.
+    const route: StatusTimelineSegment[] = [
+      { status: 'active', location: draft.movement.from_thermal_zone?.name },
+      { status: 'active', location: draft.movement.to_thermal_zone.name },
+    ];
     const id = `movement-${box.organization.id}-${box.id}-${draft.movement.id}`;
     return (
       <section
@@ -446,33 +497,80 @@ function MovementCorrectionState({
               </label>
             </div>
             <div className="movement-correction-details">
-              <label htmlFor={`${id}-date`}>
-                {t('movementDate')}
-                {draft.capabilities.date ? (
-                  <input
-                    id={`${id}-date`}
-                    type="datetime-local"
-                    step="1"
-                    required
-                    value={draft.time}
-                    min={weekBounds?.min}
-                    max={weekBounds?.max}
-                    ref={dateInputRef}
-                    onChange={(event) =>
-                      setDraft({ ...draft, time: event.target.value })
-                    }
-                  />
-                ) : (
-                  <input
-                    id={`${id}-date`}
-                    readOnly
-                    value={formatMovementTimestamp(
-                      draft.movement.moved_at,
-                      language,
-                    )}
-                  />
-                )}
-              </label>
+              {splitDate ? (
+                <div className={styles.dateTime}>
+                  <label htmlFor={`${id}-date`}>
+                    {t('movementDay')}
+                    <input
+                      id={`${id}-date`}
+                      type="date"
+                      required
+                      value={draftDay}
+                      ref={dateInputRef}
+                      onChange={(event) =>
+                        setDraft({
+                          ...draft,
+                          time: `${event.target.value}T${draftClock}`,
+                        })
+                      }
+                    />
+                  </label>
+                  {/* Hidden, not removed, so the note never moves. */}
+                  <label
+                    htmlFor={`${id}-time`}
+                    className={anotherWeek ? styles.hidden : undefined}
+                    aria-hidden={anotherWeek || undefined}
+                  >
+                    {t('movementTime')}
+                    <input
+                      id={`${id}-time`}
+                      type="time"
+                      step="1"
+                      required={!anotherWeek}
+                      disabled={anotherWeek}
+                      value={draftClock}
+                      onChange={(event) =>
+                        setDraft({
+                          ...draft,
+                          time: `${draftDay}T${
+                            event.target.value.length === 5
+                              ? `${event.target.value}:00`
+                              : event.target.value
+                          }`,
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+              ) : (
+                <label htmlFor={`${id}-date`}>
+                  {t('movementDate')}
+                  {draft.capabilities.date ? (
+                    <input
+                      id={`${id}-date`}
+                      type="datetime-local"
+                      step="1"
+                      required
+                      value={draft.time}
+                      min={weekBounds?.min}
+                      max={weekBounds?.max}
+                      ref={dateInputRef}
+                      onChange={(event) =>
+                        setDraft({ ...draft, time: event.target.value })
+                      }
+                    />
+                  ) : (
+                    <input
+                      id={`${id}-date`}
+                      readOnly
+                      value={formatMovementTimestamp(
+                        draft.movement.moved_at,
+                        language,
+                      )}
+                    />
+                  )}
+                </label>
+              )}
               <label className="notes-field" htmlFor={`${id}-notes`}>
                 {t('moveDialogNote')}
                 <textarea
@@ -487,6 +585,34 @@ function MovementCorrectionState({
               </label>
             </div>
           </fieldset>
+          {splitDate && originalDay && draftDay && draftDay !== originalDay ? (
+            <div className={styles.preview}>
+              <StatusTimeline
+                caption={t('auditPrevious')}
+                labels="location"
+                timeline={{
+                  segments: route,
+                  changes: [{ date: originalDay, removed: true }],
+                }}
+                t={t}
+              />
+              {/* Illustrates the entered day only: there is no server preview. */}
+              <StatusTimeline
+                caption={t('auditNew')}
+                labels="location"
+                timeline={{
+                  segments: route,
+                  changes: [draftDay],
+                }}
+                t={t}
+              />
+              <p className={styles.summary}>
+                {t('movementCorrectionDaySummary')
+                  .replace('{location}', draft.movement.to_thermal_zone.name)
+                  .replace('{date}', formatDisplayDate(draftDay))}
+              </p>
+            </div>
+          ) : null}
           {feedback}
           {!pending && (reviewRequired || draftChanged) ? (
             <p className="measurement-lock-note" role="status">

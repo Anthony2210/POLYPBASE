@@ -1,0 +1,34 @@
+@layer components {
+  /* An Admin on desktop edits the day and the time side by side. */
+  .dateTime {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .dateTime > label {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-2);
+  }
+
+  /* A day in another week has no time: the field keeps its place. */
+  .hidden {
+    visibility: hidden;
+  }
+
+  .preview {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .summary {
+    margin: 0;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-115);
+    font-weight: var(--font-weight-semibold);
+  }
+}

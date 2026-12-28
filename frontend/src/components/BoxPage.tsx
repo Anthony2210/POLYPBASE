@@ -375,6 +375,14 @@ export default function BoxPage({
     date: string | null;
   } | null>(null);
   const [removalSaved, setRemovalSaved] = useState<number | null>(null);
+  // Moving a movement to another week is offered to Admins on desktop only;
+  // Django rechecks the Admin under the box lock.
+  const canMoveToAnotherWeek =
+    box != null &&
+    isDesktopApp &&
+    !isBoxTransferred &&
+    activeOrganizationId === box.organization.id &&
+    userHasAdminRole(profile, box.organization.id);
   const insightsSectionRef = useRef<HTMLElement>(null);
   const canCreateMeasurement =
     box && 'can_create_measurement' in box ? box.can_create_measurement : false;
@@ -638,7 +646,9 @@ export default function BoxPage({
   const lineage = getBoxLineage(box);
   const currentZone = getCurrentThermalZone(box, zones);
   const correctableMovementIds = canWriteLabData
-    ? correctableHistoryMovements(box).map((movement) => movement.id)
+    ? correctableHistoryMovements(box, {
+        anotherWeek: canMoveToAnotherWeek,
+      }).map((movement) => movement.id)
     : undefined;
 
   const speciesHref = onOpenSpecies
@@ -1566,6 +1576,7 @@ export default function BoxPage({
             language={language}
             canEdit={canWriteLabData}
             isDesktop={isDesktopApp}
+            allowAnotherWeek={canMoveToAnotherWeek}
             onCorrect={onCorrectMovement}
             onRefresh={onRefreshMovementState}
             onCorrected={() =>

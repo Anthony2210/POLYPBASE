@@ -159,6 +159,22 @@ function editorHarness(overrides = {}) {
       react: hooks,
       'react/jsx-runtime': { jsx, jsxs: jsx },
       '../utils/boxMovementCorrection': helpers,
+      '../utils/dateFormat': { formatDisplayDate: (value) => `day:${value}` },
+      './MovementCorrectionEditor.module.css': {
+        default: {
+          dateTime: 'dateTime',
+          hidden: 'hidden',
+          preview: 'preview',
+          summary: 'summary',
+        },
+      },
+      './StatusTimeline': {
+        default: (props) =>
+          jsx('figure', {
+            'data-caption': props.caption,
+            'data-timeline': JSON.stringify(props.timeline),
+          }),
+      },
       './MeasurementSaveButton': {
         default: (props) =>
           jsx('button', {
@@ -1345,4 +1361,214 @@ test('movements without a safe date or destination correction expose no editor, 
   const readOnly = editorHarness({ canEdit: false });
   readOnly.openMovement();
   assert.equal(readOnly.tree, null);
+});
+
+const adminDesktop = () => editorHarness({ allowAnotherWeek: true });
+const feedbackText = (h) =>
+  h.nodes
+    .filter((node) => node.type === 'p' && node.props.role === 'alert')
+    .map(text)
+    .join(' ');
+
+test('an Admin on desktop edits the day and time apart; the same week keeps the time', async () => {
+  const h = adminDesktop();
+  h.openMovement();
+  assert.equal(h.field('date').props.type, 'date');
+  assert.equal(h.field('date').props.value, '2026-07-06');
+  assert.equal(h.field('time').props.type, 'time');
+  assert.equal(h.field('time').props.value, '12:12:13');
+  assert.equal(h.focused.props.id, h.field('date').props.id);
+  h.change('date', '2026-07-08');
+  const timeLabel = h.find(
+    (node) => node.type === 'label' && node.props.htmlFor?.endsWith('-time'),
+  );
+  assert.equal(timeLabel.props.className, undefined);
+  assert.equal(h.field('time').props.disabled, false);
+  h.submit();
+  await h.settle();
+  assert.deepEqual(plain(h.calls[0][2]), {
+    expected_revision: 0,
+    moved_at: '2026-07-08T10:12:13.000Z',
+  });
+});
+
+test('a day in another week hides the time in place and sends the day alone', async () => {
+  const h = adminDesktop();
+  h.openMovement();
+  h.change('date', '2026-06-22');
+  const timeLabel = h.find(
+    (node) => node.type === 'label' && node.props.htmlFor?.endsWith('-time'),
+  );
+  // Hidden, not removed: the label keeps its place and leaves the tab order.
+  assert.equal(timeLabel.props.className, 'hidden');
+  assert.equal(timeLabel.props['aria-hidden'], true);
+  assert.equal(h.field('time').props.disabled, true);
+  const [before, after] = h.nodes.filter((node) => node.type === 'figure');
+  assert.deepEqual(JSON.parse(before.props['data-timeline']).changes, [
+    { date: '2026-07-06', removed: true },
+  ]);
+  assert.deepEqual(JSON.parse(after.props['data-timeline']).changes, [
+    '2026-06-22',
+  ]);
+  assert.equal(
+    text(h.find((node) => node.props.className === 'summary')),
+    h
+      .t('movementCorrectionDaySummary')
+      .replace('{location}', 'Destination zone')
+      .replace('{date}', 'day:2026-06-22'),
+  );
+  h.submit();
+  await h.settle();
+  assert.deepEqual(plain(h.calls[0][2]), {
+    expected_revision: 0,
+    date: '2026-06-22',
+  });
+});
+
+test('the bars appear only once the day changes', () => {
+  const h = adminDesktop();
+  h.openMovement();
+  assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 0);
+  h.change('time', '08:00');
+  assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 0);
+  assert.equal(h.field('time').props.value, '08:00:00');
+});
+
+for (const [label, overrides] of [
+  ['a technician on desktop', { allowAnotherWeek: false }],
+  ['an Admin on tablet', { allowAnotherWeek: true, isDesktop: false }],
+]) {
+  test(`${label} keeps the in-week date and time field`, () => {
+    const h = editorHarness(overrides);
+    h.openMovement();
+    assert.equal(h.field('date').props.type, 'datetime-local');
+    assert.equal(h.field('time'), undefined);
+    assert.equal(h.field('date').props.min, '2026-07-06T00:00:00');
+    assert.equal(h.field('date').props.max, '2026-07-12T23:59:59');
+  });
+}
+
+test('an Admin on desktop can open an older movement and only its date changes', async () => {
+  const older = movement({
+    id: 11,
+    revision: 3,
+    moved_at: '2026-05-04T10:00:00Z',
+    from_thermal_zone: alternative,
+    to_thermal_zone: origin,
+  });
+  const latest = movement({ from_thermal_zone: origin });
+  const withHistory = box({ movements: [older, latest] });
+  assert.deepEqual(
+    plain(
+      helpers.correctableHistoryMovements(withHistory).map((row) => row.id),
+    ),
+    [12],
+  );
+  assert.deepEqual(
+    plain(
+      helpers
+        .correctableHistoryMovements(withHistory, { anotherWeek: true })
+        .map((row) => row.id),
+    ),
+    [12, 11],
+  );
+  const technician = editorHarness({ box: withHistory });
+  technician.openMovement(11);
+  assert.equal(technician.tree, null);
+
+  const h = editorHarness({ box: withHistory, allowAnotherWeek: true });
+  h.openMovement(11);
+  assert.equal(h.field('date').props.value, '2026-05-04');
+  // Not the terminal movement: the destination stays read only.
+  assert.equal(h.field('destination').type, 'input');
+  assert.equal(h.field('destination').props.readOnly, true);
+  // The draft is not locked by the newer movement: it is checked by its own ID.
+  assert.equal(
+    h.find((node) => node.type === 'fieldset').props.disabled,
+    false,
+  );
+  h.change('date', '2026-05-18');
+  h.submit();
+  await h.settle();
+  assert.equal(h.calls[0][1], 11);
+  assert.deepEqual(plain(h.calls[0][2]), {
+    expected_revision: 3,
+    date: '2026-05-18',
+  });
+});
+
+for (const [code, status, facts, key, date] of [
+  ['movement_week_correction_forbidden', 403, {}, 'movementWeekForbiddenError'],
+  ['movement_date_same_week', 400, {}, 'movementSameWeekError'],
+  ['movement_date_in_future', 400, {}, 'movementErrorFuture'],
+  ['movement_before_creation', 409, {}, 'movementBeforeCreationError'],
+  ['movement_box_inactive', 409, {}, 'movementBoxInactiveError'],
+  ['movement_lifecycle_barrier', 409, {}, 'movementLifecycleBarrierError'],
+  ['movement_lifecycle_unproven', 409, {}, 'movementLifecycleUnprovenError'],
+  ['movement_historical_evidence', 409, {}, 'movementHistoricalEvidenceError'],
+  ['movement_period_link_missing', 409, {}, 'movementErrorMissingLink'],
+  ['box_transferred', 409, {}, 'boxInfoTransferred'],
+  [
+    'box_movement_week_conflict',
+    409,
+    { conflicting_movement_id: 30, iso_week_start: '2026-06-22' },
+    'movementWeekConflictDatedError',
+    '2026-06-22',
+  ],
+  ['box_movement_week_conflict', 409, {}, 'movementErrorWeekConflict'],
+  [
+    'movement_chronology_conflict',
+    409,
+    {
+      movement_id: 12,
+      blocking_movement: { id: 9, kind: 'ordinary', date: '2026-06-01' },
+    },
+    'movementChronologyDatedError',
+    '2026-06-01',
+  ],
+  ['movement_chronology_conflict', 409, {}, 'movementErrorChronology'],
+]) {
+  test(`another week refusal ${code}${date ? ' with its date' : ''} is one plain sentence`, async () => {
+    const h = editorHarness({
+      allowAnotherWeek: true,
+      onCorrect: async () => {
+        throw new ApiError(status, 'Test refusal', { code, ...facts });
+      },
+    });
+    h.openMovement();
+    h.change('date', '2026-06-22');
+    h.submit();
+    await h.settle();
+    const expected = date
+      ? h.t(key).replace('{date}', `day:${date}`)
+      : h.t(key);
+    assert.equal(feedbackText(h), expected);
+    assert.doesNotMatch(expected, /\{/);
+    // A refusal never forces: the draft stays open for another day.
+    assert.equal(h.field('date').props.value, '2026-06-22');
+  });
+}
+
+test('a network failure keeps the draft and saves once on retry', async () => {
+  let fail = true;
+  const h = editorHarness({
+    allowAnotherWeek: true,
+    onCorrect: async (...args) => {
+      if (fail) {
+        fail = false;
+        throw new TypeError('Failed to fetch');
+      }
+      h.calls.push(args);
+    },
+  });
+  h.openMovement();
+  h.change('date', '2026-06-22');
+  h.submit();
+  h.submit();
+  await h.settle();
+  assert.equal(feedbackText(h), h.t('movementErrorSave'));
+  h.submit();
+  await h.settle();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.focused, h.trigger);
 });

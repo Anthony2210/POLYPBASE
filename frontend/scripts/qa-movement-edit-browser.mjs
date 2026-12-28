@@ -177,6 +177,8 @@ before(async () => {
     viewport: { width: 1440, height: 1000 },
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
+    // The editor's opening animation would move fields while they are measured.
+    reducedMotion: 'reduce',
     serviceWorkers: 'block',
   });
   await context.route('**/*', (route) =>
@@ -339,4 +341,76 @@ test('refuses an unproven movement with its date and Close only', async () => {
   assert.deepEqual(buttons, ['Fermer']);
   await capture('removal-refusal');
   await dialog().getByRole('button', { name: 'Fermer' }).click();
+});
+
+test('moves a movement to another week as a day without time', async () => {
+  await openDetails(boxCode);
+  const before = await boxByCode(boxCode);
+  const target = before.movements.find((movement) =>
+    movement.moved_at.startsWith('2026-10-05'),
+  );
+  assert.ok(target, 'the synthetic movement of 5 Oct. exists');
+  // An older movement: offered to an Admin on desktop for its date only.
+  await openRowMenu(/Cabinet 10 C → Cabinet 20 C/);
+  await page.getByRole('menuitem', { name: 'Corriger le déplacement' }).click();
+  const editor = page.locator('.movement-correction-editor');
+  const day = editor.getByLabel('Date (Paris)');
+  const time = editor.getByLabel('Heure (Paris)');
+  assert.equal(await day.inputValue(), '2026-10-05');
+  assert.equal(await time.inputValue(), '12:00:00');
+  // Positions inside the editor, so page scrolling does not count.
+  const layout = () =>
+    editor.evaluate((form) => {
+      const top = form.getBoundingClientRect().top;
+      return [...form.querySelectorAll('input, textarea, select')]
+        .filter((node) => node.type !== 'time')
+        .map((node) => {
+          const box = node.getBoundingClientRect();
+          return [box.left, box.top - top, box.width, box.height];
+        });
+    });
+  const fields = await layout();
+  await day.fill('2026-10-12');
+  // The time steps aside without moving the other fields.
+  await time.waitFor({ state: 'hidden' });
+  assert.deepEqual(await layout(), fields);
+  assert.match(
+    await editor.textContent(),
+    /La boîte arrive dans Cabinet 20 C le 12 oct\. 2026\. La suite ne change pas\./,
+  );
+  await editor.scrollIntoViewIfNeeded();
+  await capture('other-week');
+  await editor
+    .getByRole('button', { name: 'Enregistrer la correction' })
+    .click();
+  await editor.waitFor({ state: 'detached' });
+
+  const corrected = (await boxByCode(boxCode)).movements.find(
+    (movement) => movement.id === target.id,
+  );
+  // Stored at noon Europe/Paris on the chosen day.
+  assert.equal(
+    new Date(corrected.moved_at).toISOString(),
+    '2026-10-12T10:00:00.000Z',
+  );
+  assert.equal(corrected.revision, target.revision + 1);
+  await page
+    .getByRole('row', { name: /Cabinet 10 C → Cabinet 20 C/ })
+    .getByText('12 oct. 2026, 12:00')
+    .waitFor();
+});
+
+test('refuses a day past the next movement with its date', async () => {
+  await openRowMenu(/Cabinet 10 C → Cabinet 20 C/);
+  await page.getByRole('menuitem', { name: 'Corriger le déplacement' }).click();
+  const editor = page.locator('.movement-correction-editor');
+  await editor.getByLabel('Date (Paris)').fill('2026-11-02');
+  await editor
+    .getByRole('button', { name: 'Enregistrer la correction' })
+    .click();
+  assert.match(
+    await editor.getByRole('alert').textContent(),
+    /dépasse le déplacement du 26 oct\. 2026/,
+  );
+  await editor.getByRole('button', { name: 'Annuler' }).click();
 });

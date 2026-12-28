@@ -79,15 +79,40 @@ export const movements = {
     en: 'Coincides with a location period boundary.',
     ja: '設置期間の切り替わりと一致しています。',
   },
+  movementBeforeCreationError: {
+    fr: 'Cette date est avant le premier relevé de la boîte.',
+    en: 'This date is before the first record of the box.',
+    ja: 'この日付は容器の最初の測定記録より前です。',
+  },
+  movementBoxInactiveError: {
+    fr: 'La boîte n’était pas active à cette date.',
+    en: 'The box was not active on this date.',
+    ja: 'この日付には容器は稼働していませんでした。',
+  },
+  movementChronologyDatedError: {
+    fr: 'Cette date dépasse le déplacement du {date} : un déplacement reste toujours entre le précédent et le suivant.',
+    en: 'This date goes past the move on {date}: a move always stays between the previous and the next one.',
+    ja: 'この日付は{date}の移動を越えています。移動は常に前後の移動の間に置かれます。',
+  },
   movementCorrect: {
     fr: 'Corriger ce mouvement',
     en: 'Correct this movement',
     ja: 'この移動記録を修正',
   },
+  movementCorrectionDaySummary: {
+    fr: 'La boîte arrive dans {location} le {date}. La suite ne change pas.',
+    en: 'The box arrives in {location} on {date}. What follows does not change.',
+    ja: '容器は{date}に{location}に移ります。その後の履歴は変わりません。',
+  },
   movementDate: {
     fr: 'Date et heure (Paris)',
     en: 'Date and time (Paris)',
     ja: '日時（パリ時間）',
+  },
+  movementDay: {
+    fr: 'Date (Paris)',
+    en: 'Date (Paris)',
+    ja: '日付（パリ時間）',
   },
   movementDestination: {
     fr: 'Destination',
@@ -194,6 +219,11 @@ export const movements = {
     en: 'Move',
     ja: '移動',
   },
+  movementHistoricalEvidenceError: {
+    fr: 'Cette correction toucherait un déplacement reconstitué à partir des données historiques.',
+    en: 'This correction would touch a move reconstructed from historical data.',
+    ja: 'この修正は、過去のデータから再構成された移動に影響します。',
+  },
   movementKindInitialLocation: {
     fr: 'Premier emplacement (hors déplacement ordinaire)',
     en: 'Initial location (not an ordinary movement)',
@@ -223,6 +253,16 @@ export const movements = {
     fr: 'Déplacements',
     en: 'Movements',
     ja: '移動',
+  },
+  movementLifecycleBarrierError: {
+    fr: 'Un arrêt ou une réactivation de la boîte se trouve entre l’ancienne et la nouvelle date.',
+    en: 'A stop or reactivation of the box falls between the old and the new date.',
+    ja: '元の日付と新しい日付の間に、容器の停止または再有効化があります。',
+  },
+  movementLifecycleUnprovenError: {
+    fr: 'L’historique d’activité de la boîte n’est pas assez établi pour cette date.',
+    en: 'The activity history of the box is not established well enough for this date.',
+    ja: 'この日付について、容器の稼働履歴が十分に確定していません。',
   },
   movementNoOrigin: {
     fr: 'Non renseignée',
@@ -384,6 +424,11 @@ export const movements = {
     en: 'The information has changed. Close this editor, review the updated summary, then reopen the correction.',
     ja: '情報が変更されました。この画面を閉じて更新後の概要を確認し、修正画面を開き直してください。',
   },
+  movementSameWeekError: {
+    fr: 'Cette date est dans la même semaine que le déplacement : corrigez-la avec l’heure.',
+    en: 'This date is in the same week as the move: correct it with the time.',
+    ja: 'この日付は移動と同じ週です。時刻と合わせて修正してください。',
+  },
   movementSave: {
     fr: 'Enregistrer la correction',
     en: 'Save correction',
@@ -393,6 +438,11 @@ export const movements = {
     fr: 'Correction enregistrée.',
     en: 'Correction saved.',
     ja: '修正内容を保存しました',
+  },
+  movementTime: {
+    fr: 'Heure (Paris)',
+    en: 'Time (Paris)',
+    ja: '時刻（パリ時間）',
   },
   movementTimeAmbiguous: {
     fr: 'Cette heure correspond à deux instants à Paris lors du passage à l’heure d’hiver. Choisissez une heure non ambiguë.',
@@ -418,5 +468,15 @@ export const movements = {
     fr: 'Changement du {date}, supprimé',
     en: 'Change on {date}, removed',
     ja: '{date}の変更（削除）',
+  },
+  movementWeekConflictDatedError: {
+    fr: 'La semaine du {date} contient déjà un autre déplacement.',
+    en: 'The week of {date} already holds another move.',
+    ja: '{date}の週にはすでに別の移動があります。',
+  },
+  movementWeekForbiddenError: {
+    fr: 'Seul un administrateur peut placer un déplacement dans une autre semaine.',
+    en: 'Only an administrator can move a move to another week.',
+    ja: '移動を別の週に変更できるのは管理者だけです。',
   },
 };
