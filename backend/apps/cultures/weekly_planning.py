@@ -123,9 +123,10 @@ def first_eligible_day(box):
     its creation date (``created_on``). When ``entered_on`` is empty, fall back
     to ``created_on``.
     """
-    if box.entered_on is None:
+    entered_on = getattr(box, "entered_on", None)
+    if entered_on is None:
         return box.created_on
-    return max(box.created_on, box.entered_on)
+    return max(box.created_on, entered_on)
 
 
 def _was_active(
