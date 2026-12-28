@@ -57,6 +57,7 @@ from .movement_removal_history import (
     MAX_MOVEMENT_REMOVAL_REASON_LENGTH,
     REMOVAL_EVENT,
     audit_references_removed_history,
+    without_intentionally_removed_references,
 )
 from .movement_removals import (
     _fingerprint,
@@ -267,9 +268,13 @@ def _lifecycle_barrier_movement(movement):
 
 
 def _kept_references(box, removed, absorbed, closer, deactivation_id):
-    """Exact audit IDs that name a merged period but stay true after removal."""
+    """Exact audit IDs that name a merged period but stay true after removal.
+
+    Only audits the readers still show are classified: those of a movement
+    removed earlier are already hidden by that removal's receipt.
+    """
     codes = [code for code in (box.global_code, box.previous_global_code) if code]
-    audits = effective_status_audits(
+    effective = effective_status_audits(
         [
             row
             for row in box_audits(
@@ -280,14 +285,13 @@ def _kept_references(box, removed, absorbed, closer, deactivation_id):
         box_ids={box.pk},
         keep_receipts=True,
     )
+    audits = without_intentionally_removed_references(effective)
     removed_ids = {movement.pk for movement in removed}
     period_ids = {period.pk for period in absorbed}
     kept = set() if deactivation_id is None else {deactivation_id}
     for audit in audits:
         metadata = audit.metadata
-        if metadata.get("event") == REMOVAL_EVENT or not (
-            audit_references_removed_history(audit, removed_ids, period_ids)
-        ):
+        if not audit_references_removed_history(audit, removed_ids, period_ids):
             continue
         movement_id = metadata.get("movement_id")
         if type(movement_id) is int and movement_id in removed_ids:

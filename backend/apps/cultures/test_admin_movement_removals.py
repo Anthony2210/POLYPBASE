@@ -315,6 +315,17 @@ class AdminMovementRemovalRouteTests(RemovalFixture, TestCase):
         self.assertEqual(self.movement_events(), [])
         self.assert_healthy()
 
+    def test_removing_the_last_movement_then_the_one_before_it(self):
+        wrong = self.move(self.b, W1)
+        last = self.move(self.c, W3)
+        self.remove(last)
+        self.assertEqual(self.box.thermal_zone_id, self.b.pk)
+        self.remove(wrong)
+        self.assertEqual(self.box.thermal_zone_id, self.a.pk)
+        self.assertEqual(self.periods(), [(self.a.pk, self.origin.starts_at, None)])
+        self.assertEqual(self.movement_events(), [])
+        self.assert_healthy()
+
     def test_last_movement_to_an_inactive_previous_location_is_refused(self):
         wrong = self.move(self.b, W1)
         ThermalZone.objects.filter(pk=self.a.pk).update(is_active=False)
