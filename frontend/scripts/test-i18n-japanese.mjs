@@ -65,6 +65,17 @@ test('explicit Japanese values display Japanese rather than copied FR/EN text', 
       );
       continue;
     }
+    const languageAutonyms = {
+      manageInvitationEmailLanguageFr: 'Français',
+      manageInvitationEmailLanguageEn: 'English',
+      manageInvitationEmailLanguageJa: '日本語',
+    };
+    if (Object.hasOwn(languageAutonyms, key)) {
+      // Language autonyms stay in their own script in every interface locale.
+      const autonym = languageAutonyms[key];
+      assert.deepEqual([fr[key], en[key], value], [autonym, autonym, autonym]);
+      continue;
+    }
     if (NEUTRAL_VALUES.has(key)) continue;
     // These reviewed Japanese units can match a source while still containing Japanese text.
     if (

@@ -49,6 +49,8 @@ function memberHarness(overrides = {}) {
   const context = {
     isAdding: false,
     organizationId: 7,
+    language: 'fr',
+    emailLanguage: 'ja',
     data: { roles: [{ value: 'viewer' }] },
     form: {
       email: ' invitee@example.org ',
@@ -65,9 +67,15 @@ function memberHarness(overrides = {}) {
     setFormFieldErrors() {},
     setForm: (value) => calls.push(['form', value]),
     setRole: (value) => calls.push(['role', value]),
+    setEmailLanguage: (value) => calls.push(['emailLanguage', value]),
     setIsMemberFormOpen: (value) => calls.push(['open', value]),
     apiPost: async (url, payload) => {
-      calls.push(['post', url, payload.organization_id]);
+      calls.push([
+        'post',
+        url,
+        payload.organization_id,
+        payload.email_language,
+      ]);
       return { membership_id: 12, invitation: { id: 12 } };
     },
     invitationsStoreRef: {
@@ -102,11 +110,12 @@ test('loaded member submission preserves invitation refresh and role reset', asy
   assert.deepEqual(h.calls, [
     ['adding', true],
     ['error', null],
-    ['post', '/api/accounts/members/', 7],
+    ['post', '/api/accounts/members/', 7, 'ja'],
     ['invitation', 12],
     ['refresh'],
     ['form', {}],
     ['role', 'viewer'],
+    ['emailLanguage', 'fr'],
     ['open', false],
     ['feedback', 12, 'created'],
     ['adding', false],
