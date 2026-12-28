@@ -60,9 +60,10 @@ import {
   type InactiveStatusRepairEvent,
   type InactiveStatusRepairReceipt,
 } from '../utils/inactiveStatusRepair';
-import type {
-  MovementRemovalPayload,
-  MovementRemovalReceipt,
+import {
+  removalKey,
+  type MovementRemovalPayload,
+  type MovementRemovalReceipt,
 } from '../utils/movementRemoval';
 import InactiveStatusRepairDialog from './InactiveStatusRepairDialog';
 import MovementRemovalDialog from './MovementRemovalDialog';
@@ -375,6 +376,9 @@ export default function BoxPage({
     date: string | null;
   } | null>(null);
   const [removalSaved, setRemovalSaved] = useState<number | null>(null);
+  // Removal requests sent without a known result, per institution, box and
+  // movement, so a reopened dialog retries the very same request. Memory only.
+  const pendingRemovals = useRef(new Map<string, MovementRemovalPayload>());
   // Moving a movement to another week is offered to Admins on desktop only;
   // Django rechecks the Admin under the box lock.
   const canMoveToAnotherWeek =
@@ -1717,7 +1721,7 @@ export default function BoxPage({
         removalRequest.boxId === box.id &&
         removalRequest.organizationId === box.organization.id ? (
           <MovementRemovalDialog
-            key={`${removalRequest.organizationId}:${removalRequest.boxId}:${removalRequest.movementId}`}
+            key={removalKey(removalRequest)}
             boxId={removalRequest.boxId}
             boxCode={box.local_code}
             movementId={removalRequest.movementId}
@@ -1730,6 +1734,15 @@ export default function BoxPage({
                 payload,
               )
             }
+            onReadBox={() => onRefreshMovementState(removalRequest.boxId)}
+            pendingRequest={
+              pendingRemovals.current.get(removalKey(removalRequest)) ?? null
+            }
+            onPendingRequest={(payload) => {
+              const key = removalKey(removalRequest);
+              if (payload) pendingRemovals.current.set(key, payload);
+              else pendingRemovals.current.delete(key);
+            }}
             onApplied={() => {
               setRemovalRequest(null);
               setRemovalSaved(removalRequest.boxId);

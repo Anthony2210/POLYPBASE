@@ -191,6 +191,7 @@ async function renderBoxPageView({
   onRefreshMeasurementState = vi.fn(async () => makeBoxDetail()),
   onRepairInactiveStatus,
   onRemoveMovement,
+  onRefreshMovementState = vi.fn(async () => makeBoxDetail()),
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
@@ -212,6 +213,9 @@ async function renderBoxPageView({
     typeof BoxPage
   >['onRepairInactiveStatus'];
   onRemoveMovement?: ComponentProps<typeof BoxPage>['onRemoveMovement'];
+  onRefreshMovementState?: ComponentProps<
+    typeof BoxPage
+  >['onRefreshMovementState'];
 } = {}) {
   const page = (
     box: BoxItem | null,
@@ -230,7 +234,7 @@ async function renderBoxPageView({
       onUpdateMeasurement={vi.fn()}
       onRefreshMeasurementState={onRefreshMeasurementState}
       onCorrectMovement={vi.fn()}
-      onRefreshMovementState={vi.fn(async () => makeBoxDetail())}
+      onRefreshMovementState={onRefreshMovementState}
       onMutateDnaValidation={vi.fn()}
       onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
       onUpdatePlannedWeekday={onUpdatePlannedWeekday}
@@ -2663,6 +2667,153 @@ describe('BoxPage movement removal', () => {
       ).toBeNull();
     } finally {
       restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('retries the same request after an unknown result, for that box only', async () => {
+    layout = 'desktop';
+    window.localStorage.setItem('polypbase.activeOrganizationId', '1');
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [
+        event(30, 'ordinary', '2026-03-02T23:30:00Z'),
+        event(29, 'initial_location', '2026-01-05T09:00:00Z'),
+      ],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        const boxId = Number(/boxes\/(\d+)\//.exec(String(input))?.[1]);
+        const zone = (id: number, name: string) => ({ id, name });
+        return new Response(
+          JSON.stringify({
+            box_id: boxId,
+            movement_id: 30,
+            fingerprint: 'a'.repeat(64),
+            removed_movements: [
+              {
+                id: 30,
+                role: 'selected',
+                kind: 'ordinary',
+                moved_at: '2026-03-02T23:30:00Z',
+                date: '2026-03-03',
+                from_location: zone(3, 'Étuve B'),
+                to_location: zone(2, 'Armoire 4'),
+                note: '',
+              },
+            ],
+            removed_together: false,
+            next_movement: null,
+            current_location: {
+              before: zone(2, 'Armoire 4'),
+              after: zone(3, 'Étuve B'),
+              changed: true,
+            },
+            periods: [],
+            deactivation_kept: null,
+          }),
+          { status: 200 },
+        );
+      });
+    const onRemoveMovement = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({
+        box_id: 17,
+        movement_ids: [30],
+        audit_ids: [1],
+        fingerprint: 'a'.repeat(64),
+        current_location_changed: true,
+        replayed: true,
+      });
+    // The box read after the unknown result still holds the movement.
+    const onRefreshMovementState = vi.fn(
+      async () => movedBox() as unknown as BoxDetail,
+    );
+    const openRemoval = async () => {
+      await openMenu(/Étuve B → Armoire 4/);
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('movementRemovalAction') }),
+      );
+      return screen.findByRole('dialog');
+    };
+    try {
+      const { refreshBox } = await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement,
+        onRefreshMovementState,
+      });
+      let dialog = await openRemoval();
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole('button', {
+            name: t('movementRemovalAction'),
+          }),
+        ).toHaveProperty('disabled', false),
+      );
+      await userEvent.type(
+        within(dialog).getByRole('textbox'),
+        'Saisie double',
+      );
+      await userEvent.click(
+        within(dialog).getByRole('button', {
+          name: t('movementRemovalAction'),
+        }),
+      );
+      expect(
+        (await within(dialog).findByText(t('movementRemovalUnknownNote')))
+          .textContent,
+      ).toBe(t('movementRemovalUnknownNote'));
+      expect(onRefreshMovementState).toHaveBeenCalledWith(17);
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: t('cancel') }),
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      // Reopened: the same request, with its reason, is all a retry can send.
+      dialog = await openRemoval();
+      const reason = within(dialog).getByRole('textbox') as HTMLTextAreaElement;
+      expect(reason.value).toBe('Saisie double');
+      expect(reason.disabled).toBe(true);
+      const retry = within(dialog).getByRole('button', {
+        name: t('movementRemovalAction'),
+      });
+      await waitFor(() => expect(retry).toHaveProperty('disabled', false));
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: t('cancel') }),
+      );
+
+      // Another box, with a movement of the same ID, starts afresh.
+      refreshBox({ ...movedBox(), id: 18 } as unknown as BoxItem);
+      dialog = await openRemoval();
+      const fresh = within(dialog).getByRole('textbox') as HTMLTextAreaElement;
+      expect(fresh.value).toBe('');
+      expect(fresh.disabled).toBe(false);
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: t('cancel') }),
+      );
+
+      refreshBox(movedBox());
+      dialog = await openRemoval();
+      const again = within(dialog).getByRole('button', {
+        name: t('movementRemovalAction'),
+      });
+      await waitFor(() => expect(again).toHaveProperty('disabled', false));
+      await userEvent.click(again);
+      expect(onRemoveMovement).toHaveBeenCalledTimes(2);
+      expect(onRemoveMovement).toHaveBeenLastCalledWith(17, 30, {
+        expected_fingerprint: 'a'.repeat(64),
+        reason: 'Saisie double',
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    } finally {
+      history.mockRestore();
+      fetchSpy.mockRestore();
+      window.localStorage.removeItem('polypbase.activeOrganizationId');
       layout = 'tablet';
     }
   });

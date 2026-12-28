@@ -11,6 +11,7 @@ import {
 
 import useMutationDialog from '../hooks/useMutationDialog';
 import type { Translator } from '../i18n';
+import type { BoxDetail } from '../types';
 import { formatDisplayDate } from '../utils/dateFormat';
 import {
   parseRepairRefusal,
@@ -18,7 +19,9 @@ import {
 } from '../utils/inactiveStatusRepair';
 import {
   fetchRemovalPreview,
+  isUnknownRemovalResult,
   MOVEMENT_REMOVAL_REASON_MAX_LENGTH,
+  movementIsGone,
   removalOutcome,
   removalRefusalMessage,
   removalTimelines,
@@ -44,8 +47,15 @@ export type MovementRemovalDialogProps = {
   date: string | null;
   t: Translator;
   onApply: (payload: MovementRemovalPayload) => Promise<MovementRemovalReceipt>;
-  onApplied: (receipt: MovementRemovalReceipt) => void;
+  /** The removal is done: confirmed by its receipt or by a fresh read of the box. */
+  onApplied: () => void;
   onClose: () => void;
+  /** Reads the box again, and publishes it, when an apply has no known result. */
+  onReadBox: () => Promise<BoxDetail>;
+  /** A request sent earlier for this movement whose result is still unknown. */
+  pendingRequest?: MovementRemovalPayload | null;
+  /** Keeps, or forgets with null, the request whose result is unknown. */
+  onPendingRequest: (payload: MovementRemovalPayload | null) => void;
 };
 
 /**
@@ -56,6 +66,12 @@ export type MovementRemovalDialogProps = {
  * its reason with only a Close button, and a changed history asks to reload
  * the preview. Nothing here is ever forced. The parent unmounts the dialog
  * when the box, institution or role changes, so a late answer is dropped.
+ *
+ * An apply without a readable answer may still have been written. The dialog
+ * then reads the box again: a box without the movement finishes as a success;
+ * otherwise the result stays unknown and a retry sends the very same request,
+ * which Django replays without writing twice. The parent keeps that request
+ * across a close and reopen.
  */
 export default function MovementRemovalDialog({
   boxId,
@@ -66,6 +82,9 @@ export default function MovementRemovalDialog({
   onApply,
   onApplied,
   onClose,
+  onReadBox,
+  pendingRequest = null,
+  onPendingRequest,
 }: MovementRemovalDialogProps) {
   const { dialogRef, initialFocusRef, isBusy, close, submit } =
     useMutationDialog<HTMLButtonElement>(false, onClose);
@@ -89,6 +108,42 @@ export default function MovementRemovalDialog({
   const [attempt, setAttempt] = useState(0);
   // The last preview read dates the title, also while a reload is pending.
   const [previewDate, setPreviewDate] = useState<string | null>(null);
+  // INVARIANT: Once sent without a known result, the request is never rebuilt:
+  // the same fingerprint and reason go again, or nothing does.
+  const [sent, setSent] = useState<MovementRemovalPayload | null>(
+    pendingRequest,
+  );
+  const [result, setResult] = useState<'idle' | 'checking' | 'unknown'>(
+    pendingRequest ? 'checking' : 'idle',
+  );
+
+  function remember(payload: MovementRemovalPayload | null) {
+    setSent(payload);
+    onPendingRequest(payload);
+  }
+
+  /** Reads the box again; true once the removal is known to be done. */
+  async function settleUnknown() {
+    setResult('checking');
+    try {
+      const detail = await onReadBox();
+      if (!mounted.current) return true;
+      if (movementIsGone(detail, boxId, movementId)) {
+        remember(null);
+        onApplied();
+        return true;
+      }
+    } catch {
+      // Still unknown: a failed read proves nothing either way.
+    }
+    if (mounted.current) setResult('unknown');
+    return false;
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Runs once, for a request reopened without a known result.
+  useEffect(() => {
+    if (pendingRequest) void settleUnknown();
+  }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt restarts the read on purpose.
   useEffect(() => {
@@ -120,28 +175,45 @@ export default function MovementRemovalDialog({
   // the dialog keeps only the reason and a way out.
   const refusal =
     applyRefusal ?? (entry.state === 'refused' ? entry.refusal : null);
-  const canApply = !isBusy && !stale && !refusal && preview != null;
+  const canApply =
+    !isBusy &&
+    !stale &&
+    !refusal &&
+    result !== 'checking' &&
+    (sent != null || preview != null);
 
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
-    if (!canApply || !preview) return;
-    const payload: MovementRemovalPayload = {
-      expected_fingerprint: preview.fingerprint,
-      reason: reason.trim(),
-    };
+    if (!canApply) return;
+    const payload: MovementRemovalPayload | null =
+      sent ??
+      (preview
+        ? { expected_fingerprint: preview.fingerprint, reason: reason.trim() }
+        : null);
+    if (!payload) return;
     await submit(async () => {
       setApplyFailed(false);
       try {
         const receipt = await onApply(payload);
         if (!mounted.current) return;
         if (
-          receipt.box_id !== boxId ||
+          receipt?.box_id !== boxId ||
+          !Array.isArray(receipt.movement_ids) ||
           !receipt.movement_ids.includes(movementId)
         )
           throw new Error('Unexpected movement removal receipt.');
-        onApplied(receipt);
+        remember(null);
+        onApplied();
       } catch (error: unknown) {
         if (!mounted.current) return;
+        if (isUnknownRemovalResult(error)) {
+          remember(payload);
+          await settleUnknown();
+          return;
+        }
+        // Django answered: this request is settled and is not kept.
+        remember(null);
+        setResult('idle');
         const parsed = parseRepairRefusal(error);
         // INVARIANT: A changed history is never applied silently; the Admin
         // reloads the preview and reviews its new fingerprint first.
@@ -165,16 +237,24 @@ export default function MovementRemovalDialog({
       submitLabel,
     ]),
   ];
-  const message = isBusy
-    ? t('saving')
-    : stale
-      ? t('movementRemovalStaleError')
-      : applyFailed || entry.state === 'failed'
-        ? t('commonRequestFailed')
-        : entry.state === 'loading'
-          ? t('loading')
-          : null;
-  const isError = !isBusy && (stale || applyFailed || entry.state === 'failed');
+  const message =
+    result === 'checking'
+      ? t('movementRemovalCheckingNote')
+      : isBusy
+        ? t('saving')
+        : stale
+          ? t('movementRemovalStaleError')
+          : result === 'unknown'
+            ? t('movementRemovalUnknownNote')
+            : applyFailed || entry.state === 'failed'
+              ? t('commonRequestFailed')
+              : entry.state === 'loading'
+                ? t('loading')
+                : null;
+  const isError =
+    !isBusy &&
+    result === 'idle' &&
+    (stale || applyFailed || entry.state === 'failed');
   const timelines = preview ? removalTimelines(preview) : null;
   const outcome = preview ? removalOutcome(preview, t) : null;
   const titleDate = previewDate ?? date;
@@ -277,9 +357,9 @@ export default function MovementRemovalDialog({
                   <span>{t('movementRemovalReason')}</span>
                   <textarea
                     rows={2}
-                    value={reason}
+                    value={sent ? sent.reason : reason}
                     maxLength={MOVEMENT_REMOVAL_REASON_MAX_LENGTH}
-                    disabled={isBusy}
+                    disabled={isBusy || sent != null}
                     onChange={(event) => setReason(event.target.value)}
                   />
                 </label>

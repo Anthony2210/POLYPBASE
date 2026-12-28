@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api/client';
 import { createTranslator } from '../i18n';
+import type { BoxDetail } from '../types';
 import { formatDisplayDate } from '../utils/dateFormat';
 import {
   removalRefusalMessage,
@@ -89,6 +90,9 @@ const pairPreview = preview({
 });
 
 type Route = { status: number; body: unknown };
+/** A box read whose history holds these movements. */
+const holding = (...ids: number[]) =>
+  ({ id: 17, movements: ids.map((id) => ({ id })) }) as unknown as BoxDetail;
 let route: Route | (() => Route | Promise<Route>);
 const fetchMock = vi.fn();
 
@@ -132,6 +136,8 @@ function renderDialog(
   const onApply = vi.fn(async () => receipt);
   const onApplied = vi.fn();
   const onClose = vi.fn();
+  const onReadBox = vi.fn(async () => holding(30));
+  const onPendingRequest = vi.fn();
   const view = render(
     <MovementRemovalDialog
       boxId={17}
@@ -142,10 +148,20 @@ function renderDialog(
       onApply={onApply}
       onApplied={onApplied}
       onClose={onClose}
+      onReadBox={onReadBox}
+      onPendingRequest={onPendingRequest}
       {...props}
     />,
   );
-  return { ...view, onApply, onApplied, onClose, ...props };
+  return {
+    ...view,
+    onApply,
+    onApplied,
+    onClose,
+    onReadBox,
+    onPendingRequest,
+    ...props,
+  };
 }
 
 function spoken(caption: string) {
@@ -271,7 +287,7 @@ describe('MovementRemovalDialog', () => {
     });
     expect(screen.getByRole('status').textContent).toBe(t('saving'));
     await act(async () => finish(receipt));
-    expect(onApplied).toHaveBeenCalledWith(receipt);
+    expect(onApplied).toHaveBeenCalledTimes(1);
   });
 
   it('sends an empty reason when none is given', async () => {
@@ -501,20 +517,159 @@ describe('MovementRemovalDialog', () => {
     );
   });
 
-  it('keeps the dialog usable after a network error at apply time', async () => {
+  it.each([
+    ['a network error', () => new TypeError('Failed to fetch')],
+    ['a timeout', () => new DOMException('Timed out', 'TimeoutError')],
+    ['a server error', () => new ApiError(502, '', null)],
+    [
+      'a server error that names a code',
+      () => new ApiError(500, 'x', { code: 'movement_removal_stale' }),
+    ],
+    ['an unreadable answer', () => new SyntaxError('Unexpected token <')],
+  ])(
+    'reads the box again after %s and says the result is not known yet',
+    async (_label, failure) => {
+      const onApply = vi
+        .fn()
+        .mockRejectedValueOnce(failure())
+        .mockResolvedValueOnce(receipt);
+      const { onReadBox, onPendingRequest, onApplied } = renderDialog({
+        onApply,
+      });
+      await ready();
+      await userEvent.type(screen.getByRole('textbox'), '  Erreur de saisie ');
+      await userEvent.click(submit());
+      expect((await screen.findByRole('status')).textContent).toBe(
+        t('movementRemovalUnknownNote'),
+      );
+      // Never said to have failed: the result is only unknown.
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText(t('commonRequestFailed'))).toBeNull();
+      expect(onReadBox).toHaveBeenCalledTimes(1);
+      const sent = {
+        expected_fingerprint: fp('a'),
+        reason: 'Erreur de saisie',
+      };
+      expect(onPendingRequest).toHaveBeenLastCalledWith(sent);
+      // The reason that was sent stays as sent.
+      const reason = screen.getByRole('textbox') as HTMLTextAreaElement;
+      expect(reason.value).toBe('Erreur de saisie');
+      expect(reason.disabled).toBe(true);
+      await userEvent.click(submit());
+      expect(onApply).toHaveBeenCalledTimes(2);
+      expect(onApply).toHaveBeenLastCalledWith(sent);
+      expect(onApplied).toHaveBeenCalledTimes(1);
+      expect(onPendingRequest).toHaveBeenLastCalledWith(null);
+    },
+  );
+
+  it('treats a receipt for another removal as an unknown result', async () => {
+    const onApply = vi.fn(async () => ({ ...receipt, movement_ids: [99] }));
+    const { onApplied } = renderDialog({ onApply });
+    await ready();
+    await userEvent.click(submit());
+    expect((await screen.findByRole('status')).textContent).toBe(
+      t('movementRemovalUnknownNote'),
+    );
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
+  it('finishes as a success when the box no longer holds the movement', async () => {
+    const onApply = vi.fn().mockRejectedValueOnce(new TypeError('offline'));
+    const onReadBox = vi.fn(async () => holding(31));
+    const { onApplied, onPendingRequest } = renderDialog({
+      onApply,
+      onReadBox,
+    });
+    await ready();
+    await userEvent.click(submit());
+    await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(1));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onPendingRequest).toHaveBeenLastCalledWith(null);
+  });
+
+  it('stays unknown when the box cannot be read either', async () => {
+    const onApply = vi.fn().mockRejectedValueOnce(new TypeError('offline'));
+    const onReadBox = vi.fn(async () => {
+      throw new TypeError('offline');
+    });
+    const { onApplied } = renderDialog({ onApply, onReadBox });
+    await ready();
+    await userEvent.click(submit());
+    expect((await screen.findByRole('status')).textContent).toBe(
+      t('movementRemovalUnknownNote'),
+    );
+    expect(screen.queryByText(t('commonRequestFailed'))).toBeNull();
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
+  it('retries exactly the stored request after reopening', async () => {
+    // The history changed meanwhile: the new preview has another fingerprint.
+    route = { status: 200, body: preview({ fingerprint: fp('b') }) };
+    const stored = { expected_fingerprint: fp('a'), reason: 'Saisie double' };
+    const { onApply, onReadBox } = renderDialog({ pendingRequest: stored });
+    expect((await screen.findByRole('status')).textContent).toBe(
+      t('movementRemovalUnknownNote'),
+    );
+    expect(onReadBox).toHaveBeenCalledTimes(1);
+    const reason = screen.getByRole('textbox') as HTMLTextAreaElement;
+    expect(reason.value).toBe('Saisie double');
+    expect(reason.disabled).toBe(true);
+    await ready();
+    await userEvent.click(submit());
+    expect(onApply).toHaveBeenCalledWith(stored);
+  });
+
+  it('closes as a success on reopening when the movement is already gone', async () => {
+    route = {
+      status: 409,
+      body: { code: 'movement_removal_stale', detail: 'stale' },
+    };
+    const { onApplied, onPendingRequest } = renderDialog({
+      pendingRequest: { expected_fingerprint: fp('a'), reason: '' },
+      onReadBox: vi.fn(async () => holding()),
+    });
+    await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(1));
+    expect(onPendingRequest).toHaveBeenLastCalledWith(null);
+  });
+
+  it('forgets the stored request once the server answers with a refusal', async () => {
+    const onApply = vi.fn().mockRejectedValueOnce(
+      new ApiError(409, 'unproven', {
+        code: 'movement_period_unproven',
+        blocking_movement: { id: 30, kind: 'ordinary', date: '2026-03-02' },
+      }),
+    );
+    const { onPendingRequest } = renderDialog({
+      onApply,
+      pendingRequest: { expected_fingerprint: fp('a'), reason: '' },
+    });
+    await ready();
+    await userEvent.click(submit());
+    expect(
+      await screen.findByRole('dialog', {
+        name: t('movementRemovalRefusedTitle'),
+      }),
+    ).toBeTruthy();
+    expect(onPendingRequest).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps a known failure apart from an unknown result', async () => {
     const onApply = vi
       .fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new ApiError(403, 'CSRF failed', null))
       .mockResolvedValueOnce(receipt);
-    const { onApplied } = renderDialog({ onApply });
+    const { onReadBox, onPendingRequest } = renderDialog({ onApply });
     await ready();
     await userEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
       t('commonRequestFailed'),
     );
+    expect(onReadBox).not.toHaveBeenCalled();
+    expect(onPendingRequest).not.toHaveBeenCalledWith(
+      expect.objectContaining({ expected_fingerprint: fp('a') }),
+    );
     expect(submit()).toHaveProperty('disabled', false);
-    await userEvent.click(submit());
-    expect(onApplied).toHaveBeenCalledTimes(1);
   });
 
   it('offers to reload a preview that failed on the network', async () => {

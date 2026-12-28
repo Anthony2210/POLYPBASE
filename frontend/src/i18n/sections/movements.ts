@@ -289,6 +289,11 @@ export const movements = {
     en: 'Delete move',
     ja: '移動を削除',
   },
+  movementRemovalCheckingNote: {
+    fr: 'Le résultat de la suppression n’est pas encore connu. Vérification de la boîte…',
+    en: 'The result of the deletion is not known yet. Checking the box…',
+    ja: '削除の結果はまだわかりません。容器を確認しています…',
+  },
   movementRemovalDestinationInactiveError: {
     fr: 'La boîte reviendrait dans {location}, qui n’est plus actif.',
     en: 'The box would go back to {location}, which is no longer active.',
@@ -408,6 +413,11 @@ export const movements = {
     fr: 'Supprimer le déplacement du {date} ?',
     en: 'Delete the move of {date}?',
     ja: '{date}の移動を削除しますか？',
+  },
+  movementRemovalUnknownNote: {
+    fr: 'Le résultat de la suppression n’est pas encore connu. Réessayez : la même demande sera renvoyée.',
+    en: 'The result of the deletion is not known yet. Try again: the same request will be sent again.',
+    ja: '削除の結果はまだわかりません。もう一度お試しください。同じ要求がもう一度送信されます。',
   },
   movementRemovalUnprovenDatedError: {
     fr: 'Les périodes d’emplacement autour du déplacement du {date} ne sont pas établies avec certitude.',

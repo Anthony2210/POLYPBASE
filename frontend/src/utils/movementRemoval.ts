@@ -1,6 +1,7 @@
-import { apiGetResource } from '../api/client';
+import { ApiError, apiGetResource } from '../api/client';
 import type { StatusTimelineData } from '../components/StatusTimeline';
 import type { Translator } from '../i18n';
+import type { BoxDetail } from '../types';
 import { formatDisplayDate } from './dateFormat';
 import type { InactiveStatusRepairRefusal } from './inactiveStatusRepair';
 
@@ -76,6 +77,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** One removal, scoped to its institution, box and movement. */
+export function removalKey(request: {
+  organizationId: number;
+  boxId: number;
+  movementId: number;
+}) {
+  return `${request.organizationId}:${request.boxId}:${request.movementId}`;
+}
+
 export function removalPath(boxId: number, movementId: number) {
   return `/api/boxes/${boxId}/movements/${movementId}/removal/`;
 }
@@ -129,6 +139,30 @@ export async function fetchRemovalPreview(
     { signal },
   );
   return parsePreview(text, boxId, movementId);
+}
+
+/**
+ * Whether an apply failed without a readable answer from Django: no response,
+ * a timeout, a server error or an answer that is not a receipt. The removal
+ * may then have been written, so the result is unknown, never a failure.
+ */
+export function isUnknownRemovalResult(error: unknown) {
+  return (
+    !(error instanceof ApiError) || error.status >= 500 || error.status === 408
+  );
+}
+
+/** Whether a fresh read of the box no longer holds the movement. */
+export function movementIsGone(
+  detail: BoxDetail,
+  boxId: number,
+  movementId: number,
+) {
+  return (
+    detail.id === boxId &&
+    Array.isArray(detail.movements) &&
+    !detail.movements.some((movement) => movement.id === movementId)
+  );
 }
 
 /** The location the box keeps over the removed span, as the server plans it. */
