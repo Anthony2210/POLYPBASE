@@ -704,11 +704,7 @@ export default function AuditJournalView({
             type="search"
             maxLength={200}
             value={filters.search}
-            placeholder={
-              mode === 'admin'
-                ? t('auditJournalSearchPlaceholder')
-                : t('auditJournalPersonalSearchPlaceholder')
-            }
+            placeholder={t('auditJournalSearchPlaceholder')}
             onChange={(event) =>
               setFilters((current) => ({
                 ...current,

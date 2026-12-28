@@ -1203,11 +1203,6 @@ export const auditHistory = {
     en: 'This month',
     ja: '今月',
   },
-  auditJournalPersonalSearchPlaceholder: {
-    fr: 'Note, observation',
-    en: 'Note, observation',
-    ja: 'メモ、観察記録',
-  },
   auditJournalPersonalTitle: {
     fr: 'Mon journal d’activité',
     en: 'My activity log',
@@ -1234,9 +1229,9 @@ export const auditHistory = {
     ja: '履歴を検索',
   },
   auditJournalSearchPlaceholder: {
-    fr: 'Observation, note',
-    en: 'Observation, note',
-    ja: '観察記録、メモ',
+    fr: 'Boîte, espèce, note…',
+    en: 'Box, species, note…',
+    ja: '容器、種、メモ…',
   },
   auditJournalShortcutsLabel: {
     fr: 'Raccourcis',
