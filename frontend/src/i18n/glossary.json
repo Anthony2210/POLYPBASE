@@ -28,6 +28,87 @@
       }
     },
     {
+      "id": "box-stopped",
+      "domain": "boxes",
+      "fr": "Arrêtée",
+      "en": "Stopped",
+      "ja": "停止",
+      "context": "A period of a box status timeline during which its tracking was stopped.",
+      "usage": "Use inside status timelines; the box status itself stays \"Inactive\".",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "c1d5d88bf7075e396f4494a5945832161ac189c34dd3e23e9e3a8571ac5d9bda",
+          "text_sha256": "c1d5d88bf7075e396f4494a5945832161ac189c34dd3e23e9e3a8571ac5d9bda"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "c1d5d88bf7075e396f4494a5945832161ac189c34dd3e23e9e3a8571ac5d9bda",
+          "text_sha256": "1a4f630ac1b69fd00728fa8a672ded71d0eae8516cb23e78f94529113399b79b"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "1a4f630ac1b69fd00728fa8a672ded71d0eae8516cb23e78f94529113399b79b",
+          "text_sha256": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4"
+        }
+      }
+    },
+    {
+      "id": "tracking-interruption",
+      "domain": "boxes",
+      "fr": "Interruption",
+      "en": "Interruption",
+      "ja": "中断",
+      "context": "A stopped period between a deactivation and the following reactivation of the same box.",
+      "usage": "Use for the gap only, not for the deactivation event or a transfer.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4",
+          "text_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4",
+          "text_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4",
+          "text_sha256": "f9d19345a067cbe11ff6311c4a4e200c6922207cdac5530e19eabbf5e792f7d1"
+        }
+      }
+    },
+    {
+      "id": "last-tracked-day",
+      "domain": "boxes",
+      "fr": "Dernier jour suivi",
+      "en": "Last tracked day",
+      "ja": "最終管理日",
+      "context": "The last calendar day on which a box was still tracked before it stopped, inclusive.",
+      "usage": "Show this day, never the following midnight where the location period ends.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "0246ebd5341939682f2abf67091556635ff6c10f20e0de89547f5357fa3ecf0d",
+          "text_sha256": "0246ebd5341939682f2abf67091556635ff6c10f20e0de89547f5357fa3ecf0d"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "0246ebd5341939682f2abf67091556635ff6c10f20e0de89547f5357fa3ecf0d",
+          "text_sha256": "693767a7b4c4fdd33dec52a47ad244a849dcdd837438cc8161d12a8134a2245d"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "693767a7b4c4fdd33dec52a47ad244a849dcdd837438cc8161d12a8134a2245d",
+          "text_sha256": "0c7cbb52245b6bfc58b61b42cca3ea18dff3686e4fbd74ae6a135c3621196101"
+        }
+      }
+    },
+    {
       "id": "time-zone",
       "domain": "institutions",
       "fr": "Fuseau horaire",
@@ -1611,27 +1692,54 @@
     {
       "id": "record-comment",
       "domain": "records",
-      "fr": "Commentaire",
-      "en": "Comment",
-      "ja": "コメント",
-      "context": "Free text saved with a biological record by the person who made it, shown on the box card and in the record history.",
-      "usage": "Use for the text attached to one record. Do not use for the box note in the header, a separate permanent text about the box.",
+      "fr": "Observation",
+      "en": "Observation",
+      "ja": "観察記録",
+      "context": "Text attached to a record or measurement.",
+      "usage": "Use for free text attached to a record or measurement, including salinity. Do not use for other free text.",
       "forbidden": [],
       "review": {
         "fr": {
           "status": "ai",
-          "source_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6",
-          "text_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6"
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57"
         },
         "en": {
           "status": "ai",
-          "source_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6",
-          "text_sha256": "44f5e3fbec57be75ebfb2e42caf7f5ee1542f84748a0380b6f20238c4a257e1b"
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57"
         },
         "ja": {
           "status": "ai",
-          "source_sha256": "44f5e3fbec57be75ebfb2e42caf7f5ee1542f84748a0380b6f20238c4a257e1b",
-          "text_sha256": "6b9190f59aa3a51fcced55744fead599f764c81e4a51d12c2e97af8e7ab31284"
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "72cfc701aff9f91fb5b79229480577264231f16092d992728b9a070d376b8209"
+        }
+      }
+    },
+    {
+      "id": "free-text-note",
+      "domain": "records",
+      "fr": "Note",
+      "en": "Note",
+      "ja": "メモ",
+      "context": "Free text attached to an entity or event other than a record or measurement.",
+      "usage": "Use for box, movement, subculture, lifecycle, assignment, and donation text.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "99fa5c96e07ec49d52fb7da88d13cbe24a791fbc26775be2549708d75c4a3fa1"
         }
       }
     },

@@ -6,6 +6,8 @@ import React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import ts from 'typescript';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
+import { resolveStyleValues } from './resolve-style-values.mjs';
 
 const read = (path) =>
   readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
@@ -77,6 +79,10 @@ const { AccountInvitationsTable } = load(
     },
     'react/jsx-runtime': jsxRuntime,
     '../utils/accountInvitations': invitationsUtil,
+    './MemberTable.module.css': { default: { root: 'member-table-root' } },
+    './AccountInvitationsPanel.module.css': {
+      default: { root: 'invitations-root' },
+    },
   },
 );
 const catalogues = loadI18n().translations;
@@ -450,6 +456,9 @@ function renderTeam(overrides = {}) {
   const context = {
     exports,
     require: () => jsxRuntime,
+    styles: { root: 'team-root' },
+    memberTableStyles: { root: 'member-table-root' },
+    invitationStyles: { root: 'invitations-root' },
     t: (key) => catalogues.fr[key],
     isMemberFormOpen: false,
     feedback: null,
@@ -557,9 +566,13 @@ test('invitation loading, empty, error and retry states remain below the members
 });
 
 test('the expired row reuses the inventory inactive treatment and keeps the action actionable', () => {
-  const css = read('styles/pages/administration.css');
+  const inventoryCss = read('styles/pages/administration.css');
+  const css = resolveStyleValues(
+    globalSelectorText(read('components/AccountInvitationsPanel.module.css')),
+    (name) => name === '--shadow-invitation-expired',
+  );
   assert.match(
-    css,
+    inventoryCss,
     /\.box-inventory-row\.is-dead \{\s*background: var\(--color-surface-subtle\);\s*\}/,
   );
   const expired = css.match(

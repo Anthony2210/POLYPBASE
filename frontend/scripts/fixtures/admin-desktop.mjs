@@ -33,6 +33,11 @@ export function adminFixtures(count) {
       available_languages: [{ code: 'fr', label: 'Français' }],
     },
     '/api/dashboard/': { stats: {}, latest_entries: [], recent_accesses: [] },
+    '/api/overview/active-boxes/': {
+      reference_date: '2026-06-15',
+      results: [],
+      next_planned_day: null,
+    },
     '/api/thermal-zones/': {
       count: 3,
       next: null,

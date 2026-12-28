@@ -2,6 +2,7 @@ import { type ReactNode, useLayoutEffect, useRef, useEffect } from 'react';
 
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
+import styles from './AdminActionPanel.module.css';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -78,7 +79,7 @@ export default function AdminActionPanel({
   return (
     <ModalPortal>
       <div
-        className="admin-action-backdrop"
+        className={`admin-action-backdrop ${styles.root}`}
         role="presentation"
         onMouseDown={onClose}
       >

@@ -18,6 +18,7 @@ from apps.measurements.models import (
     HistoricalTemperatureEvidence,
     HistoricalTemperatureReading,
 )
+from apps.organizations.calendar import institution_zone
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
@@ -94,7 +95,7 @@ class OverviewHistoryTests(TestCase):
                 HTTP_X_ORGANIZATION_ID=str(self.organization.pk),
             )
         self.assertEqual(response.status_code, 200)
-        localdate.assert_called_once_with()
+        localdate.assert_called_once_with(None, institution_zone(self.organization))
         return response.json()
 
     def test_default_three_calendar_months_includes_exact_boundary_and_both_counts(

@@ -71,12 +71,7 @@ export function SidebarNavigation({
         onClick={() => onSelectTab(tab)}
       >
         <span className={styles.icon} aria-hidden="true">
-          <PolypbaseIcon
-            name={
-              tab === 'labels' && isRail ? 'label-qr' : NAVIGATION_ICONS[tab]
-            }
-            size={iconSize}
-          />
+          <PolypbaseIcon name={NAVIGATION_ICONS[tab]} size={iconSize} />
         </span>
         {areLabelsHidden ? null : <span className={styles.label}>{label}</span>}
       </button>
@@ -146,11 +141,13 @@ export function SidebarNavigation({
                   role="group"
                   aria-labelledby={headingId}
                 >
-                  <span
-                    id={headingId}
-                    className={isCollapsed ? 'sr-only' : styles.groupLabel}
-                  >
-                    {t(group.labelKey)}
+                  <span className={styles.groupLabel}>
+                    <span
+                      id={headingId}
+                      className={isCollapsed ? 'sr-only' : undefined}
+                    >
+                      {t(group.labelKey)}
+                    </span>
                   </span>
                   {group.tabs.map(renderEntry)}
                 </div>
@@ -230,6 +227,7 @@ export function PhoneBottomNavigation({
             key={item.tab}
             className={classes(
               styles.phoneEntry,
+              item.tab === 'profile' && styles.profile,
               isSelected && styles.selected,
             )}
             type="button"

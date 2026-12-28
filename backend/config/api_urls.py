@@ -51,6 +51,11 @@ from apps.cultures.dna_validation_api import (
     BoxDnaValidationRevokeAPIView,
 )
 from apps.cultures.history_preview_api import BoxHistoryPreviewAPIView
+from apps.cultures.lineage_suggestions_api import AdminLineageSuggestionsAPIView
+from apps.cultures.movement_removal_api import (
+    BoxMovementRemovalApplyAPIView,
+    BoxMovementRemovalPreviewAPIView,
+)
 from apps.measurements.probe_assignment_api import (
     ProbeLocationAssignmentEndAPIView,
     ThermalZoneProbeAssignmentsAPIView,
@@ -272,6 +277,11 @@ urlpatterns = [
         "admin/box-inventory/batch-qualify/",
         AdminBoxInventoryBatchQualifyAPIView.as_view(),
         name="api_admin_box_inventory_batch_qualify",
+    ),
+    path(
+        "admin/lineage-suggestions/",
+        AdminLineageSuggestionsAPIView.as_view(),
+        name="api_admin_lineage_suggestions",
     ),
     path(
         "admin/box-shares/",
@@ -496,6 +506,16 @@ urlpatterns = [
         "boxes/<int:box_id>/movements/<int:pk>/",
         BoxMovementDetailAPIView.as_view(),
         name="api_box_movement_detail",
+    ),
+    path(
+        "boxes/<int:box_id>/movements/<int:pk>/removal/preview/",
+        BoxMovementRemovalPreviewAPIView.as_view(),
+        name="api_box_movement_removal_preview",
+    ),
+    path(
+        "boxes/<int:box_id>/movements/<int:pk>/removal/apply/",
+        BoxMovementRemovalApplyAPIView.as_view(),
+        name="api_box_movement_removal_apply",
     ),
     path(
         "boxes/<int:box_id>/lineage/",

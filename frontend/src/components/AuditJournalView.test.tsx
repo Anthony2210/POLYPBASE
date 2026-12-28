@@ -114,6 +114,59 @@ beforeEach(() => {
 });
 
 describe('AuditJournalView', () => {
+  it.each(['admin', 'personal'] as const)(
+    'uses the shared search placeholder in %s mode',
+    async (mode) => {
+      vi.mocked(apiGet).mockResolvedValueOnce(makeResponse());
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode={mode}
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+      const searchInput = await screen.findByLabelText(
+        tFr('auditJournalSearchLabel'),
+      );
+      expect(searchInput.getAttribute('placeholder')).toBe(
+        tFr('auditJournalSearchPlaceholder'),
+      );
+      expect(searchInput.getAttribute('placeholder')).toBe(
+        'Boîte, espèce, note…',
+      );
+    },
+  );
+
+  it('labels measurement text as an observation and box text as a note', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({ details: { note: 'Measurement observation' } }),
+          makeEntry({
+            action_code: 'box_created',
+            group: 'boxes',
+            sentence_key: 'auditActionBoxCreatedText',
+            details: { note: 'Box note' },
+          }),
+        ],
+      }),
+    );
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+    await screen.findByText('Measurement observation');
+    expect(screen.getByText('Observation', { exact: true })).toBeTruthy();
+    expect(screen.getByText('Note', { exact: true })).toBeTruthy();
+  });
+
   it('renders admin rows with day count, author labels, box link with formerly, italic species, zero value, and DNA proof link', async () => {
     const onOpenBoxByCode = vi.fn();
     vi.mocked(apiGet).mockResolvedValueOnce(

@@ -11,6 +11,8 @@ import {
   needsExpiryRevalidation,
   runInvitationRevalidation,
 } from '../utils/accountInvitations';
+import memberTableStyles from './MemberTable.module.css';
+import styles from './AccountInvitationsPanel.module.css';
 
 export type { InvitationsSnapshot };
 
@@ -38,7 +40,9 @@ export function AccountInvitationsTable({
   t: Translator;
 }) {
   return (
-    <div className="member-table-shell">
+    <div
+      className={`member-table-shell ${memberTableStyles.root} ${styles.root}`}
+    >
       <table className="member-table invitation-table">
         <thead>
           <tr>

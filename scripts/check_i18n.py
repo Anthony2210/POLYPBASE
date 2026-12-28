@@ -131,7 +131,6 @@ COVERAGE_EXCEPTIONS = (
     _deferred("fr", "A merged identity is read-only.", C),
     _deferred("fr", "Annulé", C),
     _deferred("fr", "Armoire", C),
-    _deferred("fr", "Commentaire", F, F),
     _deferred("fr", "Duplicate measurement evidence cannot be deleted.", D, M, M),
     _deferred("fr", "Duplicate measurement evidence is read-only.", M),
     _deferred("fr", "Déplacement", C),

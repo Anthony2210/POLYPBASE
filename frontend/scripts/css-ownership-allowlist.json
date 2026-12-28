@@ -58,11 +58,6 @@
         "1.45rem"
       ]
     },
-    "src/components/SegmentedControl.module.css": {
-      "border-radius": [
-        "calc(var(--radius-sm) - 1px)"
-      ]
-    },
     "src/components/ZoneProbeCharts.module.css": {
       "border-radius": [
         "50%"
@@ -374,26 +369,17 @@
         "692px",
         "710px"
       ],
-      "background": [
-        "rgb(22 39 46 / 32%)"
-      ],
       "border-radius": [
         "10px"
       ],
       "box-shadow": [
         "0 1px 2px rgb(20 45 55 / 20%)",
-        "inset 2px 0 0 var(--color-muted)",
-        "inset 2px 0 0 var(--color-primary)",
         "inset 2px 0 0 var(--inventory-state-color)"
       ],
       "font-size": [
         "0.56rem",
         "0.6rem",
-        "0.96rem",
-        "1.15rem"
-      ],
-      "z-index": [
-        "260"
+        "0.96rem"
       ]
     },
     "src/styles/pages/box-detail.css": {

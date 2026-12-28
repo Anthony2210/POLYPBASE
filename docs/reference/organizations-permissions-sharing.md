@@ -162,8 +162,29 @@ authorized active institution alongside the temperature thresholds. Active
 members can read it; the desktop Administration settings screen displays it as
 text. Threshold saves return the zone but do not accept it as input: submitting
 `time_zone` in `PUT` returns HTTP 400 with `{"code": "time_zone_locked"}` for
-otherwise authorized callers. The zone is not used in calendar or display
-calculations yet.
+otherwise authorized callers.
+
+The shared helper `backend/apps/organizations/calendar.py` derives each
+institution's `now`, `today`, and ISO week from `Organization.time_zone`
+(defaulting to `Europe/Paris` with no global Django time zone activation).
+
+- **Follows `Organization.time_zone` now:** biological measurement date bounds
+  and technician catch-up limits (`apps.measurements.services`), box entry-date
+  validation at creation and in box details (`automatic_box_creation.py`,
+  `box_details.py`), subculture event and child entry dates (`services.py`),
+  Overview weekly planning, planned-weekday history boundaries (DM-026), Home
+  today (`today_only=1`), chart-batch `reference_date` validation, planned
+  weekday PATCH planning snapshots, and missing measurement weeks
+  (`missing_measurement_weeks.py`).
+- **Stays on `Europe/Paris` for now:** the "one ordinary movement per week"
+  rule and every movement or location date (including Overview movement window
+  and `TruncDate` day bounds, `missing_measurement_weeks.py` location/movement
+  fallbacks when `entered_on` is empty, initial location `starts_at`, and
+  comparing `entered_on` against the earliest movement day in `box_details.py`),
+  temperatures, charts, exports, probes, inactive-status repairs, donation
+  handovers, and Admin inventory filters.
+- **Follows the viewer's device:** displayed times and browser-side date input
+  defaults (until screens read the institution calendar in a later change).
 
 ## Profile security
 

@@ -123,8 +123,8 @@
   .last-reading-layout {
     --last-reading-column-gap: var(--space-6);
 
-    grid-template-columns: auto auto auto minmax(0, 60ch) minmax(0, 1fr) auto;
-    grid-template-areas: "reading polyps ephyrae comment . action";
+    grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "reading polyps ephyrae comment action";
     align-items: center;
   }
 
@@ -239,6 +239,7 @@
 
 .last-reading-comment {
   min-width: 0;
+  max-inline-size: 100ch;
   grid-area: comment;
 }
 

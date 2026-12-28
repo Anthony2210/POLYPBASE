@@ -617,7 +617,14 @@ export function splitJournalSentence(
   return { tokens, hasBoxToken };
 }
 
-export function getJournalFieldLabel(field: string, t: Translator): string {
+export function getJournalFieldLabel(
+  field: string,
+  t: Translator,
+  group?: string,
+): string {
+  if (group === 'measurements' && (field === 'note' || field === 'notes')) {
+    return t('observation');
+  }
   const key = FIELD_LABEL_KEYS[field];
   return key ? t(key) : field;
 }

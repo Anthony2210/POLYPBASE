@@ -13,6 +13,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api/client';
 import * as boxHistory from '../hooks/useBoxHistory';
+import * as inactiveStatusRepairs from '../hooks/useInactiveStatusRepairs';
 import { createTranslator } from '../i18n';
 import type {
   BiologicalMeasurement,
@@ -185,6 +186,7 @@ async function renderBoxPageView({
   onUpdatePlannedWeekday = vi.fn(),
   onUpdateBoxDetails = vi.fn(async () => {}),
   onRefreshMeasurementState = vi.fn(async () => makeBoxDetail()),
+  onRepairInactiveStatus,
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
@@ -202,12 +204,19 @@ async function renderBoxPageView({
   onRefreshMeasurementState?: ComponentProps<
     typeof BoxPage
   >['onRefreshMeasurementState'];
+  onRepairInactiveStatus?: ComponentProps<
+    typeof BoxPage
+  >['onRepairInactiveStatus'];
 } = {}) {
-  const page = (box: BoxItem | null, isLoading = false) => (
+  const page = (
+    box: BoxItem | null,
+    isLoading = false,
+    viewer: UserProfile = profile,
+  ) => (
     <BoxPage
       box={box}
       zones={zones}
-      profile={profile}
+      profile={viewer}
       language="fr"
       qrLabelSelection={[]}
       isLoading={isLoading}
@@ -225,6 +234,7 @@ async function renderBoxPageView({
       onMoveBox={vi.fn(async () => makeBoxDetail())}
       onDeactivateBox={onDeactivateBox}
       onReactivateBox={onReactivateBox}
+      onRepairInactiveStatus={onRepairInactiveStatus}
       onLoadLineageGraph={vi.fn()}
       measurementPrefill={measurementPrefill}
       onMeasurementPrefillConsumed={vi.fn()}
@@ -255,6 +265,8 @@ async function renderBoxPageView({
     header,
     refreshBox: (next: BoxItem | null, isLoading = false) =>
       rerender(page(next, isLoading)),
+    changeProfile: (next: UserProfile, nextBox: BoxItem | null = box) =>
+      rerender(page(nextBox, false, next)),
   };
 }
 
@@ -1663,10 +1675,11 @@ describe('BoxPage last comment', () => {
     return formatDisplayCalendarDate(value) as string;
   }
 
-  // The text a screen reader gets: everything but the hidden reserved copy.
+  // The visible prefix is hidden from assistive technology; the full comment
+  // and its control remain in reading order.
   function spokenText(element: Element) {
     const copy = element.cloneNode(true) as Element;
-    for (const hidden of copy.querySelectorAll('[aria-hidden="true"]'))
+    for (const hidden of copy.querySelectorAll('[aria-hidden="true"], button'))
       hidden.remove();
     return copy.textContent;
   }
@@ -1710,7 +1723,11 @@ describe('BoxPage last comment', () => {
   function mockTextHeights(scrollHeight: number, clientHeight: number) {
     const scroll = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
-      .mockReturnValue(scrollHeight);
+      .mockImplementation(function (this: HTMLElement) {
+        return this.textContent && this.textContent.length > clientHeight / 2
+          ? scrollHeight
+          : clientHeight;
+      });
     const client = vi
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
       .mockReturnValue(clientHeight);
@@ -1935,10 +1952,9 @@ describe('BoxPage last comment', () => {
       });
       const text = root.querySelector('p') as HTMLElement;
       expect(text.hasAttribute('data-clamped')).toBe(true);
-      // The reserved copy of the control is hidden from screen readers.
-      const reserve = text.querySelector('[aria-hidden="true"]');
-      expect(reserve?.textContent).toBe('… Voir plus');
       const more = within(root).getByRole('button', { name: 'Voir plus' });
+      expect(text.contains(more)).toBe(true);
+      expect(text.querySelector('.sr-only')?.textContent).toBe(notes.trim());
       expect(more.getAttribute('aria-haspopup')).toBe('dialog');
       expect(more.getAttribute('aria-expanded')).toBe('false');
 
@@ -1966,25 +1982,133 @@ describe('BoxPage last comment', () => {
     }
   });
 
-  it('clamps a very long word like any other long text', async () => {
-    const restore = mockTextHeights(120, 40);
-    try {
-      const notes = `Demo${'Polypbase'.repeat(40)}`;
-      const { container } = await renderBoxPageView({
-        box: detailWith([record(1, '2020-03-02', notes)]),
+  it.each([
+    ['a very long word', `Demo${'Polypbase'.repeat(40)}`],
+    ['a URL', `https://example.test/${'culture-observation-'.repeat(20)}`],
+    ['Japanese text', 'ポリプの観察記録です。'.repeat(30)],
+    ['explicit line breaks', 'First line.\nSecond line.\nThird line.'],
+  ])(
+    'clamps %s while keeping the full comment available',
+    async (_label, notes) => {
+      const restore = mockTextHeights(120, 40);
+      try {
+        const { container } = await renderBoxPageView({
+          box: detailWith([record(1, '2020-03-02', notes)]),
+        });
+        const root = expectComment(container, {
+          notes,
+          tone: 'current',
+          meta: `Camille MARTIN, ${date('2020-03-02')}`,
+        });
+        const text = root.querySelector('p') as HTMLElement;
+        expect(text.hasAttribute('data-clamped')).toBe(true);
+        expect(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        ).toBeDefined();
+
+        fireEvent.click(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        );
+        expect(screen.getByRole('dialog').querySelector('p')?.textContent).toBe(
+          notes,
+        );
+      } finally {
+        restore();
+      }
+    },
+  );
+
+  // Two lines hold `budget` graphemes, control included: the measure fits any
+  // content up to that many user-perceived characters.
+  function mockGraphemeBudget(budget: number) {
+    const segmenter = new Intl.Segmenter(undefined, {
+      granularity: 'grapheme',
+    });
+    const count = (value: string) =>
+      Array.from(segmenter.segment(value)).length;
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return count(this.textContent ?? '') > budget ? 80 : 40;
       });
-      const root = expectComment(container, {
-        notes,
-        tone: 'current',
-        meta: `Camille MARTIN, ${date('2020-03-02')}`,
-      });
-      expect(
-        within(root).getByRole('button', { name: 'Voir plus' }),
-      ).toBeDefined();
-    } finally {
-      restore();
-    }
-  });
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(40);
+    return () => {
+      scroll.mockRestore();
+      client.mockRestore();
+    };
+  }
+
+  const control = '… Voir plus';
+  const budget = 80;
+  const room = budget - Array.from(control).length;
+  const family = '👨‍👩‍👧';
+  it.each([
+    [
+      'a short word then a long URL',
+      `Voir https://example.test/${'culture-observation-'.repeat(10)}`,
+      (notes: string) => Array.from(notes).slice(0, room).join(''),
+    ],
+    [
+      'a sentence then a long word crossing line 2',
+      `Counted under the lamp today. Demo${'Polypbase'.repeat(20)}`,
+      (notes: string) => notes.slice(0, room),
+    ],
+    [
+      'Japanese with one early space',
+      `観察 ${'ポリプの観察記録です。'.repeat(10)}`,
+      (notes: string) => Array.from(notes).slice(0, room).join(''),
+    ],
+    [
+      'an emoji at the cut',
+      `${'あ'.repeat(room - 1)}${family}${'い'.repeat(30)}`,
+      () => `${'あ'.repeat(room - 1)}${family}`,
+    ],
+    [
+      'a normal sentence',
+      'Polyps counted under the lamp. '.repeat(8),
+      // Graphemes 0-68 end inside "counted": the cut goes back to its space.
+      (notes: string) => notes.slice(0, notes.lastIndexOf(' ', room)).trimEnd(),
+    ],
+  ])(
+    'fills the second line when it clamps %s',
+    async (_label, notes, expected) => {
+      const restore = mockGraphemeBudget(budget);
+      const consoleError = vi.spyOn(console, 'error');
+      try {
+        const { container } = await renderBoxPageView({
+          box: detailWith([record(1, '2020-03-02', notes)]),
+        });
+        const root = expectComment(container, {
+          notes: notes.trim(),
+          tone: 'current',
+          meta: `Camille MARTIN, ${date('2020-03-02')}`,
+        });
+        const text = root.querySelector('p') as HTMLElement;
+        expect(text.hasAttribute('data-clamped')).toBe(true);
+        const visible = text.querySelector(
+          ':scope > [aria-hidden="true"]',
+        ) as HTMLElement;
+        expect(visible.textContent).toBe(expected(notes));
+        // The visible prefix never ends on half an emoji or a lone surrogate.
+        expect(visible.textContent).not.toMatch(/[\uD800-\uDBFF]$|‍$/u);
+
+        // The paragraph holds phrasing content only; the dialog is portaled.
+        expect(text.querySelector('div, p, section, dialog')).toBeNull();
+        fireEvent.click(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        );
+        const dialog = screen.getByRole('dialog', { name: t('lastComment') });
+        expect(text.contains(dialog)).toBe(false);
+        expect(dialog.parentElement).toBe(document.body);
+        expect(consoleError).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
+        restore();
+      }
+    },
+  );
 
   it('measures again when the card is resized', async () => {
     // Only the comment text's observer is replayed; the chart has its own.
@@ -2033,17 +2157,17 @@ describe('BoxPage last comment', () => {
       box: detailWith([record(1, '2020-03-02', 'Latest demo comment.')]),
     });
     const mark = within(commentRoot(container)).getByRole('button', {
-      name: 'Commentaire du dernier relevé',
+      name: 'Observation du dernier relevé',
     });
     act(() => mark.focus());
     expect(screen.getByRole('tooltip').textContent).toBe(
-      'Commentaire du dernier relevé',
+      'Observation du dernier relevé',
     );
     act(() => mark.blur());
     expect(screen.queryByRole('tooltip')).toBeNull();
     fireEvent.click(mark);
     expect(screen.getByRole('tooltip').textContent).toBe(
-      'Commentaire du dernier relevé',
+      'Observation du dernier relevé',
     );
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).toBeNull();
@@ -2069,7 +2193,7 @@ describe('BoxPage last comment', () => {
     expect(spokenText(text)).toBe(notes);
     expect(meta.textContent).toBe('Camille MARTIN、2026年11月16日');
     expect(
-      within(root).getByRole('button', { name: '最新の測定記録のコメント' }),
+      within(root).getByRole('button', { name: '最新の測定記録の観察記録' }),
     ).toBeDefined();
   });
 
@@ -2222,6 +2346,183 @@ describe('BoxPage last comment', () => {
         expect(edit.textContent).toBe('');
       }
       cleanup();
+    }
+  });
+});
+
+describe('BoxPage inactive status repairs', () => {
+  const t = createTranslator('fr');
+  const admin = makeProfile({
+    memberships: [
+      {
+        organization,
+        role: 'admin',
+        role_label: 'Administrateur',
+        is_responsable: false,
+      },
+    ],
+  });
+  const repairEvent = {
+    audit_id: 51,
+    transition: 'active->inactive',
+    date: '2026-04-10',
+    operations: ['cancel_deactivation' as const],
+  };
+  const deactivation: HistoryEvent = {
+    id: 'lifecycle:51',
+    kind: 'deactivation',
+    temporal_precision: 'exact',
+    occurred_at: '2026-04-10T08:00:00Z',
+    iso_year: null,
+    iso_week: null,
+    from_thermal_zone: { id: 2, name: 'Armoire 4' },
+    to_thermal_zone: null,
+    actor: null,
+    provenance: 'lifecycle_audit',
+    evidence: { audit_id: 51 },
+    reconciliation_status: 'recorded',
+    recorded_movement_id: null,
+    can_correct: false,
+    notes: '',
+  };
+  const inactiveBox = () =>
+    ({
+      ...makeBoxDetail(),
+      status: 'inactive',
+      thermal_zone: null,
+      movements: [],
+      locations: [],
+    }) as unknown as BoxItem;
+
+  function spyHooks() {
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [deactivation],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    const repairs = vi
+      .spyOn(inactiveStatusRepairs, 'useInactiveStatusRepairs')
+      .mockImplementation((_boxId, enabled) => ({
+        events: enabled ? [repairEvent] : [],
+        loading: false,
+        failed: false,
+      }));
+    // Keep the dialog's preview read pending: these tests cover gating only.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => new Promise(() => {}));
+    return () => {
+      history.mockRestore();
+      repairs.mockRestore();
+      fetchSpy.mockRestore();
+    };
+  }
+
+  const enabledCalls = (spy: unknown) =>
+    (spy as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[1]);
+
+  it('loads repairs only for an Admin on desktop with Details open', async () => {
+    layout = 'desktop';
+    const restore = spyHooks();
+    try {
+      const view = await renderBoxPageView({
+        box: inactiveBox(),
+        profile: admin,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      const hook = inactiveStatusRepairs.useInactiveStatusRepairs;
+      expect(enabledCalls(hook)).not.toContain(true);
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(enabledCalls(hook).slice(-1)[0]).toBe(true);
+      const row = screen.getByRole('row', { name: /Désactivation/ });
+      await userEvent.click(
+        within(row).getByRole('button', { name: t('boxHeaderMoreActions') }),
+      );
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('boxLifecycleRepairAction') }),
+      );
+      expect(
+        screen.getByRole('dialog', {
+          name: t('boxLifecycleRepairInactiveTitle'),
+        }),
+      ).toBeTruthy();
+
+      // A role change closes the dialog and stops the reads.
+      view.changeProfile(makeProfile());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(enabledCalls(hook).slice(-1)[0]).toBe(false);
+      expect(
+        screen.queryByRole('button', { name: t('boxHeaderMoreActions') }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('closes the dialog when another box opens', async () => {
+    layout = 'desktop';
+    const restore = spyHooks();
+    try {
+      const view = await renderBoxPageView({
+        box: inactiveBox(),
+        profile: admin,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      await userEvent.click(
+        within(screen.getByRole('row', { name: /Désactivation/ })).getByRole(
+          'button',
+          { name: t('boxHeaderMoreActions') },
+        ),
+      );
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('boxLifecycleRepairAction') }),
+      );
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      view.refreshBox({
+        ...inactiveBox(),
+        id: 18,
+        global_code: 'ATL-AAU-1.002',
+      } as BoxItem);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it.each([
+    ['a technician on desktop', 'desktop' as const, makeProfile()],
+    ['an Admin on tablet', 'tablet' as const, admin],
+  ])('never loads repairs for %s', async (_label, device, profile) => {
+    layout = device;
+    const restore = spyHooks();
+    try {
+      await renderBoxPageView({
+        box: inactiveBox(),
+        profile,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(
+        enabledCalls(inactiveStatusRepairs.useInactiveStatusRepairs),
+      ).not.toContain(true);
+      expect(
+        screen.queryByRole('menuitem', {
+          name: t('boxLifecycleRepairAction'),
+        }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
     }
   });
 });

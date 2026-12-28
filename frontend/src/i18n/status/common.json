@@ -248,23 +248,7 @@
       "source_sha256": "7179ea0035fca783ec62b7185659b68c75f2a7c12b909306a57183dc9b3fa44b"
     }
   },
-  "commonComment": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "48d3e816568289236ff8fa2b18ce763569b632e5bfe9ac61f489313f4a359ab6",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "44f5e3fbec57be75ebfb2e42caf7f5ee1542f84748a0380b6f20238c4a257e1b",
-      "reviewer": "japanese-reviewer"
-    }
-  },
+
   "commonConfirmQualification": {
     "fr": {
       "status": "validated",
@@ -728,6 +712,34 @@
     "ja": {
       "status": "ai",
       "source_sha256": "58107ab5d01e1a7bf811993d33f952683e0eabd85e8e1751e08f72bd7301af42"
+    }
+  },
+  "commonSortAscending": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4d5611f4104c4591ac9141a3cc0f854e33f1fc39d35b36f7957f5c42cc264efa"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4d5611f4104c4591ac9141a3cc0f854e33f1fc39d35b36f7957f5c42cc264efa"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7a833a95cdf98adcddf612a23428e4049ec9a8b805abe08fcbf72e6e912417a1"
+    }
+  },
+  "commonSortDescending": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ab605df03adb4cbfe9402a8ecde4c21c6a92df61b116bb141301043cf04e6899"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ab605df03adb4cbfe9402a8ecde4c21c6a92df61b116bb141301043cf04e6899"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "dc885c0dffd426ce69df03eb92c18f06ea0aa2805a4e3daa8e4438633a6f3257"
     }
   },
   "commonSpecies": {

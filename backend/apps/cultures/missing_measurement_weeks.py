@@ -18,9 +18,16 @@ from django.utils import timezone
 from apps.accounts.models import OrganizationMembership
 from apps.measurements.models import BiologicalMeasurement
 from apps.measurements.services import get_active_measurement_role
+from apps.organizations.calendar import institution_zone
 
 from .inactive_status_receipts import reopened_measurement_days
-from .models import Box, BoxLocation, BoxMovement, SubcultureEvent
+from .models import (
+    MOVEMENT_WEEK_TIME_ZONE,
+    Box,
+    BoxLocation,
+    BoxMovement,
+    SubcultureEvent,
+)
 from .read_only_snapshot import read_only_snapshot
 from .weekly_planning import (
     _recent_transitions,
@@ -104,22 +111,30 @@ def _first_recorded_event_date(
     if transitions:
         candidates.append(min(changed_on for changed_on, _ in transitions))
 
-    end_of_today = datetime.combine(today + timedelta(days=1), time.min, tzinfo=tz)
+    # Movement and location dates stay on Europe/Paris by decision; records,
+    # transitions, and subcultures follow the institution calendar.
+    movement_end_of_today = datetime.combine(
+        today + timedelta(days=1), time.min, tzinfo=MOVEMENT_WEEK_TIME_ZONE
+    )
 
     earliest_location = BoxLocation.objects.filter(
         box_id=box.pk,
         thermal_zone__organization_id=box.organization_id,
-        starts_at__lt=end_of_today,
+        starts_at__lt=movement_end_of_today,
     ).aggregate(first=Min("starts_at"))["first"]
     if earliest_location is not None:
-        candidates.append(timezone.localdate(earliest_location, tz))
+        candidates.append(
+            timezone.localdate(earliest_location, MOVEMENT_WEEK_TIME_ZONE)
+        )
 
     earliest_movement = BoxMovement.objects.filter(
         box_id=box.pk,
-        moved_at__lt=end_of_today,
+        moved_at__lt=movement_end_of_today,
     ).aggregate(first=Min("moved_at"))["first"]
     if earliest_movement is not None:
-        candidates.append(timezone.localdate(earliest_movement, tz))
+        candidates.append(
+            timezone.localdate(earliest_movement, MOVEMENT_WEEK_TIME_ZONE)
+        )
 
     earliest_subculture = SubcultureEvent.objects.filter(
         Q(parent_box_id=box.pk)
@@ -151,7 +166,7 @@ def box_missing_measurement_weeks(*, box, user, today=None, tz=None):
 
 
 def _box_missing_measurement_weeks(*, box, user, today=None, tz=None):
-    tz = tz or timezone.get_default_timezone()
+    tz = tz or institution_zone(box.organization)
     today = today or timezone.localdate(timezone=tz)
     current_week_start = BiologicalMeasurement.week_start_for(today)
     previous_week_start = current_week_start - timedelta(weeks=1)

@@ -9,7 +9,6 @@ export const retainedSpeciesCopy = Object.freeze({
     [
       'speciesCatalogHistorical',
       'speciesDetailActionsUnavailable',
-      'speciesDetailCode',
       'speciesDetailHistoricalLabel',
       'speciesDetailHistoricalNote',
       'speciesDetailNoCode',

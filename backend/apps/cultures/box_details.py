@@ -21,6 +21,7 @@ from apps.audit.models import AuditLog
 from apps.audit.writer import prepare_audit_action
 from apps.measurements.models import BiologicalMeasurement
 from apps.measurements.services import get_active_measurement_role
+from apps.organizations.calendar import institution_today
 
 from .automatic_box_creation import (
     BOX_ENTERED_ON_IN_FUTURE,
@@ -112,8 +113,8 @@ class BoxDetailsUpdateSerializer(_StrictSerializer):
 
     def validate_entered_on(self, value):
         # Same bound and code as box creation and the measurement date rules:
-        # the institution's laboratory day (Django's Europe/Paris local date).
-        if value > timezone.localdate():
+        # the institution's working calendar (Organization.time_zone).
+        if value > institution_today(self.context.get("organization")):
             raise serializers.ValidationError(
                 ErrorDetail(
                     _("The entry date cannot be in the future."),

@@ -32,6 +32,7 @@ from .movement_corrections import (
 )
 from .movement_history_locks import lock_movement_history
 from .movement_period_proof import prove_movement_period_links
+from .movement_removal_history import REMOVAL_EVENT
 from .transferred_boxes import refuse_transferred_box
 
 PARIS = MOVEMENT_WEEK_TIME_ZONE
@@ -142,11 +143,20 @@ def _deactivation_proof(box, origin, barriers, audits):
     if audit.metadata.get("closed_location_ids") == [origin.pk]:
         return audit.pk
     # A previous insertion may have split the period originally named by the
-    # deactivation. Its immutable receipt explicitly transfers that endpoint.
+    # deactivation, or a removal merged it into the period before. Their
+    # immutable receipts explicitly transfer that endpoint.
     if any(
-        row.metadata.get("event") == "box_movement_inserted"
-        and row.metadata.get("deactivation_audit_id") == audit.pk
-        and row.metadata.get("destination_location_id") == origin.pk
+        row.metadata.get("deactivation_audit_id") == audit.pk
+        and (
+            (
+                row.metadata.get("event") == "box_movement_inserted"
+                and row.metadata.get("destination_location_id") == origin.pk
+            )
+            or (
+                row.metadata.get("event") == REMOVAL_EVENT
+                and row.metadata.get("retained_location_id") == origin.pk
+            )
+        )
         for row in audits
     ):
         return audit.pk
@@ -206,7 +216,7 @@ def lifecycle_audits(box):
             metadata__box_id=box.pk,
         ).filter(
             Q(metadata__transition__isnull=False)
-            | Q(metadata__event__in=("box_movement_inserted", EVENT))
+            | Q(metadata__event__in=("box_movement_inserted", REMOVAL_EVENT, EVENT))
         )
     )
     audits = effective_status_audits(audits, box_ids={box.pk})
