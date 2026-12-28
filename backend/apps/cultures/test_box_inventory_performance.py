@@ -1,4 +1,7 @@
+from collections import defaultdict
 from datetime import date, timedelta
+from statistics import median
+from time import perf_counter
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -13,6 +16,7 @@ from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
+from .box_inventory_ordering import ORDERING_FIELDS
 from .models import Box, BoxLocation, ThermalZone
 
 
@@ -158,6 +162,121 @@ class AdminBoxInventoryPerformanceTests(TestCase):
         self.assertEqual(
             first_item["last_location"]["thermal_zone"]["id"], self.second_zone.id
         )
+
+    def test_explicit_orderings_have_a_fixed_query_budget(self):
+        now = timezone.now()
+        for number in range(1, 25):
+            self._populate_box_with_history(number, now=now)
+        url = reverse("api_admin_box_inventory")
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.id)}
+
+        for field in sorted(ORDERING_FIELDS):
+            # Keep the rows with inherited measurements on the first page.
+            ordering = "-location" if field == "location" else field
+            for limit in (1, 24):
+                with self.subTest(ordering=ordering, limit=limit):
+                    # Location reads the scoped zone keys once; no sort adds per-row queries.
+                    with self.assertNumQueries(12 if field == "location" else 11):
+                        response = self.api_client.get(
+                            url,
+                            {"ordering": ordering, "limit": limit},
+                            **headers,
+                        )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(len(response.data["results"]), limit)
+
+    def benchmark_inventory_ordering(self):
+        """Opt-in timing probe: run by its full test label on an isolated database."""
+        now = timezone.now()
+        zones = ThermalZone.objects.bulk_create(
+            [
+                ThermalZone(
+                    organization=self.organization,
+                    name=f"Étagère {i // 3} {15 + i % 3} °C",
+                    target_temperature_c=15 + i % 3,
+                )
+                for i in range(24)
+            ]
+        )
+        boxes = Box.objects.bulk_create(
+            [
+                Box(
+                    organization=self.organization,
+                    strain=self.strain,
+                    global_code=f"APF-LAB-{1 + i % 20}.{i}",
+                    box_number=str(i),
+                    status=Box.Status.ACTIVE if i % 4 else Box.Status.INACTIVE,
+                    thermal_zone=zones[i % len(zones)] if i % 4 and i % 10 else None,
+                )
+                for i in range(1, 3001)
+            ],
+            batch_size=250,
+        )
+        BoxLocation.objects.bulk_create(
+            [
+                BoxLocation(
+                    box=box,
+                    thermal_zone=zones[(i + j) % len(zones)],
+                    starts_at=now - timedelta(days=28 - j * 7),
+                    ends_at=now - timedelta(days=22 - j * 7),
+                )
+                for i, box in enumerate(boxes)
+                if i % 12
+                for j in range(3)
+            ],
+            batch_size=500,
+        )
+        monday = date(2024, 1, 1)
+        BiologicalMeasurement.objects.bulk_create(
+            [
+                BiologicalMeasurement(
+                    box=box,
+                    week_start=monday + timedelta(weeks=j),
+                    measured_on=monday + timedelta(weeks=j, days=i % 7),
+                    polyp_count=(i + j) % 161,
+                    ephyrae_count=(i + j) % 53,
+                )
+                for i, box in enumerate(boxes)
+                if i % 10
+                for j in range(12)
+            ],
+            batch_size=500,
+        )
+        with connection.cursor() as cursor:
+            cursor.execute("ANALYZE")
+        endpoint = reverse("api_admin_box_inventory")
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.id)}
+        timings = defaultdict(list)
+        orders = (None, *sorted(ORDERING_FIELDS), "-location")
+        for offset in (0, 2000):
+            for iteration in range(8):
+                for order in orders:
+                    calls = []
+
+                    def meter(execute, sql, params, many, context):
+                        start = perf_counter()
+                        result = execute(sql, params, many, context)
+                        calls.append((perf_counter() - start) * 1000)
+                        return result
+
+                    params = {"limit": 24, "offset": offset}
+                    if order:
+                        params["ordering"] = order
+                    with connection.execute_wrapper(meter):
+                        response = self.api_client.get(endpoint, params, **headers)
+                    self.assertEqual(response.status_code, 200, response.data)
+                    self.assertEqual(response.data["count"], 3000)
+                    self.assertEqual(len(response.data["results"]), 24)
+                    if iteration:
+                        timings[(offset, order)].append((len(calls), sum(calls)))
+        for (offset, order), runs in timings.items():
+            counts = {count for count, _ in runs}
+            self.assertEqual(counts, {11 if order in ("location", "-location") else 10})
+            print(
+                f"BENCH {connection.vendor} offset={offset:4} {order or 'default':21} "
+                f"queries={counts.pop()} total_sql_ms={median(ms for _, ms in runs):.2f}",
+                flush=True,
+            )
 
     def test_inventory_include_meta_zero_matches_page_data_with_fewer_queries(self):
         for number in range(1, 6):

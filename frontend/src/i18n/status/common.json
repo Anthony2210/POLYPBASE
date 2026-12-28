@@ -714,6 +714,34 @@
       "source_sha256": "58107ab5d01e1a7bf811993d33f952683e0eabd85e8e1751e08f72bd7301af42"
     }
   },
+  "commonSortAscending": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4d5611f4104c4591ac9141a3cc0f854e33f1fc39d35b36f7957f5c42cc264efa"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4d5611f4104c4591ac9141a3cc0f854e33f1fc39d35b36f7957f5c42cc264efa"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7a833a95cdf98adcddf612a23428e4049ec9a8b805abe08fcbf72e6e912417a1"
+    }
+  },
+  "commonSortDescending": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ab605df03adb4cbfe9402a8ecde4c21c6a92df61b116bb141301043cf04e6899"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ab605df03adb4cbfe9402a8ecde4c21c6a92df61b116bb141301043cf04e6899"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "dc885c0dffd426ce69df03eb92c18f06ea0aa2805a4e3daa8e4438633a6f3257"
+    }
+  },
   "commonSpecies": {
     "fr": {
       "status": "validated",

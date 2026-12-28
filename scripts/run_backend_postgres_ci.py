@@ -39,6 +39,8 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_box_detail_organization_scoping",
     "apps.cultures.test_zone_visibility_audit",
     "apps.cultures.test_zone_visibility_projections",
+    "apps.cultures.test_box_inventory_ordering",
+    "apps.cultures.test_box_inventory_performance",
     "apps.cultures.test_zone_summary_api",
     "apps.cultures.test_zone_history_api",
     "apps.cultures.test_box_strain_names",
