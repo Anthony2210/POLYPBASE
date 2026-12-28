@@ -29,6 +29,8 @@ NOW = datetime(2026, 11, 4, 12, tzinfo=timezone.utc)
 
 class ThermalControlTests(TestCase):
     def setUp(self):
+        # Keep SQLite's one-time JSON capability probe outside the query budgets.
+        _ = connection.features.has_json_object_function
         self.organization = Organization.objects.create(name="Thermal lab")
         self.zone = ThermalZone.objects.create(
             organization=self.organization, name="Control"
