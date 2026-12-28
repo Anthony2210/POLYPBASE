@@ -629,6 +629,27 @@ export type LineageGraphNode = {
   thermal_zone_name: string | null;
   organization_name: string;
   is_root: boolean;
+  // Canonical record bounds; null when the box has no record.
+  first_record_on: string | null;
+  last_record_on: string | null;
+  deactivated_on: string | null;
+  // Current location, or the last one when the box has none; null when
+  // unknown or in another institution.
+  setpoint_thermal_zone_name: string | null;
+  // Decimal text; "0.0" is a real setpoint, null means unknown.
+  setpoint_temperature_c: string | null;
+  // Canonical records in chronological order; a missing week has no row.
+  records: LineageGraphRecord[];
+};
+
+export type LineageGraphRecord = {
+  id: number;
+  measured_on: string;
+  polyp_count: number;
+  ephyrae_count: number;
+  polyp_count_estimated: boolean | null;
+  ephyrae_count_estimated: boolean | null;
+  is_initial: boolean;
 };
 
 export type LineageGraphEdge = {
@@ -636,6 +657,8 @@ export type LineageGraphEdge = {
   source: number;
   target: number;
   relationship_type: string;
+  // Polyps given to the child by this subculture; null when unknown, never 0.
+  allocated_polyps: number | null;
   event: LineageEvent | null;
 };
 

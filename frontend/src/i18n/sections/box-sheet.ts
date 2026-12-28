@@ -310,6 +310,91 @@ export const boxSheet = {
     en: 'Modify this record',
     ja: 'この測定記録を修正',
   },
+  familyCurrentBox: {
+    fr: 'Boîte actuelle',
+    en: 'Current box',
+    ja: '現在の容器',
+  },
+  familyCurvesAxis: {
+    fr: 'Temps depuis le premier relevé',
+    en: 'Time since the first record',
+    ja: '初回測定記録からの経過時間',
+  },
+  familyDataCaption: {
+    fr: 'Données de la famille',
+    en: 'Family data',
+    ja: '家系のデータ',
+  },
+  familyDaughters: {
+    fr: 'Filles',
+    en: 'Daughters',
+    ja: '子容器',
+  },
+  familyEphyraePeak: {
+    fr: '{count} le {date}',
+    en: '{count} on {date}',
+    ja: '{date}に{count}',
+  },
+  familyGivenPolyps: {
+    fr: 'Polypes donnés',
+    en: 'Polyps given',
+    ja: '移植したポリプ数',
+  },
+  familyMonths: {
+    fr: '{count} mois',
+    en: '{count} mo',
+    ja: '{count}か月',
+  },
+  familyMother: {
+    fr: 'Mère',
+    en: 'Mother',
+    ja: '親容器',
+  },
+  familyMotherUnknown: {
+    fr: 'Mère inconnue',
+    en: 'Mother unknown',
+    ja: '親容器は不明',
+  },
+  familyNoTransplant: {
+    fr: 'Aucun repiquage enregistré pour cette boîte.',
+    en: 'No transplant recorded for this box.',
+    ja: 'この容器の移植記録はありません。',
+  },
+  familyRecoveredLink: {
+    fr: 'Lien retrouvé et confirmé',
+    en: 'Recovered and confirmed link',
+    ja: '復元して確認したつながり',
+  },
+  familyShowRest: {
+    fr: 'Afficher les {count} autres boîtes',
+    en: 'Show the other {count} boxes',
+    ja: '残りの{count}容器を表示',
+  },
+  familySisters: {
+    fr: 'Sœurs',
+    en: 'Sisters',
+    ja: '姉妹容器',
+  },
+  familyTruncated: {
+    fr: 'La famille est très grande. Seuls les {count} premiers éléments sont affichés.',
+    en: 'This family is very large. Only the first {count} items are displayed.',
+    ja: '家系が大きいため、最初の{count}件のみ表示しています。',
+  },
+  familyViewCurves: {
+    fr: 'Courbes superposées',
+    en: 'Overlaid curves',
+    ja: '重ね合わせた曲線',
+  },
+  familyViewLabel: {
+    fr: 'Affichage de la parenté',
+    en: 'Lineage view',
+    ja: '系譜の表示',
+  },
+  familyViewTimeline: {
+    fr: 'Frise',
+    en: 'Timeline',
+    ja: '年表',
+  },
   firstMeasurementOn: {
     fr: 'Premier relevé',
     en: 'First record',

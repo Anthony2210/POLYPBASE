@@ -30,7 +30,7 @@ import BoxDetailsHistory from './BoxDetailsHistory';
 import BoxModificationsPanel from './BoxModificationsPanel';
 import BoxTrackingChart, { buildLifecycleEvents } from './BoxTrackingChart';
 
-const InteractiveLineageGraph = lazy(() => import('./InteractiveLineageGraph'));
+const FamilyTimeline = lazy(() => import('./FamilyTimeline'));
 const baseTabOrder = ['chart', 'details', 'lineage'] as const;
 const fullTabOrder = [...baseTabOrder, 'modifications'] as const;
 export type BoxInsightTab = (typeof fullTabOrder)[number];
@@ -285,9 +285,11 @@ export default function BoxInsights({
                 <p className="lineage-inline-status">{labels.lineageLoading}</p>
               }
             >
-              <InteractiveLineageGraph
+              <FamilyTimeline
+                key={graph.root_box_id}
                 graph={graph}
                 language={language}
+                t={translator}
                 onSelectBox={onSelectBox}
               />
             </Suspense>
