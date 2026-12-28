@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from threading import Barrier
 from unittest import skipUnless
 from unittest.mock import patch
@@ -22,6 +22,7 @@ from .admin_movement_removals import (
     apply_admin_movement_removal,
     plan_admin_movement_removal,
 )
+from .box_history import box_chart_lifecycle_events
 from .data_health import run_data_health
 from .inactive_status_repairs import (
     apply_inactive_status_repair,
@@ -44,6 +45,11 @@ from .services import deactivate_box, move_box_to_thermal_zone, reactivate_box
 
 def noon(day):
     return datetime.combine(day, time(12), tzinfo=PARIS)
+
+
+def noon_of(stop):
+    """The stored instant of a deactivation audit."""
+    return datetime.fromisoformat(stop.metadata["changed_at"])
 
 
 ENTERED = date(2026, 3, 2)
@@ -224,6 +230,95 @@ class AdminMovementRemovalRouteTests(RemovalFixture, TestCase):
     def assert_healthy(self):
         report = run_data_health(organization_id=self.org.pk)
         self.assertEqual(report["summary"]["status"], "OK", report)
+
+    PROBE_DAYS = [date(2026, 3, 12) + timedelta(days=7 * week) for week in range(5)]
+
+    def chart_temperatures(self):
+        """Box chart temperatures on Thursdays, well inside the Tuesday boundaries."""
+        for zone, value in ((self.a, "10.00"), (self.b, "20.00"), (self.c, "0.00")):
+            for day in self.PROBE_DAYS:
+                DailyTemperature.objects.get_or_create(
+                    thermal_zone=zone,
+                    date=day,
+                    defaults={
+                        "average_temperature_c": value,
+                        "min_temperature_c": value,
+                        "max_temperature_c": value,
+                    },
+                )
+        response = self.client.get(
+            reverse("api_box_temperatures", args=[self.box.pk]),
+            {"start": "2026-03-12", "end": "2026-04-09"},
+            **self.headers(),
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = {row["date"]: row["zone_id"] for row in response.json()["results"]}
+        return {day.isoformat(): rows.get(day.isoformat()) for day in self.PROBE_DAYS}
+
+    def assert_readers(self, stop=None):
+        """Details, the chart and data health agree with the stored history."""
+        self.box.refresh_from_db()
+        events = self.history()
+        movements = list(self.box.movements.order_by("moved_at"))
+        recorded = sorted(
+            (e for e in events if e["provenance"] == "box_movement"),
+            key=lambda e: e["occurred_at"],
+        )
+        self.assertEqual(
+            [e["recorded_movement_id"] for e in recorded], [m.pk for m in movements]
+        )
+        for event, movement in zip(recorded, movements):
+            self.assertTrue(event["evidence"]["recorded_via_polypbase"], event)
+            origin = event["from_thermal_zone"]
+            self.assertEqual(
+                origin["id"] if origin else None, movement.from_thermal_zone_id
+            )
+            self.assertEqual(
+                event["to_thermal_zone"]["id"], movement.to_thermal_zone_id
+            )
+        ends = {
+            e["evidence"]["location_id"]: e
+            for e in events
+            if e["provenance"] == "box_location"
+            and e["evidence"]["boundary"] == "end"
+            and e["evidence"]["stored_boundary"]
+        }
+        for period in self.box.locations.exclude(ends_at=None):
+            evidence = ends[period.pk]["evidence"]
+            self.assertTrue(evidence["period_pairing_reliable"], evidence)
+        if stop is not None:
+            self.assertEqual(
+                [
+                    period_id
+                    for period_id, event in ends.items()
+                    if event["evidence"]["paired_lifecycle_event_id"]
+                    == f"lifecycle:{stop.pk}"
+                ],
+                [self.box.locations.get(ends_at=noon_of(stop)).pk],
+            )
+        # The chart's lifecycle markers come from the same projection as Details.
+        chart = box_chart_lifecycle_events(boxes=[self.box]).get(self.box.pk, [])
+        self.assertEqual(
+            [(e["id"], e["occurred_at"]) for e in chart if e["kind"] == "deactivation"],
+            [
+                (e["id"], e["occurred_at"])
+                for e in events
+                if e["kind"] == "deactivation"
+            ],
+        )
+        expected = {}
+        for day in self.PROBE_DAYS:
+            at = noon(day)
+            covering = [
+                p
+                for p in self.box.locations.all()
+                if p.starts_at <= at and (p.ends_at is None or at < p.ends_at)
+            ]
+            expected[day.isoformat()] = (
+                covering[0].thermal_zone_id if covering else None
+            )
+        self.assertEqual(self.chart_temperatures(), expected)
+        self.assert_healthy()
 
     def periods(self):
         return [
@@ -414,7 +509,8 @@ class AdminMovementRemovalRouteTests(RemovalFixture, TestCase):
         stops = [event for event in events if event["kind"] == "deactivation"]
         self.assertEqual(len(stops), 1)
         self.assertEqual(stops[0]["evidence"]["audit_id"], stop.pk)
-        self.assert_healthy()
+        # The kept period's end is paired with the deactivation, as before.
+        self.assert_readers(stop)
         # The handed-over end is still proof for a later past insertion.
         self.box.refresh_from_db()
         insert_box_movement(
@@ -427,7 +523,78 @@ class AdminMovementRemovalRouteTests(RemovalFixture, TestCase):
                 "expected_revision": self.box.movement_history_revision,
             },
         )
-        self.assert_healthy()
+        self.assert_readers(stop)
+
+    def test_a_removed_pair_before_the_final_deactivation_hands_over_its_end(self):
+        wrong = self.move(self.b, W1)
+        self.move(self.a, W2)
+        self.deactivate(W3)
+        stop = AuditLog.objects.get(metadata__transition="active->inactive")
+        self.assert_readers(stop)
+        preview, result = self.remove(wrong)
+        self.assertTrue(preview["removed_together"])
+        self.assertEqual(preview["deactivation_kept"]["audit_id"], stop.pk)
+        self.assertEqual(len(result["movement_ids"]), 2)
+        self.assertEqual(self.periods(), [(self.a.pk, self.origin.starts_at, noon(W3))])
+        self.assert_readers(stop)
+
+    # Removals in series on the same box.
+
+    def test_a_removal_after_a_removed_pair(self):
+        wrong = self.move(self.b, W1)
+        self.move(self.a, W2)
+        middle = self.move(self.c, W3)
+        last = self.move(self.b, W4)
+        self.remove(wrong)
+        self.assert_readers()
+        self.remove(middle)
+        last.refresh_from_db()
+        self.assertEqual(last.from_thermal_zone_id, self.a.pk)
+        self.assertEqual(last.revision, 1)
+        self.assertEqual(
+            self.periods(),
+            [(self.a.pk, self.origin.starts_at, noon(W4)), (self.b.pk, noon(W4), None)],
+        )
+        self.assertEqual(
+            AuditLog.objects.filter(metadata__event="box_movement_removed").count(), 3
+        )
+        self.assert_readers()
+
+    def test_removals_after_a_past_insertion(self):
+        following = self.move(self.c, W3)
+        self.insert_past(W1, self.b)
+        inserted = self.box.movements.get(moved_at=noon(W1))
+        self.assert_readers()
+        self.remove(following)
+        self.assertEqual(self.box.thermal_zone_id, self.b.pk)
+        self.assert_readers()
+        self.remove(inserted)
+        self.assertEqual(self.box.thermal_zone_id, self.a.pk)
+        self.assertEqual(self.periods(), [(self.a.pk, self.origin.starts_at, None)])
+        self.assert_readers()
+
+    def test_removals_after_an_inactive_status_repair(self):
+        first = self.move(self.b, W1)
+        second = self.move(self.c, W2)
+        self.deactivate(W3)
+        stop = AuditLog.objects.get(metadata__transition="active->inactive")
+        scope = {
+            "organization_id": self.org.pk,
+            "box_id": self.box.pk,
+            "actor_id": self.admin.pk,
+            "stop_audit_id": stop.pk,
+            "operation": "cancel_deactivation",
+        }
+        plan = plan_inactive_status_repair(**scope)
+        apply_inactive_status_repair(**scope, expected_fingerprint=plan["fingerprint"])
+        self.assert_readers()
+        self.remove(second)
+        self.assertEqual(self.box.thermal_zone_id, self.b.pk)
+        self.assert_readers()
+        self.remove(first)
+        self.assertEqual(self.box.thermal_zone_id, self.a.pk)
+        self.assertEqual(self.periods(), [(self.a.pk, self.origin.starts_at, None)])
+        self.assert_readers()
 
     def test_a_move_before_a_deactivation_later_reactivated_is_refused(self):
         wrong = self.move(self.b, W1)
