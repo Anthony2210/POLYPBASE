@@ -55,6 +55,7 @@ export default function BoxInsights({
   modifications,
   showModificationsTab = false,
   onCorrectMovement,
+  onRemoveMovement,
   inactiveStatusRepairs,
   onRepairInactiveStatus,
   onLoadLineageGraph,
@@ -81,6 +82,10 @@ export default function BoxInsights({
   modifications?: BoxModificationsState;
   showModificationsTab?: boolean;
   onCorrectMovement?: (
+    movementId: number,
+    returnFocus: HTMLButtonElement,
+  ) => void;
+  onRemoveMovement?: (
     movementId: number,
     returnFocus: HTMLButtonElement,
   ) => void;
@@ -249,6 +254,7 @@ export default function BoxInsights({
             timeline={biologicalTimeline}
             correctableMovementIds={correctableMovementIds}
             onCorrectMovement={onCorrectMovement}
+            onRemoveMovement={onRemoveMovement}
             repairs={inactiveStatusRepairs}
             onRepairStatus={onRepairInactiveStatus}
             onSelectBox={onSelectBox}

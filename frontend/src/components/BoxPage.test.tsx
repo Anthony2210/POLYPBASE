@@ -24,7 +24,10 @@ import type {
   UserProfile,
 } from '../types';
 import type { HistoryEvent } from '../utils/boxHistory';
-import { formatDisplayCalendarDate } from '../utils/dateFormat';
+import {
+  formatDisplayCalendarDate,
+  formatDisplayDate,
+} from '../utils/dateFormat';
 import BoxPage from './BoxPage';
 import ReadingComment from './ReadingComment';
 
@@ -187,6 +190,7 @@ async function renderBoxPageView({
   onUpdateBoxDetails = vi.fn(async () => {}),
   onRefreshMeasurementState = vi.fn(async () => makeBoxDetail()),
   onRepairInactiveStatus,
+  onRemoveMovement,
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
@@ -207,6 +211,7 @@ async function renderBoxPageView({
   onRepairInactiveStatus?: ComponentProps<
     typeof BoxPage
   >['onRepairInactiveStatus'];
+  onRemoveMovement?: ComponentProps<typeof BoxPage>['onRemoveMovement'];
 } = {}) {
   const page = (
     box: BoxItem | null,
@@ -235,6 +240,7 @@ async function renderBoxPageView({
       onDeactivateBox={onDeactivateBox}
       onReactivateBox={onReactivateBox}
       onRepairInactiveStatus={onRepairInactiveStatus}
+      onRemoveMovement={onRemoveMovement}
       onLoadLineageGraph={vi.fn()}
       measurementPrefill={measurementPrefill}
       onMeasurementPrefillConsumed={vi.fn()}
@@ -2520,6 +2526,168 @@ describe('BoxPage inactive status repairs', () => {
           name: t('boxLifecycleRepairAction'),
         }),
       ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+});
+
+describe('BoxPage movement removal', () => {
+  const t = createTranslator('fr');
+  const admin = makeProfile({
+    memberships: [
+      {
+        organization,
+        role: 'admin',
+        role_label: 'Administrateur',
+        is_responsable: false,
+      },
+    ],
+  });
+  const event = (
+    id: number,
+    kind: HistoryEvent['kind'],
+    occurred_at: string,
+  ): HistoryEvent => ({
+    id: `movement:${id}`,
+    kind,
+    temporal_precision: 'exact',
+    occurred_at,
+    iso_year: 2026,
+    iso_week: 10,
+    from_thermal_zone:
+      kind === 'initial_location' ? null : { id: 3, name: 'Étuve B' },
+    to_thermal_zone: { id: 2, name: 'Armoire 4' },
+    actor: null,
+    provenance: 'box_movement',
+    evidence: {},
+    reconciliation_status: 'recorded',
+    recorded_movement_id: id,
+    can_correct: true,
+    notes: '',
+  });
+  const movedBox = () =>
+    ({
+      ...makeBoxDetail(),
+      movements: [
+        {
+          id: 30,
+          kind: 'ordinary',
+          revision: 0,
+          has_origin_link: true,
+          has_destination_link: true,
+          from_thermal_zone: { id: 3, name: 'Étuve B' },
+          to_thermal_zone: { id: 2, name: 'Armoire 4' },
+          moved_at: '2026-03-02T23:30:00Z',
+          notes: '',
+          user: null,
+          user_identity: null,
+        },
+      ],
+      locations: [],
+    }) as unknown as BoxItem;
+
+  function spyHistory() {
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [
+        event(30, 'ordinary', '2026-03-02T23:30:00Z'),
+        event(29, 'initial_location', '2026-01-05T09:00:00Z'),
+      ],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    // Keep the dialog's preview read pending: these tests cover gating only.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => new Promise(() => {}));
+    return () => {
+      history.mockRestore();
+      fetchSpy.mockRestore();
+    };
+  }
+
+  async function openMenu(row: RegExp) {
+    await userEvent.click(
+      await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+    );
+    const trigger = within(screen.getByRole('row', { name: row })).queryByRole(
+      'button',
+      { name: t('boxHeaderMoreActions') },
+    );
+    if (trigger) await userEvent.click(trigger);
+    return trigger;
+  }
+
+  it('offers an Admin on desktop to remove an ordinary movement', async () => {
+    layout = 'desktop';
+    const restore = spyHistory();
+    try {
+      await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement: vi.fn(),
+      });
+      await openMenu(/Étuve B → Armoire 4/);
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('movementRemovalAction') }),
+      );
+      // The title dates the movement on its Paris day, not its UTC day.
+      expect(
+        screen.getByRole('dialog', {
+          name: t('movementRemovalTitle').replace(
+            '{date}',
+            formatDisplayDate('2026-03-03'),
+          ),
+        }),
+      ).toBeTruthy();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('never offers to remove an initial location', async () => {
+    layout = 'desktop';
+    const restore = spyHistory();
+    try {
+      await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement: vi.fn(),
+      });
+      await openMenu(/Placé|Placée|Armoire 4$/);
+      expect(
+        screen.queryByRole('menuitem', { name: t('movementRemovalAction') }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it.each([
+    ['a technician on desktop', 'desktop' as const, makeProfile()],
+    ['an Admin on tablet', 'tablet' as const, admin],
+    ['an Admin on phone', 'phone' as const, admin],
+  ])('never offers removal to %s', async (_label, device, profile) => {
+    layout = device;
+    const restore = spyHistory();
+    try {
+      await renderBoxPageView({
+        box: movedBox(),
+        profile,
+        onRemoveMovement: vi.fn(),
+      });
+      await openMenu(/Étuve B → Armoire 4/);
+      expect(
+        screen.queryByRole('menuitem', { name: t('movementRemovalAction') }),
+      ).toBeNull();
+      // Correction of the latest movement stays as it is today.
+      expect(
+        screen.getByRole('menuitem', { name: t('boxDetailsCorrectMove') }),
+      ).toBeTruthy();
     } finally {
       restore();
       layout = 'tablet';

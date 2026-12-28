@@ -49,6 +49,10 @@ type CorrectMovement = (
   movementId: number,
   returnFocus: HTMLButtonElement,
 ) => void;
+type RemoveMovement = (
+  movementId: number,
+  returnFocus: HTMLButtonElement,
+) => void;
 type RepairStatus = (
   event: InactiveStatusRepairEvent,
   returnFocus: HTMLButtonElement,
@@ -63,6 +67,7 @@ export default function BoxDetailsHistory({
   timeline,
   correctableMovementIds,
   onCorrectMovement,
+  onRemoveMovement,
   repairs,
   onRepairStatus,
   onSelectBox,
@@ -75,6 +80,8 @@ export default function BoxDetailsHistory({
   timeline?: readonly BiologicalTimelineEntry[];
   correctableMovementIds?: readonly number[];
   onCorrectMovement?: CorrectMovement;
+  /** Offered to Admins on desktop only; the server previews and decides. */
+  onRemoveMovement?: RemoveMovement;
   /** Repairs the server lists now; only an Admin on desktop receives them. */
   repairs?: readonly InactiveStatusRepairEvent[];
   onRepairStatus?: RepairStatus;
@@ -293,6 +300,11 @@ export default function BoxDetailsHistory({
                 ? onCorrectMovement
                 : undefined
             }
+            onRemove={
+              row.kind === 'move' && row.removalId != null
+                ? onRemoveMovement
+                : undefined
+            }
             repair={
               row.kind === 'move' && row.repairAuditId != null
                 ? repairsByAudit.get(row.repairAuditId)
@@ -345,6 +357,7 @@ function HistoryRow({
   t,
   onSelectBox,
   onCorrect,
+  onRemove,
   repair,
   onRepair,
 }: {
@@ -354,6 +367,7 @@ function HistoryRow({
   t: Translator;
   onSelectBox: OpenBox;
   onCorrect?: CorrectMovement;
+  onRemove?: RemoveMovement;
   repair?: InactiveStatusRepairEvent;
   onRepair?: RepairStatus;
 }) {
@@ -361,9 +375,18 @@ function HistoryRow({
   const note = row.note.trim();
 
   const record = row.kind === 'record' ? row.record : null;
-  const actions: RowActionMenuItem<'correct' | 'repair'>[] = [
+  const actions: RowActionMenuItem<'correct' | 'remove' | 'repair'>[] = [
     ...(row.kind === 'move' && row.correctionId != null && onCorrect
       ? [{ action: 'correct' as const, label: t('boxDetailsCorrectMove') }]
+      : []),
+    ...(row.kind === 'move' && row.removalId != null && onRemove
+      ? [
+          {
+            action: 'remove' as const,
+            label: t('movementRemovalAction'),
+            danger: true,
+          },
+        ]
       : []),
     ...(repair && onRepair
       ? [{ action: 'repair' as const, label: t('boxLifecycleRepairAction') }]
@@ -470,6 +493,13 @@ function HistoryRow({
                 if (!trigger.current) return;
                 if (action === 'repair' && repair && onRepair)
                   onRepair(repair, trigger.current);
+                else if (
+                  action === 'remove' &&
+                  onRemove &&
+                  row.kind === 'move' &&
+                  row.removalId != null
+                )
+                  onRemove(row.removalId, trigger.current);
                 else if (
                   action === 'correct' &&
                   onCorrect &&

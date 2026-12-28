@@ -177,6 +177,11 @@ import type {
   InactiveStatusRepairApplyPayload,
   InactiveStatusRepairReceipt,
 } from './utils/inactiveStatusRepair';
+import {
+  removalPath,
+  type MovementRemovalPayload,
+  type MovementRemovalReceipt,
+} from './utils/movementRemoval';
 import { isRouteRequestCurrent } from './utils/routeSafety';
 import { isSharedPath, navigateShared } from './utils/boxSharing';
 
@@ -3366,6 +3371,50 @@ export default function App() {
     return receipt;
   }
 
+  /**
+   * Apply a previewed movement removal, then refresh the box, its lists and
+   * location counts. The route returns receipts, not the box, and a replayed
+   * request returns the original receipts without writing again.
+   */
+  async function removeMovement(
+    boxId: number,
+    movementId: number,
+    payload: MovementRemovalPayload,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation(true);
+    const receipt = await apiPost<MovementRemovalReceipt>(
+      `${removalPath(boxId, movementId)}apply/`,
+      payload,
+    );
+    assertCurrent();
+    const publication = commit(boxId);
+    await refreshAfterMutation(
+      async () => {
+        const {
+          apiGet,
+          setData,
+          assertCurrent: assertReadCurrent,
+        } = getOperationRequests(operationGeneration);
+        const [detail] = await Promise.all([
+          apiGet<BoxDetail>(`/api/boxes/${boxId}/`),
+          refreshZones('/api/thermal-zones/'),
+        ]);
+        assertReadCurrent();
+        setData((current) => ({
+          ...mergeBoxDetail(current, detail),
+          overview: null,
+          exportOptions: null,
+        }));
+      },
+      assertCurrent,
+      publication.isCurrent,
+    );
+    assertCurrent();
+    return receipt;
+  }
+
   async function qualifyBox(boxId: number, payload: BoxQualifyPayload) {
     const { apiPost, assertCurrent } =
       getOperationRequests(operationGeneration);
@@ -4066,6 +4115,7 @@ export default function App() {
                     onDeactivateBox={deactivateBox}
                     onReactivateBox={reactivateBox}
                     onRepairInactiveStatus={repairInactiveStatus}
+                    onRemoveMovement={removeMovement}
                     onLoadLineageGraph={loadLineageGraph}
                     measurementPrefill={measurementPrefill}
                     onMeasurementPrefillConsumed={() =>

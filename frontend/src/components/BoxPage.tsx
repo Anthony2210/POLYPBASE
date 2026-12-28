@@ -54,12 +54,18 @@ import ReadingComment from './ReadingComment';
 import SubcultureModal from './SubcultureModal';
 import { useBoxModifications } from '../hooks/useBoxModifications';
 import { useInactiveStatusRepairs } from '../hooks/useInactiveStatusRepairs';
-import type {
-  InactiveStatusRepairApplyPayload,
-  InactiveStatusRepairEvent,
-  InactiveStatusRepairReceipt,
+import {
+  parisDay,
+  type InactiveStatusRepairApplyPayload,
+  type InactiveStatusRepairEvent,
+  type InactiveStatusRepairReceipt,
 } from '../utils/inactiveStatusRepair';
+import type {
+  MovementRemovalPayload,
+  MovementRemovalReceipt,
+} from '../utils/movementRemoval';
 import InactiveStatusRepairDialog from './InactiveStatusRepairDialog';
+import MovementRemovalDialog from './MovementRemovalDialog';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import type {
@@ -156,6 +162,7 @@ export default function BoxPage({
   onDeactivateBox,
   onReactivateBox,
   onRepairInactiveStatus,
+  onRemoveMovement,
   onLoadLineageGraph,
   measurementPrefill,
   onMeasurementPrefillConsumed,
@@ -223,6 +230,12 @@ export default function BoxPage({
     boxId: number,
     payload: InactiveStatusRepairApplyPayload,
   ) => Promise<InactiveStatusRepairReceipt>;
+  /** Applies a previewed movement removal; absent where none is offered. */
+  onRemoveMovement?: (
+    boxId: number,
+    movementId: number,
+    payload: MovementRemovalPayload,
+  ) => Promise<MovementRemovalReceipt>;
   onLoadLineageGraph: (boxId: number) => Promise<LineageGraph>;
   measurementPrefill: MeasurementCorrectionHandle | null;
   onMeasurementPrefillConsumed: () => void;
@@ -347,6 +360,21 @@ export default function BoxPage({
     event: InactiveStatusRepairEvent;
   } | null>(null);
   const [repairSaved, setRepairSaved] = useState<number | null>(null);
+  // The interface offers removal to Admins on desktop only; Django rechecks the Admin.
+  const canRemoveMovement =
+    box != null &&
+    isDesktopApp &&
+    !isBoxTransferred &&
+    onRemoveMovement != null &&
+    activeOrganizationId === box.organization.id &&
+    userHasAdminRole(profile, box.organization.id);
+  const [removalRequest, setRemovalRequest] = useState<{
+    boxId: number;
+    organizationId: number;
+    movementId: number;
+    date: string | null;
+  } | null>(null);
+  const [removalSaved, setRemovalSaved] = useState<number | null>(null);
   const insightsSectionRef = useRef<HTMLElement>(null);
   const canCreateMeasurement =
     box && 'can_create_measurement' in box ? box.can_create_measurement : false;
@@ -1557,6 +1585,9 @@ export default function BoxPage({
             <p className="sr-only" role="status">
               {repairSaved === box.id ? t('movementSaved') : ''}
             </p>
+            <p className="sr-only" role="status">
+              {removalSaved === box.id ? t('movementRemovalDone') : ''}
+            </p>
             <Suspense
               fallback={<LoadingState label={t('loading')} shape="chart" />}
             >
@@ -1594,6 +1625,22 @@ export default function BoxPage({
                 }
                 onCorrectMovement={(movementId, returnFocus) =>
                   setMovementCorrectionRequest({ movementId, returnFocus })
+                }
+                onRemoveMovement={
+                  canRemoveMovement
+                    ? (movementId) => {
+                        setRemovalSaved(null);
+                        const movement = getBoxMovements(box).find(
+                          (entry) => entry.id === movementId,
+                        );
+                        setRemovalRequest({
+                          boxId: box.id,
+                          organizationId: box.organization.id,
+                          movementId,
+                          date: parisDay(movement?.moved_at),
+                        });
+                      }
+                    : undefined
                 }
                 inactiveStatusRepairs={
                   canRepairInactiveStatus
@@ -1651,6 +1698,42 @@ export default function BoxPage({
               );
             }}
             onClose={() => setRepairRequest(null)}
+          />
+        ) : null}
+
+        {removalRequest &&
+        canRemoveMovement &&
+        removalRequest.boxId === box.id &&
+        removalRequest.organizationId === box.organization.id ? (
+          <MovementRemovalDialog
+            key={`${removalRequest.organizationId}:${removalRequest.boxId}:${removalRequest.movementId}`}
+            boxId={removalRequest.boxId}
+            boxCode={box.local_code}
+            movementId={removalRequest.movementId}
+            date={removalRequest.date}
+            t={t}
+            onApply={(payload) =>
+              onRemoveMovement(
+                removalRequest.boxId,
+                removalRequest.movementId,
+                payload,
+              )
+            }
+            onApplied={() => {
+              setRemovalRequest(null);
+              setRemovalSaved(removalRequest.boxId);
+              setModificationsRefreshToken((value) => value + 1);
+              setRepairRefreshToken((value) => value + 1);
+              // The removed row and its menu leave the list: focus the Details tab.
+              requestAnimationFrame(() =>
+                insightsSectionRef.current
+                  ?.querySelector<HTMLElement>(
+                    '[role="tab"][aria-selected="true"]',
+                  )
+                  ?.focus(),
+              );
+            }}
+            onClose={() => setRemovalRequest(null)}
           />
         ) : null}
 

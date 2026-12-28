@@ -389,7 +389,7 @@ describe('StatusTimeline', () => {
     const track = (caption: string) =>
       figureOf(
         screen.getByText(caption, { selector: 'figcaption' }),
-      ).querySelector('[aria-hidden="true"]');
+      ).querySelector('figcaption + div');
     expect(track('Single')?.hasAttribute('data-change')).toBe(false);
     // The row stays so a later date never moves the content, but has no mark.
     expect(track('Unproven')?.hasAttribute('data-change')).toBe(true);

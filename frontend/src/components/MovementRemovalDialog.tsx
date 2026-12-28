@@ -1,0 +1,343 @@
+import { ShieldCheck, X } from 'lucide-react';
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import useMutationDialog from '../hooks/useMutationDialog';
+import type { Translator } from '../i18n';
+import { formatDisplayDate } from '../utils/dateFormat';
+import {
+  parseRepairRefusal,
+  type InactiveStatusRepairRefusal,
+} from '../utils/inactiveStatusRepair';
+import {
+  fetchRemovalPreview,
+  MOVEMENT_REMOVAL_REASON_MAX_LENGTH,
+  removalOutcome,
+  removalRefusalMessage,
+  removalTimelines,
+  type MovementRemovalPayload,
+  type MovementRemovalPreview,
+  type MovementRemovalReceipt,
+} from '../utils/movementRemoval';
+import ModalPortal from './ModalPortal';
+import StatusTimeline from './StatusTimeline';
+import styles from './MovementRemovalDialog.module.css';
+
+type PreviewEntry =
+  | { state: 'loading' }
+  | { state: 'ready'; preview: MovementRemovalPreview }
+  | { state: 'refused'; refusal: InactiveStatusRepairRefusal }
+  | { state: 'failed' };
+
+export type MovementRemovalDialogProps = {
+  boxId: number;
+  boxCode: string;
+  movementId: number;
+  /** The movement's Paris day, from the history row, for the title. */
+  date: string | null;
+  t: Translator;
+  onApply: (payload: MovementRemovalPayload) => Promise<MovementRemovalReceipt>;
+  onApplied: (receipt: MovementRemovalReceipt) => void;
+  onClose: () => void;
+};
+
+/**
+ * Confirms the removal of one movement from the server preview.
+ *
+ * What is removed, and where the box is afterwards, come from the preview of
+ * this exact movement; Apply sends that preview's fingerprint. A refusal shows
+ * its reason with only a Close button, and a changed history asks to reload
+ * the preview. Nothing here is ever forced. The parent unmounts the dialog
+ * when the box, institution or role changes, so a late answer is dropped.
+ */
+export default function MovementRemovalDialog({
+  boxId,
+  boxCode,
+  movementId,
+  date,
+  t,
+  onApply,
+  onApplied,
+  onClose,
+}: MovementRemovalDialogProps) {
+  const { dialogRef, initialFocusRef, isBusy, close, submit } =
+    useMutationDialog<HTMLButtonElement>(false, onClose);
+  const id = useId();
+  const titleId = `${id}-title`;
+  const messageId = `${id}-message`;
+  const mounted = useRef(true);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const [entry, setEntry] = useState<PreviewEntry>({ state: 'loading' });
+  const [applyRefusal, setApplyRefusal] =
+    useState<InactiveStatusRepairRefusal | null>(null);
+  const [applyFailed, setApplyFailed] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [reason, setReason] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt restarts the read on purpose.
+  useEffect(() => {
+    const controller = new AbortController();
+    setEntry({ state: 'loading' });
+    fetchRemovalPreview(boxId, movementId, controller.signal)
+      .then((preview) => {
+        if (mounted.current && !controller.signal.aborted)
+          setEntry({ state: 'ready', preview });
+      })
+      .catch((error: unknown) => {
+        if (!mounted.current || controller.signal.aborted) return;
+        const refusal = parseRepairRefusal(error);
+        setEntry(refusal ? { state: 'refused', refusal } : { state: 'failed' });
+      });
+    return () => controller.abort();
+  }, [boxId, movementId, attempt]);
+
+  const reload = useCallback(() => {
+    setStale(false);
+    setApplyFailed(false);
+    setApplyRefusal(null);
+    setAttempt((value) => value + 1);
+  }, []);
+
+  const preview = entry.state === 'ready' ? entry.preview : null;
+  // INVARIANT: A refusal from the preview or from apply leaves no choice:
+  // the dialog keeps only the reason and a way out.
+  const refusal =
+    applyRefusal ?? (entry.state === 'refused' ? entry.refusal : null);
+  const canApply = !isBusy && !stale && !refusal && preview != null;
+
+  async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault();
+    if (!canApply || !preview) return;
+    const payload: MovementRemovalPayload = {
+      expected_fingerprint: preview.fingerprint,
+      reason: reason.trim(),
+    };
+    await submit(async () => {
+      setApplyFailed(false);
+      try {
+        const receipt = await onApply(payload);
+        if (!mounted.current) return;
+        if (
+          receipt.box_id !== boxId ||
+          !receipt.movement_ids.includes(movementId)
+        )
+          throw new Error('Unexpected movement removal receipt.');
+        onApplied(receipt);
+      } catch (error: unknown) {
+        if (!mounted.current) return;
+        const parsed = parseRepairRefusal(error);
+        // INVARIANT: A changed history is never applied silently; the Admin
+        // reloads the preview and reviews its new fingerprint first.
+        if (parsed?.code === 'movement_removal_stale') setStale(true);
+        else if (parsed) setApplyRefusal(parsed);
+        else setApplyFailed(true);
+      }
+    });
+  }
+
+  const count = preview?.removed_movements.length ?? 1;
+  const submitLabel =
+    count > 1
+      ? t('movementRemovalSubmitMany').replace('{count}', String(count))
+      : t('movementRemovalAction');
+  // Both labels keep their place so the preview never resizes the buttons.
+  const submitLabels = [
+    ...new Set([
+      t('movementRemovalAction'),
+      t('movementRemovalSubmitMany').replace('{count}', '2'),
+      submitLabel,
+    ]),
+  ];
+  const message = isBusy
+    ? t('saving')
+    : stale
+      ? t('movementRemovalStaleError')
+      : applyFailed || entry.state === 'failed'
+        ? t('commonRequestFailed')
+        : entry.state === 'loading'
+          ? t('loading')
+          : null;
+  const isError = !isBusy && (stale || applyFailed || entry.state === 'failed');
+  const timelines = preview ? removalTimelines(preview) : null;
+  const outcome = preview ? removalOutcome(preview, t) : null;
+  const dateLabel = date ? formatDisplayDate(date) : '—';
+
+  return (
+    <ModalPortal>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is a presentation layer that closes the dialog on pointer down. */}
+      <div
+        className="modal-backdrop box-dialog-backdrop"
+        role="presentation"
+        onMouseDown={close}
+      >
+        <section
+          ref={dialogRef}
+          tabIndex={-1}
+          aria-busy={isBusy}
+          className={`box-dialog ${styles.dialog}`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={refusal ? messageId : undefined}
+          onMouseDown={(mouseEvent) => mouseEvent.stopPropagation()}
+        >
+          <header className="box-dialog-heading">
+            <div>
+              <h2 id={titleId}>
+                {refusal
+                  ? t('movementRemovalRefusedTitle')
+                  : t('movementRemovalTitle').replace('{date}', dateLabel)}
+              </h2>
+              <p className={styles.code}>{boxCode}</p>
+            </div>
+            {refusal ? null : (
+              <button
+                className="icon-button box-dialog-close"
+                type="button"
+                aria-label={t('close')}
+                title={t('close')}
+                disabled={isBusy}
+                onClick={close}
+              >
+                <X aria-hidden="true" size={19} />
+              </button>
+            )}
+          </header>
+
+          {refusal ? (
+            <>
+              <div className="box-dialog-body">
+                <p id={messageId} className={styles.refusal} role="alert">
+                  {removalRefusalMessage(refusal, t)}
+                </p>
+              </div>
+              <footer className={`box-dialog-actions ${styles.footer}`}>
+                <button
+                  ref={initialFocusRef}
+                  className="secondary-button"
+                  type="button"
+                  onClick={close}
+                >
+                  {t('close')}
+                </button>
+              </footer>
+            </>
+          ) : (
+            <form className="box-dialog-form" onSubmit={handleSubmit}>
+              <div className="box-dialog-body">
+                <StatusTimeline
+                  caption={t('auditPrevious')}
+                  timeline={
+                    timelines?.before ?? {
+                      segments: [{ status: 'unknown' }],
+                      changes: [],
+                    }
+                  }
+                  labels="location"
+                  pendingLabel={null}
+                  t={t}
+                />
+                <StatusTimeline
+                  caption={t('auditNew')}
+                  timeline={
+                    timelines?.after ?? {
+                      segments: [{ status: 'unknown' }],
+                      changes: [],
+                    }
+                  }
+                  labels="location"
+                  pendingLabel={null}
+                  t={t}
+                />
+                {/* Reserved while the preview loads, so the text never jumps. */}
+                <p className={styles.outcome}>{outcome}</p>
+                <p className={styles.kept}>
+                  <ShieldCheck aria-hidden="true" size={20} />
+                  <span>{t('movementRemovalKeptNote')}</span>
+                </p>
+                <label className="box-lifecycle-field">
+                  <span>{t('movementRemovalReason')}</span>
+                  <textarea
+                    rows={2}
+                    value={reason}
+                    maxLength={MOVEMENT_REMOVAL_REASON_MAX_LENGTH}
+                    disabled={isBusy}
+                    onChange={(event) => setReason(event.target.value)}
+                  />
+                </label>
+              </div>
+
+              <footer className={`box-dialog-actions ${styles.footer}`}>
+                {/* Reserved beside the buttons: a status or refusal never moves them. */}
+                <div className={styles.message} id={messageId}>
+                  {message ? (
+                    <p
+                      className={isError ? 'inline-error' : undefined}
+                      role={isError ? 'alert' : 'status'}
+                    >
+                      {message}
+                    </p>
+                  ) : null}
+                  {(stale || entry.state === 'failed') && !isBusy ? (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={reload}
+                    >
+                      {t('reloadAction')}
+                    </button>
+                  ) : null}
+                </div>
+                <div className={styles.buttons}>
+                  <button
+                    ref={initialFocusRef}
+                    className="secondary-button"
+                    type="button"
+                    disabled={isBusy}
+                    onClick={close}
+                  >
+                    {t('cancel')}
+                  </button>
+                  <button
+                    className="danger-button"
+                    type="submit"
+                    disabled={!canApply}
+                    aria-describedby={messageId}
+                  >
+                    <span className={styles.submitLabels}>
+                      {submitLabels.map((label) => (
+                        <span
+                          key={label}
+                          aria-hidden={
+                            label === submitLabel ? undefined : 'true'
+                          }
+                          data-shown={label === submitLabel || undefined}
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                </div>
+              </footer>
+            </form>
+          )}
+        </section>
+      </div>
+    </ModalPortal>
+  );
+}

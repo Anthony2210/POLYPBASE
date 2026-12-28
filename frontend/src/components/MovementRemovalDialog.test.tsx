@@ -1,0 +1,579 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from '../api/client';
+import { createTranslator } from '../i18n';
+import { formatDisplayDate } from '../utils/dateFormat';
+import {
+  removalRefusalMessage,
+  type MovementRemovalPreview,
+  type MovementRemovalReceipt,
+} from '../utils/movementRemoval';
+import MovementRemovalDialog from './MovementRemovalDialog';
+import StatusTimeline from './StatusTimeline';
+
+const t = createTranslator('fr');
+const day = (value: string) => formatDisplayDate(value);
+const fp = (char: string) => char.repeat(64);
+const armoire = { id: 2, name: 'Armoire 4' };
+const etuve = { id: 3, name: 'Étuve B' };
+const bassin = { id: 4, name: 'Bassin 12' };
+
+function moved(
+  id: number,
+  date: string,
+  from: typeof armoire,
+  to: typeof armoire,
+  role: 'selected' | 'return_to_same_location' = 'selected',
+) {
+  return {
+    id,
+    role,
+    kind: 'ordinary',
+    moved_at: `${date}T10:00:00+00:00`,
+    date,
+    from_location: from,
+    to_location: to,
+    note: '',
+  };
+}
+
+function preview(
+  overrides: Partial<MovementRemovalPreview> = {},
+): MovementRemovalPreview {
+  return {
+    box_id: 17,
+    movement_id: 30,
+    fingerprint: fp('a'),
+    removed_movements: [moved(30, '2026-03-02', armoire, etuve)],
+    removed_together: false,
+    next_movement: {
+      ...moved(31, '2026-04-06', etuve, bassin),
+      role: 'next_departure',
+      effect: 'origin_changed',
+      from_location: { before: etuve, after: armoire },
+    },
+    current_location: { before: bassin, after: bassin, changed: false },
+    periods: [
+      {
+        effect: 'changed',
+        before: { location: armoire },
+        after: { location: armoire },
+      },
+      { effect: 'removed', before: { location: etuve }, after: null },
+    ],
+    deactivation_kept: null,
+    ...overrides,
+  };
+}
+
+const lastPreview = preview({
+  next_movement: null,
+  current_location: { before: etuve, after: armoire, changed: true },
+});
+
+const pairPreview = preview({
+  removed_movements: [
+    moved(30, '2026-03-02', armoire, etuve),
+    moved(32, '2026-03-16', etuve, armoire, 'return_to_same_location'),
+  ],
+  removed_together: true,
+  next_movement: {
+    ...moved(31, '2026-04-06', armoire, bassin),
+    role: 'next_departure',
+    effect: 'relinked',
+    from_location: { before: armoire, after: armoire },
+  },
+});
+
+type Route = { status: number; body: unknown };
+let route: Route | (() => Route | Promise<Route>);
+const fetchMock = vi.fn();
+
+beforeEach(() => {
+  window.localStorage.setItem('polypbase.activeOrganizationId', '1');
+  route = { status: 200, body: preview() };
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async () => {
+    const { status, body } =
+      typeof route === 'function' ? await route() : route;
+    return new Response(JSON.stringify(body), { status });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+const receipt: MovementRemovalReceipt = {
+  box_id: 17,
+  movement_ids: [30],
+  audit_ids: [700],
+  fingerprint: fp('a'),
+  current_location_changed: false,
+  replayed: false,
+};
+
+function renderDialog(
+  props: Partial<ComponentProps<typeof MovementRemovalDialog>> = {},
+) {
+  const onApply = vi.fn(async () => receipt);
+  const onApplied = vi.fn();
+  const onClose = vi.fn();
+  const view = render(
+    <MovementRemovalDialog
+      boxId={17}
+      boxCode="AAU-1.001"
+      movementId={30}
+      date="2026-03-02"
+      t={t}
+      onApply={onApply}
+      onApplied={onApplied}
+      onClose={onClose}
+      {...props}
+    />,
+  );
+  return { ...view, onApply, onApplied, onClose, ...props };
+}
+
+function spoken(caption: string) {
+  const figure = screen
+    .getByText(caption, { selector: 'figcaption' })
+    .closest('figure');
+  if (!figure) throw new Error('the caption must belong to a timeline');
+  return Array.from(figure.querySelectorAll('ol li')).map(
+    (item) => item.textContent,
+  );
+}
+
+const submit = (name = t('movementRemovalAction')) =>
+  screen.getByRole('button', { name });
+
+async function ready() {
+  await waitFor(() => expect(submit()).toHaveProperty('disabled', false));
+}
+
+describe('MovementRemovalDialog', () => {
+  it('previews a middle movement and says where the box stays', async () => {
+    renderDialog();
+    const dialog = screen.getByRole('dialog', {
+      name: t('movementRemovalTitle').replace('{date}', day('2026-03-02')),
+    });
+    expect(within(dialog).getByText('AAU-1.001')).toBeTruthy();
+    // Cancel is the default focus, the confirm button names the action.
+    expect(document.activeElement).toBe(
+      within(dialog).getByRole('button', { name: t('cancel') }),
+    );
+    expect(submit()).toHaveProperty('disabled', true);
+    await ready();
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      '/api/boxes/17/movements/30/removal/preview/',
+    );
+    expect(spoken(t('auditPrevious'))).toEqual([
+      'Armoire 4',
+      t('movementTimelineChangeRemoved').replace('{date}', day('2026-03-02')),
+      'Étuve B',
+      t('boxLifecycleRepairChangeOn').replace('{date}', day('2026-04-06')),
+      'Bassin 12',
+    ]);
+    expect(spoken(t('auditNew'))).toEqual([
+      'Armoire 4',
+      t('boxLifecycleRepairChangeOn').replace('{date}', day('2026-04-06')),
+      'Bassin 12',
+    ]);
+    expect(dialog.querySelector('s')?.textContent).toBe(day('2026-03-02'));
+    expect(
+      within(dialog).getByText(
+        t('movementRemovalMiddleSummary')
+          .replace('{location}', 'Armoire 4')
+          .replace('{date}', day('2026-04-06'))
+          .replace('{next}', 'Bassin 12'),
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).getByText(t('movementRemovalKeptNote'))).toBeTruthy();
+  });
+
+  it('names the previous location again after the last movement', async () => {
+    route = { status: 200, body: lastPreview };
+    renderDialog();
+    await ready();
+    expect(spoken(t('auditNew'))).toEqual(['Armoire 4']);
+    expect(
+      screen.getByText(
+        t('movementRemovalLastSummary').replace('{location}', 'Armoire 4'),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('explains a return that the server removes together', async () => {
+    route = { status: 200, body: pairPreview };
+    renderDialog();
+    const many = t('movementRemovalSubmitMany').replace('{count}', '2');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: many })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    expect(spoken(t('auditPrevious'))).toEqual([
+      'Armoire 4',
+      t('movementTimelineChangeRemoved').replace('{date}', day('2026-03-02')),
+      'Étuve B',
+      t('movementTimelineChangeRemoved').replace('{date}', day('2026-03-16')),
+      'Armoire 4',
+      t('boxLifecycleRepairChangeOn').replace('{date}', day('2026-04-06')),
+      'Bassin 12',
+    ]);
+    expect(spoken(t('auditNew'))).toEqual([
+      'Armoire 4',
+      t('boxLifecycleRepairChangeOn').replace('{date}', day('2026-04-06')),
+      'Bassin 12',
+    ]);
+    expect(
+      screen.getByText(
+        t('movementRemovalPairSummary').replace('{date}', day('2026-03-16')),
+      ),
+    ).toBeTruthy();
+  });
+
+  it('applies the preview fingerprint with the trimmed reason, once', async () => {
+    let finish: (value: MovementRemovalReceipt) => void = () => {};
+    const onApply = vi.fn(
+      () =>
+        new Promise<MovementRemovalReceipt>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { onApplied } = renderDialog({ onApply });
+    await ready();
+    await userEvent.type(
+      screen.getByLabelText(t('movementRemovalReason')),
+      '  saisie en double  ',
+    );
+    await userEvent.dblClick(submit());
+    await userEvent.click(submit());
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledWith({
+      expected_fingerprint: fp('a'),
+      reason: 'saisie en double',
+    });
+    expect(screen.getByRole('status').textContent).toBe(t('saving'));
+    await act(async () => finish(receipt));
+    expect(onApplied).toHaveBeenCalledWith(receipt);
+  });
+
+  it('sends an empty reason when none is given', async () => {
+    const { onApply } = renderDialog();
+    await ready();
+    await userEvent.click(submit());
+    expect(onApply).toHaveBeenCalledWith({
+      expected_fingerprint: fp('a'),
+      reason: '',
+    });
+  });
+
+  it.each([
+    ['movement_removal_invalid', {}, 'movementRemovalInvalidError'],
+    ['movement_removal_forbidden', {}, 'movementRemovalForbidden'],
+    ['box_transferred', {}, 'boxInfoTransferred'],
+    [
+      'movement_removal_kind',
+      {
+        blocking_movement: {
+          id: 30,
+          kind: 'qualification',
+          date: '2026-03-02',
+        },
+      },
+      'movementRemovalKindError',
+    ],
+    [
+      'movement_removal_pair_kind',
+      {
+        blocking_movement: { id: 32, kind: 'reactivation', date: '2026-03-16' },
+      },
+      'movementRemovalPairKindError',
+    ],
+    [
+      'movement_period_unproven',
+      { blocking_movement: { id: 30, kind: 'ordinary', date: '2026-03-02' } },
+      'movementRemovalUnprovenDatedError',
+    ],
+    ['movement_period_unproven', {}, 'movementRemovalUnprovenError'],
+    [
+      'movement_lifecycle_barrier',
+      {
+        blocking_event: {
+          audit_id: 9,
+          transition: 'active->inactive',
+          date: '2026-03-10',
+        },
+      },
+      'movementRemovalLifecycleBarrierError',
+    ],
+    [
+      'movement_lifecycle_barrier',
+      {
+        blocking_movement: { id: 33, kind: 'reactivation', date: '2026-03-10' },
+      },
+      'movementRemovalLifecycleBarrierError',
+    ],
+    [
+      'movement_lifecycle_unproven',
+      {},
+      'movementRemovalLifecycleUnprovenError',
+    ],
+    [
+      'movement_historical_evidence',
+      {
+        blocking_historical_movement: {
+          id: 4,
+          iso_year: 2026,
+          iso_week: 10,
+          week_start: '2026-03-02',
+        },
+      },
+      'movementRemovalHistoricalError',
+    ],
+    [
+      'movement_removal_reference_unproven',
+      {
+        blocking_event: {
+          audit_id: 9,
+          transition: 'inactive->active',
+          date: '2026-03-12',
+        },
+      },
+      'movementRemovalReferenceDatedError',
+    ],
+    [
+      'movement_removal_reference_unproven',
+      {},
+      'movementRemovalReferenceError',
+    ],
+    [
+      'movement_removal_location_hidden',
+      {},
+      'movementRemovalLocationHiddenError',
+    ],
+    [
+      'movement_destination_inactive',
+      { location: { id: 2, name: 'Armoire 4' } },
+      'movementRemovalDestinationInactiveError',
+    ],
+  ] as const)(
+    'refuses %s with one sentence and Close only',
+    async (code, facts, key) => {
+      route = {
+        status: code === 'movement_removal_forbidden' ? 403 : 409,
+        body: { code, detail: 'server detail', ...facts },
+      };
+      const { onClose } = renderDialog();
+      const dialog = await screen.findByRole('dialog', {
+        name: t('movementRemovalRefusedTitle'),
+      });
+      const message = screen.getByRole('alert').textContent ?? '';
+      const facts_ = facts as Record<string, Record<string, string>>;
+      const date =
+        facts_.blocking_event?.date ??
+        facts_.blocking_movement?.date ??
+        facts_.blocking_historical_movement?.week_start;
+      expect(message).toBe(
+        t(key)
+          .replace('{date}', date ? day(date) : '{date}')
+          .replace('{location}', 'Armoire 4'),
+      );
+      expect(message).not.toContain('{');
+      expect(message).not.toContain('server detail');
+      const buttons = within(dialog).getAllByRole('button');
+      expect(buttons.map((button) => button.textContent)).toEqual([t('close')]);
+      expect(document.activeElement).toBe(buttons[0]);
+      expect(dialog.querySelectorAll('figure')).toHaveLength(0);
+      await userEvent.click(buttons[0]);
+      expect(onClose).toHaveBeenCalled();
+    },
+  );
+
+  it('asks to reload a changed history and applies the new preview only', async () => {
+    const onApply = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError(409, 'stale', { code: 'movement_removal_stale' }),
+      )
+      .mockResolvedValueOnce(receipt);
+    renderDialog({ onApply });
+    await ready();
+    await userEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      t('movementRemovalStaleError'),
+    );
+    expect(submit()).toHaveProperty('disabled', true);
+    route = { status: 200, body: preview({ fingerprint: fp('b') }) };
+    await userEvent.click(
+      screen.getByRole('button', { name: t('reloadAction') }),
+    );
+    await ready();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(submit());
+    expect(onApply).toHaveBeenLastCalledWith({
+      expected_fingerprint: fp('b'),
+      reason: '',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('turns a refusal at apply time into the refusal view', async () => {
+    const onApply = vi.fn().mockRejectedValueOnce(
+      new ApiError(409, 'barrier', {
+        code: 'movement_lifecycle_barrier',
+        blocking_event: { audit_id: 9, transition: 'x', date: '2026-03-10' },
+      }),
+    );
+    renderDialog({ onApply });
+    await ready();
+    await userEvent.click(submit());
+    expect(
+      screen.getByRole('dialog', { name: t('movementRemovalRefusedTitle') }),
+    ).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(
+      t('movementRemovalLifecycleBarrierError').replace(
+        '{date}',
+        day('2026-03-10'),
+      ),
+    );
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe(t('close')),
+    );
+  });
+
+  it('keeps the dialog usable after a network error at apply time', async () => {
+    const onApply = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(receipt);
+    const { onApplied } = renderDialog({ onApply });
+    await ready();
+    await userEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(
+      t('commonRequestFailed'),
+    );
+    expect(submit()).toHaveProperty('disabled', false);
+    await userEvent.click(submit());
+    expect(onApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to reload a preview that failed on the network', async () => {
+    route = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    renderDialog();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      t('commonRequestFailed'),
+    );
+    expect(submit()).toHaveProperty('disabled', true);
+    route = { status: 200, body: preview() };
+    await userEvent.click(
+      screen.getByRole('button', { name: t('reloadAction') }),
+    );
+    await ready();
+  });
+
+  it('rejects a preview for another movement', async () => {
+    route = { status: 200, body: preview({ movement_id: 99 }) };
+    renderDialog();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      t('commonRequestFailed'),
+    );
+  });
+
+  it('closes with Escape and never writes', async () => {
+    const { onApply, onClose } = renderDialog();
+    await ready();
+    await userEvent.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalled();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('keeps the buttons in place while the preview loads', async () => {
+    let answer: (value: Route) => void = () => {};
+    route = () =>
+      new Promise<Route>((resolve) => {
+        answer = resolve;
+      });
+    renderDialog();
+    const button = submit();
+    const labels = Array.from(button.querySelectorAll('span > span')).map(
+      (label) => label.textContent,
+    );
+    expect(labels).toEqual([
+      t('movementRemovalAction'),
+      t('movementRemovalSubmitMany').replace('{count}', '2'),
+    ]);
+    await act(async () => answer({ status: 200, body: pairPreview }));
+    expect(
+      screen.getByRole('button', {
+        name: t('movementRemovalSubmitMany').replace('{count}', '2'),
+      }),
+    ).toBe(button);
+  });
+});
+
+describe('StatusTimeline locations', () => {
+  it('opens a keyboard tooltip for a name cut short', async () => {
+    const widths = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.textContent === 'Étuve à très long nom' ? 400 : 0;
+      });
+    try {
+      render(
+        <StatusTimeline
+          caption="Locations"
+          labels="location"
+          timeline={{
+            segments: [
+              { status: 'active', location: 'Armoire 4' },
+              { status: 'active', location: 'Étuve à très long nom' },
+            ],
+            changes: ['2026-03-02'],
+          }}
+          t={t}
+        />,
+      );
+      const trigger = screen.getByRole('button', {
+        name: 'Étuve à très long nom',
+      });
+      expect(screen.queryByRole('button', { name: 'Armoire 4' })).toBeNull();
+      await userEvent.tab();
+      expect(document.activeElement).toBe(trigger);
+      expect(screen.getByRole('tooltip').textContent).toBe(
+        'Étuve à très long nom',
+      );
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    } finally {
+      widths.mockRestore();
+    }
+  });
+});
+
+describe('removalRefusalMessage', () => {
+  it('falls back to a plain sentence for an unknown answer', () => {
+    expect(removalRefusalMessage(null, t)).toBe(t('commonRequestFailed'));
+    expect(
+      removalRefusalMessage({ code: 'other', status: 409, facts: {} }, t),
+    ).toBe(t('commonRequestFailed'));
+  });
+});

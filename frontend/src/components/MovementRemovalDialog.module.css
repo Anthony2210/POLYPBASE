@@ -1,0 +1,97 @@
+@layer components {
+  /* The shared box dialog shell keeps the heading and footer fixed and
+     scrolls only the body. */
+  .dialog {
+    --box-dialog-width: 620px;
+  }
+
+  .dialog:global(.box-dialog) :global(.box-dialog-heading) h2 {
+    font-size: var(--font-size-ui-150);
+  }
+
+  .dialog:global(.box-dialog) :global(.box-dialog-close) {
+    border-radius: var(--radius-circle);
+  }
+
+  .code {
+    margin: var(--space-1) 0 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-100);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /* Keeps two lines while the preview loads, so nothing below moves. */
+  .outcome {
+    min-height: 2lh;
+    margin: 0;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-115);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .kept {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-100);
+  }
+
+  .kept svg {
+    flex: none;
+    color: var(--color-feedback-success);
+  }
+
+  .refusal {
+    margin: 0;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-115);
+  }
+
+  /* The message sits beside the buttons in a reserved area of the fixed
+     footer, so a status or refusal never moves the buttons. */
+  .dialog:global(.box-dialog) .footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: calc(3lh + 2 * var(--space-3));
+    font-size: var(--font-size-ui-100);
+  }
+
+  .dialog:global(.box-dialog) .footer > :only-child {
+    grid-column: 2;
+  }
+
+  .message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .message p {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .submitLabels {
+    display: inline-grid;
+  }
+
+  .submitLabels > span {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+
+  .submitLabels > span[data-shown] {
+    visibility: visible;
+  }
+}

@@ -247,7 +247,8 @@ immutable audit receipt; older audits are not updated.
 ## Removing a movement
 
 An institution Admin (or the platform superuser override) can remove a wrong
-movement, however old. No screen uses the routes yet. The service is
+movement, however old. The box Details tab uses the routes (see
+[Removal screen](#removal-screen)). The service is
 `admin_movement_removals`; the operator command for round trips is unchanged
 ([erroneous movement removal](../operations/erroneous-movement-removal.md)).
 
@@ -325,6 +326,25 @@ Refusals return `code` and `detail`, plus the blocking fact and its date:
 | `movement_removal_location_hidden` | 409 | None: another institution's location is never named. |
 | `movement_destination_inactive` | 409 | `location` (`id`, `name`) |
 | `movement_removal_stale` | 409 | None. |
+
+#### Removal screen
+
+Only an Admin on desktop sees it. In Details, the "⋮" menu of a recorded
+`ordinary` or `unclassified` movement row offers "Supprimer le déplacement";
+no other row gets it, and the inactive-status repair stays on lifecycle rows.
+The dialog reads the preview first and shows two `StatusTimeline` bars,
+"Avant" and "Après", limited to the locations around the removed movements:
+each bar names its location, removed dates are struck out and announced as
+removed, and a name cut short opens a tooltip on hover or keyboard focus. Every
+location and date under "Après" comes from the preview. One sentence gives the
+result: where the box stays until the next movement, the location it is in
+again after the last movement, the return removed together with it
+(`removed_together`), or the kept deactivation end. The reason is optional;
+Cancel has the initial focus and the confirm button names one or two
+movements. Every refusal code has its own sentence with the blocking date when
+the API gives one, and leaves only Close. A stale apply asks to reload the
+preview; the dialog never forces. After success, the box detail, locations,
+Details, chart and Journal tab are refreshed and focus moves to the Details tab.
 
 ## Historical movements at Aquarium de Paris
 
