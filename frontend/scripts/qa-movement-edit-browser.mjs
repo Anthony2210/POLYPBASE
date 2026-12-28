@@ -298,6 +298,7 @@ test('a location cut short by a resize opens a tooltip above the dialog', async 
   );
   const tooltip = page.getByRole('tooltip');
   assert.equal(await tooltip.textContent(), 'Cabinet 15 C');
+  await capture('removal-tooltip');
   const box = await tooltip.boundingBox();
   assert.ok(box);
   // The tooltip is the topmost element where it shows, above the backdrop.
@@ -346,8 +347,53 @@ test('removes a middle movement and keeps it in the journal', async () => {
   );
   await dialog().getByLabel('Motif (facultatif)').fill('Saisie en double');
   await capture('removal-middle');
+
+  const apply = `**/movements/${target.id}/removal/apply/`;
+  const sent = [];
+  const unknown = () =>
+    dialog()
+      .getByText(
+        'Le résultat de la suppression n’est pas encore connu. Réessayez : la même demande sera renvoyée.',
+      )
+      .waitFor();
+  // The request never reaches Django: the box still holds the movement.
+  await page.route(
+    apply,
+    (route) => {
+      sent.push(route.request().postDataJSON());
+      return route.abort('connectionreset');
+    },
+    { times: 1 },
+  );
   await removeButton().click();
+  await unknown();
+  assert.equal(await dialog().getByRole('alert').count(), 0);
+  const reason = dialog().getByLabel('Motif (facultatif)');
+  assert.equal(await reason.inputValue(), 'Saisie en double');
+  assert.equal(await reason.isDisabled(), true);
+  await capture('removal-unknown');
+  // Closed and reopened, the dialog keeps the request it sent.
+  await dialog().getByRole('button', { name: 'Annuler' }).click();
+  await openRowMenu(/Cabinet 10 C → Cabinet 15 C/, 'last');
+  await page
+    .getByRole('menuitem', { name: 'Supprimer le déplacement' })
+    .click();
+  await unknown();
+  // Django writes but the answer is lost: a fresh read proves the removal.
+  await page.route(
+    apply,
+    async (route) => {
+      sent.push(route.request().postDataJSON());
+      await route.fetch();
+      await route.abort('connectionreset');
+    },
+    { times: 1 },
+  );
+  await removeButton().and(page.locator(':enabled')).click();
   await dialog().waitFor({ state: 'detached' });
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1], sent[0], 'the retry is the same request');
+  assert.equal(sent[0].reason, 'Saisie en double');
 
   const afterRemoval = await boxByCode(boxCode);
   assert.equal(
@@ -421,6 +467,17 @@ test('moves a movement to another week as a day without time', async () => {
         });
     });
   const fields = await layout();
+  // An empty day stays in its own field: the time keeps its value.
+  const save = editor.getByRole('button', {
+    name: 'Enregistrer la correction',
+  });
+  await day.fill('');
+  await editor.getByText('Indiquez une date valide.').waitFor();
+  assert.equal(await time.inputValue(), '12:00:00');
+  assert.equal(await save.isDisabled(), true);
+  assert.equal(await editor.locator('figure').count(), 0);
+  await editor.scrollIntoViewIfNeeded();
+  await capture('other-week-invalid-day');
   await day.fill('2026-10-12');
   // The time steps aside without moving the other fields.
   await time.waitFor({ state: 'hidden' });
@@ -431,6 +488,20 @@ test('moves a movement to another week as a day without time', async () => {
   );
   await editor.scrollIntoViewIfNeeded();
   await capture('other-week');
+  // Narrowed to tablet width, the draft waits with what was typed.
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  const note =
+    'Seul un administrateur sur ordinateur peut enregistrer cette correction.';
+  await editor.getByText(note, { exact: false }).waitFor();
+  assert.equal(await day.inputValue(), '2026-10-12');
+  assert.equal(
+    await editor.getByRole('button', { name: 'Annuler' }).isDisabled(),
+    false,
+  );
+  await editor.scrollIntoViewIfNeeded();
+  await capture('other-week-access-lost');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await editor.getByText(note, { exact: false }).waitFor({ state: 'detached' });
   await editor
     .getByRole('button', { name: 'Enregistrer la correction' })
     .click();
