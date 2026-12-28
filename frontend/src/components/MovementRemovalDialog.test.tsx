@@ -434,6 +434,49 @@ describe('MovementRemovalDialog', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('titles the dialog with the date of the loaded preview', async () => {
+    const title = (date: string) =>
+      t('movementRemovalTitle').replace('{date}', day(date));
+    // The row was read earlier; the server now dates the movement a week later.
+    route = { status: 200, body: preview() };
+    const onApply = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError(409, 'stale', { code: 'movement_removal_stale' }),
+      );
+    renderDialog({ onApply, date: '2026-02-23' });
+    await ready();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      title('2026-03-02'),
+    );
+    await userEvent.click(submit());
+    let answer: (value: Route) => void = () => {};
+    route = () =>
+      new Promise<Route>((resolve) => {
+        answer = resolve;
+      });
+    await userEvent.click(
+      screen.getByRole('button', { name: t('reloadAction') }),
+    );
+    // While the new preview loads, the title keeps the last date it read.
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      title('2026-03-02'),
+    );
+    await act(async () =>
+      answer({
+        status: 200,
+        body: preview({
+          fingerprint: fp('b'),
+          removed_movements: [moved(30, '2026-03-09', armoire, etuve)],
+        }),
+      }),
+    );
+    await ready();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      title('2026-03-09'),
+    );
+  });
+
   it('turns a refusal at apply time into the refusal view', async () => {
     const onApply = vi.fn().mockRejectedValueOnce(
       new ApiError(409, 'barrier', {

@@ -40,7 +40,7 @@ export type MovementRemovalDialogProps = {
   boxId: number;
   boxCode: string;
   movementId: number;
-  /** The movement's Paris day, from the history row, for the title. */
+  /** The movement's Paris day from the history row, until a preview dates it. */
   date: string | null;
   t: Translator;
   onApply: (payload: MovementRemovalPayload) => Promise<MovementRemovalReceipt>;
@@ -87,6 +87,8 @@ export default function MovementRemovalDialog({
   const [stale, setStale] = useState(false);
   const [reason, setReason] = useState('');
   const [attempt, setAttempt] = useState(0);
+  // The last preview read dates the title, also while a reload is pending.
+  const [previewDate, setPreviewDate] = useState<string | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt restarts the read on purpose.
   useEffect(() => {
@@ -94,8 +96,9 @@ export default function MovementRemovalDialog({
     setEntry({ state: 'loading' });
     fetchRemovalPreview(boxId, movementId, controller.signal)
       .then((preview) => {
-        if (mounted.current && !controller.signal.aborted)
-          setEntry({ state: 'ready', preview });
+        if (!mounted.current || controller.signal.aborted) return;
+        setEntry({ state: 'ready', preview });
+        setPreviewDate(preview.removed_movements[0].date);
       })
       .catch((error: unknown) => {
         if (!mounted.current || controller.signal.aborted) return;
@@ -174,7 +177,8 @@ export default function MovementRemovalDialog({
   const isError = !isBusy && (stale || applyFailed || entry.state === 'failed');
   const timelines = preview ? removalTimelines(preview) : null;
   const outcome = preview ? removalOutcome(preview, t) : null;
-  const dateLabel = date ? formatDisplayDate(date) : '—';
+  const titleDate = previewDate ?? date;
+  const dateLabel = titleDate ? formatDisplayDate(titleDate) : '—';
 
   return (
     <ModalPortal>
