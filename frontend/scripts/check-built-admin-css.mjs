@@ -12,9 +12,23 @@ const owners = [
   ['AdminAuditSection', '.admin-audit-page', 'AdminView'],
   ['AuditJournalView', ' .admin-audit-page-body', 'App'],
   ['JournalRow', '.admin-audit-entry', 'App'],
+  ['BoxInventoryAdminSection', ' .box-inventory-summary', 'AdminView'],
+  [
+    'BoxInventoryBatchModal',
+    '.box-inventory-batch-modal',
+    'AdminView',
+    'components',
+  ],
+  ['BoxInventorySuggestion', '.box-inventory-suggestion', 'AdminView'],
+  [
+    'BoxInventorySuggestion',
+    '.box-inventory-suggestion-popover',
+    'AdminView',
+    'components',
+    'popover',
+  ],
 ];
 const builtRoot = /^:where\(\.[\w-]+\)/;
-const sourceRoot = /^:where\(\.root\)(\s*):global\((.*)\)$/s;
 const dead =
   /\.(?:admin-audit-(?:load-more|filter-bar|date-filter|target|pagination(?:-error)?)|zone-occupancy|lab-location-action)(?![\w-])/;
 
@@ -35,8 +49,11 @@ function entries(source, asset) {
   return result;
 }
 
-// Compare selectors and media after Lightning CSS's syntax-only rewrites.
-function key(selector, { layer, media = '' }) {
+const normalizeQuery = (query) =>
+  query.replace(/max-width\s*:\s*/g, 'width<=').replace(/\s+/g, '');
+
+// Compare selectors and query contexts after Lightning CSS's syntax-only rewrites.
+function key(selector, { layer, media = '', container = '' }) {
   return [
     selector
       .replace(/\s+/g, ' ')
@@ -44,7 +61,8 @@ function key(selector, { layer, media = '' }) {
       .replace(/\[([\w-]+)="([\w-]+)"\]/g, '[$1=$2]')
       .replace(/::(before|after)\b/g, ':$1'),
     layer,
-    media.replace(/max-width\s*:\s*/g, 'width<=').replace(/\s+/g, ''),
+    normalizeQuery(media),
+    normalizeQuery(container),
   ];
 }
 
@@ -55,10 +73,15 @@ const built = files
   );
 const anchors = new Map();
 const emitted = new Map();
-for (const [owner, marker, chunk] of owners) {
+for (const [module, marker, chunk, layer = 'pages', local = 'root'] of owners) {
+  const owner = local === 'root' ? module : `${module}:${local}`;
+  const sourceRoot = new RegExp(
+    `^:where\\(\\.${local}\\)(\\s*):global\\((.*)\\)$`,
+    's',
+  );
   const anchorRule = built.find(
     ({ selector, context }) =>
-      context.layer === 'pages' &&
+      context.layer === layer &&
       builtRoot.test(selector) &&
       selector.replace(builtRoot, '') === marker,
   );
@@ -67,11 +90,11 @@ for (const [owner, marker, chunk] of owners) {
   const [anchor] = anchorRule.selector.match(builtRoot);
   anchors.set(owner, anchor);
   const source = readFileSync(
-    new URL(`../src/components/${owner}.module.css`, import.meta.url),
+    new URL(`../src/components/${module}.module.css`, import.meta.url),
     'utf8',
   );
   const expected = entries(source)
-    .filter(({ context }) => context.layer === 'pages')
+    .filter(({ context }) => context.layer === layer)
     .map(({ selector, context }) => {
       const match = selector.match(sourceRoot);
       assert.ok(match, `${owner} selector has no module anchor: ${selector}`);
@@ -82,10 +105,7 @@ for (const [owner, marker, chunk] of owners) {
       (entry, index, list) =>
         JSON.stringify(entry) !== JSON.stringify(list[index - 1]),
     );
-  const actual = built.filter(
-    ({ selector, context }) =>
-      context.layer === 'pages' && selector.startsWith(anchor),
-  );
+  const actual = built.filter(({ selector }) => selector.startsWith(anchor));
   assert.deepEqual(
     actual.map(({ selector, context }) =>
       key(selector.slice(anchor.length), context),
@@ -161,6 +181,61 @@ assert.ok(
   'Member feedback must win over the hover background',
 );
 
+const sharedSource = readFileSync(
+  new URL('../src/styles/components/inventory-table.css', import.meta.url),
+  'utf8',
+);
+const sharedExpected = entries(sharedSource).map(({ selector }) =>
+  key(selector, { layer: 'pages' }),
+);
+const sharedKeys = new Set(
+  sharedExpected.map((entry) => JSON.stringify(entry)),
+);
+const shared = built.filter(({ selector, context }) =>
+  sharedKeys.has(JSON.stringify(key(selector, context))),
+);
+assert.deepEqual(
+  shared.map(({ selector, context }) => key(selector, context)),
+  sharedExpected,
+  'Shared inventory selectors must retain their layer and order',
+);
+assert.ok(
+  shared.every(({ asset }) => /^index-.*\.css$/.test(asset)),
+  'Shared inventory CSS must be available without the lazy Administration route',
+);
+for (const [base, override] of [
+  ['.box-inventory-list', '.exchange-list'],
+  ['.box-inventory-row', '.exchange-row'],
+]) {
+  const sameAsset = built.filter(({ asset }) => asset === shared[0].asset);
+  const defaults = sameAsset.findIndex(
+    ({ selector, rule }) =>
+      selector === base &&
+      rule.nodes.some(
+        (node) =>
+          node.prop ===
+          (base.endsWith('-list') ? '--inventory-columns' : 'box-shadow'),
+      ),
+  );
+  const variant = sameAsset.findIndex(({ selector }) => selector === override);
+  assert.ok(
+    defaults >= 0 && defaults < variant,
+    `${override} must override the shared defaults`,
+  );
+}
+expectDeclaration(
+  'BoxInventoryBatchModal',
+  '.box-inventory-batch-modal',
+  'width',
+  'min(720px,100%)',
+);
+expectDeclaration(
+  'BoxInventorySuggestion:popover',
+  '.box-inventory-suggestion-popover',
+  'width',
+  '290px',
+);
+
 const app = files.find((name) => /^App-.*\.js$/.test(name));
 const appCss = emitted.get('JournalRow')[0].asset;
 const adminCss = emitted.get('AdminView')[0].asset;
@@ -179,5 +254,5 @@ assert.ok(
 );
 
 console.log(
-  'Built CSS contains the scoped Administration and journal rules in their owner assets.',
+  'Built CSS contains the Administration, journal and inventory rules in their owner assets.',
 );
