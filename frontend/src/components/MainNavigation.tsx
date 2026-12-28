@@ -71,12 +71,7 @@ export function SidebarNavigation({
         onClick={() => onSelectTab(tab)}
       >
         <span className={styles.icon} aria-hidden="true">
-          <PolypbaseIcon
-            name={
-              tab === 'labels' && isRail ? 'label-qr' : NAVIGATION_ICONS[tab]
-            }
-            size={iconSize}
-          />
+          <PolypbaseIcon name={NAVIGATION_ICONS[tab]} size={iconSize} />
         </span>
         {areLabelsHidden ? null : <span className={styles.label}>{label}</span>}
       </button>

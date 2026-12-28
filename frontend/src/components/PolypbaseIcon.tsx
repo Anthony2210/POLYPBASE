@@ -145,13 +145,12 @@ const iconPaths = {
       <path d="M12 12v6M9 15l3 3 3-3" />
     </>
   ),
-  'label-qr': (
+  'label-sticker': (
     <>
-      <path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-      <rect x="7" y="9" width="3" height="3" rx="0.5" />
-      <rect x="14" y="9" width="3" height="3" rx="0.5" />
-      <rect x="7" y="14" width="3" height="3" rx="0.5" />
-      <path d="M14 15h3v2h-3z" />
+      <path d="M14.5 22H6a2 2 0 01-2-2V4a2 2 0 012-2h12a2 2 0 012 2v12.5z" />
+      <path d="M20 16.5h-4a1.5 1.5 0 00-1.5 1.5v4" />
+      <rect x="9" y="5.5" width="6" height="4.5" rx="0.5" />
+      <path d="M8 13.5h8M8 17.5h3" />
     </>
   ),
   settings: (

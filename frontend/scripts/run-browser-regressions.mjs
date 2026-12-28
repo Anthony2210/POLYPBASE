@@ -41,6 +41,7 @@ const required = new Set([
   'Overview heading matches the shared page-heading size across phone, tablet and desktop',
   'SegmentedControl uses one unified style, stays still on selection change, and matches FilterBar height',
   'SegmentedControl reaches 44 px touch targets on phone and tablet',
+  'Navigation uses label-sticker for Labels and keeps qr-scan for scanning across desktop, tablet and phone',
 ]);
 let summary;
 

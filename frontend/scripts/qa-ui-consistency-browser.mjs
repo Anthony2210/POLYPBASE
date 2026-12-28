@@ -541,3 +541,77 @@ test('SegmentedControl reaches 44 px touch targets on phone and tablet', async (
     }
   }
 });
+
+test('Navigation uses label-sticker for Labels and keeps qr-scan for scanning across desktop, tablet and phone', async (t) => {
+  const inspectIcon = async (locator) =>
+    locator.evaluate((svg) => {
+      const box = svg.getBoundingClientRect();
+      const outline = svg.querySelector('path')?.getBBox();
+      return {
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+        markup: svg.innerHTML,
+        rects: svg.querySelectorAll('rect').length,
+        paths: svg.querySelectorAll('path').length,
+        outlineWidth: outline ? outline.width : 0,
+        outlineHeight: outline ? outline.height : 0,
+      };
+    });
+
+  // Desktop sidebar (19 px)
+  const desktopPage = await openApp(t, '/labels', {
+    width: 1440,
+    height: 1000,
+    touch: false,
+  });
+  const desktopLabels = await inspectIcon(
+    desktopPage.getByRole('button', { name: 'Étiquettes' }).locator('svg'),
+  );
+  assert.equal(desktopLabels.width, 19);
+  assert.equal(desktopLabels.height, 19);
+  assert.equal(desktopLabels.rects, 1, 'label-sticker has one QR block');
+  assert.equal(
+    desktopLabels.paths,
+    3,
+    'label-sticker has outline, peeled corner, and text lines',
+  );
+  assert.ok(
+    desktopLabels.outlineHeight > desktopLabels.outlineWidth,
+    'label-sticker must stay taller than wide',
+  );
+
+  // Tablet rail (22 px) + distinct scanner action
+  const tabletPage = await openApp(t, '/labels', {
+    width: 768,
+    height: 600,
+    touch: true,
+  });
+  const tabletLabels = await inspectIcon(
+    tabletPage.getByRole('button', { name: 'Étiquettes' }).locator('svg'),
+  );
+  const tabletScanner = await inspectIcon(
+    tabletPage.locator('.tablet-qr-action svg'),
+  );
+  assert.equal(tabletLabels.width, 22);
+  assert.equal(tabletLabels.height, 22);
+  assert.equal(tabletLabels.markup, desktopLabels.markup);
+  assert.notEqual(tabletScanner.markup, desktopLabels.markup);
+  assert.equal(tabletScanner.rects, 3, 'scanner retains qr-scan icon');
+
+  // Phone bottom navigation (24 px) + distinct central QR scanner action
+  const phonePage = await openApp(t, '/labels', {
+    width: 390,
+    height: 844,
+    touch: true,
+  });
+  const phoneLabels = await inspectIcon(
+    phonePage.getByRole('button', { name: 'Étiquettes' }).locator('svg'),
+  );
+  const phoneScanner = await inspectIcon(
+    phonePage.getByRole('button', { name: 'Recherche ou scan' }).locator('svg'),
+  );
+  assert.equal(phoneLabels.width, 24);
+  assert.equal(phoneLabels.height, 24);
+  assert.equal(phoneLabels.markup, desktopLabels.markup);
+  assert.equal(phoneScanner.markup, tabletScanner.markup);
+});

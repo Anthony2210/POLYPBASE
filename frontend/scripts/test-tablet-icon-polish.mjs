@@ -53,7 +53,7 @@ for (const name of [
   'box-alt',
   'box-location-alt',
   'qr-scan',
-  'label-qr',
+  'label-sticker',
   'probe',
   'culture-box',
   'thermal-zone',
