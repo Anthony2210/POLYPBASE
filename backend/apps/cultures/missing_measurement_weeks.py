@@ -18,6 +18,7 @@ from django.utils import timezone
 from apps.accounts.models import OrganizationMembership
 from apps.measurements.models import BiologicalMeasurement
 from apps.measurements.services import get_active_measurement_role
+from apps.organizations.calendar import institution_zone
 
 from .inactive_status_receipts import reopened_measurement_days
 from .models import Box, BoxLocation, BoxMovement, SubcultureEvent
@@ -151,7 +152,7 @@ def box_missing_measurement_weeks(*, box, user, today=None, tz=None):
 
 
 def _box_missing_measurement_weeks(*, box, user, today=None, tz=None):
-    tz = tz or timezone.get_default_timezone()
+    tz = tz or institution_zone(box.organization)
     today = today or timezone.localdate(timezone=tz)
     current_week_start = BiologicalMeasurement.week_start_for(today)
     previous_week_start = current_week_start - timedelta(weeks=1)

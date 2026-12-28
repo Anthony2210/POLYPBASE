@@ -18,6 +18,7 @@ from rest_framework.exceptions import APIException, ErrorDetail, PermissionDenie
 
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
+from apps.organizations.calendar import institution_today
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Strain
 from apps.taxonomy.scoping import eligible_strains
@@ -113,7 +114,7 @@ class AutomaticBoxCreateSerializer(AutomaticBoxRequestSerializer):
     )
 
     def validate_entered_on(self, value):
-        if value > timezone.localdate():
+        if value > institution_today(self.context.get("organization")):
             raise serializers.ValidationError(
                 ErrorDetail(
                     "The entry date cannot be in the future.",
@@ -393,7 +394,9 @@ def create_automatic_box(*, organization, actor, data, _registered_receipt=None)
     if previous is not None and previous.cancelled:
         raise AutomaticBoxCreationCancelled()
 
-    serializer = AutomaticBoxCreateSerializer(data=data)
+    serializer = AutomaticBoxCreateSerializer(
+        data=data, context={"organization": organization}
+    )
     serializer.is_valid(raise_exception=True)
     values = serializer.validated_data
     strain = (
@@ -610,7 +613,9 @@ def register_automatic_box_intent(*, organization, actor, data):
         organization=organization, actor=actor
     )
     token_hash = _token_hash(key.validated_data["resume_token"])
-    serializer = AutomaticBoxIntentSerializer(data=data)
+    serializer = AutomaticBoxIntentSerializer(
+        data=data, context={"organization": organization}
+    )
     failure = None
     if serializer.is_valid():
         intent = _normalized_intent(serializer.validated_data)

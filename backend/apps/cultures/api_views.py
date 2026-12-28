@@ -76,6 +76,7 @@ from apps.measurements.services import (
     correct_biological_measurement,
     create_biological_measurement,
 )
+from apps.organizations.calendar import institution_today, institution_zone
 from apps.organizations.models import Organization
 from apps.organizations.serializers import OrganizationSummarySerializer
 
@@ -861,9 +862,10 @@ class OverviewActiveBoxesAPIView(APIView):
     def get(self, request):
         months = self._get_months(request)
         complete_history = request.query_params.get("history") == "full"
-        server_tz = timezone.get_default_timezone()
-        with timezone.override(server_tz):
-            reference_date = timezone.localdate()
+        active_organization = get_active_organization_from_request(request)
+        organization_ids = [active_organization.id] if active_organization else []
+        institution_tz = institution_zone(active_organization)
+        reference_date = institution_today(active_organization)
         today_only = request.query_params.get("today_only") == "1"
         chart_batch = request.query_params.get("chart_batch") == "1"
         temperature_format = request.query_params.get("temperature_format")
@@ -879,7 +881,6 @@ class OverviewActiveBoxesAPIView(APIView):
                 raw_reference_date or "", reference_date
             )
         history_start_date = _subtract_calendar_months(reference_date, months)
-        organization_ids = get_active_organization_ids(request)
         if chart_batch:
             requested_box_ids = self._get_chart_batch_box_ids(request)
             active_boxes = Box.objects.filter(
@@ -890,7 +891,7 @@ class OverviewActiveBoxesAPIView(APIView):
             )
         else:
             active_boxes = _active_overview_boxes(
-                organization_ids, reference_date, server_tz, today_only=today_only
+                organization_ids, reference_date, institution_tz, today_only=today_only
             )
         if today_only:
             include_thermal_monitoring = (
@@ -923,7 +924,7 @@ class OverviewActiveBoxesAPIView(APIView):
             planning_payload = _overview_planning_payload(
                 organization_ids=organization_ids,
                 today=reference_date,
-                tz=server_tz,
+                tz=institution_tz,
                 active_boxes=active_boxes,
                 include_page_metadata=include_page_metadata,
             )
@@ -970,17 +971,18 @@ class OverviewActiveBoxesAPIView(APIView):
         )
         # Local midnights include the entire boundary days, even on DST days.
         movement_start = timezone.make_aware(
-            datetime.combine(history_start_date, time.min), server_tz
+            datetime.combine(history_start_date, time.min), institution_tz
         )
         movement_end = timezone.make_aware(
-            datetime.combine(reference_date + timedelta(days=1), time.min), server_tz
+            datetime.combine(reference_date + timedelta(days=1), time.min),
+            institution_tz,
         )
         recorded_movements = _recorded_movements().filter(moved_at__lt=movement_end)
         movement_extent = Q(moved_at__gte=movement_start)
         if complete_history:
             # Older movements qualify only within their own box's chart history.
             recorded_movements = recorded_movements.alias(
-                movement_day=TruncDate("moved_at", tzinfo=server_tz)
+                movement_day=TruncDate("moved_at", tzinfo=institution_tz)
             )
             measured_by_movement_day = BiologicalMeasurement.objects.canonical().filter(
                 box_id=OuterRef("box_id"), measured_on__lte=OuterRef("movement_day")
@@ -1216,7 +1218,7 @@ class OverviewActiveBoxesAPIView(APIView):
             boxes=boxes,
             organization_ids=organization_ids,
             today=reference_date,
-            tz=server_tz,
+            tz=institution_tz,
         )
         return Response(
             {
@@ -2441,8 +2443,8 @@ class BoxPlannedWeekdayAPIView(APIView):
             raise DRFValidationError(exc.messages) from exc
 
         if request.query_params.get("return") == "planning":
-            tz = timezone.get_default_timezone()
-            today = timezone.localdate(timezone=tz)
+            tz = institution_zone(box.organization)
+            today = institution_today(box.organization)
             organization_ids = (box.organization_id,)
             return Response(
                 _overview_planning_payload(
