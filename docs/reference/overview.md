@@ -99,8 +99,9 @@ shape for other callers.
 The page then sends `chart_batch=1&projection=charts` requests with up to 48 box
 IDs. Each batch sends the planning response's `history_end_date` as
 `reference_date`, so the server keeps the same history window across local
-midnight. The field is required and must be today or yesterday in the server's
-Europe/Paris time zone, in `YYYY-MM-DD` format. A `400` on `reference_date`
+midnight. The field is required and must be today or yesterday in the active
+institution's time zone (`Organization.time_zone`, `Europe/Paris` by default),
+in `YYYY-MM-DD` format. A `400` on `reference_date`
 triggers a fresh planning request; the page restarts chart loading if the date
 changes. It rejects a batch with different bounds before caching its data.
 The server filters those IDs through the active institution's active, unmerged
@@ -257,8 +258,8 @@ target verification, and user lookup. Do not run it on a VM or production.
 
 ## Weekly planning
 
-Weeks run Monday through Sunday in Django's configured `TIME_ZONE`
-(`Europe/Paris`). A record is a canonical `BiologicalMeasurement`, grouped by
+Weeks run Monday through Sunday in the active institution's
+`Organization.time_zone` (`Europe/Paris` for existing institutions). A record is a canonical `BiologicalMeasurement`, grouped by
 its `measured_on` date (via its stored ISO Monday, `week_start`). There is at
 most one canonical row per box and week. Records dated after today and retained
 duplicates do not complete a week. Neither initial count completes the week:
@@ -356,8 +357,9 @@ per-box fields. Counters use horizontal status gradients. Cards keep a neutral
 header and use a matching border for an anomaly, a due record, or a completed
 week. An anomaly can mark a card even when the box has no planned day.
 Affected cards include a visually hidden status label.
-The default grouping starts on `planning.reference_date`, the Europe/Paris
-calendar date used to compute weekly status. This date is also returned in
+The default grouping starts on `planning.reference_date`, the active
+institution's calendar date (`Organization.time_zone`, `Europe/Paris` by
+default) used to compute weekly status. This date is also returned in
 planning-only reads and weekday write snapshots. Planned days run from today
 through Sunday, then Monday through yesterday. Unscheduled boxes remain visible
 at the end without a group heading. Users can switch to location, species, or
