@@ -1,0 +1,122 @@
+@layer pages {
+  /* Shared side panel for occasional administration forms. */
+
+  :where(.root):global(.admin-action-backdrop) {
+    position: fixed;
+    z-index: var(--z-admin-action-panel);
+    inset: 0;
+    display: flex;
+    justify-content: flex-end;
+    background: var(--color-admin-action-backdrop);
+  }
+
+  :where(.root) :global(.admin-action-panel) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: min(520px, 100%);
+    height: 100%;
+    overflow: hidden;
+    background: var(--color-surface);
+    border-left: 1px solid var(--color-line-strong);
+  }
+
+  :where(.root) :global(.admin-action-panel.is-wide) {
+    width: min(820px, 100%);
+  }
+
+  :where(.root) :global(.admin-action-panel__header) {
+    display: flex;
+    min-height: 64px;
+    padding: 0 var(--space-4);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.admin-action-panel__header h2) {
+    margin: 0;
+    font-size: var(--font-size-ui-105);
+  }
+
+  :where(.root) :global(.admin-action-panel__body) {
+    min-width: 0;
+    overflow-y: auto;
+    padding: var(--space-4);
+  }
+
+  :where(.root) :global(.admin-action-panel :where(.member-add-form)) {
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  :where(.root)
+    :global(
+      .admin-action-panel :where(.member-add-form) > button[type="submit"]
+    ) {
+    display: flex;
+    width: 100%;
+    min-height: var(--control-height-base);
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.admin-action-panel__header .icon-button) {
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root) :global(.admin-action-panel .member-add-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :where(.root) :global(.admin-action-panel .member-add-form) {
+    gap: var(--space-3);
+  }
+
+  :where(.root) :global(.admin-action-panel .member-add-grid) {
+    gap: var(--space-3);
+  }
+
+  :where(.root) :global(.admin-action-panel .member-add-grid label) {
+    font-size: var(--font-size-ui-072);
+  }
+
+  :where(.root)
+    :global(.admin-action-panel .member-add-grid :is(input, select)) {
+    min-height: 40px;
+    font-size: var(--font-size-ui-080);
+  }
+
+  :where(.root)
+    :global(.admin-action-panel .member-add-form > button[type="submit"]) {
+    color: var(--color-on-solid);
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-dense-heading);
+    background: var(--color-primary);
+    border: 1px solid var(--color-primary);
+    cursor: pointer;
+  }
+
+  :where(.root)
+    :global(
+      .admin-action-panel .member-add-form > button[type="submit"]:disabled
+    ) {
+    color: var(--color-muted);
+    background: var(--color-surface-subtle);
+    border-color: var(--color-line);
+    opacity: 1;
+    cursor: not-allowed;
+  }
+
+  :where(.root)
+    :global(
+      .admin-action-panel
+        .member-add-form
+        > button[type="submit"]:hover:not(:disabled)
+    ) {
+    background: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
+  }
+}

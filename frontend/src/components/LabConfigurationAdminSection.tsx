@@ -46,6 +46,7 @@ import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import LocationBlocksAdminPanel from './LocationBlocksAdminPanel';
 import { RowActionMenu } from './RowActionMenu';
+import memberTableStyles from './MemberTable.module.css';
 
 async function readLocationBlocks(signal: AbortSignal) {
   const results: LocationBlock[] = [];
@@ -308,7 +309,7 @@ export default function LabConfigurationAdminSection({
           </button>
         }
         renderLocations={(groupLocations) => (
-          <div className="member-table-shell">
+          <div className={`member-table-shell ${memberTableStyles.root}`}>
             <table className="member-table lab-location-table">
               <thead>
                 <tr>

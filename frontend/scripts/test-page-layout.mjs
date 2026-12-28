@@ -791,7 +791,9 @@ test('home My actions summary pins a 2-line clamp and FilterBar keeps coarse-poi
     /@media \(pointer: coarse\)[\s\S]*?\.header button\s*\{[^}]*min-block-size/,
   );
 
-  const adminCss = readSource('src/styles/pages/administration.css');
+  const adminCss = globalSelectorText(
+    readSource('src/components/JournalRow.module.css'),
+  );
   assert.match(
     cssRule(adminCss, '.admin-audit-row.is-personal'),
     /grid-template-columns:\s*56px\s+minmax\(0,\s*1fr\)\s+auto/,

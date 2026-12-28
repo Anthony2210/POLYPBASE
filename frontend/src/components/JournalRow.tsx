@@ -298,7 +298,10 @@ export default function JournalRow({
       : 'admin-audit-row is-personal';
 
   return (
-    <li className="admin-audit-entry" data-family={entry.group}>
+    <li
+      className={`admin-audit-entry ${styles.root}`}
+      data-family={entry.group}
+    >
       <article className={rowClassName}>
         <time
           className={
@@ -498,7 +501,7 @@ export function JournalDayStream({
 }) {
   const dayListClass = `admin-audit-list ${styles.dayList}`;
   return (
-    <div className="admin-audit-stream">
+    <div className={`admin-audit-stream ${styles.root}`}>
       {dayGroups.map((group) => (
         <section className="admin-audit-day-group" key={group.key}>
           <h3 className={styles.dayHeading}>

@@ -181,6 +181,7 @@ function loadSection(force = () => undefined) {
         ),
     },
     './RowActionMenu': { RowActionMenu: MockRowActionMenu },
+    './MemberTable.module.css': { default: { root: 'member-table-root' } },
     './LabConfigurationAdminSection.module.css': new Proxy(
       {},
       { get: (_target, key) => String(key) },
