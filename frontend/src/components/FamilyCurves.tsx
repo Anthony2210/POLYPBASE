@@ -31,6 +31,13 @@ export default function FamilyCurves({
       const origin = dayNumber(row.node.records[0].measured_on);
       return {
         row,
+        segments: row.recordSegments.map((segment) =>
+          segment.map((record) => ({
+            id: record.id,
+            day: dayNumber(record.measured_on) - origin,
+            count: record.polyp_count,
+          })),
+        ),
         points: row.node.records.map((record) => ({
           day: dayNumber(record.measured_on) - origin,
           count: record.polyp_count,
@@ -102,7 +109,7 @@ export default function FamilyCurves({
             <text className={styles.axisLabel} x={MARGIN.left} y={HEIGHT - 2}>
               {t('familyCurvesAxis')}
             </text>
-            {ordered.map(({ row, points }) => {
+            {ordered.map(({ row, points, segments }) => {
               const isSelected = row.node.id === selectedId;
               const last = points[points.length - 1];
               return (
@@ -110,23 +117,27 @@ export default function FamilyCurves({
                   key={row.node.id}
                   className={isSelected ? styles.isSelected : styles.isMuted}
                 >
-                  {points.length > 1 ? (
-                    <path
-                      className={styles.overlayCurve}
-                      d={points
-                        .map(
-                          (point, index) =>
-                            `${index ? 'L' : 'M'}${x(point.day).toFixed(1)} ${y(point.count).toFixed(1)}`,
-                        )
-                        .join(' ')}
-                    />
-                  ) : (
-                    <circle
-                      className={styles.overlayPoint}
-                      cx={x(last.day)}
-                      cy={y(last.count)}
-                      r={3}
-                    />
+                  {segments.map((segment) =>
+                    segment.length > 1 ? (
+                      <path
+                        key={segment[0].id}
+                        className={styles.overlayCurve}
+                        d={segment
+                          .map(
+                            (point, index) =>
+                              `${index ? 'L' : 'M'}${x(point.day).toFixed(1)} ${y(point.count).toFixed(1)}`,
+                          )
+                          .join(' ')}
+                      />
+                    ) : segment.length === 1 ? (
+                      <circle
+                        key={segment[0].id}
+                        className={styles.overlayPoint}
+                        cx={x(segment[0].day)}
+                        cy={y(segment[0].count)}
+                        r={3}
+                      />
+                    ) : null,
                   )}
                   <text
                     className={styles.overlayLabel}

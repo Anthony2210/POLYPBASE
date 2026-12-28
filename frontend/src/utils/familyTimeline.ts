@@ -18,9 +18,12 @@ export type FamilyRow = {
   end: string | null;
   lastRecord: LineageGraphRecord | null;
   ephyraePeaks: LineageGraphRecord[];
+  recordSegments: LineageGraphRecord[][];
   parentIds: number[];
   childIds: number[];
 };
+
+type LifecycleGap = { start: number; end: number };
 
 export type FamilyLink = {
   id: number;
@@ -148,6 +151,10 @@ export function buildFamily(graph: LineageGraph, today: string): Family {
       end,
       lastRecord,
       ephyraePeaks: findEphyraePeaks(node.records),
+      recordSegments: splitRecordsOnLifecycleGaps(
+        node.records,
+        resolveLifecycleGaps(node.lifecycle_events),
+      ),
       parentIds: parentIds.get(node.id) ?? [],
       childIds: (childLinks.get(node.id) ?? []).map((link) => link.childId),
     });
@@ -260,6 +267,50 @@ export function findRelatives(family: Family): FamilyRelatives {
     sisters: nodes(sisterIds),
     daughters: nodes(root.childIds),
   };
+}
+
+function resolveLifecycleGaps(
+  events: LineageGraphNode['lifecycle_events'],
+): LifecycleGap[] {
+  const ordered = events
+    .filter((event) => event.occurred_at != null)
+    .map((event) => ({
+      kind: event.kind,
+      time: Date.parse(event.occurred_at as string),
+    }))
+    .filter((event) => Number.isFinite(event.time))
+    .sort((left, right) => left.time - right.time);
+  return ordered.flatMap((stopped, index) => {
+    if (stopped.kind !== 'deactivation') return [];
+    const resumed = ordered
+      .slice(index + 1)
+      .find((event) => event.kind === 'reactivation');
+    return [{ start: stopped.time, end: resumed?.time ?? Infinity }];
+  });
+}
+
+function splitRecordsOnLifecycleGaps(
+  records: readonly LineageGraphRecord[],
+  gaps: readonly LifecycleGap[],
+) {
+  const segments: LineageGraphRecord[][] = [];
+  const instant = (date: string) =>
+    new Date(`${date.slice(0, 10)}T00:00:00`).getTime();
+  records.forEach((record, index) => {
+    const previous = records[index - 1];
+    if (
+      !previous ||
+      gaps.some(
+        (gap) =>
+          gap.start < instant(record.measured_on) &&
+          gap.end > instant(previous.measured_on),
+      )
+    ) {
+      segments.push([]);
+    }
+    segments[segments.length - 1].push(record);
+  });
+  return segments;
 }
 
 export function yearTicks(start: string, end: string) {

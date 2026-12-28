@@ -180,13 +180,7 @@ function FriezeBar({
   if (row.start == null || row.end == null) return null;
   const left = x(row.start);
   const barWidth = Math.max(MIN_BAR_WIDTH, x(row.end) - left);
-  const records = row.node.records;
-  const path = records
-    .map(
-      (record, position) =>
-        `${position ? 'L' : 'M'}${x(record.measured_on).toFixed(1)} ${polypY(index, record.polyp_count).toFixed(1)}`,
-    )
-    .join(' ');
+  const segments = row.recordSegments;
   return (
     <g>
       <rect
@@ -197,15 +191,28 @@ function FriezeBar({
         height={barHeight}
         rx={3}
       />
-      {records.length > 1 ? <path className={styles.curve} d={path} /> : null}
-      {records.length === 1 ? (
-        <circle
-          className={styles.curvePoint}
-          cx={x(records[0].measured_on)}
-          cy={polypY(index, records[0].polyp_count)}
-          r={2}
-        />
-      ) : null}
+      {segments.map((segment) =>
+        segment.length > 1 ? (
+          <path
+            key={segment[0].id}
+            className={styles.curve}
+            d={segment
+              .map(
+                (record, position) =>
+                  `${position ? 'L' : 'M'}${x(record.measured_on).toFixed(1)} ${polypY(index, record.polyp_count).toFixed(1)}`,
+              )
+              .join(' ')}
+          />
+        ) : segment.length === 1 ? (
+          <circle
+            key={segment[0].id}
+            className={styles.curvePoint}
+            cx={x(segment[0].measured_on)}
+            cy={polypY(index, segment[0].polyp_count)}
+            r={2}
+          />
+        ) : null,
+      )}
       {row.ephyraePeaks.map((peak) => (
         <circle
           key={peak.id}

@@ -641,6 +641,11 @@ export type LineageGraphNode = {
   setpoint_temperature_c: string | null;
   // Canonical records in chronological order; a missing week has no row.
   records: LineageGraphRecord[];
+  // Exact stop and audit-only reactivation events used to break curves.
+  lifecycle_events: Array<{
+    kind: 'deactivation' | 'reactivation';
+    occurred_at: string | null;
+  }>;
 };
 
 export type LineageGraphRecord = {

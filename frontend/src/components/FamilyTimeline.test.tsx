@@ -56,6 +56,7 @@ function node(
     first_record_on: records[0]?.measured_on ?? null,
     last_record_on: records[records.length - 1]?.measured_on ?? null,
     deactivated_on: null,
+    lifecycle_events: [],
     setpoint_thermal_zone_name: null,
     setpoint_temperature_c: null,
     ...overrides,
@@ -202,8 +203,49 @@ describe('FamilyTimeline', () => {
           .closest('tr') as HTMLElement,
       ).getAllByRole('cell');
 
-    expect(cells('AFA-1.002')[6].textContent).toBe('0');
-    expect(cells('AFA-1.003')[6].textContent).toBe('');
+    expect(cells('AFA-1.002')[7].textContent).toBe('0');
+    expect(cells('AFA-1.003')[7].textContent).toBe('');
+  });
+
+  it('shows a lifecycle break in the text history table', () => {
+    const records = [
+      {
+        id: 11,
+        measured_on: '2026-01-05',
+        polyp_count: 12,
+        ephyrae_count: 0,
+        polyp_count_estimated: null,
+        ephyrae_count_estimated: null,
+        is_initial: false,
+      },
+      {
+        id: 12,
+        measured_on: '2026-01-12',
+        polyp_count: 9,
+        ephyrae_count: 0,
+        polyp_count_estimated: null,
+        ephyrae_count_estimated: null,
+        is_initial: false,
+      },
+    ];
+    const stopped = node(1, {
+      records,
+      lifecycle_events: [
+        { kind: 'deactivation', occurred_at: '2026-01-08T10:00:00Z' },
+        { kind: 'reactivation', occurred_at: '2026-01-10T10:00:00Z' },
+      ],
+    });
+    renderFamily(family(1, [stopped, node(2)], [edge(1, 2)]));
+
+    const table = screen.getByRole('table', { name: 'Données de la famille' });
+    const row = within(table)
+      .getByRole('rowheader', { name: /AFA-1\.001/ })
+      .closest('tr') as HTMLElement;
+    const history = within(row).getAllByRole('cell')[4];
+
+    expect(history.textContent).toContain(
+      '5 janv. 2026: 12 | 12 janv. 2026: 9',
+    );
   });
 
   it('switches to the overlaid curves and keeps the selection', async () => {

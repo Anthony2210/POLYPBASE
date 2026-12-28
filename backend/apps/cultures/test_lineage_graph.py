@@ -315,8 +315,8 @@ class LineageGraphApiTests(TestCase):
             root = Box.objects.select_related(
                 "organization", "strain__species", "thermal_zone"
             ).get(pk=root.pk)
-            # Pairs, visible links, records, locations, allocations.
-            with self.assertNumQueries(5):
+            # Pairs, visible links, records, locations, chart events, resumptions, allocations.
+            with self.assertNumQueries(7):
                 graph = build_lineage_graph(
                     root_box=root, organization_ids=[self.organization.id]
                 )

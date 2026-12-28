@@ -317,6 +317,7 @@ function FamilyDataTable({
           <th scope="col">{t('firstMeasurementOn')}</th>
           <th scope="col">{t('commonLatestRecord')}</th>
           <th scope="col">{t('polyps')}</th>
+          <th scope="col">{t('boxDetailsHistoryLabel')}</th>
           <th scope="col">{t('targetTemperature')}</th>
           <th scope="col">{t('familyMother')}</th>
           <th scope="col">{t('familyGivenPolyps')}</th>
@@ -342,6 +343,18 @@ function FamilyDataTable({
               <td>{format.date(row.node.first_record_on)}</td>
               <td>{format.date(row.node.last_record_on)}</td>
               <td>{format.polyps(row)}</td>
+              <td>
+                {row.recordSegments
+                  .map((segment) =>
+                    segment
+                      .map(
+                        (record) =>
+                          `${format.date(record.measured_on) ?? ''}: ${record.polyp_count}${record.polyp_count_estimated === true ? '*' : ''}`,
+                      )
+                      .join(' → '),
+                  )
+                  .join(' | ')}
+              </td>
               <td>{format.setpoint(row.node)}</td>
               <td>
                 {incoming

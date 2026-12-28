@@ -50,6 +50,7 @@ function node(
     first_record_on: records[0]?.measured_on ?? null,
     last_record_on: records[records.length - 1]?.measured_on ?? null,
     deactivated_on: null,
+    lifecycle_events: [],
     setpoint_thermal_zone_name: null,
     setpoint_temperature_c: null,
     records,
@@ -190,6 +191,51 @@ describe('buildFamily', () => {
     // Zero is the last reading, not missing data.
     expect(rows.get(2)?.lastRecord?.polyp_count).toBe(0);
     expect(family.polypMax).toBe(3);
+  });
+
+  it('breaks curves over stop/reactivation gaps and through an open inactive period', () => {
+    const records = [
+      record('2026-01-05', 8),
+      record('2026-01-12', 6),
+      record('2026-01-19', 4),
+      record('2026-01-26', 2),
+    ];
+    const stopped = node(1, records);
+    stopped.lifecycle_events = [
+      { kind: 'deactivation', occurred_at: '2026-01-08T10:00:00Z' },
+      { kind: 'reactivation', occurred_at: '2026-01-15T10:00:00Z' },
+    ];
+    const stillInactive = node(2, records);
+    stillInactive.lifecycle_events = [
+      { kind: 'deactivation', occurred_at: '2026-01-08T10:00:00Z' },
+    ];
+    const repaired = node(3, records);
+
+    const family = buildFamily(
+      graph(1, [stopped, stillInactive, repaired], []),
+      '2026-02-01',
+    );
+    const segments = new Map(
+      family.rows.map((row) => [
+        row.node.id,
+        row.recordSegments.map((segment) => segment.map((item) => item.id)),
+      ]),
+    );
+
+    expect(segments.get(1)).toEqual([
+      [records[0].id],
+      [records[1].id],
+      [records[2].id, records[3].id],
+    ]);
+    expect(segments.get(2)).toEqual([
+      [records[0].id],
+      [records[1].id],
+      [records[2].id],
+      [records[3].id],
+    ]);
+    // A repaired inactive status has no effective lifecycle stop, so the
+    // historical record curve remains connected.
+    expect(segments.get(3)).toEqual([records.map((item) => item.id)]);
   });
 
   it('places a recovered link without event at the daughter start', () => {

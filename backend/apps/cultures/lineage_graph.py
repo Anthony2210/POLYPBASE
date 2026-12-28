@@ -5,7 +5,8 @@ from collections import defaultdict
 from apps.accounts.identity import serialize_user_identity
 from apps.measurements.models import BiologicalMeasurement
 
-from .models import BoxLineage, BoxLocation, SubcultureAllocation
+from .box_history import box_chart_lifecycle_events
+from .models import BoxLineage, BoxLocation, BoxMovement, SubcultureAllocation
 from .zone_visibility import visible_zone
 
 LINEAGE_GRAPH_MAX_NODES = 250
@@ -98,6 +99,21 @@ def build_lineage_graph(
     box_ids = list(boxes_by_id)
     records_by_box = _canonical_records_by_box(box_ids)
     last_zones = _last_location_zones(box_ids)
+    lifecycle_events = {
+        box_id: [
+            {"kind": event["kind"], "occurred_at": event["occurred_at"]}
+            for event in events
+        ]
+        for box_id, events in box_chart_lifecycle_events(
+            boxes=list(boxes_by_id.values())
+        ).items()
+    }
+    for box_id, moved_at in BoxMovement.objects.filter(
+        box_id__in=box_ids, kind=BoxMovement.Kind.REACTIVATION
+    ).values_list("box_id", "moved_at"):
+        lifecycle_events.setdefault(box_id, []).append(
+            {"kind": "reactivation", "occurred_at": moved_at.isoformat()}
+        )
     allocations = _allocations_by_child(
         [lineage.child_box_id for lineage in visible_lineages]
     )
@@ -110,6 +126,7 @@ def build_lineage_graph(
                 is_root=box.id == root_box.id,
                 records=records_by_box.get(box.id, []),
                 last_zone=last_zones.get(box.id),
+                lifecycle_events=lifecycle_events.get(box.id, []),
             )
             for box in boxes_by_id.values()
         ],
@@ -189,7 +206,7 @@ def _serialize_record(row):
     }
 
 
-def _serialize_lineage_graph_box(box, *, is_root, records, last_zone):
+def _serialize_lineage_graph_box(box, *, is_root, records, last_zone, lifecycle_events):
     zone = visible_zone(box.thermal_zone, box.organization_id)
     # SECURITY: A current or last location in another institution stays masked.
     setpoint_zone = (
@@ -218,6 +235,7 @@ def _serialize_lineage_graph_box(box, *, is_root, records, last_zone):
             else None
         ),
         "records": [_serialize_record(row) for row in records],
+        "lifecycle_events": lifecycle_events,
     }
 
 
