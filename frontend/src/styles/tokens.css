@@ -54,6 +54,8 @@
 
   /* Exact existing UI sizes in hundredths of a rem; not a new type scale. */
   --font-size-mobile-input: 16px;
+  --font-size-ui-056: 0.56rem;
+  --font-size-ui-060: 0.6rem;
   --font-size-ui-062: 0.62rem;
   --font-size-ui-064: 0.64rem;
   --font-size-ui-066: 0.66rem;
@@ -74,6 +76,7 @@
   --font-size-ui-090: 0.9rem;
   --font-size-ui-092: 0.92rem;
   --font-size-ui-095: 0.95rem;
+  --font-size-ui-096: 0.96rem;
   --font-size-ui-100: 1rem;
   --font-size-ui-105: 1.05rem;
   --font-size-ui-110: 1.1rem;
@@ -166,6 +169,7 @@
   --radius-sm: 6px;
   --radius-control-inset: 5px;
   --radius-md: 8px;
+  --radius-inventory-switch: 10px;
   --radius-pill: 999px;
   --radius-circle: 50%;
 
@@ -176,6 +180,15 @@
   --shadow-selected-inset: inset 3px 0 0 var(--color-primary);
   --shadow-invitation-pending: inset 2px 0 0 var(--color-primary);
   --shadow-invitation-expired: inset 2px 0 0 var(--color-muted);
+  /* The inventory row supplies the last (color) term from its own status. */
+  --shadow-inventory-row-stripe: inset 2px 0 0;
+  --shadow-inventory-switch-thumb: 0 1px 2px rgb(20 45 55 / 20%);
+
+  --inventory-grid-columns: minmax(164px, 1.35fr) minmax(140px, 1fr)
+    minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px;
+  --inventory-grid-selection-columns: 32px var(--inventory-grid-columns);
+  --inventory-grid-min-width: 660px;
+  --inventory-grid-selection-min-width: 692px;
 
   /* Overlay stacking roles. */
   --z-export-picker: 16;

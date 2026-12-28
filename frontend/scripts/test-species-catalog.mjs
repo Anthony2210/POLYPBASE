@@ -3689,13 +3689,14 @@ test('catalog has one Inventory Dates cell with scientific bounds, active totals
 
 test('Species styling reuses Inventory reference links, dates and hover without selection', () => {
   const css = read('../src/styles/pages/administration.css');
+  const tableCss = read('../src/styles/components/inventory-table.css');
   assert.match(
     section,
     /className="box-inventory-cell box-inventory-identity"/,
   );
   assert.match(section, /className="box-inventory-cell box-inventory-dates"/);
   assert.match(
-    css,
+    tableCss,
     /\.box-inventory-row:hover,\s*\.species-list-row:hover\s*\{\s*background: var\(--color-surface-subtle\)/,
   );
   assert.doesNotMatch(css, /\.species-list-row\.is-selected/);

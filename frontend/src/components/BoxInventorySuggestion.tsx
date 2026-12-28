@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import type { Translator } from '../i18n';
 import PolypbaseIcon from './PolypbaseIcon';
+import styles from './BoxInventorySuggestion.module.css';
 
 export default function BoxInventorySuggestion({
   ageMonths,
@@ -59,7 +60,7 @@ export default function BoxInventorySuggestion({
   const thresholdValue = `${thresholdMonths} ${t(thresholdMonths === 1 ? 'boxInventoryMonth' : 'boxInventoryMonths')}`;
 
   return (
-    <div className="box-inventory-suggestion">
+    <div className={`box-inventory-suggestion ${styles.root}`}>
       <span className="box-inventory-suggestion-label">
         {t('boxInventoryDeactivationSuggested')}
         <button
@@ -103,7 +104,7 @@ export default function BoxInventorySuggestion({
             <div
               ref={panelRef}
               id={id}
-              className="anchored-popover box-inventory-suggestion-popover"
+              className={`anchored-popover box-inventory-suggestion-popover ${styles.popover}`}
               role="tooltip"
               style={position}
               onPointerEnter={() => {

@@ -49,6 +49,7 @@ import BoxInventoryBatchModal, {
 } from './BoxInventoryBatchModal';
 import BoxInventoryRowMenu from './BoxInventoryRowMenu';
 import BoxInventorySuggestion from './BoxInventorySuggestion';
+import styles from './BoxInventoryAdminSection.module.css';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import PolypbaseIcon from './PolypbaseIcon';
 import {
@@ -494,7 +495,7 @@ export default function BoxInventoryAdminSection({
 
   return (
     <section
-      className="admin-section box-inventory-section"
+      className={`admin-section box-inventory-section ${styles.root}`}
       id="admin-inventory"
       aria-labelledby="admin-inventory-title"
     >
