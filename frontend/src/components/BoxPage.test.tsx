@@ -1663,10 +1663,11 @@ describe('BoxPage last comment', () => {
     return formatDisplayCalendarDate(value) as string;
   }
 
-  // The text a screen reader gets: everything but the hidden reserved copy.
+  // The visible prefix is hidden from assistive technology; the full comment
+  // and its control remain in reading order.
   function spokenText(element: Element) {
     const copy = element.cloneNode(true) as Element;
-    for (const hidden of copy.querySelectorAll('[aria-hidden="true"]'))
+    for (const hidden of copy.querySelectorAll('[aria-hidden="true"], button'))
       hidden.remove();
     return copy.textContent;
   }
@@ -1710,7 +1711,11 @@ describe('BoxPage last comment', () => {
   function mockTextHeights(scrollHeight: number, clientHeight: number) {
     const scroll = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
-      .mockReturnValue(scrollHeight);
+      .mockImplementation(function (this: HTMLElement) {
+        return this.textContent && this.textContent.length > clientHeight / 2
+          ? scrollHeight
+          : clientHeight;
+      });
     const client = vi
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
       .mockReturnValue(clientHeight);
@@ -1935,10 +1940,9 @@ describe('BoxPage last comment', () => {
       });
       const text = root.querySelector('p') as HTMLElement;
       expect(text.hasAttribute('data-clamped')).toBe(true);
-      // The reserved copy of the control is hidden from screen readers.
-      const reserve = text.querySelector('[aria-hidden="true"]');
-      expect(reserve?.textContent).toBe('… Voir plus');
       const more = within(root).getByRole('button', { name: 'Voir plus' });
+      expect(text.contains(more)).toBe(true);
+      expect(text.querySelector('.sr-only')?.textContent).toBe(notes.trim());
       expect(more.getAttribute('aria-haspopup')).toBe('dialog');
       expect(more.getAttribute('aria-expanded')).toBe('false');
 
@@ -1966,25 +1970,41 @@ describe('BoxPage last comment', () => {
     }
   });
 
-  it('clamps a very long word like any other long text', async () => {
-    const restore = mockTextHeights(120, 40);
-    try {
-      const notes = `Demo${'Polypbase'.repeat(40)}`;
-      const { container } = await renderBoxPageView({
-        box: detailWith([record(1, '2020-03-02', notes)]),
-      });
-      const root = expectComment(container, {
-        notes,
-        tone: 'current',
-        meta: `Camille MARTIN, ${date('2020-03-02')}`,
-      });
-      expect(
-        within(root).getByRole('button', { name: 'Voir plus' }),
-      ).toBeDefined();
-    } finally {
-      restore();
-    }
-  });
+  it.each([
+    ['a very long word', `Demo${'Polypbase'.repeat(40)}`],
+    ['a URL', `https://example.test/${'culture-observation-'.repeat(20)}`],
+    ['Japanese text', 'ポリプの観察記録です。'.repeat(30)],
+    ['explicit line breaks', 'First line.\nSecond line.\nThird line.'],
+  ])(
+    'clamps %s while keeping the full comment available',
+    async (_label, notes) => {
+      const restore = mockTextHeights(120, 40);
+      try {
+        const { container } = await renderBoxPageView({
+          box: detailWith([record(1, '2020-03-02', notes)]),
+        });
+        const root = expectComment(container, {
+          notes,
+          tone: 'current',
+          meta: `Camille MARTIN, ${date('2020-03-02')}`,
+        });
+        const text = root.querySelector('p') as HTMLElement;
+        expect(text.hasAttribute('data-clamped')).toBe(true);
+        expect(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        ).toBeDefined();
+
+        fireEvent.click(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        );
+        expect(screen.getByRole('dialog').querySelector('p')?.textContent).toBe(
+          notes,
+        );
+      } finally {
+        restore();
+      }
+    },
+  );
 
   it('measures again when the card is resized', async () => {
     // Only the comment text's observer is replayed; the chart has its own.

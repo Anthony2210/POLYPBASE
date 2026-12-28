@@ -84,9 +84,9 @@ export default function ReadingComment({
 }
 
 /**
- * Two lines of text. When they cut the text, an invisible copy of the control
- * floats at the end of the second line so the text wraps around it, and the
- * real control sits over that copy, after the text in reading order.
+ * Two lines of text. The hidden measure finds the longest prefix that fits
+ * beside the control, so the control remains part of the second line in every
+ * browser's inline layout.
  */
 function ClampedText({
   text,
@@ -97,26 +97,56 @@ function ClampedText({
   moreLabel: string;
   popover: { label: string; closeLabel: string; meta: string };
 }) {
-  const textRef = useRef<HTMLParagraphElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [visibleText, setVisibleText] = useState(text);
   const [isClamped, setIsClamped] = useState(false);
 
   useLayoutEffect(() => {
-    const node = textRef.current;
-    if (!node || !text) return;
-    // Measured without the reserved control, so only the text decides.
-    function measure() {
-      if (!node) return;
-      node.setAttribute('data-measuring', '');
-      const clamped = node.scrollHeight > node.clientHeight + 1;
-      node.removeAttribute('data-measuring');
-      setIsClamped(clamped);
+    const node = measureRef.current;
+    if (!node) return;
+    const measureNode = node;
+    const characters = Array.from(text);
+    const probe = document.createElement('button');
+    probe.type = 'button';
+    probe.className = styles.more;
+    probe.textContent = `… ${moreLabel}`;
+
+    function fits(prefix: string) {
+      measureNode.replaceChildren(document.createTextNode(prefix), probe);
+      return measureNode.scrollHeight <= measureNode.clientHeight + 1;
     }
+
+    function measure() {
+      measureNode.replaceChildren(document.createTextNode(text));
+      if (measureNode.scrollHeight <= measureNode.clientHeight + 1) {
+        setVisibleText(text);
+        setIsClamped(false);
+        return;
+      }
+
+      let low = 0;
+      let high = characters.length;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (fits(characters.slice(0, middle).join(''))) low = middle;
+        else high = middle - 1;
+      }
+
+      let prefix = characters.slice(0, low).join('').trimEnd();
+      if (low < characters.length && !/\s/u.test(characters[low] ?? '')) {
+        const lastSpace = prefix.search(/\s+[^\s]*$/u);
+        if (lastSpace > 0) prefix = prefix.slice(0, lastSpace).trimEnd();
+      }
+      setVisibleText(prefix);
+      setIsClamped(true);
+    }
+
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
-    observer.observe(node);
+    observer.observe(measureNode);
     return () => observer.disconnect();
-  }, [text]);
+  }, [moreLabel, text]);
 
   const control = (
     <>
@@ -128,27 +158,24 @@ function ClampedText({
   );
   return (
     <div className={styles.clamp}>
-      <p
-        ref={textRef}
-        className={styles.text}
-        data-clamped={isClamped ? '' : undefined}
-      >
+      <p className={styles.text} data-clamped={isClamped ? '' : undefined}>
+        {isClamped ? <span className="sr-only">{text}</span> : null}
+        <span aria-hidden={isClamped ? true : undefined}>{visibleText}</span>
         {isClamped ? (
-          <span className={styles.reserve} aria-hidden="true">
-            {control}
-          </span>
+          <TextPopover
+            label={popover.label}
+            closeLabel={popover.closeLabel}
+            text={text}
+            meta={popover.meta}
+            trigger={{ content: control, className: styles.more }}
+          />
         ) : null}
-        {text}
       </p>
-      {isClamped ? (
-        <TextPopover
-          label={popover.label}
-          closeLabel={popover.closeLabel}
-          text={text}
-          meta={popover.meta}
-          trigger={{ content: control, className: styles.more }}
-        />
-      ) : null}
+      <div
+        ref={measureRef}
+        className={`${styles.text} ${styles.measure}`}
+        aria-hidden="true"
+      />
     </div>
   );
 }
