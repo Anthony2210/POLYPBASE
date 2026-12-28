@@ -6,6 +6,14 @@ import { fileURLToPath } from 'node:url';
 const required = new Set([
   'Administration header and section controls at 1440 px',
   'Administration header and section controls at 1024 px',
+  ...[900, 420].flatMap((height) =>
+    ['Suivi', 'Profil'].map(
+      (current) =>
+        `Desktop navigation stays still at 1440x${height} on ${current}`,
+    ),
+  ),
+  'Navigation shows the current Profile on tablet',
+  'Navigation shows the current Profile on phone',
   'box dialogs share a compact identity and usable controls at 1440 and 390 px',
   'Labels includes all 201 active boxes across three pages, regardless of measurement',
   'phone navigation moves a visible non-color current indicator',

@@ -146,11 +146,13 @@ export function SidebarNavigation({
                   role="group"
                   aria-labelledby={headingId}
                 >
-                  <span
-                    id={headingId}
-                    className={isCollapsed ? 'sr-only' : styles.groupLabel}
-                  >
-                    {t(group.labelKey)}
+                  <span className={styles.groupLabel}>
+                    <span
+                      id={headingId}
+                      className={isCollapsed ? 'sr-only' : undefined}
+                    >
+                      {t(group.labelKey)}
+                    </span>
                   </span>
                   {group.tabs.map(renderEntry)}
                 </div>
@@ -230,6 +232,7 @@ export function PhoneBottomNavigation({
             key={item.tab}
             className={classes(
               styles.phoneEntry,
+              item.tab === 'profile' && styles.profile,
               isSelected && styles.selected,
             )}
             type="button"
