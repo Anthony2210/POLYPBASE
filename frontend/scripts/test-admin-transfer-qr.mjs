@@ -30,9 +30,15 @@ function administrationHarness(language = 'en', extraProps = {}) {
   const overrides = {
     react: { ...React, ...hooks, useId: () => 'admin-donation-dialog' },
     'src/components/AdminSectionNav.module.css.ts': { default: {} },
-    'src/components/AdminView.module.css.ts': { default: { root: 'admin-root' } },
-    'src/components/AccountInvitationsPanel.module.css.ts': { default: { root: 'invitations-root' } },
-    'src/components/MemberTable.module.css.ts': { default: { root: 'member-table-root' } },
+    'src/components/AdminView.module.css.ts': {
+      default: { root: 'admin-root' },
+    },
+    'src/components/AccountInvitationsPanel.module.css.ts': {
+      default: { root: 'invitations-root' },
+    },
+    'src/components/MemberTable.module.css.ts': {
+      default: { root: 'member-table-root' },
+    },
     'src/components/DetailBackButton.module.css.ts': { default: {} },
   };
   for (const name of [

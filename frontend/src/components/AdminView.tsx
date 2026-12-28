@@ -569,7 +569,10 @@ function AccountManagementSection({
           closeLabel={t('close')}
           onClose={() => setIsMemberFormOpen(false)}
         >
-          <form className={`member-add-form ${styles.root}`} onSubmit={handleAddMember}>
+          <form
+            className={`member-add-form ${styles.root}`}
+            onSubmit={handleAddMember}
+          >
             <div className="member-password-flow">
               <div className="member-password-flow-heading">
                 <strong>{t('manageTemporaryPasswordTitle')}</strong>

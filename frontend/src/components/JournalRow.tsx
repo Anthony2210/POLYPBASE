@@ -298,7 +298,10 @@ export default function JournalRow({
       : 'admin-audit-row is-personal';
 
   return (
-    <li className={`admin-audit-entry ${styles.root}`} data-family={entry.group}>
+    <li
+      className={`admin-audit-entry ${styles.root}`}
+      data-family={entry.group}
+    >
       <article className={rowClassName}>
         <time
           className={

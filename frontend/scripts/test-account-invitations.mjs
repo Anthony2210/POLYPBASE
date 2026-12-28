@@ -80,7 +80,9 @@ const { AccountInvitationsTable } = load(
     'react/jsx-runtime': jsxRuntime,
     '../utils/accountInvitations': invitationsUtil,
     './MemberTable.module.css': { default: { root: 'member-table-root' } },
-    './AccountInvitationsPanel.module.css': { default: { root: 'invitations-root' } },
+    './AccountInvitationsPanel.module.css': {
+      default: { root: 'invitations-root' },
+    },
   },
 );
 const catalogues = loadI18n().translations;

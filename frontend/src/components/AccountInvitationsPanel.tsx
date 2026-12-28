@@ -40,7 +40,9 @@ export function AccountInvitationsTable({
   t: Translator;
 }) {
   return (
-    <div className={`member-table-shell ${memberTableStyles.root} ${styles.root}`}>
+    <div
+      className={`member-table-shell ${memberTableStyles.root} ${styles.root}`}
+    >
       <table className="member-table invitation-table">
         <thead>
           <tr>

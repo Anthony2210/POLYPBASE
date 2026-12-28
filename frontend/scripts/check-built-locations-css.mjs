@@ -46,11 +46,7 @@ assert.equal(new Set(anchors).size, anchors.length, 'Distinct module roots');
 
 // Global location classes that stay outside the modules on purpose: the
 // shared surface primitive and the responsive hero tracks.
-const globalOwners = new Set([
-  '.zone-page-section',
-  '.zone-sheet-hero',
-
-]);
+const globalOwners = new Set(['.zone-page-section', '.zone-sheet-hero']);
 for (const { filename, rule } of rules) {
   for (const selector of rule.selectors) {
     const classes = selector.match(/(?<![\w-])\.zone-[\w-]+/g) ?? [];
