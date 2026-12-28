@@ -221,6 +221,11 @@ export const boxLifecycle = {
     en: 'A record on {date} prevents this correction.',
     ja: '{date}の測定記録があるため、この修正はできません。',
   },
+  boxLifecycleRepairRecordsKeptNote: {
+    fr: 'Vos relevés sont conservés.',
+    en: 'Your records are kept.',
+    ja: '測定記録はそのまま残ります。',
+  },
   boxLifecycleRepairRemoveSubmit: {
     fr: 'Enlever l’interruption',
     en: 'Remove the interruption',

@@ -285,6 +285,65 @@ function spoken(caption: string, index = 0) {
   );
 }
 
+/** The sentence beside the only icon; null while no sentence is shown. */
+function keptNote() {
+  return (
+    screen.getByRole('dialog').querySelector('form svg')?.parentElement
+      ?.textContent ?? null
+  );
+}
+
+describe('kept-data sentence', () => {
+  it.each([
+    [
+      'a pair at the same location',
+      pairEvent,
+      'cancel_pair',
+      pairPreview,
+      'boxLifecycleRepairRecordsKeptNote',
+    ],
+    [
+      'a pair in another location',
+      pairEvent,
+      'cancel_pair',
+      movedPairPreview,
+      'boxLifecycleRepairKeptNote',
+    ],
+    [
+      'a still-inactive box',
+      { ...inactiveEvent, operations: ['cancel_deactivation' as const] },
+      'cancel_deactivation',
+      cancelPreview,
+      'boxLifecycleRepairKeptNote',
+    ],
+    [
+      'a later stop',
+      { ...inactiveEvent, operations: ['extend_to_date' as const] },
+      null,
+      null,
+      'boxLifecycleRepairKeptNote',
+    ],
+    [
+      'a classified box',
+      classifiedEvent,
+      null,
+      null,
+      'boxLifecycleRepairKeptNote',
+    ],
+  ] as const)('stays true for %s', async (_label, event, route, body, key) => {
+    if (route) routes[route] = { status: 200, body };
+    renderDialog({ event });
+    await waitFor(() => expect(keptNote()).toBe(t(key)));
+  });
+
+  it('says nothing about moves until the pair preview has answered', () => {
+    routes.cancel_pair = () => ({ status: 500, body: {} });
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    renderDialog();
+    expect(keptNote()).toBeNull();
+  });
+});
+
 describe('StatusTimeline', () => {
   it('writes each status in its bar, dates the change points and reads them aloud', () => {
     render(
@@ -496,7 +555,7 @@ describe('InactiveStatusRepairDialog: stopped then restarted', () => {
     const icons = dialog.querySelectorAll('form svg');
     expect(icons).toHaveLength(1);
     expect(icons[0].parentElement?.textContent).toBe(
-      t('boxLifecycleRepairKeptNote'),
+      t('boxLifecycleRepairRecordsKeptNote'),
     );
 
     await user.dblClick(submit);

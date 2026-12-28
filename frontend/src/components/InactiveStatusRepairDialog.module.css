@@ -40,10 +40,12 @@
     font-weight: var(--font-weight-semibold);
   }
 
+  /* Keeps its line while the pair preview decides which sentence is true. */
   .kept {
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    min-height: var(--space-6);
     margin: 0;
     color: var(--color-ink);
     font-size: var(--font-size-ui-100);

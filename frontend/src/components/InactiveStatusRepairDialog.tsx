@@ -213,6 +213,18 @@ export default function InactiveStatusRepairDialog({
       : null;
   const knownLocation = inactiveToday?.segments[0].location ?? null;
 
+  // INVARIANT: The sentence must be true. Only the preview knows whether the
+  // repair deletes the reactivation movement (a pair at the same location).
+  const pairPreview = previewOf(pairSelection);
+  const keptNote =
+    mode === 'pair' && !pairPreview
+      ? null
+      : pairPreview?.movements.some(
+            (row) => row.role === 'reactivation' && row.effect === 'removed',
+          )
+        ? 'boxLifecycleRepairRecordsKeptNote'
+        : 'boxLifecycleRepairKeptNote';
+
   const canApply = !isBusy && selected != null && selectedPreview != null;
 
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
@@ -443,8 +455,12 @@ export default function InactiveStatusRepairDialog({
             ) : null}
 
             <p className={styles.kept}>
-              <ShieldCheck aria-hidden="true" size={20} />
-              <span>{t('boxLifecycleRepairKeptNote')}</span>
+              {keptNote ? (
+                <>
+                  <ShieldCheck aria-hidden="true" size={20} />
+                  <span>{t(keptNote)}</span>
+                </>
+              ) : null}
             </p>
 
             <div className={styles.message} id={messageId}>

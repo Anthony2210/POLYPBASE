@@ -682,6 +682,20 @@
       "source_sha256": "1642edebd5c1cdfbcd7a64703316b25ba7ea2b633d065fcb5440d39ff3565199"
     }
   },
+  "boxLifecycleRepairRecordsKeptNote": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e11de6b0052f0faa14cbb2e80dec2b758664f1e27af8d3b993b675eefe3d82f1"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e11de6b0052f0faa14cbb2e80dec2b758664f1e27af8d3b993b675eefe3d82f1"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4078055c41b50222ca1816ff106345b285b5b9c5ad44f517a85d81c64a044539"
+    }
+  },
   "boxLifecycleRepairRemoveSubmit": {
     "fr": {
       "status": "ai",
