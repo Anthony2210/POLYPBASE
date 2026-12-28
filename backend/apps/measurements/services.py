@@ -9,6 +9,7 @@ from apps.cultures.box_codes import lock_local_id_registry
 from apps.cultures.inactive_status_receipts import reopened_measurement_days
 from apps.cultures.models import Box
 from apps.cultures.transferred_boxes import BOX_TRANSFERRED, refuse_transferred_box
+from apps.organizations.calendar import institution_today
 
 from .models import BiologicalMeasurement, HistoricalTemperatureReading
 from .serializers import BiologicalMeasurementCreateSerializer
@@ -191,7 +192,7 @@ def _box_creation_date(box):
 
 def _validate_measurement_date_bounds(*, box, measured_on, today=None):
     """Enforce universal date bounds (not future, not before box creation)."""
-    today = today or timezone.localdate()
+    today = today or institution_today(box.organization)
     if measured_on > today:
         raise MeasurementWriteInvalid(
             "A biological measurement cannot be dated in the future.",
@@ -207,7 +208,7 @@ def _validate_measurement_date_bounds(*, box, measured_on, today=None):
 
 def _validate_measurement_create_date(*, box, measured_on, role, today=None):
     """Enforce creation date bounds and the technician catch-up window."""
-    today = today or timezone.localdate()
+    today = today or institution_today(box.organization)
     _validate_measurement_date_bounds(box=box, measured_on=measured_on, today=today)
     if role == OrganizationMembership.Role.LAB_TECHNICIAN:
         min_allowed_week = BiologicalMeasurement.week_start_for(today) - timedelta(
@@ -373,7 +374,7 @@ def create_box_creation_measurement(
             raise MeasurementWriteInvalid(
                 "An inactive box cannot receive a new measurement."
             )
-        if measured_on > timezone.localdate():
+        if measured_on > institution_today(box.organization):
             raise MeasurementWriteInvalid(
                 "A biological measurement cannot be dated in the future.",
                 error_code="measurement_date_in_future",
