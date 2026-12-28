@@ -95,6 +95,8 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/move/` | `POST` | `apps.cultures.api_views.BoxMoveAPIView` |
 | `/api/boxes/<int:box_id>/movements/` | `POST` | `apps.cultures.api_views.BoxMovementInsertAPIView` |
 | `/api/boxes/<int:box_id>/movements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMovementDetailAPIView` |
+| `/api/boxes/<int:box_id>/movements/<int:pk>/removal/apply/` | `POST` | `apps.cultures.movement_removal_api.BoxMovementRemovalApplyAPIView` |
+| `/api/boxes/<int:box_id>/movements/<int:pk>/removal/preview/` | `GET` | `apps.cultures.movement_removal_api.BoxMovementRemovalPreviewAPIView` |
 | `/api/boxes/<int:box_id>/planned-weekday/` | `PATCH` | `apps.cultures.api_views.BoxPlannedWeekdayAPIView` |
 | `/api/boxes/<int:box_id>/qualify/` | `POST` | `apps.cultures.api_views.BoxQualifyAPIView` |
 | `/api/boxes/<int:box_id>/scan/` | `POST` | `apps.cultures.api_views.BoxScanAPIView` |

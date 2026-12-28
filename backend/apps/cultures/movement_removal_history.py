@@ -105,11 +105,57 @@ def intentional_removal_ids(audits):
     return movement_ids, period_ids
 
 
+def _removal_receipts(audits):
+    return [
+        audit
+        for audit in audits
+        if isinstance(audit.metadata, dict)
+        and audit.metadata.get("event") == REMOVAL_EVENT
+    ]
+
+
+def kept_reference_audit_ids(audits):
+    """Audits a removal receipt names as still true although a merged period is gone.
+
+    An Admin removal keeps the period before the removed movement and deletes
+    the one after it. The next departure and a deactivation that closed the
+    deleted period still happened: the receipt lists their exact audit IDs.
+    """
+    kept = set()
+    for audit in _removal_receipts(audits):
+        values = audit.metadata.get("kept_reference_audit_ids")
+        if isinstance(values, list):
+            kept.update(value for value in values if type(value) is int)
+    return kept
+
+
+def removal_departure_changes(audits, *, box):
+    """Yield ``(receipt, change)`` for a next departure relinked by a removal.
+
+    The change has the shape of a past insertion's ``next_departure_change``,
+    so the movement's revision chain replays the same way.
+    """
+    for audit in _removal_receipts(audits):
+        metadata = audit.metadata
+        change = metadata.get("next_departure_change")
+        if (
+            audit.organization_id == box.organization_id
+            and audit.object_type == "box"
+            and audit.action == "deletion"
+            and type(metadata.get("box_id")) is int
+            and metadata["box_id"] == box.pk
+            and isinstance(change, dict)
+            and type(change.get("movement_id")) is int
+        ):
+            yield audit, change
+
+
 def without_intentionally_removed_references(audits):
     """Hide receipts and lifecycle evidence that point at removed history rows."""
     movement_ids, period_ids = intentional_removal_ids(audits)
     if not movement_ids and not period_ids:
         return audits
+    still_true = kept_reference_audit_ids(audits)
 
     kept = []
     for audit in audits:
@@ -118,6 +164,12 @@ def without_intentionally_removed_references(audits):
             kept.append(audit)
             continue
         if metadata.get("event") == REMOVAL_EVENT:
+            continue
+        movement_id = metadata.get("movement_id")
+        if getattr(audit, "pk", None) in still_true and not (
+            type(movement_id) is int and movement_id in movement_ids
+        ):
+            kept.append(audit)
             continue
         if audit_references_removed_history(audit, movement_ids, period_ids):
             continue

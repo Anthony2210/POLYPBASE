@@ -222,6 +222,88 @@ transitions. The token is opaque and can advance more than once per transaction.
 The insertion, period split, and linked departure change are recorded in an
 immutable audit receipt; older audits are not updated.
 
+## Removing a movement
+
+An institution Admin (or the platform superuser override) can remove a wrong
+movement, however old. No screen uses the routes yet. The service is
+`admin_movement_removals`; the operator command for round trips is unchanged
+([erroneous movement removal](../operations/erroneous-movement-removal.md)).
+
+- `GET /api/boxes/<box_id>/movements/<id>/removal/preview/` writes nothing,
+  audits and session included.
+- `POST /api/boxes/<box_id>/movements/<id>/removal/apply/` takes
+  `expected_fingerprint` from the preview and an optional `reason` (at most 240
+  characters, empty when omitted). It returns `box_id`, `movement_ids`,
+  `audit_ids`, `fingerprint`, `current_location_changed` and `replayed`.
+
+Both require the `X-Organization-Id` header (`403` without it). A box of another
+institution, a merged box, or a movement of another box is `404`; another role
+is `403 movement_removal_forbidden`, rechecked under the box lock. Responses are
+`no-store`.
+
+Only `ordinary` and `unclassified` movements can be removed: never an initial
+location, a qualification, a reactivation (a donation return is one), or a
+reconstructed `HistoricalBoxMovement`. Every link is proven with the exact
+rule used by past insertion: a recorded link must match, and a missing one only
+by the unique period of the same box and zone ending or starting at the
+movement's instant. No period is guessed.
+
+The removed movement went from X to Y. The period in X is kept and extended over
+the period in Y, which is deleted, so the box stays in X until the next boundary:
+
+- With a next movement from Y, its origin becomes X and its links point at the
+  kept period; its date, destination, author and note are unchanged and its
+  `revision` advances. The preview shows it as `next_movement` with
+  `effect: origin_changed`.
+- If that next movement goes back to X, it would become a move from X to X: the
+  server removes both together (`removed_together: true`, the second with role
+  `return_to_same_location`) and relinks the movement after them
+  (`effect: relinked`).
+- Without a next movement, the current location returns to X
+  (`current_location.changed: true`); X must still be an active location
+  (`movement_destination_inactive`).
+- If the box's final deactivation closed the period in Y, the kept period takes
+  that exact end (`deactivation_kept`), as for an insertion into the last closed
+  period. A deactivation followed by a reactivation is a barrier.
+
+The preview also lists `removed_movements` (role, kind, date, locations, note)
+and `periods` (`changed` or `removed`, with location and instants). Locations
+are named only inside the institution.
+
+Apply locks the Local ID registry, the Box, its movements, then its periods, as
+every movement writer does, and rebuilds the plan. A changed history, including
+a movement already removed by someone else, is `409 movement_removal_stale`. The
+same Admin repeating an applied request gets `200` with `replayed: true` and the
+original receipts; nothing is written again. The box `movement_history_revision`
+advances.
+
+Each removed movement gets its own `box_movement_removed` receipt (actor,
+reason, snapshot, period changes, fingerprint). The last receipt also records
+the kept period, the next departure change, the kept deactivation end and any
+current location change, and every receipt lists the exact audit IDs that name
+a deleted period but stay true (the next departure's receipts, the
+deactivation). Records, measurements and older audits are never changed. The
+removed movement disappears from Details, the chart, temperatures, planning and
+zone history, which follow the corrected periods; it stays in the journal and
+the box Journal tab.
+
+Refusals return `code` and `detail`, plus the blocking fact and its date:
+
+| Code | Status | Facts |
+|---|---|---|
+| `movement_removal_invalid` | 400 | None: malformed fingerprint or reason. |
+| `movement_removal_forbidden` | 403 | None. |
+| `box_transferred` | 409 | None. |
+| `movement_removal_kind`, `movement_removal_pair_kind` | 409 | `blocking_movement` (`id`, `kind`, Paris `date`) |
+| `movement_period_unproven` | 409 | `blocking_movement` |
+| `movement_lifecycle_barrier` | 409 | `blocking_event` (`audit_id`, `transition`, `date`) or `blocking_movement` |
+| `movement_lifecycle_unproven` | 409 | None. |
+| `movement_historical_evidence` | 409 | `blocking_historical_movement` (`id`, `iso_year`, `iso_week`, `week_start`) |
+| `movement_removal_reference_unproven` | 409 | `blocking_event` when a lifecycle audit names a merged period |
+| `movement_removal_location_hidden` | 409 | None: another institution's location is never named. |
+| `movement_destination_inactive` | 409 | `location` (`id`, `name`) |
+| `movement_removal_stale` | 409 | None. |
+
 ## Historical movements at Aquarium de Paris
 
 This product decision applies only to institution 1 and observations strictly before 2026-10-05: the temperature in historical tracking identifies the location, and a change between two consecutive reliable observations establishes a movement. `historical_location_transitions.py` makes this a read-only projection, with no `BoxMovement`, `BoxLocation`, receipt, audit, or timestamp. The zone is resolved only if exactly one `ThermalZone` in the institution has that setpoint; otherwise only the temperature category is retained. A transition without an existing representation adds an exit and an entry sharing the same `transition_id` to location history, outside the weekly bars. Both sides are sorted by the destination observation's week, a positioning convention never shown as a date. A zone query reconstructs only Boxes whose sequence includes that setpoint and another value. A matching movement, receipt, or pair of periods prevents double counting; any contradiction is retained in the backend. The UI shows new history rows only for established, unblocked transitions with both locations resolved. Temperature changes without a matching location, insufficient evidence, planner candidates, and technical period boundaries add neither a row in Box > Details nor a generic uncertainty banner. Recorded movements and already accepted reconstructions are kept with their existing actions. Unresolved source evidence does not hide them. Location lists, totals, and links continue to count only the sides added by the read model, without inventing an exact date.
