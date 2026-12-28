@@ -7,10 +7,15 @@ const exact = { exact: true };
 // Set to an existing temporary directory to keep synthetic screenshots and measurements.
 const navigationEvidence = process.env.POLYPBASE_NAVIGATION_EVIDENCE;
 
-async function checkProfileRing(profile, variant, selected) {
+async function checkProfileRing(
+  profile,
+  variant,
+  selected,
+  { hovered = false } = {},
+) {
   const { actual, expected, outlineStyle, outlineWidth, outlineOffset } =
     await profile.evaluate(
-      (button, { layout, selected }) => {
+      (button, { layout, selected, hovered }) => {
         const icon = button.firstElementChild;
         const badge = icon.firstElementChild;
         const name = document.getElementById(
@@ -31,6 +36,7 @@ async function checkProfileRing(profile, variant, selected) {
             ? token(selected ? '--color-primary' : '--color-ink')
             : null,
           ring: token(selected ? '--color-primary' : '--color-line-strong'),
+          ...(hovered ? { hovered: true } : {}),
         };
         probe.remove();
         return {
@@ -41,6 +47,7 @@ async function checkProfileRing(profile, variant, selected) {
             badgeInk: getComputedStyle(badge).color,
             nameInk: name ? getComputedStyle(name).color : null,
             ring: getComputedStyle(badge).outlineColor,
+            ...(hovered ? { hovered: button.matches(':hover') } : {}),
           },
           expected,
           outlineStyle: getComputedStyle(badge).outlineStyle,
@@ -48,7 +55,7 @@ async function checkProfileRing(profile, variant, selected) {
           outlineOffset: getComputedStyle(badge).outlineOffset,
         };
       },
-      { layout: variant, selected },
+      { layout: variant, selected, hovered },
     );
   assert.deepEqual(actual, expected, `Profile selection state: ${selected}`);
   assert.equal(outlineStyle, 'solid');
@@ -102,14 +109,20 @@ async function checkProfileRing(profile, variant, selected) {
   );
 }
 
-async function checkFillAxis(button, icon, token, state) {
+async function checkFillAxis(
+  button,
+  icon,
+  token,
+  state,
+  { hovered = false } = {},
+) {
   // Read the painted pixels so this covers the whole fill, not just its CSS box.
   const png = await button.screenshot({ scale: 'css' });
   const [box, glyph] = await Promise.all([
     button.boundingBox(),
     icon.boundingBox(),
   ]);
-  const { left, right } = await button.evaluate(
+  const { left, right, isHovered } = await button.evaluate(
     async (element, { png, token }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${png}`;
@@ -137,10 +150,16 @@ async function checkFillAxis(button, icon, token, state) {
           right = Math.max(right, x + 1);
         }
       }
-      return { left, right };
+      return { left, right, isHovered: element.matches(':hover') };
     },
     { png: png.toString('base64'), token },
   );
+  if (hovered) {
+    assert.ok(
+      isHovered,
+      `${state}: hover was lost (fill x=${left}–${right} in the screenshot)`,
+    );
+  }
   assert.ok(right > left, `${state}: expected to see ${token} fill`);
   const fillLeft = Math.floor(box.x) + left;
   const fillRight = Math.floor(box.x) + right;
@@ -153,37 +172,28 @@ async function checkFillAxis(button, icon, token, state) {
   return { fillLeft, fillRight, fillCenter, iconCenter };
 }
 
-async function hoverUntilReady(
-  page,
-  target,
-  { requireSolidBadgeRing = false, timeoutMs = 5000 } = {},
-) {
+// Hover, measure and compare in one attempt. A late render can shift the
+// navigation bar and drop the hover between a separate wait and a later check,
+// so every attempt re-hovers and `check` must assert `:hover` itself.
+async function hoverAndCheck(page, target, check, { timeoutMs = 5000 } = {}) {
   await page.waitForLoadState('networkidle');
   await page.mouse.move(0, 0);
   const deadline = Date.now() + timeoutMs;
-  let lastState = null;
-  while (Date.now() < deadline) {
-    // Re-hover on each poll because a late render can shift the navigation bar.
+  let lastError;
+  do {
     await target.hover();
-    lastState = await target.evaluate((button, checkRing) => {
-      const badge = button.firstElementChild?.firstElementChild;
-      return {
-        hovered: button.matches(':hover'),
-        outlineStyle:
-          checkRing && badge ? getComputedStyle(badge).outlineStyle : null,
-      };
-    }, requireSolidBadgeRing);
-    if (
-      lastState.hovered &&
-      (!requireSolidBadgeRing || lastState.outlineStyle === 'solid')
-    ) {
-      return;
+    try {
+      return await check();
+    } catch (error) {
+      if (!(error instanceof assert.AssertionError)) throw error;
+      lastError = error;
     }
-    await page.waitForTimeout(50);
-  }
-  assert.fail(
-    `Hover state did not settle within ${timeoutMs}ms (last state: ${JSON.stringify(lastState)})`,
-  );
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => resolve())),
+    );
+  } while (Date.now() < deadline);
+  lastError.message = `Hovered state did not hold within ${timeoutMs}ms. Last measurement: ${lastError.message}`;
+  throw lastError;
 }
 
 async function captureProfileStates(page, profile, prefix, selected) {
@@ -195,8 +205,19 @@ async function captureProfileStates(page, profile, prefix, selected) {
   };
   await page.mouse.move(0, 0);
   await capture(selected ? 'selected' : 'normal');
-  await hoverUntilReady(page, profile, { requireSolidBadgeRing: true });
-  await capture(selected ? 'selected-hover' : 'hover');
+  await hoverAndCheck(page, profile, async () => {
+    await capture(selected ? 'selected-hover' : 'hover');
+    const evidence = await profile.evaluate((button) => ({
+      hovered: button.matches(':hover'),
+      outlineStyle: getComputedStyle(button.firstElementChild.firstElementChild)
+        .outlineStyle,
+    }));
+    assert.deepEqual(
+      evidence,
+      { hovered: true, outlineStyle: 'solid' },
+      'Hover evidence must show the hovered Profile ring',
+    );
+  });
   await profile.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
@@ -364,16 +385,17 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
               current === 'Profil' ? targets.Suivi : targets.badge;
             if (current === 'Profil') {
               await checkProfileRing(selected, 'sidebar', true);
-              await hoverUntilReady(page, selected, {
-                requireSolidBadgeRing: true,
-              });
-              await checkProfileRing(selected, 'sidebar', true);
-              await hoverUntilReady(page, other);
-              const hover = await checkFillAxis(
-                other,
-                otherIcon,
-                '--color-primary-faint',
-                'Unselected hover',
+              await hoverAndCheck(page, selected, () =>
+                checkProfileRing(selected, 'sidebar', true, { hovered: true }),
+              );
+              const hover = await hoverAndCheck(page, other, () =>
+                checkFillAxis(
+                  other,
+                  otherIcon,
+                  '--color-primary-faint',
+                  'Unselected hover',
+                  { hovered: true },
+                ),
               );
               measured.fills = { profile: 'transparent', hover };
             } else {
@@ -383,17 +405,18 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
                 '--color-primary',
                 `${current} selected`,
               );
-              await hoverUntilReady(page, selected);
-              const selectedHover = await checkFillAxis(
-                selected,
-                selectedIcon,
-                '--color-primary-hover',
-                `${current} selected and hovered`,
+              const selectedHover = await hoverAndCheck(page, selected, () =>
+                checkFillAxis(
+                  selected,
+                  selectedIcon,
+                  '--color-primary-hover',
+                  `${current} selected and hovered`,
+                  { hovered: true },
+                ),
               );
-              await hoverUntilReady(page, other, {
-                requireSolidBadgeRing: true,
-              });
-              await checkProfileRing(other, 'sidebar', false);
+              await hoverAndCheck(page, other, () =>
+                checkProfileRing(other, 'sidebar', false, { hovered: true }),
+              );
               measured.fills = { selectedFill, selectedHover, profile: 'ring' };
             }
           }
@@ -435,11 +458,11 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
       await normalProfile.waitFor();
       const normalIsSelected =
         (await normalProfile.getAttribute('aria-current')) === 'page';
-      await hoverUntilReady(page, normalProfile, {
-        requireSolidBadgeRing: true,
-      });
-
-      await checkProfileRing(normalProfile, variant, normalIsSelected);
+      await hoverAndCheck(page, normalProfile, () =>
+        checkProfileRing(normalProfile, variant, normalIsSelected, {
+          hovered: true,
+        }),
+      );
       if (navigationEvidence) {
         await captureProfileStates(
           page,
