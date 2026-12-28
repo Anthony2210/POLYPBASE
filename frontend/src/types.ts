@@ -1,3 +1,4 @@
+import type { Language } from './i18n';
 import type { ReadableUserIdentity } from './utils/userIdentity';
 import type { HistoricalTransition, HistoryEvent } from './utils/boxHistory';
 import type { LocationBlock } from './types/admin';
@@ -1052,8 +1053,13 @@ export type AccountInvitation = {
   role: MembershipRole;
   role_label: string;
   status: AccountInvitationStatus;
+  email_language: Language;
   expires_at: string | null;
   can_resend: boolean;
+};
+
+export type AccountInvitationResendPayload = {
+  email_language: Language;
 };
 
 export type AccountInvitations = {
@@ -1251,6 +1257,7 @@ export type NewMemberPayload = {
   email: string;
   organization_id: number;
   role: MembershipRole;
+  email_language: Language;
 };
 
 export type ExportOptions = {

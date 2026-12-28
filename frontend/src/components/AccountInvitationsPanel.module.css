@@ -41,23 +41,27 @@
   }
 
   :where(.root) :global(.invitation-table th:first-child) {
-    width: 28%;
+    width: 25%;
   }
 
   :where(.root) :global(.invitation-table th:nth-child(2)) {
-    width: 20%;
+    width: 14%;
   }
 
   :where(.root) :global(.invitation-table th:nth-child(3)) {
-    width: 17%;
+    width: 15%;
   }
 
   :where(.root) :global(.invitation-table th:nth-child(4)) {
-    width: 20%;
+    width: 18%;
+  }
+
+  :where(.root) :global(.invitation-table th:nth-child(5)) {
+    width: 15%;
   }
 
   :where(.root) :global(.invitation-table th:last-child) {
-    width: 15%;
+    width: 13%;
   }
 
   :where(.root) :global(.invitation-validity) {
@@ -65,6 +69,31 @@
     font-size: var(--font-size-ui-076);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  :where(.root) :global(.invitation-language-value) {
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-076);
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.invitation-language-select) {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 var(--space-2);
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-semibold-strong);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-xs);
+  }
+
+  :where(.root) :global(.invitation-language-select:disabled) {
+    color: var(--color-muted);
+    background: var(--color-surface-subtle);
+    cursor: progress;
+    opacity: 0.7;
   }
 
   :where(.root) :global(.invitation-resend) {
@@ -105,7 +134,8 @@
 
   :where(.root) :global(.invitation-row.is-expired .member-identity strong),
   :where(.root) :global(.invitation-row.is-expired .member-identity small),
-  :where(.root) :global(.invitation-row.is-expired .member-role-value) {
+  :where(.root) :global(.invitation-row.is-expired .member-role-value),
+  :where(.root) :global(.invitation-row.is-expired .invitation-language-value) {
     color: var(--color-muted);
   }
 }

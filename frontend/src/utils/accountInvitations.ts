@@ -1,4 +1,38 @@
+import type { Language, Translator } from '../i18n';
 import type { AccountInvitation, AccountInvitationStatus } from '../types';
+
+export const DEFAULT_INVITATION_EMAIL_LANGUAGE: Language = 'en';
+
+export const INVITATION_EMAIL_LANGUAGES: readonly {
+  value: Language;
+  labelKey:
+    | 'manageInvitationEmailLanguageFr'
+    | 'manageInvitationEmailLanguageEn'
+    | 'manageInvitationEmailLanguageJa';
+}[] = [
+  { value: 'fr', labelKey: 'manageInvitationEmailLanguageFr' },
+  { value: 'en', labelKey: 'manageInvitationEmailLanguageEn' },
+  { value: 'ja', labelKey: 'manageInvitationEmailLanguageJa' },
+];
+
+export function resolveInvitationEmailLanguage(
+  language: string | null | undefined,
+): Language {
+  return language === 'fr' || language === 'en' || language === 'ja'
+    ? language
+    : DEFAULT_INVITATION_EMAIL_LANGUAGE;
+}
+
+export function getInvitationEmailLanguageLabel(
+  language: string | null | undefined,
+  t: Translator,
+): string {
+  const resolved = resolveInvitationEmailLanguage(language);
+  const option = INVITATION_EMAIL_LANGUAGES.find(
+    (item) => item.value === resolved,
+  );
+  return t(option?.labelKey ?? 'manageInvitationEmailLanguageEn');
+}
 
 export type InvitationView = {
   status: AccountInvitationStatus;

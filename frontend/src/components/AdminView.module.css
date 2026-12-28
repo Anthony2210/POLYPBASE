@@ -303,6 +303,7 @@
 
   :where(.root) :global(.member-add-grid) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 
   :where(.root) :global(.member-role-choice) {
