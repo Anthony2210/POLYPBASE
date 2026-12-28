@@ -1650,3 +1650,31 @@ test('going back to the original day restores the time field and drops the bars'
   h.change('time', '12:12:13');
   assert.equal(saveButton(h), undefined);
 });
+
+test('with a new day and a new destination, After names the destination that is sent', async () => {
+  const h = adminDesktop();
+  h.openMovement();
+  h.change('destination', '3');
+  h.change('date', '2026-06-22');
+  const [before, after] = h.nodes.filter((node) => node.type === 'figure');
+  const names = (figure) =>
+    JSON.parse(figure.props['data-timeline']).segments.map(
+      (segment) => segment.location,
+    );
+  assert.deepEqual(names(before), ['Origin zone', 'Destination zone']);
+  assert.deepEqual(names(after), ['Origin zone', 'Alternative zone']);
+  assert.equal(
+    text(h.find((node) => node.props.className === 'summary')),
+    h
+      .t('movementCorrectionDaySummary')
+      .replace('{location}', 'Alternative zone')
+      .replace('{date}', 'day:2026-06-22'),
+  );
+  h.submit();
+  await h.settle();
+  assert.deepEqual(plain(h.calls[0][2]), {
+    expected_revision: 0,
+    date: '2026-06-22',
+    to_thermal_zone_id: 3,
+  });
+});

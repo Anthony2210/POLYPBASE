@@ -444,9 +444,14 @@ function MovementCorrectionState({
 
   if (draft) {
     // The two locations around the movement, before and after the new day.
-    const route: StatusTimelineSegment[] = [
+    // After shows the destination that Save sends, not the recorded one.
+    const sentDestination =
+      (draft.capabilities.destination &&
+        availableZones.find((zone) => zone.id === draft.destination)?.name) ||
+      draft.movement.to_thermal_zone.name;
+    const route = (to: string): StatusTimelineSegment[] => [
       { status: 'active', location: draft.movement.from_thermal_zone?.name },
-      { status: 'active', location: draft.movement.to_thermal_zone.name },
+      { status: 'active', location: to },
     ];
     const id = `movement-${box.organization.id}-${box.id}-${draft.movement.id}`;
     return (
@@ -622,7 +627,7 @@ function MovementCorrectionState({
                 caption={t('auditPrevious')}
                 labels="location"
                 timeline={{
-                  segments: route,
+                  segments: route(draft.movement.to_thermal_zone.name),
                   changes: [{ date: originalDay, removed: true }],
                 }}
                 t={t}
@@ -632,14 +637,14 @@ function MovementCorrectionState({
                 caption={t('auditNew')}
                 labels="location"
                 timeline={{
-                  segments: route,
+                  segments: route(sentDestination),
                   changes: [draftDay],
                 }}
                 t={t}
               />
               <p className={styles.summary}>
                 {t('movementCorrectionDaySummary')
-                  .replace('{location}', draft.movement.to_thermal_zone.name)
+                  .replace('{location}', sentDestination)
                   .replace('{date}', formatDisplayDate(draftDay))}
               </p>
             </div>
