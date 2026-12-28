@@ -566,7 +566,7 @@ test('invitation loading, empty, error and retry states remain below the members
 });
 
 test('the expired row reuses the inventory inactive treatment and keeps the action actionable', () => {
-  const inventoryCss = read('styles/pages/administration.css');
+  const inventoryCss = read('styles/components/inventory-table.css');
   const css = resolveStyleValues(
     globalSelectorText(read('components/AccountInvitationsPanel.module.css')),
     (name) => name === '--shadow-invitation-expired',
