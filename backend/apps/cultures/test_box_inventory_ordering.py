@@ -117,6 +117,19 @@ class AdminBoxInventoryOrderingTests(TestCase):
         self.assert_order("code", two, padded, ten, long_run, other_namespace)
         self.assert_order("-code", other_namespace, long_run, ten, two, padded)
 
+    def test_code_folds_case_and_accents_identically_on_every_backend(self):
+        upper_ten = self.box("LAB-1.10")
+        lower_two = self.box("lab-1.2")
+        mixed_three = self.box("Lab-1.3")
+        accented_upper = self.box("ÉLAB-1.1")
+        accented_lower = self.box("élab-1.2")
+        self.assert_order(
+            "code", lower_two, mixed_three, upper_ten, accented_upper, accented_lower
+        )
+        self.assert_order(
+            "-code", accented_lower, accented_upper, upper_ten, mixed_three, lower_two
+        )
+
     def test_species_uses_folded_scientific_name_then_natural_code(self):
         accented_lowercase = self.make_strain("éphyra synthetic", "EPS")
         accented_uppercase = self.make_strain("Ézra synthetic", "EPT")

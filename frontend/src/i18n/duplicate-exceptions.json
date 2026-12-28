@@ -96,7 +96,7 @@
     },
     {
       "keys": ["auditMetaCode", "speciesDetailCode"],
-      "reason": "audit-history key is skipped for the action catalogue rewrite; speciesDetailCode is a retained Species hold."
+      "reason": "The sortable-header specimen reuses the reviewed label; the audit-history key is kept for the action catalogue rewrite."
     },
     {
       "keys": ["auditMetaDate", "commonDate"],
