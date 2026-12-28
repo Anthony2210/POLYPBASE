@@ -735,23 +735,26 @@ describe('MovementRemovalDialog', () => {
 });
 
 describe('StatusTimeline locations', () => {
+  const renderLongName = () =>
+    render(
+      <StatusTimeline
+        caption="Locations"
+        labels="location"
+        timeline={{
+          segments: [
+            { status: 'active', location: 'Armoire 4' },
+            { status: 'active', location: 'Étuve à très long nom' },
+          ],
+          changes: ['2026-03-02'],
+        }}
+        t={t}
+      />,
+    );
+
   it('makes a name cut short after a resize reachable by keyboard, and back', async () => {
     const label = resizableLabel('Étuve à très long nom');
     try {
-      render(
-        <StatusTimeline
-          caption="Locations"
-          labels="location"
-          timeline={{
-            segments: [
-              { status: 'active', location: 'Armoire 4' },
-              { status: 'active', location: 'Étuve à très long nom' },
-            ],
-            changes: ['2026-03-02'],
-          }}
-          t={t}
-        />,
-      );
+      renderLongName();
       const trigger = () =>
         screen.queryByRole('button', { name: 'Étuve à très long nom' });
       expect(trigger()).toBeNull();
@@ -779,20 +782,7 @@ describe('StatusTimeline locations', () => {
         return this.textContent === 'Étuve à très long nom' ? 400 : 0;
       });
     try {
-      render(
-        <StatusTimeline
-          caption="Locations"
-          labels="location"
-          timeline={{
-            segments: [
-              { status: 'active', location: 'Armoire 4' },
-              { status: 'active', location: 'Étuve à très long nom' },
-            ],
-            changes: ['2026-03-02'],
-          }}
-          t={t}
-        />,
-      );
+      renderLongName();
       const trigger = screen.getByRole('button', {
         name: 'Étuve à très long nom',
       });
