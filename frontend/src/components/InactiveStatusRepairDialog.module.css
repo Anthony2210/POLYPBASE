@@ -1,6 +1,16 @@
 @layer components {
-  .title {
+  /* The shared box dialog shell keeps the heading and footer fixed and
+     scrolls only the body. */
+  .dialog {
+    --box-dialog-width: 620px;
+  }
+
+  .dialog:global(.box-dialog) :global(.box-dialog-heading) h2 {
     font-size: var(--font-size-ui-150);
+  }
+
+  .dialog:global(.box-dialog) :global(.box-dialog-close) {
+    border-radius: var(--radius-circle);
   }
 
   .choices {
@@ -15,8 +25,8 @@
   /* The border width never changes: selection must not move anything. */
   .choice {
     display: grid;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
     border: 2px solid var(--color-line);
     border-radius: var(--radius-md);
   }
@@ -62,17 +72,53 @@
     font-size: var(--font-size-ui-100);
   }
 
-  /* Reserved room so a status or refusal never pushes the buttons. */
+  /* The message sits beside the buttons in a reserved area of the fixed
+     footer, so a status or refusal never moves the choices or the buttons. */
+  .dialog:global(.box-dialog) .footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: calc(3lh + 2 * var(--space-3));
+    font-size: var(--font-size-ui-100);
+  }
+
+  .dialog:global(.box-dialog) .footer > :only-child {
+    grid-column: 2;
+  }
+
   .message {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    min-height: calc(2 * var(--control-height));
+    min-width: 0;
   }
 
   .message p {
     flex: 1 1 100%;
+    margin: 0;
+  }
+
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .submitLabels {
+    display: inline-grid;
+  }
+
+  .submitLabels > span {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+
+  .submitLabels > span[data-shown] {
+    visibility: visible;
+  }
+
+  .unavailable {
     margin: 0;
     font-size: var(--font-size-ui-100);
   }

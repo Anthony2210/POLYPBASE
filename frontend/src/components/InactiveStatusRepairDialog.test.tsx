@@ -285,6 +285,22 @@ function spoken(caption: string, index = 0) {
   );
 }
 
+/** A stale event leaves only its reason and one focused Close button. */
+function expectOnlyUnavailable() {
+  const dialog = screen.getByRole('dialog');
+  expect(screen.getByRole('alert').textContent).toBe(
+    t('boxLifecycleRepairUnavailableError'),
+  );
+  expect(dialog.querySelectorAll('figure')).toHaveLength(0);
+  expect(within(dialog).queryAllByRole('radio')).toHaveLength(0);
+  expect(within(dialog).queryByRole('combobox')).toBeNull();
+  expect(dialog.querySelector('svg')).toBeNull();
+  expect(keptNote()).toBeNull();
+  const buttons = within(dialog).getAllByRole('button');
+  expect(buttons.map((button) => button.textContent)).toEqual([t('close')]);
+  expect(document.activeElement).toBe(buttons[0]);
+}
+
 /** The sentence beside the only icon; null while no sentence is shown. */
 function keptNote() {
   return (
@@ -351,6 +367,39 @@ describe('kept-data sentence', () => {
 });
 
 describe('StatusTimeline', () => {
+  it('reserves the date row only for a timeline with a point of change', () => {
+    render(
+      <>
+        <StatusTimeline
+          caption="Single"
+          timeline={{ segments: [{ status: 'active' }], changes: [] }}
+          t={t}
+        />
+        <StatusTimeline
+          caption="Unproven"
+          timeline={{
+            segments: [{ status: 'unknown' }, { status: 'active' }],
+            changes: [null],
+          }}
+          pendingLabel={null}
+          t={t}
+        />
+      </>,
+    );
+    const track = (caption: string) =>
+      figureOf(
+        screen.getByText(caption, { selector: 'figcaption' }),
+      ).querySelector('[aria-hidden="true"]');
+    expect(track('Single')?.hasAttribute('data-change')).toBe(false);
+    // The row stays so a later date never moves the content, but has no mark.
+    expect(track('Unproven')?.hasAttribute('data-change')).toBe(true);
+    expect(track('Unproven')?.children[0].children).toHaveLength(1);
+    expect(spoken('Unproven')).toEqual([
+      t('subcultureUnknown'),
+      t('boxLifecycleStatusActive'),
+    ]);
+  });
+
   it('writes each status in its bar, dates the change points and reads them aloud', () => {
     render(
       <StatusTimeline
@@ -716,6 +765,69 @@ describe('InactiveStatusRepairDialog: still inactive', () => {
 });
 
 describe('InactiveStatusRepairDialog: classified inactive', () => {
+  it('shows the after date only once a preview proves it', async () => {
+    routes['qualify_active:3'] = {
+      status: 200,
+      body: {
+        ...qualifyPreview,
+        events: [
+          {
+            ...qualifyPreview.events[0],
+            after: {
+              transition: 'pending_review->active',
+              at: '2025-11-19T00:00:00+00:00',
+            },
+          },
+        ],
+      },
+    };
+    routes['qualify_active:2'] = {
+      status: 200,
+      body: {
+        ...qualifyPreview,
+        events: [{ ...qualifyPreview.events[0], after: null }],
+      },
+    };
+    const user = userEvent.setup();
+    renderDialog({ event: classifiedEvent });
+    const afterFigure = () =>
+      figureOf(
+        screen.getByText(t('boxLifecycleRepairAfter'), {
+          selector: 'figcaption',
+        }),
+      );
+    // No location yet: the list date is not the server's proof of the day.
+    expect(afterFigure().textContent).not.toContain('—');
+    expect(afterFigure().textContent).not.toContain(day('2025-11-18'));
+    expect(afterFigure().textContent).not.toContain(
+      t('boxLifecycleRepairDateToChoose'),
+    );
+    expect(spoken(t('boxLifecycleRepairAfter'))).toEqual([
+      t('subcultureUnknown'),
+      t('boxLifecycleStatusActive'),
+    ]);
+
+    const select = screen.getByLabelText(t('zoneLabel'));
+    await user.selectOptions(select, '3');
+    await waitFor(() =>
+      expect(spoken(t('boxLifecycleRepairAfter'))).toEqual([
+        t('subcultureUnknown'),
+        t('boxLifecycleRepairChangeOn').replace('{date}', day('2025-11-19')),
+        `${t('boxLifecycleStatusActive')}, Armoire 4`,
+      ]),
+    );
+
+    // A preview without the instant proves nothing: still no mark.
+    await user.selectOptions(select, '2');
+    await waitFor(() =>
+      expect(spoken(t('boxLifecycleRepairAfter'))).toEqual([
+        t('subcultureUnknown'),
+        `${t('boxLifecycleStatusActive')}, Armoire 4`,
+      ]),
+    );
+    expect(afterFigure().textContent).not.toContain(day('2025-11-18'));
+  });
+
   it('requires a location that is never preselected', async () => {
     routes['qualify_active:3'] = {
       status: 200,
@@ -841,12 +953,8 @@ describe('InactiveStatusRepairDialog: refusals and stale history', () => {
     await user.click(submit);
 
     await waitFor(() => expect(served).toBe(2));
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toBe(
-        t('boxLifecycleRepairUnavailableError'),
-      ),
-    );
-    expect(submit.disabled).toBe(true);
+    await waitFor(() => expectOnlyUnavailable());
+    expect(submit.isConnected).toBe(false);
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(onApplied).not.toHaveBeenCalled();
   });
@@ -888,17 +996,23 @@ describe('InactiveStatusRepairDialog: refusals and stale history', () => {
       status: 409,
       body: { code: 'inactive_repair_stale', detail: 'No evidence.' },
     };
-    renderDialog();
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      t('boxLifecycleRepairUnavailableError'),
-    );
+    const user = userEvent.setup();
+    const { onClose } = renderDialog();
+    await waitFor(() => expectOnlyUnavailable());
+    await user.click(screen.getByRole('button', { name: t('close') }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps only the reason when one choice of a still inactive box is stale', async () => {
+    routes.cancel_deactivation = {
+      status: 409,
+      body: { code: 'inactive_repair_stale', detail: 'No evidence.' },
+    };
+    renderDialog({ event: inactiveEvent });
+    await waitFor(() => expectOnlyUnavailable());
     expect(
-      (
-        screen.getByRole('button', {
-          name: t('boxLifecycleRepairRemoveSubmit'),
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+      screen.queryByLabelText(t('boxLifecycleRepairLastTrackedDay')),
+    ).toBeNull();
   });
 
   it('offers a retry when the preview cannot be read', async () => {

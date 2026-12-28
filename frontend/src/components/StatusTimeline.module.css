@@ -12,12 +12,16 @@
     font-weight: var(--font-weight-semibold);
   }
 
-  /* Room below the bars for the dates of the change points. */
   .track {
     --status-timeline-gap: var(--space-1);
 
     display: flex;
     gap: var(--status-timeline-gap);
+  }
+
+  /* Room below the bars for the dates of the change points, kept even before
+     a date is known so it never moves the content below. */
+  .track[data-change] {
     padding-block-end: var(--space-8);
   }
 

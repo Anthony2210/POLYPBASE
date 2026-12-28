@@ -26,7 +26,9 @@ const words = {
  * A box's status periods as large bars that show order, not duration, so a
  * one-day period stays as readable as a year. Each bar names its status in
  * words; the dashed outline, solid fill and dark fill repeat it visually.
- * Dates sit under the exact point of change; a null date is still to choose.
+ * Dates sit under the exact point of change; a null date is still to choose,
+ * or unknown without a mark when `pendingLabel` is null. The date row is
+ * reserved only when the timeline has a point of change.
  */
 export default function StatusTimeline({
   caption,
@@ -36,19 +38,24 @@ export default function StatusTimeline({
 }: {
   caption: string;
   timeline: StatusTimelineData;
-  /** Shown for a null change; defaults to a date still to choose. */
-  pendingLabel?: string;
+  /** Shown for a null change; defaults to a date still to choose. Null shows no mark. */
+  pendingLabel?: string | null;
   t: Translator;
 }) {
-  const dateLabel = (value: string | null | undefined) =>
-    value
-      ? formatDisplayDate(value)
-      : (pendingLabel ?? t('boxLifecycleRepairDateToChoose'));
+  const pending =
+    pendingLabel === undefined
+      ? t('boxLifecycleRepairDateToChoose')
+      : pendingLabel;
+  const hasChange = timeline.segments.length > 1;
 
   return (
     <figure className={styles.timeline}>
       <figcaption className={styles.caption}>{caption}</figcaption>
-      <div className={styles.track} aria-hidden="true">
+      <div
+        className={styles.track}
+        data-change={hasChange || undefined}
+        aria-hidden="true"
+      >
         {timeline.segments.map((segment, index) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: Segments are positional and never reorder.
@@ -64,12 +71,7 @@ export default function StatusTimeline({
               <span className={styles.location}>{segment.location || ' '}</span>
             </div>
             {index < timeline.segments.length - 1 ? (
-              <span
-                className={styles.change}
-                data-pending={timeline.changes[index] ? undefined : 'true'}
-              >
-                {dateLabel(timeline.changes[index])}
-              </span>
+              <ChangeMark value={timeline.changes[index]} pending={pending} />
             ) : null}
           </div>
         ))}
@@ -82,19 +84,35 @@ export default function StatusTimeline({
               {t(words[segment.status])}
               {segment.location ? `, ${segment.location}` : ''}
             </li>
-            {index < timeline.segments.length - 1 ? (
+            {index < timeline.segments.length - 1 &&
+            (timeline.changes[index] || pending) ? (
               <li>
                 {timeline.changes[index]
                   ? t('boxLifecycleRepairChangeOn').replace(
                       '{date}',
-                      dateLabel(timeline.changes[index]),
+                      formatDisplayDate(timeline.changes[index]),
                     )
-                  : dateLabel(null)}
+                  : pending}
               </li>
             ) : null}
           </Fragment>
         ))}
       </ol>
     </figure>
+  );
+}
+
+function ChangeMark({
+  value,
+  pending,
+}: {
+  value: string | null | undefined;
+  pending: string | null;
+}) {
+  if (!value && !pending) return null;
+  return (
+    <span className={styles.change} data-pending={value ? undefined : 'true'}>
+      {value ? formatDisplayDate(value) : pending}
+    </span>
   );
 }

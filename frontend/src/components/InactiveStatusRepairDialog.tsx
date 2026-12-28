@@ -225,7 +225,19 @@ export default function InactiveStatusRepairDialog({
         ? 'boxLifecycleRepairRecordsKeptNote'
         : 'boxLifecycleRepairKeptNote';
 
-  const canApply = !isBusy && selected != null && selectedPreview != null;
+  // INVARIANT: A stale preview means the event was repaired or changed: no
+  // choice is left, so only the reason and a way out remain.
+  const unavailable = Object.values(entries).some(
+    (entry) =>
+      entry.state === 'refused' &&
+      entry.refusal.code === 'inactive_repair_stale',
+  );
+  const canApply =
+    !isBusy && !unavailable && selected != null && selectedPreview != null;
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (unavailable) closeButtonRef.current?.focus();
+  }, [unavailable]);
 
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
@@ -268,16 +280,19 @@ export default function InactiveStatusRepairDialog({
   // apply, the reloaded preview may say the repair is no longer possible.
   const previewBlocks =
     selectedEntry?.state === 'refused' || selectedEntry?.state === 'failed';
-  const message = isBusy
-    ? t('saving')
-    : previewBlocks
-      ? previewMessage
-      : (applyMessage ?? previewMessage);
+  const message = unavailable
+    ? t('boxLifecycleRepairUnavailableError')
+    : isBusy
+      ? t('saving')
+      : previewBlocks
+        ? previewMessage
+        : (applyMessage ?? previewMessage);
   const isError =
-    !isBusy &&
-    (applyMessage != null ||
-      selectedEntry?.state === 'refused' ||
-      selectedEntry?.state === 'failed');
+    unavailable ||
+    (!isBusy &&
+      (applyMessage != null ||
+        selectedEntry?.state === 'refused' ||
+        selectedEntry?.state === 'failed'));
 
   const title = {
     pair: 'boxLifecycleRepairPairTitle',
@@ -290,6 +305,15 @@ export default function InactiveStatusRepairDialog({
       : mode === 'inactive' && choice === 'extend_to_date'
         ? t('boxLifecycleRepairDateSubmit')
         : t('boxLifecycleRepairActivateSubmit');
+  // Every label the button can take keeps its place, so the button width,
+  // and the buttons beside it, never change when the choice changes.
+  const submitLabels =
+    mode === 'inactive' && choices.includes('extend_to_date')
+      ? [
+          t('boxLifecycleRepairActivateSubmit'),
+          t('boxLifecycleRepairDateSubmit'),
+        ]
+      : [submitLabel];
 
   const availableZones = useMemo(
     () =>
@@ -308,7 +332,7 @@ export default function InactiveStatusRepairDialog({
     <ModalPortal>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is a presentation layer that closes the dialog on pointer down. */}
       <div
-        className="modal-backdrop box-lifecycle-backdrop"
+        className="modal-backdrop box-dialog-backdrop"
         role="presentation"
         onMouseDown={close}
       >
@@ -316,198 +340,241 @@ export default function InactiveStatusRepairDialog({
           ref={dialogRef}
           tabIndex={-1}
           aria-busy={isBusy}
-          className="box-lifecycle-modal"
+          className={`box-dialog ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
           onMouseDown={(mouseEvent) => mouseEvent.stopPropagation()}
         >
-          <header className="box-lifecycle-heading">
+          <header className="box-dialog-heading">
             <div>
-              <h2 id={titleId} className={styles.title}>
-                {t(title)}
-              </h2>
+              <h2 id={titleId}>{t(title)}</h2>
             </div>
-            <button
-              ref={initialFocusRef}
-              type="button"
-              aria-label={t('close')}
-              title={t('close')}
-              disabled={isBusy}
-              onClick={close}
-            >
-              <X aria-hidden="true" size={19} />
-            </button>
+            {unavailable ? null : (
+              <button
+                ref={initialFocusRef}
+                className="icon-button box-dialog-close"
+                type="button"
+                aria-label={t('close')}
+                title={t('close')}
+                disabled={isBusy}
+                onClick={close}
+              >
+                <X aria-hidden="true" size={19} />
+              </button>
+            )}
           </header>
 
-          <form className="box-lifecycle-form" onSubmit={handleSubmit}>
-            {mode === 'pair' ? (
-              <PairBody
-                event={event}
-                preview={previewOf(pairSelection)}
-                t={t}
-              />
-            ) : null}
-
-            {mode === 'inactive' ? (
-              <>
-                {inactiveToday ? (
-                  <StatusTimeline
-                    caption={t('boxLifecycleRepairToday')}
-                    timeline={inactiveToday}
-                    t={t}
-                  />
-                ) : null}
-                <fieldset
-                  className={styles.choices}
-                  aria-labelledby={titleId}
-                  disabled={isBusy}
-                >
-                  {choices.map((operation) => {
-                    const preview =
-                      operation === 'cancel_deactivation'
-                        ? previewOf(cancelSelection)
-                        : previewOf(extendSelection);
-                    const label =
-                      operation === 'cancel_deactivation'
-                        ? t('boxLifecycleRepairMistakeChoice')
-                        : t('boxLifecycleRepairLaterStopChoice');
-                    return (
-                      <div
-                        key={operation}
-                        className={styles.choice}
-                        data-selected={choice === operation || undefined}
-                      >
-                        <label className={styles.choiceLabel}>
-                          <input
-                            type="radio"
-                            name={`${id}-choice`}
-                            value={operation}
-                            checked={choice === operation}
-                            onChange={() => {
-                              setChoice(operation);
-                              setApplyMessage(null);
-                            }}
-                          />
-                          <span className={styles.choiceTitle}>{label}</span>
-                        </label>
-                        <StatusTimeline
-                          caption={t('boxLifecycleRepairAfter')}
-                          timeline={
-                            operation === 'cancel_deactivation'
-                              ? keepActiveTimeline(preview, knownLocation)
-                              : laterStopTimeline(preview, knownLocation)
-                          }
-                          t={t}
-                        />
-                        {operation === 'extend_to_date' ? (
-                          <label className="box-lifecycle-field">
-                            <span>{t('boxLifecycleRepairLastTrackedDay')}</span>
-                            <input
-                              type="date"
-                              value={endOn}
-                              required={choice === 'extend_to_date'}
-                              aria-describedby={
-                                choice === 'extend_to_date'
-                                  ? messageId
-                                  : undefined
-                              }
-                              onFocus={() => setChoice('extend_to_date')}
-                              onChange={(changeEvent) => {
-                                setChoice('extend_to_date');
-                                setApplyMessage(null);
-                                setEndOn(changeEvent.target.value);
-                              }}
-                            />
-                          </label>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </fieldset>
-              </>
-            ) : null}
-
-            {mode === 'classified' ? (
-              <>
-                <ClassifiedTimelines
-                  event={event}
-                  preview={previewOf(qualifySelection)}
-                  t={t}
-                />
-                <label className="box-lifecycle-field">
-                  <span>{t('zoneLabel')}</span>
-                  <select
-                    value={zoneId ?? ''}
-                    required
-                    disabled={isBusy}
-                    aria-describedby={messageId}
-                    onChange={(changeEvent) => {
-                      setApplyMessage(null);
-                      setZoneId(
-                        changeEvent.target.value
-                          ? Number(changeEvent.target.value)
-                          : null,
-                      );
-                    }}
-                  >
-                    <option value="">{t('commonChooseLocation')}</option>
-                    {availableZones.map((zone) => (
-                      <option key={zone.id} value={zone.id}>
-                        {zone.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            ) : null}
-
-            <p className={styles.kept}>
-              {keptNote ? (
-                <>
-                  <ShieldCheck aria-hidden="true" size={20} />
-                  <span>{t(keptNote)}</span>
-                </>
-              ) : null}
-            </p>
-
-            <div className={styles.message} id={messageId}>
-              {message ? (
+          <form className="box-dialog-form" onSubmit={handleSubmit}>
+            <div className="box-dialog-body">
+              {unavailable ? (
                 <p
-                  className={isError ? 'inline-error' : undefined}
-                  role={isError ? 'alert' : 'status'}
+                  className={`inline-error ${styles.unavailable}`}
+                  role="alert"
                 >
                   {message}
                 </p>
               ) : null}
-              {selectedEntry?.state === 'failed' && !isBusy ? (
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={reloadPreviews}
-                >
-                  {t('commonTryAgain')}
-                </button>
+
+              {mode === 'pair' && !unavailable ? (
+                <PairBody
+                  event={event}
+                  preview={previewOf(pairSelection)}
+                  t={t}
+                />
               ) : null}
+
+              {mode === 'inactive' && !unavailable ? (
+                <>
+                  {inactiveToday ? (
+                    <StatusTimeline
+                      caption={t('boxLifecycleRepairToday')}
+                      timeline={inactiveToday}
+                      t={t}
+                    />
+                  ) : null}
+                  <fieldset
+                    className={styles.choices}
+                    aria-labelledby={titleId}
+                    disabled={isBusy}
+                  >
+                    {choices.map((operation) => {
+                      const preview =
+                        operation === 'cancel_deactivation'
+                          ? previewOf(cancelSelection)
+                          : previewOf(extendSelection);
+                      const label =
+                        operation === 'cancel_deactivation'
+                          ? t('boxLifecycleRepairMistakeChoice')
+                          : t('boxLifecycleRepairLaterStopChoice');
+                      return (
+                        <div
+                          key={operation}
+                          className={styles.choice}
+                          data-selected={choice === operation || undefined}
+                        >
+                          <label className={styles.choiceLabel}>
+                            <input
+                              type="radio"
+                              name={`${id}-choice`}
+                              value={operation}
+                              checked={choice === operation}
+                              onChange={() => {
+                                setChoice(operation);
+                                setApplyMessage(null);
+                              }}
+                            />
+                            <span className={styles.choiceTitle}>{label}</span>
+                          </label>
+                          <StatusTimeline
+                            caption={t('boxLifecycleRepairAfter')}
+                            timeline={
+                              operation === 'cancel_deactivation'
+                                ? keepActiveTimeline(preview, knownLocation)
+                                : laterStopTimeline(preview, knownLocation)
+                            }
+                            t={t}
+                          />
+                          {operation === 'extend_to_date' ? (
+                            <label className="box-lifecycle-field">
+                              <span>
+                                {t('boxLifecycleRepairLastTrackedDay')}
+                              </span>
+                              <input
+                                type="date"
+                                value={endOn}
+                                required={choice === 'extend_to_date'}
+                                aria-describedby={
+                                  choice === 'extend_to_date'
+                                    ? messageId
+                                    : undefined
+                                }
+                                onFocus={() => setChoice('extend_to_date')}
+                                onChange={(changeEvent) => {
+                                  setChoice('extend_to_date');
+                                  setApplyMessage(null);
+                                  setEndOn(changeEvent.target.value);
+                                }}
+                              />
+                            </label>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </fieldset>
+                </>
+              ) : null}
+
+              {mode === 'classified' && !unavailable ? (
+                <>
+                  <ClassifiedTimelines
+                    event={event}
+                    preview={previewOf(qualifySelection)}
+                    t={t}
+                  />
+                  <label className="box-lifecycle-field">
+                    <span>{t('zoneLabel')}</span>
+                    <select
+                      value={zoneId ?? ''}
+                      required
+                      disabled={isBusy}
+                      aria-describedby={messageId}
+                      onChange={(changeEvent) => {
+                        setApplyMessage(null);
+                        setZoneId(
+                          changeEvent.target.value
+                            ? Number(changeEvent.target.value)
+                            : null,
+                        );
+                      }}
+                    >
+                      <option value="">{t('commonChooseLocation')}</option>
+                      {availableZones.map((zone) => (
+                        <option key={zone.id} value={zone.id}>
+                          {zone.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              ) : null}
+
+              {unavailable ? null : (
+                <p className={styles.kept}>
+                  {keptNote ? (
+                    <>
+                      <ShieldCheck aria-hidden="true" size={20} />
+                      <span>{t(keptNote)}</span>
+                    </>
+                  ) : null}
+                </p>
+              )}
             </div>
 
-            <footer className="box-lifecycle-actions">
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={isBusy}
-                onClick={close}
-              >
-                {t('cancel')}
-              </button>
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={!canApply}
-                aria-describedby={messageId}
-              >
-                {submitLabel}
-              </button>
+            <footer className={`box-dialog-actions ${styles.footer}`}>
+              {unavailable ? (
+                <button
+                  ref={closeButtonRef}
+                  className="secondary-button"
+                  type="button"
+                  onClick={close}
+                >
+                  {t('close')}
+                </button>
+              ) : (
+                <>
+                  {/* Reserved beside the buttons: a status or refusal never moves them. */}
+                  <div className={styles.message} id={messageId}>
+                    {message ? (
+                      <p
+                        className={isError ? 'inline-error' : undefined}
+                        role={isError ? 'alert' : 'status'}
+                      >
+                        {message}
+                      </p>
+                    ) : null}
+                    {selectedEntry?.state === 'failed' && !isBusy ? (
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={reloadPreviews}
+                      >
+                        {t('commonTryAgain')}
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className={styles.buttons}>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={isBusy}
+                      onClick={close}
+                    >
+                      {t('cancel')}
+                    </button>
+                    <button
+                      className="primary-button"
+                      type="submit"
+                      disabled={!canApply}
+                      aria-describedby={messageId}
+                    >
+                      <span className={styles.submitLabels}>
+                        {submitLabels.map((label) => (
+                          <span
+                            key={label}
+                            aria-hidden={
+                              label === submitLabel ? undefined : 'true'
+                            }
+                            data-shown={label === submitLabel || undefined}
+                          >
+                            {label}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
             </footer>
           </form>
         </section>
@@ -587,7 +654,7 @@ function ClassifiedTimelines({
       <StatusTimeline
         caption={t('boxLifecycleRepairAfter')}
         timeline={timelines.after}
-        pendingLabel={missing}
+        pendingLabel={null}
         t={t}
       />
     </>

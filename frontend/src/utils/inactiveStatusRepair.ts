@@ -345,9 +345,9 @@ export function classifiedTimelines(
           location: preview?.status.after.location?.name ?? null,
         },
       ],
-      changes: [
-        preview ? (parisDay(qualified?.after?.at) ?? event.date) : null,
-      ],
+      // INVARIANT: Only the preview proves the day the box becomes active (the
+      // service starts it on the qualification day); none without a preview.
+      changes: [parisDay(qualified?.after?.at)],
     },
   };
 }

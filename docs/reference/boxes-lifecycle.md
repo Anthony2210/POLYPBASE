@@ -134,8 +134,11 @@ still inactive (`cancel_deactivation` or `extend_to_date`, chosen by the
 Admin), or classified inactive (`qualify_active`, with a required location
 that is never preselected). Its `StatusTimeline` bars show order, not
 duration. Every date, location and timeline comes from the preview of the
-exact selection; Apply sends that preview's fingerprint. A stale answer says
-the history changed and reloads the preview; the Admin applies again. After
+exact selection; a change point without a proven date gets no mark. Apply
+sends that preview's fingerprint. A stale answer says the history changed and
+reloads the preview; the Admin applies again. When a preview is stale, the
+event can no longer be repaired: the dialog keeps only that reason and a
+Close button. After
 success, the box detail, lists, locations, Details, chart and Journal tab are
 refreshed.
 
