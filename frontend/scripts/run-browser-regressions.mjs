@@ -42,6 +42,7 @@ const required = new Set([
   'SegmentedControl uses one unified style, stays still on selection change, and matches FilterBar height',
   'SegmentedControl reaches 44 px touch targets on phone and tablet',
   'Navigation uses label-sticker for Labels and keeps qr-scan for scanning across desktop, tablet and phone',
+  'Chromium reading comments fill the second line when clamped',
 ]);
 let summary;
 
@@ -66,6 +67,7 @@ const files = [
     new URL('./qa-overview-movements-browser.mjs', import.meta.url),
   ),
   fileURLToPath(new URL('./qa-ui-consistency-browser.mjs', import.meta.url)),
+  fileURLToPath(new URL('./qa-reading-comment-browser.mjs', import.meta.url)),
 ];
 for await (const line of run({ files }).compose(observe).compose(spec())) {
   process.stdout.write(line);

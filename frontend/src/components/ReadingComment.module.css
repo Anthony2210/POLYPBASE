@@ -86,42 +86,23 @@
   }
 
   .text {
-    max-block-size: calc(2 * var(--reading-comment-line));
     margin: 0;
-    overflow: hidden;
     font-weight: var(--font-weight-regular);
     overflow-wrap: anywhere;
     white-space: pre-line;
   }
 
-  /* A zero-width float fills every line but the last, so the reserved copy
-     of the control clears to the end of the second line and the text wraps
-     around it. */
-  .text[data-clamped] {
+  .measure {
+    position: absolute;
+    inset: 0;
     block-size: calc(2 * var(--reading-comment-line));
-  }
-
-  .text[data-clamped]::before {
-    float: right;
-    block-size: calc(100% - var(--reading-comment-line));
-    content: "";
-  }
-
-  .reserve {
-    float: right;
-    clear: right;
+    overflow: hidden;
     visibility: hidden;
-    white-space: nowrap;
-  }
-
-  .text[data-measuring] .reserve {
-    display: none;
+    pointer-events: none;
   }
 
   .more {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline-end: 0;
+    position: relative;
     padding: 0;
     color: var(--color-primary-hover);
     font: inherit;
@@ -138,6 +119,10 @@
     position: absolute;
     inset: calc(-1 * var(--space-2)) calc(-1 * var(--space-1));
     content: "";
+  }
+
+  .measure .more::after {
+    display: none;
   }
 
   .more:hover {
