@@ -16,6 +16,7 @@ import '../labo/colors.css';
 import '../labo/tokens.css';
 import palette from '../labo/colors.css?raw';
 import { measurePairs, readPalette, statuses } from '../labo/contrast.mjs';
+import { SortableHeadersSpecimen } from './SortableHeadersSpecimen';
 import styles from './Styleguide.module.css';
 
 const languages = ['fr', 'en', 'ja'] as const;
@@ -147,6 +148,8 @@ export default function Styleguide() {
             </div>
           </div>
         </section>
+
+        <SortableHeadersSpecimen />
 
         <section>
           <h2>Status and information</h2>

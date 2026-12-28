@@ -224,6 +224,16 @@ export const common = {
     en: 'Your session has expired',
     ja: 'セッションの有効期限が切れました',
   },
+  commonSortAscending: {
+    fr: 'Tri croissant : {column}',
+    en: 'Sorted by {column}, ascending',
+    ja: '{column}で昇順に並べ替えました',
+  },
+  commonSortDescending: {
+    fr: 'Tri décroissant : {column}',
+    en: 'Sorted by {column}, descending',
+    ja: '{column}で降順に並べ替えました',
+  },
   commonSpecies: {
     fr: 'Espèce',
     en: 'Species',

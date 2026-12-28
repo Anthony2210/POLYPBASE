@@ -1,0 +1,71 @@
+@layer components {
+  .trigger,
+  .option {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-inline-size: 100%;
+    min-block-size: var(--space-6);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .trigger:disabled {
+    cursor: default;
+  }
+
+  .label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .indicator {
+    flex: none;
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+    color: var(--color-muted);
+  }
+
+  .indicator[data-active] {
+    color: currentColor;
+  }
+
+  .menu {
+    display: grid;
+    inline-size: max-content;
+    padding: var(--space-1);
+  }
+
+  .option {
+    justify-content: space-between;
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-ui-080);
+    line-height: var(--line-height-compact);
+  }
+
+  .menu .option:focus-visible {
+    outline-offset: 0;
+  }
+
+  @media (hover: hover) {
+    .trigger:not(:disabled):hover,
+    .option:hover {
+      background: var(--color-primary-soft);
+    }
+  }
+}
+
+@layer responsive {
+  @media (any-pointer: coarse) {
+    .trigger,
+    .option {
+      min-block-size: var(--touch-target);
+    }
+  }
+}
