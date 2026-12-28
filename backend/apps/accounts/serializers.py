@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.organizations.serializers import OrganizationSummarySerializer
 
-from .models import OrganizationMembership, UserPreference
+from .models import InterfaceLanguage, OrganizationMembership, UserPreference
 
 
 def available_interface_languages():
@@ -11,6 +11,26 @@ def available_interface_languages():
         {"code": code, "label": str(label)}
         for code, label in UserPreference.InterfaceLanguage.choices
     ]
+
+
+class InvitationEmailLanguageSerializer(serializers.Serializer):
+    """Optional invitation email language; absent or null means not chosen."""
+
+    email_language = serializers.ChoiceField(
+        choices=InterfaceLanguage.choices,
+        required=False,
+        allow_null=True,
+    )
+
+
+def validated_invitation_email_language(data):
+    """Return the chosen invitation email language, or None when none was sent.
+
+    Raises a 400 ValidationError for a value outside the interface languages.
+    """
+    serializer = InvitationEmailLanguageSerializer(data=data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data.get("email_language")
 
 
 class UserPreferenceSerializer(serializers.ModelSerializer):

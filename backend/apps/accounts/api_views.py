@@ -76,12 +76,18 @@ from .invitations import (
     pending_invitation_memberships,
     unaccepted_invitation_q,
 )
-from .models import AccountInvitation, OrganizationMembership, UserPreference
+from .models import (
+    INVITATION_DEFAULT_EMAIL_LANGUAGE,
+    AccountInvitation,
+    OrganizationMembership,
+    UserPreference,
+)
 from .password_emails import queue_password_reset_email, send_password_email
 from .serializers import (
     UserPreferenceSerializer,
     UserProfileSerializer,
     available_interface_languages,
+    validated_invitation_email_language,
 )
 from .session_control import has_live_session, owns_session, revoke_other_sessions
 from .throttling import (
@@ -616,6 +622,13 @@ def _invitation_data(membership, *, can_manage_admins, now, invitation=None):
         "role": membership.role,
         "role_label": membership.get_role_display(),
         "status": invitation_state,
+        # A legacy invitation without a row is resent in English unless the
+        # resend chooses another language.
+        "email_language": (
+            invitation.email_language
+            if invitation is not None
+            else INVITATION_DEFAULT_EMAIL_LANGUAGE
+        ),
         "expires_at": (
             invitation.expires_at.isoformat()
             if invitation is not None and invitation.expires_at is not None
@@ -746,6 +759,8 @@ class OrganizationInvitationResendAPIView(APIView):
 
     def post(self, request, pk):
         organization = _require_active_admin_organization(request)
+        # None keeps the language stored on the invitation.
+        email_language = validated_invitation_email_language(request.data)
         if not settings.EMAIL_DELIVERY_ENABLED:
             raise EmailDeliveryUnavailable()
 
@@ -801,7 +816,9 @@ class OrganizationInvitationResendAPIView(APIView):
                     error_code="invitation_still_valid",
                 )
 
-            invitation = issue_invitation(membership, now=now)
+            invitation = issue_invitation(
+                membership, now=now, email_language=email_language
+            )
             AuditLog.objects.create(
                 organization=organization,
                 user=request.user,
@@ -925,6 +942,8 @@ class OrganizationMemberListCreateAPIView(APIView):
                     "password": "Un mot de passe ne peut pas être défini par un administrateur."
                 }
             )
+        # None keeps the English default of a new invitation.
+        email_language = validated_invitation_email_language(data)
         if not settings.EMAIL_DELIVERY_ENABLED:
             raise EmailDeliveryUnavailable()
 
@@ -945,8 +964,10 @@ class OrganizationMemberListCreateAPIView(APIView):
                 is_active=True,
             )
 
+            # The email language is the inviter's choice for this invitation only;
+            # the invitee's interface preference keeps its own default.
             UserPreference.objects.get_or_create(user=user)
-            invitation = issue_invitation(membership)
+            invitation = issue_invitation(membership, email_language=email_language)
             AuditLog.objects.create(
                 organization=organization,
                 user=request.user,

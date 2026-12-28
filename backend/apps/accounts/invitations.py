@@ -102,10 +102,12 @@ def invitation_status(invitation, now):
     return INVITATION_STATUS_PENDING
 
 
-def issue_invitation(membership, *, now=None):
+def issue_invitation(membership, *, now=None, email_language=None):
     """Start a new validity period and supersede every earlier link.
 
-    Callers must hold the organization lock and run inside a transaction.
+    `email_language` replaces the stored email language; None keeps it (English
+    for a new row). Callers must validate it, hold the organization lock and run
+    inside a transaction.
     """
     issued_at = (now or invitation_now()).replace(microsecond=0)
     invitation = (
@@ -118,6 +120,8 @@ def issue_invitation(membership, *, now=None):
     invitation.generation += 1
     invitation.issued_at = issued_at
     invitation.expires_at = issued_at + timedelta(seconds=INVITATION_TOKEN_TIMEOUT)
+    if email_language is not None:
+        invitation.email_language = email_language
     invitation.save()
     invitation.membership = membership
     return invitation
