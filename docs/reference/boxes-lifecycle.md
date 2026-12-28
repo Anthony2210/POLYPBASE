@@ -352,7 +352,20 @@ Each child takes the parent's [planned weekday](#planned-weekday) by default. Se
 
 The detailed contract, inspected consumers, and concurrency strategy are in [`../../backend/QUANTITATIVE_SUBCULTURE.md`](annexes/quantitative-subculture.md).
 
-Do not infer parentage from similar codes.
+Do not infer parentage from similar codes. Date-based lineage suggestions are allowed only as unconfirmed guidance for an Admin to review: a suggestion is never a recorded `BoxLineage` link.
+
+### Date-based lineage suggestions
+
+`GET /api/admin/lineage-suggestions/` is an Admin-only, read-only route scoped to the active institution. It suggests candidate mothers for unmerged boxes that have canonical records and no recorded parent in `BoxLineage`. It writes nothing, never uses box numbers or code ordering as evidence, and never names another institution or its locations.
+
+- Comparisons use ISO weeks (`week_start`) of canonical biological records (`BiologicalMeasurement.objects.canonical()`) strictly inside one institution and one strain.
+- Initial counts (`origin=box_creation` bonus records) are canonical records and participate in first and last record bounds; when a box has both a bonus record and a regular record in the same ISO week, the bonus record is ordered first and the regular record is ordered last.
+- Transferred boxes keep their local canonical history in the sending institution: an unlinked transferred box is still evaluated as a child, and a transferred box whose last record falls in the window counts as stopped in this institution.
+- Records with week-only precision (`temporal_precision=legacy_unverified`) are included on equal footing with `exact_date` records because comparisons use ISO weeks only; each endpoint reports its `temporal_precision`.
+- A box whose first record matches the earliest record week of its strain is reported as `no_earlier_box` and is never guessed.
+- Candidates for a later child are earlier boxes of the same strain (`first_week < child.first_week`) that would not create a `BoxLineage` cycle and either stopped within `SUGGESTION_WINDOW_WEEKS_BEFORE` (4) weeks before to `SUGGESTION_WINDOW_WEEKS_AFTER` (1) week after the child's first record, or continue beyond that window. An `active` box whose last record falls in the window has not stopped in the laboratory and is marked as `is_continuing: true`.
+- A child is `probable` only when exactly one candidate stopped in the window, it is a candidate for this child only, no earlier box of the strain continues, the mother's last `polyp_count` is strictly above `0`, and the child's first `polyp_count` is not above it. A last count of `0` is a real scientific value and yields `to_check` with `mother_last_count_zero`, never missing data. Every other child with at least one candidate is `to_check` with explicit reason codes (`no_stopped_candidate`, `multiple_stopped_candidates`, `continuing_candidates`, `shared_candidate`, `mother_last_count_zero`, `child_first_count_above_mother`).
+- Supports `level`, `species`, and `strain` filters, `limit`/`offset` pagination, stable ordering independent of box numbers, and per-level `totals`. Responses are `no-store`.
 
 ### Transfers between institutions
 
