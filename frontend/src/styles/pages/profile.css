@@ -8,6 +8,17 @@
   gap: var(--space-5);
 }
 
+.profile-page::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  background: var(--color-danger);
+  pointer-events: none;
+}
+
 .profile-page h2 {
   margin: 0;
   color: var(--color-ink);
