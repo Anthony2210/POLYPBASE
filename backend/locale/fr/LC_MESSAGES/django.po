@@ -197,8 +197,8 @@ msgstr "oui"
 msgid "non"
 msgstr "non"
 
-msgid "Commentaire :"
-msgstr "Commentaire :"
+msgid "Commentaire"
+msgstr "Observation"
 
 msgid "Saisi par :"
 msgstr "Saisi par :"

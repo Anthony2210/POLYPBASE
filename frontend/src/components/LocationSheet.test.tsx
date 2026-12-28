@@ -300,7 +300,7 @@ describe('manual salinity', () => {
       reading.closest('label')?.parentElement,
     );
     const comment = dialog.getByRole('textbox', {
-      name: t('commonComment'),
+      name: t('observation'),
     });
     expect(comment.closest('label')?.parentElement).not.toBe(
       date.closest('label')?.parentElement,
@@ -323,10 +323,9 @@ describe('manual salinity', () => {
     expect(save.disabled).toBe(true);
     fireEvent.change(date, { target: { value: '2026-03-20' } });
     fireEvent.change(reading, { target: { value: '0' } });
-    fireEvent.change(
-      dialog.getByRole('textbox', { name: t('commonComment') }),
-      { target: { value: '  Test reading  ' } },
-    );
+    fireEvent.change(dialog.getByRole('textbox', { name: t('observation') }), {
+      target: { value: '  Test reading  ' },
+    });
     fireEvent.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(props.onRecordManualSalinity).toHaveBeenCalledWith(zone.id, {

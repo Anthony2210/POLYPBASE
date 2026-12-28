@@ -474,7 +474,7 @@ function MovementCorrectionState({
                 )}
               </label>
               <label className="notes-field" htmlFor={`${id}-notes`}>
-                {t('commonComment')}
+                {t('moveDialogNote')}
                 <textarea
                   id={`${id}-notes`}
                   ref={notesInputRef}

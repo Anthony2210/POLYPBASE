@@ -410,7 +410,7 @@ export default function JournalRow({
                     ) : null}
                     {!omitLabel ? (
                       <span className={styles.inlineLabel}>
-                        {getJournalFieldLabel(fact.field, t)}{' '}
+                        {getJournalFieldLabel(fact.field, t, entry.group)}{' '}
                       </span>
                     ) : null}
                     {isJournalChangePair(fact.value) ? (

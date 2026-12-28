@@ -120,7 +120,7 @@ export default function LocationSalinityDialog({
             </label>
           </div>
           <label>
-            {t('commonComment')}
+            {t('observation')}
             <textarea
               rows={3}
               value={notes}
