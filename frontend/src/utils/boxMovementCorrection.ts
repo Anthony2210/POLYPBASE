@@ -62,6 +62,15 @@ export function parisMovementDay(value: string): string | null {
   return toParisMovementInput(value)?.slice(0, 10) ?? null;
 }
 
+/** Whether a value is a real calendar day written YYYY-MM-DD. */
+export function isCalendarDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return (
+    Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value
+  );
+}
+
 /**
  * Whether a Paris day falls outside the ISO week of the original movement.
  * Only an Admin may send such a day, as a date without time; the server
@@ -69,7 +78,7 @@ export function parisMovementDay(value: string): string | null {
  */
 export function isAnotherParisWeek(original: string, day: string): boolean {
   const bounds = parisMovementWeekBounds(original);
-  if (!bounds || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  if (!bounds || !isCalendarDay(day)) return false;
   return day < bounds.min.slice(0, 10) || day > bounds.max.slice(0, 10);
 }
 

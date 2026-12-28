@@ -12,6 +12,7 @@ import {
   correctableHistoryMovements,
   formatMovementTimestamp,
   isAnotherParisWeek,
+  isCalendarDay,
   isLifecycleMovement,
   latestPersistedMovement,
   movementCorrectionCapabilities,
@@ -66,7 +67,9 @@ type MovementDraft = {
   capabilities: ReturnType<typeof movementCorrectionCapabilities>;
   /** Opened on an older movement: its staleness is checked by its own ID. */
   byId: boolean;
-  time: string;
+  /** The Paris day and wall time, kept apart so clearing one never shifts the other. */
+  day: string;
+  clock: string;
   destination: number;
   notes: string;
 };
@@ -160,16 +163,28 @@ function MovementCorrectionState({
   const splitDate = Boolean(
     allowAnotherWeek && isDesktop && draft?.capabilities.date,
   );
-  const draftDay = draft?.time.slice(0, 10) ?? '';
-  const draftClock = draft?.time.slice(11) ?? '';
+  const draftDay = draft?.day ?? '';
+  const draftClock = draft?.clock ?? '';
+  const draftInput = draftDay || draftClock ? `${draftDay}T${draftClock}` : '';
   const originalDay = draft ? parisMovementDay(draft.movement.moved_at) : null;
+  const dayValid = isCalendarDay(draftDay);
   const anotherWeek = Boolean(
-    splitDate && draft && isAnotherParisWeek(draft.movement.moved_at, draftDay),
+    splitDate &&
+      draft &&
+      dayValid &&
+      isAnotherParisWeek(draft.movement.moved_at, draftDay),
   );
   const draftTime =
     draft?.capabilities.date && !anotherWeek
-      ? resolveParisMovementTime(draft.time, draft.movement.moved_at)
+      ? resolveParisMovementTime(draftInput, draft.movement.moved_at)
       : null;
+  // Split fields check themselves as they are typed: an empty or impossible
+  // day never reaches the timeline, a formatter or the server.
+  const dayError = splitDate && !dayValid;
+  const timeError = splitDate && !dayError ? (draftTime?.error ?? null) : null;
+  const inputError: TranslationKey | null = dayError
+    ? 'speciesStrainEditInvalidDate'
+    : timeError;
   const weekBounds = draft?.capabilities.date
     ? parisMovementWeekBounds(draft.movement.moved_at)
     : null;
@@ -209,7 +224,8 @@ function MovementCorrectionState({
       movement: { ...target, to_thermal_zone: destination },
       capabilities: targetCapabilities,
       byId: latest?.id !== target.id,
-      time: toParisMovementInput(target.moved_at) ?? '',
+      day: toParisMovementInput(target.moved_at)?.slice(0, 10) ?? '',
+      clock: toParisMovementInput(target.moved_at)?.slice(11) ?? '',
       destination: destination.id,
       notes: target.notes,
     });
@@ -307,6 +323,7 @@ function MovementCorrectionState({
       !draft ||
       !hasChanges ||
       locked ||
+      inputError ||
       busy.current ||
       !isOperationCurrent()
     )
@@ -323,7 +340,7 @@ function MovementCorrectionState({
     if (anotherWeek) payload.date = draftDay;
     else if (draft.capabilities.date) {
       const result = resolveParisMovementTime(
-        draft.time,
+        draftInput,
         draft.movement.moved_at,
       );
       if (result.error) {
@@ -388,6 +405,14 @@ function MovementCorrectionState({
 
   const feedback = (
     <>
+      {inputError && draft ? (
+        <p
+          id={`movement-${box.organization.id}-${box.id}-${draft.movement.id}-input-error`}
+          className="inline-error movement-correction-feedback"
+        >
+          {t(inputError)}
+        </p>
+      ) : null}
       {saved ? (
         <p className="movement-correction-feedback" role="status">
           {t('movementSaved')}
@@ -507,11 +532,12 @@ function MovementCorrectionState({
                       required
                       value={draftDay}
                       ref={dateInputRef}
+                      aria-invalid={dayError || undefined}
+                      aria-describedby={
+                        dayError ? `${id}-input-error` : undefined
+                      }
                       onChange={(event) =>
-                        setDraft({
-                          ...draft,
-                          time: `${event.target.value}T${draftClock}`,
-                        })
+                        setDraft({ ...draft, day: event.target.value })
                       }
                     />
                   </label>
@@ -529,14 +555,17 @@ function MovementCorrectionState({
                       required={!anotherWeek}
                       disabled={anotherWeek}
                       value={draftClock}
+                      aria-invalid={Boolean(timeError) || undefined}
+                      aria-describedby={
+                        timeError ? `${id}-input-error` : undefined
+                      }
                       onChange={(event) =>
                         setDraft({
                           ...draft,
-                          time: `${draftDay}T${
+                          clock:
                             event.target.value.length === 5
                               ? `${event.target.value}:00`
-                              : event.target.value
-                          }`,
+                              : event.target.value,
                         })
                       }
                     />
@@ -551,13 +580,15 @@ function MovementCorrectionState({
                       type="datetime-local"
                       step="1"
                       required
-                      value={draft.time}
+                      value={draftInput}
                       min={weekBounds?.min}
                       max={weekBounds?.max}
                       ref={dateInputRef}
-                      onChange={(event) =>
-                        setDraft({ ...draft, time: event.target.value })
-                      }
+                      onChange={(event) => {
+                        const [day = '', clock = ''] =
+                          event.target.value.split('T');
+                        setDraft({ ...draft, day, clock });
+                      }}
                     />
                   ) : (
                     <input
@@ -585,7 +616,7 @@ function MovementCorrectionState({
               </label>
             </div>
           </fieldset>
-          {splitDate && originalDay && draftDay && draftDay !== originalDay ? (
+          {splitDate && dayValid && originalDay && draftDay !== originalDay ? (
             <div className={styles.preview}>
               <StatusTimeline
                 caption={t('auditPrevious')}
@@ -623,7 +654,7 @@ function MovementCorrectionState({
             {hasChanges ? (
               <MeasurementSaveButton
                 isDesktop={isDesktop}
-                isDisabled={locked}
+                isDisabled={locked || Boolean(inputError)}
                 isSaving={pending}
                 labels={{
                   hold: t('holdToUpdate'),

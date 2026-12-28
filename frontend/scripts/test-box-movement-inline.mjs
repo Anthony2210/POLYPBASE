@@ -1572,3 +1572,81 @@ test('a network failure keeps the draft and saves once on retry', async () => {
   assert.equal(h.calls.length, 1);
   assert.equal(h.focused, h.trigger);
 });
+
+const saveButton = (h) =>
+  h.find((node) => node.props.className === 'measurement-save-button');
+const nodeTexts = (h) => h.nodes.map(text).join(' ');
+
+for (const [label, day] of [
+  ['an empty day', ''],
+  ['an impossible day', '2026-02-30'],
+  ['a malformed day', '2026-7-6'],
+]) {
+  test(`${label} never reaches the timeline and keeps the time apart`, async () => {
+    const h = adminDesktop();
+    h.openMovement();
+    h.change('date', '2026-06-22');
+    h.change('date', day);
+    assert.equal(h.field('date').props.value, day);
+    // The time is its own value: clearing the day never shifts it.
+    assert.equal(h.field('time').props.value, '12:12:13');
+    assert.equal(h.field('time').props.disabled, false);
+    assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 0);
+    assert.equal(
+      h.find((node) => node.props.className === 'summary'),
+      undefined,
+    );
+    assert.doesNotMatch(nodeTexts(h), /day:/);
+    assert.match(nodeTexts(h), new RegExp(h.t('speciesStrainEditInvalidDate')));
+    assert.equal(h.field('date').props['aria-invalid'], true);
+    assert.equal(saveButton(h).props.disabled, true);
+    h.submit();
+    await h.settle();
+    assert.equal(h.calls.length, 0);
+    // The original day comes back with its own time and nothing to save.
+    h.change('date', '2026-07-06');
+    assert.equal(h.field('time').props.value, '12:12:13');
+    assert.equal(h.field('date').props['aria-invalid'], undefined);
+    assert.equal(saveButton(h), undefined);
+  });
+}
+
+test('a cleared time keeps the day and leaves Save unavailable with a plain message', async () => {
+  const h = adminDesktop();
+  h.openMovement();
+  h.change('time', '');
+  assert.equal(h.field('date').props.value, '2026-07-06');
+  assert.equal(h.field('time').props.value, '');
+  assert.equal(h.field('time').props['aria-invalid'], true);
+  assert.match(nodeTexts(h), new RegExp(h.t('movementTimeInvalid')));
+  assert.equal(saveButton(h).props.disabled, true);
+  h.submit();
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+  // Another week needs no time: the cleared time no longer blocks the day.
+  h.change('date', '2026-06-22');
+  assert.equal(saveButton(h).props.disabled, false);
+  h.submit();
+  await h.settle();
+  assert.deepEqual(plain(h.calls[0][2]), {
+    expected_revision: 0,
+    date: '2026-06-22',
+  });
+});
+
+test('going back to the original day restores the time field and drops the bars', () => {
+  const h = adminDesktop();
+  h.openMovement();
+  h.change('time', '08:30');
+  h.change('date', '2026-06-22');
+  assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 2);
+  h.change('date', '2026-07-06');
+  const timeLabel = h.find(
+    (node) => node.type === 'label' && node.props.htmlFor?.endsWith('-time'),
+  );
+  assert.equal(timeLabel.props.className, undefined);
+  assert.equal(h.field('time').props.value, '08:30:00');
+  assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 0);
+  h.change('time', '12:12:13');
+  assert.equal(saveButton(h), undefined);
+});
