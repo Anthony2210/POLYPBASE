@@ -704,9 +704,11 @@ def _box_history(*, box, user):
             box__organization_id=box.organization_id,
         )
     )
+    # Unfiltered on purpose, as for the chart: the projection filters removed
+    # references itself and needs the removal receipts that hand over an end.
     lifecycle_events, lifecycle_period_pairs = _lifecycle_events(
         box=box,
-        audits=audits,
+        audits=effective_audits,
         periods=periods,
         by_period=by_period,
         movements=movements,
