@@ -36,9 +36,7 @@ class InstitutionCalendarTests(TestCase):
         self.admin = users.create_user(
             username="cal_admin", email="cal_admin@example.org"
         )
-        self.tech = users.create_user(
-            username="cal_tech", email="cal_tech@example.org"
-        )
+        self.tech = users.create_user(username="cal_tech", email="cal_tech@example.org")
         for org in (self.paris, self.tokyo, self.new_york):
             OrganizationMembership.objects.create(
                 user=self.admin, organization=org, role=Role.ADMIN, is_active=True
@@ -375,7 +373,7 @@ class InstitutionCalendarTests(TestCase):
             # but refuses it in Paris where today is still 2027-01-03.
             tokyo_batch = self.client.get(
                 reverse("api_overview_active_boxes")
-                + f"?chart_batch=1&projection=charts&temperature_format=shared"
+                + "?chart_batch=1&projection=charts&temperature_format=shared"
                 + f"&box_ids={self.boxes['tokyo'].pk}&reference_date=2027-01-04",
                 **self._headers(self.tokyo),
             )
@@ -383,7 +381,7 @@ class InstitutionCalendarTests(TestCase):
 
             paris_batch_refused = self.client.get(
                 reverse("api_overview_active_boxes")
-                + f"?chart_batch=1&projection=charts&temperature_format=shared"
+                + "?chart_batch=1&projection=charts&temperature_format=shared"
                 + f"&box_ids={self.boxes['paris'].pk}&reference_date=2027-01-04",
                 **self._headers(self.paris),
             )
@@ -399,7 +397,9 @@ class InstitutionCalendarTests(TestCase):
                 **self._headers(self.tokyo),
             )
             self.assertEqual(patch_resp.status_code, 200, patch_resp.content)
-            self.assertEqual(patch_resp.json()["planning"]["reference_date"], "2027-01-04")
+            self.assertEqual(
+                patch_resp.json()["planning"]["reference_date"], "2027-01-04"
+            )
             self.assertEqual(patch_resp.json()["planning"]["current_week"], "2027-W01")
 
     def test_planned_weekday_history_boundary_uses_institution_midnight(self):
