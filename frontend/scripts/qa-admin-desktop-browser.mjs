@@ -221,6 +221,21 @@ async function checkHeader(page) {
     institution,
     'Administration title and institution sit side by side',
   );
+  // The Administration title must reuse the shared page-heading spacing rather
+  // than a page-local override, so its gap to the section tabs matches other pages.
+  const sharedSpacing = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.marginBottom = 'var(--space-6)';
+    document.body.append(probe);
+    const value = getComputedStyle(probe).marginBottom;
+    probe.remove();
+    return value;
+  });
+  assert.equal(
+    await title.evaluate((el) => getComputedStyle(el).marginBottom),
+    sharedSpacing,
+    'Administration title keeps the shared page-heading bottom spacing',
+  );
 }
 
 function underlineStyles(link) {
