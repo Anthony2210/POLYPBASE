@@ -51,6 +51,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/admin/institution-species/historical/<int:species_id>/` | `GET`, `PATCH` | `apps.taxonomy.institution_species_api.HistoricalSpeciesDetailAPIView` |
 | `/api/admin/institution-species/historical/<int:species_id>/strains/` | `POST` | `apps.taxonomy.institution_species_api.HistoricalSpeciesStrainsAPIView` |
 | `/api/admin/institution-species/resolve/` | `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesResolveAPIView` |
+| `/api/admin/lineage-suggestions/` | `GET` | `apps.cultures.lineage_suggestions_api.AdminLineageSuggestionsAPIView` |
 | `/api/admin/species-catalog/` | `GET` | `apps.taxonomy.admin_api.SpeciesCatalogAPIView` |
 | `/api/admin/species-catalog/species/` | `POST` | `apps.taxonomy.admin_api.AdminSpeciesCreateAPIView` |
 | `/api/admin/species-catalog/species/<int:pk>/code/` | `POST` | `apps.taxonomy.admin_api.AdminSpeciesCodeAPIView` |
