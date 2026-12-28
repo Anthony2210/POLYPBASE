@@ -7,39 +7,99 @@ const exact = { exact: true };
 // Set to an existing temporary directory to keep synthetic screenshots and measurements.
 const navigationEvidence = process.env.POLYPBASE_NAVIGATION_EVIDENCE;
 
-async function checkSelectedProfile(profile, variant) {
-  const { actual, expected } = await profile.evaluate((button, layout) => {
-    const icon = button.firstElementChild;
-    const badge = icon.firstElementChild;
-    const name = document.getElementById(
-      button.getAttribute('aria-describedby'),
-    );
-    const probe = document.createElement('span');
-    probe.hidden = true;
-    document.body.append(probe);
-    function token(name) {
-      probe.style.color = `var(${name})`;
-      return getComputedStyle(probe).color;
-    }
-    const expected = {
-      fill: token('--color-line-soft'),
-      badgeFill: token('--color-primary-soft'),
-      badgeInk: token('--color-nav-selected-ink'),
-      nameInk: name ? token('--color-ink') : null,
-    };
-    probe.remove();
-    return {
-      actual: {
-        fill: getComputedStyle(layout === 'phone' ? icon : button)
-          .backgroundColor,
-        badgeFill: getComputedStyle(badge).backgroundColor,
-        badgeInk: getComputedStyle(badge).color,
-        nameInk: name ? getComputedStyle(name).color : null,
+async function checkProfileRing(profile, variant, selected) {
+  const { actual, expected, outlineStyle, outlineWidth, outlineOffset } =
+    await profile.evaluate(
+      (button, { layout, selected }) => {
+        const icon = button.firstElementChild;
+        const badge = icon.firstElementChild;
+        const name = document.getElementById(
+          button.getAttribute('aria-describedby'),
+        );
+        const probe = document.createElement('span');
+        probe.hidden = true;
+        document.body.append(probe);
+        function token(name) {
+          probe.style.color = `var(${name})`;
+          return getComputedStyle(probe).color;
+        }
+        const expected = {
+          fill: 'rgba(0, 0, 0, 0)',
+          badgeFill: token('--color-primary-soft'),
+          badgeInk: token('--color-nav-selected-ink'),
+          nameInk: name
+            ? token(selected ? '--color-primary' : '--color-ink')
+            : null,
+          ring: token(selected ? '--color-primary' : '--color-line-strong'),
+        };
+        probe.remove();
+        return {
+          actual: {
+            fill: getComputedStyle(layout === 'phone' ? icon : button)
+              .backgroundColor,
+            badgeFill: getComputedStyle(badge).backgroundColor,
+            badgeInk: getComputedStyle(badge).color,
+            nameInk: name ? getComputedStyle(name).color : null,
+            ring: getComputedStyle(badge).outlineColor,
+          },
+          expected,
+          outlineStyle: getComputedStyle(badge).outlineStyle,
+          outlineWidth: getComputedStyle(badge).outlineWidth,
+          outlineOffset: getComputedStyle(badge).outlineOffset,
+        };
       },
-      expected,
-    };
-  }, variant);
-  assert.deepEqual(actual, expected);
+      { layout: variant, selected },
+    );
+  assert.deepEqual(actual, expected, `Profile selection state: ${selected}`);
+  assert.equal(outlineStyle, 'solid');
+  assert.equal(outlineWidth, '2px');
+  assert.equal(outlineOffset, '2px');
+  if (selected) {
+    const contrast = await profile.evaluate((button) => {
+      const badge = button.firstElementChild.firstElementChild;
+      const foreground = getComputedStyle(badge)
+        .outlineColor.match(/[\d.]+/g)
+        .slice(0, 3)
+        .map(Number);
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--color-surface)';
+      document.body.append(probe);
+      const background = getComputedStyle(probe)
+        .color.match(/[\d.]+/g)
+        .slice(0, 3)
+        .map(Number);
+      probe.remove();
+      const luminance = (rgb) => {
+        const channels = rgb.map((value) => {
+          const channel = value / 255;
+          return channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return (
+          0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+        );
+      };
+      const [dark, light] = [luminance(foreground), luminance(background)].sort(
+        (a, b) => a - b,
+      );
+      return (light + 0.05) / (dark + 0.05);
+    });
+    assert.ok(contrast >= 3, `Selected ring contrast is ${contrast}:1`);
+  }
+  const icon = profile.locator(':scope > span').first();
+  const badge = icon.locator(':scope > span').first();
+  const [iconBox, badgeBox] = await Promise.all([
+    icon.boundingBox(),
+    badge.boundingBox(),
+  ]);
+  assert.ok(iconBox && badgeBox);
+  assert.ok(
+    Math.abs(
+      iconBox.x + iconBox.width / 2 - (badgeBox.x + badgeBox.width / 2),
+    ) <= 0.5,
+    'Profile ring stays centered on the badge',
+  );
 }
 
 async function checkFillAxis(button, icon, token, state) {
@@ -91,6 +151,28 @@ async function checkFillAxis(button, icon, token, state) {
     `${state}: fill x=${fillLeft}–${fillRight}, center ${fillCenter}; icon center ${iconCenter}`,
   );
   return { fillLeft, fillRight, fillCenter, iconCenter };
+}
+
+async function captureProfileStates(page, profile, prefix, selected) {
+  const capture = async (state) => {
+    await page.screenshot({
+      path: join(navigationEvidence, `${prefix}-${state}.png`),
+      animations: 'disabled',
+    });
+  };
+  await page.mouse.move(0, 0);
+  await capture(selected ? 'selected' : 'normal');
+  await profile.hover();
+  await capture(selected ? 'selected-hover' : 'hover');
+  await profile.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  assert.equal(
+    await profile.evaluate((button) => button.matches(':focus-visible')),
+    true,
+    'Profile must retain its visible keyboard focus state',
+  );
+  await capture(selected ? 'selected-focus' : 'focus');
 }
 
 async function checkSidebarScroll(nav, profile, height) {
@@ -163,9 +245,9 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
         const open = await positions();
         assert.ok(open.badge.y + open.badge.height <= open.toggle.y);
         const measured = { open };
-        if (current === 'Profil')
-          await checkSelectedProfile(profile, 'sidebar');
-        else {
+        if (current === 'Profil') {
+          await checkProfileRing(profile, 'sidebar', true);
+        } else {
           const colors = await entry(current).evaluate((button) => {
             const actual = getComputedStyle(button).backgroundColor;
             button.style.color = 'var(--color-primary)';
@@ -180,12 +262,14 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
           );
         }
         if (height === 420) await checkSidebarScroll(nav, profile, height);
-        if (navigationEvidence && height === 900 && current === 'Profil') {
+        if (navigationEvidence && height === 900) {
           await page.waitForLoadState('networkidle');
-          await page.screenshot({
-            path: join(navigationEvidence, 'desktop-open.png'),
-            animations: 'disabled',
-          });
+          await captureProfileStates(
+            page,
+            profile,
+            'desktop-open',
+            current === 'Profil',
+          );
         }
         const differences = [];
         for (const [action, nextAction] of [
@@ -198,18 +282,46 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
           const collapsed = nextAction === 'Agrandir le menu';
           measured[collapsed ? 'collapsed' : 'reopened'] = actual;
           if (collapsed) {
+            const footer = nav.locator(':scope > div').last();
+            const separator = await footer.evaluate((element) => {
+              const style = getComputedStyle(element, '::before');
+              const groupLabels = element.parentElement.querySelectorAll(
+                '[class*="groupLabel"]',
+              );
+              const group = groupLabels[groupLabels.length - 1];
+              const groupLine = getComputedStyle(group, '::after');
+              const box = element.getBoundingClientRect();
+              const groupBox = group.getBoundingClientRect();
+              return {
+                width: style.inlineSize,
+                left: style.insetInlineStart,
+                x: box.x + Number.parseFloat(style.insetInlineStart),
+                groupX:
+                  groupBox.x + Number.parseFloat(groupLine.insetInlineStart),
+                color: style.borderTopColor,
+                groupColor: groupLine.borderTopColor,
+                expectedWidth: getComputedStyle(element)
+                  .getPropertyValue('--sidebar-icon-slot')
+                  .trim(),
+                groupWidth: groupLine.inlineSize,
+              };
+            });
+            assert.equal(separator.width, separator.expectedWidth);
+            assert.equal(separator.groupWidth, separator.expectedWidth);
+            assert.equal(separator.left, '0px');
+            assert.equal(separator.x, separator.groupX);
+            assert.equal(separator.color, separator.groupColor);
+            measured.separator = separator;
             if (height === 420) await checkSidebarScroll(nav, profile, height);
             await page.mouse.move(150, 0);
             if (navigationEvidence && height === 900) {
               await page.waitForLoadState('networkidle');
-              const file =
-                current === 'Profil'
-                  ? 'desktop-collapsed.png'
-                  : 'desktop-collapsed-suivi.png';
-              await page.screenshot({
-                path: join(navigationEvidence, file),
-                animations: 'disabled',
-              });
+              await captureProfileStates(
+                page,
+                profile,
+                'desktop-collapsed',
+                current === 'Profil',
+              );
             }
             const selected = entry(current);
             const selectedIcon =
@@ -217,27 +329,36 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
             const other = entry(current === 'Profil' ? 'Suivi' : 'Profil');
             const otherIcon =
               current === 'Profil' ? targets.Suivi : targets.badge;
-            const selectedFill = await checkFillAxis(
-              selected,
-              selectedIcon,
-              current === 'Profil' ? '--color-line-soft' : '--color-primary',
-              `${current} selected`,
-            );
-            await selected.hover();
-            const selectedHover = await checkFillAxis(
-              selected,
-              selectedIcon,
-              current === 'Profil' ? '--color-line' : '--color-primary-hover',
-              `${current} selected and hovered`,
-            );
-            await other.hover();
-            const hover = await checkFillAxis(
-              other,
-              otherIcon,
-              '--color-primary-faint',
-              'Unselected hover',
-            );
-            measured.fills = { selectedFill, selectedHover, hover };
+            if (current === 'Profil') {
+              await checkProfileRing(selected, 'sidebar', true);
+              await selected.hover();
+              await checkProfileRing(selected, 'sidebar', true);
+              await other.hover();
+              const hover = await checkFillAxis(
+                other,
+                otherIcon,
+                '--color-primary-faint',
+                'Unselected hover',
+              );
+              measured.fills = { profile: 'transparent', hover };
+            } else {
+              const selectedFill = await checkFillAxis(
+                selected,
+                selectedIcon,
+                '--color-primary',
+                `${current} selected`,
+              );
+              await selected.hover();
+              const selectedHover = await checkFillAxis(
+                selected,
+                selectedIcon,
+                '--color-primary-hover',
+                `${current} selected and hovered`,
+              );
+              await other.hover();
+              await checkProfileRing(other, 'sidebar', false);
+              measured.fills = { selectedFill, selectedHover, profile: 'ring' };
+            }
           }
           for (const [name, box] of Object.entries(actual)) {
             for (const key of ['x', 'y', 'width', 'height']) {
@@ -269,20 +390,62 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
   ]) {
     test(`Navigation shows the current Profile on ${device}`, async (t) => {
       const page = await openPage(t, width, 0, { hasTouch: true, height });
-      await page.goto(`${getOrigin()}/profile`);
       const nav = page.locator(`[data-navigation="${variant}"]`);
-      const profile = nav
-        .getByRole('button', { name: 'Profil', ...exact })
-        .and(nav.locator('[aria-current="page"]'));
+      const profileEntry = () =>
+        nav.getByRole('button', { name: 'Profil', ...exact });
+      await page.goto(getOrigin());
+      const normalProfile = profileEntry();
+      await normalProfile.waitFor();
+      const normalIsSelected =
+        (await normalProfile.getAttribute('aria-current')) === 'page';
+      await normalProfile.hover();
+
+      await checkProfileRing(normalProfile, variant, normalIsSelected);
+      if (navigationEvidence) {
+        await captureProfileStates(
+          page,
+          normalProfile,
+          device,
+          normalIsSelected,
+        );
+      }
+      await page.goto(`${getOrigin()}/profile`);
+      const profile = profileEntry().and(nav.locator('[aria-current="page"]'));
       await profile.waitFor();
-      await checkSelectedProfile(profile, variant);
+      await checkProfileRing(profile, variant, true);
       if (navigationEvidence) {
         await page.waitForLoadState('networkidle');
-        await page.screenshot({
-          path: join(navigationEvidence, `${device}.png`),
-          animations: 'disabled',
-        });
+        await captureProfileStates(page, profile, device, true);
       }
     });
   }
+
+  test('selected Profile ring remains visible in forced-colors mode', async (t) => {
+    const page = await openPage(t, 1440, 0, {
+      forcedColors: 'active',
+      height: 900,
+    });
+    await page.goto(`${getOrigin()}/profile`);
+    const nav = page.locator('[data-navigation="sidebar"]');
+    const profile = nav
+      .getByRole('button', { name: 'Profil', ...exact })
+      .and(nav.locator('[aria-current="page"]'));
+    await profile.waitFor();
+    const badge = profile
+      .locator(':scope > span')
+      .first()
+      .locator(':scope > span')
+      .first();
+    const ring = await badge.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        color: style.outlineColor,
+        style: style.outlineStyle,
+        width: style.outlineWidth,
+      };
+    });
+    assert.notEqual(ring.color, 'rgba(0, 0, 0, 0)');
+    assert.equal(ring.style, 'solid');
+    assert.equal(ring.width, '2px');
+  });
 }
