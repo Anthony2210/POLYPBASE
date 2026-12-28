@@ -135,6 +135,37 @@
     box-shadow: none;
   }
 
+  .sortScroll {
+    overflow: auto;
+  }
+
+  .sortTable,
+  .sortGrid {
+    inline-size: 100%;
+    font-size: var(--ln-type-label);
+  }
+
+  .sortTable {
+    border-collapse: collapse;
+    text-align: start;
+  }
+
+  .sortGridRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sortGridRow:first-child {
+    font-weight: var(--ln-weight-bold);
+  }
+
+  .sortTable :is(th, td),
+  .sortGridRow > div {
+    padding: var(--ln-space-1);
+    border-block-end: 1px solid var(--ln-control-border);
+    text-align: start;
+  }
+
   .target {
     display: inline-grid;
     place-items: center;

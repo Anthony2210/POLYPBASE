@@ -61,15 +61,15 @@
   "boxCommentFromLatestRecord": {
     "fr": {
       "status": "ai",
-      "source_sha256": "418838e4659c1f72cf35e35a8c06b20157dd3d888fd777f6efd4c2b488e91a40"
+      "source_sha256": "466b39c81681108dfdc190edbbdb5de756ddf2247c8ab5d6dea18e5761789eca"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "418838e4659c1f72cf35e35a8c06b20157dd3d888fd777f6efd4c2b488e91a40"
+      "source_sha256": "466b39c81681108dfdc190edbbdb5de756ddf2247c8ab5d6dea18e5761789eca"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "dc32b3150515edcaa8b0778c0e89154242a6a63164f703b4d2738989c481d34c"
+      "source_sha256": "2b33446243f98fe252c6267102f97a69bcbe41a7ea3859180dbf92728b34013a"
     }
   },
   "boxDetailsAllAuthors": {
@@ -1325,14 +1325,12 @@
   },
   "observationPlaceholder": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "989b42d37fa94c864c0b6cc3006c5840a1fc4f304821a6de217f8ad657667ff4",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "ce1b8bef31c920c054946afdcd3f4e1de23de1debb5550503bc6c51d58650495"
     },
     "en": {
-      "status": "validated",
-      "source_sha256": "989b42d37fa94c864c0b6cc3006c5840a1fc4f304821a6de217f8ad657667ff4",
-      "reviewer": "english-reviewer"
+      "status": "ai",
+      "source_sha256": "ce1b8bef31c920c054946afdcd3f4e1de23de1debb5550503bc6c51d58650495"
     },
     "ja": {
       "status": "validated",

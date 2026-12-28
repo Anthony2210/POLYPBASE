@@ -139,11 +139,15 @@ def _load(*, organization_id, box_id):
             include_donation_lifecycle=True,
         ).order_by("created_at", "pk")
     )
-    audits = without_intentionally_removed_references(
-        effective_box_audits(raw_audits, box_id=box.pk)
-    )
+    effective_audits = effective_box_audits(raw_audits, box_id=box.pk)
+    audits = without_intentionally_removed_references(effective_audits)
+    # As on the box page: receipt chains replay from every receipt.
     recorded_ids = _service_recorded_movement_ids(
-        box=box, audits=audits, by_movement=by_movement, zones=zones, codes=codes
+        box=box,
+        audits=effective_audits,
+        by_movement=by_movement,
+        zones=zones,
+        codes=codes,
     )
     builder = _Builder()
 

@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.accounts.identity import serialize_user_identity
 from apps.accounts.permissions import user_can_write_lab_data
 from apps.audit.models import AuditLog
+from apps.organizations.calendar import institution_localdate
 from apps.taxonomy.scoping import eligible_strains
 
 from .box_codes import allocate_box_codes, lock_local_id_registry
@@ -687,7 +688,7 @@ def create_subculture(
         )
     identities = allocate_box_codes(parent_box.strain.code, len(children))
     occurred_at = timezone.now()
-    event_date = timezone.localdate(occurred_at)
+    event_date = institution_localdate(organization, occurred_at)
     parent_box.polyp_state_revision += 1
     parent_box.save(update_fields=["polyp_state_revision"])
     event = SubcultureEvent.objects.create(

@@ -9,7 +9,7 @@ planning.
 
 Every result includes a `movements` array with the same item shape as box detail.
 It contains only recorded `BoxMovement` rows through `history_end_date`,
-inclusive in Django's configured time zone. In windowed mode the lower bound is
+inclusive in `Europe/Paris` (`MOVEMENT_WEEK_TIME_ZONE`). In windowed mode the lower bound is
 `history_start_date`, set by `months` (1–12, default 3). With `history=full`,
 each box's movement window starts on the earlier of `history_start_date` and
 its first canonical measurement date. Boxes without a canonical measurement
@@ -99,8 +99,9 @@ shape for other callers.
 The page then sends `chart_batch=1&projection=charts` requests with up to 48 box
 IDs. Each batch sends the planning response's `history_end_date` as
 `reference_date`, so the server keeps the same history window across local
-midnight. The field is required and must be today or yesterday in the server's
-Europe/Paris time zone, in `YYYY-MM-DD` format. A `400` on `reference_date`
+midnight. The field is required and must be today or yesterday in the active
+institution's time zone (`Organization.time_zone`, `Europe/Paris` by default),
+in `YYYY-MM-DD` format. A `400` on `reference_date`
 triggers a fresh planning request; the page restarts chart loading if the date
 changes. It rejects a batch with different bounds before caching its data.
 The server filters those IDs through the active institution's active, unmerged
@@ -257,8 +258,8 @@ target verification, and user lookup. Do not run it on a VM or production.
 
 ## Weekly planning
 
-Weeks run Monday through Sunday in Django's configured `TIME_ZONE`
-(`Europe/Paris`). A record is a canonical `BiologicalMeasurement`, grouped by
+Weeks run Monday through Sunday in the active institution's
+`Organization.time_zone` (`Europe/Paris` for existing institutions). A record is a canonical `BiologicalMeasurement`, grouped by
 its `measured_on` date (via its stored ISO Monday, `week_start`). There is at
 most one canonical row per box and week. Records dated after today and retained
 duplicates do not complete a week. Neither initial count completes the week:
@@ -289,8 +290,10 @@ Weekly obligations follow the planned weekday **in force on each day**
 in force at the end of D, in server local time, was D's weekday. A week is
 missed from the day after its first passed obligation until a record for that
 week exists; a record on any day of the week satisfies it. A week with no day
-in force is never missed. A box must have been created by the obligation date
-(`Box.created_on`) and active at the end of that local day. The server works
+in force is never missed. A box must have reached its first eligible day by the obligation date — the
+later of `Box.created_on` and `Box.entered_on`, or `Box.created_on` alone when
+`Box.entered_on` is empty (no record is expected before the box entry date) —
+and be active at the end of that local day. The server works
 back from the current active state through later dated lifecycle audits
 (including reactivation and qualification); it does not infer activity from a
 location. If the recent audit sequence is inconsistent, it does not establish a
@@ -356,8 +359,9 @@ per-box fields. Counters use horizontal status gradients. Cards keep a neutral
 header and use a matching border for an anomaly, a due record, or a completed
 week. An anomaly can mark a card even when the box has no planned day.
 Affected cards include a visually hidden status label.
-The default grouping starts on `planning.reference_date`, the Europe/Paris
-calendar date used to compute weekly status. This date is also returned in
+The default grouping starts on `planning.reference_date`, the active
+institution's calendar date (`Organization.time_zone`, `Europe/Paris` by
+default) used to compute weekly status. This date is also returned in
 planning-only reads and weekday write snapshots. Planned days run from today
 through Sunday, then Monday through yesterday. Unscheduled boxes remain visible
 at the end without a group heading. Users can switch to location, species, or

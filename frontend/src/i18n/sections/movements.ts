@@ -160,9 +160,9 @@ export const movements = {
     ja: '移動記録と、紐づく設置期間が一致していません。履歴を確認してください。',
   },
   movementErrorProvenance: {
-    fr: 'La provenance de ce mouvement n’est pas établie. Seul son commentaire peut être corrigé.',
-    en: 'The provenance of this movement is not established. Only its comment can be corrected.',
-    ja: 'この移動の経緯は確認できません。修正できるのはコメントのみです。',
+    fr: 'La provenance de ce mouvement n’est pas établie. Seule sa note peut être corrigée.',
+    en: 'The provenance of this movement is not established. Only its note can be corrected.',
+    ja: 'この移動の経緯は確認できません。修正できるのはメモのみです。',
   },
   movementErrorRefresh: {
     fr: 'Impossible d’actualiser la fiche. Réessayez avant toute nouvelle correction.',
@@ -180,8 +180,8 @@ export const movements = {
     ja: '修正を保存できません。接続を確認して、もう一度お試しください。',
   },
   movementErrorValidation: {
-    fr: 'La correction est invalide. Vérifiez la date, la destination et le commentaire.',
-    en: 'The correction is invalid. Check the date, destination and comment.',
+    fr: 'La correction est invalide. Vérifiez la date, la destination et la note.',
+    en: 'The correction is invalid. Check the date, destination and note.',
     ja: '修正内容が無効です。日付、移動先、コメントを確認してください。',
   },
   movementErrorWeekConflict: {

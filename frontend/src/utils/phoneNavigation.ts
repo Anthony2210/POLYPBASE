@@ -33,6 +33,11 @@ export const PHONE_NAVIGATION_ITEMS: readonly PhoneNavigationItem[] = [
     labelKey: 'phoneLocations',
   },
   { kind: 'action', action: 'qr', icon: 'qr-scan', labelKey: 'phoneQrAction' },
-  { kind: 'destination', tab: 'labels', icon: 'label-qr', labelKey: 'labels' },
+  {
+    kind: 'destination',
+    tab: 'labels',
+    icon: 'label-sticker',
+    labelKey: 'labels',
+  },
   { kind: 'destination', tab: 'profile', icon: 'user', labelKey: 'profile' },
 ];

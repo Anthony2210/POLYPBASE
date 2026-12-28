@@ -15,7 +15,7 @@ export const NAVIGATION_ICONS: Record<NavigationTab, PolypbaseIconName> = {
   overview: 'overview',
   zones: 'location',
   exports: 'export-data',
-  labels: 'qr-scan',
+  labels: 'label-sticker',
   admin: 'settings',
   profile: 'user',
 };

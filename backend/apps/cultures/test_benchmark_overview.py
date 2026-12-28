@@ -264,7 +264,7 @@ class BenchmarkOverviewTests(SimpleTestCase):
             patch.object(benchmark, "_require_allowed_target"),
             patch.object(get_user_model()._default_manager, "filter") as users,
             patch(
-                "apps.cultures.api_views.get_active_organization_ids",
+                "apps.cultures.api_views.get_active_organization_from_request",
                 side_effect=PermissionDenied("synthetic private denial"),
             ) as organization,
         ):

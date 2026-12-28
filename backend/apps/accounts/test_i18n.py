@@ -99,6 +99,7 @@ class BackendI18nTests(SimpleTestCase):
                 "fr": "Seule une boîte active peut être repiquée.",
                 "en": "Only an active box can be transplanted.",
             },
+            "Commentaire": {"fr": "Observation", "en": "Observation"},
             "Trop de tentatives. Réessayez plus tard.": {
                 "en": "Too many attempts. Please try again later.",
             },

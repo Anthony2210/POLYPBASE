@@ -535,16 +535,20 @@ test('the last reading card lays out by its own width and stacks on the phone', 
     ),
     /"reading polyps ephyrae action"\s*"comment comment comment comment"/,
   );
-  // Wide: one row from the left, a capped comment measure, free space
-  // before the action at the far right.
+  // Wide: the comment uses the available track up to its readable cap,
+  // and the action remains at the far right.
   const wide = cssRule(
     containerQuery(boxDetailCss, 'last-reading', 'width >= 760px'),
     '.last-reading-layout',
   );
-  assert.match(wide, /"reading polyps ephyrae comment \. action"/);
+  assert.match(wide, /"reading polyps ephyrae comment action"/);
   assert.match(
     wide,
-    /grid-template-columns:\s*auto auto auto minmax\(0, 60ch\) minmax\(0, 1fr\) auto/,
+    /grid-template-columns:\s*auto auto auto minmax\(0, 1fr\) auto/,
+  );
+  assert.match(
+    cssRule(boxDetailCss, '.last-reading-comment'),
+    /max-inline-size:\s*100ch/,
   );
   assert.match(wide, /align-items:\s*center/);
   // The phone always stacks, whatever its width.
@@ -601,8 +605,8 @@ test('the last reading card lays out by its own width and stacks on the phone', 
     /block-size:\s*calc\(\s*2 \*\s*var\(--reading-comment-line\)/,
   );
   assert.match(
-    cssRule(commentCss, '.text'),
-    /max-block-size:\s*calc\(2 \* var\(--reading-comment-line\)\)/,
+    cssRule(commentCss, '.measure'),
+    /block-size:\s*calc\(2 \* var\(--reading-comment-line\)\)/,
   );
 });
 
@@ -791,7 +795,9 @@ test('home My actions summary pins a 2-line clamp and FilterBar keeps coarse-poi
     /@media \(pointer: coarse\)[\s\S]*?\.header button\s*\{[^}]*min-block-size/,
   );
 
-  const adminCss = readSource('src/styles/pages/administration.css');
+  const adminCss = globalSelectorText(
+    readSource('src/components/JournalRow.module.css'),
+  );
   assert.match(
     cssRule(adminCss, '.admin-audit-row.is-personal'),
     /grid-template-columns:\s*56px\s+minmax\(0,\s*1fr\)\s+auto/,

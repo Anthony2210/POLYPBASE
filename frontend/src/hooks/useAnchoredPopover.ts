@@ -14,6 +14,7 @@ export function useAnchoredPopover<T extends HTMLElement>(
   isOpen: boolean,
   onClose: (restoreFocus?: boolean) => void,
   align: 'start' | 'end' = 'start',
+  restoreFocusOnOutside = false,
 ) {
   const id = useId();
   const anchorRef = useRef<T | null>(null);
@@ -63,8 +64,16 @@ export function useAnchoredPopover<T extends HTMLElement>(
         event.target instanceof Node &&
         !anchor?.contains(event.target) &&
         !panel?.contains(event.target)
-      )
+      ) {
         onClose();
+        if (restoreFocusOnOutside) {
+          // Let the pointer transfer focus to its actual destination first.
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body && anchor?.isConnected)
+              anchor.focus();
+          });
+        }
+      }
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;
@@ -94,7 +103,7 @@ export function useAnchoredPopover<T extends HTMLElement>(
       window.removeEventListener('resize', placePanel);
       window.removeEventListener('scroll', placePanel, true);
     };
-  }, [align, id, isOpen, onClose]);
+  }, [align, id, isOpen, onClose, restoreFocusOnOutside]);
 
   return { anchorRef, panelRef, position, id };
 }

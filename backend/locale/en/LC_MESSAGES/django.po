@@ -201,8 +201,6 @@ msgstr "yes"
 msgid "non"
 msgstr "no"
 
-msgid "Commentaire :"
-msgstr "Notes:"
 
 msgid "Saisi par :"
 msgstr "Entered by:"
@@ -414,7 +412,7 @@ msgid "Trop de tentatives. Réessayez plus tard."
 msgstr "Too many attempts. Please try again later."
 
 msgid "Commentaire"
-msgstr "Notes"
+msgstr "Observation"
 
 msgid "Emplacement à la qualification"
 msgstr "Location at time of qualification"

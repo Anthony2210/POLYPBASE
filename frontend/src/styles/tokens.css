@@ -17,6 +17,7 @@
   --palette-slate-900: #101923;
   --palette-slate-900-alpha-76: rgb(16 25 35 / 76%);
   --palette-slate-950-alpha-16: rgb(16 35 45 / 16%);
+  --palette-slate-950-alpha-32: rgb(22 39 46 / 32%);
 
   --palette-cyan-25: #f1fafc;
   --palette-cyan-50: #edf7fa;
@@ -96,6 +97,8 @@
   --font-weight-semibold-strong: 650;
   --font-weight-bold: 700;
   --font-weight-bold-strong: 750;
+  --font-weight-dense-heading: 780;
+  --font-weight-member-last-login: 680;
   --font-weight-heavy: 800;
   --font-weight-heavy-strong: 850;
 
@@ -171,6 +174,8 @@
     color-mix(in srgb, var(--color-ink) 8%, transparent);
   --shadow-focus: 0 0 0 3px var(--palette-cyan-600-alpha-16);
   --shadow-selected-inset: inset 3px 0 0 var(--color-primary);
+  --shadow-invitation-pending: inset 2px 0 0 var(--color-primary);
+  --shadow-invitation-expired: inset 2px 0 0 var(--color-muted);
 
   /* Overlay stacking roles. */
   --z-export-picker: 16;
@@ -178,6 +183,8 @@
   --z-create-box-phone-panel: 220;
   --z-create-box-phone-lookup: 221;
   --z-create-box-phone-workspace: 230;
+  --z-admin-action-panel: 260;
+  --color-admin-action-backdrop: var(--palette-slate-950-alpha-32);
 
   --z-local-raised: 1;
 

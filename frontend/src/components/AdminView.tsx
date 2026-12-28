@@ -85,6 +85,9 @@ import SpeciesStrainsAdminSection from './SpeciesStrainsAdminSection';
 import { userCanAccessAdministration } from '../utils/profilePermissions';
 import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
 import sectionNavStyles from './AdminSectionNav.module.css';
+import styles from './AdminView.module.css';
+import invitationStyles from './AccountInvitationsPanel.module.css';
+import memberTableStyles from './MemberTable.module.css';
 
 export type { MeasurementCorrectionHandle } from '../types';
 
@@ -531,7 +534,7 @@ function AccountManagementSection({
 
   return (
     <section
-      className="admin-section account-management"
+      className={`admin-section account-management ${styles.root}`}
       id="admin-accounts"
       aria-labelledby="admin-accounts-title"
     >
@@ -566,7 +569,10 @@ function AccountManagementSection({
           closeLabel={t('close')}
           onClose={() => setIsMemberFormOpen(false)}
         >
-          <form className="member-add-form" onSubmit={handleAddMember}>
+          <form
+            className={`member-add-form ${styles.root}`}
+            onSubmit={handleAddMember}
+          >
             <div className="member-password-flow">
               <div className="member-password-flow-heading">
                 <strong>{t('manageTemporaryPasswordTitle')}</strong>
@@ -731,8 +737,8 @@ function AccountManagementSection({
       </div>
 
       {filteredMembers.length ? (
-        <div className="member-table-shell">
-          <table className="member-table">
+        <div className={`member-table-shell ${memberTableStyles.root}`}>
+          <table className={`member-table ${styles.root}`}>
             <thead>
               <tr>
                 <th scope="col">{t('commonMemberUser')}</th>
@@ -837,7 +843,7 @@ function AccountManagementSection({
         </p>
       )}
       <section
-        className="account-invitations"
+        className={`account-invitations ${invitationStyles.root}`}
         aria-labelledby="account-invitations-title"
       >
         <h3 id="account-invitations-title">{t('manageInvitationsTitle')}</h3>
@@ -1045,7 +1051,7 @@ export default function AdminView({
   const activeOrganizationName = profile.active_organization?.name ?? '-';
 
   return (
-    <section className="admin-panel">
+    <section className={`admin-panel ${styles.root}`}>
       <div className={`admin-workspace ${sectionNavStyles.workspace}`}>
         {isSpeciesPage ? null : (
           <AdminSectionNav

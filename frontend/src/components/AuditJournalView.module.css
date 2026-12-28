@@ -253,3 +253,12 @@
     }
   }
 }
+
+@layer pages {
+  :where(.root) :global(.admin-audit-page-body) {
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-soft);
+    border-radius: var(--radius-sm);
+  }
+}
