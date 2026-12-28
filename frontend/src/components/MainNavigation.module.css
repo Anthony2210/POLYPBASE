@@ -56,7 +56,7 @@
     gap: var(--space-3);
     text-align: left;
     color: var(--color-ink-soft);
-    background: transparent;
+    background: var(--main-navigation-entry-fill, transparent);
     border: 0;
     border-radius: var(--radius-sm);
     cursor: pointer;
@@ -66,31 +66,32 @@
   }
 
   .entry:hover {
+    --main-navigation-entry-fill: var(--color-primary-faint);
     color: var(--color-primary-hover);
-    background: var(--color-primary-faint);
   }
 
   /* Selected Profile uses the same neutral fill on all devices and leaves
      UserBadge's default colors alone. Other destinations keep primary. */
   .selected {
-    --main-navigation-selected-fill: var(--color-primary);
+    --main-navigation-entry-fill: var(--color-primary);
     --main-navigation-selected-ink: var(--color-on-solid);
-    --main-navigation-selected-hover: var(--color-primary-hover);
   }
 
   .profile.selected {
-    --main-navigation-selected-fill: var(--color-line-soft);
+    --main-navigation-entry-fill: var(--color-line-soft);
     --main-navigation-selected-ink: var(--color-ink);
-    --main-navigation-selected-hover: var(--color-line);
   }
 
   .entry.selected {
     color: var(--main-navigation-selected-ink);
-    background: var(--main-navigation-selected-fill);
   }
 
   .entry.selected:hover {
-    background: var(--main-navigation-selected-hover);
+    --main-navigation-entry-fill: var(--color-primary-hover);
+  }
+
+  .entry.profile.selected:hover {
+    --main-navigation-entry-fill: var(--color-line);
   }
 
   .icon {
@@ -183,6 +184,27 @@
     outline-offset: 2px;
   }
 
+  /* Paint to the icon slot without shrinking the button's hit area. */
+  .collapsed .entry {
+    position: relative;
+    background: transparent;
+  }
+
+  .collapsed .entry::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--sidebar-icon-slot);
+    background: var(--main-navigation-entry-fill, transparent);
+    border-radius: inherit;
+    pointer-events: none;
+    content: "";
+  }
+
+  .collapsed .icon {
+    position: relative;
+  }
+
   /* Keep the same label row and replace only its visible text. */
   .collapsed .group + .group .groupLabel::after {
     position: absolute;
@@ -265,7 +287,7 @@
   }
 
   .phoneEntry.selected .phoneIcon {
-    background: var(--main-navigation-selected-fill);
+    background: var(--main-navigation-entry-fill);
   }
 
   .phoneQr {

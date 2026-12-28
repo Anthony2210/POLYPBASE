@@ -42,6 +42,57 @@ async function checkSelectedProfile(profile, variant) {
   assert.deepEqual(actual, expected);
 }
 
+async function checkFillAxis(button, icon, token, state) {
+  // Read the painted pixels so this covers the whole fill, not just its CSS box.
+  const png = await button.screenshot({ scale: 'css' });
+  const [box, glyph] = await Promise.all([
+    button.boundingBox(),
+    icon.boundingBox(),
+  ]);
+  const { left, right } = await button.evaluate(
+    async (element, { png, token }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext(
+        '2d',
+      );
+      context.fillStyle = getComputedStyle(element)
+        .getPropertyValue(token)
+        .trim();
+      context.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, image.width, image.height).data;
+      let left = image.width;
+      let right = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (
+          pixels[i] === red &&
+          pixels[i + 1] === green &&
+          pixels[i + 2] === blue
+        ) {
+          const x = (i / 4) % image.width;
+          left = Math.min(left, x);
+          right = Math.max(right, x + 1);
+        }
+      }
+      return { left, right };
+    },
+    { png: png.toString('base64'), token },
+  );
+  assert.ok(right > left, `${state}: expected to see ${token} fill`);
+  const fillLeft = Math.floor(box.x) + left;
+  const fillRight = Math.floor(box.x) + right;
+  const fillCenter = (fillLeft + fillRight) / 2;
+  const iconCenter = glyph.x + glyph.width / 2;
+  assert.ok(
+    Math.abs(fillCenter - iconCenter) <= 0.5,
+    `${state}: fill x=${fillLeft}–${fillRight}, center ${fillCenter}; icon center ${iconCenter}`,
+  );
+  return { fillLeft, fillRight, fillCenter, iconCenter };
+}
+
 async function checkSidebarScroll(nav, profile, height) {
   const beforeScroll = await profile.boundingBox();
   const scroller = nav.getByRole('group', { name: 'Gestion' }).locator('..');
@@ -146,21 +197,47 @@ export function registerNavigationStillnessCases(openPage, getOrigin) {
           const actual = await positions();
           const collapsed = nextAction === 'Agrandir le menu';
           measured[collapsed ? 'collapsed' : 'reopened'] = actual;
-          if (collapsed && current === 'Profil')
-            await checkSelectedProfile(profile, 'sidebar');
-          if (collapsed && height === 420)
-            await checkSidebarScroll(nav, profile, height);
-          if (
-            navigationEvidence &&
-            height === 900 &&
-            current === 'Profil' &&
-            collapsed
-          ) {
+          if (collapsed) {
+            if (height === 420) await checkSidebarScroll(nav, profile, height);
             await page.mouse.move(150, 0);
-            await page.screenshot({
-              path: join(navigationEvidence, 'desktop-collapsed.png'),
-              animations: 'disabled',
-            });
+            if (navigationEvidence && height === 900) {
+              await page.waitForLoadState('networkidle');
+              const file =
+                current === 'Profil'
+                  ? 'desktop-collapsed.png'
+                  : 'desktop-collapsed-suivi.png';
+              await page.screenshot({
+                path: join(navigationEvidence, file),
+                animations: 'disabled',
+              });
+            }
+            const selected = entry(current);
+            const selectedIcon =
+              current === 'Profil' ? targets.badge : targets.Suivi;
+            const other = entry(current === 'Profil' ? 'Suivi' : 'Profil');
+            const otherIcon =
+              current === 'Profil' ? targets.Suivi : targets.badge;
+            const selectedFill = await checkFillAxis(
+              selected,
+              selectedIcon,
+              current === 'Profil' ? '--color-line-soft' : '--color-primary',
+              `${current} selected`,
+            );
+            await selected.hover();
+            const selectedHover = await checkFillAxis(
+              selected,
+              selectedIcon,
+              current === 'Profil' ? '--color-line' : '--color-primary-hover',
+              `${current} selected and hovered`,
+            );
+            await other.hover();
+            const hover = await checkFillAxis(
+              other,
+              otherIcon,
+              '--color-primary-faint',
+              'Unselected hover',
+            );
+            measured.fills = { selectedFill, selectedHover, hover };
           }
           for (const [name, box] of Object.entries(actual)) {
             for (const key of ['x', 'y', 'width', 'height']) {
