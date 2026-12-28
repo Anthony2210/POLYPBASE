@@ -70,16 +70,34 @@
     color: var(--color-primary-hover);
   }
 
-  /* Selected Profile uses the same neutral fill on all devices and leaves
-     UserBadge's default colors alone. Other destinations keep primary. */
+  .entry.profile:hover {
+    background: transparent;
+    color: var(--color-ink-soft);
+  }
+
   .selected {
     --main-navigation-entry-fill: var(--color-primary);
     --main-navigation-selected-ink: var(--color-on-solid);
   }
 
   .profile.selected {
-    --main-navigation-entry-fill: var(--color-line-soft);
-    --main-navigation-selected-ink: var(--color-ink);
+    --main-navigation-selected-ink: var(--color-primary);
+    background: transparent;
+  }
+
+  .profile .icon > span[aria-hidden="true"] {
+    position: relative;
+    z-index: 0;
+  }
+
+  .profile:hover :is(.icon, .phoneIcon) > span[aria-hidden="true"],
+  .profile.selected :is(.icon, .phoneIcon) > span[aria-hidden="true"] {
+    outline: 2px solid var(--color-line-strong);
+    outline-offset: 2px;
+  }
+
+  .profile.selected :is(.icon, .phoneIcon) > span[aria-hidden="true"] {
+    outline-color: var(--color-primary);
   }
 
   .entry.selected {
@@ -88,10 +106,6 @@
 
   .entry.selected:hover {
     --main-navigation-entry-fill: var(--color-primary-hover);
-  }
-
-  .entry.profile.selected:hover {
-    --main-navigation-entry-fill: var(--color-line);
   }
 
   .icon {
@@ -117,6 +131,7 @@
   /* Profile takes the full width; the collapse button has its own row below. */
   .footer {
     display: flex;
+    position: relative;
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-1);
@@ -126,6 +141,19 @@
 
   .entry.profile {
     min-height: var(--touch-target);
+  }
+
+  .collapsed .footer {
+    border-top-color: transparent;
+  }
+
+  .collapsed .footer::before {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: var(--sidebar-icon-slot);
+    border-top: 1px solid var(--color-line);
+    content: "";
   }
 
   .identity {
@@ -146,6 +174,10 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  .profile.selected .name {
+    color: var(--color-primary);
   }
 
   .caption {
@@ -184,6 +216,13 @@
     outline-offset: 2px;
   }
 
+  @media (forced-colors: active) {
+    .profile:hover :is(.icon, .phoneIcon) > span[aria-hidden="true"],
+    .profile.selected :is(.icon, .phoneIcon) > span[aria-hidden="true"] {
+      outline-color: Highlight;
+    }
+  }
+
   /* Paint to the icon slot without shrinking the button's hit area. */
   .collapsed .entry {
     position: relative;
@@ -199,6 +238,10 @@
     border-radius: inherit;
     pointer-events: none;
     content: "";
+  }
+
+  .collapsed .entry.profile::before {
+    background: transparent;
   }
 
   .collapsed .icon {
@@ -288,6 +331,10 @@
 
   .phoneEntry.selected .phoneIcon {
     background: var(--main-navigation-entry-fill);
+  }
+
+  .phoneEntry.profile.selected .phoneIcon {
+    background: transparent;
   }
 
   .phoneQr {
