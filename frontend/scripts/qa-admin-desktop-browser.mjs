@@ -11,6 +11,7 @@ import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { adminFixtures, organization } from './fixtures/admin-desktop.mjs';
+import { emptyProfilePhotoResponse } from './fixtures/profile-photo.mjs';
 import { registerNavigationStillnessCases } from './navigation-stillness-browser-cases.mjs';
 
 const sections = [
@@ -157,6 +158,8 @@ async function openPage(
     const { origin: target, pathname } = new URL(request.url());
     if (target === origin && request.method() === 'GET') {
       if (!apiPath.test(pathname)) return route.continue();
+      const photo = emptyProfilePhotoResponse(route, pathname);
+      if (photo) return photo;
       const unscoped = ['/api/profile/', '/api/auth/session/'].includes(
         pathname,
       );
