@@ -55,7 +55,7 @@ async function adjustedProvenance() {
     hashes[file] = createHash('sha256').update(actual).digest('hex');
   }
   const packages = {};
-  for (const name of ['lucide-react', 'playwright', 'vite']) {
+  for (const name of ['@xyflow/react', 'lucide-react', 'playwright', 'vite']) {
     const metadata = JSON.parse(
       await readFile(
         join(frontend, 'node_modules', name, 'package.json'),
