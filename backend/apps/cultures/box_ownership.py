@@ -177,6 +177,11 @@ def verify_ownership_chain(identity):
         .select_related("local_box")
         .order_by("sequence")
     )
+    return ownership_chain_problems(identity.box_identity_id, episodes)
+
+
+def ownership_chain_problems(box_identity_id, episodes):
+    """Check preloaded, sequence-ordered episodes and their local representations."""
     problems = []
     if not episodes:
         return ["identity_without_episode"]
@@ -200,7 +205,7 @@ def verify_ownership_chain(identity):
     for episode in episodes:
         if episode.local_box.organization_id != episode.organization_id:
             problems.append("representation_institution_mismatch")
-        if episode.local_box.global_identity_id != identity.box_identity_id:
+        if episode.local_box.global_identity_id != box_identity_id:
             problems.append("identity_mismatch")
     return problems
 
