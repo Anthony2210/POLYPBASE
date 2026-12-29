@@ -2089,6 +2089,20 @@ export const auditActionCatalogue = {
         "none"
       ],
       "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "reconstructed_movements_imported",
+      "group": "technical",
+      "order": 5,
+      "sentence_key": "auditActionReconstructedMovementsImportedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "none"
+      ],
+      "hide_in_all_except_recorded_measurements": false
     }
   ]
 } as const;

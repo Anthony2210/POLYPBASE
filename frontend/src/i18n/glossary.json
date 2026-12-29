@@ -1,6 +1,33 @@
 {
   "entries": [
     {
+      "id": "reconstructed-historical-movement",
+      "domain": "locations",
+      "fr": "Déplacement historique reconstitué",
+      "en": "Reconstructed historical movement",
+      "ja": "履歴から再構成した移動",
+      "context": "A change inferred from historical temperature observations, not a movement recorded at an exact instant.",
+      "usage": "Keep the distinction from a movement recorded by a person and from a location period boundary.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee",
+          "text_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee",
+          "text_sha256": "4b1508f125eab3eaed9cd71f6fdd85419a666a23a86c18cd26866ad0c063dfad"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "4b1508f125eab3eaed9cd71f6fdd85419a666a23a86c18cd26866ad0c063dfad",
+          "text_sha256": "012075d7d4c8e7166a1d9bd41ad6df6e17f7e4638b91b49cf7acd054654d1f0e"
+        }
+      }
+    },
+    {
       "id": "profile-photo",
       "domain": "accounts",
       "fr": "photo de profil",

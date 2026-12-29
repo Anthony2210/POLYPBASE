@@ -32,6 +32,8 @@ full field inventory (model.field and the action applied) lives in the same
 guide.
 """
 
+from itertools import batched
+
 from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
@@ -58,6 +60,7 @@ from apps.cultures.models import (
     BoxMovement,
     BoxTransfer,
     HistoricalBoxMovement,
+    ReconstructedBoxMovement,
     SubcultureEvent,
     ThermalZone,
 )
@@ -370,12 +373,39 @@ class Command(BaseCommand):
                 self._clear_text(HistoricalBoxMovement._base_manager, "notes"),
             ),
             (
+                "reconstructed movement source snapshots cleared",
+                self._anonymize_reconstructed_movements(),
+            ),
+            (
                 "DNA evidence URLs faked",
                 BoxDnaValidation.objects.exclude(evidence_url=DNA_EVIDENCE_URL).update(
                     evidence_url=DNA_EVIDENCE_URL
                 ),
             ),
         ]
+
+    @staticmethod
+    def _without_reconstructed_source_documents(evidence):
+        """Keep the observation facts and strip copied spreadsheet text."""
+        cleaned = dict(evidence)
+        cleaned["source_box_labels"] = []
+        for field in ("origin_observation", "destination_observation"):
+            cleaned[field] = {**evidence.get(field, {}), "sources": []}
+        return cleaned
+
+    def _anonymize_reconstructed_movements(self):
+        movements = ReconstructedBoxMovement.objects
+        rows = movements.only("evidence").iterator(chunk_size=500)
+        changed = 0
+        for batch in batched(rows, 500):
+            updates = []
+            for row in batch:
+                evidence = self._without_reconstructed_source_documents(row.evidence)
+                if row.evidence != evidence:
+                    row.evidence = evidence
+                    updates.append(row)
+            changed += movements.bulk_update(updates, ["evidence"])
+        return changed
 
     def _fake_legacy_subculture_authors(self):
         """Fake author name snapshots on legacy rows, keeping the account link.
@@ -688,6 +718,14 @@ class Command(BaseCommand):
             (BoxLineage, "notes", None, None),
             (BoxTransfer, "notes", None, None),
             (HistoricalBoxMovement, "notes", None, None),
+            (
+                ReconstructedBoxMovement,
+                "evidence",
+                None,
+                lambda row: self._without_reconstructed_source_documents(
+                    row["evidence"]
+                ),
+            ),
             (
                 BoxHistoryRevision,
                 "author_label",

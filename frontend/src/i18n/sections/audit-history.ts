@@ -367,6 +367,11 @@ export const auditHistory = {
     en: 'Login attempt failed',
     ja: 'ログインに失敗しました',
   },
+  auditActionReconstructedMovementsImportedText: {
+    fr: 'Déplacements historiques reconstitués importés',
+    en: 'Reconstructed historical movements imported',
+    ja: '履歴から再構成した移動をインポートしました',
+  },
   auditActionHistoricalDataRestoredText: {
     fr: 'Données historiques restaurées',
     en: 'Historical data restored',

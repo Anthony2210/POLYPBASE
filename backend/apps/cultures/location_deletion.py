@@ -44,6 +44,7 @@ from .models import (
     BoxInventoryInitialization,
     BoxTransferImport,
     HistoricalBoxMovement,
+    ReconstructedBoxMovement,
     SubcultureEvent,
     ThermalZone,
     TransferItem,
@@ -79,6 +80,7 @@ _NON_LOCATION_ZONE_KEYS = frozenset(
 JSON_EXEMPTIONS = {
     "cultures.BoxLabelPrintJob": "idempotency receipt stores Box IDs and count, never locations",
     "cultures.BoxLabelPrintState": "hashes printed text values; contains no location references",
+    "cultures.ReconstructedMovementImport": "only aggregate counts; no location references",
     "measurements.TemperatureMeasurement": "raw probe payload; its probe relation is checked",
     "audit.AuditJournalProjection": "sanitized projection of AuditLog evidence already scanned for location references; stores a scoped location-name snapshot, not a location id",
     "sharing.BoxReaderShare": "scientific snapshot selector names only; the catalogue has no location",
@@ -153,6 +155,10 @@ def _json_sources(zone):
         (DataExport.objects.filter(organization_id=organization_id), ("filters",)),
         (
             HistoricalBoxMovement.objects.filter(box__organization_id=organization_id),
+            ("evidence",),
+        ),
+        (
+            ReconstructedBoxMovement.objects.filter(organization_id=organization_id),
             ("evidence",),
         ),
         (

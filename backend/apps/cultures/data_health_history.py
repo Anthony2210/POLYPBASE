@@ -43,6 +43,8 @@ from .models import (
     BoxMovement,
     HistoricalBoxMovement,
     ParisMovementWeekStart,
+    ReconstructedBoxMovement,
+    ReconstructedMovementImport,
 )
 
 WEEK_CANDIDATE_KINDS = (BoxMovement.Kind.ORDINARY, BoxMovement.Kind.UNCLASSIFIED)
@@ -335,6 +337,51 @@ def check_foreign_zone_reference(*, organization_id, example_limit):
         for pk in qs.order_by("pk").values_list("pk", flat=True)[:example_limit]:
             examples.append({"relation": label, "id": pk})
     return _finish("foreign_zone_reference", count, examples[:example_limit])
+
+
+def check_reconstructed_movement_references(*, organization_id, example_limit):
+    """Check stored scope and links, without recomputing the historical projection."""
+    receipt = ReconstructedMovementImport.objects.filter(
+        organization_id=OuterRef("organization_id")
+    )
+    rows = ReconstructedBoxMovement.objects.filter(
+        ~Exists(receipt)
+        | ~Q(box__organization_id=F("organization_id"))
+        | ~Q(origin_reading__biological_measurement__box_id=F("box_id"))
+        | ~Q(destination_reading__biological_measurement__box_id=F("box_id"))
+        | (
+            Q(from_thermal_zone__isnull=False)
+            & ~Q(from_thermal_zone__organization_id=F("organization_id"))
+        )
+        | (
+            Q(to_thermal_zone__isnull=False)
+            & ~Q(to_thermal_zone__organization_id=F("organization_id"))
+        )
+    )
+    if organization_id is not None:
+        rows = rows.filter(organization_id=organization_id)
+    return _ids("reconstructed_movement_references", rows, example_limit)
+
+
+def check_reconstructed_movement_period_snapshot(*, organization_id, example_limit):
+    """Flag pairs that no longer resolve without treating authorized merges as corruption."""
+    periods = BoxLocation.objects.filter(box_id=OuterRef("box_id"))
+    origin = periods.filter(
+        pk=OuterRef("origin_location_id"),
+        thermal_zone_id=OuterRef("from_thermal_zone_id"),
+    )
+    destination = periods.filter(
+        pk=OuterRef("destination_location_id"),
+        thermal_zone_id=OuterRef("to_thermal_zone_id"),
+    )
+    rows = ReconstructedBoxMovement.objects.filter(
+        origin_location_id__isnull=False
+    ).filter(~Exists(origin) | ~Exists(destination))
+    if organization_id is not None:
+        rows = rows.filter(organization_id=organization_id)
+    return _ids(
+        "reconstructed_movement_period_snapshot", rows, example_limit, severity=WARNING
+    )
 
 
 def check_foreign_strain_reference(*, organization_id, example_limit):
@@ -788,6 +835,8 @@ HISTORY_CHECKS = (
     check_measurement_week_duplicates,
     check_measurement_null_vs_zero,
     check_foreign_zone_reference,
+    check_reconstructed_movement_references,
+    check_reconstructed_movement_period_snapshot,
     check_foreign_strain_reference,
     check_measurement_foreign_reference,
     check_movement_without_audit,
