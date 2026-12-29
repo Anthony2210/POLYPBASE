@@ -84,6 +84,7 @@ const QrLabel = load('components/QrLabel.tsx', {
   react: React,
   'react/jsx-runtime': jsxRuntime,
   '../api/client': client,
+  './QrLabel.module.css': { default: {} },
 }).default;
 const PolypbaseIcon = load('components/PolypbaseIcon.tsx', {
   'react/jsx-runtime': jsxRuntime,
@@ -115,6 +116,7 @@ const components = {
   qr: load('components/QrLabelModal.tsx', {
     ...common,
     '../utils/qrLabels': qrLabels,
+    './QrLabel.module.css': { default: { strain: 'qr-label-strain' } },
     './QrLabel': { default: QrLabel },
   }).default,
   move: load('components/MoveBoxModal.tsx', { ...common, '../i18n': i18n })

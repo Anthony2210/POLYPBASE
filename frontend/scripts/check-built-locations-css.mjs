@@ -97,6 +97,41 @@ expectRule(
   { display: 'block' },
   PHONE,
 );
+// The entity header keeps the shared components layer under the frame root.
+expectRule(
+  `${shared} .entity-header`,
+  { display: 'grid', padding: 'var(--space-5)' },
+  undefined,
+  'components',
+);
+expectRule(
+  `${shared} .entity-header h2`,
+  { 'font-size': '2.5rem' },
+  undefined,
+  'components',
+);
+expectRule(
+  `${shared} .entity-header .box-page-label`,
+  { 'margin-bottom': 'var(--space-1)' },
+  undefined,
+  'components',
+);
+assert.deepEqual(
+  rules
+    .filter(({ filename }) => /^index-.*\.css$/.test(filename))
+    .flatMap(({ rule, ancestors }) =>
+      rule.selectors.filter(
+        (selector) =>
+          /\.entity-header/.test(selector) &&
+          !ancestors.some(
+            (parent) =>
+              parent.name === 'layer' && parent.params === 'responsive',
+          ),
+      ),
+    ),
+  [],
+  'Only the phone and tablet entity header variants stay global',
+);
 expectRule(
   `${zones} .zone-directory-box-row`,
   {

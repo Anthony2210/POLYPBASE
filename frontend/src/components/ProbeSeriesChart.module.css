@@ -1,7 +1,7 @@
 /*
  * Probe series plot and tooltip. Rules keep the global class names read by
  * tests and QA scripts, scoped under the chart root with :where() so their
- * specificity is unchanged. Series hues stay shared in probe-charts.css.
+ * specificity is unchanged. Series hues live in ProbeSeriesPalette.module.css.
  */
 @layer components {
   :where(.root) :global(.probe-series-average-line) {

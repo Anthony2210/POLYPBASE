@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { apiGetResource, getOrganizationResourceSignal } from '../api/client';
 import type { QrLabelItem } from '../utils/qrLabels';
+import styles from './QrLabel.module.css';
 
 export type QrLabelVariant = 'trigger' | 'preview' | 'label';
 
@@ -78,6 +79,7 @@ export default function QrLabel({
     `qr-label--${variant}`,
     showMetadata ? '' : 'qr-label--image-only',
     className,
+    styles.root,
   ]
     .filter(Boolean)
     .join(' ');

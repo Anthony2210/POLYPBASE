@@ -108,6 +108,7 @@ const QrLabel = evaluate(read('components/QrLabel.tsx'), {
   react: React,
   'react/jsx-runtime': jsxRuntime,
   '../api/client': client,
+  './QrLabel.module.css': { default: {} },
 }).default;
 
 const labelsSource = read('components/LabelsView.tsx');

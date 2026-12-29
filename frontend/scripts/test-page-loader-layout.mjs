@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import postcss from 'postcss';
+import { globalSelectorText } from './css-module-text.mjs';
 
 const css = postcss.parse(
-  await readFile(
-    new URL('../src/styles/components/states.css', import.meta.url),
-    'utf8',
+  globalSelectorText(
+    await readFile(
+      new URL('../src/components/PageLoader.module.css', import.meta.url),
+      'utf8',
+    ),
   ),
 );
 
@@ -23,12 +26,10 @@ function findDeclaration(rule, property) {
 }
 
 test('Labels loader header wraps its actions on phone widths', () => {
-  const phoneRules = css.nodes.filter(
-    (node) =>
-      node.type === 'atrule' &&
-      node.name === 'media' &&
-      node.params.trim() === '(max-width: 759px)',
-  );
+  const phoneRules = [];
+  css.walkAtRules('media', (node) => {
+    if (node.params.trim() === '(max-width: 759px)') phoneRules.push(node);
+  });
   assert.equal(phoneRules.length, 1);
 
   const header = findRule(phoneRules[0], '.loader-label-heading');

@@ -1971,6 +1971,7 @@ const chart = load('components/BiologicalTrendChart.tsx', {
   }),
   '../utils/chartLocations': load('utils/chartLocations.ts'),
   './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+  './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
   '../utils/temperatureGeometry': load('utils/temperatureGeometry.ts'),
   '../utils/environmentFormat': load('utils/environmentFormat.ts'),
 });
