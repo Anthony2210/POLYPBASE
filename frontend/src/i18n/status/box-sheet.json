@@ -964,6 +964,20 @@
       "source_sha256": "68129a230e4fd4aa699d3e367529cb3dbbc28abdd819d29ff3db443d9bc8ce0c"
     }
   },
+  "familyChartsFailedTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d99f1664d5fc0ee4a620e9e73bf02c8aa59416f0e9c516c4f947727ae107a9f9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d99f1664d5fc0ee4a620e9e73bf02c8aa59416f0e9c516c4f947727ae107a9f9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e7df0f0bcee8c41a86e1c72feb2dd8d963686b9638ec2e486e1a8a196802a4c8"
+    }
+  },
   "familyCountUnknown": {
     "fr": {
       "status": "ai",

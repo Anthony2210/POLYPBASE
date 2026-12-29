@@ -329,6 +329,11 @@ export const boxSheet = {
     en: 'Could not load the family charts.',
     ja: '家系のグラフを読み込めませんでした。',
   },
+  familyChartsFailedTitle: {
+    fr: 'Graphiques indisponibles',
+    en: 'Charts unavailable',
+    ja: 'グラフを表示できません',
+  },
   familyCountUnknown: {
     fr: 'Nombre inconnu',
     en: 'Unknown count',

@@ -22,9 +22,9 @@ import BiologicalTrendChart, {
 } from './BiologicalTrendChart';
 import trendStyles from './BiologicalTrendChart.module.css';
 import ChartWindowControls from './ChartWindowControls';
-import { InlineChartLoader } from './PageLoader';
 import overviewStyles from './OverviewView.module.css';
 import styles from './FamilyTimeline.module.css';
+import { InlineError, LoadingState } from './states';
 
 export const KIN_LABELS: Record<FamilyKin, TranslationKey> = {
   mother: 'familyMother',
@@ -304,16 +304,13 @@ export default function FamilyCards({
         </div>
       </div>
       {charts.failed ? (
-        <div className={styles.chartsError} role="alert">
-          <p>{t('familyChartsFailed')}</p>
-          <button
-            type="button"
-            className="secondary-button compact-button"
-            onClick={charts.retry}
-          >
-            {t('commonRetry')}
-          </button>
-        </div>
+        <InlineError
+          compact
+          title={t('familyChartsFailedTitle')}
+          message={t('familyChartsFailed')}
+          onRetry={charts.retry}
+          retryLabel={t('commonRetry')}
+        />
       ) : null}
       <div className="overview-list">
         <div className="overview-box-list">
@@ -458,8 +455,9 @@ export default function FamilyCards({
                         chart ? undefined : charts.failed ? (
                           <span />
                         ) : (
-                          <InlineChartLoader
+                          <LoadingState
                             label={t('overviewChartLoading')}
+                            shape="chart"
                           />
                         )
                       }
