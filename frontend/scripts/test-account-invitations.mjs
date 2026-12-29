@@ -466,6 +466,7 @@ function renderTeam(overrides = {}) {
     exports,
     require: () => jsxRuntime,
     styles: { root: 'team-root' },
+    sectionStyles: { root: 'admin-section-root' },
     memberTableStyles: { root: 'member-table-root' },
     invitationStyles: { root: 'invitations-root' },
     t: (key) => catalogues.fr[key],

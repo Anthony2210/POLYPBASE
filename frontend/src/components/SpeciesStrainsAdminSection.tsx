@@ -84,6 +84,7 @@ import styles from './SpeciesStrainsAdminSection.module.css';
 import feedbackStyles from './SpeciesFeedback.module.css';
 import dialogStyles from './SpeciesDialog.module.css';
 import formStyles from './SpeciesFormDialog.module.css';
+import sectionStyles from './AdminSection.module.css';
 
 const EMPTY_BOX_SUMMARY: SpeciesBoxSummary = {
   boxCount: 0,
@@ -293,7 +294,7 @@ export default function SpeciesStrainsAdminSection({
 
   return (
     <section
-      className={`admin-section species-admin-section ${styles.root}`}
+      className={`admin-section species-admin-section ${styles.root} ${sectionStyles.root}`}
       id="admin-species"
       aria-labelledby="admin-species-title"
     >
@@ -721,7 +722,9 @@ function SpeciesDetail({
 
   if (state.status === 'loading') {
     return (
-      <section className={`admin-section species-detail-page ${styles.root}`}>
+      <section
+        className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+      >
         {back}
         <PageLoader variant="admin" label={t('loading')} />
       </section>
@@ -735,7 +738,9 @@ function SpeciesDetail({
           ? 'speciesDetailNotFound'
           : 'speciesDetailLoadError';
     return (
-      <section className={`admin-section species-detail-page ${styles.root}`}>
+      <section
+        className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+      >
         {back}
         <div
           className={
@@ -784,7 +789,9 @@ function SpeciesDetail({
   const activeBoxCount = boxes.filter((box) => box.status === 'active').length;
 
   return (
-    <section className={`admin-section species-detail-page ${styles.root}`}>
+    <section
+      className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+    >
       {/* The same page component as the member-facing /species/<id> entry;
           only the Administration shell (layout, back navigation) wraps it. */}
       <SpeciesPageView

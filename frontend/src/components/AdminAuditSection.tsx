@@ -2,6 +2,7 @@ import type { Translator } from '../i18n';
 import type { MeasurementCorrectionHandle } from '../types';
 import AuditJournalView from './AuditJournalView';
 import styles from './AdminAuditSection.module.css';
+import sectionStyles from './AdminSection.module.css';
 
 export default function AdminAuditSection({
   activeOrganizationId,
@@ -16,7 +17,7 @@ export default function AdminAuditSection({
 }) {
   return (
     <section
-      className={`admin-section admin-audit-section admin-audit-page ${styles.root}`}
+      className={`admin-section admin-audit-section admin-audit-page ${styles.root} ${sectionStyles.root}`}
       id="admin-history"
       aria-labelledby="admin-history-title"
     >

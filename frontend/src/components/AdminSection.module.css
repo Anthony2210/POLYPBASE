@@ -1,0 +1,51 @@
+@layer pages {
+  :where(.root):global(.admin-section) {
+    min-width: 0;
+  }
+
+  :where(.root):global(
+    :where(
+      .account-management,
+      .admin-audit-page,
+      .box-inventory-section,
+      .species-admin-section,
+      .species-detail-page
+    )
+  ) {
+    animation: admin-panel-enter var(--transition-page) both;
+  }
+
+  :where(.root) :global(.admin-section-toolbar) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+  }
+
+  :where(.root) :global(.admin-section-count) {
+    color: var(--color-primary-hover);
+    font-size: var(--font-size-ui-075);
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.admin-section-toolbar > .admin-section-count) {
+    margin-inline-end: auto;
+  }
+
+  @keyframes admin-panel-enter {
+    from {
+      opacity: 0;
+      transform: translateX(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  :where(.root) :global(.exchange-heading) {
+    margin: 0;
+    font-size: var(--font-size-ui-100);
+    font-style: italic;
+  }
+}
