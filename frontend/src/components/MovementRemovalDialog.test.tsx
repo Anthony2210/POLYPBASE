@@ -295,6 +295,27 @@ describe('MovementRemovalDialog', () => {
     expect(onApplied).toHaveBeenCalledTimes(1);
   });
 
+  it('hands the request to the parent before sending it', async () => {
+    const order: string[] = [];
+    const onPendingRequest = vi.fn(() => {
+      order.push('kept');
+    });
+    const onApply = vi.fn(() => {
+      order.push('sent');
+      return new Promise<MovementRemovalReceipt>(() => {});
+    });
+    const { unmount } = renderDialog({ onApply, onPendingRequest });
+    await ready();
+    await userEvent.click(submit());
+    unmount();
+    // Kept outside first: an answer lost after unmounting leaves a retry.
+    expect(order).toEqual(['kept', 'sent']);
+    expect(onPendingRequest).toHaveBeenCalledWith({
+      payload: { expected_fingerprint: fp('a'), reason: '' },
+      preview: preview(),
+    });
+  });
+
   it('sends an empty reason when none is given', async () => {
     const { onApply } = renderDialog();
     await ready();

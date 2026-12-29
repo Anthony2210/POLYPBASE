@@ -61,6 +61,8 @@ import {
   type InactiveStatusRepairReceipt,
 } from '../utils/inactiveStatusRepair';
 import {
+  isRemovalReceipt,
+  isUnknownRemovalResult,
   removalKey,
   type MovementRemovalAttempt,
   type MovementRemovalPayload,
@@ -378,7 +380,8 @@ export default function BoxPage({
   } | null>(null);
   const [removalSaved, setRemovalSaved] = useState<number | null>(null);
   // Removal requests sent without a known result, per institution, box and
-  // movement, so a reopened dialog retries the very same request. Memory only.
+  // movement, so a reopened dialog retries the very same request. Each is kept
+  // before it is sent and forgotten only once settled. Memory only.
   const pendingRemovals = useRef(new Map<string, MovementRemovalAttempt>());
   // Moving a movement to another week is offered to Admins on desktop only;
   // Django rechecks the Admin under the box lock.
@@ -1728,13 +1731,26 @@ export default function BoxPage({
             movementId={removalRequest.movementId}
             date={removalRequest.date}
             t={t}
-            onApply={(payload) =>
-              onRemoveMovement(
-                removalRequest.boxId,
-                removalRequest.movementId,
-                payload,
-              )
-            }
+            onApply={(payload) => {
+              const { boxId, movementId } = removalRequest;
+              const key = removalKey(removalRequest);
+              // Settles only this request, also after the dialog is gone; a
+              // later request for the same movement is left alone.
+              const settle = () => {
+                if (pendingRemovals.current.get(key)?.payload === payload)
+                  pendingRemovals.current.delete(key);
+              };
+              return onRemoveMovement(boxId, movementId, payload).then(
+                (receipt) => {
+                  if (isRemovalReceipt(receipt, boxId, movementId)) settle();
+                  return receipt;
+                },
+                (error: unknown) => {
+                  if (!isUnknownRemovalResult(error)) settle();
+                  throw error;
+                },
+              );
+            }}
             onReadBox={() => onRefreshMovementState(removalRequest.boxId)}
             pendingRequest={
               pendingRemovals.current.get(removalKey(removalRequest)) ?? null

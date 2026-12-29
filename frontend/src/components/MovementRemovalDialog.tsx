@@ -19,6 +19,7 @@ import {
 } from '../utils/inactiveStatusRepair';
 import {
   fetchRemovalPreview,
+  isRemovalReceipt,
   isUnknownRemovalResult,
   MOVEMENT_REMOVAL_REASON_MAX_LENGTH,
   movementIsGone,
@@ -55,7 +56,11 @@ export type MovementRemovalDialogProps = {
   onReadBox: () => Promise<BoxDetail>;
   /** A request sent earlier for this movement whose result is still unknown. */
   pendingRequest?: MovementRemovalAttempt | null;
-  /** Keeps, or forgets with null, the request whose result is unknown. */
+  /**
+   * Keeps, or forgets with null, the request whose result is not known yet.
+   * Called before every send: the parent settles that request with Django's
+   * answer even once this dialog is gone.
+   */
   onPendingRequest: (attempt: MovementRemovalAttempt | null) => void;
 };
 
@@ -207,14 +212,13 @@ export default function MovementRemovalDialog({
     const { payload } = request;
     await submit(async () => {
       setApplyFailed(false);
+      // INVARIANT: The request is kept outside the dialog before it is sent,
+      // so an answer lost after the dialog closed still leaves a retry.
+      onPendingRequest(request);
       try {
         const receipt = await onApply(payload);
         if (!mounted.current) return;
-        if (
-          receipt?.box_id !== boxId ||
-          !Array.isArray(receipt.movement_ids) ||
-          !receipt.movement_ids.includes(movementId)
-        )
+        if (!isRemovalReceipt(receipt, boxId, movementId))
           throw new Error('Unexpected movement removal receipt.');
         remember(null);
         onApplied();

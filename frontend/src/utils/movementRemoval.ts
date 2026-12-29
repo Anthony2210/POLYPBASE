@@ -162,6 +162,20 @@ export function isUnknownRemovalResult(error: unknown) {
   );
 }
 
+/** Whether a receipt confirms the removal of this movement from this box. */
+export function isRemovalReceipt(
+  receipt: unknown,
+  boxId: number,
+  movementId: number,
+) {
+  return (
+    isRecord(receipt) &&
+    receipt.box_id === boxId &&
+    Array.isArray(receipt.movement_ids) &&
+    receipt.movement_ids.includes(movementId)
+  );
+}
+
 /** Whether a fresh read of the box no longer holds the movement. */
 export function movementIsGone(
   detail: BoxDetail,

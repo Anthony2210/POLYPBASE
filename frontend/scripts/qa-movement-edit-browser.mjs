@@ -583,3 +583,94 @@ test('refuses a day past the next movement with its date', async () => {
   );
   await editor.getByRole('button', { name: 'Annuler' }).click();
 });
+
+test('keeps a removal sent before the dialog closed and retries it exactly', async () => {
+  await openDetails(boxCode);
+  const before = await boxByCode(boxCode);
+  const target = before.movements.find((movement) =>
+    movement.moved_at.startsWith('2026-10-26'),
+  );
+  assert.ok(target, 'the synthetic movement of 26 Oct. exists');
+  await openRowMenu(/Cabinet 20 C → Cabinet 10 C/);
+  await page
+    .getByRole('menuitem', { name: 'Supprimer le déplacement' })
+    .click();
+  await removeButton().and(page.locator(':enabled')).waitFor();
+  await dialog().getByLabel('Motif (facultatif)').fill('Doublon');
+
+  const apply = `**/movements/${target.id}/removal/apply/`;
+  const sent = [];
+  let arrived;
+  const reached = new Promise((resolve) => {
+    arrived = resolve;
+  });
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  let lost;
+  const answered = new Promise((resolve) => {
+    lost = resolve;
+  });
+  // Django writes the removal while the dialog is gone; its answer is lost.
+  await page.route(
+    apply,
+    async (route) => {
+      sent.push(route.request().postDataJSON());
+      arrived();
+      await gate;
+      await route.fetch();
+      await route.abort('connectionreset');
+      lost();
+    },
+    { times: 1 },
+  );
+  await removeButton().click();
+  await reached;
+  // Narrowed below the desktop width, the box sheet unmounts the dialog.
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  await dialog().waitFor({ state: 'detached' });
+  release();
+  await answered;
+  // Back on desktop the dialog opens again. Its first box read fails too:
+  // only a retry can tell the result.
+  await page.route(`**/api/boxes/${before.id}/`, (route) => route.abort(), {
+    times: 1,
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await dialog()
+    .getByText(
+      'Le résultat de la suppression n’est pas encore connu. Réessayez : la même demande sera renvoyée.',
+    )
+    .waitFor();
+  const reason = dialog().getByLabel('Motif (facultatif)');
+  assert.equal(await reason.inputValue(), 'Doublon');
+  assert.equal(await reason.isDisabled(), true);
+  await page.route(
+    apply,
+    (route) => {
+      sent.push(route.request().postDataJSON());
+      return route.continue();
+    },
+    { times: 1 },
+  );
+  await removeButton('Réessayer').and(page.locator(':enabled')).click();
+  await dialog().waitFor({ state: 'detached' });
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1], sent[0], 'the retry is the same request');
+  assert.equal(sent[0].reason, 'Doublon');
+
+  // Django replayed the first removal: one row is gone, and only that one.
+  const afterRemoval = await boxByCode(boxCode);
+  assert.equal(afterRemoval.movements.length, before.movements.length - 1);
+  assert.deepEqual(
+    afterRemoval.movements.map((movement) => movement.id).sort(),
+    before.movements
+      .map((movement) => movement.id)
+      .filter((id) => id !== target.id)
+      .sort(),
+  );
+  await page
+    .getByRole('row', { name: /Cabinet 20 C → Cabinet 15 C/ })
+    .waitFor();
+});
