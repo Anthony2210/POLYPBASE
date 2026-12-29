@@ -29,6 +29,16 @@
         "3"
       ]
     },
+    "src/components/BoxLifecycleModal.module.css": {
+      "box-shadow": [
+        "inset 0 -2px 0 var(--color-primary)"
+      ]
+    },
+    "src/components/ConfirmActionModal.module.css": {
+      "background": [
+        "rgb(236 243 247 / 82%)"
+      ]
+    },
     "src/components/ErrorBoundary.module.css": {
       "font-size": [
         "1.6rem"
@@ -103,6 +113,11 @@
         "0.8rem",
         "max(4px, var(--label-preview-font-size))",
         "max(4px, var(--label-preview-species-font-size))"
+      ]
+    },
+    "src/components/TabletQrScannerModal.module.css": {
+      "background": [
+        "rgb(12 32 41 / 76%)"
       ]
     },
     "src/components/ZoneProbeCharts.module.css": {
@@ -309,12 +324,7 @@
     },
     "src/styles/components/modals.css": {
       "background": [
-        "rgb(12 32 41 / 76%)",
-        "rgb(236 243 247 / 78%)",
-        "rgb(236 243 247 / 82%)"
-      ],
-      "box-shadow": [
-        "inset 0 -2px 0 var(--color-primary)"
+        "rgb(236 243 247 / 78%)"
       ],
       "z-index": [
         "1000"

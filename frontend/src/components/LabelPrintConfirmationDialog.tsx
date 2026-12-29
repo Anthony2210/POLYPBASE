@@ -6,6 +6,7 @@ import useMutationDialog from '../hooks/useMutationDialog';
 import type { QrLabelItem } from '../utils/qrLabels';
 import ModalPortal from './ModalPortal';
 
+import confirmStyles from './ConfirmActionModal.module.css';
 import styles from './LabelPrintConfirmationDialog.module.css';
 import searchLabelStyles from './SearchLabel.module.css';
 
@@ -78,7 +79,7 @@ export default function LabelPrintConfirmationDialog({
     <ModalPortal>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop dismisses on pointer input; the No button and Escape key also dismiss the dialog. */}
       <div
-        className="modal-backdrop confirm-action-backdrop"
+        className={`modal-backdrop confirm-action-backdrop ${confirmStyles.root}`}
         role="presentation"
         onMouseDown={close}
       >
