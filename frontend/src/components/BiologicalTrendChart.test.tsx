@@ -1079,11 +1079,7 @@ describe('BiologicalTrendChart caller-owned options', () => {
   it('keeps its own legend, scale and markers when the options are absent', () => {
     const { container } = chart({});
 
-    expect(
-      container
-        .querySelector('.bio-trend-legend--footer')
-        ?.hasAttribute('hidden'),
-    ).toBe(false);
+    expect(container.querySelector('.bio-trend-legend--footer')).not.toBeNull();
     expect(container.querySelector('.bio-trend-event-pick')).toBeNull();
     expect(
       container.querySelector('.bio-trend-event')?.hasAttribute('aria-pressed'),
@@ -1117,11 +1113,7 @@ describe('BiologicalTrendChart caller-owned options', () => {
     expect(
       container.querySelectorAll('.bio-trend-dot.is-ephyrae'),
     ).toHaveLength(0);
-    expect(
-      container
-        .querySelector('.bio-trend-legend--footer')
-        ?.hasAttribute('hidden'),
-    ).toBe(true);
+    expect(container.querySelector('.bio-trend-legend--footer')).toBeNull();
   });
 
   it('picks a subculture from its diamond or the keyboard, never from its line', async () => {
@@ -1139,5 +1131,49 @@ describe('BiologicalTrendChart caller-owned options', () => {
     fireEvent.keyDown(marker, { key: 'Enter' });
     fireEvent.keyDown(marker, { key: ' ' });
     expect(onPickEvent.mock.calls).toEqual([['sub-1'], ['sub-1'], ['sub-1']]);
+  });
+
+  it('gives close diamonds separate rows and targets', () => {
+    const onPickEvent = vi.fn();
+    const { container } = chart({
+      onPickEvent,
+      events: [subculture, { ...subculture, id: 'sub-2', date: '2026-01-13' }],
+      startDate: '2025-01-01',
+    });
+    const [first, second] = [
+      ...container.querySelectorAll('.bio-trend-event.is-subculture'),
+    ].map((marker) => marker.querySelector('.bio-trend-event-pick') as Element);
+    const firstTop = Number(first.getAttribute('y'));
+    const secondTop = Number(second.getAttribute('y'));
+    const [upper, lower] =
+      firstTop < secondTop ? [first, second] : [second, first];
+
+    // The rows do not overlap, so each diamond keeps its own target.
+    expect(
+      Number(upper.getAttribute('y')) + Number(upper.getAttribute('height')),
+    ).toBeLessThanOrEqual(Number(lower.getAttribute('y')));
+    // Neither line hit area reaches the diamond rows.
+    for (const line of container.querySelectorAll(
+      '.bio-trend-event.is-subculture .bio-trend-event-hit-area',
+    ))
+      expect(Number(line.getAttribute('y1'))).toBeGreaterThanOrEqual(
+        Number(lower.getAttribute('y')) + Number(lower.getAttribute('height')),
+      );
+    fireEvent.click(first);
+    fireEvent.click(second);
+    expect(onPickEvent.mock.calls).toEqual([['sub-1'], ['sub-2']]);
+  });
+
+  it('selects on a touch tap without opening the tooltip under the finger', () => {
+    const onPickEvent = vi.fn();
+    const { container } = chart({ onPickEvent });
+    const pick = container.querySelector('.bio-trend-event-pick') as Element;
+
+    fireEvent.pointerDown(pick, { pointerType: 'touch' });
+    fireEvent.mouseEnter(pick.closest('.bio-trend-event') as Element);
+    fireEvent.click(pick);
+
+    expect(onPickEvent).toHaveBeenCalledWith('sub-1');
+    expect(container.querySelector('.bio-trend-tooltip.is-pinned')).toBeNull();
   });
 });
