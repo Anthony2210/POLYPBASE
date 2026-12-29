@@ -27,6 +27,7 @@ import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 
 import QrLabel from './QrLabel';
+import qrLabelStyles from './QrLabel.module.css';
 import LabelPrintConfirmationDialog, {
   type LabelPrintConfirmationCopy,
 } from './LabelPrintConfirmationDialog';
@@ -245,7 +246,11 @@ export default function QrLabelModal({
                 {label.strainName ? (
                   <>
                     {' '}
-                    <span className="qr-label__strain">{label.strainName}</span>
+                    <span
+                      className={`qr-label__strain ${qrLabelStyles.strain}`}
+                    >
+                      {label.strainName}
+                    </span>
                   </>
                 ) : null}
               </small>

@@ -81,6 +81,25 @@
         "1.45rem"
       ]
     },
+    "src/components/QrLabel.module.css": {
+      "--qr-label-border": [
+        "#111"
+      ],
+      "background": [
+        "#fff"
+      ],
+      "color": [
+        "#000",
+        "#111",
+        "#4b5563"
+      ],
+      "font-size": [
+        "0.62rem",
+        "0.8rem",
+        "max(4px, var(--label-preview-font-size))",
+        "max(4px, var(--label-preview-species-font-size))"
+      ]
+    },
     "src/components/ZoneProbeCharts.module.css": {
       "border-radius": [
         "50%"
@@ -294,33 +313,6 @@
       ],
       "z-index": [
         "1000"
-      ]
-    },
-    "src/styles/components/qr-label.css": {
-      "--qr-label-border": [
-        "#111"
-      ],
-      "--qr-label-image-size": [
-        "112px",
-        "48px",
-        "58px"
-      ],
-      "--qr-label-padding": [
-        "6px"
-      ],
-      "background": [
-        "#fff"
-      ],
-      "color": [
-        "#000",
-        "#111",
-        "#4b5563"
-      ],
-      "font-size": [
-        "0.62rem",
-        "0.8rem",
-        "max(4px, var(--label-preview-font-size))",
-        "max(4px, var(--label-preview-species-font-size))"
       ]
     },
     "src/styles/components/states.css": {
