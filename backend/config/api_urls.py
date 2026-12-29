@@ -18,6 +18,7 @@ from apps.accounts.api_views import (
     SessionLogoutAPIView,
     UserProfileAPIView,
 )
+from apps.accounts.profile_photo_api import ProfilePhotoAPIView, ProfilePhotoImageView
 from apps.accounts.session_api import (
     ProfileSessionCloseAPIView,
     ProfileSessionListAPIView,
@@ -856,6 +857,12 @@ urlpatterns = [
         name="api_export_measurements_preview",
     ),
     path("profile/", UserProfileAPIView.as_view(), name="api_profile"),
+    path("profile/photo/", ProfilePhotoAPIView.as_view(), name="api_profile_photo"),
+    path(
+        "profile/photo/<uuid:version>/",
+        ProfilePhotoImageView.as_view(),
+        name="api_profile_photo_image",
+    ),
     path(
         "profile/journal/",
         PersonalAuditJournalAPIView.as_view(),
