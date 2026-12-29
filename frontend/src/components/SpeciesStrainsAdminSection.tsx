@@ -80,6 +80,11 @@ import SpeciesPageView from './SpeciesPageView';
 import SpeciesWormsCheckDialog from './SpeciesWormsCheckDialog';
 import StrainEditDialog from './StrainEditDialog';
 import provenanceStyles from './StrainProvenanceFields.module.css';
+import styles from './SpeciesStrainsAdminSection.module.css';
+import feedbackStyles from './SpeciesFeedback.module.css';
+import dialogStyles from './SpeciesDialog.module.css';
+import formStyles from './SpeciesFormDialog.module.css';
+import sectionStyles from './AdminSection.module.css';
 
 const EMPTY_BOX_SUMMARY: SpeciesBoxSummary = {
   boxCount: 0,
@@ -289,7 +294,7 @@ export default function SpeciesStrainsAdminSection({
 
   return (
     <section
-      className="admin-section species-admin-section"
+      className={`admin-section species-admin-section ${styles.root} ${sectionStyles.root}`}
       id="admin-species"
       aria-labelledby="admin-species-title"
     >
@@ -310,7 +315,10 @@ export default function SpeciesStrainsAdminSection({
         </p>
       ) : null}
       {list.status === 'error' || list.status === 'not_found' ? (
-        <div className="species-admin-notice is-error" role="alert">
+        <div
+          className={`species-admin-notice is-error ${feedbackStyles.root}`}
+          role="alert"
+        >
           <p>{t('speciesCatalogLoadError')}</p>
           <button
             className="secondary-button"
@@ -325,7 +333,10 @@ export default function SpeciesStrainsAdminSection({
       {list.status === 'ready' ? (
         <>
           {codeIssues.length ? (
-            <div className="species-code-issues" role="alert">
+            <div
+              className={`species-code-issues ${feedbackStyles.root}`}
+              role="alert"
+            >
               <p>{t('speciesCodeDataIssue')}</p>
               <ul>
                 {codeIssues.map((entry) => (
@@ -398,7 +409,10 @@ export default function SpeciesStrainsAdminSection({
             </div>
           ) : null}
           {boxCollectionStatus === 'error' ? (
-            <div className="species-admin-notice is-error" role="alert">
+            <div
+              className={`species-admin-notice is-error ${feedbackStyles.root}`}
+              role="alert"
+            >
               <p>{t('boxCollectionLoadError')}</p>
               <button
                 className="secondary-button"
@@ -708,7 +722,9 @@ function SpeciesDetail({
 
   if (state.status === 'loading') {
     return (
-      <section className="admin-section species-detail-page">
+      <section
+        className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+      >
         {back}
         <PageLoader variant="admin" label={t('loading')} />
       </section>
@@ -722,13 +738,15 @@ function SpeciesDetail({
           ? 'speciesDetailNotFound'
           : 'speciesDetailLoadError';
     return (
-      <section className="admin-section species-detail-page">
+      <section
+        className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+      >
         {back}
         <div
           className={
             state.status === 'not_found'
-              ? 'species-admin-notice'
-              : 'species-admin-notice is-error'
+              ? `species-admin-notice ${feedbackStyles.root}`
+              : `species-admin-notice is-error ${feedbackStyles.root}`
           }
           role="alert"
         >
@@ -771,7 +789,9 @@ function SpeciesDetail({
   const activeBoxCount = boxes.filter((box) => box.status === 'active').length;
 
   return (
-    <section className="admin-section species-detail-page">
+    <section
+      className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+    >
       {/* The same page component as the member-facing /species/<id> entry;
           only the Administration shell (layout, back navigation) wraps it. */}
       <SpeciesPageView
@@ -825,7 +845,10 @@ function SpeciesDetail({
         t={t}
       />
       {createdCode !== undefined && !isUpdated ? (
-        <p className="species-detail-message" role="status">
+        <p
+          className={`species-detail-message ${feedbackStyles.root}`}
+          role="status"
+        >
           {createdCode
             ? renderTemplate(t('speciesDetailCreated'), {
                 code: <strong>{createdCode}</strong>,
@@ -1393,7 +1416,7 @@ export function SpeciesFormDialog({
         <section
           ref={dialogRef}
           aria-busy={isBusy}
-          className="box-dialog species-form-dialog"
+          className={`box-dialog species-form-dialog ${dialogStyles.root} ${formStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -1703,7 +1726,10 @@ export function SpeciesFormDialog({
               ) : null}
 
               {feedback ? (
-                <div className="species-admin-notice is-existing" role="alert">
+                <div
+                  className={`species-admin-notice is-existing ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{feedback.content}</p>
                   {feedback.action ? (
                     <button
@@ -2179,7 +2205,7 @@ export function StrainCreateDialog({
         <section
           ref={dialogRef}
           aria-busy={isBusy}
-          className="box-dialog species-form-dialog strain-create-dialog"
+          className={`box-dialog species-form-dialog strain-create-dialog ${dialogStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="strain-create-title"
@@ -2214,7 +2240,10 @@ export function StrainCreateDialog({
                 </p>
               ) : null}
               {locations.status === 'error' ? (
-                <div className="species-admin-notice is-error" role="alert">
+                <div
+                  className={`species-admin-notice is-error ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{t('speciesStrainLocationsError')}</p>
                   <button
                     className="secondary-button"
@@ -2467,7 +2496,10 @@ export function StrainCreateDialog({
               </fieldset>
 
               {feedback?.content ? (
-                <div className="species-admin-notice is-existing" role="alert">
+                <div
+                  className={`species-admin-notice is-existing ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{feedback.content}</p>
                   {feedback.link ? (
                     <button

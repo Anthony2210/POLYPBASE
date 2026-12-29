@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { globalSelectorText } from './css-module-text.mjs';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
 
 import vm from 'node:vm';
@@ -979,7 +980,9 @@ test('species without a resolvable code share one compact alert; each stays open
   });
   const alerts = h.view.nodes.filter((node) => node.props.role === 'alert');
   assert.equal(alerts.length, 1, 'one alert, not one banner per Species');
-  assert.equal(alerts[0].props.className, 'species-code-issues');
+  assert.ok(
+    alerts[0].props.className.split(/\s+/).includes('species-code-issues'),
+  );
   assert.equal(
     alerts.filter((node) => /speciesCodeDataIssue/.test(nodeText(node))).length,
     1,
@@ -2038,8 +2041,8 @@ test('creation: explicit WoRMS selection, generated code shown on the new detail
   assert.match(h.text(), /ACO/);
   assert.match(h.text(), /speciesDetailCreated/);
   assert.ok(
-    h.view.nodes.some(
-      (node) => node.props.className === 'species-detail-message',
+    h.view.nodes.some((node) =>
+      node.props.className?.split(/\s+/).includes('species-detail-message'),
     ),
   );
 });
@@ -3688,7 +3691,9 @@ test('catalog has one Inventory Dates cell with scientific bounds, active totals
 });
 
 test('Species styling reuses Inventory reference links, dates and hover without selection', () => {
-  const css = read('../src/styles/pages/administration.css');
+  const css = globalSelectorText(
+    read('../src/components/SpeciesStrainsAdminSection.module.css'),
+  );
   const tableCss = read('../src/styles/components/inventory-table.css');
   assert.match(
     section,
@@ -3697,7 +3702,11 @@ test('Species styling reuses Inventory reference links, dates and hover without 
   assert.match(section, /className="box-inventory-cell box-inventory-dates"/);
   assert.match(
     tableCss,
-    /\.box-inventory-row:hover,\s*\.species-list-row:hover\s*\{\s*background: var\(--color-surface-subtle\)/,
+    /\.box-inventory-row:hover\s*\{\s*background: var\(--color-surface-subtle\)/,
+  );
+  assert.match(
+    css,
+    /\.species-list-row:hover\s*\{\s*background: var\(--color-surface-subtle\)/,
   );
   assert.doesNotMatch(css, /\.species-list-row\.is-selected/);
   assert.match(

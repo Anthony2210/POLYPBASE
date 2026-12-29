@@ -1,0 +1,8 @@
+@layer pages {
+  :where(.root):global(.sharing-actions) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+}
