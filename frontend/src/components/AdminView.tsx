@@ -89,6 +89,7 @@ import SkeletonRows from './SkeletonRows';
 import SpeciesStrainsAdminSection from './SpeciesStrainsAdminSection';
 import { userCanAccessAdministration } from '../utils/profilePermissions';
 import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
+import type { SpeciesCodeChangeApplied } from '../utils/speciesCodeChange';
 import sectionNavStyles from './AdminSectionNav.module.css';
 import styles from './AdminView.module.css';
 import invitationStyles from './AccountInvitationsPanel.module.css';
@@ -1025,6 +1026,7 @@ export default function AdminView({
   onOpenMemberSpecies,
   onCloseSpecies,
   onCreateBoxForStrain,
+  onSpeciesCodeChanged,
   t,
   zones,
 }: {
@@ -1039,6 +1041,7 @@ export default function AdminView({
   onCloseSpecies: () => void;
   // Continues a Strain creation with the existing New Box form (absent: no offer).
   onCreateBoxForStrain?: (strainId: number) => void;
+  onSpeciesCodeChanged?: (applied: SpeciesCodeChangeApplied) => void;
   onOpenBoxByCode: (code: string) => void;
   // Only the species catalogue uses the complete institutional box collection.
   boxes: BoxItem[];
@@ -1170,6 +1173,7 @@ export default function AdminView({
               onOpenZone={onOpenZone}
               onBack={onCloseSpecies}
               onCreateBox={onCreateBoxForStrain}
+              onSpeciesCodeChanged={onSpeciesCodeChanged}
               boxTableVersion={speciesBoxTableVersion}
               t={t}
             />

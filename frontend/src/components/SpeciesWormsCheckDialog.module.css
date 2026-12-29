@@ -36,4 +36,8 @@
     color: var(--color-ink-soft);
     font-size: var(--font-size-ui-082);
   }
+
+  .suggestionAction {
+    margin-top: var(--space-2);
+  }
 }

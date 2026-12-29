@@ -59,7 +59,7 @@ export const retainedPr2Copy = Object.freeze({
     ]),
   ),
   ...Object.fromEntries(
-    ['csvErrorPermission', 'speciesCodeChangeForbidden'].map((key) => [
+    ['csvErrorPermission'].map((key) => [
       key,
       'Legacy permission copy; retain pending permission-copy review.',
     ]),

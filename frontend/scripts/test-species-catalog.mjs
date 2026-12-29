@@ -638,6 +638,9 @@ const NESTED = new Set([
   'SpeciesDetail',
   'StrainMetadata',
   'SpeciesPageView',
+  'SheetHeader',
+  'SheetHeaderField',
+  'SheetHeaderMore',
   'SpeciesStrainsPanel',
   'StrainItem',
   'SpeciesFormDialog',
@@ -789,6 +792,25 @@ async function mount({
           (nodeText(node).includes(label) ||
             node.props['aria-label'] === label),
       );
+    },
+    headerMenu() {
+      const more = view.byClass('species-header-more');
+      if (!more) return undefined;
+      return more
+        .querySelectorAll('*')
+        .find((node) => node.type?.name === 'RowActionMenu');
+    },
+    headerMenuItem(label) {
+      const menu = api.headerMenu();
+      return menu?.props.actions?.find((item) => item.label === label);
+    },
+    clickHeaderAction(label) {
+      const menu = api.headerMenu();
+      const item = menu?.props.actions?.find((entry) => entry.label === label);
+      assert.ok(item, `Missing header menu action ${label}`);
+      menu.props.onAction(item.action);
+      view.setProps({});
+      renderLeaves();
     },
     get input() {
       return view.nodes.find(
@@ -1086,40 +1108,35 @@ test('profile detail is an entity page: name with its code, WoRMS link, strains,
   );
   // The Administration entry renders the same page component as /species/<id>.
   const page = h.view.byClass('species-page');
-  const header = h.view.byClass('species-page-header');
+  const header = h.view.nodes.find((node) => node.type === 'header');
   assert.ok(page && header, 'the shared SpeciesPageView header is rendered');
   // The old entity-header markup and its eyebrow are gone.
   assert.equal(h.view.byClass('entity-header'), undefined);
   assert.equal(h.view.byClass('box-page-label'), undefined);
   assert.equal(h.view.byClass('species-sheet-hero'), undefined);
-  // The institutional code sits beside the scientific name, in the title itself.
+  // Scientific name as h1, species code directly below in the header identity.
   const title = h.view.nodes.find((node) => node.type === 'h1');
-  assert.equal(flatText(title), 'Cassiopea andromeda CAN');
+  assert.equal(flatText(title), 'Cassiopea andromeda');
+  assert.equal(flatText(h.view.byClass('species-page-code')), 'CAN');
   assert.equal(
     header.querySelectorAll('*').filter((node) => node.type === 'a')[0].props
       .href,
     listResponse.institution_species[0].worms_url,
   );
-  // No separate identification card, definition list or code row in the header.
+  // SheetHeader fields carry counts and WoRMS reference.
   assert.equal(
     header.querySelectorAll('*').filter((node) => node.type === 'dl').length,
-    0,
+    1,
   );
   // The complete scoped result is independent of the global box collection.
   assert.doesNotMatch(h.text(), /createBoxActiveBoxes/);
-  assert.match(nodeText(header), /0 commonBoxCountPlural/);
+  assert.match(nodeText(header), /adminLabActiveBoxes 0/);
+  assert.match(nodeText(header), /speciesPageInactiveBoxes 0/);
   // Only the operational box-usability note is shown, in the opened strain;
   // a missing owning institution is not reported on the institutional sheet.
   assert.doesNotMatch(h.text(), /speciesCatalogNotBoxUsable/);
   assert.doesNotMatch(h.text(), /speciesStrainUnowned|Unowned|propriétaire/);
-  assert.equal(
-    h.view.nodes.filter(
-      (node) =>
-        node.type === 'button' &&
-        nodeText(node).includes('speciesDetailIdentification'),
-    ).length,
-    1,
-  );
+  assert.ok(h.headerMenuItem('speciesPageEditName'));
   assert.equal(
     h.view.nodes.filter((node) => node.type === 'input').length,
     0,
@@ -1171,7 +1188,7 @@ test('a strain shows its recorded biological provenance only when the server pro
   );
   // Distinct locations are never merged into one origin in the header.
   assert.doesNotMatch(
-    nodeText(h.view.byClass('species-page-header')),
+    nodeText(h.view.nodes.find((node) => node.type === 'header')),
     /Provenance/,
   );
   // Every section is already visible; an absent country stays explicitly unrecorded.
@@ -1211,11 +1228,8 @@ test('strain creation and eligible heading actions do not depend on a WoRMS refe
       ),
     );
     assert.equal(h.button('speciesStrainNew').props.disabled, false);
-    assert.notEqual(
-      h.button('speciesDetailIdentification').props.disabled,
-      true,
-    );
-    h.click(h.button('speciesDetailIdentification'));
+    assert.notEqual(h.headerMenuItem('speciesPageEditName')?.disabled, true);
+    h.clickHeaderAction('speciesPageEditName');
     assert.equal(h.input.props.value, 'Cassiopea andromeda');
     h.click(h.view.byClass('box-dialog-close'));
     const actions = h.view.nodes.filter(
@@ -1264,10 +1278,7 @@ test('missing or malformed institutional AAA and forbidden detail block strain c
       h.button('speciesStrainNew').props['aria-describedby'],
       'species-code-issue',
     );
-    assert.notEqual(
-      h.button('speciesDetailIdentification').props.disabled,
-      true,
-    );
+    assert.notEqual(h.headerMenuItem('speciesPageEditName')?.disabled, true);
     assert.match(
       h.text(),
       code
@@ -1277,7 +1288,7 @@ test('missing or malformed institutional AAA and forbidden detail block strain c
     h.button('speciesStrainNew').props.onClick();
     await h.view.settle();
     assert.equal(strainDialog(h), undefined);
-    h.click(h.button('speciesDetailIdentification'));
+    h.clickHeaderAction('speciesPageEditName');
     assert.equal(h.input.props.value, 'Uncoded species');
     assert.equal(
       h.writes.length,
@@ -1344,10 +1355,7 @@ for (const [speciesId, extra, strains, ready] of [
       ),
       false,
     );
-    assert.notEqual(
-      h.button('speciesDetailIdentification').props.disabled,
-      true,
-    );
+    assert.notEqual(h.headerMenuItem('speciesPageEditName')?.disabled, true);
     assert.equal(h.button('speciesStrainNew').props.disabled, !ready);
     if (!ready) {
       assert.equal(
@@ -1375,7 +1383,7 @@ for (const [speciesId, extra, strains, ready] of [
       h.click(h.view.byClass('box-dialog-close'));
       assert.equal(strainDialog(h), undefined);
     }
-    h.click(h.button('speciesDetailIdentification'));
+    h.clickHeaderAction('speciesPageEditName');
     assert.equal(
       h.input.props.value,
       'Acromitus hardenbergi',
@@ -1414,7 +1422,7 @@ test('existing species: explicit identification save associates and updates the 
       [strain(42, 'AFL-TAI-1')],
     ),
   );
-  h.click(h.button('speciesDetailIdentification'));
+  h.clickHeaderAction('speciesPageEditName');
   h.type('Acromitus maculosus');
   h.click(h.submitButton);
   assert.deepEqual(
@@ -1442,8 +1450,9 @@ test('existing species: explicit identification save associates and updates the 
   assert.equal(h.input, undefined, 'dialog closed');
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Acromitus maculosus AFL',
+    'Acromitus maculosus',
   );
+  assert.equal(flatText(h.view.byClass('species-page-code')), 'AFL');
   assert.match(h.text(), /AFL-TAI-1/, 'strains are kept');
   assert.equal(
     h.button('speciesStrainNew').props.disabled,
@@ -1456,7 +1465,7 @@ test('existing species: explicit identification save associates and updates the 
     'the saved profile is displayed without a reread',
   );
   // The page now edits the established profile with its revision.
-  h.click(h.button('speciesDetailIdentification'));
+  h.clickHeaderAction('speciesPageEditName');
   h.type('Acromitus flagellatus');
   h.click(h.submitButton);
   assert.equal(h.writes[1].path, `${LIST_PATH}41/`);
@@ -1480,7 +1489,7 @@ test('existing species: a prefilled WoRMS reference is kept and a concurrent ass
       }),
     ),
   );
-  h.click(h.button('speciesDetailIdentification'));
+  h.clickHeaderAction('speciesPageEditName');
   assert.match(h.text(), /135306/);
   h.enter();
   await h.respond(WORMS_PATH, {
@@ -1523,7 +1532,7 @@ test('existing species: a prefilled WoRMS reference is kept and a concurrent ass
   assert.match(h.text(), /speciesEditStale/);
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Aurelia aurita AUR',
+    'Aurelia aurita',
     'no partial update',
   );
   h.click(h.button('reloadAction'));
@@ -1549,7 +1558,7 @@ for (const [status, body, key] of [
       HISTORICAL_PATH(7),
       detailOf(historical(7, 'Aurelia aurita', { species_code: 'AUR' })),
     );
-    h.click(h.button('speciesDetailIdentification'));
+    h.clickHeaderAction('speciesPageEditName');
     h.type('Aurelia coerulea');
     h.click(h.submitButton);
     await h.answer(0, null, {
@@ -1559,7 +1568,7 @@ for (const [status, body, key] of [
     assert.ok(h.input, 'values kept after a refusal');
     assert.equal(
       flatText(h.view.nodes.find((node) => node.type === 'h1')),
-      'Aurelia aurita AUR',
+      'Aurelia aurita',
     );
   });
 }
@@ -1570,7 +1579,7 @@ test('existing species: a late save after an institution change cannot publish i
     HISTORICAL_PATH(7),
     detailOf(historical(7, 'Aurelia aurita', { species_code: 'AUR' })),
   );
-  h.click(h.button('speciesDetailIdentification'));
+  h.clickHeaderAction('speciesPageEditName');
   h.type('Aurelia coerulea');
   h.click(h.submitButton);
   h.view.setProps({ organizationId: 2 });
@@ -1590,7 +1599,7 @@ test('existing species: a late save after an institution change cannot publish i
   );
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Other institution name OTH',
+    'Other institution name',
   );
   assert.doesNotMatch(h.text(), /Aurelia coerulea/);
 });
@@ -2242,7 +2251,7 @@ async function openEdit(
     `/api/admin/institution-species/${item.id}/`,
     detailOf(item, [strain(10, 'AUR-FRA-1')]),
   );
-  h.click(h.button('speciesDetailIdentification'));
+  h.clickHeaderAction('speciesPageEditName');
   return h;
 }
 
@@ -2280,8 +2289,9 @@ test('edit: prefilled, unchanged cannot be saved, manual correction requires rem
   );
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Aurelia coerulea AUR',
+    'Aurelia coerulea',
   );
+  assert.equal(flatText(h.view.byClass('species-page-code')), 'AUR');
   assert.doesNotMatch(h.text(), /speciesDetailUpdated/);
   assert.equal(h.button('speciesCodeChangeOpen'), undefined);
   assert.ok(
@@ -2311,7 +2321,7 @@ test('edit: an invalid scientific name is explained locally and never sent', asy
 
 test('existing species: edit validates the normalized name before PATCH', async () => {
   const h = await openCompatibility();
-  h.click(h.button('speciesDetailIdentification'));
+  h.clickHeaderAction('speciesPageEditName');
   assert.equal(
     h.input.props.maxLength,
     undefined,
@@ -2346,7 +2356,7 @@ test('existing species: edit validates the normalized name before PATCH', async 
 for (const kind of ['profile', 'historical']) {
   test(`${kind} edit: the WoRMS retry cannot send an invalid name`, async () => {
     const h = kind === 'profile' ? await openEdit() : await openCompatibility();
-    if (kind === 'historical') h.click(h.button('speciesDetailIdentification'));
+    if (kind === 'historical') h.clickHeaderAction('speciesPageEditName');
     h.type('Aurelia coerulea');
     h.enter();
     await h.respond(WORMS_PATH, {
@@ -2494,10 +2504,7 @@ for (const [code, allowed, issue] of [
     const h = await mount({ target: { kind: 'profile', id: 41 } });
     await h.respond(`${LIST_PATH}41/`, resolvedProfile(extra));
     assert.equal(h.button('speciesStrainNew').props.disabled, !allowed);
-    assert.notEqual(
-      h.button('speciesDetailIdentification').props.disabled,
-      true,
-    );
+    assert.notEqual(h.headerMenuItem('speciesPageEditName')?.disabled, true);
     if (!allowed) {
       h.button('speciesStrainNew').props.onClick();
       await h.view.settle();
@@ -2507,7 +2514,7 @@ for (const [code, allowed, issue] of [
         'the handler also blocks a non-ready profile',
       );
     }
-    h.click(h.button('speciesDetailIdentification'));
+    h.clickHeaderAction('speciesPageEditName');
     assert.equal(
       h.input.props.value,
       'Aurelia aurita',
@@ -2566,7 +2573,7 @@ for (const [language, catalog, notice] of [
     };
     const h = await openCompatibility({}, { language, t });
     assert.doesNotMatch(h.text(), notice);
-    assert.ok(h.button(catalog.speciesDetailIdentification));
+    assert.ok(h.headerMenuItem(catalog.speciesPageEditName));
     assert.equal(h.writes.length, 0);
   });
 }
@@ -2578,7 +2585,7 @@ test('old URL reload fetches the linked profile before showing its local name an
   });
   assert.equal(h.env.requests.at(-1).path, `${LIST_PATH}41/?include=box_table`);
   assert.equal(h.input, undefined);
-  assert.equal(h.button('speciesDetailIdentification'), undefined);
+  assert.equal(h.headerMenu(), undefined);
   assert.equal(
     h.view.nodes.find((node) => node.type === 'h1'),
     undefined,
@@ -2589,10 +2596,11 @@ test('old URL reload fetches the linked profile before showing its local name an
   );
   assert.equal(
     flatText(h.view.nodes.find((node) => node.type === 'h1')),
-    'Aurelia localis AUR',
+    'Aurelia localis',
   );
+  assert.equal(flatText(h.view.byClass('species-page-code')), 'AUR');
   assert.equal(h.writes.length, 0, 'following an alias is read-only');
-  h.click(h.button('speciesDetailIdentification'));
+  h.clickHeaderAction('speciesPageEditName');
   assert.equal(h.input.props.value, 'Aurelia localis');
   h.type('Aurelia coerulea');
   h.click(h.submitButton);
@@ -4006,10 +4014,10 @@ test('the header keeps counts but never promotes shared strain provenance to the
       box(3, 'CAN-BRE-2.002', 11),
     ],
   });
-  const context = flatText(h.view.byClass('species-page-summary'));
-  assert.match(context, /2 speciesCatalogStrains/);
-  assert.match(context, /3 commonBoxCountPlural/);
-  assert.match(context, /speciesPageActiveOther/);
+  const context = flatText(h.view.byClass('species-page-fields'));
+  assert.match(context, /taxonomyStrains 2/);
+  assert.match(context, /adminLabActiveBoxes 3/);
+  assert.match(context, /speciesPageInactiveBoxes 0/);
   assert.doesNotMatch(
     context,
     /Origin:|Rade de Brest|speciesStrainRecordedProvenance/,
@@ -4024,21 +4032,24 @@ test('the header keeps counts but never promotes shared strain provenance to the
     'Rade de Brest',
     'Rade de Brest',
   ]);
-  // Header actions on the right, all in the existing secondary-button style.
-  // The WoRMS check is offered because this profile has a WoRMS reference.
+  // Header actions on the right: Add strain button + horizontal "..." menu.
   const actions = h.view
     .byClass('species-page-actions')
     .querySelectorAll('*')
     .filter((node) => node.type === 'button');
-  assert.deepEqual(actions.map(nodeText), [
-    'speciesStrainNew',
-    'speciesDetailIdentification',
-    'speciesWormsCheckAction',
-  ]);
+  assert.deepEqual(actions.map(nodeText), ['speciesStrainNew']);
   assert.deepEqual(
     actions.map((node) => node.props.className.split(' ')[0]),
-    ['secondary-button', 'secondary-button', 'secondary-button'],
+    ['secondary-button'],
   );
+  const menu = h.headerMenu();
+  assert.ok(menu, 'the header more-actions menu is rendered');
+  assert.equal(menu.props.orientation, 'horizontal');
+  assert.deepEqual(plain(menu.props.actions.map((item) => item.label)), [
+    'speciesPageEditName',
+    'speciesCodeChangeAction',
+    'speciesWormsCheckAction',
+  ]);
 });
 
 test('boxed strains stay first; boxless strains share one compact group', async () => {
