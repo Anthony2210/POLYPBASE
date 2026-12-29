@@ -196,6 +196,18 @@ export function correctableLifecycleMovement(
 }
 
 /**
+ * Whether correcting this movement needs an Admin on desktop: every movement
+ * but the box's latest one, whatever its kind. The one rule to offer, open
+ * and save a correction.
+ */
+export function needsAdminDesktopAccess(
+  box: BoxItem | BoxDetail,
+  movement: BoxMovement,
+) {
+  return latestPersistedMovement(box)?.id !== movement.id;
+}
+
+/**
  * The newest recorded movement can be offered for correction in history.
  * With `anotherWeek` (an Admin on desktop), every movement whose date the
  * server could correct is offered too, for a move to another week.
@@ -214,7 +226,7 @@ export function correctableHistoryMovements(
     ...offered,
     ...box.movements.filter(
       (movement) =>
-        movement.id !== latest?.id &&
+        needsAdminDesktopAccess(box, movement) &&
         movementCorrectionCapabilities(box, movement).date,
     ),
   ];

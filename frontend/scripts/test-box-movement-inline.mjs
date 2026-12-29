@@ -1728,6 +1728,61 @@ for (const [label, lost] of [
   });
 }
 
+test('a movement followed by a reactivation follows one rule to offer, open and save', async () => {
+  const followed = box({
+    movements: [
+      movement({ id: 11, revision: 3, moved_at: '2026-05-04T10:00:00Z' }),
+      movement({
+        id: 12,
+        kind: 'reactivation',
+        moved_at: '2026-06-01T10:00:00Z',
+        from_thermal_zone: destination,
+      }),
+    ],
+  });
+  // Only the latest movement overall is offered without Admin desktop access.
+  assert.deepEqual(
+    plain(helpers.correctableHistoryMovements(followed).map((row) => row.id)),
+    [12],
+  );
+  const h = editorHarness({ box: followed, allowAnotherWeek: true });
+  h.openMovement(11);
+  h.change('date', '2026-05-05');
+  assert.equal(saveButton(h).props.disabled, false);
+  h.setProps({ isDesktop: false });
+  h.flush();
+  assert.equal(h.field('date').props.value, '2026-05-05');
+  assert.match(nodeTexts(h), new RegExp(h.t('movementAdminDesktopOnlyNote')));
+  assert.equal(saveButton(h).props.disabled, true);
+  h.submit();
+  await h.settle();
+  assert.equal(h.calls.length, 0);
+});
+
+test('a latest-movement draft is reviewed again once a newer movement exists', () => {
+  const h = editorHarness();
+  h.openMovement();
+  h.change('notes', 'Typed note');
+  assert.equal(saveButton(h).props.disabled, false);
+  // A reactivation recorded meanwhile: the draft is no longer the latest one.
+  h.setProps({
+    box: box({
+      movements: [
+        movement(),
+        movement({
+          id: 13,
+          kind: 'reactivation',
+          moved_at: '2026-07-20T10:00:00Z',
+          from_thermal_zone: destination,
+        }),
+      ],
+    }),
+  });
+  h.flush();
+  assert.equal(h.field('notes').props.value, 'Typed note');
+  assert.equal(saveButton(h).props.disabled, true);
+});
+
 test('a day in another week is blocked once the user is no longer an Admin', async () => {
   const h = adminDesktop();
   h.openMovement();

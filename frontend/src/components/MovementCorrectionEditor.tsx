@@ -13,9 +13,9 @@ import {
   formatMovementTimestamp,
   isAnotherParisWeek,
   isCalendarDay,
-  isLifecycleMovement,
   latestPersistedMovement,
   movementCorrectionCapabilities,
+  needsAdminDesktopAccess,
   movementCorrectionError,
   movementCorrectionErrorCode,
   movementKindKey,
@@ -65,7 +65,10 @@ type MovementDraft = {
     to_thermal_zone: NonNullable<BoxMovement['to_thermal_zone']>;
   };
   capabilities: ReturnType<typeof movementCorrectionCapabilities>;
-  /** Opened on an older movement: its staleness is checked by its own ID. */
+  /**
+   * Opened on a movement other than the latest one overall: saving needs an
+   * Admin on desktop, and its staleness is checked by its own ID.
+   */
   byId: boolean;
   /** Opened by an Admin on desktop: the day and time fields, kept for the draft's life. */
   split: boolean;
@@ -135,17 +138,15 @@ function MovementCorrectionState({
   }, []);
 
   const displayedBox = refreshed?.base === box ? refreshed.detail : box;
+  // A draft of the latest movement is checked against the latest movement
+  // overall, the rule that offered it: anything newer asks for a review.
   const draftReference = draft
     ? draft.byId
       ? latestPersistedMovement(
           displayedBox,
           (entry) => entry.id === draft.movement.id,
         )
-      : latestPersistedMovement(
-          displayedBox,
-          (entry) =>
-            isLifecycleMovement(draft.movement) || !isLifecycleMovement(entry),
-        )
+      : latestPersistedMovement(displayedBox)
     : null;
   const draftChanged = Boolean(
     draft &&
@@ -223,14 +224,10 @@ function MovementCorrectionState({
     )
       return;
     focusOnOpen.current = true;
-    const latest = latestPersistedMovement(
-      displayedBox,
-      (entry) => isLifecycleMovement(target) || !isLifecycleMovement(entry),
-    );
     setDraft({
       movement: { ...target, to_thermal_zone: destination },
       capabilities: targetCapabilities,
-      byId: latest?.id !== target.id,
+      byId: needsAdminDesktopAccess(displayedBox, target),
       split: Boolean(allowAnotherWeek && isDesktop && targetCapabilities.date),
       day: toParisMovementInput(target.moved_at)?.slice(0, 10) ?? '',
       clock: toParisMovementInput(target.moved_at)?.slice(11) ?? '',
