@@ -4033,11 +4033,17 @@ test('the header keeps counts but never promotes shared strain provenance to the
   assert.deepEqual(actions.map(nodeText), [
     'speciesStrainNew',
     'speciesDetailIdentification',
+    'speciesCodeChangeAction',
     'speciesWormsCheckAction',
   ]);
   assert.deepEqual(
     actions.map((node) => node.props.className.split(' ')[0]),
-    ['secondary-button', 'secondary-button', 'secondary-button'],
+    [
+      'secondary-button',
+      'secondary-button',
+      'secondary-button',
+      'secondary-button',
+    ],
   );
 });
 
