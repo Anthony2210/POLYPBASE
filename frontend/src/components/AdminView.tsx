@@ -93,6 +93,8 @@ import sectionNavStyles from './AdminSectionNav.module.css';
 import styles from './AdminView.module.css';
 import invitationStyles from './AccountInvitationsPanel.module.css';
 import memberTableStyles from './MemberTable.module.css';
+import sectionStyles from './AdminSection.module.css';
+import adminFormStyles from './AdminForm.module.css';
 
 export type { MeasurementCorrectionHandle } from '../types';
 
@@ -554,7 +556,7 @@ function AccountManagementSection({
 
   return (
     <section
-      className={`admin-section account-management ${styles.root}`}
+      className={`admin-section account-management ${styles.root} ${sectionStyles.root}`}
       id="admin-accounts"
       aria-labelledby="admin-accounts-title"
     >
@@ -673,7 +675,9 @@ function AccountManagementSection({
                   }}
                 />
                 {formFieldErrors.email ? (
-                  <small className="member-field-error">
+                  <small
+                    className={`member-field-error ${adminFormStyles.root}`}
+                  >
                     {formFieldErrors.email}
                   </small>
                 ) : null}
@@ -701,7 +705,9 @@ function AccountManagementSection({
                   ))}
                 </select>
                 {formFieldErrors.email_language ? (
-                  <small className="member-field-error">
+                  <small
+                    className={`member-field-error ${adminFormStyles.root}`}
+                  >
                     {formFieldErrors.email_language}
                   </small>
                 ) : null}

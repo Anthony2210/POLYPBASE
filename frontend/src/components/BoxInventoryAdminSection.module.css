@@ -17,57 +17,16 @@
     gap: var(--space-2);
   }
 
-  :where(.root) :global(.box-inventory-todo-group-header) {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  :where(.root) :global(.box-inventory-todo-group-header h3) {
-    margin: 0;
-    color: var(--color-ink);
-    font-size: var(--font-size-ui-090);
-    font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-heading);
-  }
-
-  :where(.root) :global(.box-inventory-todo-group-count) {
-    display: inline-flex;
-    min-width: 24px;
-    min-height: 22px;
-    padding: 0 var(--space-2);
-    align-items: center;
-    justify-content: center;
-    color: var(--color-ink);
-    font-size: var(--font-size-ui-072);
-    font-weight: var(--font-weight-bold);
-    font-variant-numeric: tabular-nums;
-    background: var(--color-warning-soft);
-    border-radius: var(--radius-pill);
-  }
-
-  :where(.root) :global(.box-inventory-todo-group-count.is-unlocated) {
-    color: var(--color-primary-hover);
-    background: var(--color-primary-soft);
-  }
-
-  :where(.root) :global(.box-inventory-list.is-todo-pending) {
+  :where(.root) :global(.box-inventory-list.is-todo) {
     --inventory-columns: minmax(164px, 1.3fr) minmax(132px, 0.9fr)
-      minmax(176px, 1.05fr) minmax(112px, 0.8fr) minmax(144px, auto);
-    --inventory-min-width: 760px;
+      minmax(176px, 1.05fr) minmax(112px, 0.8fr) 196px;
+    --inventory-min-width: 812px;
   }
 
-  :where(.root)
-    :global(.box-inventory-list.is-todo-pending.has-selection-column) {
+  :where(.root) :global(.box-inventory-list.is-todo.has-selection-column) {
     --inventory-columns: 32px minmax(164px, 1.3fr) minmax(132px, 0.9fr)
-      minmax(176px, 1.05fr) minmax(112px, 0.8fr) minmax(144px, auto);
-    --inventory-min-width: 792px;
-  }
-
-  :where(.root) :global(.box-inventory-list.is-todo-unlocated) {
-    --inventory-columns: minmax(180px, 1.4fr) minmax(184px, 1.1fr)
-      minmax(120px, 0.85fr) minmax(188px, auto);
-    --inventory-min-width: 700px;
+      minmax(176px, 1.05fr) minmax(112px, 0.8fr) 196px;
+    --inventory-min-width: 844px;
   }
 
   :where(.root) :global(.box-inventory-actions.is-direct-action) {
@@ -77,18 +36,7 @@
 
   :where(.root)
     :global(
-      .box-inventory-list.is-todo-pending
-        .box-inventory-table-head
-        span:last-child
-    ) {
-    justify-content: flex-end;
-  }
-
-  :where(.root)
-    :global(
-      .box-inventory-list.is-todo-unlocated
-        .box-inventory-table-head
-        span:last-child
+      .box-inventory-list.is-todo .box-inventory-table-head span:last-child
     ) {
     justify-content: flex-end;
   }

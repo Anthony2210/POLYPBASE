@@ -58,6 +58,8 @@ import BoxInventorySuggestion from './BoxInventorySuggestion';
 import styles from './BoxInventoryAdminSection.module.css';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import PolypbaseIcon from './PolypbaseIcon';
+import sectionStyles from './AdminSection.module.css';
+import GroupHeading, { GroupHeadingCount } from './GroupHeading';
 import SegmentedControl from './SegmentedControl';
 import {
   EmptyState,
@@ -1013,63 +1015,61 @@ export default function BoxInventoryAdminSection({
               </span>
             )}
           </div>
-          {rowMode !== 'unlocated' ? (
-            <div
-              className="box-inventory-cell box-inventory-location"
-              data-label={t('zoneLabel')}
-            >
-              {currentZone ? (
-                <a
-                  className="entity-link"
-                  href={`/zones/${currentZone.id}`}
-                  onClick={(event) => {
-                    if (
-                      event.button !== 0 ||
-                      event.ctrlKey ||
-                      event.metaKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    onOpenZone(currentZone.id);
-                  }}
-                >
-                  {currentZone.name}
-                </a>
-              ) : isActiveWithoutLocation ? (
-                <button
-                  className="box-inventory-assign"
-                  type="button"
-                  disabled={!canActOnInventory}
-                  onClick={() =>
-                    openLifecycleAction(
-                      'assign',
-                      box,
-                      undefined,
-                      rowMode,
-                      sourceRequestKey,
-                    )
-                  }
-                >
-                  {t('commonAssignLocation')}
-                </button>
-              ) : box.status === 'inactive' || box.status === 'transferred' ? (
-                box.last_location ? (
-                  <span className="box-inventory-last-location">
-                    <small>{t('commonLastKnownLocation')}</small>
-                    <strong>{box.last_location.thermal_zone.name}</strong>
-                  </span>
-                ) : (
-                  <span className="is-muted">
-                    {t('boxInventoryNoHistoricalLocation')}
-                  </span>
-                )
+          <div
+            className="box-inventory-cell box-inventory-location"
+            data-label={t('zoneLabel')}
+          >
+            {currentZone ? (
+              <a
+                className="entity-link"
+                href={`/zones/${currentZone.id}`}
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  onOpenZone(currentZone.id);
+                }}
+              >
+                {currentZone.name}
+              </a>
+            ) : rowMode === 'all' && isActiveWithoutLocation ? (
+              <button
+                className="box-inventory-assign"
+                type="button"
+                disabled={!canActOnInventory}
+                onClick={() =>
+                  openLifecycleAction(
+                    'assign',
+                    box,
+                    undefined,
+                    rowMode,
+                    sourceRequestKey,
+                  )
+                }
+              >
+                {t('commonAssignLocation')}
+              </button>
+            ) : box.status === 'inactive' || box.status === 'transferred' ? (
+              box.last_location ? (
+                <span className="box-inventory-last-location">
+                  <small>{t('commonLastKnownLocation')}</small>
+                  <strong>{box.last_location.thermal_zone.name}</strong>
+                </span>
               ) : (
-                <span className="is-muted">{t('noZone')}</span>
-              )}
-            </div>
-          ) : null}
+                <span className="is-muted">
+                  {t('boxInventoryNoHistoricalLocation')}
+                </span>
+              )
+            ) : (
+              <span className="is-muted">{t('noZone')}</span>
+            )}
+          </div>
           <div
             className="box-inventory-cell box-inventory-dates"
             data-label={t('boxInventoryDates')}
@@ -1249,7 +1249,7 @@ export default function BoxInventoryAdminSection({
   return (
     <section
       ref={sectionRef}
-      className={`admin-section box-inventory-section ${styles.root}`}
+      className={`admin-section box-inventory-section ${styles.root} ${sectionStyles.root}`}
       id="admin-inventory"
       aria-labelledby="admin-inventory-title"
     >
@@ -1461,18 +1461,15 @@ export default function BoxInventoryAdminSection({
               className="box-inventory-todo-group"
               aria-labelledby="admin-inventory-todo-pending-title"
             >
-              <header className="box-inventory-todo-group-header">
-                <h3
-                  ref={pendingHeadingRef}
-                  tabIndex={-1}
-                  id="admin-inventory-todo-pending-title"
-                >
-                  {t('boxInventoryStatusPending')}
-                </h3>
-                <span className="box-inventory-todo-group-count">
-                  {pendingCount}
-                </span>
-              </header>
+              <GroupHeading
+                ref={pendingHeadingRef}
+                as="h3"
+                tabIndex={-1}
+                id="admin-inventory-todo-pending-title"
+              >
+                {t('boxInventoryStatusPending')}
+                <GroupHeadingCount>({pendingCount})</GroupHeadingCount>
+              </GroupHeading>
 
               <section
                 className="box-inventory-qualification-aid"
@@ -1685,7 +1682,7 @@ export default function BoxInventoryAdminSection({
               <ListRefreshIndicator
                 isRefreshing={isRefreshingPending}
                 label={t('loading')}
-                className={`box-inventory-list is-todo-pending${isSelectionMode ? ' has-selection-column' : ''}`}
+                className={`box-inventory-list is-todo${isSelectionMode ? ' has-selection-column' : ''}`}
               >
                 <div className="box-inventory-table-head" aria-hidden="true">
                   {isSelectionMode ? <span /> : null}
@@ -1744,18 +1741,15 @@ export default function BoxInventoryAdminSection({
               className="box-inventory-todo-group"
               aria-labelledby="admin-inventory-todo-unlocated-title"
             >
-              <header className="box-inventory-todo-group-header">
-                <h3
-                  ref={unlocatedHeadingRef}
-                  tabIndex={-1}
-                  id="admin-inventory-todo-unlocated-title"
-                >
-                  {t('boxInventoryActiveWithoutLocation')}
-                </h3>
-                <span className="box-inventory-todo-group-count is-unlocated">
-                  {unlocatedCount}
-                </span>
-              </header>
+              <GroupHeading
+                ref={unlocatedHeadingRef}
+                as="h3"
+                tabIndex={-1}
+                id="admin-inventory-todo-unlocated-title"
+              >
+                {t('boxInventoryActiveWithoutLocation')}
+                <GroupHeadingCount>({unlocatedCount})</GroupHeadingCount>
+              </GroupHeading>
 
               {unlocatedLoadError &&
               unlocatedDisplayedResponse &&
@@ -1785,10 +1779,11 @@ export default function BoxInventoryAdminSection({
               <ListRefreshIndicator
                 isRefreshing={isRefreshingUnlocated}
                 label={t('loading')}
-                className="box-inventory-list is-todo-unlocated"
+                className="box-inventory-list is-todo"
               >
                 <div className="box-inventory-table-head" aria-hidden="true">
                   <span>{t('commonBox')}</span>
+                  <span>{t('zoneLabel')}</span>
                   <span>{t('boxInventoryDates')}</span>
                   <span>{t('commonLatestRecord')}</span>
                   <span>{t('boxInventoryActions')}</span>

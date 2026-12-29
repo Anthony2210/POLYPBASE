@@ -19,3 +19,19 @@
     }
   }
 }
+
+@layer pages {
+  :where(.root):global(.admin-page-heading) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  :where(.root):global(.admin-page-heading > span) {
+    min-width: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-086);
+    font-weight: var(--font-weight-semibold-strong);
+    overflow-wrap: anywhere;
+  }
+}

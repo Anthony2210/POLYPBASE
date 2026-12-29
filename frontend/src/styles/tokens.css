@@ -189,6 +189,9 @@
   --inventory-grid-selection-columns: 32px var(--inventory-grid-columns);
   --inventory-grid-min-width: 660px;
   --inventory-grid-selection-min-width: 692px;
+  --exchange-grid-columns: minmax(140px, 1fr) minmax(190px, 1.45fr)
+    minmax(80px, 0.6fr) minmax(96px, 0.7fr) minmax(96px, 0.7fr) 36px;
+  --exchange-grid-min-width: 710px;
 
   /* Overlay stacking roles. */
   --z-export-picker: 16;
@@ -245,8 +248,6 @@
   --touch-target: 48px;
   --transition-fast: 150ms ease;
   --transition-page: 220ms ease;
-  /* Reference the shared keyframes without CSS Modules renaming them. */
-  --animation-admin-panel-enter: admin-panel-enter;
   /* Secondary detail size inside chart tooltips, such as a min–max temperature range. */
   --chart-tooltip-detail-size: 0.75rem;
 }

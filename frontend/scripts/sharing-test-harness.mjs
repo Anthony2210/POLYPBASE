@@ -57,6 +57,12 @@ export function moduleLoader(overrides = {}, globals = {}, readSource = read) {
             .relative(root, path.resolve(path.dirname(full), name))
             .replaceAll('\\', '/');
           if (Object.hasOwn(overrides, relative)) return overrides[relative];
+          if (relative.endsWith('.module.css')) {
+            readSource(relative);
+            return {
+              default: { root: 'module-root', detail: 'module-detail' },
+            };
+          }
           for (const suffix of ['.ts', '.tsx', '/index.ts']) {
             const candidate = relative + suffix;
             if (Object.hasOwn(overrides, candidate))

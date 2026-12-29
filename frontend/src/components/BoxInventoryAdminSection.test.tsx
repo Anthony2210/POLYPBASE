@@ -516,12 +516,12 @@ it('uses whole-institution counts, moves review aid and batch selection to "À t
 
   // Both groups appear with institution-wide counts and direct row actions.
   const pendingHeading = await screen.findByRole('heading', {
-    name: 'À vérifier',
+    level: 3,
+    name: /À vérifier\s*\(3\)/,
   });
   const pendingGroup = pendingHeading.closest('section');
   expect(pendingGroup).not.toBeNull();
   if (!pendingGroup) throw new Error('Expected pending group section');
-  expect(pendingGroup.textContent).toContain('3');
   expect(
     within(pendingGroup).getByRole('button', { name: 'Qualifier la boîte' }),
   ).toBeDefined();
@@ -542,19 +542,28 @@ it('uses whole-institution counts, moves review aid and batch selection to "À t
   ).toBeDefined();
 
   const unlocatedHeading = screen.getByRole('heading', {
-    name: 'Actives sans emplacement',
+    level: 3,
+    name: /Actives sans emplacement\s*\(2\)/,
   });
   const unlocatedGroup = unlocatedHeading.closest('section');
   expect(unlocatedGroup).not.toBeNull();
   if (!unlocatedGroup) throw new Error('Expected unlocated group section');
-  expect(unlocatedGroup.textContent).toContain('2');
   expect(within(unlocatedGroup).getByText('DEMO-AAU-2.002')).toBeDefined();
+  expect(within(unlocatedGroup).getByText('Sans emplacement')).toBeDefined();
   expect(within(unlocatedGroup).getByText('Aucun relevé')).toBeDefined();
   expect(
     within(unlocatedGroup).getByRole('button', {
       name: 'Attribuer un emplacement',
     }),
   ).toBeDefined();
+  // Both tables use the same 5 columns in the same order.
+  const pendingColumns = Array.from(
+    pendingGroup.querySelectorAll('.box-inventory-table-head span'),
+  ).map((span) => span.textContent);
+  const unlocatedColumns = Array.from(
+    unlocatedGroup.querySelectorAll('.box-inventory-table-head span'),
+  ).map((span) => span.textContent);
+  expect(unlocatedColumns).toEqual(pendingColumns);
 });
 
 it('returns to "Toutes les boîtes" with logical keyboard focus when the last item is handled in "À traiter"', async () => {
@@ -603,7 +612,7 @@ it('returns to "Toutes les boîtes" with logical keyboard focus when the last it
   });
   // Group 2 is hidden when its count is 0.
   expect(
-    screen.queryByRole('heading', { name: 'Actives sans emplacement' }),
+    screen.queryByRole('heading', { name: /Actives sans emplacement/ }),
   ).toBeNull();
 
   await user.click(qualifyButton);
@@ -674,7 +683,7 @@ it('handles the last active-without-location box in "À traiter" and returns to 
   await user.click(
     await screen.findByRole('button', { name: 'À traiter (1)' }),
   );
-  expect(screen.queryByRole('heading', { name: 'À vérifier' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: /À vérifier/ })).toBeNull();
   await user.click(
     await screen.findByRole('button', { name: 'Attribuer un emplacement' }),
   );
@@ -970,12 +979,13 @@ it('transitions from pending group to active-without-location group when a pendi
 
   // Group 1 hides, Group 2 opens, "À traiter (1)" stays open, and focus moves to Group 2 heading.
   const unlocatedHeading = await screen.findByRole('heading', {
-    name: 'Actives sans emplacement',
+    level: 3,
+    name: /Actives sans emplacement\s*\(1\)/,
   });
   await waitFor(() => {
     expect(document.activeElement).toBe(unlocatedHeading);
   });
-  expect(screen.queryByRole('heading', { name: 'À vérifier' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: /À vérifier/ })).toBeNull();
   expect(
     screen
       .getByRole('button', { name: 'À traiter (1)' })

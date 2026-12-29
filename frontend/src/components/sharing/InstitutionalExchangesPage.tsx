@@ -18,6 +18,9 @@ import PolypbaseIcon from '../PolypbaseIcon';
 import { RowActionMenu } from '../RowActionMenu';
 import SkeletonRows from '../SkeletonRows';
 import ExchangeFormPreview from './ExchangeFormPreview';
+import sectionStyles from '../AdminSection.module.css';
+import adminFormStyles from '../AdminForm.module.css';
+import styles from './InstitutionalExchangesPage.module.css';
 
 type Props = {
   organizationId: number;
@@ -132,7 +135,7 @@ export function DonationSection({
 
   return (
     <section
-      className="admin-section box-inventory-section exchange-section"
+      className={`admin-section box-inventory-section exchange-section ${sectionStyles.root} ${styles.root}`}
       id={outgoing ? 'admin-transfers' : 'admin-receipts'}
     >
       <h2 className="exchange-heading">
@@ -354,7 +357,7 @@ export function DonationDetailDialog({
         <section
           ref={dialogRef}
           tabIndex={-1}
-          className="lab-location-modal exchange-modal"
+          className={`lab-location-modal exchange-modal ${adminFormStyles.root} ${styles.detail}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -428,7 +431,9 @@ export function DonationDetailDialog({
               </p>
             </>
           ) : null}
-          <footer className="lab-location-form-actions">
+          <footer
+            className={`lab-location-form-actions ${adminFormStyles.root}`}
+          >
             <button className="secondary-button" type="button" onClick={close}>
               {t('close')}
             </button>

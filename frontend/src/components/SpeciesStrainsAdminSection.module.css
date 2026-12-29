@@ -3,10 +3,6 @@
     background: var(--color-surface-subtle);
   }
 
-  :where(.root):global(:where(.species-admin-section, .species-detail-page)) {
-    animation: var(--animation-admin-panel-enter) var(--transition-page) both;
-  }
-
   :where(.root):global(.species-admin-section),
   :where(.root):global(.species-detail-page) {
     display: grid;

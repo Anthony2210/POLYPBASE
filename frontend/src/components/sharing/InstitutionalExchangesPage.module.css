@@ -1,0 +1,84 @@
+@layer pages {
+  :where(.root):global(.exchange-section + .exchange-section) {
+    margin-top: var(--space-8);
+  }
+
+  :where(.root) :global(.exchange-filters) {
+    grid-template-columns:
+      minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr)
+      auto max-content;
+  }
+
+  :where(.root) :global(.exchange-list) {
+    --inventory-columns: var(--exchange-grid-columns);
+    --inventory-min-width: var(--exchange-grid-min-width);
+  }
+
+  :where(.root) :global(.exchange-row) {
+    box-shadow: none;
+  }
+
+  :where(.root) :global(.exchange-box-code) {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-086);
+    font-weight: var(--font-weight-heavy);
+    font-style: italic;
+    line-height: var(--line-height-ui);
+    overflow-wrap: anywhere;
+  }
+
+  :where(.root) :global(.exchange-institution),
+  :where(.root) :global(.exchange-type),
+  :where(.root) :global(.exchange-date) {
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-semibold-strong);
+    line-height: var(--line-height-ui);
+  }
+
+  :where(.root) :global(.exchange-institution) {
+    color: var(--color-ink);
+  }
+
+  :where(.root) :global(.exchange-status) {
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-bold-strong);
+    line-height: var(--line-height-ui);
+  }
+
+  :where(.detail) :global(.exchange-facts) {
+    display: grid;
+    margin: 0 0 var(--space-4);
+    grid-template-columns: minmax(150px, auto) minmax(0, 1fr);
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  :where(.detail) :global(.exchange-facts > div) {
+    display: contents;
+  }
+
+  :where(.detail) :global(.exchange-facts :is(dt, dd)) {
+    margin: 0;
+    padding: var(--space-2) 0;
+    font-size: var(--font-size-ui-082);
+    line-height: var(--line-height-body);
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  :where(.detail) :global(.exchange-facts dt) {
+    padding-right: var(--space-3);
+    color: var(--color-muted);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.detail) :global(.exchange-facts dd) {
+    color: var(--color-ink);
+    font-weight: var(--font-weight-semibold-strong);
+    overflow-wrap: anywhere;
+  }
+
+  :where(.detail) :global(.exchange-facts em) {
+    color: var(--color-ink-soft);
+    font-weight: var(--font-weight-medium);
+  }
+}
