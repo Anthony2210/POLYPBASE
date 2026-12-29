@@ -21,8 +21,6 @@ import {
   createSpeciesCodeChangeRequestId,
   executeSpeciesCodeChangeAttempt,
   extractSpeciesCodeChangeConflict,
-  firstRenamedBoxExample,
-  firstRenamedStrainExample,
   formatBoxCount,
   formatSpeciesCodeChangeBlockers,
   formatSpeciesCodeChangeWarnings,
@@ -36,8 +34,8 @@ import { fillTemplate } from '../utils/template';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './SpeciesCodeChangeDialog.module.css';
-import dialogStyles from './SpeciesDialog.module.css';
-import feedbackStyles from './SpeciesFeedback.module.css';
+
+const MAX_VISIBLE_ITEMS = 4;
 
 type PreviewNotice = {
   message: string;
@@ -91,6 +89,7 @@ export default function SpeciesCodeChangeDialog({
   const [applyBlockers, setApplyBlockers] = useState<
     SpeciesCodeChangeBlocker[] | null
   >(null);
+  const [showAllItems, setShowAllItems] = useState(false);
   const [pendingAttempt, setPendingAttempt] =
     useState<PendingSpeciesCodeChangeAttempt | null>(initialPending);
   const [isAttachingInFlight, setIsAttachingInFlight] = useState(() =>
@@ -173,11 +172,7 @@ export default function SpeciesCodeChangeDialog({
         const errors = (error.data as { proposed_code?: unknown })
           .proposed_code;
         if (Array.isArray(errors) && errors.length > 0) {
-          setFieldError(
-            errors[0] === 'required'
-              ? 'speciesCodeChangeCodeRequiredError'
-              : 'speciesCodeChangeCodeFormatError',
-          );
+          setFieldError('speciesCodeChangeCodeFormatError');
           return null;
         }
       }
@@ -197,6 +192,7 @@ export default function SpeciesCodeChangeDialog({
     setFieldError(null);
     setPreviewNotice(null);
     setApplyBlockers(null);
+    setShowAllItems(false);
     setIsPreviewLoading(true);
 
     try {
@@ -227,36 +223,35 @@ export default function SpeciesCodeChangeDialog({
   function handleCodeChange(rawValue: string) {
     const normalized = normalizeSpeciesCode(rawValue);
     setProposedCode(normalized);
-    setFieldError(null);
     setPreviewNotice(null);
     setApplyNotice(null);
     setApplyBlockers(null);
+    setShowAllItems(false);
     // Editing the code always invalidates any preview currently on screen.
     previewAbortRef.current?.abort();
     previewGenerationRef.current += 1;
-    setIsPreviewLoading(false);
     setPreview(null);
-  }
 
-  function handlePreviewSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (isBusy || pendingAttempt) return;
-    const code = normalizeSpeciesCode(proposedCode);
-    setProposedCode(code);
-    if (!code) {
-      setFieldError('speciesCodeChangeCodeRequiredError');
-      setPreview(null);
-      inputRef.current?.focus();
+    if (normalized.length === 0) {
+      setFieldError(null);
+      setIsPreviewLoading(false);
       return;
     }
-    if (!LOCATION_CODE_PATTERN.test(code)) {
+
+    if (/[^A-Z]/.test(normalized)) {
       setFieldError('speciesCodeChangeCodeFormatError');
-      setPreview(null);
-      inputRef.current?.focus();
+      setIsPreviewLoading(false);
       return;
     }
-    setApplyNotice(null);
-    void loadPreview(code);
+
+    if (normalized.length < 3) {
+      setFieldError(null);
+      setIsPreviewLoading(false);
+      return;
+    }
+
+    setFieldError(null);
+    void loadPreview(normalized);
   }
 
   function handleApplyFailure(error: unknown, codeForRefresh: string) {
@@ -368,6 +363,14 @@ export default function SpeciesCodeChangeDialog({
     runApply(attempt);
   }
 
+  function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pendingAttempt) return;
+    if (canConfirm) {
+      handleConfirm();
+    }
+  }
+
   function handleResendPending() {
     if (isBusy || !pendingAttempt) return;
     runApply(pendingAttempt);
@@ -382,24 +385,25 @@ export default function SpeciesCodeChangeDialog({
   const isFeasiblePreview =
     preview?.feasible === true &&
     preview.blockers.length === 0 &&
-    applyBlockers === null;
+    applyBlockers === null &&
+    pendingAttempt === null;
   const canConfirm =
     isFeasiblePreview &&
     !isPreviewLoading &&
     !isBusy &&
     pendingAttempt === null;
+
   // Reversing AAA -> DEF -> AAA is blocked by box_namespace_reserved when any
   // strain is renamed, and also by box_local_id_historically_reserved when any
   // box is renamed. When 0 strains and 0 boxes change, no reservation is saved.
   const permanentNoticeKey: TranslationKey | null =
-    isFeasiblePreview && pendingAttempt === null && preview
+    isFeasiblePreview && preview
       ? preview.summary.boxes_to_rename > 0
         ? 'speciesCodeChangePermanentBoxesNotice'
         : preview.summary.strains_to_rename > 0
           ? 'speciesCodeChangePermanentStrainsNotice'
           : null
       : null;
-  const permanentNoticeId = 'species-code-change-permanent-notice';
 
   const formattedBlockers = effectiveBlockers
     ? formatSpeciesCodeChangeBlockers(
@@ -410,7 +414,7 @@ export default function SpeciesCodeChangeDialog({
       )
     : [];
   const formattedWarnings =
-    preview && preview.warnings.length > 0
+    isFeasiblePreview && preview && preview.warnings.length > 0
       ? formatSpeciesCodeChangeWarnings(
           preview.warnings,
           preview.strains,
@@ -419,9 +423,61 @@ export default function SpeciesCodeChangeDialog({
         )
       : [];
 
-  const boxExample = preview ? firstRenamedBoxExample(preview) : null;
-  const strainExample =
-    preview && !boxExample ? firstRenamedStrainExample(preview) : null;
+  const renamedBoxes =
+    isFeasiblePreview && preview
+      ? preview.boxes.filter(
+          (box): box is typeof box & { proposed_local_id: string } =>
+            box.action === 'rename' && box.proposed_local_id != null,
+        )
+      : [];
+  const renamedStrains =
+    isFeasiblePreview && preview && renamedBoxes.length === 0
+      ? preview.strains.filter(
+          (strain): strain is typeof strain & { proposed_code: string } =>
+            strain.action === 'rename' && strain.proposed_code != null,
+        )
+      : [];
+
+  const visibleBoxes = showAllItems
+    ? renamedBoxes
+    : renamedBoxes.slice(0, MAX_VISIBLE_ITEMS);
+  const visibleStrains = showAllItems
+    ? renamedStrains
+    : renamedStrains.slice(0, MAX_VISIBLE_ITEMS);
+
+  let renameSummary: string | null = null;
+  if (isFeasiblePreview && preview) {
+    const boxesCount = preview.summary.boxes_to_rename;
+    const strainsCount = preview.summary.strains_to_rename;
+    if (boxesCount > 0 && strainsCount > 0) {
+      renameSummary = fillTemplate(t('speciesCodeChangeRenameBothSummary'), {
+        boxes: formatBoxCount(boxesCount, t),
+        strains: formatStrainCount(strainsCount, t),
+      });
+    } else if (boxesCount > 0) {
+      const formatted = formatBoxCount(boxesCount, t);
+      renameSummary = fillTemplate(
+        t(
+          boxesCount === 1
+            ? 'speciesCodeChangeRenameOneSummary'
+            : 'speciesCodeChangeRenameManySummary',
+        ),
+        { item: formatted, items: formatted },
+      );
+    } else if (strainsCount > 0) {
+      const formatted = formatStrainCount(strainsCount, t);
+      renameSummary = fillTemplate(
+        t(
+          strainsCount === 1
+            ? 'speciesCodeChangeRenameOneSummary'
+            : 'speciesCodeChangeRenameManySummary',
+        ),
+        { item: formatted, items: formatted },
+      );
+    } else {
+      renameSummary = t('speciesCodeChangeRenameNoneSummary');
+    }
+  }
 
   const displayedCurrentCode = preview?.current_code ?? currentCode ?? '—';
   const inputDisabled = isBusy || pendingAttempt !== null;
@@ -429,6 +485,7 @@ export default function SpeciesCodeChangeDialog({
   const subtitleId = 'species-code-change-species';
   const inputId = 'species-code-change-input';
   const fieldErrorId = 'species-code-change-input-error';
+  const permanentNoticeId = 'species-code-change-permanent-notice';
 
   return (
     <ModalPortal>
@@ -443,7 +500,7 @@ export default function SpeciesCodeChangeDialog({
         <section
           ref={dialogRef}
           aria-busy={isBusy || isPreviewLoading}
-          className={`box-dialog species-form-dialog ${dialogStyles.root}`}
+          className={`box-dialog ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -452,10 +509,9 @@ export default function SpeciesCodeChangeDialog({
         >
           <header className="box-dialog-heading">
             <div>
-              <h2 id={titleId}>{t('speciesCodeChangeDialogTitle')}</h2>
-              <p id={subtitleId} className="strain-create-species">
-                <em>{speciesName}</em>
-                {currentCode ? ` (${currentCode})` : ''}
+              <h2 id={titleId}>{t('speciesCodeChangeAction')}</h2>
+              <p id={subtitleId} className={styles.speciesName}>
+                {speciesName}
               </p>
             </div>
             <button
@@ -472,22 +528,21 @@ export default function SpeciesCodeChangeDialog({
 
           <form
             className="box-dialog-form"
-            onSubmit={handlePreviewSubmit}
+            onSubmit={handleFormSubmit}
             noValidate
           >
-            <div className="box-dialog-body species-form-body">
-              <div className={styles.controlsRow}>
-                <div className={styles.currentCodeField}>
-                  <span className={styles.currentCodeLabel}>
-                    {t('speciesCodeChangeCurrentLabel')}
-                  </span>
-                  <span className={styles.currentCodeValue}>
+            <div className={`box-dialog-body ${styles.body}`}>
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor={inputId}>
+                  {t('speciesCodeChangeNewLabel')}
+                </label>
+                <div className={styles.codeRow}>
+                  <span className={styles.currentCode}>
                     {displayedCurrentCode}
                   </span>
-                </div>
-
-                <label className={styles.codeInputField} htmlFor={inputId}>
-                  <span>{t('speciesCodeChangeNewLabel')}</span>
+                  <span className={styles.arrow} aria-hidden="true">
+                    →
+                  </span>
                   <input
                     id={inputId}
                     ref={(node) => {
@@ -504,55 +559,39 @@ export default function SpeciesCodeChangeDialog({
                     autoComplete="off"
                     spellCheck={false}
                     disabled={inputDisabled}
-                    aria-invalid={fieldError !== null}
+                    aria-invalid={fieldError !== null || isBlocked}
                     aria-describedby={fieldError ? fieldErrorId : undefined}
                     onChange={(event) => handleCodeChange(event.target.value)}
                   />
-                </label>
-
-                <button
-                  className={`secondary-button ${styles.previewButton}`}
-                  type="submit"
-                  disabled={inputDisabled || isPreviewLoading}
-                >
-                  {t('speciesCodeChangePreviewAction')}
-                </button>
+                  {isPreviewLoading ? (
+                    <span className={styles.loadingStatus} role="status">
+                      {t('loading')}
+                    </span>
+                  ) : null}
+                </div>
               </div>
 
               {fieldError ? (
-                <small
-                  id={fieldErrorId}
-                  className="strain-field-error"
-                  role="alert"
-                >
+                <p id={fieldErrorId} className={styles.errorText} role="alert">
                   {t(fieldError)}
-                </small>
+                </p>
               ) : null}
 
               {pendingAttempt ? (
-                <div
-                  className={`species-admin-notice is-error ${feedbackStyles.root}`}
-                  role="alert"
-                >
-                  <p>
-                    {fillTemplate(t('speciesCodeChangeLostResponseMessage'), {
-                      current:
-                        pendingAttempt.current_code ?? currentCode ?? '—',
-                      proposed: pendingAttempt.proposed_code,
-                    })}
-                  </p>
-                </div>
+                <p className={styles.resendText} role="alert">
+                  {fillTemplate(t('speciesCodeChangeLostResponseMessage'), {
+                    current: pendingAttempt.current_code ?? currentCode ?? '—',
+                    proposed: pendingAttempt.proposed_code,
+                  })}
+                </p>
               ) : null}
 
               {applyNotice ? (
-                <div
-                  className={`species-admin-notice is-error ${feedbackStyles.root}`}
-                  role="alert"
-                >
-                  <p>{applyNotice.message}</p>
+                <div className={styles.errorStack} role="alert">
+                  <p className={styles.errorText}>{applyNotice.message}</p>
                   {applyNotice.action === 'reload' ? (
                     <button
-                      className="secondary-button species-form-follow-up"
+                      className={`secondary-button ${styles.inlineAction}`}
                       type="button"
                       disabled={isBusy}
                       onClick={onReload}
@@ -562,7 +601,7 @@ export default function SpeciesCodeChangeDialog({
                   ) : null}
                   {applyNotice.action === 'retry-apply' && canConfirm ? (
                     <button
-                      className="secondary-button species-form-follow-up"
+                      className={`secondary-button ${styles.inlineAction}`}
                       type="button"
                       disabled={isBusy}
                       onClick={handleConfirm}
@@ -574,14 +613,11 @@ export default function SpeciesCodeChangeDialog({
               ) : null}
 
               {previewNotice ? (
-                <div
-                  className={`species-admin-notice is-error ${feedbackStyles.root}`}
-                  role="alert"
-                >
-                  <p>{previewNotice.message}</p>
+                <div className={styles.errorStack} role="alert">
+                  <p className={styles.errorText}>{previewNotice.message}</p>
                   {previewNotice.action === 'reload' ? (
                     <button
-                      className="secondary-button species-form-follow-up"
+                      className={`secondary-button ${styles.inlineAction}`}
                       type="button"
                       disabled={isBusy}
                       onClick={onReload}
@@ -591,7 +627,7 @@ export default function SpeciesCodeChangeDialog({
                   ) : null}
                   {previewNotice.action === 'retry-preview' ? (
                     <button
-                      className="secondary-button species-form-follow-up"
+                      className={`secondary-button ${styles.inlineAction}`}
                       type="button"
                       disabled={isBusy || isPreviewLoading}
                       onClick={() => {
@@ -607,210 +643,136 @@ export default function SpeciesCodeChangeDialog({
                 </div>
               ) : null}
 
-              {isPreviewLoading ? (
-                <p className={styles.hint} role="status">
-                  {t('speciesCodeChangePreviewLoadingText')}
-                </p>
-              ) : null}
-
-              {!isPreviewLoading &&
-              !preview &&
-              !previewNotice &&
-              !pendingAttempt &&
-              !applyBlockers ? (
-                <p className={styles.hint}>
-                  {t('speciesCodeChangeEditInvalidatedHint')}
-                </p>
+              {isBlocked ? (
+                <div className={styles.errorStack} role="alert">
+                  {formattedBlockers.map((blocker) => (
+                    <p key={blocker.key} className={styles.errorText}>
+                      {blocker.message}
+                    </p>
+                  ))}
+                </div>
               ) : null}
 
               {isFeasiblePreview && preview ? (
-                <>
-                  <div className={styles.summaryCard} role="status">
-                    <p className={styles.transition}>
-                      {fillTemplate(t('speciesCodeChangeTransitionSummary'), {
-                        current: preview.current_code ?? currentCode ?? '—',
-                        proposed: preview.proposed_code,
-                      })}
-                    </p>
-                    <p className={styles.summaryLine}>
-                      {preview.summary.strains_to_rename === 0 &&
-                      preview.summary.boxes_to_rename === 0
-                        ? t('speciesCodeChangeNoItemsRenameSummary')
-                        : fillTemplate(
-                            t('speciesCodeChangeWillRenameSummary'),
-                            {
-                              strains: formatStrainCount(
-                                preview.summary.strains_to_rename,
-                                t,
-                              ),
-                              boxes: formatBoxCount(
-                                preview.summary.boxes_to_rename,
-                                t,
-                              ),
-                            },
-                          )}
-                    </p>
-                    {boxExample ? (
-                      <p className={styles.example}>
-                        {fillTemplate(t('speciesCodeChangeBoxExampleSummary'), {
-                          before: boxExample.before,
-                          after: boxExample.after,
-                        })}
-                      </p>
-                    ) : strainExample ? (
-                      <p className={styles.example}>
-                        {fillTemplate(
-                          t('speciesCodeChangeStrainExampleSummary'),
-                          {
-                            before: strainExample.before,
-                            after: strainExample.after,
-                          },
-                        )}
-                      </p>
-                    ) : null}
-                    {preview.summary.strains_unchanged > 0 ||
-                    preview.summary.boxes_unchanged > 0 ? (
-                      <p className={styles.summaryLine}>
-                        {fillTemplate(
-                          t('speciesCodeChangeUnchangedCountsSummary'),
-                          {
-                            strains: formatStrainCount(
-                              preview.summary.strains_unchanged,
-                              t,
-                            ),
-                            boxes: formatBoxCount(
-                              preview.summary.boxes_unchanged,
-                              t,
-                            ),
-                          },
-                        )}
-                      </p>
-                    ) : null}
-                  </div>
+                <div className={styles.previewSection} role="status">
+                  {renameSummary ? (
+                    <p className={styles.summary}>{renameSummary}</p>
+                  ) : null}
 
-                  <div className={styles.consequences}>
-                    <h3 className={styles.sectionTitle}>
-                      {t('speciesCodeChangeConsequencesHeading')}
-                    </h3>
-                    <ul className={styles.bulletList}>
-                      <li>{t('speciesCodeChangeConsequenceOldCodeText')}</li>
-                      <li>{t('speciesCodeChangeConsequenceQrText')}</li>
-                      <li>{t('speciesCodeChangeConsequenceRecordsText')}</li>
-                      <li>
-                        {t(
-                          preview.summary.boxes_to_rename > 0
-                            ? 'speciesCodeChangeConsequenceLabelsText'
-                            : 'speciesCodeChangeConsequenceNoLabelsText',
-                        )}
-                      </li>
-                    </ul>
-                  </div>
-                </>
-              ) : null}
-
-              {isBlocked ? (
-                <div className={styles.blockedCard} role="alert">
-                  <p className={styles.blockedTitle}>
-                    {fillTemplate(t('speciesCodeChangeBlockedHeading'), {
-                      current: preview?.current_code ?? currentCode ?? '—',
-                      proposed: preview?.proposed_code ?? proposedCode,
-                    })}
-                  </p>
-                  <p className={styles.blockedIntro}>
-                    {t('speciesCodeChangeBlockedIntro')}
-                  </p>
-                  <ul className={styles.blockedList}>
-                    {formattedBlockers.map((blocker) => (
-                      <li key={blocker.key}>{blocker.message}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {formattedWarnings.length > 0 ? (
-                <div className={styles.warningCard} role="status">
-                  <h3 className={styles.sectionTitle}>
-                    {t('speciesCodeChangeWarningsHeading')}
-                  </h3>
-                  <ul className={styles.bulletList}>
-                    {formattedWarnings.map((warning) => (
-                      <li key={warning.key}>{warning.message}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {preview && preview.boxes.length > 0 ? (
-                <details className={styles.boxDetails}>
-                  <summary className={styles.boxSummary}>
-                    {fillTemplate(t('speciesCodeChangeShowAllBoxes'), {
-                      count: String(preview.boxes.length),
-                    })}
-                  </summary>
-                  <div className={styles.boxTableWrap}>
-                    <table className={styles.boxTable}>
-                      <thead>
-                        <tr>
-                          <th scope="col">
-                            {t('speciesCodeChangeCurrentLabel')}
-                          </th>
-                          <th scope="col">
-                            {t('speciesCodeChangeBoxListProposed')}
-                          </th>
-                          <th scope="col">{t('commonStatus')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {preview.boxes.map((box) => (
-                          <tr key={box.id}>
-                            <td className={styles.codeCell}>
+                  {visibleBoxes.length > 0 ? (
+                    <div className={styles.renameSection}>
+                      <ul
+                        className={
+                          showAllItems
+                            ? `${styles.renameList} ${styles.renameListExpanded}`
+                            : styles.renameList
+                        }
+                      >
+                        {visibleBoxes.map((box) => (
+                          <li key={box.id} className={styles.renameRow}>
+                            <span className={styles.codeBefore}>
                               {box.current_local_id}
-                            </td>
-                            <td className={styles.codeCell}>
-                              {box.proposed_local_id ?? '—'}
-                            </td>
-                            <td>
-                              <span
-                                className={
-                                  box.action === 'rename'
-                                    ? styles.statusRename
-                                    : box.action === 'blocked'
-                                      ? styles.statusBlocked
-                                      : styles.statusUnchanged
-                                }
-                              >
-                                {t(
-                                  box.action === 'rename'
-                                    ? 'speciesCodeChangeStatusRename'
-                                    : box.action === 'blocked'
-                                      ? 'speciesCodeChangeStatusBlocked'
-                                      : 'speciesCodeChangeStatusUnchanged',
-                                )}
-                              </span>
-                            </td>
-                          </tr>
+                            </span>
+                            <span
+                              className={styles.rowArrow}
+                              aria-hidden="true"
+                            >
+                              →
+                            </span>
+                            <span className={styles.codeAfter}>
+                              {box.proposed_local_id}
+                            </span>
+                          </li>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
+                      </ul>
+                      {renamedBoxes.length > MAX_VISIBLE_ITEMS ? (
+                        <button
+                          className={`text-button ${styles.expandButton}`}
+                          type="button"
+                          aria-expanded={showAllItems}
+                          onClick={() => setShowAllItems((value) => !value)}
+                        >
+                          {showAllItems
+                            ? t('boxHeaderNoteShowLess')
+                            : fillTemplate(t('speciesCodeChangeViewAllBoxes'), {
+                                count: String(renamedBoxes.length),
+                              })}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : visibleStrains.length > 0 ? (
+                    <div className={styles.renameSection}>
+                      <ul
+                        className={
+                          showAllItems
+                            ? `${styles.renameList} ${styles.renameListExpanded}`
+                            : styles.renameList
+                        }
+                      >
+                        {visibleStrains.map((strain) => (
+                          <li key={strain.id} className={styles.renameRow}>
+                            <span className={styles.codeBefore}>
+                              {strain.current_code}
+                            </span>
+                            <span
+                              className={styles.rowArrow}
+                              aria-hidden="true"
+                            >
+                              →
+                            </span>
+                            <span className={styles.codeAfter}>
+                              {strain.proposed_code}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {renamedStrains.length > MAX_VISIBLE_ITEMS ? (
+                        <button
+                          className={`text-button ${styles.expandButton}`}
+                          type="button"
+                          aria-expanded={showAllItems}
+                          onClick={() => setShowAllItems((value) => !value)}
+                        >
+                          {showAllItems
+                            ? t('boxHeaderNoteShowLess')
+                            : fillTemplate(
+                                t('speciesCodeChangeViewAllStrains'),
+                                {
+                                  count: String(renamedStrains.length),
+                                },
+                              )}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {permanentNoticeKey ? (
+                    <p id={permanentNoticeId} className={styles.permanentLine}>
+                      {t(permanentNoticeKey)}
+                    </p>
+                  ) : null}
+
+                  {formattedWarnings.length > 0 ? (
+                    <ul className={styles.warningList}>
+                      {formattedWarnings.map((warning) => (
+                        <li key={warning.key} className={styles.warningItem}>
+                          {warning.message}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               ) : null}
             </div>
 
-            <footer className="box-dialog-actions species-form-actions">
-              {permanentNoticeKey ? (
-                <p id={permanentNoticeId} className={styles.permanentNotice}>
-                  {t(permanentNoticeKey)}
-                </p>
-              ) : null}
-
+            <footer className="box-dialog-actions">
               <button
                 className="secondary-button"
                 type="button"
                 disabled={isBusy}
                 onClick={close}
               >
-                {t(canConfirm || pendingAttempt ? 'cancel' : 'close')}
+                {t('cancel')}
               </button>
 
               {pendingAttempt ? (
@@ -822,7 +784,7 @@ export default function SpeciesCodeChangeDialog({
                       ).current = node;
                     }
                   }}
-                  className="primary-button species-form-submit"
+                  className="primary-button"
                   type="button"
                   disabled={isBusy}
                   onClick={handleResendPending}
@@ -833,23 +795,22 @@ export default function SpeciesCodeChangeDialog({
                       : 'speciesCodeChangeResendAction',
                   )}
                 </button>
-              ) : isFeasiblePreview ? (
+              ) : (
                 <button
-                  className="primary-button species-form-submit"
-                  type="button"
+                  className="primary-button"
+                  type="submit"
                   disabled={!canConfirm}
                   aria-describedby={
                     permanentNoticeKey ? permanentNoticeId : undefined
                   }
-                  onClick={handleConfirm}
                 >
                   {t(
                     isBusy
                       ? 'speciesCodeChangeApplying'
-                      : 'speciesCodeChangeConfirmAction',
+                      : 'speciesCodeChangeAction',
                   )}
                 </button>
-              ) : null}
+              )}
             </footer>
           </form>
         </section>

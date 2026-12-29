@@ -5,29 +5,19 @@ export const speciesCodes = {
     ja: 'コードを変更',
   },
   speciesCodeChangeApplyError: {
-    fr: 'Le changement de code n’a pas pu être appliqué. Vérifiez l’aperçu puis réessayez.',
-    en: 'The code change could not be applied. Review the preview and try again.',
-    ja: '種コードの変更を適用できませんでした。プレビューを確認して再試行してください。',
+    fr: 'Le changement de code n’a pas pu être appliqué. Réessayez.',
+    en: 'The code change could not be applied. Try again.',
+    ja: '種コードの変更を適用できませんでした。再試行してください。',
   },
   speciesCodeChangeApplying: {
     fr: 'Application…',
     en: 'Applying…',
     ja: '適用中…',
   },
-  speciesCodeChangeBlockedHeading: {
-    fr: 'Changement bloqué ({current} → {proposed})',
-    en: 'Change blocked ({current} → {proposed})',
-    ja: '変更できません（{current} → {proposed}）',
-  },
-  speciesCodeChangeBlockedIntro: {
-    fr: 'Impossible d’appliquer ce code pour les raisons suivantes :',
-    en: 'This code cannot be applied for the following reasons:',
-    ja: '次の理由により、このコードは適用できません：',
-  },
   speciesCodeChangeBlockerAssignedMessage: {
-    fr: 'Ce code est déjà attribué à {species} dans cette structure.',
-    en: 'This code is already assigned to {species} in this institution.',
-    ja: 'このコードは、この機関の{species}にすでに割り当てられています。',
+    fr: 'Déjà utilisé par {species}.',
+    en: 'Already used by {species}.',
+    ja: '{species}ですでに使用されています。',
   },
   speciesCodeChangeBlockerBoxBatchCollisionMessage: {
     fr: 'Plusieurs boîtes recevraient le même code : {codes}.',
@@ -110,9 +100,9 @@ export const speciesCodes = {
     ja: '旧形式の系統コードは自動変更できません：{codes}。',
   },
   speciesCodeChangeBlockerOtherSpeciesMessage: {
-    fr: 'Ce code est déjà utilisé par une autre espèce dans cette structure.',
-    en: 'This code is already used by another species in this institution.',
-    ja: 'このコードは、この機関の別の種ですでに使用されています。',
+    fr: 'Déjà utilisé par une autre espèce.',
+    en: 'Already used by another species.',
+    ja: '別の種ですでに使用されています。',
   },
   speciesCodeChangeBlockerReviewedIdentityMessage: {
     fr: 'Identifiant historique protégé : {codes}.',
@@ -179,80 +169,15 @@ export const speciesCodes = {
     en: 'This code is linked to {count} other strain(s) outside this species.',
     ja: 'このコードはこの種以外の{count}件の系統に紐付いています。',
   },
-  speciesCodeChangeBoxExampleSummary: {
-    fr: 'Exemple de boîte : {before} → {after}',
-    en: 'Box example: {before} → {after}',
-    ja: '容器の例：{before} → {after}',
-  },
-  speciesCodeChangeBoxListProposed: {
-    fr: 'Nouveau code',
-    en: 'New code',
-    ja: '新しいコード',
-  },
   speciesCodeChangeBusyError: {
     fr: 'Une autre opération est en cours sur ces codes. Réessayez dans un instant.',
     en: 'Another code operation is in progress. Try again in a moment.',
     ja: '別のコード処理が進行中です。少し待ってから再試行してください。',
   },
   speciesCodeChangeCodeFormatError: {
-    fr: 'Le code doit contenir exactement 3 lettres de A à Z.',
-    en: 'The code must be exactly 3 letters from A to Z.',
+    fr: 'Le code doit contenir 3 lettres de A à Z.',
+    en: 'The code must be 3 letters from A to Z.',
     ja: 'コードはA〜Zの3文字で入力してください。',
-  },
-  speciesCodeChangeCodeRequiredError: {
-    fr: 'Saisissez un nouveau code à 3 lettres.',
-    en: 'Enter a new 3-letter code.',
-    ja: '新しい3文字のコードを入力してください。',
-  },
-  speciesCodeChangeConfirmAction: {
-    fr: 'Appliquer le changement',
-    en: 'Apply change',
-    ja: '変更を適用',
-  },
-  speciesCodeChangeConsequenceLabelsText: {
-    fr: 'Les étiquettes des boîtes renommées devront être réimprimées (aucune impression automatique).',
-    en: 'Labels of renamed boxes must be reprinted (nothing prints automatically).',
-    ja: 'コード変更後の容器ラベルは再印刷が必要です（自動印刷はされません）。',
-  },
-  speciesCodeChangeConsequenceNoLabelsText: {
-    fr: 'Aucune étiquette n’a besoin d’être réimprimée.',
-    en: 'No label needs to be reprinted.',
-    ja: 'ラベルの再印刷は必要ありません。',
-  },
-  speciesCodeChangeConsequenceOldCodeText: {
-    fr: 'Les anciens codes de boîte permettent toujours de retrouver la boîte.',
-    en: 'Old box codes still find the box.',
-    ja: '古い容器コードでも引き続き容器を検索できます。',
-  },
-  speciesCodeChangeConsequenceQrText: {
-    fr: 'Les QR codes déjà imprimés continuent de fonctionner.',
-    en: 'Existing QR codes keep working.',
-    ja: '印刷済みのQRコードはそのまま使えます。',
-  },
-  speciesCodeChangeConsequenceRecordsText: {
-    fr: 'Les relevés, emplacements, déplacements et historiques restent inchangés.',
-    en: 'Records, locations, moves, and history stay unchanged.',
-    ja: '測定記録・設置場所・移動・履歴は変更されません。',
-  },
-  speciesCodeChangeConsequencesHeading: {
-    fr: 'Conséquences',
-    en: 'Consequences',
-    ja: '影響と注意点',
-  },
-  speciesCodeChangeCurrentLabel: {
-    fr: 'Code actuel',
-    en: 'Current code',
-    ja: '現在のコード',
-  },
-  speciesCodeChangeDialogTitle: {
-    fr: 'Changer le code d’espèce',
-    en: 'Change species code',
-    ja: '種コードを変更',
-  },
-  speciesCodeChangeEditInvalidatedHint: {
-    fr: 'Saisissez un nouveau code puis lancez l’aperçu pour voir ce qui changera.',
-    en: 'Enter a new code and run Preview to see what will change.',
-    ja: '新しいコードを入力してプレビューを実行すると、変更内容を確認できます。',
   },
   speciesCodeChangeForbidden: {
     fr: 'Ce compte ne peut pas prévisualiser un changement de code espèce. Merci de contacter un administrateur.',
@@ -260,8 +185,8 @@ export const speciesCodes = {
     ja: 'このアカウントでは種コードの変更をプレビューできません。管理者にお問い合わせください。',
   },
   speciesCodeChangeLostResponseMessage: {
-    fr: 'Réponse non reçue pour {current} → {proposed}. Renvoyez la même demande pour vérifier ou terminer.',
-    en: 'No response received for {current} → {proposed}. Resend the same request to finish or confirm.',
+    fr: 'Réponse non reçue pour {current} → {proposed}. Renvoyez la même demande pour vérifier.',
+    en: 'No response received for {current} → {proposed}. Resend the same request to check.',
     ja: '{current} → {proposed}の応答を受信できませんでした。同じリクエストを再送信して確認してください。',
   },
   speciesCodeChangeNewLabel: {
@@ -269,40 +194,45 @@ export const speciesCodes = {
     en: 'New code (3 letters)',
     ja: '新しいコード（3文字）',
   },
-  speciesCodeChangeNoItemsRenameSummary: {
-    fr: 'Aucune souche ni boîte à renommer : seul le code d’espèce changera.',
-    en: 'No strain or box to rename: only the species code will change.',
-    ja: '変更対象の系統や容器はなく、種コードのみ変更されます。',
-  },
   speciesCodeChangePermanentBoxesNotice: {
-    fr: 'Ce changement est définitif : les boîtes ne pourront pas reprendre l’ancien code.',
-    en: 'This change is permanent: boxes cannot revert to the old code.',
-    ja: 'この変更は元に戻せません。容器を以前のコードに戻すことはできません。',
+    fr: 'Changement définitif. Les étiquettes seront à réimprimer.',
+    en: 'Permanent change. Labels will need to be reprinted.',
+    ja: 'この変更は元に戻せません。ラベルの再印刷が必要です。',
   },
   speciesCodeChangePermanentStrainsNotice: {
-    fr: 'Ce changement est définitif : les souches ne pourront pas reprendre l’ancien code.',
-    en: 'This change is permanent: strains cannot revert to the old code.',
-    ja: 'この変更は元に戻せません。系統を以前のコードに戻すことはできません。',
+    fr: 'Changement définitif. Aucune étiquette à réimprimer.',
+    en: 'Permanent change. No labels need to be reprinted.',
+    ja: 'この変更は元に戻せません。ラベルの再印刷は不要です。',
   },
   speciesCodeChangePlanChangedError: {
-    fr: 'Les données ont changé depuis l’aperçu. Vérifiez le nouvel aperçu avant de confirmer.',
-    en: 'Data changed since the preview. Review the new preview before confirming.',
-    ja: 'プレビュー後にデータが変更されました。確定する前に新しいプレビューを確認してください。',
-  },
-  speciesCodeChangePreviewAction: {
-    fr: 'Prévisualiser',
-    en: 'Preview',
-    ja: 'プレビュー',
+    fr: 'Les données ont changé. Vérifiez le nouvel aperçu avant de confirmer.',
+    en: 'Data changed. Review the new preview before confirming.',
+    ja: 'データが変更されました。確定する前に新しいプレビューを確認してください。',
   },
   speciesCodeChangePreviewError: {
-    fr: 'Impossible de charger l’aperçu du changement de code. Réessayez.',
-    en: 'Could not load the code change preview. Try again.',
-    ja: 'コード変更のプレビューを読み込めませんでした。再試行してください。',
+    fr: 'Impossible de charger l’aperçu. Réessayez.',
+    en: 'Could not load the preview. Try again.',
+    ja: 'プレビューを読み込めませんでした。再試行してください。',
   },
-  speciesCodeChangePreviewLoadingText: {
-    fr: 'Calcul de l’aperçu…',
-    en: 'Calculating preview…',
-    ja: 'プレビューを計算しています…',
+  speciesCodeChangeRenameBothSummary: {
+    fr: '{boxes} et {strains} changent de code',
+    en: '{boxes} and {strains} change code',
+    ja: '{boxes}と{strains}のコードが変更されます',
+  },
+  speciesCodeChangeRenameManySummary: {
+    fr: '{items} changent de code',
+    en: '{items} change code',
+    ja: '{items}のコードが変更されます',
+  },
+  speciesCodeChangeRenameNoneSummary: {
+    fr: 'Seul le code d’espèce change',
+    en: 'Only the species code changes',
+    ja: '種コードのみ変更されます',
+  },
+  speciesCodeChangeRenameOneSummary: {
+    fr: '{item} change de code',
+    en: '{item} changes code',
+    ja: '{item}のコードが変更されます',
   },
   speciesCodeChangeResendAction: {
     fr: 'Renvoyer la même demande',
@@ -319,45 +249,20 @@ export const speciesCodes = {
     en: 'Show all {count} boxes',
     ja: '容器をすべて表示（{count}個）',
   },
-  speciesCodeChangeStatusBlocked: {
-    fr: 'Bloquée',
-    en: 'Blocked',
-    ja: 'ブロック',
-  },
-  speciesCodeChangeStatusRename: {
-    fr: 'Renommée',
-    en: 'Renamed',
-    ja: '変更',
-  },
-  speciesCodeChangeStatusUnchanged: {
-    fr: 'Inchangée',
-    en: 'Unchanged',
-    ja: '変更なし',
-  },
-  speciesCodeChangeStrainExampleSummary: {
-    fr: 'Exemple de souche : {before} → {after}',
-    en: 'Strain example: {before} → {after}',
-    ja: '系統の例：{before} → {after}',
-  },
   speciesCodeChangeSuccessMessage: {
-    fr: 'Code d’espèce changé : {old} → {new}. Les étiquettes des boîtes renommées sont à réimprimer.',
-    en: 'Species code changed: {old} → {new}. Labels of renamed boxes must be reprinted.',
-    ja: '種コードを変更しました：{old} → {new}。コード変更後の容器ラベルは再印刷が必要です。',
+    fr: 'Code changé : {old} → {new}',
+    en: 'Code changed: {old} → {new}',
+    ja: 'コードを変更しました：{old} → {new}',
   },
-  speciesCodeChangeSuccessNoBoxesMessage: {
-    fr: 'Code d’espèce changé : {old} → {new}.',
-    en: 'Species code changed: {old} → {new}.',
-    ja: '種コードを変更しました：{old} → {new}。',
+  speciesCodeChangeViewAllBoxes: {
+    fr: 'Voir les {count} boîtes',
+    en: 'View all {count} boxes',
+    ja: 'すべての容器（{count}個）を見る',
   },
-  speciesCodeChangeTransitionSummary: {
-    fr: 'Changement prévu : {current} → {proposed}',
-    en: 'Planned change: {current} → {proposed}',
-    ja: '変更予定：{current} → {proposed}',
-  },
-  speciesCodeChangeUnchangedCountsSummary: {
-    fr: 'Inchangés : {strains}, {boxes}.',
-    en: 'Unchanged: {strains}, {boxes}.',
-    ja: '変更なし：{strains}、{boxes}。',
+  speciesCodeChangeViewAllStrains: {
+    fr: 'Voir les {count} souches',
+    en: 'View all {count} strains',
+    ja: 'すべての系統（{count}件）を見る',
   },
   speciesCodeChangeWarningBoxWithoutCodeWarning: {
     fr: 'Boîte sans le code actuel, conservée telle quelle : {codes}.',
@@ -388,16 +293,6 @@ export const speciesCodes = {
     fr: 'Point d’attention signalé pour ce changement.',
     en: 'Notice reported for this change.',
     ja: 'この変更に関する注意点があります。',
-  },
-  speciesCodeChangeWarningsHeading: {
-    fr: 'Points d’attention',
-    en: 'Notices',
-    ja: '注意点',
-  },
-  speciesCodeChangeWillRenameSummary: {
-    fr: '{strains} et {boxes} changeront de code.',
-    en: '{strains} and {boxes} will change code.',
-    ja: '{strains}と{boxes}のコードが変更されます。',
   },
   speciesCodeChangeWormsAction: {
     fr: 'Changer le code en {code}',
