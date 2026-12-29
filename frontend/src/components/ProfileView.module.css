@@ -20,22 +20,10 @@
 
 @layer pages {
   .identityCard {
-    display: grid;
-    gap: var(--space-4);
     padding: var(--space-5);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
     background: var(--color-surface);
-  }
-
-  .identityHeading {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .identityBadge {
-    --user-badge-size: var(--control-height-base);
   }
 
   .identityMain {

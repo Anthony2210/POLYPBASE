@@ -358,6 +358,20 @@
       "source_sha256": "c27276e1e06a2aba2d3379af77e41f569a46790f271ac9ebf5b895306d71471f"
     }
   },
+  "profilePhotoAdd": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "29c285b69200d594d6cc30645174aa695d8ecc4f8d26c95455782a0d265c0289"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "29c285b69200d594d6cc30645174aa695d8ecc4f8d26c95455782a0d265c0289"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c3342da7c9f646b6fbdfcd6a14bd207a0241b01bad07f943b7359f6ea951dcc6"
+    }
+  },
   "profilePhotoChange": {
     "fr": {
       "status": "ai",
@@ -428,18 +442,46 @@
       "source_sha256": "2eef48951fc999d4efb98ae9bfb77496470f1ef627f8e100edaf981b83a10545"
     }
   },
-  "profilePhotoRemove": {
+  "profilePhotoLoading": {
     "fr": {
       "status": "ai",
-      "source_sha256": "41e22ed93372748ec6f28cb0080868958a1b860f6c0e1bf0405c636d72a9d7d6"
+      "source_sha256": "239dd02e9875cf9912032431651ef452fb067a08e0c7deb3321087c3b48bf156"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "41e22ed93372748ec6f28cb0080868958a1b860f6c0e1bf0405c636d72a9d7d6"
+      "source_sha256": "239dd02e9875cf9912032431651ef452fb067a08e0c7deb3321087c3b48bf156"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
+      "source_sha256": "49fba41bc3d17b043093d9c44e7276af6ea053d5ebb93c6b33673084a94d3542"
+    }
+  },
+  "profilePhotoMenuLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "769cd92ca31b192a96b66625d6c6586155dc43191feb7c048762ca1a81533779"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "769cd92ca31b192a96b66625d6c6586155dc43191feb7c048762ca1a81533779"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "db63fb05fe53c74feff44bcb3acd4327cc513ae0bf02e7ab7854668f7dd33c42"
+    }
+  },
+  "profilePhotoRemove": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0708ee4eea2f494519c8f93b79b41206de802912194832f2f8c3b88b45cb0343"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0708ee4eea2f494519c8f93b79b41206de802912194832f2f8c3b88b45cb0343"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f46512ab2099fb0c1fecaaa5b24c230b0019c6974f266ad72d2d10c0c091c95e"
     }
   },
   "profilePhotoRemoveError": {
@@ -454,6 +496,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "fdd44f76fee3024066bcb9fc7cd76eb9add3033901cf87f2eab7a5959066461c"
+    }
+  },
+  "profilePhotoRemoving": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "498d7ebd24da1fb5f6ff55a21d589fd01514f262b0533fc6d1c45f4a1ef1f5d8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "498d7ebd24da1fb5f6ff55a21d589fd01514f262b0533fc6d1c45f4a1ef1f5d8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f77e780413bb3a590d9660d880d4abba2e7a6468bf8d94956ca4d559682babc0"
     }
   },
   "profilePhotoSaveError": {

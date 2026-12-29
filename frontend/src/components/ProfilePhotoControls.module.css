@@ -1,23 +1,91 @@
 @layer components {
-  .controls {
+  .identity {
     display: grid;
-    gap: var(--space-2);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  .trigger {
+    --user-badge-size: var(--control-height-base);
+    position: relative;
+    display: grid;
+    min-inline-size: var(--control-height-base);
+    min-block-size: var(--control-height-base);
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .trigger[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  .trigger:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: var(--space-1);
+  }
+
+  .pencil {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-end: 0;
+    display: grid;
+    inline-size: var(--space-5);
+    block-size: var(--space-5);
+    place-items: center;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-circle);
+    background: var(--color-surface);
+    color: var(--color-ink-soft);
+    pointer-events: none;
+  }
+
+  .pencil svg {
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+  }
+
+  .menu > [role="menuitem"] {
+    min-block-size: var(--control-height-base);
+  }
+
+  .details {
+    display: grid;
+    gap: var(--space-1);
     min-inline-size: 0;
   }
 
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .actions > button {
-    min-block-size: var(--control-height);
-  }
-
-  .actions > button[aria-disabled="true"] {
+  .feedback {
+    display: grid;
     color: var(--color-muted);
-    cursor: not-allowed;
+    font-size: var(--font-size-ui-086);
+    line-height: var(--line-height-body);
+    overflow-wrap: anywhere;
+  }
+
+  .feedback > div {
+    grid-area: 1 / 1;
+  }
+
+  .feedbackSizer {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .error {
+    color: var(--color-feedback-error);
+  }
+
+  .retry {
+    display: inline-block;
+    min-block-size: var(--space-6);
+    margin-inline-start: var(--space-2);
+    font-size: inherit;
+    font-weight: var(--font-weight-bold);
+    line-height: var(--space-6);
   }
 }

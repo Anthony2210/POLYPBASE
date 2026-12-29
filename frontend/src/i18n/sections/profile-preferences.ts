@@ -120,6 +120,11 @@ export const profilePreferences = {
     ja: 'このアカウントにはメールアドレスが登録されていません。',
   },
 
+  profilePhotoAdd: {
+    fr: 'Ajouter une photo',
+    en: 'Add a photo',
+    ja: '写真を追加',
+  },
   profilePhotoChange: {
     fr: 'Changer la photo',
     en: 'Change photo',
@@ -145,15 +150,30 @@ export const profilePreferences = {
     en: 'Could not load the profile photo.',
     ja: 'プロフィール写真を読み込めませんでした。',
   },
+  profilePhotoLoading: {
+    fr: 'Chargement de la photo…',
+    en: 'Loading photo…',
+    ja: '写真を読み込み中…',
+  },
+  profilePhotoMenuLabel: {
+    fr: 'Gérer la photo de profil',
+    en: 'Manage profile photo',
+    ja: 'プロフィール写真の管理',
+  },
   profilePhotoRemove: {
-    fr: 'Retirer',
-    en: 'Remove',
+    fr: 'Retirer la photo',
+    en: 'Remove photo',
     ja: '写真を削除',
   },
   profilePhotoRemoveError: {
     fr: 'Impossible de retirer la photo. Réessayez.',
     en: 'Could not remove the photo. Try again.',
     ja: '写真を削除できませんでした。もう一度お試しください。',
+  },
+  profilePhotoRemoving: {
+    fr: 'Retrait de la photo…',
+    en: 'Removing photo…',
+    ja: '写真を削除中…',
   },
   profilePhotoSaveError: {
     fr: 'Impossible d’enregistrer la photo. Réessayez.',
