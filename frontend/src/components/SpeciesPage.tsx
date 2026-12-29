@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, apiGet } from '../api/client';
+import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import type { Language, TranslationKey, Translator } from '../i18n';
 
 import type { BoxCollectionStatus } from '../utils/boxCollection';
@@ -17,8 +18,14 @@ import {
   type SpeciesStrain,
   isUsableSpeciesCode,
 } from '../utils/speciesCatalog';
+import {
+  type SpeciesCodeChangeApplied,
+  subscribeSpeciesCodeChangeApplied,
+} from '../utils/speciesCodeChange';
+import { fillTemplate } from '../utils/template';
 import DetailBackButton from './DetailBackButton';
 import PageLoader from './PageLoader';
+import SpeciesCodeChangeDialog from './SpeciesCodeChangeDialog';
 import SpeciesPageView from './SpeciesPageView';
 import SpeciesWormsCheckDialog from './SpeciesWormsCheckDialog';
 import {
@@ -67,6 +74,7 @@ export default function SpeciesPage({
   onOpenBox,
   onOpenZone,
   onCreateBox,
+  onSpeciesCodeChanged,
   onBack,
   t,
 }: {
@@ -77,9 +85,11 @@ export default function SpeciesPage({
   onOpenZone: (zoneId: number) => void;
   // Present only when the server capability can_add_box is true.
   onCreateBox?: (strainId: number) => void;
+  onSpeciesCodeChanged?: (applied: SpeciesCodeChangeApplied) => void;
   onBack: () => void;
   t: Translator;
 }) {
+  const isDesktopApp = useIsDesktopApp();
   const [detail, setDetail] = useState<LoadState<MemberSpeciesDetail>>({
     status: 'loading',
   });
@@ -93,10 +103,64 @@ export default function SpeciesPage({
   );
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isWormsCheckOpen, setIsWormsCheckOpen] = useState(false);
+  const [codeChangeDialog, setCodeChangeDialog] = useState<{
+    profileId: number;
+    speciesName: string;
+    currentCode: string | null;
+    initialProposedCode?: string;
+  } | null>(null);
+  const [codeChangeConfirmation, setCodeChangeConfirmation] = useState<
+    string | null
+  >(null);
   const [editProfile, setEditProfile] =
     useState<InstitutionSpeciesDetail | null>(null);
   const [editExisting, setEditExisting] =
     useState<HistoricalSpeciesDetail | null>(null);
+  const handledCodeChangeIdsRef = useRef<Set<string>>(new Set());
+  const onSpeciesCodeChangedRef = useRef(onSpeciesCodeChanged);
+  onSpeciesCodeChangedRef.current = onSpeciesCodeChanged;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const handleCodeChangeApplied = useCallback(
+    (applied: SpeciesCodeChangeApplied) => {
+      if (handledCodeChangeIdsRef.current.has(applied.request_id)) return;
+      handledCodeChangeIdsRef.current.add(applied.request_id);
+      setCodeChangeDialog(null);
+      setCodeChangeConfirmation(
+        fillTemplate(
+          tRef.current(
+            applied.boxes.length > 0
+              ? 'speciesCodeChangeSuccessMessage'
+              : 'speciesCodeChangeSuccessNoBoxesMessage',
+          ),
+          { old: applied.old_code, new: applied.new_code },
+        ),
+      );
+      setVersion((value) => value + 1);
+      onSpeciesCodeChangedRef.current?.(applied);
+    },
+    [],
+  );
+
+  const loadedProfileId =
+    detail.status === 'ready' ? detail.data.institution_species_id : null;
+
+  // Catch completion even if the dialog unmounted during an in-flight request (e.g. window resize).
+  useEffect(() => {
+    const profileId = codeChangeDialog?.profileId ?? loadedProfileId;
+    if (profileId == null) return undefined;
+    return subscribeSpeciesCodeChangeApplied(
+      organizationId,
+      profileId,
+      handleCodeChangeApplied,
+    );
+  }, [
+    organizationId,
+    loadedProfileId,
+    codeChangeDialog?.profileId,
+    handleCodeChangeApplied,
+  ]);
 
   // organizationId re-scopes the reads when the active institution changes;
   // version is the explicit retry trigger after an error.
@@ -131,13 +195,33 @@ export default function SpeciesPage({
   }, [speciesId, organizationId, version]);
 
   const back = <DetailBackButton label={t('back')} onBack={onBack} />;
+  const codeChangeModal =
+    isDesktopApp && codeChangeDialog ? (
+      <SpeciesCodeChangeDialog
+        organizationId={organizationId}
+        profileId={codeChangeDialog.profileId}
+        speciesName={codeChangeDialog.speciesName}
+        currentCode={codeChangeDialog.currentCode}
+        initialProposedCode={codeChangeDialog.initialProposedCode}
+        t={t}
+        onClose={() => setCodeChangeDialog(null)}
+        onApplied={handleCodeChangeApplied}
+        onReload={() => {
+          setCodeChangeDialog(null);
+          setVersion((value) => value + 1);
+        }}
+      />
+    ) : null;
 
   if (detail.status === 'loading') {
     return (
-      <section className={`species-page ${pageStyles.root}`} aria-busy="true">
-        {back}
-        <PageLoader variant="pilotage" label={t('loading')} />
-      </section>
+      <>
+        <section className={`species-page ${pageStyles.root}`} aria-busy="true">
+          {back}
+          <PageLoader variant="pilotage" label={t('loading')} />
+        </section>
+        {codeChangeModal}
+      </>
     );
   }
 
@@ -182,6 +266,13 @@ export default function SpeciesPage({
     capabilities.can_use_worms === true &&
     data.institution_species_id != null &&
     data.worms_aphia_id != null
+      ? data.institution_species_id
+      : null;
+  // Admin-only, desktop-only, on an institutional profile.
+  const codeChangeProfileId =
+    isDesktopApp &&
+    capabilities.can_edit_species === true &&
+    data.institution_species_id != null
       ? data.institution_species_id
       : null;
   const boxCollectionStatus: BoxCollectionStatus =
@@ -268,11 +359,24 @@ export default function SpeciesPage({
         onEditSpecies={() => {
           void openEditSpecies();
         }}
+        onChangeCode={
+          codeChangeProfileId != null
+            ? () => {
+                setCodeChangeConfirmation(null);
+                setCodeChangeDialog({
+                  profileId: codeChangeProfileId,
+                  speciesName: name,
+                  currentCode: data.species_code,
+                });
+              }
+            : undefined
+        }
         onCheckWorms={
           wormsCheckProfileId != null
             ? () => setIsWormsCheckOpen(true)
             : undefined
         }
+        statusMessage={codeChangeConfirmation}
         t={t}
       />
 
@@ -289,8 +393,25 @@ export default function SpeciesPage({
             setIsWormsCheckOpen(false);
             setVersion((value) => value + 1);
           }}
+          onOpenCodeChange={
+            isDesktopApp && capabilities.can_edit_species === true
+              ? (applied, proposedCode) => {
+                  setIsWormsCheckOpen(false);
+                  setCodeChangeConfirmation(null);
+                  setCodeChangeDialog({
+                    profileId: applied.id,
+                    speciesName: applied.scientific_name,
+                    currentCode: applied.species_code,
+                    initialProposedCode: proposedCode,
+                  });
+                  setVersion((value) => value + 1);
+                }
+              : undefined
+          }
         />
       ) : null}
+
+      {codeChangeModal}
 
       {isStrainCreateOpen && isUsableSpeciesCode(data.species_code) ? (
         <StrainCreateDialog

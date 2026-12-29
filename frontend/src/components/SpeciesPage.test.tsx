@@ -39,16 +39,41 @@ import type {
   MemberSpeciesCapabilities,
   MemberSpeciesDetail,
 } from '../utils/memberSpecies';
+import {
+  type SpeciesCodeChangeApplied,
+  resetSpeciesCodeChangeAttemptStore,
+} from '../utils/speciesCodeChange';
 import SpeciesPage from './SpeciesPage';
+
+let desktopMatch = false;
+const matchMediaListeners = new Set<(event: MediaQueryListEvent) => void>();
+
+function setDesktopMatch(matches: boolean) {
+  desktopMatch = matches;
+  const event = { matches } as MediaQueryListEvent;
+  for (const listener of matchMediaListeners) listener(event);
+}
 
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
-      matches: false,
+      get matches() {
+        return query.includes('1024px') ? desktopMatch : false;
+      },
       media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
+      addEventListener: (
+        _type: string,
+        listener: (event: MediaQueryListEvent) => void,
+      ) => {
+        if (query.includes('1024px')) matchMediaListeners.add(listener);
+      },
+      removeEventListener: (
+        _type: string,
+        listener: (event: MediaQueryListEvent) => void,
+      ) => {
+        matchMediaListeners.delete(listener);
+      },
     }),
   });
   globalThis.ResizeObserver ??= class {
@@ -194,11 +219,13 @@ function renderPage({
   boxes = boxesResponse,
   language = 'fr',
   onCreateBox,
+  onSpeciesCodeChanged,
 }: {
   detail?: MemberSpeciesDetail;
   boxes?: MemberSpeciesBoxesResponse;
   language?: Language;
   onCreateBox?: (strainId: number) => void;
+  onSpeciesCodeChanged?: (applied: SpeciesCodeChangeApplied) => void;
 } = {}) {
   failure = null;
   responses = {
@@ -213,6 +240,7 @@ function renderPage({
       onOpenBox={vi.fn()}
       onOpenZone={vi.fn()}
       onCreateBox={onCreateBox}
+      onSpeciesCodeChanged={onSpeciesCodeChanged}
       onBack={vi.fn()}
       t={createTranslator('fr')}
     />,
@@ -823,5 +851,302 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
       (node) => node.textContent,
     );
     expect(line).toContain('Anciens noms : Aurelia aurita');
+  });
+});
+
+describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
+  const admin = capabilities({
+    can_add_box: true,
+    can_add_strain: true,
+    can_edit_species: true,
+    can_use_worms: true,
+  });
+  const FP = 'a'.repeat(64);
+  const PREVIEW_PATH =
+    '/api/admin/institution-species/3/code-change-preview/?proposed_code=AUR';
+  const WORMS_PREVIEW_PATH =
+    '/api/admin/institution-species/3/code-change-preview/?proposed_code=ACO';
+  const previewPayload = {
+    format: 'polypbase.species_code_change.preview.v1',
+    organization_id: 1,
+    institution_species: {
+      id: 3,
+      species_id: 7,
+      scientific_name: 'Aurelia aurita',
+      revision: 4,
+    },
+    code_assignment_id: 9,
+    current_code: 'AAU',
+    proposed_code: 'AUR',
+    feasible: true,
+    blockers: [],
+    warnings: [],
+    strains: [
+      {
+        id: 11,
+        current_code: 'AAU-ATL-1',
+        proposed_code: 'AUR-ATL-1',
+        ownership: 'institution_owned',
+        action: 'rename',
+        reasons: [],
+        box_count: 2,
+      },
+    ],
+    boxes: [
+      {
+        id: 17,
+        strain_id: 11,
+        status: 'active',
+        current_local_id: 'AAU-ATL-1.001',
+        proposed_local_id: 'AUR-ATL-1.001',
+        previous_local_id: null,
+        global_id: '11111111-1111-4111-8111-111111111111',
+        is_merged_alias: false,
+        action: 'rename',
+        reasons: [],
+      },
+    ],
+    summary: {
+      strains: 1,
+      strains_to_rename: 1,
+      strains_blocked: 0,
+      strains_unchanged: 0,
+      boxes: 1,
+      boxes_to_rename: 1,
+      boxes_blocked: 0,
+      boxes_unchanged: 0,
+      boxes_missing_global_id: 0,
+      blockers: 0,
+    },
+    dependencies: [],
+    plan_fingerprint: FP,
+    advisory_only: true,
+    revalidation_required: true,
+    mutation_available: false,
+  };
+  const appliedPayload: SpeciesCodeChangeApplied = {
+    operation: 'species_code_change',
+    batch_id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    request_id: '11111111-2222-4333-8444-555555555555',
+    organization_id: 1,
+    profile_id: 3,
+    species_id: 7,
+    assignment_id: 9,
+    old_code: 'AAU',
+    new_code: 'AUR',
+    old_revision: 4,
+    new_revision: 5,
+    plan_fingerprint: FP,
+    strains: [{ id: 11, old_code: 'AAU-ATL-1', new_code: 'AUR-ATL-1' }],
+    boxes: [
+      { id: 17, old_local_id: 'AAU-ATL-1.001', new_local_id: 'AUR-ATL-1.001' },
+    ],
+    retained_merged_box_ids: [],
+    replayed: false,
+  };
+
+  async function client() {
+    const module = await import('../api/client');
+    return {
+      apiGet: vi.mocked(module.apiGet),
+      apiPost: vi.mocked(module.apiPost),
+    };
+  }
+
+  it('hides Change code for non-Admin and on non-desktop layouts', async () => {
+    setDesktopMatch(false);
+    const nonDesktop = renderPage({
+      detail: makeDetail({ capabilities: admin }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    expect(
+      screen.queryByRole('button', { name: 'Changer le code' }),
+    ).toBeNull();
+    nonDesktop.unmount();
+
+    setDesktopMatch(true);
+    const tech = renderPage({
+      detail: makeDetail({ capabilities: capabilities({ can_add_box: true }) }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    expect(
+      screen.queryByRole('button', { name: 'Changer le code' }),
+    ).toBeNull();
+    tech.unmount();
+    setDesktopMatch(false);
+  });
+
+  it('applies a code change from the species page, refreshes species/boxes, notifies App, and shows confirmation', async () => {
+    resetSpeciesCodeChangeAttemptStore();
+    window.sessionStorage.clear();
+    setDesktopMatch(true);
+    const { apiGet, apiPost } = await client();
+    apiPost.mockReset();
+    apiPost.mockResolvedValueOnce(appliedPayload);
+    const onSpeciesCodeChanged = vi.fn();
+
+    renderPage({
+      detail: makeDetail({ capabilities: admin }),
+      onSpeciesCodeChanged,
+    });
+    responses[PREVIEW_PATH] = previewPayload;
+
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Changer le code' }),
+    );
+    await user.type(
+      screen.getByLabelText('Nouveau code (3 lettres)'),
+      'AUR{Enter}',
+    );
+
+    const detailReadsBefore = apiGet.mock.calls.filter(
+      ([path]) => path === '/api/species/7/',
+    ).length;
+    const boxReadsBefore = apiGet.mock.calls.filter(
+      ([path]) => path === '/api/species/7/boxes/?view=table',
+    ).length;
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Appliquer le changement' }),
+    );
+
+    await waitFor(() => {
+      expect(onSpeciesCodeChanged).toHaveBeenCalledWith(appliedPayload);
+      expect(
+        apiGet.mock.calls.filter(([path]) => path === '/api/species/7/').length,
+      ).toBe(detailReadsBefore + 1);
+      expect(
+        apiGet.mock.calls.filter(
+          ([path]) => path === '/api/species/7/boxes/?view=table',
+        ).length,
+      ).toBe(boxReadsBefore + 1);
+    });
+
+    expect(
+      await screen.findByText(/Code d’espèce changé : AAU → AUR/),
+    ).toBeTruthy();
+    setDesktopMatch(false);
+  });
+
+  it('opens prefilled code-change dialog optionally from the WoRMS suggestion without applying', async () => {
+    resetSpeciesCodeChangeAttemptStore();
+    window.sessionStorage.clear();
+    setDesktopMatch(true);
+    const { apiPost } = await client();
+    apiPost.mockReset();
+    apiPost.mockResolvedValueOnce({
+      id: 3,
+      species_id: 7,
+      scientific_name: 'Aurelia coerulea',
+      worms_aphia_id: 287206,
+      worms_url: null,
+      species_code: 'AAU',
+      revision: 5,
+      strain_count: 2,
+      previous_names: [],
+      previous_name: {
+        scientific_name: 'Aurelia aurita',
+        worms_aphia_id: 135199,
+        replaced_at: '2026-12-15T10:00:00Z',
+      },
+      code_change_suggestion: {
+        current_code: 'AAU',
+        proposed_code: 'ACO',
+        feasible: true,
+        strains_to_rename: 1,
+        boxes_to_rename: 1,
+        advisory_only: true,
+      },
+    });
+
+    renderPage({ detail: makeDetail({ capabilities: admin }) });
+    responses['/api/admin/institution-species/3/worms-check/'] = {
+      institution_species_id: 3,
+      revision: 4,
+      status: 'new_accepted_name',
+      current: { scientific_name: 'Aurelia aurita', worms_aphia_id: 135199 },
+      worms_status: 'unaccepted',
+      accepted: {
+        scientific_name: 'Aurelia coerulea',
+        worms_aphia_id: 287206,
+        authority: 'von Lendenfeld, 1884',
+        worms_url:
+          'https://www.marinespecies.org/aphia.php?p=taxdetails&id=287206',
+      },
+    };
+    responses[WORMS_PREVIEW_PATH] = {
+      ...previewPayload,
+      proposed_code: 'ACO',
+    };
+
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Vérifier sur WoRMS' }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Mettre à jour le nom' }),
+    );
+
+    const openCodeChange = await screen.findByRole('button', {
+      name: 'Changer le code en ACO',
+    });
+    await user.click(openCodeChange);
+
+    // Prefilled dialog opens and previews read-only; no second POST happened.
+    expect(
+      await screen.findByText('Changement prévu : AAU → ACO'),
+    ).toBeTruthy();
+    expect(apiPost).toHaveBeenCalledTimes(1);
+    setDesktopMatch(false);
+  });
+
+  it('still completes and refreshes if the window resizes below desktop while apply is in flight', async () => {
+    resetSpeciesCodeChangeAttemptStore();
+    window.sessionStorage.clear();
+    setDesktopMatch(true);
+    const { apiPost } = await client();
+    apiPost.mockReset();
+    let resolveApply!: (value: SpeciesCodeChangeApplied) => void;
+    apiPost.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveApply = resolve;
+        }),
+    );
+    const onSpeciesCodeChanged = vi.fn();
+
+    renderPage({
+      detail: makeDetail({ capabilities: admin }),
+      onSpeciesCodeChanged,
+    });
+    responses[PREVIEW_PATH] = previewPayload;
+
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Changer le code' }),
+    );
+    await user.type(
+      screen.getByLabelText('Nouveau code (3 lettres)'),
+      'AUR{Enter}',
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Appliquer le changement' }),
+    );
+
+    // Window resizes below desktop -> dialog unmounts while POST is still in flight.
+    setDesktopMatch(false);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    // Server succeeds in background -> species page still refreshes and confirms!
+    resolveApply(appliedPayload);
+    await waitFor(() => {
+      expect(onSpeciesCodeChanged).toHaveBeenCalledWith(appliedPayload);
+    });
+    expect(
+      await screen.findByText(/Code d’espèce changé : AAU → AUR/),
+    ).toBeTruthy();
   });
 });

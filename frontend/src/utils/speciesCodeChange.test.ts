@@ -100,7 +100,8 @@ describe('speciesCodeChange attempt persistence and replay', () => {
     await executeSpeciesCodeChangeAttempt(attempt);
 
     expect(storedWhenPosted).not.toBeNull();
-    expect(JSON.parse(storedWhenPosted!)).toMatchObject({
+    if (!storedWhenPosted) throw new Error('Expected stored attempt');
+    expect(JSON.parse(storedWhenPosted)).toMatchObject({
       request_id: REQUEST_ID,
       proposed_code: 'AUR',
       expected_plan_fingerprint: FINGERPRINT,
@@ -130,7 +131,8 @@ describe('speciesCodeChange attempt persistence and replay', () => {
     });
 
     apiPostMock.mockResolvedValueOnce(makeApplied({ replayed: true }));
-    const replayed = await executeSpeciesCodeChangeAttempt(stored!);
+    if (!stored) throw new Error('Expected stored attempt');
+    const replayed = await executeSpeciesCodeChangeAttempt(stored);
     expect(replayed.replayed).toBe(true);
     expect(apiPostMock).toHaveBeenLastCalledWith(
       '/api/admin/institution-species/3/code-change/',

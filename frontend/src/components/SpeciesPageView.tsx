@@ -47,6 +47,8 @@ export default function SpeciesPageView({
   onEditStrain,
   onEditSpecies,
   onCheckWorms,
+  onChangeCode,
+  statusMessage,
   t,
 }: {
   back: ReactNode;
@@ -80,6 +82,9 @@ export default function SpeciesPageView({
   onEditSpecies?: () => void;
   // Present only for an Admin, on a profile with a WoRMS reference.
   onCheckWorms?: () => void;
+  // Present only for an Admin on desktop, on a species with an institutional profile.
+  onChangeCode?: () => void;
+  statusMessage?: string | null;
   t: Translator;
 }) {
   const canAddBox = capabilities.can_add_box === true;
@@ -155,7 +160,7 @@ export default function SpeciesPageView({
             </p>
           ) : null}
         </div>
-        {canAddStrain || canEditSpecies || onCheckWorms ? (
+        {canAddStrain || canEditSpecies || onCheckWorms || onChangeCode ? (
           <div className={`species-page-actions ${styles.actions}`}>
             {canAddStrain ? (
               <button
@@ -179,6 +184,15 @@ export default function SpeciesPageView({
                 {t('speciesDetailIdentification')}
               </button>
             ) : null}
+            {onChangeCode ? (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={onChangeCode}
+              >
+                {t('speciesCodeChangeAction')}
+              </button>
+            ) : null}
             {onCheckWorms ? (
               <button
                 className="secondary-button"
@@ -191,6 +205,15 @@ export default function SpeciesPageView({
           </div>
         ) : null}
       </header>
+
+      {statusMessage ? (
+        <p
+          className={`species-detail-message ${feedbackStyles.root}`}
+          role="status"
+        >
+          {statusMessage}
+        </p>
+      ) : null}
 
       {canAddStrain && !canCreateStrain ? (
         <p

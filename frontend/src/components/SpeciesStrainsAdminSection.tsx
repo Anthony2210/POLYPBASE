@@ -2,6 +2,7 @@ import {
   type FormEvent,
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -76,9 +77,14 @@ import PageLoader from './PageLoader';
 import { RowActionMenu } from './RowActionMenu';
 import PolypbaseIcon from './PolypbaseIcon';
 
+import SpeciesCodeChangeDialog from './SpeciesCodeChangeDialog';
 import SpeciesPageView from './SpeciesPageView';
 import SpeciesWormsCheckDialog from './SpeciesWormsCheckDialog';
 import StrainEditDialog from './StrainEditDialog';
+import {
+  type SpeciesCodeChangeApplied,
+  subscribeSpeciesCodeChangeApplied,
+} from '../utils/speciesCodeChange';
 import provenanceStyles from './StrainProvenanceFields.module.css';
 import styles from './SpeciesStrainsAdminSection.module.css';
 import feedbackStyles from './SpeciesFeedback.module.css';
@@ -168,6 +174,7 @@ export default function SpeciesStrainsAdminSection({
   onOpenZone,
   onBack,
   onCreateBox,
+  onSpeciesCodeChanged,
   t,
 }: {
   target: AdminSpeciesTarget | null;
@@ -187,6 +194,7 @@ export default function SpeciesStrainsAdminSection({
   onBack: () => void;
   // Opens the existing New Box form locked to this Strain (and its Species).
   onCreateBox?: (strainId: number) => void;
+  onSpeciesCodeChanged?: (applied: SpeciesCodeChangeApplied) => void;
   t: Translator;
 }) {
   const [list, setList] = useState<LoadState<InstitutionSpeciesList>>({
@@ -279,6 +287,7 @@ export default function SpeciesStrainsAdminSection({
           setCreated((current) => current && { ...current, offerStrain: false })
         }
         onCreateBox={onCreateBox}
+        onSpeciesCodeChanged={onSpeciesCodeChanged}
         organizationId={organizationId}
         organizationName={organizationName}
         boxTableVersion={boxTableVersion}
@@ -577,6 +586,7 @@ function SpeciesDetail({
   offerStrain,
   onStrainOffered,
   onCreateBox,
+  onSpeciesCodeChanged,
   organizationId,
   boxTableVersion,
   language,
@@ -592,6 +602,7 @@ function SpeciesDetail({
   offerStrain: boolean;
   onStrainOffered: () => void;
   onCreateBox?: (strainId: number) => void;
+  onSpeciesCodeChanged?: (applied: SpeciesCodeChangeApplied) => void;
   boxTableVersion: number;
   // Present only right after this profile was registered.
   createdCode: string | null | undefined;
@@ -615,6 +626,62 @@ function SpeciesDetail({
     null,
   );
   const [isWormsCheckOpen, setIsWormsCheckOpen] = useState(false);
+  const [codeChangeDialog, setCodeChangeDialog] = useState<{
+    profileId: number;
+    speciesName: string;
+    currentCode: string | null;
+    initialProposedCode?: string;
+  } | null>(null);
+  const [codeChangeConfirmation, setCodeChangeConfirmation] = useState<
+    string | null
+  >(null);
+  const handledCodeChangeIdsRef = useRef<Set<string>>(new Set());
+  const onSpeciesCodeChangedRef = useRef(onSpeciesCodeChanged);
+  onSpeciesCodeChangedRef.current = onSpeciesCodeChanged;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const handleCodeChangeApplied = useCallback(
+    (applied: SpeciesCodeChangeApplied) => {
+      if (handledCodeChangeIdsRef.current.has(applied.request_id)) return;
+      handledCodeChangeIdsRef.current.add(applied.request_id);
+      setCodeChangeDialog(null);
+      setIsUpdated(true);
+      setCodeChangeConfirmation(
+        fillTemplate(
+          tRef.current(
+            applied.boxes.length > 0
+              ? 'speciesCodeChangeSuccessMessage'
+              : 'speciesCodeChangeSuccessNoBoxesMessage',
+          ),
+          { old: applied.old_code, new: applied.new_code },
+        ),
+      );
+      setVersion((value) => value + 1);
+      onSpeciesCodeChangedRef.current?.(applied);
+    },
+    [],
+  );
+
+  const loadedProfileId =
+    state.status === 'ready' && state.data.kind === 'profile'
+      ? state.data.data.id
+      : null;
+
+  useEffect(() => {
+    const profileId = codeChangeDialog?.profileId ?? loadedProfileId;
+    if (profileId == null) return undefined;
+    return subscribeSpeciesCodeChangeApplied(
+      organizationId,
+      profileId,
+      handleCodeChangeApplied,
+    );
+  }, [
+    organizationId,
+    loadedProfileId,
+    codeChangeDialog?.profileId,
+    handleCodeChangeApplied,
+  ]);
 
   const { confirmAction, confirmActionModal } = useConfirmAction();
   // A Strain just created here, waiting for its detail reread before "create a box?".
@@ -719,15 +786,34 @@ function SpeciesDetail({
   }, [boxOffer, state, onCreateBox]);
 
   const back = <DetailBackButton label={t('back')} onBack={onBack} />;
+  const codeChangeModal = codeChangeDialog ? (
+    <SpeciesCodeChangeDialog
+      organizationId={organizationId}
+      profileId={codeChangeDialog.profileId}
+      speciesName={codeChangeDialog.speciesName}
+      currentCode={codeChangeDialog.currentCode}
+      initialProposedCode={codeChangeDialog.initialProposedCode}
+      t={t}
+      onClose={() => setCodeChangeDialog(null)}
+      onApplied={handleCodeChangeApplied}
+      onReload={() => {
+        setCodeChangeDialog(null);
+        setVersion((value) => value + 1);
+      }}
+    />
+  ) : null;
 
   if (state.status === 'loading') {
     return (
-      <section
-        className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
-      >
-        {back}
-        <PageLoader variant="admin" label={t('loading')} />
-      </section>
+      <>
+        <section
+          className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+        >
+          {back}
+          <PageLoader variant="admin" label={t('loading')} />
+        </section>
+        {codeChangeModal}
+      </>
     );
   }
   if (state.status !== 'ready') {
@@ -834,6 +920,19 @@ function SpeciesDetail({
         onEditSpecies={() => {
           openSpeciesAction('edit');
         }}
+        onChangeCode={
+          profile
+            ? () => {
+                setIsUpdated(false);
+                setCodeChangeConfirmation(null);
+                setCodeChangeDialog({
+                  profileId: profile.id,
+                  speciesName: name,
+                  currentCode: code,
+                });
+              }
+            : undefined
+        }
         onCheckWorms={
           profile?.worms_aphia_id != null
             ? () => {
@@ -842,6 +941,7 @@ function SpeciesDetail({
               }
             : undefined
         }
+        statusMessage={codeChangeConfirmation}
         t={t}
       />
       {createdCode !== undefined && !isUpdated ? (
@@ -954,8 +1054,21 @@ function SpeciesDetail({
             setIsWormsCheckOpen(false);
             setVersion((value) => value + 1);
           }}
+          onOpenCodeChange={(applied, proposedCode) => {
+            setIsWormsCheckOpen(false);
+            setIsUpdated(true);
+            setCodeChangeConfirmation(null);
+            setCodeChangeDialog({
+              profileId: applied.id,
+              speciesName: applied.scientific_name,
+              currentCode: applied.species_code,
+              initialProposedCode: proposedCode,
+            });
+            setVersion((value) => value + 1);
+          }}
         />
       ) : null}
+      {codeChangeModal}
       {confirmActionModal}
     </section>
   );

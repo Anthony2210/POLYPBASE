@@ -116,6 +116,7 @@ export default function SpeciesCodeChangeDialog({
   }, []);
 
   // Re-attach if the dialog closed/resized while an apply request was still in flight.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attach once on mount to any already running apply request for this profile.
   useEffect(() => {
     const inFlight = getInFlightSpeciesCodeChangeAttempt(
       organizationId,
@@ -140,11 +141,11 @@ export default function SpeciesCodeChangeDialog({
         );
       },
     );
-    // biome-ignore lint/correctness/useExhaustiveDependencies: attach once on mount to any already running apply request for this profile.
   }, [organizationId, profileId]);
 
   // If opened prefilled (e.g. from the WoRMS suggestion) with no pending recovery,
   // load the read-only preview immediately; never apply anything automatically.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one read-only preview when opened prefilled.
   useEffect(() => {
     if (
       initialPending ||
@@ -154,7 +155,6 @@ export default function SpeciesCodeChangeDialog({
       return;
     }
     void loadPreview(normalizeSpeciesCode(initialProposedCode));
-    // biome-ignore lint/correctness/useExhaustiveDependencies: one read-only preview when opened prefilled.
   }, []);
 
   function previewFailure(error: unknown): PreviewNotice | null {
@@ -380,8 +380,7 @@ export default function SpeciesCodeChangeDialog({
       : null);
   const isBlocked = effectiveBlockers !== null;
   const isFeasiblePreview =
-    preview !== null &&
-    preview.feasible &&
+    preview?.feasible === true &&
     preview.blockers.length === 0 &&
     applyBlockers === null;
   const canConfirm =
@@ -525,7 +524,8 @@ export default function SpeciesCodeChangeDialog({
                 >
                   <p>
                     {fillTemplate(t('speciesCodeChangeLostResponseMessage'), {
-                      current: pendingAttempt.current_code ?? currentCode ?? '—',
+                      current:
+                        pendingAttempt.current_code ?? currentCode ?? '—',
                       proposed: pendingAttempt.proposed_code,
                     })}
                   </p>

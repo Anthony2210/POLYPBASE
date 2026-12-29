@@ -196,14 +196,18 @@ describe('SpeciesCodeChangeDialog', () => {
     ) as HTMLInputElement;
     expect(document.activeElement).toBe(input);
     expect(
-      screen.queryByRole('button', { name: t('speciesCodeChangeConfirmAction') }),
+      screen.queryByRole('button', {
+        name: t('speciesCodeChangeConfirmAction'),
+      }),
     ).toBeNull();
 
     // Empty submission -> required error, no request.
     await user.click(
       screen.getByRole('button', { name: t('speciesCodeChangePreviewAction') }),
     );
-    expect(screen.getByText(t('speciesCodeChangeCodeRequiredError'))).toBeTruthy();
+    expect(
+      screen.getByText(t('speciesCodeChangeCodeRequiredError')),
+    ).toBeTruthy();
     expect(apiGetMock).not.toHaveBeenCalled();
 
     // Invalid format -> format error, no request.
@@ -211,7 +215,9 @@ describe('SpeciesCodeChangeDialog', () => {
     await user.click(
       screen.getByRole('button', { name: t('speciesCodeChangePreviewAction') }),
     );
-    expect(screen.getByText(t('speciesCodeChangeCodeFormatError'))).toBeTruthy();
+    expect(
+      screen.getByText(t('speciesCodeChangeCodeFormatError')),
+    ).toBeTruthy();
     expect(apiGetMock).not.toHaveBeenCalled();
 
     // Valid code -> read-only preview.
@@ -357,7 +363,9 @@ describe('SpeciesCodeChangeDialog', () => {
       screen.getByText(t('speciesCodeChangeWarningUnknownWarning')),
     ).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: t('speciesCodeChangeConfirmAction') }),
+      screen.queryByRole('button', {
+        name: t('speciesCodeChangeConfirmAction'),
+      }),
     ).toBeNull();
   });
 
@@ -538,8 +546,11 @@ describe('SpeciesCodeChangeDialog', () => {
       name: t('speciesCodeChangeResendAction'),
     });
     expect(
-      (screen.getByLabelText(t('speciesCodeChangeNewLabel')) as HTMLInputElement)
-        .disabled,
+      (
+        screen.getByLabelText(
+          t('speciesCodeChangeNewLabel'),
+        ) as HTMLInputElement
+      ).disabled,
     ).toBe(true);
     await user.click(resend);
 
@@ -591,7 +602,9 @@ describe('SpeciesCodeChangeDialog', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('AAU-BRE-1.001');
     expect(
-      screen.queryByRole('button', { name: t('speciesCodeChangeConfirmAction') }),
+      screen.queryByRole('button', {
+        name: t('speciesCodeChangeConfirmAction'),
+      }),
     ).toBeNull();
   });
 
@@ -616,7 +629,9 @@ describe('SpeciesCodeChangeDialog', () => {
       await screen.findByText(t('speciesCodeChangeForbidden')),
     ).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: t('speciesCodeChangeConfirmAction') }),
+      screen.queryByRole('button', {
+        name: t('speciesCodeChangeConfirmAction'),
+      }),
     ).toBeNull();
   });
 });

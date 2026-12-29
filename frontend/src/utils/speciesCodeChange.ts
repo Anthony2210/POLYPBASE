@@ -371,7 +371,11 @@ export function extractSpeciesCodeChangeConflict(error: unknown): {
   code: string | null;
   blockers: SpeciesCodeChangeBlocker[];
 } {
-  if (!(error instanceof ApiError) || !error.data || typeof error.data !== 'object') {
+  if (
+    !(error instanceof ApiError) ||
+    !error.data ||
+    typeof error.data !== 'object'
+  ) {
     return { code: null, blockers: [] };
   }
   const data = error.data as {
@@ -520,9 +524,7 @@ export function formatSpeciesCodeChangeBlockers(
   const strainsById = new Map(
     strains.map((strain) => [strain.id, strain.current_code]),
   );
-  const boxesById = new Map(
-    boxes.map((box) => [box.id, box.current_local_id]),
-  );
+  const boxesById = new Map(boxes.map((box) => [box.id, box.current_local_id]));
 
   type Group = {
     code: string;
@@ -586,9 +588,7 @@ export function formatSpeciesCodeChangeWarnings(
   const strainsById = new Map(
     strains.map((strain) => [strain.id, strain.current_code]),
   );
-  const boxesById = new Map(
-    boxes.map((box) => [box.id, box.current_local_id]),
-  );
+  const boxesById = new Map(boxes.map((box) => [box.id, box.current_local_id]));
 
   type Group = {
     code: string;
