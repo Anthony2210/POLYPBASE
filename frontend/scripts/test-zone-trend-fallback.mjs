@@ -262,6 +262,7 @@ function bench({
     },
     './states': stateMocks,
     './ZoneProbeCharts.module.css': { default: { root: 'root' } },
+    './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
   });
   const t = (key) => key;
 

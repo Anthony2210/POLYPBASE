@@ -53,6 +53,18 @@
         "2"
       ]
     },
+    "src/components/ProbeSeriesPalette.module.css": {
+      "--series-color": [
+        "#008300",
+        "#1baf7a",
+        "#2a78d6",
+        "#6250d6",
+        "#e34948",
+        "#e87ba4",
+        "#eb6834",
+        "#eda100"
+      ]
+    },
     "src/components/ProfileView.module.css": {
       "font-size": [
         "1.45rem"
@@ -285,18 +297,6 @@
       ],
       "z-index": [
         "1000"
-      ]
-    },
-    "src/styles/components/probe-charts.css": {
-      "--series-color": [
-        "#008300",
-        "#1baf7a",
-        "#2a78d6",
-        "#6250d6",
-        "#e34948",
-        "#e87ba4",
-        "#eb6834",
-        "#eda100"
       ]
     },
     "src/styles/components/qr-label.css": {
