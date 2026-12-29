@@ -1628,6 +1628,9 @@ function loadOverview(overrides = {}) {
       projectRecordedMovements,
     },
     '../utils/memberSpecies': loadModule('../src/utils/memberSpecies.ts'),
+    '../utils/overviewChartLabels': loadModule(
+      '../src/utils/overviewChartLabels.ts',
+    ),
     '../utils/historicalTemperature': loadModule(
       '../src/utils/historicalTemperature.ts',
       { '../api/client': {}, './temperatureHistory': {} },

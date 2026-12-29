@@ -105,6 +105,12 @@ export type TrendTemperature = TemperatureDisplayBounds & {
 };
 export type TrendPoint = TrendMeasurement | TrendPolypState;
 export type TrendLocation = ChartLocation;
+export type TrendSeriesVisibility = {
+  polyps: boolean;
+  ephyrae: boolean;
+  temperature: boolean;
+  movements: boolean;
+};
 
 export function getTrendPointId(point: TrendPoint) {
   return 'kind' in point
@@ -147,7 +153,7 @@ function isMovementMarker(event: TrendEvent) {
   );
 }
 
-type TrendLabels = {
+export type TrendLabels = {
   chartTitle: string;
   empty: string;
   ephyrae: string;
@@ -293,9 +299,9 @@ type TemperatureConnectionPoint = {
   bridge?: boolean;
 };
 
-type LifecycleGap = { start: number; end: number };
+export type LifecycleGap = { start: number; end: number };
 
-function resolveLifecycleGaps(
+export function resolveLifecycleGaps(
   locations: readonly TrendLocation[],
   events: readonly TrendEvent[],
 ): LifecycleGap[] {
@@ -490,6 +496,13 @@ export default function BiologicalTrendChart({
   startDate,
   temperatures = [],
   temperatureStatus,
+  series,
+  countMaximum,
+  height,
+  temperatureTickStep,
+  pickedEventId,
+  onPickEvent,
+  onActiveEventChange,
 }: {
   compact?: boolean;
   endDate: string;
@@ -506,6 +519,20 @@ export default function BiologicalTrendChart({
   startDate: string;
   temperatures?: TrendTemperature[];
   temperatureStatus?: ReactNode;
+  // Visibility owned by the caller, which then draws the legend itself.
+  series?: TrendSeriesVisibility;
+  // Largest count of the caller's shared scale, so several charts align.
+  countMaximum?: number;
+  // Height of the drawing in SVG units, instead of the layout's default.
+  height?: number;
+  // Only temperature ticks that are multiples of this step are labelled.
+  temperatureTickStep?: number;
+  // Subculture marker shown as selected, by TrendEvent id.
+  pickedEventId?: string;
+  // A click, Enter, or Space on a subculture diamond (not on its line).
+  onPickEvent?: (eventId: string) => void;
+  // The event whose detail is shown on hover or focus, or null.
+  onActiveEventChange?: (eventId: string | null) => void;
 }) {
   const [hoveredDetail, setHoveredDetail] = useState<ActiveDetail | null>(null);
   const [focusedDetail, setFocusedDetail] = useState<ActiveDetail | null>(null);
@@ -515,12 +542,17 @@ export default function BiologicalTrendChart({
   const svgRef = useRef<SVGSVGElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const eventMarkerRefs = useRef(new Map<string, SVGGElement>());
-  const [visibleSeries, setVisibleSeries] = useState({
+  const [ownSeries, setVisibleSeries] = useState({
     polyps: true,
     ephyrae: true,
   });
-  const [movementsVisible, setMovementsVisible] = useState(true);
-  const [temperatureVisible, setTemperatureVisible] = useState(true);
+  const [ownMovementsVisible, setMovementsVisible] = useState(true);
+  const [ownTemperatureVisible, setTemperatureVisible] = useState(true);
+  const visibleSeries = series ?? ownSeries;
+  const movementsVisible = series ? series.movements : ownMovementsVisible;
+  const temperatureVisible = series
+    ? series.temperature
+    : ownTemperatureVisible;
 
   const [canvasSize, setCanvasSize] = useState({ width: 0, responsive: false });
   useLayoutEffect(() => {
@@ -560,10 +592,10 @@ export default function BiologicalTrendChart({
   const responsive = canvasSize.responsive;
   const responsiveWidth =
     responsive && canvasSize.width > 0 ? canvasSize.width : 0;
-  const layout = useMemo(
-    () => resolveChartLayout(compact, responsiveWidth, responsive),
-    [compact, responsiveWidth, responsive],
-  );
+  const layout = useMemo(() => {
+    const base = resolveChartLayout(compact, responsiveWidth, responsive);
+    return height == null ? base : { ...base, countHeight: height };
+  }, [compact, responsiveWidth, responsive, height]);
   const geometry = useMemo(
     () =>
       buildGeometry(
@@ -577,8 +609,10 @@ export default function BiologicalTrendChart({
         polypStates,
         temperatures,
         temperatureEnabled,
+        countMaximum,
       ),
     [
+      countMaximum,
       compact,
       endDate,
       events,
@@ -990,6 +1024,14 @@ export default function BiologicalTrendChart({
     liveDetail(focusedDetail),
     liveDetail(hoveredDetail),
   );
+  const activeEventId =
+    visibleDetail?.id.startsWith('event-') === true
+      ? visibleDetail.id.slice('event-'.length)
+      : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Report changes of the shown event only, not of the callback identity.
+  useEffect(() => {
+    onActiveEventChange?.(activeEventId);
+  }, [activeEventId]);
   // A touch-revealed tooltip must accept pointer events so its content can be
   // read and scrolled; a mouse hover stays a non-interactive overlay.
   const tooltipInteractive =
@@ -1093,7 +1135,12 @@ export default function BiologicalTrendChart({
                 y1={plotTop}
                 y2={countHeight - padding.bottom}
               />
-              {temperatureTicks.map((value) => (
+              {(temperatureTickStep
+                ? temperatureTicks.filter(
+                    (value) => value % temperatureTickStep === 0,
+                  )
+                : temperatureTicks
+              ).map((value) => (
                 <text
                   className="bio-trend-value-label"
                   key={value}
@@ -1321,6 +1368,7 @@ export default function BiologicalTrendChart({
           {/* Event targets must paint above full-height record targets at the same date. */}
           {eventDetails.map(({ event, x, detail, isDerived, eventTitle }) => {
             const isSubculture = event.kind === 'subculture';
+            const isPickable = isSubculture && onPickEvent != null;
             return (
               // biome-ignore lint/a11y/useSemanticElements: Keep the keyboard-operable event control in the SVG coordinate and focus order.
               <g
@@ -1329,13 +1377,34 @@ export default function BiologicalTrendChart({
                   if (marker) eventMarkerRefs.current.set(detail.id, marker);
                   else eventMarkerRefs.current.delete(detail.id);
                 }}
-                className={`bio-trend-event is-${isDerived ? 'location-change' : (event.kind ?? 'movement')}`}
+                className={`bio-trend-event is-${isDerived ? 'location-change' : (event.kind ?? 'movement')}${isPickable && pickedEventId === String(event.id) ? ' is-picked' : ''}`}
                 role="button"
                 tabIndex={0}
                 aria-label={detail.accessibleTitle ?? detail.title}
+                aria-pressed={
+                  isPickable ? pickedEventId === String(event.id) : undefined
+                }
                 transform={`translate(${x} ${padding.top})`}
-                onClick={(clickEvent) => stopBackgroundDismiss(clickEvent)}
-                onKeyDown={(keyEvent) => handleDetailKey(keyEvent)}
+                onClick={(clickEvent) => {
+                  stopBackgroundDismiss(clickEvent);
+                  if (
+                    isPickable &&
+                    clickEvent.target instanceof Element &&
+                    clickEvent.target.closest('.bio-trend-event-pick')
+                  )
+                    onPickEvent?.(String(event.id));
+                }}
+                onKeyDown={(keyEvent) => {
+                  if (
+                    isPickable &&
+                    (keyEvent.key === 'Enter' || keyEvent.key === ' ')
+                  ) {
+                    keyEvent.preventDefault();
+                    onPickEvent?.(String(event.id));
+                    return;
+                  }
+                  handleDetailKey(keyEvent);
+                }}
                 onMouseEnter={() => setHoveredDetail(detail)}
                 onMouseLeave={() => setHoveredDetail(null)}
                 onFocus={() => setFocusedDetail(detail)}
@@ -1385,6 +1454,16 @@ export default function BiologicalTrendChart({
                   y2={chartAreaHeight}
                 />
                 {isSubculture ? <path d="M0 0 L6 6 L0 12 L-6 6 Z" /> : null}
+                {isPickable ? (
+                  // A touch-sized target around the diamond only, never its line.
+                  <rect
+                    className="bio-trend-event-pick"
+                    x={-11}
+                    y={-8}
+                    width={22}
+                    height={28}
+                  />
+                ) : null}
                 {!isSubculture && labelledEventIds.has(detail.id) ? (
                   <text
                     className="bio-trend-event-label"
@@ -1625,6 +1704,7 @@ export default function BiologicalTrendChart({
 
       {/* biome-ignore lint/a11y/useSemanticElements: These are chart visibility controls, not a fieldset in a form. */}
       <div
+        hidden={series != null}
         className="bio-trend-legend bio-trend-legend--footer"
         aria-hidden={placeholder ? true : undefined}
         role="group"
@@ -1942,6 +2022,7 @@ export function buildGeometry(
   polypStates: TrendPolypState[] = [],
   temperatures: TrendTemperature[] = [],
   temperatureEnabled = true,
+  countMaximum?: number,
 ) {
   const { width, countHeight } = layout;
   const visibleTemperatures = temperatures.filter(
@@ -2025,10 +2106,12 @@ export function buildGeometry(
   const plotHeight = countHeight - padding.bottom - plotTop;
   const chartAreaHeight = countHeight - padding.bottom - padding.top;
   const maxCount = countAxisMaximum(
-    plottedMeasurements.flatMap((point) => [
-      point.polypCount,
-      point.ephyraeCount,
-    ]),
+    countMaximum == null
+      ? plottedMeasurements.flatMap((point) => [
+          point.polypCount,
+          point.ephyraeCount,
+        ])
+      : [countMaximum],
   );
   const yCount = scaleLinear()
     .domain([0, maxCount])

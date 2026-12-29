@@ -1055,3 +1055,89 @@ describe('BiologicalTrendChart manual temperature values', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe('BiologicalTrendChart caller-owned options', () => {
+  const subculture = {
+    id: 'sub-1',
+    kind: 'subculture' as const,
+    date: '2026-01-12',
+    title: 'Repiquage',
+  };
+  const chart = (props: Partial<Parameters<typeof BiologicalTrendChart>[0]>) =>
+    render(
+      <BiologicalTrendChart
+        startDate="2026-01-01"
+        endDate="2026-01-31"
+        labels={labels}
+        measurements={measurements}
+        temperatures={temperatures}
+        events={[subculture]}
+        {...props}
+      />,
+    );
+
+  it('keeps its own legend, scale and markers when the options are absent', () => {
+    const { container } = chart({});
+
+    expect(
+      container
+        .querySelector('.bio-trend-legend--footer')
+        ?.hasAttribute('hidden'),
+    ).toBe(false);
+    expect(container.querySelector('.bio-trend-event-pick')).toBeNull();
+    expect(
+      container.querySelector('.bio-trend-event')?.hasAttribute('aria-pressed'),
+    ).toBe(false);
+  });
+
+  it('follows a shared scale, hidden series and labelled temperature steps', () => {
+    const { container } = chart({
+      countMaximum: 480,
+      temperatureTickStep: 10,
+      series: {
+        polyps: true,
+        ephyrae: false,
+        temperature: true,
+        movements: true,
+      },
+    });
+    const values = [
+      ...container.querySelectorAll('.bio-trend-value-label'),
+    ].map((item) => item.textContent ?? '');
+
+    expect(values).toContain('500');
+    expect(
+      values
+        .filter((text) => text.endsWith('°C'))
+        .every((text) => /^(0|10|20|30|40) °C$/.test(text)),
+    ).toBe(true);
+    expect(
+      container.querySelectorAll('.bio-trend-dot.is-polyps').length,
+    ).toBeGreaterThan(0);
+    expect(
+      container.querySelectorAll('.bio-trend-dot.is-ephyrae'),
+    ).toHaveLength(0);
+    expect(
+      container
+        .querySelector('.bio-trend-legend--footer')
+        ?.hasAttribute('hidden'),
+    ).toBe(true);
+  });
+
+  it('picks a subculture from its diamond or the keyboard, never from its line', async () => {
+    const onPickEvent = vi.fn();
+    const { container } = chart({ onPickEvent, pickedEventId: 'sub-1' });
+    const marker = container.querySelector(
+      '.bio-trend-event.is-subculture',
+    ) as SVGGElement;
+
+    expect(marker.getAttribute('aria-pressed')).toBe('true');
+    expect(marker.classList.contains('is-picked')).toBe(true);
+    fireEvent.click(marker.querySelector('.bio-trend-event-line') as Element);
+    expect(onPickEvent).not.toHaveBeenCalled();
+    fireEvent.click(marker.querySelector('.bio-trend-event-pick') as Element);
+    fireEvent.keyDown(marker, { key: 'Enter' });
+    fireEvent.keyDown(marker, { key: ' ' });
+    expect(onPickEvent.mock.calls).toEqual([['sub-1'], ['sub-1'], ['sub-1']]);
+  });
+});
