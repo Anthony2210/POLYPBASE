@@ -70,6 +70,15 @@ export type MovementRemovalPayload = {
   reason: string;
 };
 
+/**
+ * A request sent without a known result, with the preview it was built from:
+ * a retry shows that plan and resends that request, never a fresh one.
+ */
+export type MovementRemovalAttempt = {
+  payload: MovementRemovalPayload;
+  preview: MovementRemovalPreview;
+};
+
 export const MOVEMENT_REMOVAL_REASON_MAX_LENGTH = 240;
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;

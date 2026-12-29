@@ -436,7 +436,7 @@ test('removes a middle movement and keeps it in the journal', async () => {
     },
     { times: 1 },
   );
-  await removeButton().and(page.locator(':enabled')).click();
+  await removeButton('Réessayer').and(page.locator(':enabled')).click();
   await dialog().waitFor({ state: 'detached' });
   assert.equal(sent.length, 2);
   assert.deepEqual(sent[1], sent[0], 'the retry is the same request');

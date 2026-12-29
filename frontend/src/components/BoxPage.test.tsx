@@ -2780,7 +2780,7 @@ describe('BoxPage movement removal', () => {
       expect(reason.value).toBe('Saisie double');
       expect(reason.disabled).toBe(true);
       const retry = within(dialog).getByRole('button', {
-        name: t('movementRemovalAction'),
+        name: t('commonRetry'),
       });
       await waitFor(() => expect(retry).toHaveProperty('disabled', false));
       await userEvent.click(
@@ -2800,7 +2800,7 @@ describe('BoxPage movement removal', () => {
       refreshBox(movedBox());
       dialog = await openRemoval();
       const again = within(dialog).getByRole('button', {
-        name: t('movementRemovalAction'),
+        name: t('commonRetry'),
       });
       await waitFor(() => expect(again).toHaveProperty('disabled', false));
       await userEvent.click(again);

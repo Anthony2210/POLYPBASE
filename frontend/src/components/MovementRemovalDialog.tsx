@@ -25,6 +25,7 @@ import {
   removalOutcome,
   removalRefusalMessage,
   removalTimelines,
+  type MovementRemovalAttempt,
   type MovementRemovalPayload,
   type MovementRemovalPreview,
   type MovementRemovalReceipt,
@@ -53,9 +54,9 @@ export type MovementRemovalDialogProps = {
   /** Reads the box again, and publishes it, when an apply has no known result. */
   onReadBox: () => Promise<BoxDetail>;
   /** A request sent earlier for this movement whose result is still unknown. */
-  pendingRequest?: MovementRemovalPayload | null;
+  pendingRequest?: MovementRemovalAttempt | null;
   /** Keeps, or forgets with null, the request whose result is unknown. */
-  onPendingRequest: (payload: MovementRemovalPayload | null) => void;
+  onPendingRequest: (attempt: MovementRemovalAttempt | null) => void;
 };
 
 /**
@@ -71,7 +72,8 @@ export type MovementRemovalDialogProps = {
  * then reads the box again: a box without the movement finishes as a success;
  * otherwise the result stays unknown and a retry sends the very same request,
  * which Django replays without writing twice. The parent keeps that request
- * across a close and reopen.
+ * across a close and reopen. Until it is settled, the dialog is in retry mode:
+ * it shows the plan that request was built from and never reads a fresh one.
  */
 export default function MovementRemovalDialog({
   boxId,
@@ -107,19 +109,23 @@ export default function MovementRemovalDialog({
   const [reason, setReason] = useState('');
   const [attempt, setAttempt] = useState(0);
   // The last preview read dates the title, also while a reload is pending.
-  const [previewDate, setPreviewDate] = useState<string | null>(null);
+  const [previewDate, setPreviewDate] = useState<string | null>(
+    pendingRequest?.preview.removed_movements[0].date ?? null,
+  );
   // INVARIANT: Once sent without a known result, the request is never rebuilt:
   // the same fingerprint and reason go again, or nothing does.
-  const [sent, setSent] = useState<MovementRemovalPayload | null>(
+  const [sent, setSent] = useState<MovementRemovalAttempt | null>(
     pendingRequest,
   );
+  // A reopened request reads no fresh preview until Django settles it.
+  const [reopened] = useState(pendingRequest != null);
   const [result, setResult] = useState<'idle' | 'checking' | 'unknown'>(
     pendingRequest ? 'checking' : 'idle',
   );
 
-  function remember(payload: MovementRemovalPayload | null) {
-    setSent(payload);
-    onPendingRequest(payload);
+  function remember(attempt: MovementRemovalAttempt | null) {
+    setSent(attempt);
+    onPendingRequest(attempt);
   }
 
   /** Reads the box again; true once the removal is known to be done. */
@@ -147,6 +153,7 @@ export default function MovementRemovalDialog({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt restarts the read on purpose.
   useEffect(() => {
+    if (reopened && attempt === 0) return;
     const controller = new AbortController();
     setEntry({ state: 'loading' });
     fetchRemovalPreview(boxId, movementId, controller.signal)
@@ -185,12 +192,19 @@ export default function MovementRemovalDialog({
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
     if (!canApply) return;
-    const payload: MovementRemovalPayload | null =
+    const request: MovementRemovalAttempt | null =
       sent ??
       (preview
-        ? { expected_fingerprint: preview.fingerprint, reason: reason.trim() }
+        ? {
+            payload: {
+              expected_fingerprint: preview.fingerprint,
+              reason: reason.trim(),
+            },
+            preview,
+          }
         : null);
-    if (!payload) return;
+    if (!request) return;
+    const { payload } = request;
     await submit(async () => {
       setApplyFailed(false);
       try {
@@ -207,7 +221,7 @@ export default function MovementRemovalDialog({
       } catch (error: unknown) {
         if (!mounted.current) return;
         if (isUnknownRemovalResult(error)) {
-          remember(payload);
+          remember(request);
           await settleUnknown();
           return;
         }
@@ -224,16 +238,21 @@ export default function MovementRemovalDialog({
     });
   }
 
-  const count = preview?.removed_movements.length ?? 1;
-  const submitLabel =
-    count > 1
+  // INVARIANT: In retry mode the dialog shows only the plan of the request it
+  // resends; a fresh preview appears once Django has settled that request.
+  const shown = sent ? sent.preview : preview;
+  const count = shown?.removed_movements.length ?? 1;
+  const submitLabel = sent
+    ? t('commonRetry')
+    : count > 1
       ? t('movementRemovalSubmitMany').replace('{count}', String(count))
       : t('movementRemovalAction');
-  // Both labels keep their place so the preview never resizes the buttons.
+  // Every label keeps its place so the preview never resizes the buttons.
   const submitLabels = [
     ...new Set([
       t('movementRemovalAction'),
       t('movementRemovalSubmitMany').replace('{count}', '2'),
+      t('commonRetry'),
       submitLabel,
     ]),
   ];
@@ -255,8 +274,8 @@ export default function MovementRemovalDialog({
     !isBusy &&
     result === 'idle' &&
     (stale || applyFailed || entry.state === 'failed');
-  const timelines = preview ? removalTimelines(preview) : null;
-  const outcome = preview ? removalOutcome(preview, t) : null;
+  const timelines = shown ? removalTimelines(shown) : null;
+  const outcome = shown ? removalOutcome(shown, t) : null;
   const titleDate = previewDate ?? date;
   const dateLabel = titleDate ? formatDisplayDate(titleDate) : '—';
 
@@ -357,7 +376,7 @@ export default function MovementRemovalDialog({
                   <span>{t('movementRemovalReason')}</span>
                   <textarea
                     rows={2}
-                    value={sent ? sent.reason : reason}
+                    value={sent ? sent.payload.reason : reason}
                     maxLength={MOVEMENT_REMOVAL_REASON_MAX_LENGTH}
                     disabled={isBusy || sent != null}
                     onChange={(event) => setReason(event.target.value)}
@@ -376,7 +395,10 @@ export default function MovementRemovalDialog({
                       {message}
                     </p>
                   ) : null}
-                  {(stale || entry.state === 'failed') && !isBusy ? (
+                  {(stale ||
+                    entry.state === 'failed' ||
+                    (applyFailed && !preview)) &&
+                  !isBusy ? (
                     <button
                       type="button"
                       className="secondary-button"

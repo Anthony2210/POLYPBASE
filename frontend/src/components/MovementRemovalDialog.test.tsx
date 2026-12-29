@@ -8,6 +8,7 @@ import { createTranslator } from '../i18n';
 import type { BoxDetail } from '../types';
 import { formatDisplayDate } from '../utils/dateFormat';
 import {
+  removalOutcome,
   removalRefusalMessage,
   type MovementRemovalPreview,
   type MovementRemovalReceipt,
@@ -556,12 +557,15 @@ describe('MovementRemovalDialog', () => {
         expected_fingerprint: fp('a'),
         reason: 'Erreur de saisie',
       };
-      expect(onPendingRequest).toHaveBeenLastCalledWith(sent);
+      expect(onPendingRequest).toHaveBeenLastCalledWith({
+        payload: sent,
+        preview: preview(),
+      });
       // The reason that was sent stays as sent.
       const reason = screen.getByRole('textbox') as HTMLTextAreaElement;
       expect(reason.value).toBe('Erreur de saisie');
       expect(reason.disabled).toBe(true);
-      await userEvent.click(submit());
+      await userEvent.click(submit(t('commonRetry')));
       expect(onApply).toHaveBeenCalledTimes(2);
       expect(onApply).toHaveBeenLastCalledWith(sent);
       expect(onApplied).toHaveBeenCalledTimes(1);
@@ -609,11 +613,23 @@ describe('MovementRemovalDialog', () => {
     expect(onApplied).not.toHaveBeenCalled();
   });
 
-  it('retries exactly the stored request after reopening', async () => {
-    // The history changed meanwhile: the new preview has another fingerprint.
-    route = { status: 200, body: preview({ fingerprint: fp('b') }) };
-    const stored = { expected_fingerprint: fp('a'), reason: 'Saisie double' };
-    const { onApply, onReadBox } = renderDialog({ pendingRequest: stored });
+  it('retries exactly the stored request after reopening, beside its own plan only', async () => {
+    // The history changed meanwhile: a fresh preview plans another removal.
+    route = { status: 200, body: { ...pairPreview, fingerprint: fp('b') } };
+    const stored = {
+      payload: { expected_fingerprint: fp('a'), reason: 'Saisie double' },
+      preview: preview(),
+    };
+    const onApply = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError(409, 'stale', { code: 'movement_removal_stale' }),
+      )
+      .mockResolvedValueOnce({ ...receipt, movement_ids: [30, 32] });
+    const { onReadBox, onPendingRequest } = renderDialog({
+      pendingRequest: stored,
+      onApply,
+    });
     expect((await screen.findByRole('status')).textContent).toBe(
       t('movementRemovalUnknownNote'),
     );
@@ -621,9 +637,34 @@ describe('MovementRemovalDialog', () => {
     const reason = screen.getByRole('textbox') as HTMLTextAreaElement;
     expect(reason.value).toBe('Saisie double');
     expect(reason.disabled).toBe(true);
-    await ready();
-    await userEvent.click(submit());
-    expect(onApply).toHaveBeenCalledWith(stored);
+    // Retry mode resends the request it shows: no fresh plan, count or date.
+    const retry = submit(t('commonRetry'));
+    expect(retry).toHaveProperty('disabled', false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText(removalOutcome(preview(), t) ?? '')).toBeTruthy();
+    expect(
+      screen.queryByText(removalOutcome(pairPreview, t) ?? '-'),
+    ).toBeNull();
+    await userEvent.click(retry);
+    expect(onApply).toHaveBeenCalledWith(stored.payload);
+    // Django answers stale: the request is settled and the plan is reloaded.
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      t('movementRemovalStaleError'),
+    );
+    expect(onPendingRequest).toHaveBeenLastCalledWith(null);
+    expect(screen.queryByRole('button', { name: t('commonRetry') })).toBeNull();
+    expect(submit()).toHaveProperty('disabled', true);
+    await userEvent.click(
+      screen.getByRole('button', { name: t('reloadAction') }),
+    );
+    const many = t('movementRemovalSubmitMany').replace('{count}', '2');
+    await waitFor(() => expect(submit(many)).toHaveProperty('disabled', false));
+    expect(screen.getByRole('textbox')).toHaveProperty('disabled', false);
+    await userEvent.click(submit(many));
+    expect(onApply).toHaveBeenLastCalledWith({
+      expected_fingerprint: fp('b'),
+      reason: '',
+    });
   });
 
   it('closes as a success on reopening when the movement is already gone', async () => {
@@ -632,7 +673,10 @@ describe('MovementRemovalDialog', () => {
       body: { code: 'movement_removal_stale', detail: 'stale' },
     };
     const { onApplied, onPendingRequest } = renderDialog({
-      pendingRequest: { expected_fingerprint: fp('a'), reason: '' },
+      pendingRequest: {
+        payload: { expected_fingerprint: fp('a'), reason: '' },
+        preview: preview(),
+      },
       onReadBox: vi.fn(async () => holding()),
     });
     await waitFor(() => expect(onApplied).toHaveBeenCalledTimes(1));
@@ -648,10 +692,14 @@ describe('MovementRemovalDialog', () => {
     );
     const { onPendingRequest } = renderDialog({
       onApply,
-      pendingRequest: { expected_fingerprint: fp('a'), reason: '' },
+      pendingRequest: {
+        payload: { expected_fingerprint: fp('a'), reason: '' },
+        preview: preview(),
+      },
     });
-    await ready();
-    await userEvent.click(submit());
+    const retry = await screen.findByRole('button', { name: t('commonRetry') });
+    await waitFor(() => expect(retry).toHaveProperty('disabled', false));
+    await userEvent.click(retry);
     expect(
       await screen.findByRole('dialog', {
         name: t('movementRemovalRefusedTitle'),
@@ -724,6 +772,7 @@ describe('MovementRemovalDialog', () => {
     expect(labels).toEqual([
       t('movementRemovalAction'),
       t('movementRemovalSubmitMany').replace('{count}', '2'),
+      t('commonRetry'),
     ]);
     await act(async () => answer({ status: 200, body: pairPreview }));
     expect(

@@ -352,7 +352,10 @@ failure: the dialog reads the box again and finishes as a success when the
 movement is gone. Otherwise the box sheet keeps that request in memory per
 institution, box and movement, and a retry, even after closing and reopening
 the dialog, sends the same fingerprint and reason, which the server replays
-without writing twice. After success, the box detail, locations, Details,
+without writing twice. Until Django settles that request, the dialog is in
+retry mode: it shows the plan the request was built from, offers Retry and
+reads no fresh preview; a stale answer forgets the request and asks to reload
+the preview. After success, the box detail, locations, Details,
 chart and Journal tab are refreshed and focus moves to the Details tab; the
 box detail is published even when the locations read fails, which then
 recovers on its own.

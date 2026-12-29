@@ -62,6 +62,7 @@ import {
 } from '../utils/inactiveStatusRepair';
 import {
   removalKey,
+  type MovementRemovalAttempt,
   type MovementRemovalPayload,
   type MovementRemovalReceipt,
 } from '../utils/movementRemoval';
@@ -378,7 +379,7 @@ export default function BoxPage({
   const [removalSaved, setRemovalSaved] = useState<number | null>(null);
   // Removal requests sent without a known result, per institution, box and
   // movement, so a reopened dialog retries the very same request. Memory only.
-  const pendingRemovals = useRef(new Map<string, MovementRemovalPayload>());
+  const pendingRemovals = useRef(new Map<string, MovementRemovalAttempt>());
   // Moving a movement to another week is offered to Admins on desktop only;
   // Django rechecks the Admin under the box lock.
   const canMoveToAnotherWeek =
@@ -1738,9 +1739,9 @@ export default function BoxPage({
             pendingRequest={
               pendingRemovals.current.get(removalKey(removalRequest)) ?? null
             }
-            onPendingRequest={(payload) => {
+            onPendingRequest={(attempt) => {
               const key = removalKey(removalRequest);
-              if (payload) pendingRemovals.current.set(key, payload);
+              if (attempt) pendingRemovals.current.set(key, attempt);
               else pendingRemovals.current.delete(key);
             }}
             onApplied={() => {
