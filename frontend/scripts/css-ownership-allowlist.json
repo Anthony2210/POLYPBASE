@@ -29,6 +29,11 @@
         "3"
       ]
     },
+    "src/components/ErrorBoundary.module.css": {
+      "font-size": [
+        "1.6rem"
+      ]
+    },
     "src/components/LabelsView.module.css": {
       "border-radius": [
         "calc(var(--radius-md) * 2)"
@@ -319,9 +324,6 @@
       "background": [
         "#e8f0f3",
         "linear-gradient( 100deg, transparent 20%, rgb(255 255 255 / 68%) 42%, transparent 64% )"
-      ],
-      "font-size": [
-        "1.6rem"
       ]
     },
     "src/styles/layout.css": {
