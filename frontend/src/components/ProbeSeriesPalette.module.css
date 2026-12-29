@@ -1,0 +1,55 @@
+/*
+ * Shared probe series palette. ProbeSeriesChart, ZoneProbeCharts (legend
+ * swatches) and BiologicalTrendChart (temperature band) put `.root` on their
+ * own root, so the palette classes inside keep the global names read by
+ * tests and QA scripts, and `:where()` keeps their specificity.
+ *
+ * Every curve is a solid line. Slots 1-8 each have their own hue (validated
+ * categorical order, palette checked for CVD separation); slots 9 and 10 reuse
+ * the first two hues and add a hollow marker on their latest reading. The hues
+ * must match `SERIES_COLORS` in `utils/probeSeries.ts`.
+ */
+@layer components {
+  :where(.root) :global(.probe-series-1) {
+    --series-color: #2a78d6;
+  }
+  :where(.root) :global(.probe-series-2) {
+    --series-color: #eb6834;
+  }
+  :where(.root) :global(.probe-series-3) {
+    --series-color: #1baf7a;
+  }
+  :where(.root) :global(.probe-series-4) {
+    --series-color: #6250d6;
+  }
+  :where(.root) :global(.probe-series-5) {
+    --series-color: #e87ba4;
+  }
+  :where(.root) :global(.probe-series-6) {
+    --series-color: #eda100;
+  }
+  :where(.root) :global(.probe-series-7) {
+    --series-color: #008300;
+  }
+  :where(.root) :global(.probe-series-8) {
+    --series-color: #e34948;
+  }
+  :where(.root) :global(.probe-series-9) {
+    --series-color: #2a78d6;
+    --series-marker-fill: var(--color-surface);
+  }
+  :where(.root) :global(.probe-series-10) {
+    --series-color: #eb6834;
+    --series-marker-fill: var(--color-surface);
+  }
+
+  :where(.root) :global(.probe-series-average) {
+    --series-color: var(--color-ink);
+  }
+
+  :where(.root) :global(.probe-series-band) {
+    fill: var(--series-color);
+    fill-opacity: 0.12;
+    stroke: none;
+  }
+}

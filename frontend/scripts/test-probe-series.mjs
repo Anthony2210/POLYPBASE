@@ -95,10 +95,10 @@ const steady = (id, count = 5, step = MINUTE, value = 22) =>
   );
 const window = { start: 0, end: 10 * MINUTE };
 
-// The shared series palette plus both chart modules, read as global selectors.
+// The shared series palette module plus both chart modules, read as global selectors.
 const probeChartCss = () =>
   [
-    '../src/styles/components/probe-charts.css',
+    '../src/components/ProbeSeriesPalette.module.css',
     '../src/components/ProbeSeriesChart.module.css',
     '../src/components/ZoneProbeCharts.module.css',
   ]
@@ -302,6 +302,7 @@ function renderChart(data, overrides = {}) {
       '../utils/probeSeries': series,
       '../utils/probeGestures': gestures,
       './ProbeSeriesChart.module.css': { default: { root: 'root' } },
+      './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
     },
     {
       ResizeObserver: class {
@@ -1262,6 +1263,7 @@ function zoneCharts({ state = {}, language = 'fr' } = {}) {
       },
       './states': mockStateComponents,
       './ZoneProbeCharts.module.css': { default: { root: 'root' } },
+      './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
     },
     { document: { documentElement: { lang: language } } },
     (name, next, component) => {
@@ -1756,6 +1758,7 @@ test('range parsing keeps the bounds the server accepts', () => {
     './ProbeSeriesChart': {},
     './states': {},
     './ZoneProbeCharts.module.css': { default: { root: 'root' } },
+    './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
   });
   assert.equal(parseRangeInputs('', '2026-11-09T10:00', now), null);
   assert.equal(

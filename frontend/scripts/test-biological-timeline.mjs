@@ -188,6 +188,7 @@ function chartHarness() {
     }),
     '../utils/chartLocations': utility('chartLocations'),
     './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+    './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
     '../utils/temperatureGeometry': utility('temperatureGeometry'),
     '../utils/environmentFormat': utility('environmentFormat'),
   });

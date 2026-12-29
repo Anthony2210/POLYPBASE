@@ -1,0 +1,77 @@
+/*
+ * Phone QR search window. The backdrop carries the root; `:where(.root)` keeps
+ * the specificity of the global class names read by tests and QA scripts.
+ * The manual search tray rules stay with BoxSearch.css, and the scanner
+ * preview floor stays in styles/components/modals.css.
+ */
+@layer components {
+  :where(.root) :global(.qr-search-modal) {
+    display: grid;
+    width: min(100%, 560px);
+    min-width: 0;
+    max-height: calc(100dvh - 2 * var(--space-5));
+    overflow: hidden;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+  }
+
+  :where(.root) :global(.qr-search-heading) {
+    display: flex;
+    min-height: 60px;
+    padding: var(--space-3) var(--space-4);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.qr-search-heading h2) {
+    margin: 0;
+    font-size: var(--font-size-ui-105);
+  }
+
+  :where(.root) :global(.qr-search-content) {
+    display: grid;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  :where(.root) :global(.qr-search-manual) {
+    display: grid;
+    gap: var(--space-3);
+    padding: 0 var(--space-4) var(--space-4);
+  }
+}
+
+@layer responsive {
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root):global(.qr-search-backdrop) {
+      padding: calc(10px + env(safe-area-inset-top)) 10px
+        calc(10px + env(safe-area-inset-bottom));
+    }
+
+    :where(.root) :global(.qr-search-modal) {
+      max-height: calc(
+        100dvh -
+        20px -
+        env(safe-area-inset-top) -
+        env(safe-area-inset-bottom)
+      );
+    }
+
+    :where(.root) :global(.qr-search-modal .tablet-scanner-panel) {
+      min-height: 190px;
+      padding: var(--space-3);
+    }
+
+    :where(.root)
+      :global(
+        .qr-search-modal .tablet-scanner-panel.is-scanning .scanner-preview
+      ) {
+      width: 100%;
+      height: min(72vw, 36dvh, 320px);
+    }
+  }
+}

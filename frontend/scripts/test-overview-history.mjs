@@ -71,6 +71,7 @@ function loadTrendChart(reactOverrides = {}) {
     }),
     '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
     './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+    './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
     '../utils/environmentFormat': loadModule(
       '../src/utils/environmentFormat.ts',
     ),

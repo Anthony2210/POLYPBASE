@@ -612,9 +612,11 @@ test('labels keep fetching the protected SVG and advertise the permanent scan UR
 });
 
 test('the shared label preview limits species text to three lines', () => {
-  const css = readFileSync(
-    new URL('../src/styles/components/qr-label.css', import.meta.url),
-    'utf8',
+  const css = globalSelectorText(
+    readFileSync(
+      new URL('../src/components/QrLabel.module.css', import.meta.url),
+      'utf8',
+    ),
   );
   assert.match(
     css,

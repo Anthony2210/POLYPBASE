@@ -6,6 +6,7 @@ import {
   selectLocalCopy,
   type Language,
 } from '../i18n';
+import styles from './ErrorBoundary.module.css';
 
 /**
  * Catches render errors so a single broken component never leaves the user in
@@ -72,7 +73,7 @@ export default class ErrorBoundary extends Component<Props, State> {
 
     return (
       <main className="error-boundary" role="alert">
-        <div className="error-boundary-card">
+        <div className={`error-boundary-card ${styles.root}`}>
           <h1>{labels.title}</h1>
           <p>{labels.text}</p>
           <button type="button" onClick={() => window.location.reload()}>

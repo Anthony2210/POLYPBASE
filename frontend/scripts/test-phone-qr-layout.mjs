@@ -8,7 +8,9 @@ const read = (path) =>
   readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const labelsCss = globalSelectorText(read('components/LabelsView.module.css'));
 const modalsCss = read('styles/components/modals.css');
-const phoneCss = read('styles/responsive/phone.css');
+const qrSearchCss = globalSelectorText(
+  read('components/QrSearchModal.module.css'),
+);
 const scanner = read('components/TabletQrScanner.tsx');
 const labels = read('components/LabelsView.tsx');
 const app = read('App.tsx');
@@ -43,6 +45,7 @@ function rule(source, selector) {
 
 const phoneLabels = mediaBlock(labelsCss, phoneMedia);
 const phoneModal = mediaBlock(modalsCss, phoneMedia);
+const phoneQrSearch = mediaBlock(qrSearchCss, phoneMedia);
 
 test('phone selection dock clears raised navigation and the safe area', () => {
   const clearance =
@@ -123,17 +126,14 @@ test('preview floor is phone-only, works in idle and live states, and is bounded
 
 test('phone modal keeps safe-area bounds, scrollable lookup, close and keyboard access', () => {
   assert.match(
-    rule(phoneCss, '.qr-search-backdrop'),
+    rule(phoneQrSearch, '.qr-search-backdrop'),
     /safe-area-inset-top[\s\S]*safe-area-inset-bottom/,
   );
   assert.match(
-    rule(phoneCss, '.qr-search-modal'),
+    rule(phoneQrSearch, '.qr-search-modal'),
     /100dvh[\s\S]*safe-area-inset-top[\s\S]*safe-area-inset-bottom/,
   );
-  assert.match(
-    rule(read('styles/components/qr-search.css'), '.qr-search-content'),
-    /overflow-y:\s*auto/,
-  );
+  assert.match(rule(qrSearchCss, '.qr-search-content'), /overflow-y:\s*auto/);
   const ast = ts.createSourceFile(
     'QrSearchModal.tsx',
     qrSearchModal,

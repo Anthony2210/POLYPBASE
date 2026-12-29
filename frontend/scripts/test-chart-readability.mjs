@@ -60,6 +60,7 @@ const chart = compile(chartSource, {
   }),
   '../utils/chartLocations': utility('chartLocations'),
   './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+  './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
   '../utils/temperatureGeometry': utility('temperatureGeometry'),
   '../utils/environmentFormat': environmentFormat,
 });
@@ -199,6 +200,7 @@ function mountTrendChart(overrides = {}) {
     }),
     '../utils/chartLocations': utility('chartLocations'),
     './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+    './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
     '../utils/temperatureGeometry': utility('temperatureGeometry'),
     '../utils/environmentFormat': environmentFormat,
   }).default;
@@ -2402,6 +2404,7 @@ test('location changes use the shared movement translation in every chart entry 
       }),
       '../utils/chartLocations': utility('chartLocations'),
       './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+      './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
       '../utils/temperatureGeometry': utility('temperatureGeometry'),
       '../utils/environmentFormat': environmentFormat,
     }).default({
@@ -2871,6 +2874,7 @@ test('same-day events stay separate chart controls with exact details and no bad
       }),
       '../utils/chartLocations': utility('chartLocations'),
       './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+      './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
       '../utils/temperatureGeometry': utility('temperatureGeometry'),
       '../utils/environmentFormat': environmentFormat,
     }).default;
