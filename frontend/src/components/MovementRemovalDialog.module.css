@@ -3,6 +3,8 @@
      scrolls only the body. */
   .dialog {
     --box-dialog-width: 620px;
+
+    container: movement-removal / inline-size;
   }
 
   .dialog:global(.box-dialog) :global(.box-dialog-heading) h2 {
@@ -80,6 +82,36 @@
   .buttons {
     display: flex;
     gap: var(--space-2);
+  }
+
+  /* A narrow dialog stacks the close button above the title and the buttons
+     below the message, so every word wraps whole instead of being cut. */
+  @container movement-removal (width < 30rem) {
+    .dialog:global(.box-dialog) :global(.box-dialog-heading) {
+      flex-direction: column-reverse;
+      align-items: stretch;
+    }
+
+    .dialog:global(.box-dialog) :global(.box-dialog-close) {
+      align-self: flex-end;
+    }
+
+    .dialog:global(.box-dialog) :global(.box-dialog-heading) h2,
+    .dialog:global(.box-dialog) .footer button {
+      overflow-wrap: normal;
+    }
+
+    .dialog:global(.box-dialog) .footer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dialog:global(.box-dialog) .footer > :only-child {
+      grid-column: 1;
+    }
+
+    .buttons {
+      flex-direction: column;
+    }
   }
 
   .submitLabels {

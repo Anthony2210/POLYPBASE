@@ -158,6 +158,42 @@ async function openRowMenu(name, which = 'first') {
 }
 
 const dialog = () => page.getByRole('dialog');
+
+/** Words of the dialog title and buttons drawn on more than one line. */
+const brokenWords = () =>
+  dialog().evaluate((node) => {
+    const broken = [];
+    for (const element of node.querySelectorAll('h2, footer button')) {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (
+          text.parentElement.closest('[aria-hidden="true"]:not([data-shown])')
+        )
+          continue;
+        for (const match of text.data.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(text, match.index);
+          range.setEnd(text, match.index + match[0].length);
+          const lines = new Set(
+            [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+          );
+          if (lines.size > 1) broken.push(match[0]);
+        }
+      }
+    }
+    return broken;
+  });
+
+/** Top edges of the title, the close button and the footer buttons. */
+const dialogRows = () =>
+  dialog().evaluate((node) => {
+    const top = (element) => Math.round(element.getBoundingClientRect().top);
+    return {
+      title: top(node.querySelector('h2')),
+      close: top(node.querySelector('.box-dialog-close')),
+      buttons: [...node.querySelectorAll('footer button')].map(top),
+    };
+  });
 const removeButton = (name = 'Supprimer le déplacement') =>
   dialog().getByRole('button', { name, exact: true });
 
@@ -245,6 +281,12 @@ test('previews the last movement: the box is back in its previous location', asy
     await page.evaluate(() => document.activeElement?.textContent),
     'Annuler',
   );
+  // At its normal width the close button sits beside the title and the
+  // buttons share one row.
+  const rows = await dialogRows();
+  assert.ok(rows.close < rows.title + 40 && rows.close > rows.title - 40);
+  assert.equal(new Set(rows.buttons).size, 1);
+  assert.deepEqual(await brokenWords(), []);
   await capture('removal-last');
   await dialog().getByRole('button', { name: 'Annuler' }).click();
   assert.equal(await dialog().count(), 0);
@@ -284,6 +326,11 @@ test('a location cut short by a resize opens a tooltip above the dialog', async 
     node.style.width = '240px';
   });
   await triggers.first().waitFor();
+  // Narrow, the title and the buttons stack and every word stays whole.
+  assert.deepEqual(await brokenWords(), []);
+  const narrow = await dialogRows();
+  assert.ok(narrow.close < narrow.title, 'the close button goes above');
+  assert.equal(new Set(narrow.buttons).size, narrow.buttons.length);
   // Reached from the keyboard, inside the dialog's focus loop.
   for (let step = 0; step < 8; step += 1) {
     if (
