@@ -17,6 +17,7 @@ import {
 import useMutationDialog from '../hooks/useMutationDialog';
 import useSubcultureCodePreview from '../hooks/useSubcultureCodePreview';
 import BoxDialogIdentity from './BoxDialogIdentity';
+import surfaceStyles from './DialogSurface.module.css';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './SubcultureModal.module.css';
@@ -203,7 +204,7 @@ export default function SubcultureModal({
           ref={dialogRef}
           tabIndex={-1}
           aria-busy={isBusy}
-          className={`subculture-modal box-dialog box-dialog--subculture quantitative-subculture ${styles.dialog}`}
+          className={`subculture-modal box-dialog box-dialog--subculture quantitative-subculture ${surfaceStyles.root} ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="subculture-title"

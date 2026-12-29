@@ -4,6 +4,7 @@ import type { BoxItem } from '../types';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import TabletQrScanner, { type TabletQrScannerLabels } from './TabletQrScanner';
+import styles from './TabletQrScannerModal.module.css';
 
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -78,7 +79,7 @@ export default function TabletQrScannerModal({
   return (
     <ModalPortal>
       <div
-        className="modal-backdrop tablet-scanner-backdrop"
+        className={`modal-backdrop tablet-scanner-backdrop ${styles.root}`}
         role="presentation"
         onMouseDown={onClose}
       >

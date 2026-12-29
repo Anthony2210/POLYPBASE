@@ -1,0 +1,20 @@
+@layer components {
+  :where(.root):global(
+    :where(
+      .history-modal,
+      .subculture-modal,
+      .move-modal,
+      .box-lifecycle-modal,
+      .box-inventory-batch-modal
+    )
+  ) {
+    width: min(100%, 960px);
+    min-width: 0;
+    max-height: calc(100dvh - 2 * var(--space-5));
+    overflow: hidden;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+  }
+}
