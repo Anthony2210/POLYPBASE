@@ -388,6 +388,18 @@ export default function SpeciesCodeChangeDialog({
     !isPreviewLoading &&
     !isBusy &&
     pendingAttempt === null;
+  // Reversing AAA -> DEF -> AAA is blocked by box_namespace_reserved when any
+  // strain is renamed, and also by box_local_id_historically_reserved when any
+  // box is renamed. When 0 strains and 0 boxes change, no reservation is saved.
+  const permanentNoticeKey: TranslationKey | null =
+    isFeasiblePreview && pendingAttempt === null && preview
+      ? preview.summary.boxes_to_rename > 0
+        ? 'speciesCodeChangePermanentBoxesNotice'
+        : preview.summary.strains_to_rename > 0
+          ? 'speciesCodeChangePermanentStrainsNotice'
+          : null
+      : null;
+  const permanentNoticeId = 'species-code-change-permanent-notice';
 
   const formattedBlockers = effectiveBlockers
     ? formatSpeciesCodeChangeBlockers(
@@ -786,6 +798,12 @@ export default function SpeciesCodeChangeDialog({
             </div>
 
             <footer className="box-dialog-actions species-form-actions">
+              {permanentNoticeKey ? (
+                <p id={permanentNoticeId} className={styles.permanentNotice}>
+                  {t(permanentNoticeKey)}
+                </p>
+              ) : null}
+
               <button
                 className="secondary-button"
                 type="button"
@@ -820,6 +838,9 @@ export default function SpeciesCodeChangeDialog({
                   className="primary-button species-form-submit"
                   type="button"
                   disabled={!canConfirm}
+                  aria-describedby={
+                    permanentNoticeKey ? permanentNoticeId : undefined
+                  }
                   onClick={handleConfirm}
                 >
                   {t(

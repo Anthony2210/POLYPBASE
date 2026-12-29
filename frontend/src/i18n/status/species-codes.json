@@ -770,6 +770,34 @@
       "source_sha256": "352771b137aa9d7db4a11cb3c38777e6504a8390bc37cc4c967a7e1930e213f2"
     }
   },
+  "speciesCodeChangePermanentBoxesNotice": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "83579b1fabac52479d8ec0307b2ca9d6b156a157e4256c2a54e2c6ca90d55732"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "83579b1fabac52479d8ec0307b2ca9d6b156a157e4256c2a54e2c6ca90d55732"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "656dd4e53adfda87ef2c7138921a7ee5e24dd6547c094aaa849506f70c3cf4b3"
+    }
+  },
+  "speciesCodeChangePermanentStrainsNotice": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "eac36b4afc9d87de0fc0e709e224326c3abbda3a6ece202d9a6295efdcc54793"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "eac36b4afc9d87de0fc0e709e224326c3abbda3a6ece202d9a6295efdcc54793"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "58cc0024d1e6d674cdfb26e0ca6ac1cf0fb44fcf3db37239ee008ed241135635"
+    }
+  },
   "speciesCodeChangePlanChangedError": {
     "fr": {
       "status": "ai",

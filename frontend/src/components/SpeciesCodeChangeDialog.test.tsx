@@ -262,10 +262,19 @@ describe('SpeciesCodeChangeDialog', () => {
     expect(screen.getByText('AAU-KOB-2.001')).toBeTruthy();
     expect(screen.getByText('AUR-KOB-2.001')).toBeTruthy();
 
-    // Confirm sends exact fingerprint and valid UUID request_id.
-    await user.click(
-      screen.getByRole('button', { name: t('speciesCodeChangeConfirmAction') }),
+    // Permanent-change notice sits next to the confirm button in the footer.
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeConfirmAction'),
+    });
+    expect(confirmButton.getAttribute('aria-describedby')).toBe(
+      'species-code-change-permanent-notice',
     );
+    expect(confirmButton.closest('footer')?.textContent).toContain(
+      t('speciesCodeChangePermanentBoxesNotice'),
+    );
+
+    // Confirm sends exact fingerprint and valid UUID request_id.
+    await user.click(confirmButton);
     await waitFor(() => {
       expect(apiPostMock).toHaveBeenCalledWith(
         '/api/admin/institution-species/3/code-change/',
@@ -632,6 +641,87 @@ describe('SpeciesCodeChangeDialog', () => {
       screen.queryByRole('button', {
         name: t('speciesCodeChangeConfirmAction'),
       }),
+    ).toBeNull();
+    expect(
+      screen.queryByText(t('speciesCodeChangePermanentBoxesNotice')),
+    ).toBeNull();
+  });
+
+  it('shows the permanent notice for strains-only renames and omits it when 0 strains and 0 boxes change', async () => {
+    apiGetMock.mockResolvedValueOnce(
+      makePreview({
+        boxes: [],
+        summary: {
+          ...makePreview().summary,
+          strains: 1,
+          strains_to_rename: 1,
+          boxes: 0,
+          boxes_to_rename: 0,
+          boxes_unchanged: 0,
+        },
+      }),
+    );
+
+    const first = render(
+      <SpeciesCodeChangeDialog
+        organizationId={1}
+        profileId={3}
+        speciesName="Aurelia aurita"
+        currentCode="AAU"
+        initialProposedCode="AUR"
+        t={t}
+        onClose={vi.fn()}
+        onApplied={vi.fn()}
+        onReload={vi.fn()}
+      />,
+    );
+
+    const confirmStrains = await screen.findByRole('button', {
+      name: t('speciesCodeChangeConfirmAction'),
+    });
+    expect(confirmStrains.closest('footer')?.textContent).toContain(
+      t('speciesCodeChangePermanentStrainsNotice'),
+    );
+    first.unmount();
+
+    apiGetMock.mockResolvedValueOnce(
+      makePreview({
+        strains: [],
+        boxes: [],
+        summary: {
+          ...makePreview().summary,
+          strains: 0,
+          strains_to_rename: 0,
+          boxes: 0,
+          boxes_to_rename: 0,
+          boxes_unchanged: 0,
+        },
+      }),
+    );
+
+    render(
+      <SpeciesCodeChangeDialog
+        organizationId={1}
+        profileId={3}
+        speciesName="Aurelia aurita"
+        currentCode="AAU"
+        initialProposedCode="AUR"
+        t={t}
+        onClose={vi.fn()}
+        onApplied={vi.fn()}
+        onReload={vi.fn()}
+      />,
+    );
+
+    const confirmEmpty = await screen.findByRole('button', {
+      name: t('speciesCodeChangeConfirmAction'),
+    });
+    expect(confirmEmpty.getAttribute('aria-describedby')).toBeNull();
+    expect(
+      screen.queryByText(t('speciesCodeChangePermanentBoxesNotice')),
+    ).toBeNull();
+    expect(
+      screen.queryByText(t('speciesCodeChangePermanentStrainsNotice')),
     ).toBeNull();
   });
 });

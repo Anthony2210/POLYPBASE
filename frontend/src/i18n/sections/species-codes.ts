@@ -274,6 +274,16 @@ export const speciesCodes = {
     en: 'No strain or box to rename: only the species code will change.',
     ja: '変更対象の系統や容器はなく、種コードのみ変更されます。',
   },
+  speciesCodeChangePermanentBoxesNotice: {
+    fr: 'Ce changement est définitif : les boîtes ne pourront pas reprendre l’ancien code.',
+    en: 'This change is permanent: boxes cannot revert to the old code.',
+    ja: 'この変更は元に戻せません。容器を以前のコードに戻すことはできません。',
+  },
+  speciesCodeChangePermanentStrainsNotice: {
+    fr: 'Ce changement est définitif : les souches ne pourront pas reprendre l’ancien code.',
+    en: 'This change is permanent: strains cannot revert to the old code.',
+    ja: 'この変更は元に戻せません。系統を以前のコードに戻すことはできません。',
+  },
   speciesCodeChangePlanChangedError: {
     fr: 'Les données ont changé depuis l’aperçu. Vérifiez le nouvel aperçu avant de confirmer.',
     en: 'Data changed since the preview. Review the new preview before confirming.',
