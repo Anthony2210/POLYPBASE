@@ -353,7 +353,7 @@ movement is gone. That box read is published and settles the result alone; a
 failed locations read beside it recovers on its own. The box sheet keeps each request in memory per
 institution, box and movement from before it is sent until it is settled by
 a receipt, a readable refusal or a box read without the movement, even when
-that answer arrives after the dialog is gone. A retry, even after closing and
+that answer arrives after the dialog is gone. The box sheet, not the dialog, completes a confirmed removal, once and only while it is still the open request; focus moves to Details only if the dialog was open. A retry, even after closing and
 reopening the dialog, sends the same fingerprint and reason, which the server replays
 without writing twice. Until Django settles that request, the dialog is in
 retry mode: it shows the plan the request was built from, offers Retry and

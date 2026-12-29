@@ -62,6 +62,7 @@ import {
 } from '../utils/inactiveStatusRepair';
 import {
   isRemovalReceipt,
+  movementIsGone,
   isUnknownRemovalResult,
   removalKey,
   type MovementRemovalAttempt,
@@ -386,6 +387,38 @@ export default function BoxPage({
   // movement, so a reopened dialog retries the very same request. Each is kept
   // before it is sent and forgotten only once settled. Memory only.
   const pendingRemovals = useRef(new Map<string, MovementRemovalAttempt>());
+  // The box sheet, not the dialog, completes a removal: its answer may arrive
+  // after the dialog unmounted (a narrower window, another box).
+  const currentRemoval = useRef(removalRequest);
+  currentRemoval.current = removalRequest;
+  const removalDialogShown = useRef(false);
+  removalDialogShown.current = Boolean(
+    removalRequest &&
+      canRemoveMovement &&
+      removalRequest.boxId === box?.id &&
+      removalRequest.organizationId === box?.organization.id,
+  );
+  /**
+   * Completes a confirmed removal once, only while it is still the open
+   * request: a late answer never closes another request or speaks on another box.
+   */
+  function completeRemoval(request: NonNullable<typeof removalRequest>) {
+    const current = currentRemoval.current;
+    if (!current || removalKey(current) !== removalKey(request)) return;
+    currentRemoval.current = null;
+    const dialogWasOpen = removalDialogShown.current;
+    setRemovalRequest(null);
+    setRemovalSaved(request.boxId);
+    setModificationsRefreshToken((value) => value + 1);
+    setRepairRefreshToken((value) => value + 1);
+    // The removed row and its menu leave the list: focus the Details tab.
+    if (dialogWasOpen)
+      requestAnimationFrame(() =>
+        insightsSectionRef.current
+          ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+          ?.focus(),
+      );
+  }
   // Moving a movement to another week is offered to Admins on desktop only;
   // Django rechecks the Admin under the box lock.
   const canMoveToAnotherWeek =
@@ -1735,7 +1768,8 @@ export default function BoxPage({
             date={removalRequest.date}
             t={t}
             onApply={(payload) => {
-              const { boxId, movementId } = removalRequest;
+              const request = removalRequest;
+              const { boxId, movementId } = request;
               const key = removalKey(removalRequest);
               // Settles only this request, also after the dialog is gone; a
               // later request for the same movement is left alone.
@@ -1745,7 +1779,10 @@ export default function BoxPage({
               };
               return onRemoveMovement(boxId, movementId, payload).then(
                 (receipt) => {
-                  if (isRemovalReceipt(receipt, boxId, movementId)) settle();
+                  if (isRemovalReceipt(receipt, boxId, movementId)) {
+                    settle();
+                    completeRemoval(request);
+                  }
                   return receipt;
                 },
                 (error: unknown) => {
@@ -1754,7 +1791,16 @@ export default function BoxPage({
                 },
               );
             }}
-            onReadBox={() => onReadRemovalBox(removalRequest.boxId)}
+            onReadBox={() => {
+              const request = removalRequest;
+              return onReadRemovalBox(request.boxId).then((detail) => {
+                if (movementIsGone(detail, request.boxId, request.movementId)) {
+                  pendingRemovals.current.delete(removalKey(request));
+                  completeRemoval(request);
+                }
+                return detail;
+              });
+            }}
             pendingRequest={
               pendingRemovals.current.get(removalKey(removalRequest)) ?? null
             }
@@ -1763,20 +1809,7 @@ export default function BoxPage({
               if (attempt) pendingRemovals.current.set(key, attempt);
               else pendingRemovals.current.delete(key);
             }}
-            onApplied={() => {
-              setRemovalRequest(null);
-              setRemovalSaved(removalRequest.boxId);
-              setModificationsRefreshToken((value) => value + 1);
-              setRepairRefreshToken((value) => value + 1);
-              // The removed row and its menu leave the list: focus the Details tab.
-              requestAnimationFrame(() =>
-                insightsSectionRef.current
-                  ?.querySelector<HTMLElement>(
-                    '[role="tab"][aria-selected="true"]',
-                  )
-                  ?.focus(),
-              );
-            }}
+            onApplied={() => completeRemoval(removalRequest)}
             onClose={() => setRemovalRequest(null)}
           />
         ) : null}

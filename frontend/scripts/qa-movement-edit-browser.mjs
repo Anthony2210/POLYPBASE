@@ -674,3 +674,80 @@ test('keeps a removal sent before the dialog closed and retries it exactly', asy
     .getByRole('row', { name: /Cabinet 20 C → Cabinet 15 C/ })
     .waitFor();
 });
+
+test('completes a removal answered while the dialog was closed', async () => {
+  await openDetails(boxCode);
+  const before = await boxByCode(boxCode);
+  const target = before.movements.find((movement) =>
+    movement.moved_at.startsWith('2026-11-09'),
+  );
+  assert.ok(target, 'the synthetic movement of 9 Nov. exists');
+  await openRowMenu(/Cabinet 20 C → Cabinet 15 C/);
+  await page
+    .getByRole('menuitem', { name: 'Supprimer le déplacement' })
+    .click();
+  await removeButton().and(page.locator(':enabled')).waitFor();
+
+  const removal = `/movements/${target.id}/removal/`;
+  const requests = [];
+  const track = (request) => {
+    if (request.url().includes(removal)) requests.push(request.url());
+  };
+  page.on('request', track);
+  let arrived;
+  const reached = new Promise((resolve) => {
+    arrived = resolve;
+  });
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  let done;
+  const answered = new Promise((resolve) => {
+    done = resolve;
+  });
+  // Django removes and answers 200 while the dialog is gone.
+  await page.route(
+    `**${removal}apply/`,
+    async (route) => {
+      arrived();
+      await gate;
+      await route.continue();
+      done();
+    },
+    { times: 1 },
+  );
+  await removeButton().click();
+  await reached;
+  await page.setViewportSize({ width: 1000, height: 1000 });
+  await dialog().waitFor({ state: 'detached' });
+  release();
+  await answered;
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Déplacement supprimé.' })
+    .waitFor({ state: 'attached' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  // Back on desktop the removal is done: no dialog, no second request.
+  await page
+    .getByRole('row', { name: /Cabinet 20 C → Cabinet 10 C/ })
+    .waitFor();
+  assert.equal(await dialog().count(), 0);
+  assert.equal(
+    await page
+      .getByRole('status')
+      .filter({ hasText: 'Déplacement supprimé.' })
+      .count(),
+    1,
+  );
+  page.off('request', track);
+  assert.equal(requests.length, 1, requests.join('\n'));
+  assert.match(requests[0], /apply\/$/);
+
+  const afterRemoval = await boxByCode(boxCode);
+  assert.equal(afterRemoval.movements.length, before.movements.length - 1);
+  assert.equal(
+    afterRemoval.movements.some((movement) => movement.id === target.id),
+    false,
+  );
+});
