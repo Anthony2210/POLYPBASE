@@ -18,7 +18,6 @@
 @import "./pages/box-detail.css" layer(pages);
 @import "./pages/box-insights.css" layer(pages);
 @import "./pages/profile.css" layer(pages);
-@import "./pages/species.css" layer(pages);
 /* Administration table variants override these shared grid defaults. */
 @import "./components/inventory-table.css" layer(pages);
 @import "./pages/administration.css" layer(pages);
