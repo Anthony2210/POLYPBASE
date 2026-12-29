@@ -83,6 +83,7 @@ from apps.cultures.api_views import (
     BoxDeactivateAPIView,
     BoxDetailAPIView,
     BoxDetailByCodeAPIView,
+    BoxFamilyChartsAPIView,
     BoxLineageGraphAPIView,
     BoxListAPIView,
     BoxMeasurementDetailAPIView,
@@ -521,6 +522,11 @@ urlpatterns = [
         "boxes/<int:box_id>/lineage/",
         BoxLineageGraphAPIView.as_view(),
         name="api_box_lineage",
+    ),
+    path(
+        "boxes/<int:box_id>/lineage/charts/",
+        BoxFamilyChartsAPIView.as_view(),
+        name="api_box_lineage_charts",
     ),
     path(
         "location-blocks/",

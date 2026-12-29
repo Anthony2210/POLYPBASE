@@ -1,0 +1,222 @@
+"""Chart inputs of the family boxes shown on the box sheet "Parenté" tab.
+
+Each box gets the Overview chart batch projection, over its whole history and
+whatever its status, so the cards draw exactly what the Overview draws.
+"""
+
+from collections import defaultdict
+from datetime import date
+
+from django.db.models import Prefetch
+
+from apps.measurements.models import BiologicalMeasurement
+
+from .box_history import box_chart_lifecycle_events
+from .historical_location_transitions import (
+    project_historical_transitions,
+    rule_applies,
+)
+from .lineage_graph import LINEAGE_GRAPH_MAX_NODES, family_traversal
+from .models import Box, BoxMovement
+from .overview_temperature import overview_chart_temperatures
+from .record_period_temperature import page_record_period_payloads
+from .serializers import BoxLocationSerializer, BoxMovementSerializer
+from .temperature_history import overview_temperature_stays
+from .zone_visibility import visible_zone
+
+FAMILY_CHART_BATCH_SIZE = 48
+
+
+class FamilyChartBoxesError(ValueError):
+    """A requested box is outside the root's visible family."""
+
+
+def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
+    """Return the Overview chart batch payload for ``box_ids`` of the family.
+
+    The caller must have authorized ``root_box`` within ``organization_ids``.
+    Every requested id must belong to the family the lineage read returns for
+    the same root and scope; otherwise ``FamilyChartBoxesError`` is raised and
+    nothing is read. Temperatures follow the Overview rules: daily aggregates
+    of the zones each box occupied, foreign zones masked, then week-precision
+    historical readings and setpoints.
+
+    PERF: The query count is fixed for a batch of any size up to
+    ``FAMILY_CHART_BATCH_SIZE``.
+    """
+    family = family_traversal(
+        root_box_id=root_box.id,
+        organization_ids=organization_ids,
+        max_nodes=LINEAGE_GRAPH_MAX_NODES,
+    )
+    requested = set(box_ids)
+    if not requested or not requested <= family.box_ids:
+        raise FamilyChartBoxesError(box_ids)
+
+    boxes = list(
+        Box.objects.filter(
+            pk__in=requested,
+            organization_id__in=organization_ids,
+            merged_into__isnull=True,
+        )
+        .select_related("thermal_zone")
+        .prefetch_related(
+            Prefetch(
+                "movements",
+                queryset=BoxMovement.objects.select_related(
+                    "from_thermal_zone", "to_thermal_zone", "user"
+                ).order_by("-moved_at", "-pk"),
+                to_attr="family_movements",
+            )
+        )
+        .order_by("pk")
+    )
+    stays_by_box = overview_temperature_stays(boxes, organization_ids)
+    transitions_by_box = defaultdict(list)
+    for organization_id in organization_ids:
+        if not rule_applies(organization_id):
+            continue
+        for transition in project_historical_transitions(
+            organization_id=organization_id,
+            box_ids=[box.id for box in boxes if box.organization_id == organization_id],
+        ):
+            transitions_by_box[transition["box_id"]].append(transition)
+    lifecycle_by_box = box_chart_lifecycle_events(boxes=boxes)
+
+    measurements_by_box = defaultdict(list)
+    chain_days_by_box = defaultdict(list)
+    rows = (
+        BiologicalMeasurement.objects.canonical()
+        .filter(box_id__in=[box.id for box in boxes])
+        .order_by("box_id", "measured_on", "created_at")
+        .values_list(
+            "box_id",
+            "measured_on",
+            "polyp_count",
+            "polyp_count_estimated",
+            "ephyrae_count",
+            "ephyrae_count_estimated",
+            "salinity_psu",
+        )
+    )
+    for (
+        box_id,
+        measured_on,
+        polyp_count,
+        polyp_count_estimated,
+        ephyrae_count,
+        ephyrae_count_estimated,
+        salinity_psu,
+    ) in rows:
+        chain_days_by_box[box_id].append(measured_on)
+        measurements_by_box[box_id].append(
+            {
+                "date": measured_on.isoformat(),
+                # INVARIANT: 0 is a reading; a missing count stays None.
+                "polyp_count": polyp_count,
+                "polyp_count_estimated": polyp_count_estimated,
+                "ephyrae_count": ephyrae_count,
+                "ephyrae_count_estimated": ephyrae_count_estimated,
+                "salinity_psu": str(salinity_psu) if salinity_psu is not None else None,
+            }
+        )
+    earliest_by_box = {
+        box_id: days[0] for box_id, days in chain_days_by_box.items() if days
+    }
+
+    temperatures_by_box, temperatures_by_zone = overview_chart_temperatures(
+        boxes,
+        organization_ids,
+        history_start=reference_date,
+        reference_date=reference_date,
+        complete_history=True,
+        chart_batch=False,
+        known_zone_ids=set(),
+        earliest_measurement_by_box=earliest_by_box,
+        measurement_days_by_box=chain_days_by_box,
+        stays_by_box=stays_by_box,
+        transitions_by_box=transitions_by_box,
+    )
+    period_payloads_by_box = page_record_period_payloads(
+        boxes, chain_days_by_box, organization_ids, today=reference_date
+    )
+    for box_id, points in measurements_by_box.items():
+        payload_by_day = period_payloads_by_box.get(box_id, {})
+        for point, day in zip(points, chain_days_by_box[box_id], strict=True):
+            point["period_temperature"] = payload_by_day.get(day)
+
+    results = []
+    for box in boxes:
+        temperatures = temperatures_by_box.get(
+            box.id,
+            {
+                "temperature_periods": [],
+                "historical_temperatures": [],
+                "temperature_setpoints": [],
+            },
+        )
+        locations = [
+            stay.location
+            for stay in stays_by_box.get(box.pk, ())
+            if stay.location.box_id == box.pk
+            and visible_zone(stay.location.thermal_zone, box.organization_id)
+            is not None
+        ]
+        results.append(
+            {
+                "id": box.id,
+                "earliest_biological_measurement_on": (
+                    earliest_by_box[box.id].isoformat()
+                    if box.id in earliest_by_box
+                    else None
+                ),
+                "locations": [
+                    {
+                        **location,
+                        "thermal_zone": {
+                            "id": location["thermal_zone"]["id"],
+                            "name": location["thermal_zone"]["name"],
+                        },
+                    }
+                    for location in BoxLocationSerializer(locations, many=True).data
+                ],
+                "movements": BoxMovementSerializer(
+                    box.family_movements, many=True
+                ).data,
+                "measurements": measurements_by_box.get(box.id, []),
+                "historical_transitions": transitions_by_box.get(box.id, []),
+                "lifecycle_events": lifecycle_by_box.get(box.id, []),
+                **temperatures,
+                "average_temperature_c": _average_daily_temperature(
+                    temperatures["temperature_periods"], temperatures_by_zone
+                ),
+            }
+        )
+    return {
+        "history_end_date": reference_date.isoformat(),
+        "results": results,
+        "temperatures_by_zone": {
+            str(zone_id): values for zone_id, values in temperatures_by_zone.items()
+        },
+    }
+
+
+def _average_daily_temperature(periods, temperatures_by_zone):
+    """Mean of the measured daily averages during the box's own stays.
+
+    Setpoints and week-precision readings never count. ``None`` when no day
+    was measured; a day measured at 0 °C counts as 0.
+    """
+    days = {}
+    for period in periods:
+        start = date.fromisoformat(period["start"])
+        end = date.fromisoformat(period["end"])
+        for point in temperatures_by_zone.get(period["zone_id"], ()):
+            day = date.fromisoformat(point["date"])
+            if start <= day <= end:
+                days.setdefault(
+                    (day, period["zone_id"]), point["average_temperature_c"]
+                )
+    if not days:
+        return None
+    return round(sum(days.values()) / len(days), 1)

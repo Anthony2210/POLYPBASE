@@ -13,15 +13,14 @@ from .lineage_graph import build_lineage_graph
 from .models import (
     Box,
     BoxLineage,
-    BoxLocation,
     SubcultureAllocation,
     SubcultureEvent,
     ThermalZone,
 )
 
 
-class LineageGraphApiTests(TestCase):
-    """Family timeline payload of GET /api/boxes/<id>/lineage/."""
+class LineageFixture:
+    """Two institutions, zones and helpers shared by the family read tests."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user(
@@ -123,20 +122,15 @@ class LineageGraphApiTests(TestCase):
     def nodes(self, payload):
         return {node["id"]: node for node in payload["nodes"]}
 
-    def test_records_dates_and_setpoint_keep_zero_and_gaps(self):
+
+class LineageGraphApiTests(LineageFixture, TestCase):
+    """Family structure payload of GET /api/boxes/<id>/lineage/."""
+
+    def test_record_dates_and_allocation(self):
         mother = self.box(1, zone=self.zone)
         daughter = self.box(2, zone=self.warm_zone)
         self.record(mother, date(2026, 1, 5), 0, 0)
-        # Two missing weeks stay missing: no row is invented between records.
-        self.record(mother, date(2026, 1, 26), 12, 3, polyp_count_estimated=True)
-        self.record(
-            daughter,
-            date(2026, 3, 2),
-            7,
-            origin=BiologicalMeasurement.Origin.BOX_CREATION,
-            observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
-            original_observer=self.user,
-        )
+        self.record(mother, date(2026, 1, 26), 12, 3)
         self.record(daughter, date(2026, 3, 2), 9)
         self.link(mother, daughter, allocated=7)
 
@@ -144,29 +138,10 @@ class LineageGraphApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         nodes = self.nodes(response.json())
-        mother_node = nodes[mother.id]
-        self.assertEqual(
-            [
-                (row["measured_on"], row["polyp_count"], row["ephyrae_count"])
-                for row in mother_node["records"]
-            ],
-            [("2026-01-05", 0, 0), ("2026-01-26", 12, 3)],
-        )
-        self.assertIs(mother_node["records"][1]["polyp_count_estimated"], True)
-        self.assertEqual(mother_node["first_record_on"], "2026-01-05")
-        self.assertEqual(mother_node["last_record_on"], "2026-01-26")
-        # A zero setpoint is a real value.
-        self.assertEqual(mother_node["setpoint_temperature_c"], "0.0")
-        self.assertEqual(mother_node["setpoint_thermal_zone_name"], "Cold room")
-        daughter_node = nodes[daughter.id]
-        self.assertEqual(
-            [
-                (row["polyp_count"], row["is_initial"])
-                for row in daughter_node["records"]
-            ],
-            [(7, True), (9, False)],
-        )
-        self.assertEqual(daughter_node["setpoint_temperature_c"], "19.0")
+        self.assertEqual(nodes[mother.id]["first_record_on"], "2026-01-05")
+        self.assertEqual(nodes[mother.id]["last_record_on"], "2026-01-26")
+        self.assertEqual(nodes[mother.id]["thermal_zone_id"], self.zone.id)
+        self.assertEqual(nodes[daughter.id]["thermal_zone_name"], "Warm room")
         [edge] = response.json()["edges"]
         self.assertEqual(edge["allocated_polyps"], 7)
 
@@ -175,10 +150,8 @@ class LineageGraphApiTests(TestCase):
 
         node = self.nodes(self.get_graph(lonely).json())[lonely.id]
 
-        self.assertEqual(node["records"], [])
         self.assertIsNone(node["first_record_on"])
         self.assertIsNone(node["last_record_on"])
-        self.assertIsNone(node["setpoint_temperature_c"])
 
     def test_zero_allocation_is_kept_and_unknown_allocation_stays_null(self):
         mother = self.box(1)
@@ -205,43 +178,17 @@ class LineageGraphApiTests(TestCase):
             edges[found_daughter.id]["relationship_type"], "historical_import"
         )
 
-    def test_inactive_box_uses_its_last_location_setpoint(self):
-        stopped = self.box(1, status=Box.Status.INACTIVE)
-        BoxLocation.objects.create(
-            box=stopped,
-            thermal_zone=self.zone,
-            starts_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc),
-            ends_at=datetime(2026, 2, 1, tzinfo=dt_timezone.utc),
-        )
-        BoxLocation.objects.create(
-            box=stopped,
-            thermal_zone=self.warm_zone,
-            starts_at=datetime(2026, 2, 1, tzinfo=dt_timezone.utc),
-            ends_at=datetime(2026, 3, 1, tzinfo=dt_timezone.utc),
-        )
-
-        node = self.nodes(self.get_graph(stopped).json())[stopped.id]
-
-        self.assertEqual(node["setpoint_temperature_c"], "19.0")
-        self.assertEqual(node["setpoint_thermal_zone_name"], "Warm room")
-
-    def test_foreign_current_or_last_zone_is_masked(self):
+    def test_foreign_current_zone_is_masked(self):
         moved_away = self.box(1, zone=self.foreign_zone)
-        stopped = self.box(2, status=Box.Status.INACTIVE)
-        BoxLocation.objects.create(
-            box=stopped,
-            thermal_zone=self.foreign_zone,
-            starts_at=datetime(2026, 2, 1, tzinfo=dt_timezone.utc),
-        )
-        self.link(moved_away, stopped)
+        daughter = self.box(2)
+        self.link(moved_away, daughter)
 
         response = self.get_graph(moved_away)
 
         self.assertNotIn("Secret foreign room", response.content.decode())
         for node in response.json()["nodes"]:
+            self.assertIsNone(node["thermal_zone_id"])
             self.assertIsNone(node["thermal_zone_name"])
-            self.assertIsNone(node["setpoint_thermal_zone_name"])
-            self.assertIsNone(node["setpoint_temperature_c"])
 
     def test_family_stays_inside_the_active_institution(self):
         mother = self.box(1)
@@ -315,8 +262,8 @@ class LineageGraphApiTests(TestCase):
             root = Box.objects.select_related(
                 "organization", "strain__species", "thermal_zone"
             ).get(pk=root.pk)
-            # Pairs, visible links, records, locations, chart events, resumptions, allocations.
-            with self.assertNumQueries(7):
+            # Pairs, visible links, record dates, allocations.
+            with self.assertNumQueries(4):
                 graph = build_lineage_graph(
                     root_box=root, organization_ids=[self.organization.id]
                 )

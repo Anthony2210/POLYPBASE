@@ -1,33 +1,33 @@
-"""Connected family of a box, read for the box sheet "Parenté" timeline."""
+"""Connected family of a box, read for the box sheet "Parenté" tab."""
 
 from collections import defaultdict
+from dataclasses import dataclass
+
+from django.db.models import Max, Min
 
 from apps.accounts.identity import serialize_user_identity
 from apps.measurements.models import BiologicalMeasurement
 
-from .box_history import box_chart_lifecycle_events
-from .models import BoxLineage, BoxLocation, BoxMovement, SubcultureAllocation
+from .models import BoxLineage, SubcultureAllocation
 from .zone_visibility import visible_zone
 
 LINEAGE_GRAPH_MAX_NODES = 250
 
 
-def build_lineage_graph(
-    *, root_box, organization_ids, max_nodes=LINEAGE_GRAPH_MAX_NODES
-):
-    """Return the connected lineage family of ``root_box`` in the caller's scope.
+@dataclass(frozen=True)
+class FamilyTraversal:
+    box_ids: frozenset
+    visible_lineage_ids: list
+    truncated: bool
 
-    The caller must have authorized ``root_box`` within ``organization_ids``
-    (the active institution). Only stored ``BoxLineage`` rows whose two boxes
-    belong to that scope are followed; parentage is never inferred. Each box
-    carries its canonical records, first and last record dates, and the
-    setpoint of its current or last location, foreign zones masked. Each edge
-    carries the immutable number of polyps given to the child, ``None`` when
-    unknown. Read-only, no side effects.
 
-    PERF: The query count does not grow with the family: one scoped query reads
-    the lineage pairs, the traversal runs in memory, then a fixed set of bulk
-    queries loads the visible rows.
+def family_traversal(*, root_box_id, organization_ids, max_nodes):
+    """Return the boxes and links of the family reached from ``root_box_id``.
+
+    Only stored ``BoxLineage`` rows whose two boxes belong to
+    ``organization_ids`` are followed; parentage is never inferred. The walk
+    is breadth-first, nearest generation first, so ``max_nodes`` keeps the
+    boxes closest to the root. One query, whatever the family size.
     """
     # SECURITY: Both ends are scoped so a link never reveals a foreign box.
     pairs = BoxLineage.objects.filter(
@@ -41,10 +41,8 @@ def build_lineage_graph(
         lineage_ids_by_box[parent_id].append(lineage_id)
         lineage_ids_by_box[child_id].append(lineage_id)
 
-    # Breadth-first, nearest generation first, so the node limit keeps the
-    # boxes closest to the open one.
-    visited_box_ids = {root_box.id}
-    pending_box_ids = {root_box.id}
+    visited_box_ids = {root_box_id}
+    pending_box_ids = {root_box_id}
     reached_lineage_ids = set()
     truncated = False
     while pending_box_ids:
@@ -68,13 +66,39 @@ def build_lineage_graph(
                 visited_box_ids.add(box_id)
                 pending_box_ids.add(box_id)
 
-    visible_lineage_ids = [
-        lineage_id
-        for lineage_id in sorted(reached_lineage_ids)
-        if all(box_id in visited_box_ids for box_id in ends_by_lineage[lineage_id])
-    ]
+    return FamilyTraversal(
+        box_ids=frozenset(visited_box_ids),
+        visible_lineage_ids=[
+            lineage_id
+            for lineage_id in sorted(reached_lineage_ids)
+            if all(box_id in visited_box_ids for box_id in ends_by_lineage[lineage_id])
+        ],
+        truncated=truncated,
+    )
+
+
+def build_lineage_graph(
+    *, root_box, organization_ids, max_nodes=LINEAGE_GRAPH_MAX_NODES
+):
+    """Return the connected lineage family of ``root_box`` in the caller's scope.
+
+    The caller must have authorized ``root_box`` within ``organization_ids``
+    (the active institution). Each box carries its first and last canonical
+    record dates; each edge carries the immutable number of polyps given to
+    the child, ``None`` when unknown. The charts of the displayed boxes are
+    read separately (``family_charts``). Read-only, no side effects.
+
+    PERF: The query count does not grow with the family: one scoped query reads
+    the lineage pairs, the traversal runs in memory, then a fixed set of bulk
+    queries loads the visible rows.
+    """
+    family = family_traversal(
+        root_box_id=root_box.id,
+        organization_ids=organization_ids,
+        max_nodes=max_nodes,
+    )
     visible_lineages = list(
-        BoxLineage.objects.filter(id__in=visible_lineage_ids)
+        BoxLineage.objects.filter(id__in=family.visible_lineage_ids)
         .select_related(
             "parent_box",
             "parent_box__organization",
@@ -96,24 +120,14 @@ def build_lineage_graph(
         boxes_by_id.setdefault(lineage.parent_box_id, lineage.parent_box)
         boxes_by_id.setdefault(lineage.child_box_id, lineage.child_box)
 
-    box_ids = list(boxes_by_id)
-    records_by_box = _canonical_records_by_box(box_ids)
-    last_zones = _last_location_zones(box_ids)
-    lifecycle_events = {
-        box_id: [
-            {"kind": event["kind"], "occurred_at": event["occurred_at"]}
-            for event in events
-        ]
-        for box_id, events in box_chart_lifecycle_events(
-            boxes=list(boxes_by_id.values())
-        ).items()
+    record_bounds = {
+        row["box_id"]: (row["first"], row["last"])
+        for row in BiologicalMeasurement.objects.canonical()
+        .filter(box_id__in=list(boxes_by_id))
+        .order_by()
+        .values("box_id")
+        .annotate(first=Min("measured_on"), last=Max("measured_on"))
     }
-    for box_id, moved_at in BoxMovement.objects.filter(
-        box_id__in=box_ids, kind=BoxMovement.Kind.REACTIVATION
-    ).values_list("box_id", "moved_at"):
-        lifecycle_events.setdefault(box_id, []).append(
-            {"kind": "reactivation", "occurred_at": moved_at.isoformat()}
-        )
     allocations = _allocations_by_child(
         [lineage.child_box_id for lineage in visible_lineages]
     )
@@ -124,9 +138,7 @@ def build_lineage_graph(
             _serialize_lineage_graph_box(
                 box,
                 is_root=box.id == root_box.id,
-                records=records_by_box.get(box.id, []),
-                last_zone=last_zones.get(box.id),
-                lifecycle_events=lifecycle_events.get(box.id, []),
+                record_bounds=record_bounds.get(box.id, (None, None)),
             )
             for box in boxes_by_id.values()
         ],
@@ -134,54 +146,9 @@ def build_lineage_graph(
             _serialize_lineage_graph_edge(lineage, allocations)
             for lineage in visible_lineages
         ],
-        "truncated": truncated,
+        "truncated": family.truncated,
         "max_nodes": max_nodes,
     }
-
-
-def _canonical_records_by_box(box_ids):
-    rows = (
-        BiologicalMeasurement.objects.canonical()
-        .filter(box_id__in=box_ids)
-        .values(
-            "id",
-            "box_id",
-            "measured_on",
-            "origin",
-            "created_at",
-            "polyp_count",
-            "ephyrae_count",
-            "polyp_count_estimated",
-            "ephyrae_count_estimated",
-        )
-    )
-    records_by_box = defaultdict(list)
-    for row in rows:
-        records_by_box[row["box_id"]].append(row)
-    for records in records_by_box.values():
-        # A creation bonus record is the initial count: first on its day.
-        records.sort(
-            key=lambda row: (
-                row["measured_on"],
-                row["origin"] != BiologicalMeasurement.Origin.BOX_CREATION,
-                row["created_at"],
-                row["id"],
-            )
-        )
-    return records_by_box
-
-
-def _last_location_zones(box_ids):
-    """Zone of each box's most recent recorded location period, if any."""
-    locations = (
-        BoxLocation.objects.filter(box_id__in=box_ids)
-        .select_related("thermal_zone")
-        .order_by("box_id", "-starts_at", "-id")
-    )
-    zones = {}
-    for location in locations:
-        zones.setdefault(location.box_id, location.thermal_zone)
-    return zones
 
 
 def _allocations_by_child(child_box_ids):
@@ -193,49 +160,23 @@ def _allocations_by_child(child_box_ids):
     }
 
 
-def _serialize_record(row):
-    return {
-        "id": row["id"],
-        "measured_on": row["measured_on"],
-        # INVARIANT: Zero is a reading; a week without a record is simply absent.
-        "polyp_count": row["polyp_count"],
-        "ephyrae_count": row["ephyrae_count"],
-        "polyp_count_estimated": row["polyp_count_estimated"],
-        "ephyrae_count_estimated": row["ephyrae_count_estimated"],
-        "is_initial": row["origin"] == BiologicalMeasurement.Origin.BOX_CREATION,
-    }
-
-
-def _serialize_lineage_graph_box(box, *, is_root, records, last_zone, lifecycle_events):
+def _serialize_lineage_graph_box(box, *, is_root, record_bounds):
     zone = visible_zone(box.thermal_zone, box.organization_id)
-    # SECURITY: A current or last location in another institution stays masked.
-    setpoint_zone = (
-        zone
-        if box.thermal_zone_id is not None
-        else visible_zone(last_zone, box.organization_id)
-    )
+    first_record_on, last_record_on = record_bounds
     return {
         "id": box.id,
         "global_code": box.global_code,
         "local_code": box.local_code,
         "status": box.status,
         "species_name": box.strain.species.scientific_name,
+        # SECURITY: A location in another institution stays masked.
+        "thermal_zone_id": zone.id if zone else None,
         "thermal_zone_name": zone.name if zone else None,
         "organization_name": box.organization.name,
         "is_root": is_root,
-        "first_record_on": records[0]["measured_on"] if records else None,
-        "last_record_on": records[-1]["measured_on"] if records else None,
+        "first_record_on": first_record_on,
+        "last_record_on": last_record_on,
         "deactivated_on": box.deactivated_on,
-        "setpoint_thermal_zone_name": setpoint_zone.name if setpoint_zone else None,
-        # Decimal text like the other temperature fields; 0 is a real setpoint.
-        "setpoint_temperature_c": (
-            str(setpoint_zone.target_temperature_c)
-            if setpoint_zone is not None
-            and setpoint_zone.target_temperature_c is not None
-            else None
-        ),
-        "records": [_serialize_record(row) for row in records],
-        "lifecycle_events": lifecycle_events,
     }
 
 
