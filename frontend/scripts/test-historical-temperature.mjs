@@ -220,6 +220,7 @@ const chart = compile(chartSource, {
   }),
   '../utils/chartLocations': compile(read('../src/utils/chartLocations.ts')),
   './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+  './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
   '../utils/temperatureGeometry': compile(
     read('../src/utils/temperatureGeometry.ts'),
   ),

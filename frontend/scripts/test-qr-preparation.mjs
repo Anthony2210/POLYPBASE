@@ -823,6 +823,7 @@ function componentHarness(file, api) {
     './ModalPortal': () => null,
     './PolypbaseIcon': () => null,
     './QrLabel': () => null,
+    './QrLabel.module.css': { default: { strain: 'qr-label-strain' } },
     './box-utility-dialogs.css': {},
     './QrLabelModal.module.css': { default: { dialog: 'qr-dialog' } },
     'lucide-react': { ChevronDown() {}, ChevronRight() {}, Printer() {} },

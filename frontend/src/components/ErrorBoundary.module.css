@@ -1,0 +1,45 @@
+/*
+ * Application crash card. The card carries the root; `:where(.root)` keeps the
+ * specificity of its global class names.
+ */
+@layer components {
+  :where(.root):global(.error-boundary-card) {
+    width: min(580px, 100%);
+    padding: var(--space-8);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-top: 4px solid var(--color-danger);
+    border-radius: var(--radius-md);
+  }
+
+  :where(.root):global(.error-boundary-card h1) {
+    font-size: 1.6rem;
+  }
+  :where(.root):global(.error-boundary-card p) {
+    color: var(--color-muted);
+  }
+
+  :where(.root):global(.error-boundary-card button) {
+    min-height: var(--control-height);
+    padding: 0 var(--space-4);
+    color: var(--color-on-solid);
+    font-weight: var(--font-weight-heavy);
+    background: var(--color-primary);
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  :where(.root):global(.error-boundary-card details) {
+    margin-top: var(--space-4);
+  }
+
+  :where(.root):global(.error-boundary-card pre) {
+    max-height: 240px;
+    padding: var(--space-3);
+    overflow: auto;
+    white-space: pre-wrap;
+    background: var(--color-surface-subtle);
+    border-radius: var(--radius-sm);
+  }
+}

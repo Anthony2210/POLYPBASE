@@ -107,6 +107,7 @@ test('the header QR resolves its image in the organization context', () => {
     useState: React.useState,
     useEffect: React.useEffect,
     getOrganizationResourceSignal: () => contextSignal,
+    styles: {},
     apiGetResource: () => {
       throw new Error('Server rendering must not fetch QR resources');
     },

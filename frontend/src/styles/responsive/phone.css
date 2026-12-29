@@ -47,30 +47,6 @@
     padding: var(--space-4) var(--space-2-5) var(--phone-nav-clearance);
   }
 
-  .qr-search-backdrop {
-    padding: calc(10px + env(safe-area-inset-top)) 10px
-      calc(10px + env(safe-area-inset-bottom));
-  }
-
-  .qr-search-modal {
-    max-height: calc(
-      100dvh -
-      20px -
-      env(safe-area-inset-top) -
-      env(safe-area-inset-bottom)
-    );
-  }
-
-  .qr-search-modal .tablet-scanner-panel {
-    min-height: 190px;
-    padding: var(--space-3);
-  }
-
-  .qr-search-modal .tablet-scanner-panel.is-scanning .scanner-preview {
-    width: 100%;
-    height: min(72vw, 36dvh, 320px);
-  }
-
   .page-heading h1 {
     margin-bottom: var(--space-4);
     font-size: 1.7rem;
