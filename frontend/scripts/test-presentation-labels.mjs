@@ -67,7 +67,6 @@ const expectedKeys = {
     'logoutAction',
     'logoutError',
     'profileLanguage',
-    'profileMemberships',
     'profileNoEmail',
     'profileNoMembership',
     'profileAllOrganizationsAccess',

@@ -246,6 +246,7 @@ test('profile no longer renders the removed explanatory copy', () => {
 
 const sessionUrl = '/api/auth/session/';
 const profileUrl = '/api/profile/';
+const photoUrl = '/api/profile/photo/';
 const zonesUrl = '/api/thermal-zones/?limit=80';
 const dashboardUrl = '/api/dashboard/';
 const scopedUrls = [zonesUrl, dashboardUrl];
@@ -297,6 +298,7 @@ function navigationFixture(
   const responses = {
     [sessionUrl]: { detail: 'CSRF cookie set' },
     [profileUrl]: profile,
+    [photoUrl]: { url: null },
     [zonesUrl]: { results: [], next: null },
     [dashboardUrl]: { recent_accesses: [] },
   };
@@ -595,10 +597,10 @@ test('desktop users without admin access in the active institution cannot open A
   assert.equal(namedControl(nav, 'Administration').length, 0);
   assert.equal(namedControl(nav, 'Profile').length, 1);
   assert.deepEqual(app.requests, [
-    '/api/auth/session/',
-    '/api/profile/',
-    '/api/thermal-zones/?limit=80',
-    '/api/dashboard/',
+    sessionUrl,
+    profileUrl,
+    ...scopedUrls,
+    photoUrl,
   ]);
 });
 
@@ -689,7 +691,12 @@ for (const role of ['viewer', 'lab_technician']) {
         'src/components/ApplicationErrorNotice.tsx',
       ).default;
 
-      assert.deepEqual(app.requests, [sessionUrl, profileUrl, ...scopedUrls]);
+      assert.deepEqual(app.requests, [
+        sessionUrl,
+        profileUrl,
+        ...scopedUrls,
+        photoUrl,
+      ]);
       assert.deepEqual(
         {
           pathWhileWaiting,
@@ -740,7 +747,7 @@ test('desktop viewer with no admin institution is redirected before choosing an 
   await tick();
   assert.equal(app.renderWorkspace(), null);
   assert.equal(app.browser.path, '/');
-  assert.deepEqual(app.requests, [sessionUrl, profileUrl]);
+  assert.deepEqual(app.requests, [sessionUrl, profileUrl, photoUrl]);
 });
 
 test('desktop superuser is denied outside the server-provided administration scope', async (t) => {
@@ -806,6 +813,7 @@ test('desktop organization navigation updates Administration immediately in both
     sessionUrl,
     profileUrl,
     ...scopedUrls,
+    photoUrl,
     ...scopedUrls,
     ...scopedUrls,
   ]);

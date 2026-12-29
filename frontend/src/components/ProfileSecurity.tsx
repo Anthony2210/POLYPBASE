@@ -295,9 +295,7 @@ function Sessions({ t }: { t: Translator }) {
       )}
       {list.status === 'ready' &&
         (sessions.length === 0 ? (
-          <p className={pageStyles.membershipsEmpty}>
-            {t('profileSessionsEmpty')}
-          </p>
+          <p className={pageStyles.emptyNote}>{t('profileSessionsEmpty')}</p>
         ) : (
           // Safari drops list semantics when the markers are hidden with CSS.
           // biome-ignore lint/a11y/noRedundantRoles: Preserve the list role in Safari.

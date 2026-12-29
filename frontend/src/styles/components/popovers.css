@@ -43,6 +43,8 @@
   display: grid;
   min-width: 192px;
   padding: var(--space-1);
+  /* The first item needs to be focusable as soon as the measured menu is shown. */
+  transition-property: none;
 }
 
 .row-action-menu button {

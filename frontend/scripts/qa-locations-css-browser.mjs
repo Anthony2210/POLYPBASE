@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
+import { emptyProfilePhotoResponse } from './fixtures/profile-photo.mjs';
 import { comparePixels } from './visual-pixels.mjs';
 
 const frontend = fileURLToPath(new URL('../', import.meta.url));
@@ -333,6 +334,8 @@ async function mockRequests(context, page, origin, state, gates, diagnostics) {
     if (request.method() !== 'GET') return reject();
     if (path === '/api/auth/session/') return json({ demo_mode: false });
     if (path === '/api/profile/') return json(profileFor(state.grouping));
+    const photo = emptyProfilePhotoResponse(route, path);
+    if (photo) return photo;
     if (request.headers()['x-organization-id'] !== String(org.id))
       return reject();
     const error = await gates.take(gateKey(url));

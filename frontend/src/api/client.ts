@@ -263,8 +263,28 @@ export async function apiPut<T>(
   });
 }
 
-export async function apiDelete<T>(path: string): Promise<T> {
+export async function apiPutBlob<T>(
+  path: string,
+  body: Blob,
+  options: RequestOptions = {},
+): Promise<T> {
   return apiRequest<T>(path, {
+    ...options,
+    method: 'PUT',
+    headers: {
+      'Content-Type': body.type,
+      'X-CSRFToken': getCookie('csrftoken'),
+    },
+    body,
+  });
+}
+
+export async function apiDelete<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  return apiRequest<T>(path, {
+    ...options,
     method: 'DELETE',
     headers: {
       'X-CSRFToken': getCookie('csrftoken'),

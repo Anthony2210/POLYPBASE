@@ -41,7 +41,11 @@ from django.db import connection, transaction
 from django.db.models import CharField, Value
 from django.db.models.functions import Cast, Concat
 
-from apps.accounts.models import AccountInvitation, AuthenticationThrottle
+from apps.accounts.models import (
+    AccountInvitation,
+    AuthenticationThrottle,
+    UserProfilePhoto,
+)
 from apps.accounts.prodcopy_server import LOCAL_HOSTS, require_local_prodcopy_server
 from apps.audit.models import Alert, AuditLog
 from apps.cultures.history_revision_models import BoxHistoryRevision
@@ -112,8 +116,8 @@ def require_prod_copy_target():
 class Command(BaseCommand):
     help = (
         "Anonymize a restored production copy in one transaction: fake user"
-        " identities and contact emails, delete sessions, invitations, throttles"
-        " and tokens, clear free-text fields that may hold names, and keep all"
+        " identities and contact emails, delete photos, sessions, invitations,"
+        " throttles and tokens, clear free-text fields that may hold names, and keep all"
         " scientific data and ids. The trigger-protected groups (quantitative"
         " subculture events, history revision author labels, import receipt"
         " payloads) are anonymized too, by suspending only their user triggers"
@@ -155,6 +159,7 @@ class Command(BaseCommand):
 
     def _anonymize_accounts(self):
         counts = [
+            ("profile photos deleted", UserProfilePhoto.objects.all().delete()[0]),
             ("sessions deleted", Session.objects.all().delete()[0]),
             ("admin log entries deleted", LogEntry.objects.all().delete()[0]),
             (
@@ -738,6 +743,7 @@ class Command(BaseCommand):
 
     # Tables whose rows are deleted entirely; verified empty after the run.
     DELETED_MODELS = (
+        UserProfilePhoto,
         Session,
         LogEntry,
         AccountInvitation,

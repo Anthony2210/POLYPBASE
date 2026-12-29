@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useState,
   type MutableRefObject,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal, MoreVertical } from 'lucide-react';
@@ -28,6 +29,11 @@ export interface RowActionMenuProps<TAction extends string> {
   /** Vertical dots by default; horizontal next to a row of buttons. */
   orientation?: 'vertical' | 'horizontal';
   compact?: boolean;
+  /** Replace the dots with a custom visual while keeping the shared menu button. */
+  trigger?: { className: string; content: ReactNode };
+  focusableWhenDisabled?: boolean;
+  align?: 'start' | 'end';
+  menuClassName?: string;
 }
 
 export function RowActionMenu<TAction extends string>({
@@ -38,14 +44,19 @@ export function RowActionMenu<TAction extends string>({
   triggerRef,
   orientation = 'vertical',
   compact = false,
+  trigger,
+  focusableWhenDisabled = false,
+  align = 'end',
+  menuClassName,
 }: RowActionMenuProps<TAction>) {
   const [isOpen, setIsOpen] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: useAnchoredPopover returns a stable anchor ref.
   const close = useCallback((restoreFocus = false) => {
     setIsOpen(false);
     if (restoreFocus) anchorRef.current?.focus();
   }, []);
   const { anchorRef, panelRef, position, id } =
-    useAnchoredPopover<HTMLButtonElement>(isOpen, close, 'end');
+    useAnchoredPopover<HTMLButtonElement>(isOpen, close, align);
 
   useLayoutEffect(() => {
     if (isOpen && position.visibility === 'visible')
@@ -57,7 +68,7 @@ export function RowActionMenu<TAction extends string>({
   return (
     <>
       <button
-        className="row-action-menu-trigger"
+        className={trigger?.className ?? 'row-action-menu-trigger'}
         data-compact={compact || undefined}
         ref={(node) => {
           anchorRef.current = node;
@@ -65,29 +76,40 @@ export function RowActionMenu<TAction extends string>({
           else if (triggerRef) triggerRef.current = node;
         }}
         type="button"
-        disabled={disabled}
+        disabled={!focusableWhenDisabled && disabled}
+        aria-disabled={(focusableWhenDisabled && disabled) || undefined}
         aria-label={ariaLabel}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? id : undefined}
-        onClick={() => setIsOpen((current) => !current)}
+        onClick={() => {
+          if (!disabled) setIsOpen((current) => !current);
+        }}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          if (
+            !disabled &&
+            (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+          ) {
             event.preventDefault();
             setIsOpen(true);
           }
         }}
       >
-        {orientation === 'horizontal' ? (
-          <MoreHorizontal size={18} aria-hidden="true" />
-        ) : (
-          <MoreVertical size={18} aria-hidden="true" />
-        )}
+        {trigger?.content ??
+          (orientation === 'horizontal' ? (
+            <MoreHorizontal size={18} aria-hidden="true" />
+          ) : (
+            <MoreVertical size={18} aria-hidden="true" />
+          ))}
       </button>
       {isOpen
         ? createPortal(
             <div
-              className="anchored-popover row-action-menu"
+              className={
+                menuClassName
+                  ? `anchored-popover row-action-menu ${menuClassName}`
+                  : 'anchored-popover row-action-menu'
+              }
               id={id}
               ref={panelRef}
               role="menu"
