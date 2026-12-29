@@ -1,3 +1,4 @@
+/* Keep the shared zero-specificity surface and its narrower widths together. */
 @layer components {
   :where(.root):global(
     :where(
@@ -16,5 +17,18 @@
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-float);
+  }
+
+  :where(.root):global(:where(.history-modal, .subculture-modal, .move-modal)) {
+    width: min(760px, 100%);
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root):global(
+        :where(.history-modal, .subculture-modal, .move-modal)
+      ) {
+      width: 100%;
+      max-height: calc(100svh - 16px);
+    }
   }
 }

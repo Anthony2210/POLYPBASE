@@ -98,6 +98,7 @@ function harness(extra = {}, language = 'fr') {
       './DnaValidationBadge.module.css': {
         default: { badge: 'badge', facts: 'facts' },
       },
+      './MoveDialogLayout.module.css': { default: { root: 'move-layout' } },
       '../utils/dateFormat': { formatDisplayDateTime: (value) => value },
       './ModalPortal': { default: 'portal' },
       './PolypbaseIcon': { default: 'polypbase-icon' },
