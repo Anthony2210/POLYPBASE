@@ -189,6 +189,9 @@
   --inventory-grid-selection-columns: 32px var(--inventory-grid-columns);
   --inventory-grid-min-width: 660px;
   --inventory-grid-selection-min-width: 692px;
+  --exchange-grid-columns: minmax(140px, 1fr) minmax(190px, 1.45fr)
+    minmax(80px, 0.6fr) minmax(96px, 0.7fr) minmax(96px, 0.7fr) 36px;
+  --exchange-grid-min-width: 710px;
 
   /* Overlay stacking roles. */
   --z-export-picker: 16;
@@ -239,6 +242,9 @@
   /* One outer page frame shared by every authenticated workspace page. */
   --page-width: 1480px;
   /* Fixed controls use the base size even where the responsive height changes. */
+  --dialog-width-species: 620px;
+  --dialog-width-strain: 520px;
+
   --control-height-base: 44px;
   --control-height: var(--control-height-base);
   --touch-target: 48px;

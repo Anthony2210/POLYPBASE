@@ -13,6 +13,7 @@ import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
 import { LoadingState } from './states/LoadingBlock';
 import styles from './LocationBlocksAdminPanel.module.css';
+import adminFormStyles from './AdminForm.module.css';
 
 type Props = {
   blocks: LocationBlock[];
@@ -356,7 +357,7 @@ function BlockDialog({
         <section
           ref={controls.dialogRef}
           tabIndex={-1}
-          className="lab-location-modal"
+          className={`lab-location-modal ${adminFormStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="location-block-dialog-title"
@@ -391,7 +392,7 @@ function DialogActions({
   t: Translator;
 }) {
   return (
-    <footer className="lab-location-form-actions">
+    <footer className={`lab-location-form-actions ${adminFormStyles.root}`}>
       <button
         className="secondary-button"
         type="button"

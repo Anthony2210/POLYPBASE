@@ -18,6 +18,8 @@ import useDonationRead from '../../hooks/useDonationRead';
 import useMutationDialog from '../../hooks/useMutationDialog';
 import ModalPortal from '../ModalPortal';
 import PolypbaseIcon from '../PolypbaseIcon';
+import adminFormStyles from '../AdminForm.module.css';
+import styles from './ExchangeFormPreview.module.css';
 
 export function groupDestinations(
   rows: DonationDestination[],
@@ -243,7 +245,7 @@ export default function ExchangeFormPreview({
         <section
           ref={dialogRef}
           tabIndex={-1}
-          className="lab-location-modal"
+          className={`lab-location-modal ${adminFormStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={`${id}-title`}
@@ -348,7 +350,7 @@ export default function ExchangeFormPreview({
                 />
                 {page && (offset > 0 || page.next) ? (
                   <nav
-                    className="sharing-actions"
+                    className={`sharing-actions ${styles.root}`}
                     aria-label={t('shareBoxPages')}
                   >
                     <button
@@ -441,7 +443,9 @@ export default function ExchangeFormPreview({
             </div>
             <div role="status">{isBusy ? t('loading') : null}</div>
             {error ? <p role="alert">{t(error)}</p> : null}
-            <footer className="lab-location-form-actions">
+            <footer
+              className={`lab-location-form-actions ${adminFormStyles.root}`}
+            >
               <button
                 className="secondary-button"
                 type="button"

@@ -52,6 +52,7 @@ import BoxInventorySuggestion from './BoxInventorySuggestion';
 import styles from './BoxInventoryAdminSection.module.css';
 import BoxTrackingPreview from './BoxTrackingPreview';
 import PolypbaseIcon from './PolypbaseIcon';
+import sectionStyles from './AdminSection.module.css';
 import {
   EmptyState,
   InlineError,
@@ -495,7 +496,7 @@ export default function BoxInventoryAdminSection({
 
   return (
     <section
-      className={`admin-section box-inventory-section ${styles.root}`}
+      className={`admin-section box-inventory-section ${styles.root} ${sectionStyles.root}`}
       id="admin-inventory"
       aria-labelledby="admin-inventory-title"
     >

@@ -4,6 +4,35 @@ import postcss from 'postcss';
 
 const assets = new URL('../dist/assets/', import.meta.url);
 const files = readdirSync(assets);
+const speciesOwners = [
+  ['SpeciesStrainsAdminSection', '.species-admin-section'],
+  ['SpeciesFeedback', '.species-admin-notice'],
+  ['SpeciesPageView', '.species-page'],
+  ['SpeciesStrainsPanel', '.species-strains-panel'],
+  ['SpeciesDialog', '.species-form-dialog'],
+  ['SpeciesFormDialog', ' .species-name-row'],
+  ['AdminSection', '.admin-section'],
+];
+const locationAndExchangeOwners = [
+  ['LabConfigurationAdminSection', '.lab-configuration', 'AdminView'],
+  [
+    'LabConfigurationAdminSection',
+    ' .lab-location-delete-error',
+    'AdminView',
+    'pages',
+    'deleteDialog',
+  ],
+  ['AdminForm', '.lab-location-modal', 'AdminView'],
+  ['sharing/InstitutionalExchangesPage', ' .exchange-list', 'AdminView'],
+  [
+    'sharing/InstitutionalExchangesPage',
+    ' .exchange-facts',
+    'AdminView',
+    'pages',
+    'detail',
+  ],
+  ['sharing/ExchangeFormPreview', '.sharing-actions', 'AdminView'],
+];
 const owners = [
   ['AdminView', '.admin-panel', 'AdminView'],
   ['MemberTable', '.member-table-shell', 'AdminView'],
@@ -27,10 +56,13 @@ const owners = [
     'components',
     'popover',
   ],
+  ['App', '.admin-page-heading', 'App'],
+  ...speciesOwners,
+  ...locationAndExchangeOwners,
 ];
 const builtRoot = /^:where\(\.[\w-]+\)/;
 const dead =
-  /\.(?:admin-audit-(?:load-more|filter-bar|date-filter|target|pagination(?:-error)?)|zone-occupancy|lab-location-action)(?![\w-])/;
+  /\.(?:admin-audit-(?:load-more|filter-bar|date-filter|target|pagination(?:-error)?)|zone-occupancy|lab-location-action|species-final-heading\s+h3|strain-country-link)(?![\w-])/;
 
 function entries(source, asset) {
   const result = [];
@@ -50,19 +82,27 @@ function entries(source, asset) {
 }
 
 const normalizeQuery = (query) =>
-  query.replace(/max-width\s*:\s*/g, 'width<=').replace(/\s+/g, '');
+  query
+    .replace(/max-width\s*:\s*/g, 'width<=')
+    .replace(/min-width\s*:\s*/g, 'width>=')
+    .replace(/\s+/g, '');
 
 // Compare selectors and query contexts after Lightning CSS's syntax-only rewrites.
-function key(selector, { layer, media = '', container = '' }) {
+const normalizeSelector = (selector) =>
+  selector
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([>,+])\s*/g, '$1')
+    .replace(/\( | \)/g, (pair) => pair.trim())
+    .replace(/\[([\w-]+)="([\w-]+)"\]/g, '[$1=$2]')
+    .replace(/::(before|after)\b/g, ':$1');
+
+function key(selector, { layer, media = '', container = '', supports = '' }) {
   return [
-    selector
-      .replace(/\s+/g, ' ')
-      .replace(/\s*([>,+])\s*/g, '$1')
-      .replace(/\[([\w-]+)="([\w-]+)"\]/g, '[$1=$2]')
-      .replace(/::(before|after)\b/g, ':$1'),
+    normalizeSelector(selector),
     layer,
     normalizeQuery(media),
     normalizeQuery(container),
+    normalizeQuery(supports),
   ];
 }
 
@@ -73,6 +113,7 @@ const built = files
   );
 const anchors = new Map();
 const emitted = new Map();
+const selectorsRequiringAnchors = new Set();
 for (const [module, marker, chunk, layer = 'pages', local = 'root'] of owners) {
   const owner = local === 'root' ? module : `${module}:${local}`;
   const sourceRoot = new RegExp(
@@ -86,15 +127,26 @@ for (const [module, marker, chunk, layer = 'pages', local = 'root'] of owners) {
       selector.replace(builtRoot, '') === marker,
   );
   assert.ok(anchorRule, `Missing emitted anchor for ${owner}`);
-  assert.match(anchorRule.asset, new RegExp(`^${chunk}-.*\\.css$`));
+  if (chunk) assert.match(anchorRule.asset, new RegExp(`^${chunk}-.*\\.css$`));
   const [anchor] = anchorRule.selector.match(builtRoot);
   anchors.set(owner, anchor);
+  const sourcePath = module === 'App' ? 'App' : `components/${module}`;
   const source = readFileSync(
-    new URL(`../src/components/${module}.module.css`, import.meta.url),
+    new URL(`../src/${sourcePath}.module.css`, import.meta.url),
     'utf8',
   );
+  const otherAnchors = owners
+    .filter(
+      ([name, , , , sibling = 'root']) => name === module && sibling !== local,
+    )
+    .map(([, , , , sibling = 'root']) => `:where(.${sibling})`);
   const expected = entries(source)
-    .filter(({ context }) => context.layer === layer)
+    .filter(
+      ({ selector, context }) =>
+        context.layer === layer &&
+        !context.keyframes &&
+        !otherAnchors.some((prefix) => selector.startsWith(prefix)),
+    )
     .map(({ selector, context }) => {
       const match = selector.match(sourceRoot);
       assert.ok(match, `${owner} selector has no module anchor: ${selector}`);
@@ -105,6 +157,10 @@ for (const [module, marker, chunk, layer = 'pages', local = 'root'] of owners) {
       (entry, index, list) =>
         JSON.stringify(entry) !== JSON.stringify(list[index - 1]),
     );
+  if (!chunk || locationAndExchangeOwners.some(([name]) => name === module)) {
+    for (const [selector] of expected)
+      selectorsRequiringAnchors.add(selector.trim());
+  }
   const actual = built.filter(({ selector }) => selector.startsWith(anchor));
   assert.deepEqual(
     actual.map(({ selector, context }) =>
@@ -127,6 +183,15 @@ assert.equal(
 assert.ok(
   !built.some(({ selector }) => dead.test(selector)),
   'Dead rules must not be emitted',
+);
+assert.deepEqual(
+  built
+    .filter(({ selector }) =>
+      selectorsRequiringAnchors.has(normalizeSelector(selector)),
+    )
+    .map(({ selector, asset }) => `${asset}: ${selector}`),
+  [],
+  'Migrated selectors must not be emitted without an owner anchor',
 );
 
 function expectDeclaration(owner, selector, prop, value) {
@@ -203,26 +268,21 @@ assert.ok(
   shared.every(({ asset }) => /^index-.*\.css$/.test(asset)),
   'Shared inventory CSS must be available without the lazy Administration route',
 );
-for (const [base, override] of [
-  ['.box-inventory-list', '.exchange-list'],
-  ['.box-inventory-row', '.exchange-row'],
+// Shared inventory defaults are loaded by the entry before Administration's
+// equal-specificity variants are loaded by its lazy route.
+const exchanges = 'sharing/InstitutionalExchangesPage';
+expectDeclaration(exchanges, ' .exchange-row', 'box-shadow', 'none');
+for (const [property, value] of [
+  ['--inventory-columns', 'var(--exchange-grid-columns)'],
+  ['--inventory-min-width', 'var(--exchange-grid-min-width)'],
 ]) {
-  const sameAsset = built.filter(({ asset }) => asset === shared[0].asset);
-  const defaults = sameAsset.findIndex(
-    ({ selector, rule }) =>
-      selector === base &&
-      rule.nodes.some(
-        (node) =>
-          node.prop ===
-          (base.endsWith('-list') ? '--inventory-columns' : 'box-shadow'),
-      ),
-  );
-  const variant = sameAsset.findIndex(({ selector }) => selector === override);
-  assert.ok(
-    defaults >= 0 && defaults < variant,
-    `${override} must override the shared defaults`,
-  );
+  expectDeclaration(exchanges, ' .exchange-list', property, value);
 }
+assert.match(
+  readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8'),
+  new RegExp(`href="[^"]*assets/${shared[0].asset}"`),
+  'Inventory defaults must be loaded by the entry document',
+);
 expectDeclaration(
   'BoxInventoryBatchModal',
   '.box-inventory-batch-modal',
@@ -236,14 +296,59 @@ expectDeclaration(
   '290px',
 );
 
+expectDeclaration(
+  'SpeciesStrainsAdminSection',
+  ' .species-list-row:hover',
+  'background',
+  'var(--color-surface-subtle)',
+);
+const sectionRules = emitted.get('AdminSection');
+const animation = sectionRules
+  .flatMap(({ rule }) => rule.nodes)
+  .find((node) => node.prop === 'animation');
+assert.ok(animation, 'Missing shared Administration entrance animation');
+const [animationName, ...timing] = animation.value.split(' ');
+assert.deepEqual(timing, ['var(--transition-page)', 'both']);
+const keyframes = built.filter(
+  ({ context }) => context.keyframes === animationName,
+);
+assert.deepEqual(
+  keyframes.map(({ selector }) => selector),
+  ['0%', 'to'],
+);
+assert.ok(
+  keyframes.every(
+    ({ asset, context }) =>
+      asset === sectionRules[0].asset && context.layer === 'pages',
+  ),
+  'The shared animation and keyframes must ship together in the pages layer',
+);
+for (const [selector, token] of [
+  ['.species-form-dialog', '--dialog-width-species'],
+  ['.strain-create-dialog', '--dialog-width-strain'],
+]) {
+  expectDeclaration(
+    'SpeciesDialog',
+    selector,
+    '--box-dialog-width',
+    `var(${token})`,
+  );
+}
+
 const app = files.find((name) => /^App-.*\.js$/.test(name));
+assert.ok(app, 'Missing the App chunk');
 const appCss = emitted.get('JournalRow')[0].asset;
 const adminCss = emitted.get('AdminView')[0].asset;
 const js = readFileSync(new URL(app, assets), 'utf8');
-const table = JSON.parse(js.match(/m\.f\|\|\(m\.f=(\[[^\]]*\])/)[1]);
-const adminPreload = [...js.matchAll(/__vite__mapDeps\(\[([\d,]*)\]\)/g)]
-  .map(([, list]) => list.split(',').map((index) => table[Number(index)]))
-  .find((deps) => deps.some((name) => /\/AdminView-.*\.js$/.test(name)));
+const preloadTable = js.match(/m\.f\|\|\(m\.f=(\[[^\]]*\])/);
+assert.ok(preloadTable, 'Missing Vite preload table in App');
+const table = JSON.parse(preloadTable[1]);
+const preloads = [...js.matchAll(/__vite__mapDeps\(\[([\d,]+)\]\)/g)].map(
+  ([, list]) => list.split(',').map((index) => table[Number(index)]),
+);
+const preloadFor = (chunk) =>
+  preloads.find((deps) => deps.some((name) => chunk.test(name)));
+const adminPreload = preloadFor(/\/AdminView-.*\.js$/);
 assert.ok(
   adminPreload?.includes(`assets/${adminCss}`),
   'The lazy administration route must preload its CSS',
@@ -253,6 +358,42 @@ assert.ok(
   'Shared journal styles already ship with App',
 );
 
+for (const [module, , , , local = 'root'] of locationAndExchangeOwners) {
+  const owner = local === 'root' ? module : `${module}:${local}`;
+  assert.equal(
+    emitted.get(owner)[0].asset,
+    adminCss,
+    `${owner} stays on Administration`,
+  );
+}
+const speciesPreload = preloadFor(/\/SpeciesPage-.*\.js$/);
+assert.ok(speciesPreload, 'Missing the member species route preload');
+assert.ok(
+  !speciesPreload.includes(`assets/${adminCss}`),
+  'The member species route must not load Administration CSS',
+);
+// Vite can rename shared chunks as the graph changes; use the assets that
+// actually emit the species anchors rather than relying on a chunk basename.
+const speciesAssets = new Set(
+  speciesOwners.map(([owner]) => emitted.get(owner)[0].asset),
+);
+for (const asset of speciesAssets) {
+  assert.notEqual(asset, appCss, 'Species styles must stay out of App CSS');
+  assert.doesNotMatch(
+    asset,
+    /^index-.*\.css$/,
+    'Species styles must stay lazy',
+  );
+  assert.ok(
+    adminPreload.includes(`assets/${asset}`),
+    `Administration must preload ${asset}`,
+  );
+  assert.ok(
+    speciesPreload.includes(`assets/${asset}`),
+    `The member species route must preload ${asset}`,
+  );
+}
+
 console.log(
-  'Built CSS contains the Administration, journal and inventory rules in their owner assets.',
+  'Built CSS contains the Administration, journal, inventory, species, location and exchange rules in their owner assets.',
 );

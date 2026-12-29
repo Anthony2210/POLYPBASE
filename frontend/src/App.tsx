@@ -4007,7 +4007,7 @@ export default function App() {
               activeTab === 'pilotage'
                 ? `page-heading pilotage-page-heading ${styles.root}`
                 : activeTab === 'admin'
-                  ? 'page-heading admin-page-heading'
+                  ? `page-heading admin-page-heading ${styles.root}`
                   : 'page-heading'
             }
           >
