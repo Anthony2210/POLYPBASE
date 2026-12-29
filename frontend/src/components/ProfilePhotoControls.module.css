@@ -7,7 +7,8 @@
   }
 
   .trigger {
-    --user-badge-size: var(--control-height-base);
+    --user-badge-size: calc(3 * var(--space-8));
+    --user-badge-initials-size: var(--font-size-ui-175);
     position: relative;
     display: grid;
     min-inline-size: var(--control-height-base);
@@ -34,8 +35,8 @@
     inset-inline-end: 0;
     inset-block-end: 0;
     display: grid;
-    inline-size: var(--space-5);
-    block-size: var(--space-5);
+    inline-size: calc(var(--user-badge-size) / 3);
+    block-size: calc(var(--user-badge-size) / 3);
     place-items: center;
     border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-circle);
@@ -45,8 +46,8 @@
   }
 
   .pencil svg {
-    inline-size: var(--space-3);
-    block-size: var(--space-3);
+    inline-size: 55%;
+    block-size: 55%;
   }
 
   .menu > [role="menuitem"] {
@@ -54,26 +55,18 @@
   }
 
   .details {
-    display: grid;
-    gap: var(--space-1);
     min-inline-size: 0;
   }
 
   .feedback {
-    display: grid;
     color: var(--color-muted);
     font-size: var(--font-size-ui-086);
     line-height: var(--line-height-body);
     overflow-wrap: anywhere;
   }
 
-  .feedback > div {
-    grid-area: 1 / 1;
-  }
-
-  .feedbackSizer {
-    visibility: hidden;
-    pointer-events: none;
+  .feedback[data-visible] {
+    margin-block-start: var(--space-2);
   }
 
   .error {
@@ -87,5 +80,12 @@
     font-size: inherit;
     font-weight: var(--font-weight-bold);
     line-height: var(--space-6);
+  }
+}
+
+@layer responsive {
+  .identity[data-phone-layout] .trigger {
+    --user-badge-size: calc(3 * var(--space-6));
+    --user-badge-initials-size: var(--font-size-ui-135);
   }
 }

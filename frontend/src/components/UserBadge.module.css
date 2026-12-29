@@ -1,6 +1,6 @@
 @layer components {
   /* Public custom properties: --user-badge-size, --user-badge-background,
-     --user-badge-ink. */
+     --user-badge-ink, --user-badge-initials-size. */
   .badge {
     display: grid;
     width: var(--user-badge-size, var(--space-8));
@@ -14,7 +14,7 @@
   }
 
   .initials {
-    font-size: var(--font-size-ui-078);
+    font-size: var(--user-badge-initials-size, var(--font-size-ui-078));
     font-weight: var(--font-weight-heavy);
     line-height: var(--line-height-single);
     white-space: nowrap;

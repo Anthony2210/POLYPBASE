@@ -12,8 +12,8 @@ type UserBadgeProps = {
 
 /**
  * Decorative round identity badge. The owning control provides the accessible
- * name. Colors and size follow `--user-badge-background`, `--user-badge-ink`
- * and `--user-badge-size` set by the owner.
+ * name. The owner can set `--user-badge-background`, `--user-badge-ink`,
+ * `--user-badge-size` and `--user-badge-initials-size`.
  */
 export default function UserBadge({
   initials,

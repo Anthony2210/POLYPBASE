@@ -44,7 +44,12 @@ function setup(initial: PhotoState = { status: 'ready', url: null }) {
   function view(resource: ProfilePhotoResource) {
     return (
       <>
-        <ProfilePhotoControls initials="DR" photo={resource} t={t}>
+        <ProfilePhotoControls
+          initials="DR"
+          isPhoneLayout={false}
+          photo={resource}
+          t={t}
+        >
           <h2>Demo Researcher</h2>
         </ProfilePhotoControls>
         <button type="button">Outside</button>
@@ -136,6 +141,11 @@ it('keeps progress and load errors beside the identity and allows retry without 
   expect(document.activeElement).toBe(trigger);
   update({ ...photo, status: 'ready', url: null });
   expect(screen.getByRole('alert').textContent).toBe('');
+  expect(screen.getByRole('status').textContent).toBe('');
+  expect(screen.queryByText('Chargement de la photo…')).toBeNull();
+  expect(
+    screen.queryByText('Impossible de charger la photo de profil.'),
+  ).toBeNull();
   await user.click(trigger);
   expect(
     screen.getByRole('menuitem', { name: 'Ajouter une photo' }),

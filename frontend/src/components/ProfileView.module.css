@@ -42,8 +42,7 @@
     gap: var(--space-5);
   }
 
-  .preferencesCard,
-  .membershipsCard {
+  .preferencesCard {
     gap: var(--space-4);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
@@ -108,34 +107,20 @@
 
   .membershipsList {
     display: grid;
-    margin: 0;
+    gap: var(--space-half);
+    margin: var(--space-2) 0 0;
     padding: 0;
     list-style: none;
-    border-top: 1px solid var(--color-line-soft);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-090);
   }
 
-  .membershipItem {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--color-line-soft);
+  .membershipsList strong {
+    margin-inline-end: var(--space-1);
     color: var(--color-ink);
   }
 
-  .membershipItem:last-child {
-    border-bottom: 0;
-    padding-bottom: 0;
-  }
-
-  .membershipRole {
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-082);
-  }
-
-  .membershipsEmpty {
+  .emptyNote {
     margin: 0;
     color: var(--color-muted);
     font-size: var(--font-size-ui-086);
@@ -150,12 +135,6 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: var(--space-2);
-    }
-
-    .membershipItem {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: var(--space-1);
     }
   }
 }

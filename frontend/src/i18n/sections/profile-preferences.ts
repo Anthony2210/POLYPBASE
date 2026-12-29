@@ -59,11 +59,7 @@ export const profilePreferences = {
     en: 'Interface language',
     ja: '表示言語',
   },
-  profileMemberships: {
-    fr: 'Structures et rôles',
-    en: 'Institutions and roles',
-    ja: '所属機関と役職',
-  },
+
   profileNoEmail: {
     fr: 'Non renseigné',
     en: 'Not provided',

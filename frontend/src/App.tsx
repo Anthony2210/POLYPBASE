@@ -4433,6 +4433,7 @@ export default function App() {
                 {activeTab === 'profile' && (
                   <ProfileView
                     isLoading={isLoading}
+                    isPhoneLayout={isPhoneLayout}
                     labels={getProfileLabels(t)}
                     photo={profilePhoto}
                     profile={data.profile}

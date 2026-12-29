@@ -30,7 +30,6 @@ type ProfileLabels = {
   logoutAction: string;
   logoutError: string;
   profileLanguage: string;
-  profileMemberships: string;
   profileNoEmail: string;
   profileNoMembership: string;
   profileAllOrganizationsAccess: string;
@@ -47,6 +46,7 @@ type ProfileLabels = {
 
 export default function ProfileView({
   isLoading,
+  isPhoneLayout,
   labels,
   onLogout,
   onUpdatePreferences,
@@ -55,6 +55,7 @@ export default function ProfileView({
   t,
 }: {
   isLoading: boolean;
+  isPhoneLayout: boolean;
   labels: ProfileLabels;
   onLogout: () => Promise<void>;
   onUpdatePreferences: (patch: UserPreferencePatch) => Promise<void>;
@@ -154,12 +155,35 @@ export default function ProfileView({
         <ProfilePhotoControls
           key={profile.id}
           initials={getUserInitials(profile)}
+          isPhoneLayout={isPhoneLayout}
           photo={photo}
           t={t}
         >
           <div className={styles.identityMain}>
             <h2>{fullName || email || labels.profileNoEmail}</h2>
             {fullName && email && <span className="muted">{email}</span>}
+            {profile.memberships.length > 0 ? (
+              // biome-ignore lint/a11y/noRedundantRoles: Safari can drop list semantics when markers are removed.
+              <ul className={styles.membershipsList} role="list">
+                {profile.memberships.map((membership) => (
+                  <li key={membership.organization.id}>
+                    <strong>
+                      {getAccountMemberRoleLabel(
+                        membership,
+                        labels.roleResponsable,
+                      )}
+                    </strong>{' '}
+                    {membership.organization.name}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={styles.emptyNote}>
+                {profile.is_superuser
+                  ? labels.profileAllOrganizationsAccess
+                  : labels.profileNoMembership}
+              </p>
+            )}
           </div>
         </ProfilePhotoControls>
       </header>
@@ -287,36 +311,6 @@ export default function ProfileView({
               </p>
             ) : null}
           </ProfileSettingsCard>
-
-          <section className={`profile-block ${styles.membershipsCard}`}>
-            <div className="section-title">
-              <h2>{labels.profileMemberships}</h2>
-            </div>
-            {profile.memberships.length > 0 ? (
-              <ul className={styles.membershipsList}>
-                {profile.memberships.map((membership) => (
-                  <li
-                    key={membership.organization.id}
-                    className={styles.membershipItem}
-                  >
-                    <strong>{membership.organization.name}</strong>
-                    <span className={styles.membershipRole}>
-                      {getAccountMemberRoleLabel(
-                        membership,
-                        labels.roleResponsable,
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className={styles.membershipsEmpty}>
-                {profile.is_superuser
-                  ? labels.profileAllOrganizationsAccess
-                  : labels.profileNoMembership}
-              </p>
-            )}
-          </section>
         </div>
       ) : (
         <div

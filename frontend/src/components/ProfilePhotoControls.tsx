@@ -15,15 +15,12 @@ import styles from './ProfilePhotoControls.module.css';
 import { RowActionMenu } from './RowActionMenu';
 import UserBadge from './UserBadge';
 
-const photoErrors = [
-  'profilePhotoLoadError',
-  'profilePhotoTooLargeError',
-  'profilePhotoUnreadableError',
-  'profilePhotoRemoveError',
-] as const;
-const photoStatuses = ['profilePhotoLoading', 'profilePhotoRemoving'] as const;
-type PhotoError = (typeof photoErrors)[number];
-type PhotoStatus = (typeof photoStatuses)[number];
+type PhotoError =
+  | 'profilePhotoLoadError'
+  | 'profilePhotoTooLargeError'
+  | 'profilePhotoUnreadableError'
+  | 'profilePhotoRemoveError';
+type PhotoStatus = 'profilePhotoLoading' | 'profilePhotoRemoving';
 
 function PhotoFeedback({
   error,
@@ -37,31 +34,23 @@ function PhotoFeedback({
   t: Translator;
 }) {
   return (
-    <div className={styles.feedback}>
-      {/* Reserve the tallest localized notice at the current width, even when idle. */}
-      {[...photoErrors, ...photoStatuses].map((key) => (
-        <div key={key} className={styles.feedbackSizer} aria-hidden="true">
-          {t(key)}
-          {key === 'profilePhotoLoadError' && (
-            <span className={styles.retry}>{t('commonRetry')}</span>
-          )}
-        </div>
-      ))}
-      <div>
-        <span role="status">{status ? t(status) : null}</span>
-        <span className={styles.error} role="alert">
-          {error ? t(error) : null}
-        </span>
-        {error === 'profilePhotoLoadError' && (
-          <button
-            type="button"
-            className={`text-button ${styles.retry}`}
-            onClick={onRetry}
-          >
-            {t('commonRetry')}
-          </button>
-        )}
-      </div>
+    <div
+      className={styles.feedback}
+      data-visible={error || status ? '' : undefined}
+    >
+      <span role="status">{status ? t(status) : null}</span>
+      <span className={styles.error} role="alert">
+        {error ? t(error) : null}
+      </span>
+      {error === 'profilePhotoLoadError' && (
+        <button
+          type="button"
+          className={`text-button ${styles.retry}`}
+          onClick={onRetry}
+        >
+          {t('commonRetry')}
+        </button>
+      )}
     </div>
   );
 }
@@ -69,11 +58,13 @@ function PhotoFeedback({
 export default function ProfilePhotoControls({
   children,
   initials,
+  isPhoneLayout,
   photo,
   t,
 }: {
   children: ReactNode;
   initials: string;
+  isPhoneLayout: boolean;
   photo: ProfilePhotoResource;
   t: Translator;
 }) {
@@ -137,7 +128,10 @@ export default function ProfilePhotoControls({
   }
 
   return (
-    <div className={styles.identity}>
+    <div
+      className={styles.identity}
+      data-phone-layout={isPhoneLayout ? '' : undefined}
+    >
       <RowActionMenu<'pick' | 'remove'>
         align="start"
         ariaLabel={t('profilePhotoMenuLabel')}

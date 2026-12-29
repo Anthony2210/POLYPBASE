@@ -181,23 +181,7 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "profileMemberships": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "120d0fe406de3d85d2aec8eb2970234894c93c44922c80ab1918f40070a5be4c",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "120d0fe406de3d85d2aec8eb2970234894c93c44922c80ab1918f40070a5be4c",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "b5504d3068bef37494afd15e37985abcc5b1acc354ce684125ec65883d0bc52f",
-      "reviewer": "japanese-reviewer"
-    }
-  },
+
   "profileNoEmail": {
     "fr": {
       "status": "validated",
