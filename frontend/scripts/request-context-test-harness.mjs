@@ -48,6 +48,12 @@ export function createRequestContextHarness(componentName, initialProps) {
         slots[index] = { value: factory(), deps };
       return slots[index].value;
     },
+    useCallback(callback, deps) {
+      const index = cursor++;
+      if (!sameDeps(slots[index]?.deps, deps))
+        slots[index] = { value: callback, deps };
+      return slots[index].value;
+    },
     useRef(initial) {
       const index = cursor++;
       slots[index] ??= { current: initial };

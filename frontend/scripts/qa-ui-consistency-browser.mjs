@@ -10,6 +10,7 @@ import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { adminFixtures, organization } from './fixtures/admin-desktop.mjs';
+import { emptyProfilePhotoResponse } from './fixtures/profile-photo.mjs';
 
 const apiPath = /^\/(?:api|boites|accounts|bac)(?:\/|$)/;
 let vite, server, cacheDir, browser, origin;
@@ -254,6 +255,8 @@ async function openApp(
     const { origin: target, pathname } = new URL(request.url());
     if (target === origin) {
       if (!apiPath.test(pathname)) return route.continue();
+      const photo = emptyProfilePhotoResponse(route, pathname);
+      if (photo) return photo;
       if (Object.hasOwn(fixtures, pathname)) {
         return route.fulfill({ json: fixtures[pathname] });
       }

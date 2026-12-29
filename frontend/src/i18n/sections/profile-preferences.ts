@@ -59,11 +59,7 @@ export const profilePreferences = {
     en: 'Interface language',
     ja: '表示言語',
   },
-  profileMemberships: {
-    fr: 'Structures et rôles',
-    en: 'Institutions and roles',
-    ja: '所属機関と役職',
-  },
+
   profileNoEmail: {
     fr: 'Non renseigné',
     en: 'Not provided',
@@ -120,6 +116,81 @@ export const profilePreferences = {
     ja: 'このアカウントにはメールアドレスが登録されていません。',
   },
 
+  profilePhotoAdd: {
+    fr: 'Ajouter une photo',
+    en: 'Add a photo',
+    ja: '写真を追加',
+  },
+  profilePhotoChange: {
+    fr: 'Changer la photo',
+    en: 'Change photo',
+    ja: '写真を変更',
+  },
+  profilePhotoCropHint: {
+    fr: 'Faites glisser la photo ou utilisez les touches fléchées.',
+    en: 'Drag the photo or use the arrow keys.',
+    ja: '写真をドラッグするか、矢印キーで移動します。',
+  },
+  profilePhotoCropLabel: {
+    fr: 'Position de la photo',
+    en: 'Photo position',
+    ja: '写真の位置',
+  },
+  profilePhotoCropTitle: {
+    fr: 'Recadrer la photo de profil',
+    en: 'Crop profile photo',
+    ja: 'プロフィール写真の切り抜き',
+  },
+  profilePhotoLoadError: {
+    fr: 'Impossible de charger la photo de profil.',
+    en: 'Could not load the profile photo.',
+    ja: 'プロフィール写真を読み込めませんでした。',
+  },
+  profilePhotoLoading: {
+    fr: 'Chargement de la photo…',
+    en: 'Loading photo…',
+    ja: '写真を読み込み中…',
+  },
+  profilePhotoMenuLabel: {
+    fr: 'Gérer la photo de profil',
+    en: 'Manage profile photo',
+    ja: 'プロフィール写真の管理',
+  },
+  profilePhotoRemove: {
+    fr: 'Retirer la photo',
+    en: 'Remove photo',
+    ja: '写真を削除',
+  },
+  profilePhotoRemoveError: {
+    fr: 'Impossible de retirer la photo. Réessayez.',
+    en: 'Could not remove the photo. Try again.',
+    ja: '写真を削除できませんでした。もう一度お試しください。',
+  },
+  profilePhotoRemoving: {
+    fr: 'Retrait de la photo…',
+    en: 'Removing photo…',
+    ja: '写真を削除中…',
+  },
+  profilePhotoSaveError: {
+    fr: 'Impossible d’enregistrer la photo. Réessayez.',
+    en: 'Could not save the photo. Try again.',
+    ja: '写真を保存できませんでした。もう一度お試しください。',
+  },
+  profilePhotoTooLargeError: {
+    fr: 'Cette image est trop grande. Choisissez une image plus petite.',
+    en: 'This image is too large. Choose a smaller image.',
+    ja: '画像が大きすぎます。より小さい画像を選んでください。',
+  },
+  profilePhotoUnreadableError: {
+    fr: 'Impossible de lire cette image. Choisissez un autre fichier.',
+    en: 'Could not read this image. Choose a different file.',
+    ja: 'この画像を読み込めませんでした。別のファイルを選んでください。',
+  },
+  profilePhotoZoom: {
+    fr: 'Zoom',
+    en: 'Zoom',
+    ja: '拡大率',
+  },
   profilePreferences: {
     fr: 'Préférences',
     en: 'Preferences',

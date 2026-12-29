@@ -108,6 +108,19 @@ class AccountInvitation(models.Model):
         return f"Invitation for membership {self.membership_id}"
 
 
+class UserProfilePhoto(models.Model):
+    """Private photo data, intentionally absent from the user and preference APIs."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="+",
+    )
+    version = models.UUIDField(default=uuid.uuid4, editable=False)
+    jpeg = models.BinaryField(max_length=100_000)
+
+
 class UserPreference(models.Model):
     InterfaceLanguage = InterfaceLanguage
 
