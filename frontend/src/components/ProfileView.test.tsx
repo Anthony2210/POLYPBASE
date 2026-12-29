@@ -49,6 +49,32 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   };
 }
 
+const noPhoto = {
+  status: 'ready' as const,
+  url: null,
+  changePhoto: vi.fn(),
+  retryPhoto: vi.fn(),
+};
+
+function renderProfile(
+  profile: UserProfile,
+  language: 'fr' | 'en' | 'ja',
+  isPhoneLayout = false,
+) {
+  return renderWithLocale(language, (t) => (
+    <ProfileView
+      isLoading={false}
+      isPhoneLayout={isPhoneLayout}
+      labels={getProfileLabels(t)}
+      profile={profile}
+      photo={noPhoto}
+      onLogout={vi.fn()}
+      onUpdatePreferences={vi.fn()}
+      t={t}
+    />
+  ));
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ProfileView', () => {
@@ -66,8 +92,10 @@ describe('ProfileView', () => {
       renderWithLocale('en', (t) => (
         <ProfileView
           isLoading={false}
+          isPhoneLayout={false}
           labels={getProfileLabels(t)}
           profile={account}
+          photo={noPhoto}
           onLogout={vi.fn()}
           onUpdatePreferences={vi.fn()}
           t={t}
@@ -79,6 +107,94 @@ describe('ProfileView', () => {
       expect(header.getAllByText('ada@example.test')).toHaveLength(1);
       expect(header.queryByText(/^account$|^e-?mail$/i)).toBeNull();
       expect(header.queryByText(/Untrusted Name|legacy-handle/)).toBeNull();
+    },
+  );
+
+  it.each([
+    ['fr', 'Responsable', 'Lecture seule'],
+    ['en', 'Manager', 'Read only'],
+    ['ja', '責任者', '閲覧のみ'],
+  ] as const)(
+    'shows existing role labels in bold before each institution in %s',
+    (language, adminLabel, viewerLabel) => {
+      const profile = makeProfile();
+      const [admin, viewer] = profile.memberships;
+      renderProfile(
+        makeProfile({
+          memberships: [admin, { ...viewer, role_label: viewerLabel }],
+        }),
+        language,
+      );
+
+      const header = within(
+        screen
+          .getByRole('heading', { name: 'Ada LOVELACE' })
+          .closest('header') as HTMLElement,
+      );
+      const list = header.getByRole('list');
+      const rows = within(list).getAllByRole('listitem');
+      expect(rows.map((row) => row.textContent)).toEqual([
+        `${adminLabel} Lab Alpha`,
+        `${viewerLabel} Lab Beta`,
+      ]);
+      expect(
+        rows.map((row) => row.querySelector('strong')?.textContent),
+      ).toEqual([adminLabel, viewerLabel]);
+      expect(
+        header.getByText('ada@example.test').compareDocumentPosition(list) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        within(screen.getByRole('tabpanel')).queryByRole('list'),
+      ).toBeNull();
+      expect(within(list).queryByRole('button')).toBeNull();
+    },
+  );
+
+  it('renders a single long institution name in full, with its role', () => {
+    const longName =
+      'Synthetic Institute for Long Names and Testing on Narrow Laboratory Screens';
+    const [membership] = makeProfile().memberships;
+    renderProfile(
+      makeProfile({
+        memberships: [
+          {
+            ...membership,
+            organization: { ...membership.organization, name: longName },
+            is_responsable: false,
+            role_label: 'Administrator',
+          },
+        ],
+      }),
+      'en',
+      true,
+    );
+
+    const item = screen.getByRole('listitem');
+    expect(item.textContent).toBe(`Administrator ${longName}`);
+    expect(item.querySelector('strong')?.textContent).toBe('Administrator');
+  });
+
+  it.each([
+    [false, 'No institution linked to this account.'],
+    [true, 'Access to every institution.'],
+  ])(
+    'shows the corresponding header notice without memberships (superuser: %s)',
+    (superuser, notice) => {
+      renderProfile(
+        makeProfile({ memberships: [], is_superuser: superuser }),
+        'en',
+      );
+      const header = within(
+        screen
+          .getByRole('heading', { name: 'Ada LOVELACE' })
+          .closest('header') as HTMLElement,
+      );
+      expect(header.queryByRole('list')).toBeNull();
+      expect(header.getByText(notice)).toBeTruthy();
+      expect(
+        within(screen.getByRole('tabpanel')).queryByText(notice),
+      ).toBeNull();
     },
   );
 
@@ -97,8 +213,10 @@ describe('ProfileView', () => {
     renderWithLocale('en', (t) => (
       <ProfileView
         isLoading={false}
+        isPhoneLayout={false}
         labels={getProfileLabels(t)}
         profile={makeProfile()}
+        photo={noPhoto}
         onLogout={onLogout}
         onUpdatePreferences={onUpdatePreferences}
         t={t}
@@ -155,12 +273,6 @@ describe('ProfileView', () => {
     expect(onUpdatePreferences).toHaveBeenCalledWith({
       box_search_filter_phone: 'active',
     });
-
-    // Read-only institutions and roles list.
-    const membershipsList = screen.getByRole('list');
-    expect(within(membershipsList).getByText('Lab Alpha')).toBeTruthy();
-    expect(within(membershipsList).getByText('Lab Beta')).toBeTruthy();
-    expect(within(membershipsList).queryByRole('button')).toBeNull();
 
     // Account security loads only when its tab opens; sign-out is still available.
     expect(request).not.toHaveBeenCalled();

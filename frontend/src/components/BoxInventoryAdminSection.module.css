@@ -1,52 +1,68 @@
 @layer pages {
-  :where(.root) :global(.box-inventory-summary) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-
-  :where(.root) :global(.box-inventory-summary button) {
+  :where(.root) :global(.box-inventory-view-switch) {
     display: flex;
-    min-width: 0;
-    min-height: 46px;
-    padding: var(--space-2) var(--space-3);
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
+  }
+
+  :where(.root) :global(.box-inventory-todo) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-5);
+  }
+
+  :where(.root) :global(.box-inventory-todo-group) {
+    display: grid;
+    min-width: 0;
     gap: var(--space-2);
-    color: var(--color-ink-soft);
-    text-align: left;
-    background: var(--color-surface);
-    border: 0;
-    border-left: 3px solid var(--color-warning);
-    cursor: pointer;
   }
 
-  :where(.root) :global(.box-inventory-summary strong) {
-    color: var(--color-ink);
-    font-size: var(--font-size-ui-105);
-    font-variant-numeric: tabular-nums;
+  :where(.root) :global(.box-inventory-list.is-todo) {
+    --inventory-columns: minmax(164px, 1.3fr) minmax(132px, 0.9fr)
+      minmax(176px, 1.05fr) minmax(112px, 0.8fr) 196px;
+    --inventory-min-width: 812px;
   }
 
-  :where(.root) :global(.box-inventory-count-loading) {
-    display: inline-block;
-    width: 24px;
-    height: 16px;
-    vertical-align: middle;
+  :where(.root) :global(.box-inventory-list.is-todo.has-selection-column) {
+    --inventory-columns: 32px minmax(164px, 1.3fr) minmax(132px, 0.9fr)
+      minmax(176px, 1.05fr) minmax(112px, 0.8fr) 196px;
+    --inventory-min-width: 844px;
   }
 
-  :where(.root) :global(.box-inventory-summary span) {
-    font-size: var(--font-size-ui-072);
+  :where(.root) :global(.box-inventory-actions.is-direct-action) {
+    justify-content: flex-end;
+    padding-inline: var(--space-2);
+  }
+
+  :where(.root)
+    :global(
+      .box-inventory-list.is-todo .box-inventory-table-head span:last-child
+    ) {
+    justify-content: flex-end;
+  }
+
+  :where(.root) :global(.box-inventory-direct-action) {
+    min-height: 32px;
+    max-width: 100%;
+    padding: var(--space-1) var(--space-2-5);
+    color: var(--color-primary-hover);
+    font-size: var(--font-size-ui-070);
     font-weight: var(--font-weight-bold);
     line-height: var(--line-height-compact-relaxed);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+    white-space: nowrap;
   }
 
-  :where(.root) :global(.box-inventory-summary small) {
-    flex: 0 0 auto;
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-062);
-    font-weight: var(--font-weight-semibold-strong);
+  :where(.root) :global(.box-inventory-direct-action:hover:not(:disabled)) {
+    border-color: var(--color-primary);
+  }
+
+  :where(.root) :global(.box-inventory-direct-action:disabled) {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   :where(.root) :global(.inventory-filters-with-count) {
@@ -444,36 +460,9 @@
     border-color: var(--color-primary);
   }
 
-  :where(.root) :global(.box-inventory-summary button + button) {
-    border-right: 0;
-  }
-
-  :where(.root) :global(.box-inventory-summary button.is-unlocated) {
-    border-left-color: var(--color-primary);
-  }
-
-  :where(.root) :global(.box-inventory-summary button.is-active) {
-    background: var(--color-warning-soft);
-  }
-
-  :where(.root) :global(.box-inventory-summary button.is-unavailable) {
-    color: var(--color-muted);
-    background: var(--color-surface-subtle);
-    border-left-color: var(--color-line);
-    cursor: not-allowed;
-  }
-
   :where(.root) :global(.box-inventory-pagination button:disabled) {
     color: var(--color-line-strong);
     cursor: not-allowed;
-  }
-
-  :where(.root) :global(.box-inventory-summary button:hover:not(:disabled)) {
-    background: var(--color-surface-info);
-  }
-
-  :where(.root) :global(.box-inventory-summary button.is-unlocated.is-active) {
-    background: var(--color-primary-soft);
   }
 
   :where(.root)

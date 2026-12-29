@@ -1,0 +1,126 @@
+@layer components {
+  .dialog {
+    --photo-crop-edge: var(--space-3);
+    --photo-crop-width: calc(16 * var(--space-6));
+    box-sizing: border-box;
+    inline-size: min(
+      var(--photo-crop-width),
+      100% -
+      2 *
+      var(--photo-crop-edge)
+    );
+    max-inline-size: none;
+    max-block-size: calc(100dvh - 2 * var(--photo-crop-edge));
+    padding: var(--space-5);
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-float);
+  }
+
+  .dialog::backdrop {
+    background: color-mix(
+      in srgb,
+      var(--color-surface-subtle) 78%,
+      transparent
+    );
+  }
+
+  .title {
+    margin: 0 0 var(--space-4);
+    font-size: var(--font-size-ui-125);
+  }
+
+  .form,
+  .previewField,
+  .zoom {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .form {
+    gap: var(--space-4);
+  }
+
+  .preview {
+    justify-self: center;
+    inline-size: min(100%, 50dvh, calc(11 * var(--space-6)));
+    border-radius: var(--radius-pill);
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .preview[aria-disabled="true"] {
+    cursor: default;
+  }
+
+  .preview:where(:not([aria-disabled="true"])):active {
+    cursor: grabbing;
+  }
+
+  .preview canvas {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border: 1px solid var(--color-line);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .hint {
+    margin: 0;
+    color: var(--color-ink-soft);
+  }
+
+  .zoom input {
+    inline-size: 100%;
+    min-block-size: var(--control-height-base);
+    margin: 0;
+  }
+
+  .preview:focus-visible,
+  .zoom input:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: var(--space-1);
+  }
+
+  .spinner {
+    inline-size: var(--space-4);
+    block-size: var(--space-4);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .spinner {
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(1turn);
+      }
+    }
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .actions button {
+    max-inline-size: 100%;
+    min-block-size: var(--control-height-base);
+    white-space: normal;
+  }
+}
+
+@layer responsive {
+  .dialog[data-touch-layout="true"] .actions > button {
+    flex: 1 1 auto;
+  }
+}

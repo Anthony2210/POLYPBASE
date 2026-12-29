@@ -14,6 +14,7 @@ const required = new Set([
   ),
   'Navigation shows the current Profile on tablet',
   'Navigation shows the current Profile on phone',
+  'Profile photo menu focuses its first action with reduced motion',
   'box dialogs share a compact identity and usable controls at 1440 and 390 px',
   'Labels includes all 201 active boxes across three pages, regardless of measurement',
   'phone navigation moves a visible non-color current indicator',

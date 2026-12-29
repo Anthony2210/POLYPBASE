@@ -224,6 +224,26 @@ creates a metadata table without rewriting or requiring a backfill of Django
 sessions. Older workers can still remove sessions. Current workers cascade
 metadata on deletion and prune stale metadata in batches.
 
+## Profile photo
+
+The optional photo is a personal preference, not part of institution identity.
+`GET /api/profile/photo/` returns the signed-in account's versioned image URL
+or `null` in `url`, without fetching the image bytes. `PUT` on that route
+replaces the photo with a raw `image/jpeg` body and returns the new URL;
+`DELETE` removes it and is idempotent. Both writes require a session and CSRF.
+The versioned URL serves only the owner's current photo and requires browser
+caches to revalidate. No profile, team, or Administration response contains
+photo data or presence. As for other personal preferences, there is no audit
+entry for a change.
+
+The browser re-encodes the crop and removes all APP and COM headers. The server
+accepts up to 100,000 bytes and checks the structure of a metadata-free,
+single-scan baseline JPEG with a 256 × 256 frame; it does not decode pixels.
+The additive `accounts.0016_userprofilephoto` migration adds a separate table.
+Photos are included in database backups, cascade on account deletion, and are
+removed when anonymizing a local copy. Reversing the migration drops the photo
+table and its contents without changing accounts or their other preferences.
+
 ## Expected tests
 
 Any change that depends on organization context must include at least two institutions and verify:

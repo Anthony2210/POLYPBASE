@@ -1,6 +1,33 @@
 {
   "entries": [
     {
+      "id": "profile-photo",
+      "domain": "accounts",
+      "fr": "photo de profil",
+      "en": "profile photo",
+      "ja": "プロフィール写真",
+      "context": "An optional private picture shown only to the signed-in account holder.",
+      "usage": "Use for the personal image in Profile and navigation, not a team directory or public avatar.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "8efbec478201ffcbe283fd3368fbc2f780a200ec4ae8a177f038e4de13a85c95",
+          "text_sha256": "8efbec478201ffcbe283fd3368fbc2f780a200ec4ae8a177f038e4de13a85c95"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "8efbec478201ffcbe283fd3368fbc2f780a200ec4ae8a177f038e4de13a85c95",
+          "text_sha256": "e709bd925d71c2562046b7af8d92b62e8951ee7cc6bdb5a0220ea0e8d3f76843"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "e709bd925d71c2562046b7af8d92b62e8951ee7cc6bdb5a0220ea0e8d3f76843",
+          "text_sha256": "14454240e3c6b6761c30f5e6fc54686292b6a921cc8af4786d2d588919864c39"
+        }
+      }
+    },
+    {
       "id": "box-inactive-status",
       "domain": "boxes",
       "fr": "statut inactif",
