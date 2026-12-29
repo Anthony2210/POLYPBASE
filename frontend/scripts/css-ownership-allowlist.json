@@ -45,6 +45,17 @@
         "90"
       ]
     },
+    "src/components/LocationPage.module.css": {
+      "background": [
+        "linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%))"
+      ],
+      "font-size": [
+        "2.5rem"
+      ],
+      "z-index": [
+        "1"
+      ]
+    },
     "src/components/ProbeSeriesChart.module.css": {
       "border-radius": [
         "2px"
@@ -263,20 +274,6 @@
       "font-size": [
         "15px",
         "2.25rem"
-      ]
-    },
-    "src/styles/components/entity-header.css": {
-      "--entity-columns": [
-        "minmax(280px, 1.1fr) minmax(320px, 1fr) auto"
-      ],
-      "background": [
-        "linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%))"
-      ],
-      "font-size": [
-        "2.5rem"
-      ],
-      "z-index": [
-        "1"
       ]
     },
     "src/styles/components/lab-dialogs.css": {

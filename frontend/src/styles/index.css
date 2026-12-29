@@ -10,7 +10,6 @@
 @import "./components/modals.css" layer(components);
 @import "./components/lab-dialogs.css" layer(components);
 @import "./components/states.css" layer(components);
-@import "./components/entity-header.css" layer(components);
 @import "./components/qr-label.css" layer(components);
 @import "./components/qr-search.css" layer(components);
 @import "./components/popovers.css" layer(components);
