@@ -1,15 +1,14 @@
 /*
- * Family view of the box sheet "Parenté" tab: frieze, overlaid curves, and the
- * phone list. The frieze plot is one SVG laid over the row buttons; both share
- * the column widths below so bars, connectors and year marks line up with rows.
+ * Family view of the box sheet "Parenté" tab: one Overview-style card per box,
+ * or overlaid curves with an inventory-style table. Cards and charts keep the
+ * Overview and chart modules' looks; this module only adds the family states.
  */
 @layer components {
   .root {
-    --family-code-width: 11rem;
-    --family-value-width: 4.5rem;
-    --family-column-gap: var(--space-3);
-    --family-row-height: 36px;
-    --family-summary-height: 9.5rem;
+    --family-card-header-height: 44px;
+    --family-shortcut-width: 70px;
+    --family-legend-marker: 12px;
+    --family-outline: 2px;
     display: grid;
     min-width: 0;
     gap: var(--space-3);
@@ -26,437 +25,337 @@
   }
 
   .empty {
-    padding: var(--space-5);
-    color: var(--color-muted);
+    padding: var(--space-6);
+    color: var(--color-ink-soft);
     text-align: center;
     border: 1px dashed var(--color-line-strong);
     border-radius: var(--radius-md);
   }
 
-  .emptyText {
-    margin: 0;
+  .empty p {
+    margin: var(--space-1) 0 0;
+    color: var(--color-muted);
   }
 
   .toolbar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     gap: var(--space-2) var(--space-4);
   }
 
   .legend {
     display: flex;
     flex-wrap: wrap;
-    margin: 0;
-    padding: 0;
-    gap: var(--space-1) var(--space-4);
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-078);
-    list-style: none;
+    align-items: center;
   }
 
-  .legendItem {
+  .diamond {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1-5);
-  }
-
-  .legendDot {
-    inline-size: 9px;
-    block-size: 9px;
-    background: var(--color-data-ephyrae);
-    border: 1px solid var(--color-surface);
-    border-radius: var(--radius-circle);
-  }
-
-  .legendLine {
-    inline-size: 18px;
-    border-top: 2px solid var(--color-ink-soft);
-  }
-
-  .legendLine.isRecovered {
-    border-top-style: dotted;
-  }
-
-  /* Frieze */
-  .frieze {
-    display: grid;
-    min-width: 0;
     gap: var(--space-1);
-  }
-
-  .axisRow,
-  .row {
-    display: grid;
-    grid-template-columns:
-      var(--family-code-width) minmax(0, 1fr) var(--family-value-width)
-      var(--family-value-width);
-    align-items: center;
-    column-gap: var(--family-column-gap);
-  }
-
-  .axisRow {
-    color: var(--color-muted);
-    font-size: var(--font-size-chart-axis);
-  }
-
-  .axis {
-    position: relative;
-    block-size: 1.2em;
-  }
-
-  .axisTick {
-    position: absolute;
-    inset-block-start: 0;
-    white-space: nowrap;
-  }
-
-  .infoHeading,
-  .value {
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .rowsFrame {
-    position: relative;
-    min-width: 0;
-  }
-
-  .rows {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .row {
-    inline-size: 100%;
-    min-block-size: var(--family-row-height);
-    block-size: var(--family-row-height);
-    padding: 0;
-    color: var(--color-ink);
-    font: inherit;
-    text-align: start;
-    background: transparent;
-    border: 0;
-    border-radius: var(--radius-xs);
-    cursor: pointer;
-  }
-
-  .row:hover {
-    background: var(--color-surface-subtle);
-  }
-
-  .row:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: -2px;
-  }
-
-  .row.isSelected {
-    background: var(--color-primary-faint);
-    box-shadow: var(--shadow-selected-inset);
-  }
-
-  .code {
-    display: flex;
-    min-width: 0;
-    align-items: baseline;
-    gap: var(--space-1-5);
-    padding-inline-start: var(--space-2);
-  }
-
-  .codeText {
-    overflow: hidden;
-    font-size: var(--font-size-ui-086);
-    font-weight: var(--font-weight-bold);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .row.isRoot .codeText {
-    font-weight: var(--font-weight-heavy);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  .statusText {
-    flex: none;
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-072);
-  }
-
-  .value {
-    padding-inline-end: var(--space-1);
-    font-size: var(--font-size-ui-086);
-  }
-
-  .plot {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: calc(
-      var(--family-code-width) +
-      var(--family-column-gap)
-    );
-    inset-inline-end: calc(
-      2 *
-      var(--family-value-width) +
-      2 *
-      var(--family-column-gap)
-    );
-    pointer-events: none;
-  }
-
-  .plotSvg {
-    display: block;
-    overflow: visible;
-  }
-
-  .yearLine,
-  .gridLine {
-    stroke: var(--color-line);
-    stroke-width: 1;
-  }
-
-  .bar {
-    fill: var(--color-surface-subtle);
-    stroke: var(--color-line-strong);
-    stroke-width: 1;
-  }
-
-  .bar.isRoot {
-    stroke: var(--color-primary);
-    stroke-width: 2;
-  }
-
-  .curve {
-    fill: none;
-    stroke: var(--color-data-polyps);
-    stroke-width: 1.5;
-    stroke-linejoin: round;
-  }
-
-  .curvePoint {
-    fill: var(--color-data-polyps);
-  }
-
-  .ephyraeDot {
-    fill: var(--color-data-ephyrae);
-    stroke: var(--color-surface);
-    stroke-width: 1;
-  }
-
-  .link {
-    stroke: var(--color-ink-soft);
-    stroke-width: 1.5;
-  }
-
-  .link.isRecovered {
-    stroke-dasharray: 2 3;
-  }
-
-  .linkLabel,
-  .axisLabel,
-  .overlayLabel {
-    fill: var(--color-muted);
-    font-size: var(--font-size-chart-axis);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .linkLabel {
-    fill: var(--color-ink-soft);
-  }
-
-  .showRest {
-    justify-self: start;
-  }
-
-  /* Overlaid curves */
-  .curves {
-    display: grid;
-    min-width: 0;
-    gap: var(--space-2);
-  }
-
-  .curvesCanvas {
-    min-width: 0;
-  }
-
-  .overlayCurve {
-    fill: none;
-    stroke-width: 1.5;
-    stroke-linejoin: round;
-  }
-
-  .isMuted .overlayCurve {
-    stroke: var(--color-line-strong);
-  }
-
-  .isMuted .overlayPoint {
-    fill: var(--color-line-strong);
-  }
-
-  .isSelected .overlayCurve {
-    stroke: var(--color-data-polyps);
-    stroke-width: 3;
-  }
-
-  .isSelected .overlayPoint {
-    fill: var(--color-data-polyps);
-  }
-
-  .isSelected .overlayLabel {
-    fill: var(--color-ink);
-    font-weight: var(--font-weight-bold);
-  }
-
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    margin: 0;
-    padding: 0;
-    gap: var(--space-1-5);
-    list-style: none;
-  }
-
-  .chip {
-    min-block-size: var(--family-row-height);
-    padding-inline: var(--space-2-5);
     color: var(--color-ink-soft);
-    font: inherit;
-    font-size: var(--font-size-ui-082);
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-pill);
-    cursor: pointer;
   }
 
-  .chip[aria-pressed="true"] {
-    color: var(--color-ink);
-    font-weight: var(--font-weight-bold);
-    background: var(--color-primary-faint);
-    border-color: var(--color-primary);
+  .diamond svg {
+    width: var(--family-legend-marker);
+    height: var(--family-legend-marker);
   }
 
-  .chip:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
+  .diamond path {
+    fill: var(--color-surface);
+    stroke: var(--color-primary);
+    stroke-width: 1.8;
   }
 
-  /* Summary: reserved height so a selection never moves the page. */
-  .summary {
-    display: grid;
-    min-block-size: var(--family-summary-height);
-    align-content: start;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    background: var(--color-surface-subtle);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
-  }
-
-  .summaryHeading {
+  .chartsError {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2) var(--space-3);
+    color: var(--color-ink-soft);
   }
 
-  .summaryTitle {
+  .chartsError p {
     margin: 0;
-    font-size: var(--font-size-ui-095);
   }
 
-  .currentTag {
-    color: var(--color-muted);
-    font-size: var(--font-size-ui-078);
-  }
-
-  .summaryFacts {
+  .cell {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-    margin: 0;
-    gap: var(--space-2) var(--space-4);
+    min-width: 0;
+    align-content: start;
+    gap: var(--space-1);
+    overflow-anchor: none;
+    scroll-margin-top: var(--space-10);
   }
 
-  .factLabel {
+  .kin {
+    justify-self: start;
+    margin: 0;
+    padding-block: var(--space-half);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-bold-strong);
+    line-height: var(--line-height-heading);
+    border-radius: var(--radius-xs);
+  }
+
+  /* The selection's mother and daughters: a filled label, not color alone. */
+  .kinOn {
+    padding-inline: var(--space-2);
+    color: var(--color-surface);
+    background: var(--color-primary);
+  }
+
+  .cellDim .kin {
+    opacity: 0.4;
+  }
+
+  .card {
+    transition:
+      opacity var(--transition-fast),
+      outline-color var(--transition-fast);
+  }
+
+  .card > header {
+    min-height: var(--family-card-header-height);
+  }
+
+  .current {
+    outline: 1px solid var(--color-primary);
+    border-color: var(--color-primary);
+  }
+
+  .related {
+    outline-width: var(--family-outline);
+    outline-style: solid;
+    outline-color: var(--color-primary-soft);
+    border-color: var(--color-primary);
+  }
+
+  .linked {
+    outline-width: var(--family-outline);
+    outline-style: solid;
+    outline-color: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+
+  .dim {
+    opacity: 0.32;
+    filter: grayscale(1);
+  }
+
+  .code {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-092);
+  }
+
+  .origin {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .originLine {
+    display: block;
+  }
+
+  .originLine::first-letter {
+    text-transform: uppercase;
+  }
+
+  .chart {
+    min-width: 0;
+  }
+
+  .shortcuts {
+    position: sticky;
+    z-index: var(--z-local-raised);
+    top: 0;
+    display: flex;
+    gap: var(--space-1-5);
+    padding-block: var(--space-1-5);
+    overflow-x: auto;
+    background: var(--color-surface);
+    scrollbar-width: none;
+  }
+
+  .shortcuts button {
+    display: grid;
+    flex: 0 0 auto;
+    min-width: var(--family-shortcut-width);
+    min-height: var(--touch-target);
+    padding: var(--space-half) var(--space-2);
+    justify-items: start;
+    align-content: center;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  .shortcuts small {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-068);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .curves {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-3);
+  }
+
+  .curves > fieldset {
+    justify-self: start;
+  }
+
+  .curvesSvg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .muted {
+    cursor: pointer;
+  }
+
+  .muted :global(.bio-trend-line) {
+    stroke: var(--color-line-strong);
+  }
+
+  .muted:hover :global(.bio-trend-line) {
+    stroke: var(--color-muted);
+  }
+
+  .hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14;
+  }
+
+  .end {
+    fill: var(--color-muted);
+    font-size: var(--font-size-ui-066);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+    paint-order: stroke;
+    stroke: var(--color-surface);
+    stroke-width: 2px;
+  }
+
+  .endOn {
+    fill: var(--color-ink);
+    font-weight: var(--font-weight-heavy);
+  }
+
+  .picked {
+    font-size: var(--font-size-ui-080);
+  }
+
+  .list {
+    --inventory-grid-columns: minmax(150px, 1.2fr) minmax(130px, 1fr)
+      minmax(190px, 1.15fr) minmax(120px, 0.7fr) minmax(150px, 0.9fr);
+    --inventory-grid-min-width: 0;
+    container: family-list / inline-size;
+  }
+
+  .list :global(.box-inventory-row) {
+    cursor: pointer;
+  }
+
+  .list :global(.box-inventory-dates) {
+    padding-inline-end: var(--space-6);
+  }
+
+  .rowOn,
+  .rowOn:hover {
+    background: var(--color-primary-faint);
+  }
+
+  .pick {
+    justify-self: start;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .pick:disabled {
+    cursor: default;
+  }
+
+  .rowKin {
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-074);
+  }
+
+  .temperature {
+    display: flex;
+    align-items: center;
+  }
+
+  .temperature strong {
+    color: var(--color-data-temperature);
+    font-size: var(--font-size-ui-096);
+  }
+
+  .temperature span {
     color: var(--color-muted);
     font-size: var(--font-size-ui-072);
   }
 
-  .factValue {
-    margin: 0;
-    font-size: var(--font-size-ui-086);
-  }
+  @container family-list (max-width: 700px) {
+    .list :global(.box-inventory-table-head) {
+      display: none;
+    }
 
-  /* Phone list */
-  .list {
-    display: grid;
-    gap: var(--space-4);
-  }
+    .list :global(.box-inventory-row) {
+      padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-1) var(--space-3);
+    }
 
-  .listSection {
-    display: grid;
-    gap: var(--space-2);
-  }
+    .list :global(.box-inventory-cell) {
+      padding: var(--space-1);
+    }
 
-  .listTitle {
-    margin: 0;
-    font-size: var(--font-size-ui-090);
-  }
+    .list :global(.box-inventory-dates) {
+      grid-column: 1 / -1;
+      padding-inline-end: var(--space-1);
+    }
 
-  .listItems {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    gap: var(--space-1-5);
-    list-style: none;
-  }
+    .temperature {
+      flex-direction: column;
+      align-items: flex-start;
+    }
 
-  .listEmpty {
-    margin: 0;
-    color: var(--color-muted);
-  }
-
-  .listItem {
-    display: grid;
-    inline-size: 100%;
-    min-block-size: var(--touch-target);
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    color: var(--color-ink);
-    font: inherit;
-    text-align: start;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-  }
-
-  .listItem:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-
-  .listDates {
-    grid-column: 1 / -1;
-    color: var(--color-muted);
+    .temperature::after {
+      content: attr(data-label);
+      color: var(--color-muted);
+      font-size: var(--font-size-ui-066);
+    }
   }
 }
 
 @layer responsive {
-  @media (pointer: coarse) {
-    .root {
-      --family-row-height: var(--touch-target);
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    .toolbar fieldset {
+      width: 100%;
     }
-  }
 
-  @media (max-width: 1023px) {
-    .root {
-      --family-code-width: 9rem;
-      --family-value-width: 3.75rem;
+    .toolbar fieldset button {
+      flex: 1 1 0;
+    }
+
+    /* While a subculture is selected, greyed cards below the mother fold to their header. */
+    .folded .chart {
+      display: none;
     }
   }
 }

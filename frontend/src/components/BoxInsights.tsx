@@ -58,6 +58,7 @@ export default function BoxInsights({
   inactiveStatusRepairs,
   onRepairInactiveStatus,
   onLoadLineageGraph,
+  onOpenZone,
   onSelectBox,
   onSelectTab,
   t,
@@ -90,6 +91,7 @@ export default function BoxInsights({
     returnFocus: HTMLButtonElement,
   ) => void;
   onLoadLineageGraph: () => void;
+  onOpenZone?: (zoneId: number) => void;
   onSelectBox: (boxId: number, globalCode: string) => void;
   onSelectTab: (tab: BoxInsightTab) => void;
   t?: Translator;
@@ -291,6 +293,7 @@ export default function BoxInsights({
                 language={language}
                 t={translator}
                 onSelectBox={onSelectBox}
+                onOpenZone={onOpenZone}
               />
             </Suspense>
           ) : null}

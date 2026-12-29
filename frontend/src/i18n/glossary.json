@@ -3229,26 +3229,26 @@
     {
       "id": "daughter-box",
       "domain": "boxes",
-      "fr": "Filles",
-      "en": "Daughters",
+      "fr": "Fille",
+      "en": "Daughter",
       "ja": "子容器",
-      "context": "Boxes a recorded lineage link names as created from the open box.",
-      "usage": "Use as the plural family heading. Only stored links count.",
+      "context": "A box a recorded lineage link names as created from the open box.",
+      "usage": "Use as the card heading on the family view. Only stored links count.",
       "forbidden": [],
       "review": {
         "fr": {
           "status": "ai",
-          "source_sha256": "b6f7c79b6709712d148890a0d0b06dc785e43ec47b8e225fa0c05e047c799166",
-          "text_sha256": "b6f7c79b6709712d148890a0d0b06dc785e43ec47b8e225fa0c05e047c799166"
+          "source_sha256": "ffd534545ea6765dba78ab3f7b349cc815d612858f2f108d3b079d6e2d7289b1",
+          "text_sha256": "ffd534545ea6765dba78ab3f7b349cc815d612858f2f108d3b079d6e2d7289b1"
         },
         "en": {
           "status": "ai",
-          "source_sha256": "b6f7c79b6709712d148890a0d0b06dc785e43ec47b8e225fa0c05e047c799166",
-          "text_sha256": "4f6ba6703a14d6abaae965141d20de7ae09b305a58f190fd9833ccdc91b0087c"
+          "source_sha256": "ffd534545ea6765dba78ab3f7b349cc815d612858f2f108d3b079d6e2d7289b1",
+          "text_sha256": "43f62fa29e3e85aa194f9a606053285467cb4fbb5cdb97dd3637a6f632995327"
         },
         "ja": {
           "status": "ai",
-          "source_sha256": "4f6ba6703a14d6abaae965141d20de7ae09b305a58f190fd9833ccdc91b0087c",
+          "source_sha256": "43f62fa29e3e85aa194f9a606053285467cb4fbb5cdb97dd3637a6f632995327",
           "text_sha256": "1eb716c8d784b24b946d09a389169d1316eb54082d50310a7cd734457f70df38"
         }
       }
@@ -3256,26 +3256,26 @@
     {
       "id": "sister-box",
       "domain": "boxes",
-      "fr": "Sœurs",
-      "en": "Sisters",
+      "fr": "Sœur",
+      "en": "Sister",
       "ja": "姉妹容器",
-      "context": "Other daughters of the same mother box as the open box.",
-      "usage": "Use as the plural family heading. Only stored links count.",
+      "context": "Another daughter of the same mother box as the open box.",
+      "usage": "Use as the card heading on the family view. Only stored links count.",
       "forbidden": [],
       "review": {
         "fr": {
           "status": "ai",
-          "source_sha256": "7ea5d66048aca0152fe0b94caa3c6ef28d5a4d756688b90f815af2c13e4d18c2",
-          "text_sha256": "7ea5d66048aca0152fe0b94caa3c6ef28d5a4d756688b90f815af2c13e4d18c2"
+          "source_sha256": "d8279e56a3d85681acb9f06e69715533ae812806254fc7c644761feef1fdb2e5",
+          "text_sha256": "d8279e56a3d85681acb9f06e69715533ae812806254fc7c644761feef1fdb2e5"
         },
         "en": {
           "status": "ai",
-          "source_sha256": "7ea5d66048aca0152fe0b94caa3c6ef28d5a4d756688b90f815af2c13e4d18c2",
-          "text_sha256": "89aae9a7908a1dfe279c6820a85b009482a70a30cbf1322c1d02197daf667d25"
+          "source_sha256": "d8279e56a3d85681acb9f06e69715533ae812806254fc7c644761feef1fdb2e5",
+          "text_sha256": "345e9a5c3016810228f9f56c0e4e2ca4d00f3a6973c99498561ab72c4bcb3db5"
         },
         "ja": {
           "status": "ai",
-          "source_sha256": "89aae9a7908a1dfe279c6820a85b009482a70a30cbf1322c1d02197daf667d25",
+          "source_sha256": "345e9a5c3016810228f9f56c0e4e2ca4d00f3a6973c99498561ab72c4bcb3db5",
           "text_sha256": "eeb4608901efeae7ef5aa0e9ab895a5c5d8220a317509ed2eac2e7cf22128b2c"
         }
       }
@@ -3304,6 +3304,87 @@
           "status": "ai",
           "source_sha256": "3213de36d3b5da8eca5a846bf1895c1c95699c49ac63b2f5a3f63c5b39dee87f",
           "text_sha256": "b32a6764be5d1c7ab0c04b4a8b341277913c5aca47d7b420b5eea4379d527cd9"
+        }
+      }
+    },
+    {
+      "id": "ancestor-box",
+      "domain": "boxes",
+      "fr": "Ancêtre",
+      "en": "Ancestor",
+      "ja": "祖先容器",
+      "context": "A box reached from the open box through stored parent links only, beyond its mother.",
+      "usage": "Use as the card heading on the family view. Never infer it from codes or dates.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "259b34a9c136bc2ebcadcf1a37d7d1c85fe994678b199e2095b38162f7323b09",
+          "text_sha256": "259b34a9c136bc2ebcadcf1a37d7d1c85fe994678b199e2095b38162f7323b09"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "259b34a9c136bc2ebcadcf1a37d7d1c85fe994678b199e2095b38162f7323b09",
+          "text_sha256": "d6e057a1606bce2077b3f328984a4cf7db7bdf7b6278d4d61365b81697fae43e"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d6e057a1606bce2077b3f328984a4cf7db7bdf7b6278d4d61365b81697fae43e",
+          "text_sha256": "2a39da8ab7f61ec5f027f0ea37cb4d5c992fc2a1e8f3cdc524a8ef43245ef84f"
+        }
+      }
+    },
+    {
+      "id": "descendant-box",
+      "domain": "boxes",
+      "fr": "Descendante",
+      "en": "Descendant",
+      "ja": "子孫容器",
+      "context": "A box reached from the open box through stored child links only, beyond its daughters.",
+      "usage": "Use as the card heading on the family view. Only stored links count.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "8b25ea6dc4775192a54f92d7f358e32ef5dd1a3229f13ee90e1dacaefb023849",
+          "text_sha256": "8b25ea6dc4775192a54f92d7f358e32ef5dd1a3229f13ee90e1dacaefb023849"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "8b25ea6dc4775192a54f92d7f358e32ef5dd1a3229f13ee90e1dacaefb023849",
+          "text_sha256": "446625a5dfd3a4fe35a0c81873d544db71141290aa061458d388b26656d7c6a5"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "446625a5dfd3a4fe35a0c81873d544db71141290aa061458d388b26656d7c6a5",
+          "text_sha256": "e7feb55d4d447a382da02ff06403fc77ae5028243829f66f370888cc87ed9996"
+        }
+      }
+    },
+    {
+      "id": "related-box",
+      "domain": "boxes",
+      "fr": "Apparentée",
+      "en": "Relative",
+      "ja": "同じ家系の容器",
+      "context": "A box of the same stored family that is neither an ancestor nor a descendant of the open box, such as an aunt.",
+      "usage": "Use as the card heading on the family view. Only stored links count.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "2ddb553ccb0877eb5ba55e8bb8d54afbfb3b7075e06f52a1ff3318f86c4fba1c",
+          "text_sha256": "2ddb553ccb0877eb5ba55e8bb8d54afbfb3b7075e06f52a1ff3318f86c4fba1c"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "2ddb553ccb0877eb5ba55e8bb8d54afbfb3b7075e06f52a1ff3318f86c4fba1c",
+          "text_sha256": "8e99cd986fa2ec261c93d7669c1edfb2477d3b6355a6fb4fb08be4deba52ae2f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "8e99cd986fa2ec261c93d7669c1edfb2477d3b6355a6fb4fb08be4deba52ae2f",
+          "text_sha256": "61f8c7eb209063b10225e9a115a39508e746e7618a33da4176e311c728960acb"
         }
       }
     },

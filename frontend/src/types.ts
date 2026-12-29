@@ -630,32 +630,12 @@ export type LineageGraphNode = {
   thermal_zone_name: string | null;
   organization_name: string;
   is_root: boolean;
+  // Masked to null for a zone of another institution.
+  thermal_zone_id: number | null;
   // Canonical record bounds; null when the box has no record.
   first_record_on: string | null;
   last_record_on: string | null;
   deactivated_on: string | null;
-  // Current location, or the last one when the box has none; null when
-  // unknown or in another institution.
-  setpoint_thermal_zone_name: string | null;
-  // Decimal text; "0.0" is a real setpoint, null means unknown.
-  setpoint_temperature_c: string | null;
-  // Canonical records in chronological order; a missing week has no row.
-  records: LineageGraphRecord[];
-  // Exact stop and audit-only reactivation events used to break curves.
-  lifecycle_events: Array<{
-    kind: 'deactivation' | 'reactivation';
-    occurred_at: string | null;
-  }>;
-};
-
-export type LineageGraphRecord = {
-  id: number;
-  measured_on: string;
-  polyp_count: number;
-  ephyrae_count: number;
-  polyp_count_estimated: boolean | null;
-  ephyrae_count_estimated: boolean | null;
-  is_initial: boolean;
 };
 
 export type LineageGraphEdge = {
@@ -674,6 +654,19 @@ export type LineageGraph = {
   edges: LineageGraphEdge[];
   truncated: boolean;
   max_nodes: number;
+};
+
+// GET /api/boxes/<id>/lineage/charts/: the Overview chart batch projection of
+// displayed family boxes, over their whole history.
+export type FamilyChartBox = OverviewChartBatchBox & {
+  // Mean of measured daily averages during the box's stays; null when none.
+  average_temperature_c: number | null;
+};
+
+export type FamilyChartsResponse = {
+  history_end_date: string;
+  results: FamilyChartBox[];
+  temperatures_by_zone: OverviewChartBatchResponse['temperatures_by_zone'];
 };
 
 export type SubcultureChildPayload = {

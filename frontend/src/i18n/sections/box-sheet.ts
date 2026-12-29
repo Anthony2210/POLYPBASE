@@ -14,7 +14,6 @@ export const boxSheet = {
     en: 'Lineage',
     ja: '系譜',
   },
-
   boxCommentAuthorDate: {
     fr: '{name}, {date}',
     en: '{name}, {date}',
@@ -310,35 +309,70 @@ export const boxSheet = {
     en: 'Modify this record',
     ja: 'この測定記録を修正',
   },
+  familyAncestor: {
+    fr: 'Ancêtre',
+    en: 'Ancestor',
+    ja: '祖先容器',
+  },
+  familyAverageTemperature: {
+    fr: 'Température moy.',
+    en: 'Avg. temperature',
+    ja: '平均水温',
+  },
+  familyBoxShortcuts: {
+    fr: 'Boîtes de la famille',
+    en: 'Family boxes',
+    ja: '家系の容器',
+  },
+  familyChartsFailed: {
+    fr: 'Impossible de charger les graphiques de la famille.',
+    en: 'Could not load the family charts.',
+    ja: '家系のグラフを読み込めませんでした。',
+  },
+  familyCountUnknown: {
+    fr: 'Nombre inconnu',
+    en: 'Unknown count',
+    ja: '数は不明',
+  },
   familyCurrentBox: {
     fr: 'Boîte actuelle',
     en: 'Current box',
     ja: '現在の容器',
   },
-  familyCurvesAxis: {
-    fr: 'Temps depuis le premier relevé',
-    en: 'Time since the first record',
-    ja: '初回測定記録からの経過時間',
+  familyCurrentShort: {
+    fr: 'Actuelle',
+    en: 'Current',
+    ja: '現在',
   },
-  familyDataCaption: {
-    fr: 'Données de la famille',
-    en: 'Family data',
-    ja: '家系のデータ',
+  familyCurvesTitle: {
+    fr: 'Courbes de la famille depuis le premier relevé de chaque boîte',
+    en: 'Family curves from each box’s first record',
+    ja: '各容器の初回測定記録からの家系の曲線',
   },
-  familyDaughters: {
-    fr: 'Filles',
-    en: 'Daughters',
+  familyDaughter: {
+    fr: 'Fille',
+    en: 'Daughter',
     ja: '子容器',
   },
-  familyEphyraePeak: {
-    fr: '{count} le {date}',
-    en: '{count} on {date}',
-    ja: '{date}に{count}',
+  familyDescendant: {
+    fr: 'Descendante',
+    en: 'Descendant',
+    ja: '子孫容器',
   },
-  familyGivenPolyps: {
-    fr: 'Polypes donnés',
-    en: 'Polyps given',
-    ja: '移植したポリプ数',
+  familyHeaderPair: {
+    fr: '{first}, {second}',
+    en: '{first}, {second}',
+    ja: '{first}、{second}',
+  },
+  familyInactiveSince: {
+    fr: 'inactive depuis le {date}',
+    en: 'inactive since {date}',
+    ja: '{date}から無効',
+  },
+  familyMeasure: {
+    fr: 'Mesure',
+    en: 'Measure',
+    ja: '表示する値',
   },
   familyMonths: {
     fr: '{count} mois',
@@ -355,45 +389,90 @@ export const boxSheet = {
     en: 'Mother unknown',
     ja: '親容器は不明',
   },
-  familyNoTransplant: {
-    fr: 'Aucun repiquage enregistré pour cette boîte.',
-    en: 'No transplant recorded for this box.',
-    ja: 'この容器の移植記録はありません。',
+  familyNoFamily: {
+    fr: 'Aucune famille connue pour cette boîte',
+    en: 'No known family for this box',
+    ja: 'この容器の家系は不明です',
+  },
+  familyNoFamilyHint: {
+    fr: 'Sa mère est inconnue et aucun repiquage n’est enregistré.',
+    en: 'Its mother is unknown and no transplant is recorded.',
+    ja: '親容器は不明で、移植の記録もありません。',
+  },
+  familyReceivedMany: {
+    fr: '{count} polypes reçus le {date}',
+    en: '{count} polyps received on {date}',
+    ja: '{date}にポリプ{count}個を受け入れ',
+  },
+  familyReceivedOne: {
+    fr: '1 polype reçu le {date}',
+    en: '1 polyp received on {date}',
+    ja: '{date}にポリプ1個を受け入れ',
   },
   familyRecoveredLink: {
     fr: 'Lien retrouvé et confirmé',
     en: 'Recovered and confirmed link',
     ja: '復元して確認したつながり',
   },
-  familyShowRest: {
-    fr: 'Afficher les {count} autres boîtes',
-    en: 'Show the other {count} boxes',
-    ja: '残りの{count}容器を表示',
+  familyRelative: {
+    fr: 'Apparentée',
+    en: 'Relative',
+    ja: '同じ家系の容器',
   },
-  familySisters: {
-    fr: 'Sœurs',
-    en: 'Sisters',
+  familyShowRest: {
+    fr: 'Afficher le reste de la famille ({count} boîtes)',
+    en: 'Show the rest of the family ({count} boxes)',
+    ja: '家系の残りを表示（{count}容器）',
+  },
+  familyShowRestOne: {
+    fr: 'Afficher le reste de la famille (1 boîte)',
+    en: 'Show the rest of the family (1 box)',
+    ja: '家系の残りを表示（1容器）',
+  },
+  familySister: {
+    fr: 'Sœur',
+    en: 'Sister',
     ja: '姉妹容器',
+  },
+  familyTemperatureUnknown: {
+    fr: 'Inconnue',
+    en: 'Unknown',
+    ja: '不明',
+  },
+  familyTransplantedOn: {
+    fr: 'Repiquée le {date}',
+    en: 'Transplanted on {date}',
+    ja: '{date}に移植',
   },
   familyTruncated: {
     fr: 'La famille est très grande. Seuls les {count} premiers éléments sont affichés.',
     en: 'This family is very large. Only the first {count} items are displayed.',
     ja: '家系が大きいため、最初の{count}件のみ表示しています。',
   },
+  familyViewCards: {
+    fr: 'Un graphique par boîte',
+    en: 'One chart per box',
+    ja: '容器ごとのグラフ',
+  },
+  familyViewCardsShort: {
+    fr: 'Par boîte',
+    en: 'Per box',
+    ja: '容器ごと',
+  },
   familyViewCurves: {
     fr: 'Courbes superposées',
     en: 'Overlaid curves',
     ja: '重ね合わせた曲線',
   },
+  familyViewCurvesShort: {
+    fr: 'Superposées',
+    en: 'Overlaid',
+    ja: '重ね合わせ',
+  },
   familyViewLabel: {
     fr: 'Affichage de la parenté',
     en: 'Lineage view',
     ja: '系譜の表示',
-  },
-  familyViewTimeline: {
-    fr: 'Frise',
-    en: 'Timeline',
-    ja: '年表',
   },
   firstMeasurementOn: {
     fr: 'Premier relevé',
