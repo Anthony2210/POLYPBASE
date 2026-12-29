@@ -1,21 +1,23 @@
-import type { ReactNode } from 'react';
+import { forwardRef, type ReactNode } from 'react';
 import styles from './GroupHeading.module.css';
 
-export default function GroupHeading({
-  as: Heading = 'h2',
-  children,
-  id,
-}: {
-  as?: 'h2' | 'h3';
-  children: ReactNode;
-  id?: string;
-}) {
+const GroupHeading = forwardRef<
+  HTMLHeadingElement,
+  {
+    as?: 'h2' | 'h3';
+    children: ReactNode;
+    id?: string;
+    tabIndex?: number;
+  }
+>(function GroupHeading({ as: Heading = 'h2', children, id, tabIndex }, ref) {
   return (
-    <Heading className={styles.heading} id={id}>
+    <Heading ref={ref} className={styles.heading} id={id} tabIndex={tabIndex}>
       {children}
     </Heading>
   );
-}
+});
+
+export default GroupHeading;
 
 export function GroupHeadingCount({
   children,

@@ -169,12 +169,9 @@ test('inventory A success -> filters B -> B failure keeps stale rows read-only w
   await resolveInventory(harness, 0, inventoryResponse([1]));
   assert.equal(rows(harness).length, 1);
   assert.match(text(harness.tree), /0 polyps/);
-  button(harness.tree, 'boxInventoryEnterSelectionMode').props.onClick();
+  named(harness.tree, 'BoxInventoryRowMenu')[0].props.onAction('qualify');
   harness.flush();
-  selectInventoryBox(harness, 1);
-  button(harness.tree, 'boxInventoryBatchMakeActive').props.onClick();
-  harness.flush();
-  assert.equal(named(harness.tree, 'BoxInventoryBatchModal').length, 1);
+  assert.equal(named(harness.tree, 'BoxLifecycleModal').length, 1);
 
   changeInventoryFilter(harness, 'zoneLabel', '7');
   harness.render(false);
@@ -184,9 +181,8 @@ test('inventory A success -> filters B -> B failure keeps stale rows read-only w
     named(harness.tree, 'BoxInventoryRowMenu')[0].props.disabled,
     true,
   );
-  assert.equal(named(harness.tree, 'BoxInventoryBatchModal').length, 0);
+  assert.equal(named(harness.tree, 'BoxLifecycleModal').length, 0);
   harness.flush();
-  assert.match(text(harness.tree), /boxInventorySelectionClearedByFilters/);
   assert.match(harness.requests[1].url, /limit=24&offset=0.*location=7/);
   harness.requests[1].reject(new harness.ApiError('B failed'));
   await harness.settle();
@@ -210,13 +206,14 @@ test('inventory A success -> filters B -> B failure keeps stale rows read-only w
   await resolveInventory(harness, 2, inventoryResponse([2]));
   assert.equal(rows(harness).length, 1);
   assert.match(rows(harness)[0].props['aria-label'], /BOX-2/);
-  selectInventoryBox(harness, 2);
-  button(harness.tree, 'boxInventoryBatchMakeActive').props.onClick();
+  named(harness.tree, 'BoxInventoryRowMenu')[0].props.onAction('qualify');
   harness.flush();
-  await named(harness.tree, 'BoxInventoryBatchModal')[0].props.onConfirm();
+  await named(harness.tree, 'BoxLifecycleModal')[0].props.onSubmit({
+    action: 'qualify',
+    payload: { target_status: 'active' },
+  });
   assert.equal(mutations.length, 1);
-  assert.deepEqual(Array.from(mutations[0].box_ids), [2]);
-  assert.equal(mutations[0].target_status, 'active');
+  assert.deepEqual(mutations[0], [2, { target_status: 'active' }]);
 });
 
 test('inventory pagination preserves cross-page selection but failed pages cannot run batch actions', async () => {
@@ -224,6 +221,15 @@ test('inventory pagination preserves cross-page selection but failed pages canno
   await resolveInventory(
     harness,
     0,
+    inventoryResponse([1], 25, { next: '?offset=24' }),
+  );
+  // Batch selection lives in the "À traiter" view.
+  named(harness.tree, 'SegmentedControl')[0].props.onChange('todo');
+  harness.flush();
+  assert.match(harness.requests[1].url, /status=pending_review/);
+  await resolveInventory(
+    harness,
+    1,
     inventoryResponse([1], 25, { next: '?offset=24' }),
   );
   button(harness.tree, 'boxInventoryEnterSelectionMode').props.onClick();
@@ -237,8 +243,8 @@ test('inventory pagination preserves cross-page selection but failed pages canno
     true,
   );
   harness.flush();
-  assert.match(harness.requests[1].url, /offset=24/);
-  harness.requests[1].reject(new harness.ApiError('Page failed'));
+  assert.match(harness.requests[2].url, /offset=24/);
+  harness.requests[2].reject(new harness.ApiError('Page failed'));
   await harness.settle();
   const action = button(harness.tree, 'boxInventoryBatchMakeActive');
   assert.equal(action.props.disabled, true);
@@ -251,7 +257,7 @@ test('inventory pagination preserves cross-page selection but failed pages canno
   harness.flush();
   await resolveInventory(
     harness,
-    2,
+    3,
     inventoryResponse([2], 25, { previous: '?offset=0' }),
   );
   selectInventoryBox(harness, 2);

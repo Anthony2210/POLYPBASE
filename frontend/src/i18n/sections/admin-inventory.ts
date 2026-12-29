@@ -239,6 +239,11 @@ export const adminInventory = {
     en: 'Qualification support',
     ja: '状態設定のヒント',
   },
+  boxInventoryQualificationAidEmptyText: {
+    fr: 'Modifiez les critères d’aide à la qualification.',
+    en: 'Adjust the qualification support criteria.',
+    ja: '状態設定のヒント条件を変更してください。',
+  },
   boxInventoryReferenceDate: {
     fr: 'Date de référence',
     en: 'Reference date',
@@ -298,5 +303,25 @@ export const adminInventory = {
     fr: 'Suspectées inactives',
     en: 'Suspected inactive',
     ja: '無効の可能性あり',
+  },
+  boxInventoryTodoCompletedNotice: {
+    fr: 'Toutes les boîtes à traiter ont été traitées.',
+    en: 'All boxes needing action have been handled.',
+    ja: '対応が必要な容器はすべて処理されました。',
+  },
+  boxInventoryViewAll: {
+    fr: 'Toutes les boîtes',
+    en: 'All boxes',
+    ja: 'すべての容器',
+  },
+  boxInventoryViewSwitchLabel: {
+    fr: 'Vue de l’inventaire',
+    en: 'Inventory view',
+    ja: '容器一覧の表示',
+  },
+  boxInventoryViewTodo: {
+    fr: 'À traiter ({count})',
+    en: 'To handle ({count})',
+    ja: '要対応 ({count})',
   },
 };
