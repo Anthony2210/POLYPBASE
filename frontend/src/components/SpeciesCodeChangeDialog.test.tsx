@@ -62,7 +62,7 @@ function makePreview(
         ownership: 'institution_owned',
         action: 'rename',
         reasons: [],
-        box_count: 2,
+        box_count: 3,
       },
       {
         id: 12,
@@ -72,6 +72,15 @@ function makePreview(
         action: 'rename',
         reasons: [],
         box_count: 1,
+      },
+      {
+        id: 13,
+        current_code: 'AAU-NIC-3',
+        proposed_code: 'AUR-NIC-3',
+        ownership: 'institution_owned',
+        action: 'rename',
+        reasons: [],
+        box_count: 0,
       },
     ],
     boxes: [
@@ -90,38 +99,50 @@ function makePreview(
       {
         id: 102,
         strain_id: 11,
-        status: 'inactive',
-        current_local_id: 'AAU-BRE-1.002',
-        proposed_local_id: null,
-        previous_local_id: null,
-        global_id: null,
-        is_merged_alias: true,
-        action: 'unchanged',
-        reasons: ['merged_alias_retained'],
-      },
-      {
-        id: 103,
-        strain_id: 12,
         status: 'active',
-        current_local_id: 'AAU-KOB-2.001',
-        proposed_local_id: 'AUR-KOB-2.001',
+        current_local_id: 'AAU-BRE-1.002',
+        proposed_local_id: 'AUR-BRE-1.002',
         previous_local_id: null,
         global_id: '22222222-2222-4222-8222-222222222222',
         is_merged_alias: false,
         action: 'rename',
         reasons: [],
       },
+      {
+        id: 103,
+        strain_id: 11,
+        status: 'inactive',
+        current_local_id: 'AAU-BRE-1.003',
+        proposed_local_id: 'AUR-BRE-1.003',
+        previous_local_id: null,
+        global_id: '33333333-3333-4333-8333-333333333333',
+        is_merged_alias: false,
+        action: 'rename',
+        reasons: [],
+      },
+      {
+        id: 104,
+        strain_id: 12,
+        status: 'active',
+        current_local_id: 'AAU-KOB-2.001',
+        proposed_local_id: 'AUR-KOB-2.001',
+        previous_local_id: null,
+        global_id: '44444444-4444-4444-8444-444444444444',
+        is_merged_alias: false,
+        action: 'rename',
+        reasons: [],
+      },
     ],
     summary: {
-      strains: 2,
-      strains_to_rename: 2,
+      strains: 3,
+      strains_to_rename: 3,
       strains_blocked: 0,
       strains_unchanged: 0,
-      boxes: 3,
-      boxes_to_rename: 2,
+      boxes: 4,
+      boxes_to_rename: 4,
       boxes_blocked: 0,
-      boxes_unchanged: 1,
-      boxes_missing_global_id: 1,
+      boxes_unchanged: 0,
+      boxes_missing_global_id: 0,
       blockers: 0,
     },
     dependencies: [],
@@ -157,7 +178,7 @@ function makeApplied(
         new_local_id: 'AUR-BRE-1.001',
       },
     ],
-    retained_merged_box_ids: [102],
+    retained_merged_box_ids: [],
     replayed: false,
     ...overrides,
   };
@@ -171,10 +192,32 @@ describe('SpeciesCodeChangeDialog', () => {
     window.sessionStorage.clear();
   });
 
-  it('validates the 3-letter input, shows a feasible preview with folded box list, and confirms with fingerprint', async () => {
+  it('auto-loads preview on 3 valid letters without a Preview button, shows up to 4 boxes with toggle, and confirms with fingerprint', async () => {
     const user = userEvent.setup();
     const onApplied = vi.fn();
-    apiGetMock.mockResolvedValueOnce(makePreview());
+    const fiveBoxesPreview = makePreview({
+      boxes: [
+        ...makePreview().boxes,
+        {
+          id: 105,
+          strain_id: 12,
+          status: 'active',
+          current_local_id: 'AAU-KOB-2.002',
+          proposed_local_id: 'AUR-KOB-2.002',
+          previous_local_id: null,
+          global_id: '55555555-5555-4555-8555-555555555555',
+          is_merged_alias: false,
+          action: 'rename',
+          reasons: [],
+        },
+      ],
+      summary: {
+        ...makePreview().summary,
+        boxes: 5,
+        boxes_to_rename: 5,
+      },
+    });
+    apiGetMock.mockResolvedValueOnce(fiveBoxesPreview);
     const applied = makeApplied();
     apiPostMock.mockResolvedValueOnce(applied);
 
@@ -191,39 +234,38 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
+    const dialog = screen.getByRole('dialog', {
+      name: t('speciesCodeChangeAction'),
+    });
+    expect(dialog.textContent).toContain('Aurelia aurita');
+    expect(dialog.textContent).not.toContain('(AAU)');
+    expect(screen.queryByRole('button', { name: /Prévisualiser/i })).toBeNull();
+
     const input = screen.getByLabelText(
       t('speciesCodeChangeNewLabel'),
     ) as HTMLInputElement;
     expect(document.activeElement).toBe(input);
-    expect(
-      screen.queryByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    ).toBeNull();
 
-    // Empty submission -> required error, no request.
-    await user.click(
-      screen.getByRole('button', { name: t('speciesCodeChangePreviewAction') }),
-    );
-    expect(
-      screen.getByText(t('speciesCodeChangeCodeRequiredError')),
-    ).toBeTruthy();
-    expect(apiGetMock).not.toHaveBeenCalled();
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    expect(confirmButton.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: t('cancel') })).toBeTruthy();
 
-    // Invalid format -> format error, no request.
+    // Non-letter character shows format error and does not call the API.
     await user.type(input, 'A1');
-    await user.click(
-      screen.getByRole('button', { name: t('speciesCodeChangePreviewAction') }),
-    );
     expect(
       screen.getByText(t('speciesCodeChangeCodeFormatError')),
     ).toBeTruthy();
     expect(apiGetMock).not.toHaveBeenCalled();
 
-    // Valid code -> read-only preview.
+    // 2 valid letters do not trigger preview yet.
     await user.clear(input);
-    await user.type(input, 'aur{Enter}');
+    await user.type(input, 'au');
+    expect(apiGetMock).not.toHaveBeenCalled();
 
+    // 3rd valid letter automatically triggers read-only preview.
+    await user.type(input, 'r');
     await waitFor(() => {
       expect(apiGetMock).toHaveBeenCalledWith(
         '/api/admin/institution-species/3/code-change-preview/?proposed_code=AUR',
@@ -231,46 +273,29 @@ describe('SpeciesCodeChangeDialog', () => {
       );
     });
 
-    // Plain summary, example, unchanged count, and 4 consequences.
-    expect(screen.getByText('Changement prévu : AAU → AUR')).toBeTruthy();
     expect(
-      screen.getByText('2 souches et 2 boîtes changeront de code.'),
+      await screen.findByText('5 boîtes et 3 souches changent de code'),
     ).toBeTruthy();
-    expect(
-      screen.getByText('Exemple de boîte : AAU-BRE-1.001 → AUR-BRE-1.001'),
-    ).toBeTruthy();
-    expect(screen.getByText('Inchangés : 0 souches, 1 boîte.')).toBeTruthy();
-    expect(
-      screen.getByText(t('speciesCodeChangeConsequenceOldCodeText')),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(t('speciesCodeChangeConsequenceQrText')),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(t('speciesCodeChangeConsequenceRecordsText')),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(t('speciesCodeChangeConsequenceLabelsText')),
-    ).toBeTruthy();
-
-    // Box list is available but folded by default.
-    const details = document.querySelector('details') as HTMLDetailsElement;
-    expect(details).not.toBeNull();
-    expect(details.open).toBe(false);
-    await user.click(screen.getByText('Afficher les 3 boîtes'));
-    expect(details.open).toBe(true);
+    expect(screen.getByText('AAU-BRE-1.001')).toBeTruthy();
+    expect(screen.getByText('AUR-BRE-1.001')).toBeTruthy();
     expect(screen.getByText('AAU-KOB-2.001')).toBeTruthy();
-    expect(screen.getByText('AUR-KOB-2.001')).toBeTruthy();
+    // 5th box is folded behind "Voir les 5 boîtes".
+    expect(screen.queryByText('AAU-KOB-2.002')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Voir les 5 boîtes' }));
+    expect(screen.getByText('AAU-KOB-2.002')).toBeTruthy();
+    expect(screen.getByText('AUR-KOB-2.002')).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: t('boxHeaderNoteShowLess') }),
+    );
+    expect(screen.queryByText('AAU-KOB-2.002')).toBeNull();
 
-    // Permanent-change notice sits next to the confirm button in the footer.
-    const confirmButton = screen.getByRole('button', {
-      name: t('speciesCodeChangeConfirmAction'),
-    });
+    // Plain grey permanent line is shown and linked via aria-describedby.
+    expect(
+      screen.getByText(t('speciesCodeChangePermanentBoxesNotice')),
+    ).toBeTruthy();
+    expect(confirmButton.disabled).toBe(false);
     expect(confirmButton.getAttribute('aria-describedby')).toBe(
       'species-code-change-permanent-notice',
-    );
-    expect(confirmButton.closest('footer')?.textContent).toContain(
-      t('speciesCodeChangePermanentBoxesNotice'),
     );
 
     // Confirm sends exact fingerprint and valid UUID request_id.
@@ -290,7 +315,70 @@ describe('SpeciesCodeChangeDialog', () => {
     expect(onApplied).toHaveBeenCalledWith(applied);
   });
 
-  it('invalidates the preview as soon as the code input is edited', async () => {
+  it('cancels stale preview requests and ignores late responses during fast typing', async () => {
+    const user = userEvent.setup();
+    let resolveFirst!: (value: SpeciesCodeChangePreview) => void;
+    let firstSignal: AbortSignal | undefined;
+    let resolveSecond!: (value: SpeciesCodeChangePreview) => void;
+
+    apiGetMock
+      .mockImplementationOnce(
+        (_path: string, options?: { signal?: AbortSignal }) => {
+          firstSignal = options?.signal;
+          return new Promise<SpeciesCodeChangePreview>((resolve) => {
+            resolveFirst = resolve;
+          });
+        },
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<SpeciesCodeChangePreview>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    render(
+      <SpeciesCodeChangeDialog
+        organizationId={1}
+        profileId={3}
+        speciesName="Aurelia aurita"
+        currentCode="AAU"
+        t={t}
+        onClose={vi.fn()}
+        onApplied={vi.fn()}
+        onReload={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByLabelText(t('speciesCodeChangeNewLabel'));
+    await user.type(input, 'AUR');
+    expect(apiGetMock).toHaveBeenCalledTimes(1);
+    expect(firstSignal?.aborted).toBe(false);
+
+    // Edit immediately while first request is still pending.
+    await user.clear(input);
+    expect(firstSignal?.aborted).toBe(true);
+    await user.type(input, 'DEF');
+    expect(apiGetMock).toHaveBeenCalledTimes(2);
+
+    // Late resolution from the first request must be ignored.
+    resolveFirst(
+      makePreview({
+        proposed_code: 'AUR',
+        summary: { ...makePreview().summary, boxes_to_rename: 1 },
+      }),
+    );
+    await Promise.resolve();
+    expect(screen.queryByText(/1 boîte et 3 souches/)).toBeNull();
+
+    // Second request resolves and renders.
+    resolveSecond(makePreview({ proposed_code: 'DEF' }));
+    expect(
+      await screen.findByText('4 boîtes et 3 souches changent de code'),
+    ).toBeTruthy();
+  });
+
+  it('invalidates the preview and disables confirm as soon as the code input is edited', async () => {
     const user = userEvent.setup();
     apiGetMock.mockResolvedValueOnce(makePreview());
 
@@ -308,25 +396,22 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
-    expect(
-      await screen.findByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    ).toBeTruthy();
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(confirmButton.disabled).toBe(false));
 
     const input = screen.getByLabelText(t('speciesCodeChangeNewLabel'));
-    await user.type(input, '{Backspace}B');
+    await user.type(input, '{Backspace}');
 
+    expect(confirmButton.disabled).toBe(true);
     expect(
-      screen.queryByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
+      screen.queryByText('4 boîtes et 3 souches changent de code'),
     ).toBeNull();
-    expect(screen.queryByText('Changement prévu : AAU → AUR')).toBeNull();
     expect(apiPostMock).not.toHaveBeenCalled();
   });
 
-  it('renders blocked reasons with concerned codes, safe generic fallback for unknown codes, and no confirm button', async () => {
+  it('renders short red blocked text with concerned codes, safe generic fallback for unknown codes, and disabled confirm button', async () => {
     apiGetMock.mockResolvedValueOnce(
       makePreview({
         feasible: false,
@@ -345,6 +430,39 @@ describe('SpeciesCodeChangeDialog', () => {
             identifier: 'AUR-BRE-1.009',
           },
         ],
+      }),
+    );
+
+    render(
+      <SpeciesCodeChangeDialog
+        organizationId={1}
+        profileId={3}
+        speciesName="Aurelia aurita"
+        currentCode="AAU"
+        initialProposedCode="CAN"
+        t={t}
+        onClose={vi.fn()}
+        onApplied={vi.fn()}
+        onReload={vi.fn()}
+      />,
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(
+      'Déjà utilisé par Cassiopea andromeda.',
+    );
+    expect(alert.textContent).toContain('AUR-BRE-1.001');
+    expect(alert.textContent).toContain('AUR-BRE-1.009');
+    expect(alert.textContent).not.toContain('pr236_future_blocker_code');
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    expect(confirmButton.disabled).toBe(true);
+  });
+
+  it('shows safe generic text for unknown warnings on a feasible preview', async () => {
+    apiGetMock.mockResolvedValueOnce(
+      makePreview({
         warnings: [{ code: 'pr236_future_warning_code' }],
       }),
     );
@@ -363,19 +481,9 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Cassiopea andromeda');
-    expect(alert.textContent).toContain('AUR-BRE-1.001');
-    expect(alert.textContent).toContain('AUR-BRE-1.009');
-    expect(alert.textContent).not.toContain('pr236_future_blocker_code');
     expect(
-      screen.getByText(t('speciesCodeChangeWarningUnknownWarning')),
+      await screen.findByText(t('speciesCodeChangeWarningUnknownWarning')),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    ).toBeNull();
   });
 
   it('on 409 plan_changed asks to review the new preview and never re-applies silently', async () => {
@@ -413,27 +521,22 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    );
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(confirmButton.disabled).toBe(false));
+    await user.click(confirmButton);
 
     expect(
       await screen.findByText(t('speciesCodeChangePlanChangedError')),
     ).toBeTruthy();
-    // Refreshed preview automatically, but POST was only called once (never re-applied silently).
     await waitFor(() => {
       expect(apiGetMock).toHaveBeenCalledTimes(2);
     });
     expect(apiPostMock).toHaveBeenCalledTimes(1);
 
-    // Explicit second confirm sends the NEW fingerprint.
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    );
+    await waitFor(() => expect(confirmButton.disabled).toBe(false));
+    await user.click(confirmButton);
     await waitFor(() => {
       expect(apiPostMock).toHaveBeenCalledTimes(2);
       expect(apiPostMock).toHaveBeenLastCalledWith(
@@ -467,11 +570,11 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    );
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(confirmButton.disabled).toBe(false));
+    await user.click(confirmButton);
 
     expect(
       await screen.findByText(t('speciesCodeChangeBusyError')),
@@ -509,11 +612,11 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    );
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(confirmButton.disabled).toBe(false));
+    await user.click(confirmButton);
 
     expect(
       await screen.findByRole('button', {
@@ -527,8 +630,7 @@ describe('SpeciesCodeChangeDialog', () => {
       expected_plan_fingerprint: string;
     };
 
-    // Simulate closing the dialog or resizing the window below 1024px (unmount)
-    // and later reopening it (even after a full memory reset / reload).
+    // Simulate closing the dialog or resizing below 1024px (unmount), then reopening.
     unmount();
     resetSpeciesCodeChangeAttemptStore();
 
@@ -573,7 +675,7 @@ describe('SpeciesCodeChangeDialog', () => {
     });
   });
 
-  it('on 409 blocked from apply shows the returned blockers and removes confirm button', async () => {
+  it('on 409 blocked from apply shows the returned blockers and disables confirm button', async () => {
     const user = userEvent.setup();
     apiGetMock.mockResolvedValueOnce(makePreview());
     apiPostMock.mockRejectedValueOnce(
@@ -602,22 +704,18 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
-    await user.click(
-      await screen.findByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    );
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(confirmButton.disabled).toBe(false));
+    await user.click(confirmButton);
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('AAU-BRE-1.001');
-    expect(
-      screen.queryByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    ).toBeNull();
+    expect(confirmButton.disabled).toBe(true);
   });
 
-  it('shows forbidden message on 403 preview without offering confirm', async () => {
+  it('shows forbidden message on 403 preview and keeps confirm disabled', async () => {
     apiGetMock.mockRejectedValueOnce(new ApiError(403, 'Forbidden'));
 
     render(
@@ -637,19 +735,19 @@ describe('SpeciesCodeChangeDialog', () => {
     expect(
       await screen.findByText(t('speciesCodeChangeForbidden')),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', {
-        name: t('speciesCodeChangeConfirmAction'),
-      }),
-    ).toBeNull();
+    const confirmButton = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    expect(confirmButton.disabled).toBe(true);
     expect(
       screen.queryByText(t('speciesCodeChangePermanentBoxesNotice')),
     ).toBeNull();
   });
 
-  it('shows the permanent notice for strains-only renames and omits it when 0 strains and 0 boxes change', async () => {
+  it('adapts summary and permanent notice for strains-only and 0-strain/0-box renames', async () => {
     apiGetMock.mockResolvedValueOnce(
       makePreview({
+        strains: [makePreview().strains[0]],
         boxes: [],
         summary: {
           ...makePreview().summary,
@@ -676,12 +774,12 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
-    const confirmStrains = await screen.findByRole('button', {
-      name: t('speciesCodeChangeConfirmAction'),
-    });
-    expect(confirmStrains.closest('footer')?.textContent).toContain(
-      t('speciesCodeChangePermanentStrainsNotice'),
-    );
+    expect(await screen.findByText('1 souche change de code')).toBeTruthy();
+    expect(screen.getByText('AAU-BRE-1')).toBeTruthy();
+    expect(screen.getByText('AUR-BRE-1')).toBeTruthy();
+    expect(
+      screen.getByText(t('speciesCodeChangePermanentStrainsNotice')),
+    ).toBeTruthy();
     first.unmount();
 
     apiGetMock.mockResolvedValueOnce(
@@ -713,9 +811,13 @@ describe('SpeciesCodeChangeDialog', () => {
       />,
     );
 
-    const confirmEmpty = await screen.findByRole('button', {
-      name: t('speciesCodeChangeConfirmAction'),
-    });
+    expect(
+      await screen.findByText(t('speciesCodeChangeRenameNoneSummary')),
+    ).toBeTruthy();
+    const confirmEmpty = screen.getByRole('button', {
+      name: t('speciesCodeChangeAction'),
+    }) as HTMLButtonElement;
+    expect(confirmEmpty.disabled).toBe(false);
     expect(confirmEmpty.getAttribute('aria-describedby')).toBeNull();
     expect(
       screen.queryByText(t('speciesCodeChangePermanentBoxesNotice')),

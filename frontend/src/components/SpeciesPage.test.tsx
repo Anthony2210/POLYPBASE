@@ -46,12 +46,20 @@ import {
 import SpeciesPage from './SpeciesPage';
 
 let desktopMatch = false;
-const matchMediaListeners = new Set<(event: MediaQueryListEvent) => void>();
+let phoneMatch = false;
+const desktopListeners = new Set<(event: MediaQueryListEvent) => void>();
+const phoneListeners = new Set<(event: MediaQueryListEvent) => void>();
 
 function setDesktopMatch(matches: boolean) {
   desktopMatch = matches;
   const event = { matches } as MediaQueryListEvent;
-  for (const listener of matchMediaListeners) listener(event);
+  for (const listener of desktopListeners) listener(event);
+}
+
+function setPhoneMatch(matches: boolean) {
+  phoneMatch = matches;
+  const event = { matches } as MediaQueryListEvent;
+  for (const listener of phoneListeners) listener(event);
 }
 
 beforeAll(() => {
@@ -59,20 +67,24 @@ beforeAll(() => {
     writable: true,
     value: (query: string) => ({
       get matches() {
-        return query.includes('1024px') ? desktopMatch : false;
+        if (query.includes('1024px')) return desktopMatch;
+        if (query.includes('759px')) return phoneMatch;
+        return false;
       },
       media: query,
       addEventListener: (
         _type: string,
         listener: (event: MediaQueryListEvent) => void,
       ) => {
-        if (query.includes('1024px')) matchMediaListeners.add(listener);
+        if (query.includes('1024px')) desktopListeners.add(listener);
+        if (query.includes('759px')) phoneListeners.add(listener);
       },
       removeEventListener: (
         _type: string,
         listener: (event: MediaQueryListEvent) => void,
       ) => {
-        matchMediaListeners.delete(listener);
+        desktopListeners.delete(listener);
+        phoneListeners.delete(listener);
       },
     }),
   });
@@ -247,23 +259,111 @@ function renderPage({
   );
 }
 
+function readHeaderFields() {
+  const fields = document.querySelector('.species-page-fields');
+  if (!fields) return [];
+  return [...fields.querySelectorAll('dt')].map((dt) => [
+    dt.textContent,
+    dt.nextElementSibling?.textContent,
+  ]);
+}
+
+async function openMoreMenu(user: ReturnType<typeof userEvent.setup>) {
+  const trigger = await screen.findByRole('button', {
+    name: /Plus d’actions Aurelia aurita/,
+  });
+  await user.click(trigger);
+  return trigger;
+}
+
 describe('SpeciesPage (member-facing species page)', () => {
-  it('renders the header with name and code on one line and the counts line', async () => {
+  it('renders the SheetHeader with scientific name, code below, counts fields, and WoRMS link', async () => {
+    setDesktopMatch(true);
+    setPhoneMatch(false);
     renderPage();
     const title = await screen.findByRole('heading', { level: 1 });
-    expect(title.textContent).toBe('Aurelia aurita AAU');
-    expect(
-      screen.queryByRole('heading', { name: 'Souches et boîtes' }),
-    ).toBeNull();
-    const summary = document.querySelector('.species-page-summary');
-    expect(summary?.textContent).toContain(
-      '2 souches, 3 boîtes dont 2 actives',
+    expect(title.textContent).toBe('Aurelia aurita');
+    expect(document.querySelector('.species-page-code')?.textContent).toBe(
+      'AAU',
     );
-    // The recorded WoRMS reference stays a plain external link.
-    const worms = screen.getByRole('link', { name: /WoRMS 135199/ });
+    expect(readHeaderFields()).toEqual([
+      ['Souches', '2'],
+      ['Boîtes actives', '2'],
+      ['Boîtes inactives', '1'],
+      ['WoRMS', '135199'],
+    ]);
+    const worms = screen.getByRole('link', { name: '135199' });
     expect(worms.getAttribute('href')).toBe(
       'https://www.marinespecies.org/aphia.php?p=taxdetails&id=135199',
     );
+    expect(worms.getAttribute('target')).toBe('_blank');
+    setDesktopMatch(false);
+  });
+
+  it('displays 0 for active/inactive boxes and omits box totals when null', async () => {
+    const zeroView = renderPage({
+      detail: makeDetail({
+        strain_count: 1,
+        box_count: 0,
+        active_box_count: 0,
+      }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    expect(readHeaderFields()).toEqual([
+      ['Souches', '1'],
+      ['Boîtes actives', '0'],
+      ['Boîtes inactives', '0'],
+      ['WoRMS', '135199'],
+    ]);
+    zeroView.unmount();
+
+    renderPage({
+      detail: makeDetail({
+        box_count: null as unknown as number,
+        active_box_count: null as unknown as number,
+      }),
+    });
+    await screen.findByRole('heading', { level: 1 });
+    expect(readHeaderFields()).toEqual([
+      ['Souches', '2'],
+      ['WoRMS', '135199'],
+    ]);
+  });
+
+  it('sets responsive SheetHeader layout across desktop, tablet, and phone', async () => {
+    setDesktopMatch(true);
+    setPhoneMatch(false);
+    const desktop = renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    expect(
+      document
+        .querySelector('header[data-layout]')
+        ?.getAttribute('data-layout'),
+    ).toBe('desktop');
+    desktop.unmount();
+
+    setDesktopMatch(false);
+    setPhoneMatch(false);
+    const tablet = renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    expect(
+      document
+        .querySelector('header[data-layout]')
+        ?.getAttribute('data-layout'),
+    ).toBe('tablet');
+    tablet.unmount();
+
+    setDesktopMatch(false);
+    setPhoneMatch(true);
+    const phone = renderPage();
+    await screen.findByRole('heading', { level: 1 });
+    expect(
+      document
+        .querySelector('header[data-layout]')
+        ?.getAttribute('data-layout'),
+    ).toBe('phone');
+    phone.unmount();
+    setPhoneMatch(false);
   });
 
   it('shows strain code, country and location provenance and acquisition type', async () => {
@@ -410,7 +510,7 @@ describe('SpeciesPage (member-facing species page)', () => {
     expect(screen.getByText('France, Lieu inconnu')).toBeTruthy();
   });
 
-  it('keeps the existing table headers, links, scientific values and action cell', async () => {
+  it('keeps the existing strain table headers, links, scientific values and action cell unchanged', async () => {
     renderPage();
     await screen.findByRole('link', { name: 'AAU-ATL-1.001' });
     const t = createTranslator('fr');
@@ -447,7 +547,7 @@ describe('SpeciesPage (member-facing species page)', () => {
     ).toHaveLength(3);
   });
 
-  it('shows no action button for a reader capability payload', async () => {
+  it('shows no action button and hides the menu for a reader capability payload', async () => {
     renderPage({ detail: makeDetail({ capabilities: capabilities() }) });
     await screen.findByRole('heading', { level: 1 });
     await waitFor(() =>
@@ -457,9 +557,8 @@ describe('SpeciesPage (member-facing species page)', () => {
     expect(
       screen.queryByRole('button', { name: 'Ajouter une souche' }),
     ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'Nom scientifique et WoRMS' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Plus d’actions/ })).toBeNull();
+    expect(document.querySelector('.species-page-actions')).toBeNull();
   });
 
   it('shows "Nouvelle boîte" per usable strain only when can_add_box is true', async () => {
@@ -497,7 +596,9 @@ describe('SpeciesPage (member-facing species page)', () => {
     expect(screen.queryByRole('button', { name: /Nouvelle boîte/ })).toBeNull();
   });
 
-  it('shows both header actions for an admin capability payload, in the secondary-button style', async () => {
+  it('shows Ajouter une souche and the horizontal more menu with permitted admin actions', async () => {
+    setDesktopMatch(true);
+    const user = userEvent.setup();
     renderPage({
       detail: makeDetail({
         capabilities: capabilities({
@@ -511,25 +612,30 @@ describe('SpeciesPage (member-facing species page)', () => {
     });
     await screen.findByRole('heading', { level: 1 });
     const addStrain = screen.getByRole('button', {
-      name: /Ajouter une souche/,
-    });
-    const editSpecies = screen.getByRole('button', {
-      name: /Nom scientifique et WoRMS/,
+      name: 'Ajouter une souche',
     });
     expect(addStrain.className).toContain('secondary-button');
-    expect(editSpecies.className).toContain('secondary-button');
-    expect(addStrain.querySelector('svg')).toBeNull();
-    expect(editSpecies.querySelector('svg')).toBeNull();
-    // The actions sit in the header's right-side action area.
     expect(addStrain.closest('.species-page-actions')).not.toBeNull();
-    expect(editSpecies.closest('.species-page-actions')).not.toBeNull();
+
+    const trigger = await openMoreMenu(user);
+    expect(trigger.closest('.species-header-more')).not.toBeNull();
+    const items = screen
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+    expect(items).toEqual([
+      'Modifier le nom',
+      'Changer le code',
+      'Vérifier sur WoRMS',
+    ]);
+
     // "Nouvelle boîte" stays per strain.
     expect(
       screen.getAllByRole('button', { name: /Nouvelle boîte/ }).length,
     ).toBe(2);
+    setDesktopMatch(false);
   });
 
-  it('technician capabilities show only the per-strain box action, no header actions', async () => {
+  it('technician capabilities show only the per-strain box action, no header actions or menu', async () => {
     renderPage({
       detail: makeDetail({ capabilities: capabilities({ can_add_box: true }) }),
       onCreateBox: vi.fn(),
@@ -544,9 +650,7 @@ describe('SpeciesPage (member-facing species page)', () => {
     expect(
       screen.queryByRole('button', { name: /Ajouter une souche/ }),
     ).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: /Nom scientifique et WoRMS/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Plus d’actions/ })).toBeNull();
     expect(document.querySelector('.species-page-actions')).toBeNull();
   });
 
@@ -618,8 +722,9 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
     renderPage({ detail: makeDetail({ capabilities: admin }) });
     responses[CHECK] = check;
     const user = userEvent.setup();
+    await openMoreMenu(user);
     await user.click(
-      await screen.findByRole('button', { name: 'Vérifier sur WoRMS' }),
+      await screen.findByRole('menuitem', { name: 'Vérifier sur WoRMS' }),
     );
     return user;
   }
@@ -627,10 +732,10 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
   it('is offered only to an Admin on a species with a WoRMS reference', async () => {
     const view = renderPage();
     await screen.findByRole('heading', { level: 1 });
-    expect(
-      screen.queryByRole('button', { name: 'Vérifier sur WoRMS' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Plus d’actions/ })).toBeNull();
     view.unmount();
+
+    const user = userEvent.setup();
     renderPage({
       detail: makeDetail({
         capabilities: admin,
@@ -638,9 +743,9 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
         worms_url: null,
       }),
     });
-    await screen.findByRole('heading', { level: 1 });
+    await openMoreMenu(user);
     expect(
-      screen.queryByRole('button', { name: 'Vérifier sur WoRMS' }),
+      screen.queryByRole('menuitem', { name: 'Vérifier sur WoRMS' }),
     ).toBeNull();
   });
 
@@ -685,7 +790,6 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
       ['Nom enregistré', 'Aurelia aurita'],
       ['Nom accepté par WoRMS', 'Aurelia coerulea'],
     ]);
-    // Nothing is written by the check itself.
     expect(apiPost).not.toHaveBeenCalled();
 
     await user.click(
@@ -707,7 +811,6 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
     const reads = apiGet.mock.calls.filter(
       ([path]) => path === '/api/species/7/',
     ).length;
-    // The footer button; the heading also has an icon close button.
     const closes = screen.getAllByRole('button', { name: 'Fermer' });
     await user.click(closes[closes.length - 1]);
     await waitFor(() =>
@@ -794,13 +897,13 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
     const { ApiError, apiGet } = await client();
     renderPage({ detail: makeDetail({ capabilities: admin }) });
     const user = userEvent.setup();
-    const button = await screen.findByRole('button', {
-      name: 'Vérifier sur WoRMS',
-    });
     apiGet.mockRejectedValueOnce(
       new ApiError(503, 'down', { code: 'worms_reference_unavailable' }),
     );
-    await user.click(button);
+    await openMoreMenu(user);
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Vérifier sur WoRMS' }),
+    );
     expect(
       await screen.findByText(
         'WoRMS ne répond pas pour le moment. Rien n’a été modifié.',
@@ -833,7 +936,7 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
     expect(screen.getByRole('button', { name: 'Recharger' })).toBeTruthy();
   });
 
-  it('lists previous names in the header', async () => {
+  it('keeps previous names visible in the header footer when present', async () => {
     renderPage({
       detail: makeDetail({
         scientific_name: 'Aurelia coerulea',
@@ -847,10 +950,9 @@ describe('SpeciesPage WoRMS check (Admin, one species)', () => {
       }),
     });
     await screen.findByRole('heading', { level: 1 });
-    const line = [...document.querySelectorAll('.species-page-summary')].map(
-      (node) => node.textContent,
-    );
-    expect(line).toContain('Anciens noms : Aurelia aurita');
+    expect(
+      document.querySelector('.species-page-previous-names')?.textContent,
+    ).toBe('Anciens noms : Aurelia aurita');
   });
 });
 
@@ -954,13 +1056,14 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
   }
 
   it('hides Change code for non-Admin and on non-desktop layouts', async () => {
+    const user = userEvent.setup();
     setDesktopMatch(false);
     const nonDesktop = renderPage({
       detail: makeDetail({ capabilities: admin }),
     });
-    await screen.findByRole('heading', { level: 1 });
+    await openMoreMenu(user);
     expect(
-      screen.queryByRole('button', { name: 'Changer le code' }),
+      screen.queryByRole('menuitem', { name: 'Changer le code' }),
     ).toBeNull();
     nonDesktop.unmount();
 
@@ -969,14 +1072,33 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
       detail: makeDetail({ capabilities: capabilities({ can_add_box: true }) }),
     });
     await screen.findByRole('heading', { level: 1 });
-    expect(
-      screen.queryByRole('button', { name: 'Changer le code' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Plus d’actions/ })).toBeNull();
     tech.unmount();
     setDesktopMatch(false);
   });
 
-  it('applies a code change from the species page, refreshes species/boxes, notifies App, and shows confirmation', async () => {
+  it('returns keyboard focus to the more-menu trigger when the dialog closes', async () => {
+    resetSpeciesCodeChangeAttemptStore();
+    window.sessionStorage.clear();
+    setDesktopMatch(true);
+    const user = userEvent.setup();
+
+    renderPage({ detail: makeDetail({ capabilities: admin }) });
+    const trigger = await openMoreMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Changer le code' }));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Changer le code' }),
+    ).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(document.activeElement).toBe(trigger);
+    setDesktopMatch(false);
+  });
+
+  it('applies a code change from the menu, refreshes species/boxes, notifies App, and shows short confirmation', async () => {
     resetSpeciesCodeChangeAttemptStore();
     window.sessionStorage.clear();
     setDesktopMatch(true);
@@ -992,12 +1114,15 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
     responses[PREVIEW_PATH] = previewPayload;
 
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('button', { name: 'Changer le code' }),
-    );
-    await user.type(
-      screen.getByLabelText('Nouveau code (3 lettres)'),
-      'AUR{Enter}',
+    await openMoreMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Changer le code' }));
+    await user.type(screen.getByLabelText('Nouveau code (3 lettres)'), 'AUR');
+
+    const submitButton = await screen.findByRole('button', {
+      name: 'Changer le code',
+    });
+    await waitFor(() =>
+      expect((submitButton as HTMLButtonElement).disabled).toBe(false),
     );
 
     const detailReadsBefore = apiGet.mock.calls.filter(
@@ -1007,9 +1132,7 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
       ([path]) => path === '/api/species/7/boxes/?view=table',
     ).length;
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Appliquer le changement' }),
-    );
+    await user.click(submitButton);
 
     await waitFor(() => {
       expect(onSpeciesCodeChanged).toHaveBeenCalledWith(appliedPayload);
@@ -1023,9 +1146,7 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
       ).toBe(boxReadsBefore + 1);
     });
 
-    expect(
-      await screen.findByText(/Code d’espèce changé : AAU → AUR/),
-    ).toBeTruthy();
+    expect(await screen.findByText('Code changé : AAU → AUR')).toBeTruthy();
     setDesktopMatch(false);
   });
 
@@ -1081,8 +1202,9 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
     };
 
     const user = userEvent.setup();
+    await openMoreMenu(user);
     await user.click(
-      await screen.findByRole('button', { name: 'Vérifier sur WoRMS' }),
+      screen.getByRole('menuitem', { name: 'Vérifier sur WoRMS' }),
     );
     await user.click(
       await screen.findByRole('button', { name: 'Mettre à jour le nom' }),
@@ -1095,7 +1217,7 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
 
     // Prefilled dialog opens and previews read-only; no second POST happened.
     expect(
-      await screen.findByText('Changement prévu : AAU → ACO'),
+      await screen.findByText('1 boîte et 1 souche changent de code'),
     ).toBeTruthy();
     expect(apiPost).toHaveBeenCalledTimes(1);
     setDesktopMatch(false);
@@ -1123,16 +1245,16 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
     responses[PREVIEW_PATH] = previewPayload;
 
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('button', { name: 'Changer le code' }),
+    await openMoreMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Changer le code' }));
+    await user.type(screen.getByLabelText('Nouveau code (3 lettres)'), 'AUR');
+    const submitButton = await screen.findByRole('button', {
+      name: 'Changer le code',
+    });
+    await waitFor(() =>
+      expect((submitButton as HTMLButtonElement).disabled).toBe(false),
     );
-    await user.type(
-      screen.getByLabelText('Nouveau code (3 lettres)'),
-      'AUR{Enter}',
-    );
-    await user.click(
-      await screen.findByRole('button', { name: 'Appliquer le changement' }),
-    );
+    await user.click(submitButton);
 
     // Window resizes below desktop -> dialog unmounts while POST is still in flight.
     setDesktopMatch(false);
@@ -1145,8 +1267,6 @@ describe('SpeciesPage AAA code change (Admin, desktop only)', () => {
     await waitFor(() => {
       expect(onSpeciesCodeChanged).toHaveBeenCalledWith(appliedPayload);
     });
-    expect(
-      await screen.findByText(/Code d’espèce changé : AAU → AUR/),
-    ).toBeTruthy();
+    expect(await screen.findByText('Code changé : AAU → AUR')).toBeTruthy();
   });
 });

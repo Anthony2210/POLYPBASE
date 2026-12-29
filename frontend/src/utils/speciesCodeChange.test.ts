@@ -207,7 +207,7 @@ describe('speciesCodeChange blocker, warning, and example helpers', () => {
     );
 
     expect(formatted.map((item) => item.message)).toEqual([
-      'This code is already assigned to Cassiopea andromeda in this institution.',
+      'Already used by Cassiopea andromeda.',
       'Box code already used in another institution: AUR-BRE-1.001, AUR-BRE-1.002.',
       'A constraint prevents this change for: AUR-BRE-1.003.',
       'A constraint prevents this change for now.',
