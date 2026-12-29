@@ -81,6 +81,7 @@ import TabletQrScannerModal from './components/TabletQrScannerModal';
 import { useIsDesktopApp } from './hooks/useIsDesktopApp';
 import { useIsPhoneLayout } from './hooks/useIsPhoneLayout';
 import { useIsTabletLayout } from './hooks/useIsTabletLayout';
+import { useProfilePhoto } from './hooks/useProfilePhoto';
 import { useRecentBoxLimit } from './hooks/useRecentBoxLimit';
 import type {
   BiologicalMeasurement,
@@ -474,6 +475,7 @@ export default function App() {
     route.boxCode != null || route.boxId != null || route.globalBoxId != null;
   const isSpeciesRoute = route.speciesId != null;
   const isZoneRoute = activeTab === 'zones' && route.zoneId != null;
+  const profilePhoto = useProfilePhoto(data.profile?.id ?? null);
   const language = getLanguage(data.profile);
   const t = useMemo(() => createTranslator(language), [language]);
   const { confirmAction, confirmActionModal } = useConfirmAction();
@@ -3918,6 +3920,7 @@ export default function App() {
           <PhoneBottomNavigation
             activeTab={activeTab}
             identity={data.profile}
+            profilePhotoUrl={profilePhoto.url}
             t={t}
             onOpenQr={() => setIsPhoneQrOpen(true)}
             onSelectTab={openTab}
@@ -3929,6 +3932,7 @@ export default function App() {
             variant={isTabletLayout ? 'rail' : 'sidebar'}
             isCollapsed={isEffectiveCollapsed}
             identity={data.profile}
+            profilePhotoUrl={profilePhoto.url}
             t={t}
             onSelectTab={openTab}
             onToggleCollapsed={isDesktopApp ? toggleSidebar : undefined}
@@ -4430,6 +4434,7 @@ export default function App() {
                   <ProfileView
                     isLoading={isLoading}
                     labels={getProfileLabels(t)}
+                    photo={profilePhoto}
                     profile={data.profile}
                     onLogout={logoutCurrentUser}
                     onUpdatePreferences={updateProfilePreferences}

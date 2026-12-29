@@ -358,6 +358,160 @@
       "source_sha256": "c27276e1e06a2aba2d3379af77e41f569a46790f271ac9ebf5b895306d71471f"
     }
   },
+  "profilePhotoChange": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a5abbe464a613b505a6176cb85561fc314f14ebdceb948d675ed4391585417c5"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a5abbe464a613b505a6176cb85561fc314f14ebdceb948d675ed4391585417c5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c5fbcb8b00ea0d6e1e5bac2c065bb877192271ee9f39e9818dfe43b73d5aec16"
+    }
+  },
+  "profilePhotoCropHint": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "735e080352887607f5cc1e5ab7b692f7106fed723be2e466efd125caa8ccd78d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "735e080352887607f5cc1e5ab7b692f7106fed723be2e466efd125caa8ccd78d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c4fcf640444b23d4e2ab441920fbbe025fafc6d014e0ef3fc0a7704f76f5af6e"
+    }
+  },
+  "profilePhotoCropLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "90726a3c96d9cbb91203700c7df8619db7ace7fca64ba05b10c3f7a3087589b5"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "90726a3c96d9cbb91203700c7df8619db7ace7fca64ba05b10c3f7a3087589b5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "21c501aeca5cc2a6d706d52118cdb7638735ee0673412385c5142fb678e3e59f"
+    }
+  },
+  "profilePhotoCropTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a70cfbb7f61b3798fa00e3f57e2fd6ff0e12f8ad29d89729dbdf9c2625eb92e7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a70cfbb7f61b3798fa00e3f57e2fd6ff0e12f8ad29d89729dbdf9c2625eb92e7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b54966567e6cc28a1bad487164d54732e080bc1960189fc814599a8c6049e15"
+    }
+  },
+  "profilePhotoLoadError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c4737ad20df90659361050c8e4968fb7aa3ed82b5860a25af973016ece33ae2e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c4737ad20df90659361050c8e4968fb7aa3ed82b5860a25af973016ece33ae2e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2eef48951fc999d4efb98ae9bfb77496470f1ef627f8e100edaf981b83a10545"
+    }
+  },
+  "profilePhotoRemove": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "41e22ed93372748ec6f28cb0080868958a1b860f6c0e1bf0405c636d72a9d7d6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "41e22ed93372748ec6f28cb0080868958a1b860f6c0e1bf0405c636d72a9d7d6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
+    }
+  },
+  "profilePhotoRemoveError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "146bc60540bb7b1cc23c9416e196d493957cdd110701743ac484167c19259ecc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "146bc60540bb7b1cc23c9416e196d493957cdd110701743ac484167c19259ecc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fdd44f76fee3024066bcb9fc7cd76eb9add3033901cf87f2eab7a5959066461c"
+    }
+  },
+  "profilePhotoSaveError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "662546bb8241c86076d45bf5c672b0bfbb6d5709cb46dc56c82328f827174c24"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "662546bb8241c86076d45bf5c672b0bfbb6d5709cb46dc56c82328f827174c24"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6a1a7b1f8ac1cb5eb4a260d852093d8cd44720104bf598b4f487d5f75db95c8f"
+    }
+  },
+  "profilePhotoTooLargeError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6abc5a159dc155e1a68be239c220939b361e331adb55a5b10cb86397fb8183d3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6abc5a159dc155e1a68be239c220939b361e331adb55a5b10cb86397fb8183d3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8b80ecc164362ad2bf3abfb295b4b1160c7360b11fe87b9ea08765cff980cdec"
+    }
+  },
+  "profilePhotoUnreadableError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f2cad1ca61da267b2aa0f5449f08fb43508a11cc540525e15ebd87ff74484756"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f2cad1ca61da267b2aa0f5449f08fb43508a11cc540525e15ebd87ff74484756"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "be1f2b4d08c4d3e528eb77ece215374afb83c7858d367dc549e0ae84e8872e17"
+    }
+  },
+  "profilePhotoZoom": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070"
+    }
+  },
   "profilePreferences": {
     "fr": {
       "status": "validated",

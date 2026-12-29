@@ -49,6 +49,13 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
   };
 }
 
+const noPhoto = {
+  status: 'ready' as const,
+  url: null,
+  changePhoto: vi.fn(),
+  retryPhoto: vi.fn(),
+};
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ProfileView', () => {
@@ -68,6 +75,7 @@ describe('ProfileView', () => {
           isLoading={false}
           labels={getProfileLabels(t)}
           profile={account}
+          photo={noPhoto}
           onLogout={vi.fn()}
           onUpdatePreferences={vi.fn()}
           t={t}
@@ -99,6 +107,7 @@ describe('ProfileView', () => {
         isLoading={false}
         labels={getProfileLabels(t)}
         profile={makeProfile()}
+        photo={noPhoto}
         onLogout={onLogout}
         onUpdatePreferences={onUpdatePreferences}
         t={t}

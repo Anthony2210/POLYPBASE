@@ -2,8 +2,12 @@
   "version": 1,
   "groups": [
     {
-      "keys": ["speciesCreateRemoveReference", "zoneSheetRemoveProbe"],
-      "reason": "Japanese distinguishes clearing a taxonomy reference from ending a probe assignment."
+      "keys": [
+        "profilePhotoRemove",
+        "speciesCreateRemoveReference",
+        "zoneSheetRemoveProbe"
+      ],
+      "reason": "Japanese distinguishes deleting a profile photo, clearing a taxonomy reference, and ending a probe assignment."
     },
     {
       "keys": ["account", "auditAccountStatus", "auditObjectAccount"],

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './UserBadge.module.css';
 
@@ -18,13 +20,21 @@ export default function UserBadge({
   imageUrl,
   className,
 }: UserBadgeProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
   return (
     <span
       className={className ? `${styles.badge} ${className}` : styles.badge}
       aria-hidden="true"
     >
-      {imageUrl ? (
-        <img className={styles.photo} src={imageUrl} alt="" />
+      {imageUrl && imageUrl !== failedUrl ? (
+        <img
+          key={imageUrl}
+          className={styles.photo}
+          src={imageUrl}
+          alt=""
+          onError={() => setFailedUrl(imageUrl)}
+        />
       ) : initials ? (
         <span className={styles.initials}>{initials}</span>
       ) : (

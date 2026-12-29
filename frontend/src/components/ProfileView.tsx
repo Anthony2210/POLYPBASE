@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import type { ProfilePhotoResource } from '../hooks/useProfilePhoto';
 import type { Translator } from '../i18n';
 import type {
   BoxSearchFilterPreference,
@@ -9,14 +10,19 @@ import type {
 } from '../types';
 import { getAccountMemberRoleLabel } from '../utils/accountMembers';
 import { getErrorMessage } from '../utils/errors';
-import { formatReadableUserIdentity } from '../utils/userIdentity';
+import {
+  formatReadableUserIdentity,
+  getUserInitials,
+} from '../utils/userIdentity';
 import PageLoader from './PageLoader';
 import PolypbaseIcon from './PolypbaseIcon';
+import ProfilePhotoControls from './ProfilePhotoControls';
 import ProfileSecurity from './ProfileSecurity';
 import { ProfileSettingRow, ProfileSettingsCard } from './ProfileSettings';
 import styles from './ProfileView.module.css';
 import SegmentedControl from './SegmentedControl';
 import Tabs from './Tabs';
+import UserBadge from './UserBadge';
 
 type ProfileTabId = 'preferences' | 'security';
 
@@ -45,6 +51,7 @@ export default function ProfileView({
   labels,
   onLogout,
   onUpdatePreferences,
+  photo,
   profile,
   t,
 }: {
@@ -52,6 +59,7 @@ export default function ProfileView({
   labels: ProfileLabels;
   onLogout: () => Promise<void>;
   onUpdatePreferences: (patch: UserPreferencePatch) => Promise<void>;
+  photo: ProfilePhotoResource;
   profile: UserProfile | null;
   t: Translator;
 }) {
@@ -144,10 +152,18 @@ export default function ProfileView({
   return (
     <section className="profile-page">
       <header className={styles.identityCard}>
-        <div className={`${styles.identityMain} ${styles.identity}`}>
-          <h2>{fullName || email || labels.profileNoEmail}</h2>
-          {fullName && email && <span className="muted">{email}</span>}
+        <div className={styles.identityHeading}>
+          <UserBadge
+            className={styles.identityBadge}
+            initials={getUserInitials(profile)}
+            imageUrl={photo.url}
+          />
+          <div className={styles.identityMain}>
+            <h2>{fullName || email || labels.profileNoEmail}</h2>
+            {fullName && email && <span className="muted">{email}</span>}
+          </div>
         </div>
+        <ProfilePhotoControls key={profile.id} photo={photo} t={t} />
       </header>
 
       <Tabs<ProfileTabId>
