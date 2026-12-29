@@ -8,7 +8,9 @@
     --family-card-header-height: 44px;
     --family-shortcut-width: 70px;
     --family-legend-marker: 12px;
+    --family-card-border: 1px;
     --family-outline: 2px;
+    --family-outline-strong: 3px;
     display: grid;
     min-width: 0;
     gap: var(--space-3);
@@ -58,9 +60,16 @@
     color: var(--color-ink-soft);
   }
 
-  .diamond svg {
+  /* The diamond replaces the line marker the chart legend draws before each entry. */
+  .legend .diamond::before {
+    content: none;
+  }
+
+  /* The chart module sizes every svg under its root; the marker keeps its own size. */
+  .legend .diamond svg {
     width: var(--family-legend-marker);
     height: var(--family-legend-marker);
+    min-height: 0;
   }
 
   .diamond path {
@@ -110,23 +119,30 @@
     min-height: var(--family-card-header-height);
   }
 
+  /*
+   * The Overview card border sits in a later layer; outlines drawn over it
+   * (negative offset) give the current, related and linked cards their edge.
+   */
+  .current,
+  .related,
+  .linked {
+    outline-style: solid;
+    outline-offset: calc(-1 * var(--family-card-border));
+  }
+
   .current {
-    outline: 1px solid var(--color-primary);
-    border-color: var(--color-primary);
+    outline-width: var(--family-outline);
+    outline-color: var(--color-primary);
   }
 
   .related {
-    outline-width: var(--family-outline);
-    outline-style: solid;
+    outline-width: var(--family-outline-strong);
     outline-color: var(--color-primary-soft);
-    border-color: var(--color-primary);
   }
 
   .linked {
-    outline-width: var(--family-outline);
-    outline-style: solid;
+    outline-width: var(--family-outline-strong);
     outline-color: var(--color-primary);
-    border-color: var(--color-primary);
   }
 
   .dim {
@@ -143,6 +159,10 @@
     color: var(--color-muted);
     font-size: var(--font-size-ui-076);
     font-weight: var(--font-weight-medium);
+  }
+
+  .originLines {
+    display: grid;
   }
 
   .originLine {
@@ -297,7 +317,25 @@
     color: var(--color-muted);
     font-size: var(--font-size-ui-072);
   }
+}
 
+@layer responsive {
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    .toolbar fieldset {
+      width: 100%;
+    }
+
+    .toolbar fieldset button {
+      flex: 1 1 0;
+    }
+
+    /* While a subculture is selected, greyed cards below the mother fold to their header. */
+    .folded .chart {
+      display: none;
+    }
+  }
+
+  /* A narrow table stacks its cells; the Inventory rules sit in the pages layer. */
   @container family-list (max-width: 700px) {
     .list :global(.box-inventory-table-head) {
       display: none;
@@ -327,23 +365,6 @@
       content: attr(data-label);
       color: var(--color-muted);
       font-size: var(--font-size-ui-066);
-    }
-  }
-}
-
-@layer responsive {
-  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-    .toolbar fieldset {
-      width: 100%;
-    }
-
-    .toolbar fieldset button {
-      flex: 1 1 0;
-    }
-
-    /* While a subculture is selected, greyed cards below the mother fold to their header. */
-    .folded .chart {
-      display: none;
     }
   }
 }

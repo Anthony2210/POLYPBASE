@@ -375,20 +375,26 @@ export default function FamilyCards({
                           {node.global_code}
                         </a>
                       )}
-                      {lines.length ? (
+                      {isPhone ? (
+                        // One element per line: the Overview italicizes spans in this header.
+                        <div className={styles.originLines}>
+                          {lines.map((line) => (
+                            <small
+                              key={line}
+                              className={`${styles.origin} ${styles.originLine}`}
+                            >
+                              {line}
+                            </small>
+                          ))}
+                        </div>
+                      ) : lines.length ? (
                         <small className={styles.origin}>
-                          {isPhone
-                            ? lines.map((line) => (
-                                <span key={line} className={styles.originLine}>
-                                  {line}
-                                </span>
-                              ))
-                            : lines.length > 1
-                              ? fillTemplate(t('familyHeaderPair'), {
-                                  first: lines[0],
-                                  second: lines[1],
-                                })
-                              : lines[0]}
+                          {lines.length > 1
+                            ? fillTemplate(t('familyHeaderPair'), {
+                                first: lines[0],
+                                second: lines[1],
+                              })
+                            : lines[0]}
                         </small>
                       ) : null}
                     </div>
