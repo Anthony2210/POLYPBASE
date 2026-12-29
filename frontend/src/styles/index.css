@@ -11,7 +11,6 @@
 @import "./components/lab-dialogs.css" layer(components);
 @import "./components/states.css" layer(components);
 @import "./components/qr-label.css" layer(components);
-@import "./components/qr-search.css" layer(components);
 @import "./components/popovers.css" layer(components);
 @import "./pages/box-detail.css" layer(pages);
 @import "./pages/box-insights.css" layer(pages);
