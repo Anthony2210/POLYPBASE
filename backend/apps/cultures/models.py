@@ -2272,3 +2272,7 @@ class BoxTransferImport(models.Model):
 
 
 from .history_revision_models import BoxHistoryEventIdentity, BoxHistoryRevision, BoxHistoryStream  # noqa: E402, F401  # fmt: skip
+from .reconstructed_movement_models import (  # noqa: E402, F401
+    ReconstructedBoxMovement,
+    ReconstructedMovementImport,
+)
