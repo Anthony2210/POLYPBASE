@@ -43,6 +43,27 @@ for (const [layer, selector, expected, condition] of [
     /^media screen$/,
   ],
   [
+    'components',
+    /^:where\(\._root_\w+_\d+\)\.qr-label$/,
+    { display: 'grid', '--qr-label-image-size': '112px' },
+  ],
+  [
+    'components',
+    /^:where\(\._root_\w+_\d+\)\.qr-label--label \.qr-label__metadata small$/,
+    { '-webkit-line-clamp': '3' },
+  ],
+  [
+    'components',
+    /^:where\(\._strain_\w+_\d+\)\.qr-label__strain$/,
+    { 'font-style': 'normal' },
+  ],
+  [
+    'components',
+    /^:where\(\._root_\w+_\d+\)\.qr-label--trigger$/,
+    { '--qr-label-image-size': '48px', width: '66px' },
+    /^media .*760px.*1180px/,
+  ],
+  [
     'print',
     /^\.qr-label-print-sheet$/,
     { width: '41mm', height: '28mm' },
@@ -82,5 +103,5 @@ for (const [layer, selector, expected, condition] of [
 }
 
 console.log(
-  'Built CSS contains the scoped Labels and QR dialog rules and native print geometry.',
+  'Built CSS contains the scoped Labels, QR label and QR dialog rules and native print geometry.',
 );

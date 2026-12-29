@@ -113,6 +113,34 @@ for (const [label, layer, selector, property, value] of [
     'display',
     'block',
   ],
+  [
+    'probe palette first hue',
+    'components',
+    '.probe-series-1',
+    '--series-color',
+    '#2a78d6',
+  ],
+  [
+    'probe palette repeated-hue marker',
+    'components',
+    '.probe-series-10',
+    '--series-marker-fill',
+    'var(--color-surface)',
+  ],
+  [
+    'probe palette average hue',
+    'components',
+    '.probe-series-average',
+    '--series-color',
+    'var(--color-ink)',
+  ],
+  [
+    'probe palette band',
+    'components',
+    '.probe-series-band',
+    'fill',
+    'var(--series-color)',
+  ],
 ]) {
   assert.ok(
     hasBuiltRule(layer, selector, property, value),

@@ -38,6 +38,13 @@ const owners = [
   ['LookupList', ' .recent-strip'],
   ['RecentAccessList', '.recent-panel'],
   ['TabletQrScanner', '.tablet-scanner-panel'],
+  // Former global sheet: it keeps its components and responsive layers.
+  [
+    'QrSearchModal',
+    ' .qr-search-modal',
+    'src/components',
+    ['components', 'responsive'],
+  ],
 ];
 const anchor = /^:where\(\.[\w-]+\)/;
 const sourceAnchor = /^:where\(\.root\)(\s*):global\((.*)\)$/s;
@@ -56,7 +63,7 @@ const normalizeSelector = (text) =>
     .replace(/\s+/g, ' ')
     .trimEnd();
 
-function entries(text, asset) {
+function entries(text, asset, layers = ['pages']) {
   const result = [];
   postcss.parse(text).walkRules((rule) => {
     const context = [];
@@ -67,7 +74,11 @@ function entries(text, asset) {
     ) {
       context.unshift([parent.name, normalizeQuery(parent.params)]);
     }
-    if (!context.some(([name, value]) => name === 'layer' && value === 'pages'))
+    if (
+      !context.some(
+        ([name, value]) => name === 'layer' && layers.includes(value),
+      )
+    )
       return;
     for (const selector of rule.selectors)
       result.push({ selector, context, asset, rule });
@@ -84,8 +95,16 @@ const order = (selector, declaration) =>
       (!declaration || entry.rule.nodes.some(declaration)),
   );
 
-for (const [owner, marker, directory = 'src/components'] of owners) {
-  const entry = built.find(
+for (const [
+  owner,
+  marker,
+  directory = 'src/components',
+  layers = ['pages'],
+] of owners) {
+  const rules = sheets.flatMap(({ name, css: text }) =>
+    entries(text, name, layers),
+  );
+  const entry = rules.find(
     ({ selector }) =>
       anchor.test(selector) && selector.replace(anchor, '') === marker,
   );
@@ -96,7 +115,7 @@ for (const [owner, marker, directory = 'src/components'] of owners) {
     new URL(`../${directory}/${owner}.module.css`, import.meta.url),
     'utf8',
   );
-  const expected = entries(source)
+  const expected = entries(source, undefined, layers)
     .filter(({ context }) => !context.some(([name]) => name === 'keyframes'))
     .map(({ selector, context }) => {
       const scope = selector.match(sourceAnchor);
@@ -106,7 +125,7 @@ for (const [owner, marker, directory = 'src/components'] of owners) {
         context,
       ];
     });
-  const actual = built.filter(({ selector }) => selector.startsWith(root));
+  const actual = rules.filter(({ selector }) => selector.startsWith(root));
   assert.ok(
     actual.every(({ asset }) => /^App-.*\.css$/.test(asset)),
     `${owner} must ship with the App`,

@@ -147,6 +147,7 @@ function previewHarness() {
     require(name) {
       if (name === 'react') return hooks;
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+      if (name === './QrLabel.module.css') return { default: {} };
       return client;
     },
   });

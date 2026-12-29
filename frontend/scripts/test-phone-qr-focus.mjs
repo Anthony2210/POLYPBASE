@@ -135,6 +135,7 @@ function harness() {
       './ModalPortal': { default: 'portal' },
       './PolypbaseIcon': { default: 'icon' },
       './TabletQrScanner': { default: 'scanner' },
+      './QrSearchModal.module.css': { default: { root: 'qr-search-root' } },
       './SearchField': searchExports,
       './BoxSearchFilterControl': {
         default: loadComponent('BoxSearchFilterControl', {

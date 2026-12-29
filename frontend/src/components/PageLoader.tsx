@@ -65,7 +65,7 @@ export default function PageLoader({
 
   return (
     <section
-      className={`page-loader page-loader-${variant}${isVisible ? ' is-visible' : ''}`}
+      className={`page-loader page-loader-${variant}${isVisible ? ' is-visible' : ''} ${styles.root}`}
       aria-busy="true"
       aria-live="polite"
     >

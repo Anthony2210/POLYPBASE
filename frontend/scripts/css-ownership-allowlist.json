@@ -29,6 +29,11 @@
         "3"
       ]
     },
+    "src/components/ErrorBoundary.module.css": {
+      "font-size": [
+        "1.6rem"
+      ]
+    },
     "src/components/LabelsView.module.css": {
       "border-radius": [
         "calc(var(--radius-md) * 2)"
@@ -45,6 +50,17 @@
         "90"
       ]
     },
+    "src/components/LocationPage.module.css": {
+      "background": [
+        "linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%))"
+      ],
+      "font-size": [
+        "2.5rem"
+      ],
+      "z-index": [
+        "1"
+      ]
+    },
     "src/components/ProbeSeriesChart.module.css": {
       "border-radius": [
         "2px"
@@ -53,9 +69,40 @@
         "2"
       ]
     },
+    "src/components/ProbeSeriesPalette.module.css": {
+      "--series-color": [
+        "#008300",
+        "#1baf7a",
+        "#2a78d6",
+        "#6250d6",
+        "#e34948",
+        "#e87ba4",
+        "#eb6834",
+        "#eda100"
+      ]
+    },
     "src/components/ProfileView.module.css": {
       "font-size": [
         "1.45rem"
+      ]
+    },
+    "src/components/QrLabel.module.css": {
+      "--qr-label-border": [
+        "#111"
+      ],
+      "background": [
+        "#fff"
+      ],
+      "color": [
+        "#000",
+        "#111",
+        "#4b5563"
+      ],
+      "font-size": [
+        "0.62rem",
+        "0.8rem",
+        "max(4px, var(--label-preview-font-size))",
+        "max(4px, var(--label-preview-species-font-size))"
       ]
     },
     "src/components/ZoneProbeCharts.module.css": {
@@ -253,20 +300,6 @@
         "2.25rem"
       ]
     },
-    "src/styles/components/entity-header.css": {
-      "--entity-columns": [
-        "minmax(280px, 1.1fr) minmax(320px, 1fr) auto"
-      ],
-      "background": [
-        "linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%))"
-      ],
-      "font-size": [
-        "2.5rem"
-      ],
-      "z-index": [
-        "1"
-      ]
-    },
     "src/styles/components/lab-dialogs.css": {
       "--box-dialog-width": [
         "480px",
@@ -287,52 +320,10 @@
         "1000"
       ]
     },
-    "src/styles/components/probe-charts.css": {
-      "--series-color": [
-        "#008300",
-        "#1baf7a",
-        "#2a78d6",
-        "#6250d6",
-        "#e34948",
-        "#e87ba4",
-        "#eb6834",
-        "#eda100"
-      ]
-    },
-    "src/styles/components/qr-label.css": {
-      "--qr-label-border": [
-        "#111"
-      ],
-      "--qr-label-image-size": [
-        "112px",
-        "48px",
-        "58px"
-      ],
-      "--qr-label-padding": [
-        "6px"
-      ],
-      "background": [
-        "#fff"
-      ],
-      "color": [
-        "#000",
-        "#111",
-        "#4b5563"
-      ],
-      "font-size": [
-        "0.62rem",
-        "0.8rem",
-        "max(4px, var(--label-preview-font-size))",
-        "max(4px, var(--label-preview-species-font-size))"
-      ]
-    },
     "src/styles/components/states.css": {
       "background": [
         "#e8f0f3",
         "linear-gradient( 100deg, transparent 20%, rgb(255 255 255 / 68%) 42%, transparent 64% )"
-      ],
-      "font-size": [
-        "1.6rem"
       ]
     },
     "src/styles/layout.css": {

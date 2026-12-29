@@ -26,6 +26,7 @@ import PolypbaseIcon from './PolypbaseIcon';
 import SearchField from './SearchField';
 import SuggestionList from './SuggestionList';
 import TabletQrScanner from './TabletQrScanner';
+import styles from './QrSearchModal.module.css';
 
 const PHONE_RESULT_LIMIT = 5;
 
@@ -190,7 +191,7 @@ export default function QrSearchModal({
     <ModalPortal>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is an optional pointer shortcut; the close button and Escape provide keyboard dismissal. */}
       <div
-        className="modal-backdrop qr-search-backdrop"
+        className={`modal-backdrop qr-search-backdrop ${styles.root}`}
         role="presentation"
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) onClose();
