@@ -20,7 +20,7 @@ const owners = [
   ['AdminAuditSection', '.admin-audit-page', 'AdminView'],
   ['AuditJournalView', ' .admin-audit-page-body', 'App'],
   ['JournalRow', '.admin-audit-entry', 'App'],
-  ['BoxInventoryAdminSection', ' .box-inventory-summary', 'AdminView'],
+  ['BoxInventoryAdminSection', ' .inventory-filters-with-count', 'AdminView'],
   [
     'BoxInventoryBatchModal',
     '.box-inventory-batch-modal',
@@ -39,7 +39,7 @@ const owners = [
 ];
 const builtRoot = /^:where\(\.[\w-]+\)/;
 const dead =
-  /\.(?:admin-audit-(?:load-more|filter-bar|date-filter|target|pagination(?:-error)?)|zone-occupancy|lab-location-action|species-final-heading\s+h3|strain-country-link)(?![\w-])/;
+  /\.(?:admin-audit-(?:load-more|filter-bar|date-filter|target|pagination(?:-error)?)|box-inventory-summary|zone-occupancy|lab-location-action|species-final-heading\s+h3|strain-country-link)(?![\w-])/;
 
 function entries(source, asset) {
   const result = [];

@@ -80,6 +80,16 @@ export const usageExceptions = Object.freeze({
       'History screens migration: Administration History and Home My actions now use the projected journal API and full-screen Journal. Retain validated translations pending a dead-key batch.',
     ]),
   ),
+  ...Object.fromEntries(
+    [
+      'adminWorkInProgress',
+      'boxInventorySummary',
+      'boxInventorySuspectedInactive',
+    ].map((key) => [
+      key,
+      'Inventory two-views split removed the hidden SHOW_INVENTORY_SUMMARY block. Retain the reviewed translations until a dead-key batch.',
+    ]),
+  ),
 });
 
 export function isUsageSource(filename) {

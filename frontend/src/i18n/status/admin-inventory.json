@@ -801,6 +801,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "boxInventoryQualificationAidEmptyText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6ab42c73a53ff4dd7d8816edb678aa4ff20167669a81dc59d84c6edbbfa87524"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6ab42c73a53ff4dd7d8816edb678aa4ff20167669a81dc59d84c6edbbfa87524"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "47316752eeae4745b1e7297f809fe7c862eb6777d46f93765430078965c20e08"
+    }
+  },
   "boxInventoryReferenceDate": {
     "fr": {
       "status": "validated",
@@ -991,6 +1005,62 @@
     "ja": {
       "status": "ai",
       "source_sha256": "bbd94b645c9f77a4dd18609c29172a04af6fc177dec23f800c95ee775b001ef7"
+    }
+  },
+  "boxInventoryTodoCompletedNotice": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "327fff6ec43a627567d5940048acb8d27acec65d8ca5536e1a857e36a737c637"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "327fff6ec43a627567d5940048acb8d27acec65d8ca5536e1a857e36a737c637"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "61e9ef6f58ecb8cbdc844c658e130f1ab8e83e3eff05b33673d77ebad88415bb"
+    }
+  },
+  "boxInventoryViewAll": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e315e3e05b329a3cbf73108051dc1bb88dcdfc939d9f9656d606b8d4e0164a07"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e315e3e05b329a3cbf73108051dc1bb88dcdfc939d9f9656d606b8d4e0164a07"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "64b5d0473238e12deedc117e834dc53c389c616c635d061f3799dfcf1636ef35"
+    }
+  },
+  "boxInventoryViewSwitchLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "59ba21a5b215ca3971dcb3d99b64037f848a60b53eb4d58adf6c6890a47787c9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "59ba21a5b215ca3971dcb3d99b64037f848a60b53eb4d58adf6c6890a47787c9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bc3268e5b49400cab64ffdaf0563a1df51df3d0fdef7f2d82e33fc19850af5b3"
+    }
+  },
+  "boxInventoryViewTodo": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "480f5b60787fde3e51ddfd5c1810057d25a18b6fd234ba5dc0223bc947fd54ad"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "480f5b60787fde3e51ddfd5c1810057d25a18b6fd234ba5dc0223bc947fd54ad"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "601fb213a7f0ce8f137808dd500e14b25da4e5279daed7b64d25ef0216d19e40"
     }
   }
 }
