@@ -1773,3 +1773,15 @@ for (const [language, contact] of [
     }
   });
 }
+
+test('French movement copy says déplacement, as "Corriger le déplacement" does', () => {
+  const french = catalogues.fr;
+  assert.equal(french.movementCorrect, 'Corriger ce déplacement');
+  const stray = Object.keys(french).filter(
+    (key) => key.startsWith('movement') && /mouvement/i.test(french[key]),
+  );
+  assert.deepEqual(stray, []);
+  // English and Japanese keep their meaning.
+  assert.equal(catalogues.en.movementCorrect, 'Correct this movement');
+  assert.equal(catalogues.ja.movementCorrect, 'この移動記録を修正');
+});

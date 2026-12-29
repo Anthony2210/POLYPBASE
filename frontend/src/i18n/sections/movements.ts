@@ -100,7 +100,7 @@ export const movements = {
     ja: 'この日付は{date}の移動を越えています。移動は常に前後の移動の間に置かれます。',
   },
   movementCorrect: {
-    fr: 'Corriger ce mouvement',
+    fr: 'Corriger ce déplacement',
     en: 'Correct this movement',
     ja: 'この移動記録を修正',
   },
@@ -125,12 +125,12 @@ export const movements = {
     ja: '移動先',
   },
   movementErrorChanged: {
-    fr: 'Ce mouvement a été modifié. La fiche va être actualisée : vérifiez le résumé puis rouvrez la correction.',
+    fr: 'Ce déplacement a été modifié. La fiche va être actualisée : vérifiez le résumé puis rouvrez la correction.',
     en: 'This movement has changed. The box will be refreshed: review the summary, then reopen the correction.',
     ja: 'この移動記録は変更されました。容器情報を更新するので、概要を確認してから修正画面を開き直してください。',
   },
   movementErrorChronology: {
-    fr: 'Cette date n’est pas compatible avec la chronologie des mouvements et des emplacements.',
+    fr: 'Cette date n’est pas compatible avec la chronologie des déplacements et des emplacements.',
     en: 'This date is incompatible with the chronology of movements and locations.',
     ja: 'この日付は、移動や設置場所の履歴と前後関係が合いません。',
   },
@@ -140,22 +140,22 @@ export const movements = {
     ja: '修正内容が容器の現在の状態と矛盾しています。容器情報を更新してください。',
   },
   movementErrorDateReadOnly: {
-    fr: 'La date de ce mouvement est liée au cycle de vie et ne peut pas être corrigée.',
+    fr: 'La date de ce déplacement est liée au cycle de vie et ne peut pas être corrigée.',
     en: 'The date of this movement is tied to its lifecycle and cannot be corrected.',
     ja: 'この移動日は容器の履歴と連動しているため、変更できません。',
   },
   movementErrorForbidden: {
-    fr: 'Ce compte n’est pas autorisé à corriger ce mouvement. Merci de contacter un administrateur.',
+    fr: 'Ce compte n’est pas autorisé à corriger ce déplacement. Merci de contacter un administrateur.',
     en: 'This account is not allowed to correct this movement. Please contact your administrator.',
     ja: 'このアカウントでは、この移動記録を修正できません。管理者にお問い合わせください。',
   },
   movementErrorFuture: {
-    fr: 'Un mouvement enregistré ne peut pas être daté dans le futur.',
+    fr: 'Un déplacement enregistré ne peut pas être daté dans le futur.',
     en: 'A recorded movement cannot be dated in the future.',
     ja: '移動記録に未来の日付は指定できません。',
   },
   movementErrorMissingLink: {
-    fr: 'Une période liée au mouvement manque. La date et la destination ne peuvent pas être corrigées.',
+    fr: 'Une période liée au déplacement manque. La date et la destination ne peuvent pas être corrigées.',
     en: 'A period linked to this movement is missing. Its date and destination cannot be corrected.',
     ja: 'この移動に関連する期間データが欠けているため、日付と移動先を修正できません。',
   },
@@ -165,17 +165,17 @@ export const movements = {
     ja: '修正内容に変更がありません。',
   },
   movementErrorNotFound: {
-    fr: 'Ce mouvement ou cette boîte n’est plus accessible.',
+    fr: 'Ce déplacement ou cette boîte n’est plus accessible.',
     en: 'This movement or box is no longer accessible.',
     ja: 'この移動記録または容器にはアクセスできなくなっています。',
   },
   movementErrorNotTerminal: {
-    fr: 'La destination ne peut plus être corrigée : la boîte doit être active et ce mouvement doit correspondre à son emplacement actuel.',
+    fr: 'La destination ne peut plus être corrigée : la boîte doit être active et ce déplacement doit correspondre à son emplacement actuel.',
     en: 'The destination can no longer be corrected: the box must be active and this movement must match its current location.',
     ja: '移動先は変更できません。変更するには、容器が有効で、この移動先が現在の設置場所と一致している必要があります。',
   },
   movementErrorOutsideWeek: {
-    fr: 'La date doit rester dans la semaine du mouvement enregistré (du lundi au dimanche, Paris).',
+    fr: 'La date doit rester dans la semaine du déplacement enregistré (du lundi au dimanche, Paris).',
     en: 'The date must stay within the week of the recorded movement (Monday to Sunday, Paris).',
     ja: '日付は記録された移動と同じ週（月曜～日曜、パリ時間）に収めてください。',
   },
@@ -185,12 +185,12 @@ export const movements = {
     ja: '対象期間が、別の設置期間と重なっています。',
   },
   movementErrorPeriodMismatch: {
-    fr: 'Les périodes liées ne correspondent plus au mouvement. Vérifiez l’historique.',
+    fr: 'Les périodes liées ne correspondent plus au déplacement. Vérifiez l’historique.',
     en: 'The linked periods no longer match this movement. Review the history.',
     ja: '移動記録と、紐づく設置期間が一致していません。履歴を確認してください。',
   },
   movementErrorProvenance: {
-    fr: 'La provenance de ce mouvement n’est pas établie. Seule sa note peut être corrigée.',
+    fr: 'La provenance de ce déplacement n’est pas établie. Seule sa note peut être corrigée.',
     en: 'The provenance of this movement is not established. Only its note can be corrected.',
     ja: 'この移動の経緯は確認できません。修正できるのはメモのみです。',
   },
@@ -505,7 +505,7 @@ export const movements = {
     ja: '有効な日付と時刻を入力してください。',
   },
   movementTimeOutsideWeek: {
-    fr: 'Choisissez une heure dans la même semaine (du lundi au dimanche, Paris) que le mouvement enregistré.',
+    fr: 'Choisissez une heure dans la même semaine (du lundi au dimanche, Paris) que le déplacement enregistré.',
     en: 'Choose a time within the same week (Monday to Sunday, Paris) as the recorded movement.',
     ja: '記録された移動と同じ週（月曜～日曜、パリ時間）内の日時を選択してください。',
   },

@@ -329,9 +329,8 @@
   },
   "movementCorrect": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "0df26e710f3158628eca62342d227ffa63e93b80eb559f6fa2f0ca0c094fef3e",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "bdcb1caf516d4f1f88bac5294ca2ce8e6d22cbb4b938283ae44c4d212a84f588"
     },
     "en": {
       "status": "validated",
@@ -408,9 +407,8 @@
   },
   "movementErrorChanged": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "006470652083c04136615a3c0592ebb096171614a3f833239c15253122e24f16",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "e3b61d7ab1e0ae2d05f39206321f079c51a0e2d608dcf5d6f19574cdba69f013"
     },
     "en": {
       "status": "validated",
@@ -425,9 +423,8 @@
   },
   "movementErrorChronology": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "ed3e8be9d17836b98663014951457cffa48c236365409715c3a9d0abdb18f3e9",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "b18ecc79e461a561550f4bed99170bbdcd8ee35bd1fa2250282cbc99a568a00a"
     },
     "en": {
       "status": "validated",
@@ -459,9 +456,8 @@
   },
   "movementErrorDateReadOnly": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "05bd8fcd5e8ccd8f048e49667d254cb453166454ef1c2865c91368d13cf84665",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "33a4153431f3edd7f34557ebbd88bfd1df580deaa24c9dd7f021bf7beadd55ec"
     },
     "en": {
       "status": "validated",
@@ -477,7 +473,7 @@
   "movementErrorForbidden": {
     "fr": {
       "status": "ai",
-      "source_sha256": "c0a1a821a0c02691bb5bc4c350f57f63072334b27aad8e657b8f3ffde4177089"
+      "source_sha256": "ae76013273e40e4312772f23ff5461ceb296bdc749b5a05d3d7c971eaf810a49"
     },
     "en": {
       "status": "validated",
@@ -491,9 +487,8 @@
   },
   "movementErrorFuture": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "82ef0ef30f5535c6f3b77670ba30cd4ae23688bda16aca57e58f1de94617ccd5",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "75ce227c03e8aab88393f0358a5cd852ce2237146a28cb4ce3a201f1d53c6380"
     },
     "en": {
       "status": "validated",
@@ -508,9 +503,8 @@
   },
   "movementErrorMissingLink": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "f205ca5ca34ba1814be38a5cd1f3e80dc269028edafb3c897c842cb0f2f844c2",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "38ab6970319eb0e2b7b7289506437a32c3fe5e83a66db9b5203cc0828ca168f0"
     },
     "en": {
       "status": "validated",
@@ -542,9 +536,8 @@
   },
   "movementErrorNotFound": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "69796203ce67b0d8e5ca9af0b68f6b4749547338c8336b50ab96027ca8cb433f",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "66e515a4e3d3dd42bf4ab9a166e658d04686dc96de4fcc3266bb3f6229227d20"
     },
     "en": {
       "status": "validated",
@@ -559,9 +552,8 @@
   },
   "movementErrorNotTerminal": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "c5c93663f6c2b7d2b8f35af165227d6eba07b4e8d82d6280a2eac8702e28470e",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "b8157b261ff3686700087c1a0280c892be632a9dcdf31e168c12a85b8875033e"
     },
     "en": {
       "status": "validated",
@@ -576,9 +568,8 @@
   },
   "movementErrorOutsideWeek": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "b5c1d7526c0cbb5fc6ca596c256dae0e928f322041039f92cacd2b4f8e42a1b6",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "22514f9356c7b939794cff0f3781fc418a08fcce0d5f658f1af1eb3ba32df347"
     },
     "en": {
       "status": "validated",
@@ -610,9 +601,8 @@
   },
   "movementErrorPeriodMismatch": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "92d69b2f13a7da0c2869ebdf4119e07a4ffd3287866cec55e4744cafff27eb6b",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "231c0c7dc557e3aa0d79db3c5630d57cc101b32936367cc460adbfd41cb0584c"
     },
     "en": {
       "status": "validated",
@@ -628,7 +618,7 @@
   "movementErrorProvenance": {
     "fr": {
       "status": "ai",
-      "source_sha256": "2eca7115db26d5fdae0aee70ce2627ef935024762fa881deb63ea23bca4633b7"
+      "source_sha256": "cb1f687feaaa5aa1ba17c80fac45154177d46130ef22a8c9c6f92378854f2c6b"
     },
     "en": {
       "status": "ai",
@@ -1567,9 +1557,8 @@
   },
   "movementTimeOutsideWeek": {
     "fr": {
-      "status": "validated",
-      "source_sha256": "48d61d54e375834a5e772ca82257117822c5de533c898cd73e80efa3e4532a70",
-      "reviewer": "french-reviewer"
+      "status": "ai",
+      "source_sha256": "612d2206814cfc640ecb4b929b00fca99b86e4a5b16331ac87f7ce5f11266c7f"
     },
     "en": {
       "status": "ai",
