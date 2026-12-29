@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ApiError, apiGet } from '../api/client';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
+import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import type { Language, TranslationKey, Translator } from '../i18n';
 
 import type { BoxCollectionStatus } from '../utils/boxCollection';
@@ -90,6 +91,12 @@ export default function SpeciesPage({
   t: Translator;
 }) {
   const isDesktopApp = useIsDesktopApp();
+  const isPhoneLayout = useIsPhoneLayout();
+  const headerLayout = isPhoneLayout
+    ? 'phone'
+    : isDesktopApp
+      ? 'desktop'
+      : 'tablet';
   const [detail, setDetail] = useState<LoadState<MemberSpeciesDetail>>({
     status: 'loading',
   });
@@ -128,14 +135,10 @@ export default function SpeciesPage({
       handledCodeChangeIdsRef.current.add(applied.request_id);
       setCodeChangeDialog(null);
       setCodeChangeConfirmation(
-        fillTemplate(
-          tRef.current(
-            applied.boxes.length > 0
-              ? 'speciesCodeChangeSuccessMessage'
-              : 'speciesCodeChangeSuccessNoBoxesMessage',
-          ),
-          { old: applied.old_code, new: applied.new_code },
-        ),
+        fillTemplate(tRef.current('speciesCodeChangeSuccessMessage'), {
+          old: applied.old_code,
+          new: applied.new_code,
+        }),
       );
       setVersion((value) => value + 1);
       onSpeciesCodeChangedRef.current?.(applied);
@@ -328,6 +331,7 @@ export default function SpeciesPage({
   return (
     <>
       <SpeciesPageView
+        layout={headerLayout}
         back={back}
         name={name}
         code={data.species_code}

@@ -648,14 +648,10 @@ function SpeciesDetail({
       setCodeChangeDialog(null);
       setIsUpdated(true);
       setCodeChangeConfirmation(
-        fillTemplate(
-          tRef.current(
-            applied.boxes.length > 0
-              ? 'speciesCodeChangeSuccessMessage'
-              : 'speciesCodeChangeSuccessNoBoxesMessage',
-          ),
-          { old: applied.old_code, new: applied.new_code },
-        ),
+        fillTemplate(tRef.current('speciesCodeChangeSuccessMessage'), {
+          old: applied.old_code,
+          new: applied.new_code,
+        }),
       );
       setVersion((value) => value + 1);
       onSpeciesCodeChangedRef.current?.(applied);
@@ -881,6 +877,7 @@ function SpeciesDetail({
       {/* The same page component as the member-facing /species/<id> entry;
           only the Administration shell (layout, back navigation) wraps it. */}
       <SpeciesPageView
+        layout="desktop"
         back={back}
         name={name}
         code={code}
