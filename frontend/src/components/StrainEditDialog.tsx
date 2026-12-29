@@ -14,6 +14,8 @@ import {
 } from '../utils/speciesCatalog';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
+import dialogStyles from './SpeciesDialog.module.css';
+import feedbackStyles from './SpeciesFeedback.module.css';
 
 const ACQUISITION_LABEL_KEYS: Record<string, TranslationKey> = {
   donation: 'strainAcquisitionDonation',
@@ -259,7 +261,7 @@ export default function StrainEditDialog({
         <section
           ref={dialogRef}
           aria-busy={isBusy}
-          className="box-dialog species-form-dialog strain-create-dialog"
+          className={`box-dialog species-form-dialog strain-create-dialog ${dialogStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="strain-edit-title"
@@ -423,7 +425,10 @@ export default function StrainEditDialog({
               </fieldset>
 
               {feedback?.content ? (
-                <div className="species-admin-notice is-error" role="alert">
+                <div
+                  className={`species-admin-notice is-error ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{feedback.content}</p>
                   {feedback.isStale ? (
                     <button

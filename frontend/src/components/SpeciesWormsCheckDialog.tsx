@@ -16,6 +16,8 @@ import { fillTemplate } from '../utils/template';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './SpeciesWormsCheckDialog.module.css';
+import dialogStyles from './SpeciesDialog.module.css';
+import feedbackStyles from './SpeciesFeedback.module.css';
 
 type Problem = {
   message: string;
@@ -218,7 +220,7 @@ export default function SpeciesWormsCheckDialog({
         <section
           ref={dialogRef}
           aria-busy={isBusy || state.status === 'checking'}
-          className="box-dialog species-form-dialog"
+          className={`box-dialog species-form-dialog ${dialogStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -285,7 +287,10 @@ export default function SpeciesWormsCheckDialog({
               ) : null}
 
               {applied ? (
-                <div className="species-detail-message" role="status">
+                <div
+                  className={`species-detail-message ${feedbackStyles.root}`}
+                  role="status"
+                >
                   <p>
                     {fillTemplate(t('speciesWormsUpdated'), {
                       name: previous?.scientific_name ?? '',
@@ -310,7 +315,10 @@ export default function SpeciesWormsCheckDialog({
               ) : null}
 
               {state.status === 'problem' ? (
-                <div className="species-admin-notice is-error" role="alert">
+                <div
+                  className={`species-admin-notice is-error ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{state.problem.message}</p>
                   {state.problem.action ? (
                     <button

@@ -78,3 +78,12 @@
     border-color: var(--color-line);
   }
 }
+
+@layer pages {
+  :where(.root):global(.species-page) {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: var(--space-3);
+  }
+}

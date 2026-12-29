@@ -26,6 +26,8 @@ import {
   StrainCreateDialog,
 } from './SpeciesStrainsAdminSection';
 import StrainEditDialog from './StrainEditDialog';
+import pageStyles from './SpeciesPageView.module.css';
+import feedbackStyles from './SpeciesFeedback.module.css';
 
 type LoadState<T> =
   | { status: 'loading' }
@@ -132,7 +134,7 @@ export default function SpeciesPage({
 
   if (detail.status === 'loading') {
     return (
-      <section className="species-page" aria-busy="true">
+      <section className={`species-page ${pageStyles.root}`} aria-busy="true">
         {back}
         <PageLoader variant="pilotage" label={t('loading')} />
       </section>
@@ -147,13 +149,13 @@ export default function SpeciesPage({
           ? 'speciesDetailNotFound'
           : 'speciesDetailLoadError';
     return (
-      <section className="species-page">
+      <section className={`species-page ${pageStyles.root}`}>
         {back}
         <div
           className={
             detail.status === 'not_found'
-              ? 'species-admin-notice'
-              : 'species-admin-notice is-error'
+              ? `species-admin-notice ${feedbackStyles.root}`
+              : `species-admin-notice is-error ${feedbackStyles.root}`
           }
           role="alert"
         >

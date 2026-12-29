@@ -182,10 +182,14 @@ function loadSection(force = () => undefined) {
     },
     './RowActionMenu': { RowActionMenu: MockRowActionMenu },
     './MemberTable.module.css': { default: { root: 'member-table-root' } },
-    './LabConfigurationAdminSection.module.css': new Proxy(
-      {},
-      { get: (_target, key) => String(key) },
-    ),
+    './AdminSection.module.css': { default: { root: 'admin-section-root' } },
+    './AdminForm.module.css': { default: { root: 'admin-form-root' } },
+    './LabConfigurationAdminSection.module.css': {
+      default: {
+        root: 'lab-configuration-root',
+        deleteDialog: 'delete-dialog-root',
+      },
+    },
   });
 }
 
@@ -432,7 +436,7 @@ test('a failed save keeps the row open with server field errors and the request 
   assert.equal(capacity['aria-invalid'], 'true');
   const error = html.match(
     new RegExp(
-      `<small class="member-field-error" id="${capacity['aria-describedby']}">([^<]+)</small>`,
+      `<small class="member-field-error [^"]+" id="${capacity['aria-describedby']}">([^<]+)</small>`,
     ),
   );
   assert.equal(error?.[1], 'Valeur trop grande.');
@@ -480,7 +484,7 @@ test('creation opens a centered modal dialog, not the side panel', () => {
   const [dialog] = tags(html, 'section');
   assert.equal(dialog.role, 'dialog');
   assert.equal(dialog['aria-modal'], 'true');
-  assert.equal(dialog.class, 'lab-location-modal');
+  assert.ok(dialog.class.split(/\s+/).includes('lab-location-modal'));
   const heading = html.match(/<h2 id="([^"]+)">([^<]+)<\/h2>/);
   assert.deepEqual(
     [heading?.[1], heading?.[2]],

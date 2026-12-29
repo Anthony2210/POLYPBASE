@@ -1,0 +1,112 @@
+@layer pages {
+  :where(.root):global(.lab-configuration) {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  :where(.root) :global(.lab-location-table th:first-child) {
+    width: 25%;
+  }
+
+  :where(.root) :global(.lab-location-table th:nth-child(2)) {
+    width: 11%;
+  }
+
+  :where(.root) :global(.lab-location-table th:nth-child(3)) {
+    width: 14%;
+  }
+
+  :where(.root) :global(.lab-location-table th:nth-child(4)) {
+    width: 15%;
+  }
+
+  :where(.root) :global(.lab-location-table th:nth-child(5)) {
+    width: 17%;
+  }
+
+  :where(.root) :global(.lab-location-table th:last-child) {
+    width: 18%;
+  }
+
+  :where(.root) :global(.lab-location-number) {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-semibold-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.root) :global(.lab-location-actions) {
+    display: inline-flex;
+    gap: var(--space-1);
+  }
+
+  :where(.root) :global(.lab-location-table tbody tr.lab-location-edit-row),
+  :where(.root)
+    :global(.lab-location-table tbody tr.lab-location-edit-row:hover),
+  :where(.root)
+    :global(.lab-location-table tbody tr.lab-location-edit-feedback),
+  :where(.root)
+    :global(.lab-location-table tbody tr.lab-location-edit-feedback:hover) {
+    background: var(--color-primary-faint);
+  }
+
+  :where(.root) :global(.lab-location-edit-cell input) {
+    min-height: 34px;
+    padding: 0 var(--space-2);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-semibold-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.root) :global(.lab-location-row-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-1);
+  }
+
+  :where(.root) :global(.lab-location-row-actions button) {
+    min-height: 34px;
+    padding-inline: var(--space-3);
+    font-size: var(--font-size-ui-076);
+  }
+
+  :where(.root) :global(.lab-location-edit-feedback td .inline-error) {
+    margin: 0;
+  }
+
+  :where(.deleteDialog) :global(.lab-location-delete-count.is-occupied) {
+    color: var(--color-ink);
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  :where(.deleteDialog) :global(.lab-location-delete-error) {
+    color: var(--color-danger);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+
+  :where(.root) :global(.lab-location-edit-cell .member-field-error) {
+    display: block;
+    margin-top: var(--space-1);
+  }
+
+  :where(.root)
+    :global(
+      .lab-location-table .member-identity a:is(:hover, :focus-visible) strong
+    ) {
+    color: var(--color-primary-hover);
+    text-decoration: underline;
+  }
+
+  :where(.root) :global(.lab-location-table .member-identity a) {
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :where(.deleteDialog):global(
+    .lab-location-delete-modal .confirm-action-footer button:disabled
+  ) {
+    cursor: not-allowed;
+  }
+}
