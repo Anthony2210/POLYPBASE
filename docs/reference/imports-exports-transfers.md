@@ -129,6 +129,30 @@ Entry points: `backend/apps/cultures/management/commands/`, `backend/apps/export
 
 **Visibility on the box page.** On the box page of a donated box, the receiving institution sees all records, movements, and temperatures (temperature matters as much as counts), but not notes or authors. Locations of another institution are shown as "location name (institution name)". This applies only on the box page of a donated box; location masking is unchanged everywhere else. It partly replaces the December 3, 2026 rule that foreign temperatures are never shown.
 
+**Box page API (PR 8 design).** `GET /api/boxes/<box_id>/donation-history/`
+uses the local box ID in the authenticated, explicitly selected institution. The
+ordinary detail, Overview, history editor, temperature routes, sharing and exports
+keep their existing contracts and masking. The box page will fetch this endpoint
+separately; reception must commit the receiving row, the ownership handoff and
+any proposal receipt state together before it can return history.
+
+The reader verifies the chain linked to the requested row's permanent identity:
+contiguous episodes, matching institutions and representations, and a single
+last, open episode for the requested row in the active institution. A pending
+transfer on a `transferred` row does not grant history access. An arrival citing
+a donation proposal must match the preceding episode and cite a received proposal.
+An unresolved or inconsistent chain returns no slices. Knowing a global ID, a
+proposal ID or a share URL does not grant access.
+
+The response contains ordered **earlier** slices, keyed by their position, not
+foreign row IDs. The ordinary detail still supplies the current holder's local
+record. Slices use explicit allow-lists for canonical scientific records, recorded
+movements, and recorded temperatures. Location labels are allowed only for the
+institution of that slice. Notes, observations and authors are always marked
+`not_shared` by the slice contract, regardless of whether they exist. DNA,
+account, audit and probe data are not included. Date precision is preserved and
+no data is synthesized between periods or attributed to an ambiguous episode.
+
 **Access after a donation.** The former holder keeps access to the data from before the donation and can request access to records made later. The current holder accepts once and can revoke. In a chain A -> B -> C, the current holder sees the full history; access granted by B to A does not cover records made at C, so A asks C. A share link opened by the sender keeps working after the donation, but shows nothing after the end of the sender's history.
 
 **Species and provenance at reception.** The receiver sees the species from before the first donation and the current species. It picks one of the two, another of its own species, or creates a species; "unknown" is allowed. Strain: create a new strain or attach to a known strain. Nothing is remembered between donations. On return, if the species or strain was changed at the other institution, the receiver is shown the change and chooses to keep its own classification or adopt the change; the choice is audited with before and after values. Implementation must first check whether this changes past records or per-strain statistics, and must ask before going further if it does. Provenance: each institution enters the code it wants and may tick "unknown" (country, location; species on the taxonomy side). An old provenance code that cannot be split stays usable as is. A country may have several provenance codes.
