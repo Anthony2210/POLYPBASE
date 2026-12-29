@@ -249,6 +249,7 @@ DONATION_STEPS_LABELS = (
     "apps.cultures.test_box_donation_migrations.BoxDonationStepsRollbackGuardPostgresTests",
     "apps.cultures.test_box_donation_steps",
     "apps.cultures.test_box_donation_postgres",
+    "apps.cultures.test_donated_box_history",
 )
 DONATION_STEPS_REQUIRED = {
     (
