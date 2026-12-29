@@ -2,7 +2,9 @@
 
 This annex describes the current read-only planner and history projection. The
 former reconciliation command and acceptance service have been removed; there
-is no write path here for historical reconstruction. Prior procedures and dated
+is no write path to the legacy `HistoricalBoxMovement` ledger. The newer
+[temperature-transition import](#stored-historical-temperature-transitions) is
+separate. Prior procedures and dated
 validation results are retained in the [pre-removal annex](https://github.com/Anthony2210/POLYPBASE/blob/9e00e2c6e0eb581334f9238ce041a7d3d2fafb19/docs/reference/annexes/historical-movements.md).
 
 ## Approved evidence and week attribution
@@ -133,6 +135,67 @@ service and endpoints are unchanged. Historical reconstructions use a separate
 ledger and do not create or reserve an ordinary exact movement slot. The planner
 checks both observation weeks for existing records; the projection re-evaluates
 source changes without rewriting either ledger.
+
+## Stored historical temperature transitions
+
+The temperature-tracking projection is separate from the adjacent-week planner
+above. `cultures.0038` creates empty `ReconstructedBoxMovement` and
+`ReconstructedMovementImport` tables. This is an ordinary additive migration:
+there is no backfill or change to a source table, privilege or trigger.
+
+Each transition row stores its current projection ID as a unique source key,
+its institution and box, the inclusive start and exclusive end of the observation
+interval, both reading IDs and exact temperature strings, nullable zone IDs,
+nullable period IDs, status, blockers, evidence and revision (initially `1`).
+The evidence retains the other fields of the live payload, including the two
+source observations and representation. There is no occurrence day, timestamp,
+or single movement week. The two period IDs are copied only when the projection
+explicitly identifies a unique `location_periods` representation. A recorded
+movement/legacy receipt match alone is not period proof for the transition;
+missing or conflicting period evidence is not filled in. The period IDs are
+snapshots, not foreign keys: they keep their original values if an existing
+correction merges a source period. Any later edit workflow must reprove the
+pair before changing current location history.
+
+The first command is read-only and prints only counts, the policy and a
+fingerprint. Box counts include all unmerged boxes in scope, even those without
+readings. Statuses are exhaustive; blockers are counted once per transition
+that carries them, so their counts can overlap. The fingerprint covers the
+policy, scoped box IDs and complete projection, not just totals.
+
+```sh
+python manage.py import_reconstructed_movements --institution <institution-id>
+python manage.py import_reconstructed_movements --institution <institution-id> --apply --actor <admin-account-id> --fingerprint <reviewed-fingerprint>
+```
+
+Run only in the intended environment with separately approved write authority.
+The current projection's policy applies only to institution `1`. Apply requires
+an active institution Admin (or active platform superuser), locks the institution,
+membership and actor in that order, then rebuilds the plan with PostgreSQL share
+locks on the source tables in stable table-name order. These locks fence inserts
+as well as updates/deletions and can temporarily block source writes in other
+institutions; they do not block ordinary reads. The lock wait timeout is two
+seconds. A busy lock, stale plan, or error aborts the transaction. Review the
+plan again if its fingerprint changes before apply.
+
+The entire set, one institution receipt (even for an empty plan) and one
+catalogued `AuditLog` entry commit together. The receipt contains the policy,
+fingerprint, counts, actor and import time. Replaying its fingerprint returns
+those same counts without recomputation or writes, even if source data changed
+later. A different fingerprint cannot replace an existing receipt. Neither
+`BoxMovement` nor `HistoricalBoxMovement`, location periods, biological
+measurements, historical readings or their source evidence are written.
+
+### API compatibility and planned cutover
+
+There is no import API. The box-history `historical_transitions` payload,
+Overview and box chart markers, location history and totals still use their
+existing readers. No API payload switches on the receipt in this PR. The
+operator audit receipt is not exposed by either version of the journals.
+PR 2 will cut readers over for an entire institution on receipt presence;
+PR 3 will add audited Admin corrections, removal and undo on editable,
+revisioned rows. There is no effective-period layer or append-only revision
+model for the new rows.
 
 ## Authorized GET and frontend contract
 
