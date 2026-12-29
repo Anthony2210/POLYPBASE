@@ -2829,3 +2829,42 @@ test('movement removal recovers a failed box read without removing again', async
     1,
   );
 });
+
+test('a removal of unknown result is settled by the box read alone when the locations read fails', async () => {
+  const h = harness();
+  h.evaluate(appFunction('readBoxAfterRemoval').getText(appAst));
+  const removed = box(7, 10, { movements: [], thermal_zone: 2 });
+  const read = observed(h.context.readBoxAfterRemoval(7));
+  for (let turn = 0; turn < 5; turn += 1) await tick();
+  h.request('GET', '/api/thermal-zones/').respond(
+    { detail: 'Zones unavailable' },
+    503,
+  );
+  h.request('GET', '/api/boxes/7/').respond(removed);
+  const result = await read;
+  assert.equal(result.error, undefined, 'the box read settles the result');
+  assert.deepEqual(structuredClone(result.value), removed);
+  assert.deepEqual(
+    structuredClone(h.state.data.boxDetails[7]),
+    removed,
+    'the box read is published despite the locations failure',
+  );
+  for (let turn = 0; turn < 5; turn += 1) await tick();
+  assert.equal(typeof h.state.recovery, 'function');
+  const before = h.fetches.length;
+  const retry = observed(h.state.recovery());
+  for (let turn = 0; turn < 5; turn += 1) await tick();
+  const reads = h.fetches.slice(before);
+  assert.deepEqual(
+    reads.map((request) => `${request.method} ${request.path}`),
+    ['GET /api/thermal-zones/'],
+    'recovery reads the locations only',
+  );
+  reads[0].respond({ results: [{ id: 2 }], next: null });
+  assert.equal((await retry).error, undefined);
+  assert.equal(h.state.recovery, null);
+  assert.equal(
+    h.fetches.filter((request) => request.method !== 'GET').length,
+    0,
+  );
+});

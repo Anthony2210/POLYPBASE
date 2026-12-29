@@ -2967,6 +2967,32 @@ export default function App() {
     return detail;
   }
 
+  /**
+   * Reads the box again after a removal whose result is unknown. The box is
+   * published and returned as soon as it is read, since it alone tells whether
+   * the movement is gone; a failed locations read never holds it back and
+   * recovers on its own, as after a removal.
+   */
+  async function readBoxAfterRemoval(boxId: number) {
+    const { apiGet, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    let zones: Promise<void> | null = refreshZones('/api/thermal-zones/');
+    zones.catch(() => {});
+    const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
+    assertCurrent();
+    setData((current) => ({
+      ...mergeBoxDetail(current, detail),
+      overview: null,
+      exportOptions: null,
+    }));
+    refreshAfterMutation(() => {
+      const read = zones ?? refreshZones('/api/thermal-zones/');
+      zones = null;
+      return read;
+    }, assertCurrent).catch(() => {});
+    return detail;
+  }
+
   async function createMeasurement(boxId: number, payload: MeasurementPayload) {
     const { apiPost, assertCurrent } =
       getOperationRequests(operationGeneration);
@@ -4116,6 +4142,7 @@ export default function App() {
                     onRefreshMeasurementState={refreshBoxAfterMeasurement}
                     onCorrectMovement={correctMovement}
                     onRefreshMovementState={refreshMovementState}
+                    onReadRemovalBox={readBoxAfterRemoval}
                     onMutateDnaValidation={mutateDnaValidation}
                     onRefreshDnaValidation={refreshDnaValidation}
                     onUpdatePlannedWeekday={updatePlannedWeekday}

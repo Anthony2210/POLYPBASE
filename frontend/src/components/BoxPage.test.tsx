@@ -192,6 +192,7 @@ async function renderBoxPageView({
   onRepairInactiveStatus,
   onRemoveMovement,
   onRefreshMovementState = vi.fn(async () => makeBoxDetail()),
+  onReadRemovalBox = vi.fn(async () => makeBoxDetail()),
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
@@ -216,6 +217,7 @@ async function renderBoxPageView({
   onRefreshMovementState?: ComponentProps<
     typeof BoxPage
   >['onRefreshMovementState'];
+  onReadRemovalBox?: ComponentProps<typeof BoxPage>['onReadRemovalBox'];
 } = {}) {
   const page = (
     box: BoxItem | null,
@@ -235,6 +237,7 @@ async function renderBoxPageView({
       onRefreshMeasurementState={onRefreshMeasurementState}
       onCorrectMovement={vi.fn()}
       onRefreshMovementState={onRefreshMovementState}
+      onReadRemovalBox={onReadRemovalBox}
       onMutateDnaValidation={vi.fn()}
       onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
       onUpdatePlannedWeekday={onUpdatePlannedWeekday}
@@ -2730,7 +2733,7 @@ describe('BoxPage movement removal', () => {
         replayed: true,
       });
     // The box read after the unknown result still holds the movement.
-    const onRefreshMovementState = vi.fn(
+    const onReadRemovalBox = vi.fn(
       async () => movedBox() as unknown as BoxDetail,
     );
     const openRemoval = async () => {
@@ -2745,7 +2748,7 @@ describe('BoxPage movement removal', () => {
         box: movedBox(),
         profile: admin,
         onRemoveMovement,
-        onRefreshMovementState,
+        onReadRemovalBox,
       });
       let dialog = await openRemoval();
       await waitFor(() =>
@@ -2768,7 +2771,7 @@ describe('BoxPage movement removal', () => {
         (await within(dialog).findByText(t('movementRemovalUnknownNote')))
           .textContent,
       ).toBe(t('movementRemovalUnknownNote'));
-      expect(onRefreshMovementState).toHaveBeenCalledWith(17);
+      expect(onReadRemovalBox).toHaveBeenCalledWith(17);
       await userEvent.click(
         within(dialog).getByRole('button', { name: t('cancel') }),
       );

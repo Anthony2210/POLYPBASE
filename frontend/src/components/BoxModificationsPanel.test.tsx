@@ -270,6 +270,7 @@ function renderBoxPage({
       onRefreshMeasurementState={vi.fn(async () => nextBox)}
       onCorrectMovement={onCorrectMovement}
       onRefreshMovementState={vi.fn(async () => nextBox)}
+      onReadRemovalBox={vi.fn(async () => nextBox)}
       onMutateDnaValidation={onMutateDnaValidation}
       onRefreshDnaValidation={onRefreshDnaValidation}
       onUpdatePlannedWeekday={vi.fn(async () => {})}

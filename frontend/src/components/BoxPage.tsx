@@ -157,6 +157,7 @@ export default function BoxPage({
   onRefreshMeasurementState,
   onCorrectMovement,
   onRefreshMovementState,
+  onReadRemovalBox,
   onMutateDnaValidation,
   onRefreshDnaValidation,
   onUpdatePlannedWeekday,
@@ -203,6 +204,8 @@ export default function BoxPage({
     payload: BoxMovementCorrectionPayload,
   ) => Promise<void>;
   onRefreshMovementState: (boxId: number) => Promise<BoxDetail>;
+  /** Reads the box after a removal of unknown result; a locations failure never holds it back. */
+  onReadRemovalBox: (boxId: number) => Promise<BoxDetail>;
   onMutateDnaValidation: (
     boxId: number,
     mutation: DnaValidationMutation,
@@ -1751,7 +1754,7 @@ export default function BoxPage({
                 },
               );
             }}
-            onReadBox={() => onRefreshMovementState(removalRequest.boxId)}
+            onReadBox={() => onReadRemovalBox(removalRequest.boxId)}
             pendingRequest={
               pendingRemovals.current.get(removalKey(removalRequest)) ?? null
             }

@@ -349,7 +349,8 @@ administrator. A stale apply asks to reload the preview; the dialog never
 forces. An apply without a readable answer from Django (no response, timeout,
 `5xx`, or an answer that is not the receipt) has an unknown result, never a
 failure: the dialog reads the box again and finishes as a success when the
-movement is gone. The box sheet keeps each request in memory per
+movement is gone. That box read is published and settles the result alone; a
+failed locations read beside it recovers on its own. The box sheet keeps each request in memory per
 institution, box and movement from before it is sent until it is settled by
 a receipt, a readable refusal or a box read without the movement, even when
 that answer arrives after the dialog is gone. A retry, even after closing and
