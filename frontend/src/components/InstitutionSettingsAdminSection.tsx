@@ -23,6 +23,8 @@ import { fillTemplate } from '../utils/template';
 import styles from './InstitutionSettingsAdminSection.module.css';
 import { SettingRow, SettingsGroup } from './SettingsGroup';
 import { InlineError, LoadingState } from './states';
+import sectionStyles from './AdminSection.module.css';
+import adminFormStyles from './AdminForm.module.css';
 
 /** Each level, with the threshold that closes it (none for Out). */
 const LEVELS: ReadonlyArray<{
@@ -267,7 +269,7 @@ export default function InstitutionSettingsAdminSection({
         </span>
         {message ? (
           <small
-            className={`member-field-error ${styles.fieldError}`}
+            className={`member-field-error ${adminFormStyles.root} ${styles.fieldError}`}
             id={`${fieldId(field)}-error`}
           >
             {message}
@@ -332,7 +334,7 @@ export default function InstitutionSettingsAdminSection({
 
   return (
     <section
-      className={`admin-section ${styles.section}`}
+      className={`admin-section ${styles.section} ${sectionStyles.root}`}
       id="admin-institution-settings"
       aria-labelledby="admin-institution-settings-title"
     >
@@ -383,7 +385,9 @@ export default function InstitutionSettingsAdminSection({
           {savedVisible ? t('institutionSettingsSaved') : ''}
         </div>
         {isDirty ? (
-          <footer className="lab-location-form-actions">
+          <footer
+            className={`lab-location-form-actions ${adminFormStyles.root}`}
+          >
             <span className={styles.changes}>
               {fillTemplate(
                 t(

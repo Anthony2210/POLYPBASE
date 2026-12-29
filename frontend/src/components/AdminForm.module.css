@@ -1,0 +1,71 @@
+/* Shared by the administrative dialogs and their inline form counterparts. */
+@layer pages {
+  :where(.root):global(.lab-location-modal) {
+    width: min(100%, 560px);
+    min-width: 0;
+    max-height: calc(100dvh - 2 * var(--space-5));
+    overflow: auto;
+    padding: var(--space-5);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+  }
+
+  :where(.root) :global(.lab-location-modal-heading) {
+    display: flex;
+    margin-bottom: var(--space-4);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  :where(.root) :global(.lab-location-modal-heading h2) {
+    margin: 0;
+    font-size: var(--font-size-ui-110);
+  }
+
+  :where(.root) :global(.lab-location-form) {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  :where(.root) :global(.lab-location-fields) {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    border: 0;
+  }
+
+  :where(.root) :global(.lab-location-field) {
+    display: grid;
+    gap: var(--space-1);
+    align-content: start;
+    min-width: 0;
+  }
+
+  :where(.root) :global(.lab-location-field-wide) {
+    grid-column: 1 / -1;
+  }
+
+  :where(.root) :global(.lab-location-field input) {
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  :where(.root):global(.lab-location-form-actions) {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-line);
+  }
+
+  :where(.root):global(.member-field-error) {
+    color: var(--color-danger);
+    font-size: var(--font-size-ui-068);
+    font-weight: var(--font-weight-semibold-strong);
+  }
+}
