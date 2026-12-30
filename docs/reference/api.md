@@ -104,6 +104,12 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/movements/<int:pk>/removal/preview/` | `GET` | `apps.cultures.movement_removal_api.BoxMovementRemovalPreviewAPIView` |
 | `/api/boxes/<int:box_id>/planned-weekday/` | `PATCH` | `apps.cultures.api_views.BoxPlannedWeekdayAPIView` |
 | `/api/boxes/<int:box_id>/qualify/` | `POST` | `apps.cultures.api_views.BoxQualifyAPIView` |
+| `/api/boxes/<int:box_id>/reconstructed-movements/<str:transition_id>/correction/apply/` | `POST` | `apps.cultures.reconstructed_movement_edit_api.ReconstructedMovementCorrectionApplyAPIView` |
+| `/api/boxes/<int:box_id>/reconstructed-movements/<str:transition_id>/correction/preview/` | `GET` | `apps.cultures.reconstructed_movement_edit_api.ReconstructedMovementCorrectionPreviewAPIView` |
+| `/api/boxes/<int:box_id>/reconstructed-movements/<str:transition_id>/removal/apply/` | `POST` | `apps.cultures.reconstructed_movement_edit_api.ReconstructedMovementRemovalApplyAPIView` |
+| `/api/boxes/<int:box_id>/reconstructed-movements/<str:transition_id>/removal/preview/` | `GET` | `apps.cultures.reconstructed_movement_edit_api.ReconstructedMovementRemovalPreviewAPIView` |
+| `/api/boxes/<int:box_id>/reconstructed-movements/receipts/<int:receipt_id>/undo/apply/` | `POST` | `apps.cultures.reconstructed_movement_edit_api.ReconstructedMovementUndoApplyAPIView` |
+| `/api/boxes/<int:box_id>/reconstructed-movements/receipts/<int:receipt_id>/undo/preview/` | `GET` | `apps.cultures.reconstructed_movement_edit_api.ReconstructedMovementUndoPreviewAPIView` |
 | `/api/boxes/<int:box_id>/scan/` | `POST` | `apps.cultures.api_views.BoxScanAPIView` |
 | `/api/boxes/<int:box_id>/subcultures/` | `POST` | `apps.cultures.api_views.BoxSubcultureCreateAPIView` |
 | `/api/boxes/<int:box_id>/subcultures/code-preview/` | `GET` | `apps.cultures.api_views.BoxSubcultureCodePreviewAPIView` |
