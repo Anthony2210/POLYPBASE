@@ -326,6 +326,48 @@
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "reconstructed_movement_removed",
+      "group": "boxes",
+      "order": 22,
+      "sentence_key": "auditActionReconstructedMovementRemovedText",
+      "fact_schema_version": 1,
+      "facts": { "boxCode": { "type": "box_code", "required": true } },
+      "action": "deletion",
+      "object_type": "box",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": ["admin", "personal"],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "reconstructed_movement_corrected",
+      "group": "boxes",
+      "order": 23,
+      "sentence_key": "auditActionReconstructedMovementCorrectedText",
+      "fact_schema_version": 1,
+      "facts": { "boxCode": { "type": "box_code", "required": true } },
+      "action": "update",
+      "object_type": "box",
+      "correction": true,
+      "comparison_kind": "movement",
+      "journals": ["admin", "personal"],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "reconstructed_movement_edit_undone",
+      "group": "boxes",
+      "order": 24,
+      "sentence_key": "auditActionReconstructedMovementEditUndoneText",
+      "fact_schema_version": 1,
+      "facts": { "boxCode": { "type": "box_code", "required": true } },
+      "action": "update",
+      "object_type": "box",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": ["admin", "personal"],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "box_movement_removed",
       "group": "boxes",
       "order": 18,

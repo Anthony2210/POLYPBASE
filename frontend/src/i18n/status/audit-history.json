@@ -1120,6 +1120,48 @@
       "source_sha256": "6f5d46afef632ad85efd97c0a1d38796250bf7d1258e1c5bd71e92a6ba4da61f"
     }
   },
+  "auditActionReconstructedMovementCorrectedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "42db5bc8fe24b4823558075fa3da86a519574da276c03c5a26c9a086c4e600fe"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "42db5bc8fe24b4823558075fa3da86a519574da276c03c5a26c9a086c4e600fe"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d06df0ff77b70f835aa37d682bb97fa9255a1caef128426406b0e4417171c501"
+    }
+  },
+  "auditActionReconstructedMovementEditUndoneText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "71984f8789084d673dc7d14aaaf54b534cbcfce3ccb1651716b8551b23e8c967"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "71984f8789084d673dc7d14aaaf54b534cbcfce3ccb1651716b8551b23e8c967"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6c6362bc9c4da36237bdbe38ab4dcf0023db88a125bd8e83426f898ce9360d14"
+    }
+  },
+  "auditActionReconstructedMovementRemovedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a5bd960829d1e6a79b979ac36203e2d568a909f16d5fe53d70b60c9848a209a5"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a5bd960829d1e6a79b979ac36203e2d568a909f16d5fe53d70b60c9848a209a5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "74689472ce7474aecdcce90686bacf232dafeafc9590a53ea5fbdd83dc63cc67"
+    }
+  },
   "auditActionReconstructedMovementsImportedText": {
     "fr": {
       "status": "ai",
