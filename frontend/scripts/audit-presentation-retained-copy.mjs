@@ -68,7 +68,6 @@ export const retainedAuditPresentationCopy = Object.freeze({
       'auditInlineBoxReactivated',
       'auditInlineMeasurementCorrected',
       'auditInlineMeasurementRecorded',
-      'auditInlineSubculture',
       'auditInlineTransferImport',
       'auditInlineTransferOut',
       'auditMetaActive',

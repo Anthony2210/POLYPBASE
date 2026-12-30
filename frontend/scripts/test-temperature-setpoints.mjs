@@ -93,6 +93,7 @@ const environmentFormat = utility('environmentFormat');
 const chart = compile(read('../src/components/BiologicalTrendChart.tsx'), {
   'react/jsx-runtime': {},
   react: {},
+  'react-dom': { createPortal: (node) => node },
   'd3-scale': scales,
   'd3-shape': shapes,
   '../utils/userIdentity': utility('userIdentity'),

@@ -1419,7 +1419,7 @@ test('Overview reloads planning and restarts charts after its reference date exp
 });
 
 test('Overview desktop shows recorded moves and filters them with the range control', async (t) => {
-  const { card } = await openOverview(t);
+  const { page, card } = await openOverview(t);
   const start = card.getByRole('slider', { name: 'Start of displayed period' });
   const initialStart = await start.getAttribute('aria-valuenow');
   await screenshot(card, 'desktop-full-range');
@@ -1437,12 +1437,12 @@ test('Overview desktop shows recorded moves and filters them with the range cont
   );
 
   await marker(card, '06:00:00').press('Enter');
-  const morning = card.getByRole('group', { name: markerName('06:00:00') });
+  const morning = page.getByRole('group', { name: markerName('06:00:00') });
   await morning
     .getByText('Synthetic Origin → Synthetic Transfer', { exact: true })
     .waitFor();
   await marker(card, '18:00:00').press('Enter');
-  const evening = card.getByRole('group', { name: markerName('18:00:00') });
+  const evening = page.getByRole('group', { name: markerName('18:00:00') });
   await evening
     .getByText('Synthetic Transfer → Synthetic Destination', { exact: true })
     .waitFor();
@@ -1469,7 +1469,7 @@ test('Overview desktop shows recorded moves and filters them with the range cont
 });
 
 test('Overview keeps cross-organization markers even when both endpoints are hidden', async (t) => {
-  const { card } = await openOverview(t, { redacted: true });
+  const { page, card } = await openOverview(t, { redacted: true });
   await expectMoves(card, 4);
 
   const curve = plot(card).locator('path.bio-trend-line.is-temperature');
@@ -1497,7 +1497,7 @@ test('Overview keeps cross-organization markers even when both endpoints are hid
     const control = marker(card, timestamp);
     assert.equal(await control.count(), 1);
     await control.press('Enter');
-    const tooltip = card.getByRole('group', { name: markerName(timestamp) });
+    const tooltip = page.getByRole('group', { name: markerName(timestamp) });
     await tooltip.getByText(visibleZone, { exact: true }).waitFor();
     assert.doesNotMatch(await tooltip.textContent(), /Synthetic Transfer|→/);
     assert.doesNotMatch(
@@ -1507,9 +1507,10 @@ test('Overview keeps cross-organization markers even when both endpoints are hid
   }
   const hidden = marker(card, '13:14:15');
   await hidden.press('Enter');
-  const tooltip = card.getByRole('group', { name: markerName('13:14:15') });
+  const tooltip = page.getByRole('group', { name: markerName('13:14:15') });
   await tooltip.waitFor();
-  assert.equal(await tooltip.textContent(), 'Movement');
+  assert.match(await tooltip.textContent(), /^Move on /);
+  assert.doesNotMatch(await tooltip.textContent(), /Synthetic|→/);
 });
 
 test('Overview touch tablet reveals a recorded move without an origin', async (t) => {
@@ -1532,7 +1533,7 @@ test('Overview touch tablet reveals a recorded move without an origin', async (t
     return { x, y: screenY };
   });
   await page.touchscreen.tap(point.x, point.y);
-  const tooltip = card.getByRole('group', {
+  const tooltip = page.getByRole('group', {
     name: markerName('10:00:00', 'Reactivation'),
   });
   await tooltip
@@ -1590,7 +1591,7 @@ test('Overview keeps its data on a resolved first load', async (t) => {
 });
 
 test('Overview draws the reconstructed historical move like the box page', async (t) => {
-  const { card } = await openOverview(t, { historical: true });
+  const { page, card } = await openOverview(t, { historical: true });
   const reconstructed = plot(card).getByRole('button', {
     name: /^Move - .*weeks 7 and 12 of 2026/,
   });
@@ -1604,7 +1605,8 @@ test('Overview draws the reconstructed historical move like the box page', async
     .getByRole('button', { name: /^Deactivation - .*08:00:00 UTC$/ })
     .waitFor();
   await reconstructed.press('Enter');
-  await card
+  await page
+    .getByRole('group', { name: /^Move - .*weeks 7 and 12 of 2026/ })
     .getByText('Synthetic Intake → Synthetic Origin', { exact: true })
     .first()
     .waitFor();

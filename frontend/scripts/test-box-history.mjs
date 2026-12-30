@@ -1961,6 +1961,7 @@ test('ambiguous reactivation pairing preserves recorded events, gaps and unresol
 
 const chart = load('components/BiologicalTrendChart.tsx', {
   react: {},
+  'react-dom': { createPortal: (node) => node },
   'react/jsx-runtime': {},
   'd3-scale': scales,
   'd3-shape': shapes,

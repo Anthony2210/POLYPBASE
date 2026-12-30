@@ -525,9 +525,9 @@ describe('BiologicalTrendChart tooltips', () => {
         ephyraeCount: 0,
         isInitial: true,
         user_identity: {
-          first_name: 'Camille',
-          last_name: 'Martin',
-          email: 'camille.martin@example.org',
+          first_name: '',
+          last_name: 'TECHNICIEN DÉMO',
+          email: '',
         },
         periodTemperature: null,
       },
@@ -538,9 +538,9 @@ describe('BiologicalTrendChart tooltips', () => {
         ephyraeCount: 11,
         salinity: 34,
         user_identity: {
-          first_name: 'Camille',
-          last_name: 'Martin',
-          email: 'camille.martin@example.org',
+          first_name: '',
+          last_name: 'TECHNICIEN DÉMO',
+          email: '',
         },
         note: 'Polypes bien ouverts, début de strobilation sur le fond de la boîte avec une très longue observation de laboratoire.',
         periodTemperature: {
@@ -643,7 +643,7 @@ describe('BiologicalTrendChart tooltips', () => {
     expect(
       panel.querySelector('.bio-trend-reading-secondary')?.textContent,
     ).toContain(
-      'Armoire 2, étagère du bas, secteur nord-est très long, Camille MARTIN',
+      'Armoire 2, étagère du bas, secteur nord-est très long, TECHNICIEN DÉMO',
     );
     expect(
       panel.querySelector('.bio-trend-reading-note')?.textContent,
@@ -710,7 +710,7 @@ describe('BiologicalTrendChart tooltips', () => {
     expect(panel.querySelector('.bio-trend-reading-secondary')).toBeNull();
     expect(panel.querySelector('.bio-trend-reading-note')).toBeNull();
     expect(panel.querySelector('.sr-only')?.textContent).toContain(
-      'Camille MARTIN',
+      'TECHNICIEN DÉMO',
     );
   });
 });
