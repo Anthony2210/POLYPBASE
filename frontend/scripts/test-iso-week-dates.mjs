@@ -85,8 +85,8 @@ test('the box weekly lookup skips invalid API dates and never matches an invalid
   assert.equal(findMeasurementForWeek([invalidReading, zeroReading], ''), null);
 });
 
-function TestMetric({ value }) {
-  return React.createElement('strong', null, value);
+function TestCount({ value }) {
+  return React.createElement('strong', null, formatMeasurementCount(value));
 }
 
 function TestReadingComment() {
@@ -140,7 +140,7 @@ test('the box summary renders the existing no-date fallback without hiding zero 
       box: { latest_measurement: latestMeasurement },
       formatDisplayCalendarDate,
       formatMeasurementCount,
-      Metric: TestMetric,
+      LastReadingCount: TestCount,
       t: (key) => key,
     }),
   );

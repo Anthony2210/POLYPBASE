@@ -14,13 +14,6 @@
   border-radius: var(--panel-radius, var(--radius-md));
 }
 
-:where(.last-reading-card .metric) {
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  background: var(--metric-background, var(--color-surface));
-  border-radius: var(--radius-sm);
-}
-
 .inventory-box-link {
   display: inline-flex;
   min-height: calc(var(--space-5) + var(--space-half));

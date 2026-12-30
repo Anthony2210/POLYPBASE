@@ -18,10 +18,7 @@ import {
 } from './ui-primitives-test-harness.mjs';
 
 const modules = { react: React, 'react/jsx-runtime': jsxRuntime };
-for (const [name, className] of [
-  ['InfoPill', 'info-pill'],
-  ['Metric', 'metric'],
-]) {
+for (const [name, className] of [['InfoPill', 'info-pill']]) {
   test(`${name} renders label/value markup and escapes supplied text`, () => {
     const Component = loadComponent(name, modules);
     const markup = renderToStaticMarkup(
@@ -434,7 +431,7 @@ function evaluateExpression(source, context) {
 // The header fields moved to BoxHeader, which covers their labels, zero and
 // missing values in src/components/BoxHeader.test.tsx.
 test('BoxPage imports default primitives and uses them without retained local implementations', () => {
-  for (const name of ['Metric', 'StepperButton']) {
+  for (const name of ['StepperButton']) {
     const imports = ast.statements.filter(
       (node) =>
         ts.isImportDeclaration(node) &&
@@ -520,29 +517,21 @@ test('all six BoxPage stepper consumers retain their count/salinity updater wiri
   }
 });
 
-test('BoxPage Metric values pass recorded zero and missing measurements distinctly to the formatter', () => {
-  const elements = uses('Metric');
+test('BoxPage last reading counts pass recorded zero and missing measurements through unchanged', () => {
+  const elements = uses('LastReadingCount');
   assert.equal(elements.length, 2);
   for (const [i, field] of ['polyp_count', 'ephyrae_count'].entries()) {
-    for (const showWeeklyMeasurementSummary of [false, true]) {
-      for (const value of [0, null, undefined]) {
-        const weeklyMeasurement = { [field]: value };
-        const box = { latest_measurement: { [field]: value } };
-        if (showWeeklyMeasurementSummary) box.latest_measurement[field] = 99;
-        else weeklyMeasurement[field] = 99;
-        const received = [];
-        const result = evaluateExpression(expression(elements[i], 'value'), {
-          weeklyMeasurement,
-          showWeeklyMeasurementSummary,
-          box,
-          formatMeasurementCount(input) {
-            received.push(input);
-            return input == null ? '—' : String(input);
-          },
-        });
-        assert.deepEqual(received, [value]);
-        assert.equal(result, value == null ? '—' : '0');
-      }
+    for (const value of [0, null, undefined]) {
+      const result = evaluateExpression(expression(elements[i], 'value'), {
+        summaryRecord: { [field]: value },
+      });
+      assert.equal(result, value);
     }
+    assert.equal(
+      evaluateExpression(expression(elements[i], 'value'), {
+        summaryRecord: undefined,
+      }),
+      undefined,
+    );
   }
 });

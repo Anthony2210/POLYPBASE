@@ -58,20 +58,6 @@
       "source_sha256": "7c3bb98cfccd3a9a96051d3a02521db307e9fc636fd91ef7dcbcb5a6a3475282"
     }
   },
-  "boxCommentFromLatestRecord": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "466b39c81681108dfdc190edbbdb5de756ddf2247c8ab5d6dea18e5761789eca"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "466b39c81681108dfdc190edbbdb5de756ddf2247c8ab5d6dea18e5761789eca"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "2b33446243f98fe252c6267102f97a69bcbe41a7ea3859180dbf92728b34013a"
-    }
-  },
   "boxDetailsAllAuthors": {
     "fr": {
       "status": "ai",
@@ -644,6 +630,34 @@
     "ja": {
       "status": "ai",
       "source_sha256": "531f0fde14ced1eb566f875ea23ea3e386454445fddcd6748ae8d72742a2bdf9"
+    }
+  },
+  "boxLastReadingEphyraeOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "17812a6f038774db84e4b3d4292c1ad348a94c0c4a054f15728979689ef7db1a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "17812a6f038774db84e4b3d4292c1ad348a94c0c4a054f15728979689ef7db1a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8e798219eadeb06afe41c77c907b8f4d361667cea3a02fb101ee6cdfc66a5b77"
+    }
+  },
+  "boxLastReadingPolypsOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c5ae4fd451dbdc8f32b471f9f93fd398b83eb548c134eb0447667d268eac9ab7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c5ae4fd451dbdc8f32b471f9f93fd398b83eb548c134eb0447667d268eac9ab7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e74312e5585d5cd79ecfa2a8a031ac34480025db028233eefd9bfc916db7781d"
     }
   },
   "boxModificationsEmpty": {
