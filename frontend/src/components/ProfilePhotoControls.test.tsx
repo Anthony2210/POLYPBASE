@@ -197,9 +197,11 @@ it.each([
         <h2>Demo Researcher</h2>
       </ProfilePhotoControls>,
     );
-    await user.click(screen.getByRole('button', {
-      name: translator('profilePhotoMenuLabel'),
-    }));
+    await user.click(
+      screen.getByRole('button', {
+        name: translator('profilePhotoMenuLabel'),
+      }),
+    );
     expect(screen.getByText(notice)).toBeTruthy();
     expect(screen.getAllByRole('menuitem')).toHaveLength(1);
   },

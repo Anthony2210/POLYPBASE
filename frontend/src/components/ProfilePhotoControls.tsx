@@ -129,7 +129,6 @@ export default function ProfilePhotoControls({
     }
   }
 
-
   return (
     <div
       className={styles.identity}

@@ -83,7 +83,6 @@ export function useProfilePhoto(userId: number | null) {
     }
   }
 
-
   return {
     ...photo,
     changePhoto,
