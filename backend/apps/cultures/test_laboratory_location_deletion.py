@@ -706,6 +706,8 @@ class LocationDeletionTests(TestCase):
                 ("cultures.BoxMovement", "to_thermal_zone"),
                 ("cultures.HistoricalBoxMovement", "from_thermal_zone"),
                 ("cultures.HistoricalBoxMovement", "to_thermal_zone"),
+                ("cultures.ReconstructedBoxMovement", "from_thermal_zone"),
+                ("cultures.ReconstructedBoxMovement", "to_thermal_zone"),
                 ("cultures.IdentificationTag", "thermal_zone"),
                 ("measurements.Probe", "thermal_zone"),
                 ("measurements.ProbeLocationAssignment", "thermal_zone"),

@@ -90,6 +90,8 @@ class InactiveStatusReaderIntegrationTests(RepairFixture, TestCase):
         stops = [event for event in status_events if event["kind"] == "deactivation"]
         chart = box_chart_lifecycle_events(boxes=[self.box]).get(self.box.pk, [])
         self.assertEqual(chart, stops)
+        family = self.read("api_box_lineage_charts", box_ids=str(self.box.pk))
+        self.assertEqual(family["results"][0]["lifecycle_events"], chart)
         if last_tracked is not None:
             self.assertEqual(stops[0]["evidence"]["last_tracked_on"], last_tracked)
         self.assertCountEqual(

@@ -8,6 +8,8 @@ non-API web routes. Angle brackets mark Django route parameters.
 The HTTP methods shown come from handlers declared by the view. The inventory
 omits implicit `HEAD` (derived from `GET`) and `OPTIONS` supplied by Django or
 DRF. It does not describe permissions, request bodies, or response codes.
+For the historical movement read contracts and the operator-only import, see
+[Historical movements](annexes/historical-movements.md#api-compatibility-and-planned-cutover).
 
 Run from the repository root with the backend dependencies installed:
 
@@ -90,6 +92,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/inactive-status-repairs/apply/` | `POST` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairApplyAPIView` |
 | `/api/boxes/<int:box_id>/inactive-status-repairs/preview/` | `GET` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairPreviewAPIView` |
 | `/api/boxes/<int:box_id>/lineage/` | `GET` | `apps.cultures.api_views.BoxLineageGraphAPIView` |
+| `/api/boxes/<int:box_id>/lineage/charts/` | `GET` | `apps.cultures.api_views.BoxFamilyChartsAPIView` |
 | `/api/boxes/<int:box_id>/measurements/` | `GET`, `POST` | `apps.cultures.api_views.BoxMeasurementListCreateAPIView` |
 | `/api/boxes/<int:box_id>/measurements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMeasurementDetailAPIView` |
 | `/api/boxes/<int:box_id>/missing-measurement-weeks/` | `GET` | `apps.cultures.missing_measurement_weeks_api.BoxMissingMeasurementWeeksAPIView` |

@@ -158,6 +158,11 @@ from .identity_resolution import (
     resolve_box_local_id,
 )
 from .overview_temperature import overview_chart_temperatures
+from .family_charts import (
+    FAMILY_CHART_BATCH_SIZE,
+    FamilyChartBoxesError,
+    build_family_charts,
+)
 from .temperature_history import (
     box_historical_temperature_queryset,
     box_temperature_queryset,
@@ -2933,6 +2938,43 @@ class BoxLineageGraphAPIView(APIView):
                 organization_ids=organization_ids,
             )
         )
+
+
+class BoxFamilyChartsAPIView(APIView):
+    """Chart inputs of the family boxes the "Parenté" tab displays."""
+
+    def get(self, request, box_id):
+        active_organization = get_active_organization_from_request(request)
+        organization_ids = [active_organization.id] if active_organization else []
+        root_box = get_object_or_404(
+            box_queryset_for_user(request.user, organization_ids=organization_ids),
+            id=box_id,
+        )
+        raw_ids = request.query_params.get("box_ids", "")
+        parts = raw_ids.split(",") if raw_ids else []
+        valid = (
+            0 < len(parts) <= FAMILY_CHART_BATCH_SIZE
+            and all(
+                part.isascii() and part.isdigit() and len(part) <= 19 for part in parts
+            )
+            and len(set(parts)) == len(parts)
+        )
+        message = (
+            f"Provide 1 to {FAMILY_CHART_BATCH_SIZE} distinct box IDs of this family."
+        )
+        if not valid:
+            raise DRFValidationError({"box_ids": message})
+        try:
+            payload = build_family_charts(
+                root_box=root_box,
+                organization_ids=organization_ids,
+                box_ids=[int(part) for part in parts],
+                reference_date=institution_today(active_organization),
+            )
+        except FamilyChartBoxesError as error:
+            # SECURITY: A box outside the visible family reads nothing.
+            raise DRFValidationError({"box_ids": message}) from error
+        return Response(payload)
 
 
 class ThermalZoneHistoryPagination(LimitOffsetPagination):

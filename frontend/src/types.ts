@@ -630,6 +630,12 @@ export type LineageGraphNode = {
   thermal_zone_name: string | null;
   organization_name: string;
   is_root: boolean;
+  // Masked to null for a zone of another institution.
+  thermal_zone_id: number | null;
+  // Canonical record bounds; null when the box has no record.
+  first_record_on: string | null;
+  last_record_on: string | null;
+  deactivated_on: string | null;
 };
 
 export type LineageGraphEdge = {
@@ -637,6 +643,8 @@ export type LineageGraphEdge = {
   source: number;
   target: number;
   relationship_type: string;
+  // Polyps given to the child by this subculture; null when unknown, never 0.
+  allocated_polyps: number | null;
   event: LineageEvent | null;
 };
 
@@ -646,6 +654,21 @@ export type LineageGraph = {
   edges: LineageGraphEdge[];
   truncated: boolean;
   max_nodes: number;
+};
+
+// GET /api/boxes/<id>/lineage/charts/: the Overview chart batch projection of
+// displayed family boxes, over their whole history.
+export type FamilyChartBox = OverviewChartBatchBox & {
+  // Mean of measured daily averages during the box's stays; null when none.
+  average_temperature_c: number | null;
+  // Current setpoint of the box's location, display only; '0.0' is real.
+  location_setpoint_c: string | null;
+};
+
+export type FamilyChartsResponse = {
+  history_end_date: string;
+  results: FamilyChartBox[];
+  temperatures_by_zone: OverviewChartBatchResponse['temperatures_by_zone'];
 };
 
 export type SubcultureChildPayload = {

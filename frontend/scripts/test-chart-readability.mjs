@@ -2355,7 +2355,7 @@ test('location changes use the shared movement translation in every chart entry 
     'utf8',
   );
   const overviewSource = readFileSync(
-    new URL('../src/components/OverviewView.tsx', import.meta.url),
+    new URL('../src/utils/overviewChartLabels.ts', import.meta.url),
     'utf8',
   );
   assert.match(

@@ -106,7 +106,7 @@ class Box1902HarnessTests(SimpleTestCase):
             "0024_biologicalmeasurement_ephyrae_count_estimated_and_more",
         )
         global_identity_link = ("cultures", "0029_link_global_box_identities")
-        cultures_leaf = ("cultures", "0037_box_donation_proposal_steps")
+        cultures_leaf = ("cultures", "0038_reconstructed_movements")
         self.assertIn(later, loader.graph.leaf_nodes())
         self.assertIn(
             (
@@ -116,7 +116,17 @@ class Box1902HarnessTests(SimpleTestCase):
             loader.graph.forwards_plan(later),
         )
         self.assertIn(cultures_leaf, loader.graph.leaf_nodes())
-        self.assertIn(global_identity_link, loader.graph.forwards_plan(cultures_leaf))
+        cultures_plan = set(loader.graph.forwards_plan(cultures_leaf))
+        self.assertIn(global_identity_link, cultures_plan)
+        reading_storage = ("measurements", "0011_historical_temperature_storage")
+        self.assertEqual(
+            {node for node in cultures_plan if node[0] == "measurements"},
+            {
+                node
+                for node in loader.graph.forwards_plan(reading_storage)
+                if node[0] == "measurements"
+            },
+        )
         # Reproduce why replacing only the exact 0018 leaf no longer works.
         old_targets = [
             harness.PREVIOUS if node == harness.MIGRATION else node

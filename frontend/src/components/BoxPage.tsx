@@ -1613,6 +1613,7 @@ export default function BoxPage({
                     : undefined
                 }
                 onLoadLineageGraph={handleLoadLineageGraph}
+                onOpenZone={onOpenZone}
                 onSelectBox={onOpenBox}
                 onSelectTab={setActiveInsightTab}
                 t={t}

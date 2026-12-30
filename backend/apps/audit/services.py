@@ -172,12 +172,13 @@ def impactful_audit_logs(*, organization_id, actor=None, exclude_technical=False
     """Return supported business actions within exactly one organization.
 
     ``exclude_technical`` is only for the ordinary activity journal; the
-    administrative audit must keep the default and see every row.
+    administrative audit keeps other technical activity. The reconstructed
+    movement import is an operator receipt, not a journal event in either API.
     """
     queryset = AuditLog.objects.filter(
         organization_id=organization_id,
         action__in=IMPACTFUL_AUDIT_ACTIONS,
-    )
+    ).exclude(object_type=AuditLog.RECONSTRUCTED_MOVEMENT_IMPORT)
     if actor is not None:
         queryset = queryset.filter(user=actor)
     if exclude_technical:

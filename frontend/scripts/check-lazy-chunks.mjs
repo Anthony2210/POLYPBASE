@@ -30,7 +30,7 @@ const decoder = Object.keys(manifest).filter((key) =>
 assert.ok(decoder.length > 0, 'Missing ZXing decoder in the manifest');
 for (const key of [
   ...decoder,
-  'src/components/InteractiveLineageGraph.tsx',
+  'src/components/FamilyTimeline.tsx',
   'src/components/AdminView.tsx',
 ]) {
   assert.ok(
@@ -43,5 +43,5 @@ for (const key of [
   );
 }
 console.log(
-  'ZXing, lineage graph and administration are outside the startup chunks.',
+  'ZXing, family timeline and administration are outside the startup chunks.',
 );

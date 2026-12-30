@@ -378,6 +378,7 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `BoxLineage.notes` | Cleared |
 | `BoxTransfer.notes` | Cleared |
 | `HistoricalBoxMovement.notes` | Cleared |
+| `ReconstructedBoxMovement.evidence` | Copied source box labels and spreadsheet payloads cleared; structured transition facts, source references and temperatures kept |
 | `BoxHistoryRevision.author_label` | Replaced with `user-<author_identifier>` (user triggers suspended) |
 | `BoxDnaValidation.evidence_url` | Replaced with `https://example.invalid/dna-evidence` |
 | `BiologicalMeasurement.notes` | Cleared |
