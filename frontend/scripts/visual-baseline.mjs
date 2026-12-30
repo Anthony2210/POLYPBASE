@@ -343,9 +343,18 @@ async function captureDevice(browser, device, save, options) {
         chart.scrollIntoView({ block: 'center', inline: 'nearest' }),
       );
     await capture('box-charts');
+    // The reference revision can predate the portaled reading label.
     for (const [screen, point, detail] of [
-      ['record-tooltip', record, '.bio-trend-tooltip-metadata'],
-      ['temperature-tooltip', temperature, '.bio-trend-tooltip-values'],
+      [
+        'record-tooltip',
+        record,
+        '.bio-trend-tooltip-metadata, .bio-trend-reading-primary',
+      ],
+      [
+        'temperature-tooltip',
+        temperature,
+        '.bio-trend-tooltip-values, .bio-trend-reading-primary',
+      ],
     ]) {
       await point.evaluate((element) => {
         element.scrollIntoView({ block: 'center', inline: 'nearest' });
