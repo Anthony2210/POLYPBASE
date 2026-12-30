@@ -20,8 +20,8 @@ The next ordinary deployment is not scheduled. PR #236 needs its own exceptional
 
 | Domain | Available and limits |
 |---|---|
-| Administration and boxes | Desktop Administration includes Team, Inventory, Species, Locations, Transfers, and History. Box lifecycle, records, inventory, and history are available. Inactive-status repair and movement removal have backend routes; the dedicated movement-edit screen is still in progress. |
-| Donations and sharing | Donation proposal and handover steps are implemented. The current institution can read donated-box history. External sharing remains read-only; do not infer a full transfer-history workflow from the read API. |
+| Administration and boxes | Desktop Administration includes Team, Inventory, Species, Locations, Transfers, and History. Box lifecycle, records, inventory, and history are available. Inactive-status repair has a desktop Admin dialog opened from the box page. Movement removal has backend routes but no screen; its screen is still in progress. |
+| Donations and sharing | A screen can propose donations and read proposal details. Accepting and handing over a donation have backend routes but no screen. The current institution can read donated-box history. External sharing remains read-only; do not infer a full transfer-history workflow from the read API. |
 | Species | The member-facing species page and Admin species workflow are available. Admins can preview and apply AAA code changes. |
 | Measurements and probes | Exact-date records, temperature history, and probe collection/check code exist. Week-only record storage is not enabled. Physical probe connectivity is not verified here. |
 | Exports and imports | The weekly CSV export and restricted exact-date import service exist. The measurement import panel is not mounted in the active React UI; its presence in code is not an available user workflow. |
