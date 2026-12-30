@@ -4,7 +4,9 @@ from time import monotonic, sleep
 from unittest import skipUnless
 from unittest.mock import patch
 
+from django.core.management import call_command
 from django.db import DatabaseError, connection, connections, transaction
+from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
@@ -12,6 +14,7 @@ from apps.measurements.models import (
     HistoricalTemperatureEvidence,
 )
 from config.disposable_postgres import DisposablePostgresFlushMixin
+from config.rollback_preflight import guarded_migrations
 
 from . import reconstructed_movement_import as importer
 from .models import (
@@ -135,26 +138,76 @@ class ReconstructedMovementImportPostgresTests(
 class ReconstructedMovementMigrationTests(
     ImportFixtures, DisposablePostgresFlushMixin, TransactionTestCase
 ):
+    previous = ("cultures", "0037_box_donation_proposal_steps")
+    current = ("cultures", "0038_reconstructed_movements")
+
+    def assert_populated_rollback_refused(self):
+        movements = list(ReconstructedBoxMovement.objects.values())
+        receipts = list(ReconstructedMovementImport.objects.values())
+        executor = MigrationExecutor(connection)
+        plan = executor.migration_plan([self.previous])
+        self.assertEqual(
+            [
+                (migration.app_label, migration.name, backwards)
+                for migration, backwards in plan
+            ],
+            [(*self.current, True)],
+        )
+        self.assertEqual(
+            [guard for _, guard in guarded_migrations(plan)],
+            ["refuse_reconstructed_movement_loss"],
+        )
+        for reverse in (
+            lambda: executor.migrate([self.previous]),
+            lambda: call_command(
+                "migrate", *self.previous, verbosity=0, interactive=False
+            ),
+        ):
+            with self.assertRaisesMessage(
+                IrreversibleError,
+                "Rollback would drop stored reconstructed movements or import receipts.",
+            ):
+                reverse()
+            self.assertIn(
+                self.current, MigrationExecutor(connection).loader.applied_migrations
+            )
+            self.assertEqual(list(ReconstructedBoxMovement.objects.values()), movements)
+            self.assertEqual(
+                list(ReconstructedMovementImport.objects.values()), receipts
+            )
+
+    def test_rollback_refuses_with_only_a_stored_movement(self):
+        self.observe_pair(self.box)
+        (transition,) = importer.project_historical_transitions(
+            organization_id=self.org.pk
+        )
+        ReconstructedBoxMovement.from_projection(self.org.pk, transition).save()
+        self.assertFalse(ReconstructedMovementImport.objects.exists())
+        self.assert_populated_rollback_refused()
+
+    def test_rollback_refuses_with_only_an_empty_import_receipt(self):
+        self.apply(self.command())
+        self.assertFalse(ReconstructedBoxMovement.objects.exists())
+        self.assert_populated_rollback_refused()
+
     def test_only_new_tables_are_added_and_reversed(self):
         self.observe_pair(self.box)
-        old = [("cultures", "0037_box_donation_proposal_steps")]
-        new = [("cultures", "0038_reconstructed_movements")]
         tables = {
             ReconstructedBoxMovement._meta.db_table,
             ReconstructedMovementImport._meta.db_table,
         }
         reading_before = list(HistoricalTemperatureEvidence.objects.values())
         try:
-            MigrationExecutor(connection).migrate(old)
+            MigrationExecutor(connection).migrate([self.previous])
             old_tables = set(connection.introspection.table_names())
             self.assertTrue(tables.isdisjoint(old_tables))
-            MigrationExecutor(connection).migrate(new)
+            MigrationExecutor(connection).migrate([self.current])
             self.assertEqual(
                 set(connection.introspection.table_names()) - old_tables, tables
             )
             self.assertFalse(ReconstructedBoxMovement.objects.exists())
             self.assertFalse(ReconstructedMovementImport.objects.exists())
-            MigrationExecutor(connection).migrate(old)
+            call_command("migrate", *self.previous, verbosity=0, interactive=False)
             self.assertEqual(set(connection.introspection.table_names()), old_tables)
             self.assertEqual(
                 list(HistoricalTemperatureEvidence.objects.values()), reading_before

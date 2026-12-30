@@ -186,6 +186,14 @@ later. A different fingerprint cannot replace an existing receipt. Neither
 `BoxMovement` nor `HistoricalBoxMovement`, location periods, biological
 measurements, historical readings or their source evidence are written.
 
+Migration `0038` can be rolled back on its own only while both new tables
+are empty. Even an import receipt with zero transitions blocks rollback.
+The rollback preflight refuses a multi-migration downgrade across `0038`;
+the migration itself checks again before dropping either table. On PostgreSQL
+it locks both tables without waiting and holds the locks through the rollback.
+Retain `0038` after any import unless a separate preservation procedure has
+been reviewed.
+
 ### API compatibility and planned cutover
 
 There is no import API. The box-history `historical_transitions` payload,

@@ -3,12 +3,42 @@
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
+from django.db.migrations.exceptions import IrreversibleError
+
+
+def refuse_reconstructed_movement_loss(apps, schema_editor):
+    """Allow rollback only when neither reconstructed movement table has rows."""
+    connection = schema_editor.connection
+    tables = (
+        apps.get_model("cultures", "ReconstructedBoxMovement"),
+        apps.get_model("cultures", "ReconstructedMovementImport"),
+    )
+    if connection.vendor == "postgresql":
+        if not connection.in_atomic_block:
+            raise IrreversibleError(
+                "Reconstructed movement rollback requires an atomic migration."
+            )
+        with connection.cursor() as cursor:
+            cursor.execute("SHOW transaction_isolation")
+            if cursor.fetchone()[0] != "read committed":
+                raise IrreversibleError(
+                    "Reconstructed movement rollback requires READ COMMITTED isolation."
+                )
+            for model in tables:
+                table = connection.ops.quote_name(model._meta.db_table)
+                cursor.execute(f"LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE NOWAIT")
+
+    if any(model._base_manager.using(connection.alias).exists() for model in tables):
+        raise IrreversibleError(
+            "Rollback would drop stored reconstructed movements or import receipts. "
+            "Retain migration 0038."
+        )
 
 
 class Migration(migrations.Migration):
     dependencies = [
         ("cultures", "0037_box_donation_proposal_steps"),
-        ("measurements", "0024_biologicalmeasurement_ephyrae_count_estimated_and_more"),
+        ("measurements", "0011_historical_temperature_storage"),
         ("organizations", "0004_organization_time_zone"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
@@ -210,5 +240,9 @@ class Migration(migrations.Migration):
                     ),
                 ],
             },
+        ),
+        # Check both tables before the reverse drops either of them.
+        migrations.RunPython(
+            migrations.RunPython.noop, refuse_reconstructed_movement_loss
         ),
     ]

@@ -73,6 +73,15 @@ MOVEMENT_INSERTION_REQUIRED = (
         )
     }
     | {
+        "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests."
+        + method
+        for method in (
+            "test_only_new_tables_are_added_and_reversed",
+            "test_rollback_refuses_with_only_a_stored_movement",
+            "test_rollback_refuses_with_only_an_empty_import_receipt",
+        )
+    }
+    | {
         "apps.cultures.test_admin_movement_removals.AdminMovementRemovalPostgresTests."
         + method
         for method in (
