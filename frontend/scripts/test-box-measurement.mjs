@@ -1,3 +1,4 @@
+import { componentStyleText } from './css-module-text.mjs';
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -488,7 +489,7 @@ test('measurement UI state resets between boxes and follows refreshed capabiliti
 
 test('measurement summary and editor are mutually exclusive states of one anchored module', () => {
   const appSource = readSource('../src/components/BoxPage.tsx');
-  const css = readSource('../src/styles/pages/box-detail.css');
+  const css = componentStyleText('BoxPage');
 
   assert.match(
     appSource,
@@ -724,7 +725,7 @@ function readSource(relativePath) {
 test('a pressed stepper is the only control marked active', () => {
   const appSource = readSource('../src/components/BoxPage.tsx');
   const shellSource = readSource('../src/App.tsx');
-  const css = readSource('../src/styles/pages/box-detail.css');
+  const css = componentStyleText('StepperButton');
 
   const buttonSource = readSource('../src/components/StepperButton.tsx');
   assert.match(buttonSource, /export default function StepperButton\(/);

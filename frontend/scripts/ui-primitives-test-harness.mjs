@@ -131,7 +131,11 @@ export function stepperHarness({ strictEffects = false } = {}) {
   };
   const Component = loadComponent(
     'StepperButton',
-    { react: hooks, 'react/jsx-runtime': runtime },
+    {
+      react: hooks,
+      'react/jsx-runtime': runtime,
+      './StepperButton.module.css': {},
+    },
     { window: clock.window },
   );
   function flushEffects(name) {

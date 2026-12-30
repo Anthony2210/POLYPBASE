@@ -1,0 +1,27 @@
+@layer pages {
+  :global(.count-stepper button) {
+    /* The glyph is a block-level SVG (.polypbase-icon sets display: block), and the
+       user-agent only centres inline button content, so it must be centred
+       explicitly. Same pattern as the other icon-only buttons in the app. */
+    display: grid;
+    place-items: center;
+    min-height: var(--control-height);
+    font-size: var(--font-size-ui-110);
+  }
+
+  /* Hover feedback only where a pointer really hovers: on touch a sticky :hover
+     would leave a previously tapped stepper looking active after release. */
+  @media (hover: hover) {
+    :global(:where(.count-stepper button):hover) {
+      background: var(--color-primary-soft);
+      border-color: var(--color-primary);
+    }
+  }
+
+  /* The pressed look belongs to the single button being pressed, and clears as
+     soon as that button is released. */
+  :global(.count-stepper button.is-pressed) {
+    background: var(--color-primary-soft);
+    border-color: var(--color-primary);
+  }
+}

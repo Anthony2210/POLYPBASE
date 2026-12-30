@@ -1,3 +1,4 @@
+import './BoxPage.module.css';
 import { Pencil } from 'lucide-react';
 import {
   lazy,

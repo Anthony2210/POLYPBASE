@@ -1,3 +1,4 @@
+import { componentStyleText } from './css-module-text.mjs';
 import { resolveStyleValues } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readBoxHeaderCss } from './box-header-css.mjs';
@@ -11,7 +12,7 @@ import { stepperHarness } from './ui-primitives-test-harness.mjs';
 const read = (path) =>
   readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const app = read('components/BoxPage.tsx');
-const boxCss = read('styles/pages/box-detail.css');
+const boxCss = componentStyleText('StepperButton');
 const phoneCss = read('styles/responsive/phone.css');
 function nodes(root, predicate) {
   const found = [];

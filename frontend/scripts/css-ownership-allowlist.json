@@ -355,11 +355,6 @@
         "80"
       ]
     },
-    "src/styles/pages/box-detail.css": {
-      "z-index": [
-        "1"
-      ]
-    },
     "src/styles/responsive/phone.css": {
       "--control-height": [
         "50px"

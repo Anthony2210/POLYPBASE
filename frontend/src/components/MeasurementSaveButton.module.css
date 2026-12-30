@@ -1,0 +1,38 @@
+@layer pages {
+  :global(.measurement-save-button) {
+    position: relative;
+    overflow: hidden;
+    color: var(--color-danger-hover);
+    font-weight: var(--font-weight-heavy);
+    background: var(--color-danger-soft);
+    border: 1px solid transparent;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+  }
+
+  :global(.measurement-save-button.is-hold-action::before) {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: conic-gradient(
+      var(--color-danger) var(--hold-progress, 0deg),
+      transparent 0
+    );
+    opacity: 0.15;
+  }
+
+  :global(.measurement-save-button > span) {
+    position: relative;
+    z-index: var(--z-local-raised);
+  }
+  :global(.hold-save-progress) {
+    position: absolute;
+    inset: 3px;
+    border-radius: inherit;
+    background: var(--color-danger-soft);
+  }
+  :global(.measurement-save-button.is-holding) {
+    border-color: var(--color-danger);
+  }
+}

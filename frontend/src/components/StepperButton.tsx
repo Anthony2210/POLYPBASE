@@ -1,3 +1,4 @@
+import './StepperButton.module.css';
 import {
   type KeyboardEvent,
   type PointerEvent,

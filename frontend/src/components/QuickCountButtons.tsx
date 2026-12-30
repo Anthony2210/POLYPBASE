@@ -1,3 +1,4 @@
+import './QuickCountButtons.module.css';
 import { useEffect, useRef, useState } from 'react';
 
 import { triggerHaptic } from '../utils/haptics';
