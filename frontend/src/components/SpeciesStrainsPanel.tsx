@@ -17,6 +17,7 @@ import BoxTrackingPreview from './BoxTrackingPreview';
 
 import { RowActionMenu } from './RowActionMenu';
 import styles from './SpeciesStrainsPanel.module.css';
+import feedbackStyles from './SpeciesFeedback.module.css';
 
 const BOX_PAGE_SIZE = 50;
 
@@ -75,9 +76,12 @@ export default function SpeciesStrainsPanel({
     : [];
 
   return (
-    <div className="species-strains-panel">
+    <div className={`species-strains-panel ${styles.root}`}>
       {boxCollectionStatus === 'error' ? (
-        <div className="species-admin-notice is-error" role="alert">
+        <div
+          className={`species-admin-notice is-error ${feedbackStyles.root}`}
+          role="alert"
+        >
           <p>{t('boxCollectionLoadError')}</p>
           <button
             className="secondary-button"

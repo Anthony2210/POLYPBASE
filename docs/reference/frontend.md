@@ -174,10 +174,41 @@ A species already used by the institution offers the same actions with or withou
 ## Visual patterns to reuse
 
 - Entity page: back navigation, a type label, a clear title, and actions at the same level. On Espèces, Boîte, or Emplacement detail pages, do not repeat the section header in the detail view.
-- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Open movement correction from the movement history, using the existing inline editor.
+- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Open movement correction and removal from the movement history, in compact box dialogs (`--dialog-width-movement`) with compact `StatusTimeline` bars.
 - Operational table: align values and dates, keep rows compact, and keep the action menu stable. A `BoxTrackingPreview` fetches data only when opened and remains accessible by keyboard focus.
 - Charts: make zero visible, distinguish missing data from breaks, and never present interpolation as an observation. Hover, focus, and touch must provide the same information.
 - Start from the [components and CSS organization](../../frontend/src/styles/README.md), tokens, and existing screens. Do not add a variant simply because a screen is isolated. Check large and small layouts, translated labels, keyboard navigation, and visible focus.
+
+### Sortable table headers
+
+Use `SortableHeader` as a native `th`, as a `columnheader` inside a semantic
+ARIA table or grid, or as a plain `div` for visual grids. Never mount an
+interactive header inside an `aria-hidden` row. Give it the current sort and
+one or more value options; use the raw sort values (not localized display text).
+With paginated requests, reset the offset and include the sort in the request
+identity. Pass the applied sort once the matching results are shown. On a fully
+loaded list, apply `sortLoadedRows` after filtering and before display limits.
+The original order remains in place until the first sort. Box Details may sort
+by date only, and the journal remains unsortable.
+
+The inventory endpoint accepts a single `ordering` value: `code`, `species`,
+`location`, `created_on`, `latest_measurement_on`, `latest_polyps`, or
+`latest_ephyrae`. Prefix it with `-` for descending. Missing values come last
+in both directions. Omit the parameter to keep the default status-then-code
+order. The inventory headers remain unchanged until adoption: Box (Code,
+Species), Dates (Created on, Latest record), and Latest record (Polyps, Ephyrae)
+will use two options each; Location will use a single text option.
+
+| Surface | Loading and semantics | Adoption |
+|---|---|---|
+| Inventory | One server page; visual grid with hidden headers | Expose the header row, send `ordering`, and reset offset without clearing cross-page selection. |
+| Species | Complete catalogue and derived box summaries; visual grid with hidden headers | Expose the header row and sort locally. Keep summary sorts unavailable until their source data is ready. |
+| Team | Complete response; native table | Sort filtered members locally; use raw timestamps for last login. |
+| Invitations | Complete response; native table | Sort locally using expiry timestamps and the same clock-derived status shown in each row. |
+| Locations | All zone and block pages fetched; native admin tables (standalone directory uses cards) | Sort within each admin table, preserving block order and edit focus. Do not treat the card directory as a table. |
+| Exchanges | Complete incoming/outgoing lists; visual grids with hidden headers | Expose the header rows and sort each list separately. Align displayed statuses with the available proposal states before sorting them. The paginated source picker is separate. |
+| Boxes of a strain | Complete species projection; visual grid with hidden headers | Expose the header row and sort the full strain group before its 50-row display limit. |
+| Labels | All pages fetched; grouped selection lists and cards | Keep display sorting separate from species grouping, selected IDs, and print order. No native header to replace. |
 
 ## CSS cascade
 

@@ -29,6 +29,7 @@ import GroupHeading, { GroupHeadingCount } from './GroupHeading';
 import PageLoader, { InlineChartLoader } from './PageLoader';
 
 import { weeklyTrendTemperatures } from '../utils/historicalTemperature';
+import { overviewChartLabels } from '../utils/overviewChartLabels';
 import { setpointTrendTemperatures } from '../utils/setpointTemperature';
 import OverviewPlanningPage, {
   followOverviewLink,
@@ -522,7 +523,7 @@ export default function OverviewView({
   return (
     <>
       <section className={`overview-page overview-screen ${styles.root}`}>
-        <header className="overview-heading">
+        <header className="page-heading overview-heading">
           <h1>{t('overview')}</h1>
           {actions}
         </header>
@@ -958,37 +959,15 @@ function OverviewMiniChart({
         events={events}
         temperatures={chartTemperatures}
         selectionScope={box.id}
-        labels={{
-          chartTitle: t('overviewChartTitle'),
-          empty: t(
+        labels={overviewChartLabels(
+          t,
+          language,
+          t(
             !earliestDate && !orderedMeasurements.length
               ? 'overviewNoHistoryEver'
               : 'overviewNoHistory',
           ),
-          ephyrae: t('ephyraeCountLabel'),
-          estimated: t('measurementEstimation'),
-          location: language === 'fr' ? 'Emplacement' : 'Location',
-          missingReading: t('chartMissingReading'),
-          locationChange: t('locationPeriodChange'),
-          locationChangeNote: t('locationPeriodChangeNote'),
-          movement: t('movementEvent'),
-          movements: t('movementLegend'),
-          movementAtBoundaryNote: t('movementAtPeriodBoundaryNote'),
-          polyps: t('polypCountLabel'),
-          salinity: 'PSU',
-          temperature: t('temperature'),
-          dailyTemperature: t('temperature'),
-          temperatureLocale: language,
-          temperatureSincePreviousRecord: t('temperatureSincePreviousRecord'),
-          temperatureMultipleSources: t('temperatureMultipleSources'),
-          temperatureCombinedSources: t('temperatureCombinedSources'),
-          temperatureHistoricalSource: t('temperatureHistoricalSource'),
-          historicalTemperature: t('temperature'),
-          historicalWeek: t('historicalTemperatureWeek'),
-          historicalPeriod: t('historicalTemperaturePeriod'),
-          sourceLocation: t('recordedOriginalLocation'),
-          temperatureOutsideScale: t('temperatureOutsideScale'),
-        }}
+        )}
       />
     </div>
   );

@@ -1,3 +1,4 @@
+import { componentStyleText } from './css-module-text.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -98,6 +99,7 @@ function harness(extra = {}, language = 'fr') {
       './DnaValidationBadge.module.css': {
         default: { badge: 'badge', facts: 'facts' },
       },
+      './MoveDialogLayout.module.css': { default: { root: 'move-layout' } },
       '../utils/dateFormat': { formatDisplayDateTime: (value) => value },
       './ModalPortal': { default: 'portal' },
       './PolypbaseIcon': { default: 'polypbase-icon' },
@@ -509,10 +511,7 @@ test('editor reuses the shared dialog shell, header, field and button classes', 
     'close button labelled',
   );
   assert.doesNotMatch(source, /dna-validation-modal|confirm-action-modal/);
-  assert.doesNotMatch(
-    read('../src/styles/pages/box-detail.css'),
-    /dna-validation-modal/,
-  );
+  assert.doesNotMatch(componentStyleText('BoxPage'), /dna-validation-modal/);
 });
 
 test('URL error appears only after a save attempt or leaving a modified field', () => {

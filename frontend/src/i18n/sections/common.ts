@@ -74,11 +74,6 @@ export const common = {
     en: 'Clear filters',
     ja: 'フィルターをクリア',
   },
-  commonComment: {
-    fr: 'Commentaire',
-    en: 'Comment',
-    ja: 'コメント',
-  },
   commonConfirmQualification: {
     fr: 'Confirmer la qualification',
     en: 'Confirm qualification',
@@ -223,6 +218,16 @@ export const common = {
     fr: 'Votre session a expiré',
     en: 'Your session has expired',
     ja: 'セッションの有効期限が切れました',
+  },
+  commonSortAscending: {
+    fr: 'Tri croissant : {column}',
+    en: 'Sorted by {column}, ascending',
+    ja: '{column}で昇順に並べ替えました',
+  },
+  commonSortDescending: {
+    fr: 'Tri décroissant : {column}',
+    en: 'Sorted by {column}, descending',
+    ja: '{column}で降順に並べ替えました',
   },
   commonSpecies: {
     fr: 'Espèce',

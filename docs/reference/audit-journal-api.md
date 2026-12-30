@@ -21,8 +21,10 @@ Authorization is resolved before the adapter runs. The adapter only selects
 `AuditLog` rows in that institution, and additionally restricts personal
 projection creation to `user_id = request.user.pk`. Box and location lookups and
 target-person resolution are institution-scoped. Author names require membership
-in the institution unless the author is a superuser; the name still requires both
-first and last name, and e-mail is never used as a fallback.
+in the institution unless the author is a superuser, or the row is a declared
+`institution_created` audit entry (since an institution creator receives no
+membership); the name still requires both first and last name, and e-mail is
+never used as a fallback.
 Counts, people options, filters, and page results all derive from the authorized
 visible queryset. Event-time location names stored with a scoped zone ID take
 precedence; the current name of that same institution-scoped location is used
@@ -147,8 +149,17 @@ current page cannot shift older rows into a repeated or skipped row. Counts
 are evaluated independently on each request and may change as rows arrive;
 cursor pages continue strictly after the previous key.
 
-`people` is included only by Administration History. In that endpoint only, an
-eligible row can also include `editable_measurement`: the existing record-entry
+`people` is included only by Administration History. In that endpoint only,
+`person` also includes `photo_url` (`null` unless the author has a photo,
+is an active non-hidden member of the active institution, and the viewer is an
+active member there) and, for an active non-hidden member of the active
+institution, `member` (`role`, `role_label`, `is_responsable`,
+`organization_name`) for the compact person card. Former members, members
+hidden from the team list, unknown authors, and legacy imports omit `member`
+and have `photo_url: null`. These fields are resolved in batched read queries
+per page and are never stored in the append-only projection. Also in
+Administration History only, an
+eligible row can include `editable_measurement`: the existing record-entry
 or record-update row must contain an explicit integer `measurement_id` that
 resolves to a currently existing measurement in the selected institution and
 is currently editable by the administrator. The handle contains only `id`,
@@ -211,10 +222,12 @@ The frontend also derives inline summaries from typed measurement, movement,
 status, subculture, transfer, account, and environment details. Every exact and
 prefix description recognized by `auditPresentation.ts` is covered by the table
 above or the generic row; a recognized pattern without sufficient stored
-writer evidence stays `legacy_generic`. In particular, exact organization
-created/updated/deleted descriptions have no matching catalogue action, and a
-bare `Box moved` has no destination evidence. Raw English descriptions and raw
-alert messages are never returned.
+writer evidence stays `legacy_generic`. In particular, bare legacy organization
+created/updated/deleted rows without a declared catalogue code stay
+`legacy_generic` (new creations written by `create_institution` carry the
+declared `institution_created` catalogue code), and a bare `Box moved` has no
+destination evidence. Raw English descriptions and raw alert messages are never
+returned.
 
 ### Shapes found in the code history
 

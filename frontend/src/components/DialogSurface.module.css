@@ -1,0 +1,95 @@
+/* Keep the shared zero-specificity surface and its narrower widths together. */
+@layer components {
+  :where(.root):global(
+    :where(
+      .history-modal,
+      .subculture-modal,
+      .move-modal,
+      .box-lifecycle-modal,
+      .box-inventory-batch-modal
+    )
+  ) {
+    width: min(100%, 960px);
+    min-width: 0;
+    max-height: calc(100dvh - 2 * var(--space-5));
+    overflow: hidden;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+  }
+
+  :where(.root):global(:where(.history-modal, .subculture-modal, .move-modal)) {
+    width: min(760px, 100%);
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root):global(
+        :where(.history-modal, .subculture-modal, .move-modal)
+      ) {
+      width: 100%;
+      max-height: calc(100svh - 16px);
+    }
+  }
+}
+
+@layer components {
+  @media screen {
+    :global(
+        .box-dialog-backdrop:has(> :is(.box-dialog--move, .box-dialog--qr))
+      ) {
+      overflow: hidden;
+    }
+
+    :global(
+        :is(.box-dialog--move, .box-dialog--qr)
+          :is(button, input, select, textarea, summary):focus-visible
+      ) {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+
+    :global(
+        :is(.box-dialog--move, .box-dialog--qr)
+          :is(button, input, select, textarea):disabled
+      ) {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+}
+
+@layer responsive {
+  @media screen {
+    @media (max-width: 1023px), (pointer: coarse), (max-height: 600px) {
+      :global(:is(.box-dialog--move, .box-dialog--qr)) {
+        --box-dialog-inset: var(--space-4);
+        --control-height: var(--control-height-base);
+      }
+      :global(:is(.box-dialog--move, .box-dialog--qr) .box-dialog-heading) {
+        padding-block: var(--space-2);
+      }
+      :global(:is(.box-dialog--move, .box-dialog--qr) .box-dialog-body) {
+        gap: var(--space-3);
+        padding-block: var(--space-3);
+      }
+      :global(:is(.box-dialog--move, .box-dialog--qr) .box-dialog-actions) {
+        padding-block: var(--space-2);
+      }
+      :global(
+          :is(.box-dialog--move, .box-dialog--qr) .box-dialog-actions button
+        ) {
+        flex: 0 1 auto;
+        min-height: var(--control-height-base);
+        padding-inline: var(--space-3);
+      }
+    }
+
+    @media (max-height: 600px) {
+      :global(:is(.box-dialog--move, .box-dialog--qr) .box-dialog-body) {
+        gap: var(--space-2);
+        padding-block: var(--space-2);
+      }
+    }
+  }
+}

@@ -12,7 +12,6 @@ from django.db.models import (
     DateField,
     Exists,
     F,
-    IntegerField,
     Max,
     Min,
     OuterRef,
@@ -76,6 +75,7 @@ from apps.measurements.services import (
     correct_biological_measurement,
     create_biological_measurement,
 )
+from apps.organizations.calendar import institution_today, institution_zone
 from apps.organizations.models import Organization
 from apps.organizations.serializers import OrganizationSummarySerializer
 
@@ -87,6 +87,12 @@ from .location_deletion import (
     thermal_zone_usage_reasons,
 )
 from .box_history import box_chart_lifecycle_events
+from .box_inventory_ordering import (
+    inventory_latest_locations,
+    inventory_latest_measurements,
+    order_box_inventory,
+    parse_inventory_ordering,
+)
 from .historical_location_transitions import (
     merge_zone_history,
     project_historical_transitions,
@@ -96,6 +102,7 @@ from .historical_location_transitions import (
 from .read_only_snapshot import read_only_snapshot
 from .label_printing import box_label_strain_names
 from .models import (
+    MOVEMENT_WEEK_TIME_ZONE,
     Box,
     BoxLabelPrintState,
     BoxLineage,
@@ -151,6 +158,11 @@ from .identity_resolution import (
     resolve_box_local_id,
 )
 from .overview_temperature import overview_chart_temperatures
+from .family_charts import (
+    FAMILY_CHART_BATCH_SIZE,
+    FamilyChartBoxesError,
+    build_family_charts,
+)
 from .temperature_history import (
     box_historical_temperature_queryset,
     box_temperature_queryset,
@@ -400,27 +412,22 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
         BiologicalMeasurement.objects.canonical().filter(box_id=OuterRef("pk"))
     )
     latest_measurement_on = Subquery(
-        BiologicalMeasurement.objects.canonical()
+        inventory_latest_measurements()
         .filter(box_id=OuterRef("pk"))
-        .order_by("-week_start", "-created_at", "-pk")
         .values("measured_on")[:1],
         output_field=DateField(),
     )
 
     # PERF: Sliced prefetches use a per-box window query instead of re-running
     # a correlated latest-ID subquery for every historical row on the page.
-    latest_measurements = (
-        BiologicalMeasurement.objects.canonical()
-        .select_related("user", "original_observer", "imported_by")
-        .order_by("-week_start", "-created_at", "-pk")[:1]
-    )
-    latest_locations = (
-        BoxLocation.objects.filter(
-            thermal_zone__organization_id=F("box__organization_id"),
-        )
-        .select_related("thermal_zone")
-        .order_by("-starts_at", "-id")[:1]
-    )
+    latest_measurements = inventory_latest_measurements().select_related(
+        "user",
+        "original_observer",
+        "imported_by",
+    )[:1]
+    latest_locations = inventory_latest_locations(
+        F("box__organization_id"),
+    ).select_related("thermal_zone")[:1]
 
     return (
         Box.objects.select_related(
@@ -730,9 +737,10 @@ def _overview_planning_payload(
             "thermal_zone__organization_id",
             "planned_weekday",
             "created_on",
+            "entered_on",
         )
     else:
-        boxes = boxes.only("planned_weekday", "created_on")
+        boxes = boxes.only("planned_weekday", "created_on", "entered_on")
     boxes = list(boxes.order_by("pk"))
     per_box_status, planning = overview_weekly_status(
         boxes=boxes, organization_ids=organization_ids, today=today, tz=tz
@@ -861,9 +869,10 @@ class OverviewActiveBoxesAPIView(APIView):
     def get(self, request):
         months = self._get_months(request)
         complete_history = request.query_params.get("history") == "full"
-        server_tz = timezone.get_default_timezone()
-        with timezone.override(server_tz):
-            reference_date = timezone.localdate()
+        active_organization = get_active_organization_from_request(request)
+        organization_ids = [active_organization.id] if active_organization else []
+        institution_tz = institution_zone(active_organization)
+        reference_date = institution_today(active_organization)
         today_only = request.query_params.get("today_only") == "1"
         chart_batch = request.query_params.get("chart_batch") == "1"
         temperature_format = request.query_params.get("temperature_format")
@@ -879,7 +888,6 @@ class OverviewActiveBoxesAPIView(APIView):
                 raw_reference_date or "", reference_date
             )
         history_start_date = _subtract_calendar_months(reference_date, months)
-        organization_ids = get_active_organization_ids(request)
         if chart_batch:
             requested_box_ids = self._get_chart_batch_box_ids(request)
             active_boxes = Box.objects.filter(
@@ -890,7 +898,7 @@ class OverviewActiveBoxesAPIView(APIView):
             )
         else:
             active_boxes = _active_overview_boxes(
-                organization_ids, reference_date, server_tz, today_only=today_only
+                organization_ids, reference_date, institution_tz, today_only=today_only
             )
         if today_only:
             include_thermal_monitoring = (
@@ -923,7 +931,7 @@ class OverviewActiveBoxesAPIView(APIView):
             planning_payload = _overview_planning_payload(
                 organization_ids=organization_ids,
                 today=reference_date,
-                tz=server_tz,
+                tz=institution_tz,
                 active_boxes=active_boxes,
                 include_page_metadata=include_page_metadata,
             )
@@ -969,18 +977,20 @@ class OverviewActiveBoxesAPIView(APIView):
             .order_by("starts_at")
         )
         # Local midnights include the entire boundary days, even on DST days.
+        # Movements stay on Europe/Paris by decision.
         movement_start = timezone.make_aware(
-            datetime.combine(history_start_date, time.min), server_tz
+            datetime.combine(history_start_date, time.min), MOVEMENT_WEEK_TIME_ZONE
         )
         movement_end = timezone.make_aware(
-            datetime.combine(reference_date + timedelta(days=1), time.min), server_tz
+            datetime.combine(reference_date + timedelta(days=1), time.min),
+            MOVEMENT_WEEK_TIME_ZONE,
         )
         recorded_movements = _recorded_movements().filter(moved_at__lt=movement_end)
         movement_extent = Q(moved_at__gte=movement_start)
         if complete_history:
             # Older movements qualify only within their own box's chart history.
             recorded_movements = recorded_movements.alias(
-                movement_day=TruncDate("moved_at", tzinfo=server_tz)
+                movement_day=TruncDate("moved_at", tzinfo=MOVEMENT_WEEK_TIME_ZONE)
             )
             measured_by_movement_day = BiologicalMeasurement.objects.canonical().filter(
                 box_id=OuterRef("box_id"), measured_on__lte=OuterRef("movement_day")
@@ -1001,6 +1011,7 @@ class OverviewActiveBoxesAPIView(APIView):
                 *(("status", "deactivated_on") if chart_temperature_details else ()),
                 "planned_weekday",
                 "created_on",
+                "entered_on",
             )
             .prefetch_related(
                 *(() if chart_projection else current_state_prefetches()),
@@ -1216,7 +1227,7 @@ class OverviewActiveBoxesAPIView(APIView):
             boxes=boxes,
             organization_ids=organization_ids,
             today=reference_date,
-            tz=server_tz,
+            tz=institution_tz,
         )
         return Response(
             {
@@ -1771,19 +1782,6 @@ def _apply_box_inventory_filters(queryset, request, organization_ids, filter_sta
     return queryset
 
 
-def _order_box_inventory(queryset):
-    return queryset.annotate(
-        inventory_status_order=Case(
-            When(status=Box.Status.PENDING_REVIEW, then=0),
-            When(status=Box.Status.ACTIVE, then=1),
-            When(status=Box.Status.INACTIVE, then=2),
-            When(status=Box.Status.TRANSFERRED, then=3),
-            default=4,
-            output_field=IntegerField(),
-        )
-    ).order_by("inventory_status_order", "global_code")
-
-
 def _count_filtered_inventory(queryset, status_filter):
     """Return (filtered_total, pending_review_eligible_count) in one query."""
     if status_filter == Box.Status.PENDING_REVIEW:
@@ -1813,6 +1811,7 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
         if not organization_ids:
             raise PermissionDenied("This user cannot view this box inventory.")
         self.inventory_organization_ids = organization_ids
+        ordering = parse_inventory_ordering(self.request.query_params)
         self.include_inventory_meta = self.request.query_params.get(
             "include_meta", "1"
         ).strip().lower() not in {"0", "false"}
@@ -1889,7 +1888,9 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
                 self.selection_eligible_count,
             ) = _count_filtered_inventory(filtered_queryset, status_filter)
 
-        return _order_box_inventory(filtered_queryset)
+        return order_box_inventory(
+            filtered_queryset, ordering, organization_ids=organization_ids
+        )
 
     def list(self, request, *args, **kwargs):
         queryset = self.filter_queryset(self.get_queryset())
@@ -1967,7 +1968,7 @@ class AdminBoxInventorySelectionAPIView(APIView):
             )
 
         selected_boxes = list(
-            _order_box_inventory(
+            order_box_inventory(
                 queryset.filter(status=Box.Status.PENDING_REVIEW)
             ).values(
                 "id",
@@ -2441,8 +2442,8 @@ class BoxPlannedWeekdayAPIView(APIView):
             raise DRFValidationError(exc.messages) from exc
 
         if request.query_params.get("return") == "planning":
-            tz = timezone.get_default_timezone()
-            today = timezone.localdate(timezone=tz)
+            tz = institution_zone(box.organization)
+            today = institution_today(box.organization)
             organization_ids = (box.organization_id,)
             return Response(
                 _overview_planning_payload(
@@ -2939,6 +2940,43 @@ class BoxLineageGraphAPIView(APIView):
                 organization_ids=organization_ids,
             )
         )
+
+
+class BoxFamilyChartsAPIView(APIView):
+    """Chart inputs of the family boxes the "Parenté" tab displays."""
+
+    def get(self, request, box_id):
+        active_organization = get_active_organization_from_request(request)
+        organization_ids = [active_organization.id] if active_organization else []
+        root_box = get_object_or_404(
+            box_queryset_for_user(request.user, organization_ids=organization_ids),
+            id=box_id,
+        )
+        raw_ids = request.query_params.get("box_ids", "")
+        parts = raw_ids.split(",") if raw_ids else []
+        valid = (
+            0 < len(parts) <= FAMILY_CHART_BATCH_SIZE
+            and all(
+                part.isascii() and part.isdigit() and len(part) <= 19 for part in parts
+            )
+            and len(set(parts)) == len(parts)
+        )
+        message = (
+            f"Provide 1 to {FAMILY_CHART_BATCH_SIZE} distinct box IDs of this family."
+        )
+        if not valid:
+            raise DRFValidationError({"box_ids": message})
+        try:
+            payload = build_family_charts(
+                root_box=root_box,
+                organization_ids=organization_ids,
+                box_ids=[int(part) for part in parts],
+                reference_date=institution_today(active_organization),
+            )
+        except FamilyChartBoxesError as error:
+            # SECURITY: A box outside the visible family reads nothing.
+            raise DRFValidationError({"box_ids": message}) from error
+        return Response(payload)
 
 
 class ThermalZoneHistoryPagination(LimitOffsetPagination):

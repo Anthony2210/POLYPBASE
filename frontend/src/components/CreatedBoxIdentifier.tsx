@@ -1,5 +1,6 @@
 import type { Translator } from '../i18n';
 import type { BoxDetail } from '../types';
+import styles from './CreatedBoxIdentifier.module.css';
 
 export default function CreatedBoxIdentifier({
   createdBox,
@@ -10,7 +11,7 @@ export default function CreatedBoxIdentifier({
 }) {
   return (
     <aside
-      className="created-box-identifier is-created"
+      className={`created-box-identifier is-created ${styles.root}`}
       aria-labelledby="created-box-identifier-title"
     >
       <p

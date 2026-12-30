@@ -181,10 +181,16 @@ function loadSection(force = () => undefined) {
         ),
     },
     './RowActionMenu': { RowActionMenu: MockRowActionMenu },
-    './LabConfigurationAdminSection.module.css': new Proxy(
-      {},
-      { get: (_target, key) => String(key) },
-    ),
+    './MemberTable.module.css': { default: { root: 'member-table-root' } },
+    './AdminSection.module.css': { default: { root: 'admin-section-root' } },
+    './AdminForm.module.css': { default: { root: 'admin-form-root' } },
+    './ConfirmActionModal.module.css': { default: { root: 'confirm-root' } },
+    './LabConfigurationAdminSection.module.css': {
+      default: {
+        root: 'lab-configuration-root',
+        deleteDialog: 'delete-dialog-root',
+      },
+    },
   });
 }
 
@@ -431,7 +437,7 @@ test('a failed save keeps the row open with server field errors and the request 
   assert.equal(capacity['aria-invalid'], 'true');
   const error = html.match(
     new RegExp(
-      `<small class="member-field-error" id="${capacity['aria-describedby']}">([^<]+)</small>`,
+      `<small class="member-field-error [^"]+" id="${capacity['aria-describedby']}">([^<]+)</small>`,
     ),
   );
   assert.equal(error?.[1], 'Valeur trop grande.');
@@ -479,7 +485,7 @@ test('creation opens a centered modal dialog, not the side panel', () => {
   const [dialog] = tags(html, 'section');
   assert.equal(dialog.role, 'dialog');
   assert.equal(dialog['aria-modal'], 'true');
-  assert.equal(dialog.class, 'lab-location-modal');
+  assert.ok(dialog.class.split(/\s+/).includes('lab-location-modal'));
   const heading = html.match(/<h2 id="([^"]+)">([^<]+)<\/h2>/);
   assert.deepEqual(
     [heading?.[1], heading?.[2]],
@@ -615,10 +621,10 @@ test('the delete dialog names the location, states its active boxes and checks f
   assert.equal(dialog.role, 'dialog');
   assert.equal(dialog['aria-modal'], 'true');
   assert.equal(dialog['aria-busy'], 'true');
-  assert.match(
-    html,
-    /^<div data-portal=""><div class="modal-backdrop confirm-action-backdrop" role="presentation">/,
-  );
+  const [portal, backdrop] = tags(html, 'div');
+  assert.equal(portal['data-portal'], '');
+  assert.equal(backdrop.role, 'presentation');
+  assert.ok(backdrop.class.split(' ').includes('confirm-action-backdrop'));
   const heading = html.match(/<h2 id="([^"]+)">([^<]+)<\/h2>/);
   assert.deepEqual(
     [heading?.[1], heading?.[2]],

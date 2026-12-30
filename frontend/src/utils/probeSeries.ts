@@ -42,7 +42,7 @@ type ProbeIdentity = Pick<
 
 export const SERIES_STYLE_COUNT = 10;
 
-/** Curve hues by slot; must match `.probe-series-N` in probe-charts.css. */
+/** Curve hues by slot; must match `.probe-series-N` in ProbeSeriesPalette.module.css. */
 export const SERIES_COLORS = [
   '#2a78d6',
   '#eb6834',

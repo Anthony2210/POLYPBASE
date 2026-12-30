@@ -18,6 +18,7 @@ from apps.accounts.api_views import (
     SessionLogoutAPIView,
     UserProfileAPIView,
 )
+from apps.accounts.profile_photo_api import ProfilePhotoAPIView, ProfilePhotoImageView
 from apps.accounts.session_api import (
     ProfileSessionCloseAPIView,
     ProfileSessionListAPIView,
@@ -35,6 +36,7 @@ from apps.cultures.box_donation_api import (
     BoxDonationRefuseAPIView,
     BoxDonationReverifyAPIView,
 )
+from apps.cultures.donated_box_history_api import DonatedBoxHistoryAPIView
 from apps.cultures.history_api import BoxHistoryAPIView
 from apps.cultures.missing_measurement_weeks_api import (
     BoxMissingMeasurementWeeksAPIView,
@@ -51,6 +53,11 @@ from apps.cultures.dna_validation_api import (
     BoxDnaValidationRevokeAPIView,
 )
 from apps.cultures.history_preview_api import BoxHistoryPreviewAPIView
+from apps.cultures.lineage_suggestions_api import AdminLineageSuggestionsAPIView
+from apps.cultures.movement_removal_api import (
+    BoxMovementRemovalApplyAPIView,
+    BoxMovementRemovalPreviewAPIView,
+)
 from apps.measurements.probe_assignment_api import (
     ProbeLocationAssignmentEndAPIView,
     ThermalZoneProbeAssignmentsAPIView,
@@ -78,6 +85,7 @@ from apps.cultures.api_views import (
     BoxDeactivateAPIView,
     BoxDetailAPIView,
     BoxDetailByCodeAPIView,
+    BoxFamilyChartsAPIView,
     BoxLineageGraphAPIView,
     BoxListAPIView,
     BoxMeasurementDetailAPIView,
@@ -274,6 +282,11 @@ urlpatterns = [
         name="api_admin_box_inventory_batch_qualify",
     ),
     path(
+        "admin/lineage-suggestions/",
+        AdminLineageSuggestionsAPIView.as_view(),
+        name="api_admin_lineage_suggestions",
+    ),
+    path(
         "admin/box-shares/",
         BoxShareListCreateAPIView.as_view(),
         name="api_admin_box_shares",
@@ -361,6 +374,11 @@ urlpatterns = [
         name="api_box_detail_by_code",
     ),
     path("boxes/<int:pk>/", BoxDetailAPIView.as_view(), name="api_box_detail"),
+    path(
+        "boxes/<int:box_id>/donation-history/",
+        DonatedBoxHistoryAPIView.as_view(),
+        name="api_donated_box_history",
+    ),
     path(
         "boxes/<int:box_id>/modifications/",
         BoxModificationsAPIView.as_view(),
@@ -498,9 +516,24 @@ urlpatterns = [
         name="api_box_movement_detail",
     ),
     path(
+        "boxes/<int:box_id>/movements/<int:pk>/removal/preview/",
+        BoxMovementRemovalPreviewAPIView.as_view(),
+        name="api_box_movement_removal_preview",
+    ),
+    path(
+        "boxes/<int:box_id>/movements/<int:pk>/removal/apply/",
+        BoxMovementRemovalApplyAPIView.as_view(),
+        name="api_box_movement_removal_apply",
+    ),
+    path(
         "boxes/<int:box_id>/lineage/",
         BoxLineageGraphAPIView.as_view(),
         name="api_box_lineage",
+    ),
+    path(
+        "boxes/<int:box_id>/lineage/charts/",
+        BoxFamilyChartsAPIView.as_view(),
+        name="api_box_lineage_charts",
     ),
     path(
         "location-blocks/",
@@ -830,6 +863,12 @@ urlpatterns = [
         name="api_export_measurements_preview",
     ),
     path("profile/", UserProfileAPIView.as_view(), name="api_profile"),
+    path("profile/photo/", ProfilePhotoAPIView.as_view(), name="api_profile_photo"),
+    path(
+        "profile/photo/<uuid:version>/",
+        ProfilePhotoImageView.as_view(),
+        name="api_profile_photo_image",
+    ),
     path(
         "profile/journal/",
         PersonalAuditJournalAPIView.as_view(),

@@ -62,7 +62,9 @@ import {
   RouteErrorBoundary,
   SessionExpiredScreen,
 } from './components/states';
+import styles from './App.module.css';
 import CreateBoxPanel from './components/CreateBoxPanel';
+import createBoxStyles from './components/CreateBoxPanel.module.css';
 import DemoModeBanner from './components/DemoModeBanner';
 import PilotageView from './components/PilotageView';
 import LoginPage from './components/LoginPage';
@@ -79,6 +81,7 @@ import TabletQrScannerModal from './components/TabletQrScannerModal';
 import { useIsDesktopApp } from './hooks/useIsDesktopApp';
 import { useIsPhoneLayout } from './hooks/useIsPhoneLayout';
 import { useIsTabletLayout } from './hooks/useIsTabletLayout';
+import { useProfilePhoto } from './hooks/useProfilePhoto';
 import { useRecentBoxLimit } from './hooks/useRecentBoxLimit';
 import type {
   BiologicalMeasurement,
@@ -169,8 +172,18 @@ import {
   getProfileLabels,
 } from './utils/presentationLabels';
 import type { QrLabelItem } from './utils/qrLabels';
+import type { SpeciesCodeChangeApplied } from './utils/speciesCodeChange';
 import type { BoxDetailsPayload } from './utils/boxDetailsEdit';
 import { isBoxLocationChangedError } from './utils/boxErrors';
+import type {
+  InactiveStatusRepairApplyPayload,
+  InactiveStatusRepairReceipt,
+} from './utils/inactiveStatusRepair';
+import {
+  removalPath,
+  type MovementRemovalPayload,
+  type MovementRemovalReceipt,
+} from './utils/movementRemoval';
 import { isRouteRequestCurrent } from './utils/routeSafety';
 import { isSharedPath, navigateShared } from './utils/boxSharing';
 
@@ -468,6 +481,7 @@ export default function App() {
     route.boxCode != null || route.boxId != null || route.globalBoxId != null;
   const isSpeciesRoute = route.speciesId != null;
   const isZoneRoute = activeTab === 'zones' && route.zoneId != null;
+  const profilePhoto = useProfilePhoto(data.profile?.id ?? null);
   const language = getLanguage(data.profile);
   const t = useMemo(() => createTranslator(language), [language]);
   const { confirmAction, confirmActionModal } = useConfirmAction();
@@ -2201,6 +2215,42 @@ export default function App() {
     goBack(ADMIN_SECTION_PATHS.species);
   }
 
+  function handleSpeciesCodeChanged(applied: SpeciesCodeChangeApplied) {
+    const generation = organizationRequestGenerationRef.current;
+    const renamedBoxes = new Map(
+      applied.boxes.map((box) => [box.id, box.new_local_id]),
+    );
+    for (const boxId of renamedBoxes.keys()) {
+      invalidateBoxDetail(boxId, generation);
+    }
+    invalidateInFlightGet('/api/export-options/', activeOrganizationId);
+    invalidateInFlightGet(OVERVIEW_PATH, activeOrganizationId);
+    setData((current) => {
+      const nextBoxDetails = { ...current.boxDetails };
+      for (const boxId of renamedBoxes.keys()) {
+        delete nextBoxDetails[boxId];
+      }
+      return {
+        ...current,
+        boxes: [],
+        boxDetails: nextBoxDetails,
+        overview: null,
+        exportOptions: null,
+      };
+    });
+    setQrLabelSelection((current) =>
+      current.map((item) => {
+        const nextCode = renamedBoxes.get(item.id);
+        return nextCode ? { ...item, globalCode: nextCode } : item;
+      }),
+    );
+    setRouteCollection(null);
+    setRouteCollectionAttempt((attempt) => attempt + 1);
+    setAdminSpeciesBoxVersion((version) => version + 1);
+    resetBoxCollection();
+    void requestBoxCollection({ force: true });
+  }
+
   async function confirmQrLabelsPrinted(boxIds: number[], requestId: string) {
     try {
       await apiPost('/api/boxes/labels/printed/', {
@@ -2954,6 +3004,32 @@ export default function App() {
     return detail;
   }
 
+  /**
+   * Reads the box again after a removal whose result is unknown. The box is
+   * published and returned as soon as it is read, since it alone tells whether
+   * the movement is gone; a failed locations read never holds it back and
+   * recovers on its own, as after a removal.
+   */
+  async function readBoxAfterRemoval(boxId: number) {
+    const { apiGet, setData, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    let zones: Promise<void> | null = refreshZones('/api/thermal-zones/');
+    zones.catch(() => {});
+    const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
+    assertCurrent();
+    setData((current) => ({
+      ...mergeBoxDetail(current, detail),
+      overview: null,
+      exportOptions: null,
+    }));
+    refreshAfterMutation(() => {
+      const read = zones ?? refreshZones('/api/thermal-zones/');
+      zones = null;
+      return read;
+    }, assertCurrent).catch(() => {});
+    return detail;
+  }
+
   async function createMeasurement(boxId: number, payload: MeasurementPayload) {
     const { apiPost, assertCurrent } =
       getOperationRequests(operationGeneration);
@@ -3315,6 +3391,99 @@ export default function App() {
     }));
     await publication.reconcile();
     assertCurrent();
+  }
+
+  /**
+   * Apply a previewed inactive-status repair, then refresh the box, its lists
+   * and location counts. The route returns a receipt, not the box, and a
+   * replayed request returns the original receipt without writing again.
+   */
+  async function repairInactiveStatus(
+    boxId: number,
+    payload: InactiveStatusRepairApplyPayload,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation(true);
+    const receipt = await apiPost<InactiveStatusRepairReceipt>(
+      `/api/boxes/${boxId}/inactive-status-repairs/apply/`,
+      payload,
+    );
+    assertCurrent();
+    const publication = commit(boxId);
+    await refreshAfterMutation(
+      async () => {
+        const {
+          apiGet,
+          setData,
+          assertCurrent: assertReadCurrent,
+        } = getOperationRequests(operationGeneration);
+        const [detail] = await Promise.all([
+          apiGet<BoxDetail>(`/api/boxes/${boxId}/`),
+          refreshZones('/api/thermal-zones/'),
+        ]);
+        assertReadCurrent();
+        setData((current) => ({
+          ...mergeBoxDetail(current, detail),
+          overview: null,
+          exportOptions: null,
+        }));
+      },
+      assertCurrent,
+      publication.isCurrent,
+    );
+    assertCurrent();
+    return receipt;
+  }
+
+  /**
+   * Apply a previewed movement removal, then refresh the box, its lists and
+   * location counts. The route returns receipts, not the box, and a replayed
+   * request returns the original receipts without writing again.
+   */
+  async function removeMovement(
+    boxId: number,
+    movementId: number,
+    payload: MovementRemovalPayload,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation(true);
+    const receipt = await apiPost<MovementRemovalReceipt>(
+      `${removalPath(boxId, movementId)}apply/`,
+      payload,
+    );
+    assertCurrent();
+    const publication = commit(boxId);
+    // The box is published as soon as it is read: a failed locations read
+    // never holds it back, and its recovery reads the locations alone.
+    let detailPublished = false;
+    await refreshAfterMutation(
+      async () => {
+        const {
+          apiGet,
+          setData,
+          assertCurrent: assertReadCurrent,
+        } = getOperationRequests(operationGeneration);
+        const zones = refreshZones('/api/thermal-zones/');
+        zones.catch(() => {});
+        if (!detailPublished) {
+          const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
+          assertReadCurrent();
+          setData((current) => ({
+            ...mergeBoxDetail(current, detail),
+            overview: null,
+            exportOptions: null,
+          }));
+          detailPublished = true;
+        }
+        await zones;
+      },
+      assertCurrent,
+      publication.isCurrent,
+    );
+    assertCurrent();
+    return receipt;
   }
 
   async function qualifyBox(boxId: number, payload: BoxQualifyPayload) {
@@ -3794,7 +3963,7 @@ export default function App() {
 
   return (
     <main
-      className={`app-shell${isEffectiveCollapsed ? ' is-sidebar-collapsed' : ''}${isTabletLayout ? ' is-tablet-rail' : ''}`}
+      className={`app-shell${isEffectiveCollapsed ? ' is-sidebar-collapsed' : ''}${isTabletLayout ? ' is-tablet-rail' : ''} ${createBoxStyles.root}`}
     >
       <aside
         className={isEffectiveCollapsed ? 'sidebar is-collapsed' : 'sidebar'}
@@ -3869,6 +4038,7 @@ export default function App() {
           <PhoneBottomNavigation
             activeTab={activeTab}
             identity={data.profile}
+            profilePhotoUrl={profilePhoto.url}
             t={t}
             onOpenQr={() => setIsPhoneQrOpen(true)}
             onSelectTab={openTab}
@@ -3880,6 +4050,7 @@ export default function App() {
             variant={isTabletLayout ? 'rail' : 'sidebar'}
             isCollapsed={isEffectiveCollapsed}
             identity={data.profile}
+            profilePhotoUrl={profilePhoto.url}
             t={t}
             onSelectTab={openTab}
             onToggleCollapsed={isDesktopApp ? toggleSidebar : undefined}
@@ -3901,9 +4072,9 @@ export default function App() {
           <header
             className={
               activeTab === 'pilotage'
-                ? 'page-heading pilotage-page-heading'
+                ? `page-heading pilotage-page-heading ${styles.root}`
                 : activeTab === 'admin'
-                  ? 'page-heading admin-page-heading'
+                  ? `page-heading admin-page-heading ${styles.root}`
                   : 'page-heading'
             }
           >
@@ -4008,6 +4179,7 @@ export default function App() {
                     onRefreshMeasurementState={refreshBoxAfterMeasurement}
                     onCorrectMovement={correctMovement}
                     onRefreshMovementState={refreshMovementState}
+                    onReadRemovalBox={readBoxAfterRemoval}
                     onMutateDnaValidation={mutateDnaValidation}
                     onRefreshDnaValidation={refreshDnaValidation}
                     onUpdatePlannedWeekday={updatePlannedWeekday}
@@ -4016,6 +4188,8 @@ export default function App() {
                     onMoveBox={moveBox}
                     onDeactivateBox={deactivateBox}
                     onReactivateBox={reactivateBox}
+                    onRepairInactiveStatus={repairInactiveStatus}
+                    onRemoveMovement={removeMovement}
                     onLoadLineageGraph={loadLineageGraph}
                     measurementPrefill={measurementPrefill}
                     onMeasurementPrefillConsumed={() =>
@@ -4046,6 +4220,7 @@ export default function App() {
                         ? (strainId) => setSpeciesBoxStrainId(strainId)
                         : undefined
                     }
+                    onSpeciesCodeChanged={handleSpeciesCodeChanged}
                     onBack={closeSpeciesPage}
                     t={t}
                   />
@@ -4279,6 +4454,7 @@ export default function App() {
                     onCreateBoxForStrain={
                       canCreateBox ? setAdminBoxStrainId : undefined
                     }
+                    onSpeciesCodeChanged={handleSpeciesCodeChanged}
                     t={t}
                     zones={data.zones}
                   />
@@ -4379,7 +4555,9 @@ export default function App() {
                 {activeTab === 'profile' && (
                   <ProfileView
                     isLoading={isLoading}
+                    isPhoneLayout={isPhoneLayout}
                     labels={getProfileLabels(t)}
+                    photo={profilePhoto}
                     profile={data.profile}
                     onLogout={logoutCurrentUser}
                     onUpdatePreferences={updateProfilePreferences}

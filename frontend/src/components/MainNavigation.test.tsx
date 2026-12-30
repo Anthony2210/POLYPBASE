@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTranslator } from '../i18n';
-import type { NavigationTab } from '../utils/mainNavigation';
+import { NAVIGATION_ICONS, type NavigationTab } from '../utils/mainNavigation';
+import { PHONE_NAVIGATION_ITEMS } from '../utils/phoneNavigation';
 import { PhoneBottomNavigation, SidebarNavigation } from './MainNavigation';
 
 const t = createTranslator('fr');
@@ -361,5 +362,67 @@ describe('PhoneBottomNavigation', () => {
     );
     expect(profile().textContent).toMatch(/^$/);
     expect(profile().querySelector('svg')).not.toBeNull();
+  });
+});
+
+describe('Labels navigation icon', () => {
+  it('uses label-sticker across desktop, tablet and phone while keeping qr-scan for scanning only', () => {
+    expect(NAVIGATION_ICONS.labels).toBe('label-sticker');
+    const phoneLabels = PHONE_NAVIGATION_ITEMS.find(
+      (item) => item.kind === 'destination' && item.tab === 'labels',
+    );
+    const phoneQr = PHONE_NAVIGATION_ITEMS.find(
+      (item) => item.kind === 'action' && item.action === 'qr',
+    );
+    expect(phoneLabels?.icon).toBe('label-sticker');
+    expect(phoneQr?.icon).toBe('qr-scan');
+
+    const { unmount: unmountDesktop } = renderSidebar({ activeTab: 'labels' });
+    const desktopSvg = screen
+      .getByRole('button', { name: 'Étiquettes' })
+      .querySelector('svg');
+    expect(desktopSvg?.getAttribute('width')).toBe('19');
+    expect(desktopSvg?.getAttribute('height')).toBe('19');
+    const desktopMarkup = desktopSvg?.innerHTML;
+    unmountDesktop();
+
+    const { unmount: unmountRail } = render(
+      <SidebarNavigation
+        tabs={LAB_TABS}
+        activeTab="labels"
+        variant="rail"
+        isCollapsed={false}
+        identity={camille}
+        t={t}
+        onSelectTab={vi.fn()}
+      />,
+    );
+    const railSvg = screen
+      .getByRole('button', { name: 'Étiquettes' })
+      .querySelector('svg');
+    expect(railSvg?.getAttribute('width')).toBe('22');
+    expect(railSvg?.getAttribute('height')).toBe('22');
+    expect(railSvg?.innerHTML).toBe(desktopMarkup);
+    unmountRail();
+
+    render(
+      <PhoneBottomNavigation
+        activeTab="labels"
+        identity={camille}
+        t={t}
+        onOpenQr={vi.fn()}
+        onSelectTab={vi.fn()}
+      />,
+    );
+    const phoneLabelsSvg = screen
+      .getByRole('button', { name: 'Étiquettes' })
+      .querySelector('svg');
+    const phoneScanSvg = screen
+      .getByRole('button', { name: 'Recherche ou scan' })
+      .querySelector('svg');
+    expect(phoneLabelsSvg?.getAttribute('width')).toBe('24');
+    expect(phoneLabelsSvg?.getAttribute('height')).toBe('24');
+    expect(phoneLabelsSvg?.innerHTML).toBe(desktopMarkup);
+    expect(phoneScanSvg?.innerHTML).not.toBe(desktopMarkup);
   });
 });

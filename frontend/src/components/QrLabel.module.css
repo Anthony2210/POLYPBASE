@@ -1,0 +1,178 @@
+/*
+ * QR label: header trigger, dialog preview and physical label. The `.qr-label`
+ * element carries the root; `:where(.root)` keeps the specificity of the
+ * global class names read by tests, QA scripts and the print layer
+ * (styles/responsive/print.css), which keeps the native print geometry.
+ * QrLabelModal reuses the strain style on its identity line with `.strain`.
+ */
+@layer components {
+  :where(.root):global(.qr-label) {
+    --qr-label-border: #111;
+    --qr-label-image-size: 112px;
+    --qr-label-padding: 6px;
+    display: grid;
+    min-width: 0;
+    align-content: center;
+    justify-items: center;
+    gap: 4px;
+    padding: var(--qr-label-padding);
+    border: 1px solid var(--qr-label-border);
+    border-radius: var(--radius-xs);
+    background: #fff;
+    color: #111;
+    text-align: center;
+  }
+
+  :where(.root) :global(.qr-label__image) {
+    display: block;
+    width: min(100%, var(--qr-label-image-size));
+    aspect-ratio: 1;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
+  :where(.root) :global(.qr-label__metadata) {
+    display: grid;
+    min-width: 0;
+    width: 100%;
+    gap: 2px;
+    line-height: 1;
+  }
+
+  :where(.root) :global(.qr-label__text) {
+    display: grid;
+    min-width: 0;
+    gap: inherit;
+  }
+
+  :where(.root) :global(.qr-label__metadata :where(strong, small)) {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.qr-label__metadata strong) {
+    font-size: 0.8rem;
+    font-style: italic;
+    font-weight: 900;
+  }
+
+  :where(.root) :global(.qr-label__metadata small) {
+    color: #4b5563;
+    font-size: 0.62rem;
+  }
+
+  :where(.root) :global(.qr-label__strain),
+  :where(.strain):global(.qr-label__strain) {
+    font-style: normal;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.root):global(.qr-label--trigger) {
+    --qr-label-image-size: 58px;
+    --qr-label-padding: var(--space-2);
+    width: 78px;
+    min-height: 78px;
+    border-color: var(--color-line);
+    border-radius: var(--radius-md);
+  }
+
+  :where(.root):global(.qr-label--image-only) {
+    gap: 0;
+  }
+
+  /* Physical label: 41 x 28 mm landscape, with a 25 x 25 mm QR at the left
+     extremity. The text block is rotated counter-clockwise so it reads upward
+     in the remaining band. Geometry comes from the shared preview CSS
+     variables. */
+  :where(.root):global(.qr-label--label) {
+    --qr-label-image-size: var(--label-preview-qr-size);
+    --qr-label-padding: var(--label-preview-padding);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: max(1px, var(--label-preview-gap));
+    width: 100%;
+    aspect-ratio: var(--label-preview-ratio);
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+  }
+
+  :where(.root):global(.qr-label--label .qr-label__image) {
+    flex: 0 0 auto;
+    /* The QR is a vector SVG: keep it crisp instead of pixelated. */
+    image-rendering: auto;
+    transform: rotate(-90deg);
+    transform-origin: center;
+  }
+
+  :where(.root):global(.qr-label--label .qr-label__metadata) {
+    position: relative;
+    flex: 1 1 auto;
+    align-self: stretch;
+    width: auto;
+    overflow: hidden;
+  }
+
+  :where(.root):global(.qr-label--label .qr-label__text) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--label-preview-text-line-length);
+    height: var(--label-preview-text-zone-width);
+    align-content: center;
+    gap: max(1px, var(--label-preview-text-gap));
+    transform: translate(-50%, -50%) rotate(-90deg);
+    transform-origin: center;
+  }
+
+  :where(.root):global(
+    .qr-label--label .qr-label__metadata :where(strong, small)
+  ) {
+    overflow: visible;
+    color: #000;
+    font-size: max(4px, var(--label-preview-font-size));
+    font-weight: 900;
+    line-height: 1.05;
+    overflow-wrap: break-word;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  :where(.root):global(.qr-label--label .qr-label__metadata strong) {
+    font-style: normal;
+  }
+
+  :where(.root):global(.qr-label--label .qr-label__metadata small) {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: max(4px, var(--label-preview-species-font-size));
+    font-style: italic;
+    line-height: 1.1;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  :where(.root):global(
+    .qr-label:not(.qr-label--label)
+      .qr-label__metadata
+      small:has(.qr-label__strain)
+  ) {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  @media (min-width: 760px) and (max-width: 1180px) {
+    :where(.root):global(.qr-label--trigger) {
+      --qr-label-image-size: 48px;
+      width: 66px;
+      min-height: 66px;
+    }
+  }
+}

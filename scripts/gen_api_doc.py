@@ -31,6 +31,8 @@ non-API web routes. Angle brackets mark Django route parameters.
 The HTTP methods shown come from handlers declared by the view. The inventory
 omits implicit `HEAD` (derived from `GET`) and `OPTIONS` supplied by Django or
 DRF. It does not describe permissions, request bodies, or response codes.
+For the historical movement read contracts and the operator-only import, see
+[Historical movements](annexes/historical-movements.md#api-compatibility-and-planned-cutover).
 
 Run from the repository root with the backend dependencies installed:
 
@@ -91,7 +93,11 @@ def describe_view(route, callback):
     methods = sorted(name.upper() for name in methods.intersection(allowed))
     if not methods:
         raise RuntimeError(f"No explicit HTTP methods found for {route}")
-    return route, ", ".join(f"`{name}`" for name in methods), f"{view.__module__}.{view.__qualname__}"
+    return (
+        route,
+        ", ".join(f"`{name}`" for name in methods),
+        f"{view.__module__}.{view.__qualname__}",
+    )
 
 
 def forbid_connection(*args, **kwargs):
@@ -118,7 +124,9 @@ def generate():
                 or default_db.get("ENGINE") != "django.db.backends.sqlite3"
                 or default_db.get("NAME") != ":memory:"
             ):
-                raise RuntimeError("API doc generation requires isolated preflight settings")
+                raise RuntimeError(
+                    "API doc generation requires isolated preflight settings"
+                )
             django.setup(set_prefix=False)
             rows = sorted(
                 describe_view(route, callback)
@@ -126,12 +134,16 @@ def generate():
             )
     if not rows:
         raise RuntimeError("No API routes found in the Django resolver")
-    return HEADER + "".join(f"| `{route}` | {methods} | `{view}` |\n" for route, methods, view in rows)
+    return HEADER + "".join(
+        f"| `{route}` | {methods} | `{view}` |\n" for route, methods, view in rows
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Check the reference without writing it")
+    parser.add_argument(
+        "--check", action="store_true", help="Check the reference without writing it"
+    )
     args = parser.parse_args()
     generated = generate()
     if args.check:
@@ -141,7 +153,10 @@ def main():
         except (FileNotFoundError, UnicodeDecodeError):
             matches = False
         if not matches:
-            print(f"{path} is missing or stale; run python scripts/gen_api_doc.py", file=sys.stderr)
+            print(
+                f"{path} is missing or stale; run python scripts/gen_api_doc.py",
+                file=sys.stderr,
+            )
             return 1
         print(f"{path} is up to date")
     else:

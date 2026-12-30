@@ -10,17 +10,26 @@ import { createPortal } from 'react-dom';
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import styles from './TextPopover.module.css';
 
+type TextPopoverTrigger =
+  /** An icon button named by the label. */
+  | { icon: ReactNode; trigger?: never }
+  /** A visible text control, named by its own content. */
+  | { icon?: never; trigger: { content: ReactNode; className: string } };
+
 export function TextPopover({
   label,
   closeLabel,
   text,
+  meta,
   icon,
+  trigger: textTrigger,
 }: {
   label: string;
   closeLabel: string;
   text: string;
-  icon: ReactNode;
-}) {
+  /** A secondary line below the text, such as its author and date. */
+  meta?: string;
+} & TextPopoverTrigger) {
   const [isOpen, setIsOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const close = useCallback((restoreFocus = false) => {
@@ -40,19 +49,19 @@ export function TextPopover({
     <>
       <button
         type="button"
-        className={styles.iconButton}
+        className={textTrigger ? textTrigger.className : styles.iconButton}
         ref={(node) => {
           trigger.current = node;
           anchorRef.current = node;
         }}
-        aria-label={label}
-        title={label}
+        aria-label={textTrigger ? undefined : label}
+        title={textTrigger ? undefined : label}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? id : undefined}
         onClick={() => setIsOpen((open) => !open)}
       >
-        {icon}
+        {textTrigger ? textTrigger.content : icon}
       </button>
       {isOpen
         ? createPortal(
@@ -87,6 +96,7 @@ export function TextPopover({
               <p id={descriptionId} className={styles.text}>
                 {text}
               </p>
+              {meta ? <p className={styles.meta}>{meta}</p> : null}
             </div>,
             trigger.current?.closest('[aria-modal="true"]') ?? document.body,
           )

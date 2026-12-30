@@ -6,6 +6,8 @@ import React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import ts from 'typescript';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
+import { resolveStyleValues } from './resolve-style-values.mjs';
 
 const read = (path) =>
   readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
@@ -77,6 +79,10 @@ const { AccountInvitationsTable } = load(
     },
     'react/jsx-runtime': jsxRuntime,
     '../utils/accountInvitations': invitationsUtil,
+    './MemberTable.module.css': { default: { root: 'member-table-root' } },
+    './AccountInvitationsPanel.module.css': {
+      default: { root: 'invitations-root' },
+    },
   },
 );
 const catalogues = loadI18n().translations;
@@ -91,6 +97,7 @@ const pending = (overrides = {}) => ({
   role: 'viewer',
   role_label: 'Lecteur',
   status: 'pending',
+  email_language: 'fr',
   expires_at: '2026-10-06T09:59:00Z',
   can_resend: false,
   ...overrides,
@@ -103,6 +110,7 @@ const legacy = (overrides = {}) =>
     last_name: '',
     email: 'old@example.org',
     status: 'expired',
+    email_language: 'en',
     expires_at: null,
     can_resend: true,
     ...overrides,
@@ -114,11 +122,15 @@ const nodes = (tree) =>
     : React.isValidElement(tree)
       ? [tree, ...nodes(tree.props.children)]
       : [];
+const PersonCardStub = ({ name }) =>
+  React.createElement('button', { type: 'button' }, name);
 const text = (tree) =>
   Array.isArray(tree)
     ? tree.map(text).join('')
     : React.isValidElement(tree)
-      ? text(tree.props.children)
+      ? tree.type === PersonCardStub
+        ? text(tree.props.name)
+        : text(tree.props.children)
       : String(tree ?? '');
 const hasClass = (node, name) =>
   node.props.className?.split(/\s+/).includes(name) ?? false;
@@ -278,7 +290,9 @@ test('rendering shows the countdown for a pending row and no resend when the bac
 
 test('an expired legacy row is expired, has no fabricated date and stays actionable', () => {
   const calls = [];
-  const tree = render([legacy()], { onResend: (item) => calls.push(item.id) });
+  const tree = render([legacy()], {
+    onResend: (item, emailLanguage) => calls.push([item.id, emailLanguage]),
+  });
   const [row] = rows(tree);
   assert.ok(hasClass(row, 'is-expired'));
   assert.match(text(tree), /Expirée/);
@@ -294,7 +308,7 @@ test('an expired legacy row is expired, has no fabricated date and stays actiona
     /^Renvoyer l’invitation à old@example\.org$/,
   );
   button.props.onClick();
-  assert.deepEqual(calls, [2]);
+  assert.deepEqual(calls, [[2, 'en']]);
 });
 
 test('a pending row turns expired visually when the server clock passes its expiry', () => {
@@ -379,6 +393,11 @@ test('resend feedback is positive and translated', () => {
 
 const NEW_KEYS = [
   'manageInvitationsTitle',
+  'manageInvitationEmailLanguage',
+  'manageInvitationEmailLanguageFr',
+  'manageInvitationEmailLanguageEn',
+  'manageInvitationEmailLanguageJa',
+  'manageInvitationEmailLanguageFor',
   'manageInvitationPending',
   'manageInvitationExpired',
   'manageInvitationExpiresIn',
@@ -439,10 +458,12 @@ function renderTeam(overrides = {}) {
       first_name: 'Member',
       last_name: 'FIXTURE',
       email: 'member@example.org',
+      organization: { id: 1, name: 'Structure fixture' },
       role: 'viewer',
       role_label: 'Lecteur',
       is_active: true,
       last_login: null,
+      photo_url: null,
     },
   ];
   const noop = () => {};
@@ -450,6 +471,10 @@ function renderTeam(overrides = {}) {
   const context = {
     exports,
     require: () => jsxRuntime,
+    styles: { root: 'team-root' },
+    sectionStyles: { root: 'admin-section-root' },
+    memberTableStyles: { root: 'member-table-root' },
+    invitationStyles: { root: 'invitations-root' },
     t: (key) => catalogues.fr[key],
     isMemberFormOpen: false,
     feedback: null,
@@ -468,6 +493,9 @@ function renderTeam(overrides = {}) {
     memberActionLabel: noop,
     busyMemberIds: new Set(),
     RowActionMenu: noop,
+    PersonCard: PersonCardStub,
+    UserBadge: noop,
+    getUserInitials: () => 'MF',
     PolypbaseIcon: noop,
     SkeletonRows: noop,
     AccountInvitationsPanel: noop,
@@ -557,9 +585,13 @@ test('invitation loading, empty, error and retry states remain below the members
 });
 
 test('the expired row reuses the inventory inactive treatment and keeps the action actionable', () => {
-  const css = read('styles/pages/administration.css');
+  const inventoryCss = read('styles/components/inventory-table.css');
+  const css = resolveStyleValues(
+    globalSelectorText(read('components/AccountInvitationsPanel.module.css')),
+    (name) => name === '--shadow-invitation-expired',
+  );
   assert.match(
-    css,
+    inventoryCss,
     /\.box-inventory-row\.is-dead \{\s*background: var\(--color-surface-subtle\);\s*\}/,
   );
   const expired = css.match(

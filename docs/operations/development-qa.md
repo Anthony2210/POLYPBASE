@@ -308,6 +308,18 @@ Linux browser dependencies, runs in parallel with the other frontend checks,
 and reports verified execution to `ci-ok` when the frontend path filter selects
 it. The pixel baseline below is separate and runs on demand.
 
+### Movement actions against the real API
+
+The box sheet's Admin movement actions have an on-demand check against Django:
+with the locked Python environment and Chromium installed, run
+`node --test scripts/qa-movement-edit-browser.mjs` from `frontend/`. Like the
+pixel baseline, it builds into a temporary directory and starts
+`visual-baseline-server.py` on a loopback port with a fresh in-memory SQLite
+database (`seed_demo_data --volume 2`), then builds the synthetic box history
+through the real past insertion API. It is not part of the CI browser job,
+which has no Django. Set `MOVEMENT_QA_CAPTURES` to a directory outside the
+repository to save its 1440 px captures; never commit them.
+
 ### Pixel baseline with synthetic data
 
 Install the locked dependencies (`uv sync --frozen` from the root and `npm ci`
@@ -384,6 +396,51 @@ against the working checkout. Use a fresh run name for each comparison. To captu
 only the styleguide, run `node scripts/visual-baseline.mjs styleguide`. That target
 builds and serves static QA assets on loopback with no backend and saves both
 specimen themes separately from app baselines.
+
+Focused captures (such as `visual-baseline.mjs styleguide` and the Chromium
+regression scripts) bind ephemeral free loopback ports (`port: 0`) and may run in
+parallel on the same machine. A full local pixel recording or comparison with
+`visual-baseline.mjs` binds fixed loopback port `18174` (so QR code images stay
+identical) and must run alone on the machine.
+
+#### Extended pixel proof on GitHub Actions
+
+To prove a CSS branch without tying up a local PC—or to prove several CSS PRs in
+parallel—run the separate manual workflow
+[`.github/workflows/pixel-proof.yml`](../../.github/workflows/pixel-proof.yml).
+It is not part of `ci-ok` and never runs on every push.
+
+Start it from the **Actions → Pixel proof → Run workflow** button or with the
+GitHub CLI, passing a same-repository branch name or pull request number (fork
+PRs are rejected):
+
+```sh
+gh workflow run pixel-proof.yml -f target=refactor/css-example
+gh workflow run pixel-proof.yml -f target=259
+```
+
+Each branch has its own concurrency group (one run per branch at a time; different
+branches run in parallel on separate runners). Within a job, the runner records
+the `origin/main` reference, compares `main` against itself, and compares the
+target branch against `main` on the same Linux runner and Playwright Chromium
+binary. Linux system fonts differ from Windows, so captures are never comparable
+across operating systems; keeping all three phases on one runner guarantees
+identical fonts.
+
+How to read a run:
+
+- **Job summary:** lists the exact tested SHAs of `main` and of the branch, total
+  case counts, per-phase and per-width durations, print cases (`qr-label-native-print`
+  and `label-sheet-print`) apart from screen cases, and any differing cases with
+  exact pixel counts.
+- **Validity gate:** a run is a valid proof only when `main` against itself is
+  `0` across every case. If `main` against itself differs or fails to complete,
+  the workflow stops before comparing the branch and marks the run
+  **inconclusive** (not a branch failure).
+- **Artifacts:** every run uploads `summary.json`, `summary.md`, and the phase
+  `report.json` files with a 7-day retention. Whenever any case differs, the
+  artifact also includes `reference.png`, `actual.png`, and `diff.png` for each
+  differing case under `diffs/`.
 
 ## Performance sweep with synthetic data
 

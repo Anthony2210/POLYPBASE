@@ -220,6 +220,7 @@ const chart = compile(chartSource, {
   }),
   '../utils/chartLocations': compile(read('../src/utils/chartLocations.ts')),
   './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+  './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
   '../utils/temperatureGeometry': compile(
     read('../src/utils/temperatureGeometry.ts'),
   ),
@@ -486,6 +487,7 @@ test('Box tracking forwards daily and weekly readings independently of biology a
           },
           '../utils/boxHistory': compile(read('../src/utils/boxHistory.ts')),
           './BoxHistoryStatus': { default: () => null },
+          './BoxTrackingChart.module.css': { default: { root: 'tracking' } },
           './TemperatureHistoryStatus': { default: () => null },
           './HistoricalTemperatureStatus': { default: () => null },
         },

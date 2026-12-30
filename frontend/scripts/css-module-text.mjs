@@ -1,10 +1,13 @@
 import postcss from 'postcss';
 import { readFileSync } from 'node:fs';
 
-const ANCHOR = /^:where\(\.root\) ?:global\(/;
+const ANCHOR = /^(?::where\(\.root\) ?)?:global\(/;
 
 function unwrapSelector(selector) {
-  const flat = selector.replace(/\s+/g, ' ').trim();
+  const flat = selector
+    .replace(/\s+/g, ' ')
+    .replace(/(?<=\S):where\(\.root\)/g, '')
+    .trim();
   const anchor = flat.match(ANCHOR);
   if (!anchor) return flat;
   let depth = 1;
@@ -22,7 +25,7 @@ function unwrapSelector(selector) {
 }
 
 /**
- * Returns a CSS Module source with its `:where(.root)` anchors and their
+ * Returns a CSS Module source with its `:where(.root)` anchors and
  * `:global(...)` wrappers removed, one selector per line, so source tests can
  * match the global selectors that the module styles.
  */
@@ -32,6 +35,15 @@ export function globalSelectorText(source) {
     rule.selector = rule.selectors.map(unwrapSelector).join(',\n');
   });
   return root.toString();
+}
+
+export function componentStyleText(name) {
+  return globalSelectorText(
+    readFileSync(
+      new URL(`../src/components/${name}.module.css`, import.meta.url),
+      'utf8',
+    ),
+  );
 }
 
 /** Location page CSS Modules that replaced `styles/pages/zones.css`. */

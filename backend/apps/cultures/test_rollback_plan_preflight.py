@@ -53,7 +53,8 @@ CULTURES_0034 = ("cultures", "0034_ownership_episode_row_reuse")
 CULTURES_0035 = ("cultures", "0035_box_movement_history_revision")
 CULTURES_0036 = ("cultures", "0036_box_transferred_status")
 CULTURES_0037 = ("cultures", "0037_box_donation_proposal_steps")
-CULTURES_0038 = ("cultures", "0038_per_institution_code_namespaces")
+CULTURES_0038 = ("cultures", "0038_reconstructed_movements")
+CULTURES_0039 = ("cultures", "0039_per_institution_code_namespaces")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -64,9 +65,15 @@ def sqlstate(error):
 
 def rollback_identity_link_migrations():
     """Unapply cultures migrations above 0027, respecting each protected step."""
-    # 0038 sits above protected 0037 and 0036: unapply 0038 first, then 0037
-    # alone, then 0036 alone, then the unguarded 0035..0028 migrations together.
-    for target in (CULTURES_0037, CULTURES_0036, CULTURES_0035, CULTURES_0027):
+    # 0039 sits above protected 0038, 0037 and 0036: unapply 0039 first, then
+    # 0038, 0037 and 0036 each alone, then the unguarded 0035..0028 together.
+    for target in (
+        CULTURES_0038,
+        CULTURES_0037,
+        CULTURES_0036,
+        CULTURES_0035,
+        CULTURES_0027,
+    ):
         call_command("migrate", *target, verbosity=0, interactive=False)
 
 
@@ -213,7 +220,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
-                "cultures.0038_per_institution_code_namespaces",
+                "cultures.0039_per_institution_code_namespaces",
+                "cultures.0038_reconstructed_movements",
                 "cultures.0037_box_donation_proposal_steps",
                 "cultures.0036_box_transferred_status",
                 "cultures.0035_box_movement_history_revision",
@@ -348,6 +356,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0039, True),
                 (*CULTURES_0038, True),
                 (*CULTURES_0037, True),
                 (*CULTURES_0036, True),

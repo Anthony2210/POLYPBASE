@@ -2,6 +2,7 @@ import {
   type FormEvent,
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -76,10 +77,20 @@ import PageLoader from './PageLoader';
 import { RowActionMenu } from './RowActionMenu';
 import PolypbaseIcon from './PolypbaseIcon';
 
+import SpeciesCodeChangeDialog from './SpeciesCodeChangeDialog';
 import SpeciesPageView from './SpeciesPageView';
 import SpeciesWormsCheckDialog from './SpeciesWormsCheckDialog';
 import StrainEditDialog from './StrainEditDialog';
+import {
+  type SpeciesCodeChangeApplied,
+  subscribeSpeciesCodeChangeApplied,
+} from '../utils/speciesCodeChange';
 import provenanceStyles from './StrainProvenanceFields.module.css';
+import styles from './SpeciesStrainsAdminSection.module.css';
+import feedbackStyles from './SpeciesFeedback.module.css';
+import dialogStyles from './SpeciesDialog.module.css';
+import formStyles from './SpeciesFormDialog.module.css';
+import sectionStyles from './AdminSection.module.css';
 
 const EMPTY_BOX_SUMMARY: SpeciesBoxSummary = {
   boxCount: 0,
@@ -163,6 +174,7 @@ export default function SpeciesStrainsAdminSection({
   onOpenZone,
   onBack,
   onCreateBox,
+  onSpeciesCodeChanged,
   t,
 }: {
   target: AdminSpeciesTarget | null;
@@ -182,6 +194,7 @@ export default function SpeciesStrainsAdminSection({
   onBack: () => void;
   // Opens the existing New Box form locked to this Strain (and its Species).
   onCreateBox?: (strainId: number) => void;
+  onSpeciesCodeChanged?: (applied: SpeciesCodeChangeApplied) => void;
   t: Translator;
 }) {
   const [list, setList] = useState<LoadState<InstitutionSpeciesList>>({
@@ -274,6 +287,7 @@ export default function SpeciesStrainsAdminSection({
           setCreated((current) => current && { ...current, offerStrain: false })
         }
         onCreateBox={onCreateBox}
+        onSpeciesCodeChanged={onSpeciesCodeChanged}
         organizationId={organizationId}
         organizationName={organizationName}
         boxTableVersion={boxTableVersion}
@@ -289,7 +303,7 @@ export default function SpeciesStrainsAdminSection({
 
   return (
     <section
-      className="admin-section species-admin-section"
+      className={`admin-section species-admin-section ${styles.root} ${sectionStyles.root}`}
       id="admin-species"
       aria-labelledby="admin-species-title"
     >
@@ -310,7 +324,10 @@ export default function SpeciesStrainsAdminSection({
         </p>
       ) : null}
       {list.status === 'error' || list.status === 'not_found' ? (
-        <div className="species-admin-notice is-error" role="alert">
+        <div
+          className={`species-admin-notice is-error ${feedbackStyles.root}`}
+          role="alert"
+        >
           <p>{t('speciesCatalogLoadError')}</p>
           <button
             className="secondary-button"
@@ -325,7 +342,10 @@ export default function SpeciesStrainsAdminSection({
       {list.status === 'ready' ? (
         <>
           {codeIssues.length ? (
-            <div className="species-code-issues" role="alert">
+            <div
+              className={`species-code-issues ${feedbackStyles.root}`}
+              role="alert"
+            >
               <p>{t('speciesCodeDataIssue')}</p>
               <ul>
                 {codeIssues.map((entry) => (
@@ -398,7 +418,10 @@ export default function SpeciesStrainsAdminSection({
             </div>
           ) : null}
           {boxCollectionStatus === 'error' ? (
-            <div className="species-admin-notice is-error" role="alert">
+            <div
+              className={`species-admin-notice is-error ${feedbackStyles.root}`}
+              role="alert"
+            >
               <p>{t('boxCollectionLoadError')}</p>
               <button
                 className="secondary-button"
@@ -563,6 +586,7 @@ function SpeciesDetail({
   offerStrain,
   onStrainOffered,
   onCreateBox,
+  onSpeciesCodeChanged,
   organizationId,
   boxTableVersion,
   language,
@@ -578,6 +602,7 @@ function SpeciesDetail({
   offerStrain: boolean;
   onStrainOffered: () => void;
   onCreateBox?: (strainId: number) => void;
+  onSpeciesCodeChanged?: (applied: SpeciesCodeChangeApplied) => void;
   boxTableVersion: number;
   // Present only right after this profile was registered.
   createdCode: string | null | undefined;
@@ -601,6 +626,58 @@ function SpeciesDetail({
     null,
   );
   const [isWormsCheckOpen, setIsWormsCheckOpen] = useState(false);
+  const [codeChangeDialog, setCodeChangeDialog] = useState<{
+    profileId: number;
+    speciesName: string;
+    currentCode: string | null;
+    initialProposedCode?: string;
+  } | null>(null);
+  const [codeChangeConfirmation, setCodeChangeConfirmation] = useState<
+    string | null
+  >(null);
+  const handledCodeChangeIdsRef = useRef<Set<string>>(new Set());
+  const onSpeciesCodeChangedRef = useRef(onSpeciesCodeChanged);
+  onSpeciesCodeChangedRef.current = onSpeciesCodeChanged;
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const handleCodeChangeApplied = useCallback(
+    (applied: SpeciesCodeChangeApplied) => {
+      if (handledCodeChangeIdsRef.current.has(applied.request_id)) return;
+      handledCodeChangeIdsRef.current.add(applied.request_id);
+      setCodeChangeDialog(null);
+      setIsUpdated(true);
+      setCodeChangeConfirmation(
+        fillTemplate(tRef.current('speciesCodeChangeSuccessMessage'), {
+          old: applied.old_code,
+          new: applied.new_code,
+        }),
+      );
+      setVersion((value) => value + 1);
+      onSpeciesCodeChangedRef.current?.(applied);
+    },
+    [],
+  );
+
+  const loadedProfileId =
+    state.status === 'ready' && state.data.kind === 'profile'
+      ? state.data.data.id
+      : null;
+
+  useEffect(() => {
+    const profileId = codeChangeDialog?.profileId ?? loadedProfileId;
+    if (profileId == null) return undefined;
+    return subscribeSpeciesCodeChangeApplied(
+      organizationId,
+      profileId,
+      handleCodeChangeApplied,
+    );
+  }, [
+    organizationId,
+    loadedProfileId,
+    codeChangeDialog?.profileId,
+    handleCodeChangeApplied,
+  ]);
 
   const { confirmAction, confirmActionModal } = useConfirmAction();
   // A Strain just created here, waiting for its detail reread before "create a box?".
@@ -705,13 +782,34 @@ function SpeciesDetail({
   }, [boxOffer, state, onCreateBox]);
 
   const back = <DetailBackButton label={t('back')} onBack={onBack} />;
+  const codeChangeModal = codeChangeDialog ? (
+    <SpeciesCodeChangeDialog
+      organizationId={organizationId}
+      profileId={codeChangeDialog.profileId}
+      speciesName={codeChangeDialog.speciesName}
+      currentCode={codeChangeDialog.currentCode}
+      initialProposedCode={codeChangeDialog.initialProposedCode}
+      t={t}
+      onClose={() => setCodeChangeDialog(null)}
+      onApplied={handleCodeChangeApplied}
+      onReload={() => {
+        setCodeChangeDialog(null);
+        setVersion((value) => value + 1);
+      }}
+    />
+  ) : null;
 
   if (state.status === 'loading') {
     return (
-      <section className="admin-section species-detail-page">
-        {back}
-        <PageLoader variant="admin" label={t('loading')} />
-      </section>
+      <>
+        <section
+          className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+        >
+          {back}
+          <PageLoader variant="admin" label={t('loading')} />
+        </section>
+        {codeChangeModal}
+      </>
     );
   }
   if (state.status !== 'ready') {
@@ -722,13 +820,15 @@ function SpeciesDetail({
           ? 'speciesDetailNotFound'
           : 'speciesDetailLoadError';
     return (
-      <section className="admin-section species-detail-page">
+      <section
+        className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+      >
         {back}
         <div
           className={
             state.status === 'not_found'
-              ? 'species-admin-notice'
-              : 'species-admin-notice is-error'
+              ? `species-admin-notice ${feedbackStyles.root}`
+              : `species-admin-notice is-error ${feedbackStyles.root}`
           }
           role="alert"
         >
@@ -771,10 +871,13 @@ function SpeciesDetail({
   const activeBoxCount = boxes.filter((box) => box.status === 'active').length;
 
   return (
-    <section className="admin-section species-detail-page">
+    <section
+      className={`admin-section species-detail-page ${styles.root} ${sectionStyles.root}`}
+    >
       {/* The same page component as the member-facing /species/<id> entry;
           only the Administration shell (layout, back navigation) wraps it. */}
       <SpeciesPageView
+        layout="desktop"
         back={back}
         name={name}
         code={code}
@@ -814,6 +917,19 @@ function SpeciesDetail({
         onEditSpecies={() => {
           openSpeciesAction('edit');
         }}
+        onChangeCode={
+          profile
+            ? () => {
+                setIsUpdated(false);
+                setCodeChangeConfirmation(null);
+                setCodeChangeDialog({
+                  profileId: profile.id,
+                  speciesName: name,
+                  currentCode: code,
+                });
+              }
+            : undefined
+        }
         onCheckWorms={
           profile?.worms_aphia_id != null
             ? () => {
@@ -822,10 +938,14 @@ function SpeciesDetail({
               }
             : undefined
         }
+        statusMessage={codeChangeConfirmation}
         t={t}
       />
       {createdCode !== undefined && !isUpdated ? (
-        <p className="species-detail-message" role="status">
+        <p
+          className={`species-detail-message ${feedbackStyles.root}`}
+          role="status"
+        >
           {createdCode
             ? renderTemplate(t('speciesDetailCreated'), {
                 code: <strong>{createdCode}</strong>,
@@ -931,8 +1051,21 @@ function SpeciesDetail({
             setIsWormsCheckOpen(false);
             setVersion((value) => value + 1);
           }}
+          onOpenCodeChange={(applied, proposedCode) => {
+            setIsWormsCheckOpen(false);
+            setIsUpdated(true);
+            setCodeChangeConfirmation(null);
+            setCodeChangeDialog({
+              profileId: applied.id,
+              speciesName: applied.scientific_name,
+              currentCode: applied.species_code,
+              initialProposedCode: proposedCode,
+            });
+            setVersion((value) => value + 1);
+          }}
         />
       ) : null}
+      {codeChangeModal}
       {confirmActionModal}
     </section>
   );
@@ -1393,7 +1526,7 @@ export function SpeciesFormDialog({
         <section
           ref={dialogRef}
           aria-busy={isBusy}
-          className="box-dialog species-form-dialog"
+          className={`box-dialog species-form-dialog ${dialogStyles.root} ${formStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -1703,7 +1836,10 @@ export function SpeciesFormDialog({
               ) : null}
 
               {feedback ? (
-                <div className="species-admin-notice is-existing" role="alert">
+                <div
+                  className={`species-admin-notice is-existing ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{feedback.content}</p>
                   {feedback.action ? (
                     <button
@@ -2179,7 +2315,7 @@ export function StrainCreateDialog({
         <section
           ref={dialogRef}
           aria-busy={isBusy}
-          className="box-dialog species-form-dialog strain-create-dialog"
+          className={`box-dialog species-form-dialog strain-create-dialog ${dialogStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="strain-create-title"
@@ -2214,7 +2350,10 @@ export function StrainCreateDialog({
                 </p>
               ) : null}
               {locations.status === 'error' ? (
-                <div className="species-admin-notice is-error" role="alert">
+                <div
+                  className={`species-admin-notice is-error ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{t('speciesStrainLocationsError')}</p>
                   <button
                     className="secondary-button"
@@ -2467,7 +2606,10 @@ export function StrainCreateDialog({
               </fieldset>
 
               {feedback?.content ? (
-                <div className="species-admin-notice is-existing" role="alert">
+                <div
+                  className={`species-admin-notice is-existing ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{feedback.content}</p>
                   {feedback.link ? (
                     <button

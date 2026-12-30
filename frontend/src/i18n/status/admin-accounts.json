@@ -394,6 +394,76 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "manageInvitationEmailLanguage": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a98e1a4497adaca7f9fb2d30270bd1fd2b28fbc8cffa7b620279326d6ad37d43"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a98e1a4497adaca7f9fb2d30270bd1fd2b28fbc8cffa7b620279326d6ad37d43"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3e266c9538900e0bae4c935197caaa35e36438c9e78fe1eda39dbc95d7339600"
+    }
+  },
+  "manageInvitationEmailLanguageEn": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ba118bf7fc9c1aedc1edb28a0aa86e0b43b681f222af6616e13c43be87815b06"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ba118bf7fc9c1aedc1edb28a0aa86e0b43b681f222af6616e13c43be87815b06"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "ba118bf7fc9c1aedc1edb28a0aa86e0b43b681f222af6616e13c43be87815b06"
+    }
+  },
+  "manageInvitationEmailLanguageFor": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "16094ce3b830bad8d1ec78b1286a1d8cb119e4f58ba1e2569a6bc5a638afafd8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "16094ce3b830bad8d1ec78b1286a1d8cb119e4f58ba1e2569a6bc5a638afafd8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "29f0d0f9a850c6b927c8fa4ae502e3cc97c9ec1f6b4812383e1f4aac412dfb82"
+    }
+  },
+  "manageInvitationEmailLanguageFr": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e495d53b967a7b049c8a2c25baa519fe124b49c1d0cf9cd8bdffa00d2f9d8ed6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e495d53b967a7b049c8a2c25baa519fe124b49c1d0cf9cd8bdffa00d2f9d8ed6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e495d53b967a7b049c8a2c25baa519fe124b49c1d0cf9cd8bdffa00d2f9d8ed6"
+    }
+  },
+  "manageInvitationEmailLanguageJa": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "77710aedc74ecfa33685e33a6c7df5cc83004da1bdcef7fb280f5c2b2e97e0a5"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "77710aedc74ecfa33685e33a6c7df5cc83004da1bdcef7fb280f5c2b2e97e0a5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "77710aedc74ecfa33685e33a6c7df5cc83004da1bdcef7fb280f5c2b2e97e0a5"
+    }
+  },
   "manageInvitationExpired": {
     "fr": {
       "status": "validated",

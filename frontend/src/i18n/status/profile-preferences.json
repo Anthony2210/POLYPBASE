@@ -181,23 +181,7 @@
       "reviewer": "japanese-reviewer"
     }
   },
-  "profileMemberships": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "120d0fe406de3d85d2aec8eb2970234894c93c44922c80ab1918f40070a5be4c",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "validated",
-      "source_sha256": "120d0fe406de3d85d2aec8eb2970234894c93c44922c80ab1918f40070a5be4c",
-      "reviewer": "english-reviewer"
-    },
-    "ja": {
-      "status": "validated",
-      "source_sha256": "b5504d3068bef37494afd15e37985abcc5b1acc354ce684125ec65883d0bc52f",
-      "reviewer": "japanese-reviewer"
-    }
-  },
+
   "profileNoEmail": {
     "fr": {
       "status": "validated",
@@ -356,6 +340,233 @@
     "ja": {
       "status": "ai",
       "source_sha256": "c27276e1e06a2aba2d3379af77e41f569a46790f271ac9ebf5b895306d71471f"
+    }
+  },
+  "profilePhotoAdd": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "29c285b69200d594d6cc30645174aa695d8ecc4f8d26c95455782a0d265c0289"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "29c285b69200d594d6cc30645174aa695d8ecc4f8d26c95455782a0d265c0289"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c3342da7c9f646b6fbdfcd6a14bd207a0241b01bad07f943b7359f6ea951dcc6"
+    }
+  },
+  "profilePhotoChange": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a5abbe464a613b505a6176cb85561fc314f14ebdceb948d675ed4391585417c5"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a5abbe464a613b505a6176cb85561fc314f14ebdceb948d675ed4391585417c5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c5fbcb8b00ea0d6e1e5bac2c065bb877192271ee9f39e9818dfe43b73d5aec16"
+    }
+  },
+  "profilePhotoCropHint": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "735e080352887607f5cc1e5ab7b692f7106fed723be2e466efd125caa8ccd78d"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "735e080352887607f5cc1e5ab7b692f7106fed723be2e466efd125caa8ccd78d"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c4fcf640444b23d4e2ab441920fbbe025fafc6d014e0ef3fc0a7704f76f5af6e"
+    }
+  },
+  "profilePhotoCropLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "90726a3c96d9cbb91203700c7df8619db7ace7fca64ba05b10c3f7a3087589b5"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "90726a3c96d9cbb91203700c7df8619db7ace7fca64ba05b10c3f7a3087589b5"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "21c501aeca5cc2a6d706d52118cdb7638735ee0673412385c5142fb678e3e59f"
+    }
+  },
+  "profilePhotoCropTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a70cfbb7f61b3798fa00e3f57e2fd6ff0e12f8ad29d89729dbdf9c2625eb92e7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a70cfbb7f61b3798fa00e3f57e2fd6ff0e12f8ad29d89729dbdf9c2625eb92e7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4b54966567e6cc28a1bad487164d54732e080bc1960189fc814599a8c6049e15"
+    }
+  },
+
+  "profilePhotoLoadError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c4737ad20df90659361050c8e4968fb7aa3ed82b5860a25af973016ece33ae2e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c4737ad20df90659361050c8e4968fb7aa3ed82b5860a25af973016ece33ae2e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2eef48951fc999d4efb98ae9bfb77496470f1ef627f8e100edaf981b83a10545"
+    }
+  },
+  "profilePhotoLoading": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "239dd02e9875cf9912032431651ef452fb067a08e0c7deb3321087c3b48bf156"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "239dd02e9875cf9912032431651ef452fb067a08e0c7deb3321087c3b48bf156"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "49fba41bc3d17b043093d9c44e7276af6ea053d5ebb93c6b33673084a94d3542"
+    }
+  },
+  "profilePhotoMenuLabel": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "769cd92ca31b192a96b66625d6c6586155dc43191feb7c048762ca1a81533779"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "769cd92ca31b192a96b66625d6c6586155dc43191feb7c048762ca1a81533779"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "db63fb05fe53c74feff44bcb3acd4327cc513ae0bf02e7ab7854668f7dd33c42"
+    }
+  },
+  "profilePhotoRemove": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0708ee4eea2f494519c8f93b79b41206de802912194832f2f8c3b88b45cb0343"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0708ee4eea2f494519c8f93b79b41206de802912194832f2f8c3b88b45cb0343"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f46512ab2099fb0c1fecaaa5b24c230b0019c6974f266ad72d2d10c0c091c95e"
+    }
+  },
+  "profilePhotoRemoveError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "146bc60540bb7b1cc23c9416e196d493957cdd110701743ac484167c19259ecc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "146bc60540bb7b1cc23c9416e196d493957cdd110701743ac484167c19259ecc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "fdd44f76fee3024066bcb9fc7cd76eb9add3033901cf87f2eab7a5959066461c"
+    }
+  },
+  "profilePhotoRemoving": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "498d7ebd24da1fb5f6ff55a21d589fd01514f262b0533fc6d1c45f4a1ef1f5d8"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "498d7ebd24da1fb5f6ff55a21d589fd01514f262b0533fc6d1c45f4a1ef1f5d8"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f77e780413bb3a590d9660d880d4abba2e7a6468bf8d94956ca4d559682babc0"
+    }
+  },
+  "profilePhotoSaveError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "662546bb8241c86076d45bf5c672b0bfbb6d5709cb46dc56c82328f827174c24"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "662546bb8241c86076d45bf5c672b0bfbb6d5709cb46dc56c82328f827174c24"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6a1a7b1f8ac1cb5eb4a260d852093d8cd44720104bf598b4f487d5f75db95c8f"
+    }
+  },
+
+  "profilePhotoTooLargeError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6abc5a159dc155e1a68be239c220939b361e331adb55a5b10cb86397fb8183d3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6abc5a159dc155e1a68be239c220939b361e331adb55a5b10cb86397fb8183d3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8b80ecc164362ad2bf3abfb295b4b1160c7360b11fe87b9ea08765cff980cdec"
+    }
+  },
+  "profilePhotoUnreadableError": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f2cad1ca61da267b2aa0f5449f08fb43508a11cc540525e15ebd87ff74484756"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f2cad1ca61da267b2aa0f5449f08fb43508a11cc540525e15ebd87ff74484756"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "be1f2b4d08c4d3e528eb77ece215374afb83c7858d367dc549e0ae84e8872e17"
+    }
+  },
+
+  "profilePhotoVisibilityNotice": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cf9addc492a4c0646cbcdeb9300f8bab71f156f2d782106e4927d3d682f905b3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cf9addc492a4c0646cbcdeb9300f8bab71f156f2d782106e4927d3d682f905b3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "1b5857c806e04e74137a2014996426603e70df1593a0aa0703657d7c3d503233"
+    }
+  },
+  "profilePhotoZoom": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070"
     }
   },
   "profilePreferences": {

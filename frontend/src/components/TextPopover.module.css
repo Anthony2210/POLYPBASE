@@ -36,4 +36,10 @@
     margin: 0;
     white-space: pre-wrap;
   }
+
+  .meta {
+    margin: var(--space-2) 0 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-078);
+  }
 }

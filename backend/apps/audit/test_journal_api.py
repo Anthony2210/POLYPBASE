@@ -10,10 +10,14 @@ from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.accounts.models import OrganizationMembership
+from apps.accounts.models import OrganizationMembership, UserProfilePhoto
+from apps.accounts.profile_photo_api import photo_url_for_version
+from apps.accounts.test_profile_photo import flat_jpeg
 from apps.audit import journal_api
 from apps.audit.box_lookup import box_audits
 from apps.cultures.models import Box, BoxDnaValidation, BoxLineage, ThermalZone
@@ -204,7 +208,19 @@ class AuditJournalApiTests(TestCase):
             .filter(pk=original[0]["id"])
             .exists()
         )
-        self.assertEqual(rows[0]["person"], {"name": "Ari Admin"})
+        self.assertEqual(
+            rows[0]["person"],
+            {
+                "name": "Ari Admin",
+                "photo_url": None,
+                "member": {
+                    "role": OrganizationMembership.Role.ADMIN,
+                    "role_label": OrganizationMembership.Role.ADMIN.label,
+                    "is_responsable": False,
+                    "organization_name": self.organization.name,
+                },
+            },
+        )
         counts = {option["code"]: option["count"] for option in admin.json()["types"]}
         self.assertEqual(counts[update_code], 1)
         self.assertNotIn(hidden_code, counts)
@@ -435,7 +451,13 @@ class AuditJournalApiTests(TestCase):
             admin[0]["sentence_key"], "auditActionInstitutionSpeciesUpdatedText"
         )
         self.assertEqual(admin[0]["details"], {})
-        self.assertEqual(self._results(self._personal_get("?period=all")), admin[:1])
+        personal_rows = self._results(self._personal_get("?period=all"))
+        self.assertEqual(len(personal_rows), 1)
+        self.assertEqual(personal_rows[0]["person"], {"name": "Mina Member"})
+        self.assertEqual(
+            {k: v for k, v in personal_rows[0].items() if k != "person"},
+            {k: v for k, v in admin[0].items() if k != "person"},
+        )
 
     def test_invalid_aphia_ids_are_not_projected(self):
         for invalid in (0, -1, "", "1001", True, 1001.0):
@@ -596,7 +618,7 @@ class AuditJournalApiTests(TestCase):
 
         first_measurement = add_record_entry(0)
         self._results(self._admin_get("?period=all"))
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(22):
             one_record_rows = self._results(self._admin_get("?period=all"))
         self.assertEqual(
             sum("editable_measurement" in row for row in one_record_rows),
@@ -606,7 +628,7 @@ class AuditJournalApiTests(TestCase):
         for week_offset in range(1, 4):
             add_record_entry(week_offset)
         self._results(self._admin_get("?period=all"))
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(22):
             many_record_rows = self._results(self._admin_get("?period=all"))
         self.assertEqual(
             sum("editable_measurement" in row for row in many_record_rows),
@@ -742,7 +764,10 @@ class AuditJournalApiTests(TestCase):
         )
         payload = self._results(self._admin_get())[0]
         serialized = json.dumps(payload)
-        self.assertEqual(payload["person"], {"label_key": "auditPersonUnknownAuthor"})
+        self.assertEqual(
+            payload["person"],
+            {"label_key": "auditPersonUnknownAuthor", "photo_url": None},
+        )
         self.assertNotIn("Faye Foreign", serialized)
         self.assertNotIn(self.foreign_member.email, serialized)
         projection = AuditJournalProjection.objects.get(audit=outsider_row)
@@ -788,8 +813,11 @@ class AuditJournalApiTests(TestCase):
         rows = {row["created_at"]: row for row in payloads}
         named = rows[named_row.created_at.isoformat()]
         nameless = rows[nameless_row.created_at.isoformat()]
-        self.assertEqual(named["person"], {"name": "Sage Superuser"})
-        self.assertEqual(nameless["person"], {"label_key": "auditPersonUnknownAuthor"})
+        self.assertEqual(named["person"], {"name": "Sage Superuser", "photo_url": None})
+        self.assertEqual(
+            nameless["person"],
+            {"label_key": "auditPersonUnknownAuthor", "photo_url": None},
+        )
         serialized = json.dumps(payloads)
         self.assertNotIn(superuser.email, serialized)
         self.assertNotIn(nameless_superuser.email, serialized)
@@ -888,7 +916,8 @@ class AuditJournalApiTests(TestCase):
         response = self._admin_get("?period=all&person=Ari%20Admin")
         results = self._results(response)
         self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["person"], {"name": "Ari Admin"})
+        self.assertEqual(results[0]["person"]["name"], "Ari Admin")
+        self.assertIsNone(results[0]["person"]["photo_url"])
         self.assertEqual(
             response.json()["people"], [{"name": "Ari Admin"}, {"name": "Mina Member"}]
         )
@@ -1074,8 +1103,11 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(response.json()["timezone"], "America/Los_Angeles")
 
         now = datetime(2026, 12, 14, 12, tzinfo=datetime_timezone.utc)
+        # Isolate the patched clock's session expiry from self.admin_client.
+        patched_clock_client = self.client_class()
+        patched_clock_client.force_login(self.admin)
         with patch("apps.audit.journal_api.timezone.now", return_value=now):
-            default = self._admin_get()
+            default = self._admin_get(client=patched_clock_client)
         self.assertEqual(default.json()["period"], "7d")
         self.assertEqual(default.json()["total_count"], 0)
         self.assertEqual(
@@ -1232,7 +1264,8 @@ class AuditJournalApiTests(TestCase):
         response = self._admin_get("?period=all").json()
         rows = {row["action_code"]: row for row in response["results"]}
         self.assertEqual(
-            rows[GENERIC_ACTION]["person"], {"label_key": "auditPersonUnknownAuthor"}
+            rows[GENERIC_ACTION]["person"],
+            {"label_key": "auditPersonUnknownAuthor", "photo_url": None},
         )
         # An unknown row is shown as it was recorded; catalogue rows never are.
         self.assertEqual(
@@ -1241,7 +1274,7 @@ class AuditJournalApiTests(TestCase):
         )
         self.assertEqual(
             rows["historical_data_restored"]["person"],
-            {"label_key": "auditPersonLegacyImport"},
+            {"label_key": "auditPersonLegacyImport", "photo_url": None},
         )
         self.assertIsNone(rows["historical_data_restored"]["recorded_text"])
         serialized = json.dumps(response)
@@ -1267,7 +1300,10 @@ class AuditJournalApiTests(TestCase):
 
         row = self._results(self._admin_get("?period=all"))[0]
         self.assertEqual(row["action_code"], GENERIC_ACTION)
-        self.assertEqual(row["person"], {"label_key": "auditPersonUnknownAuthor"})
+        self.assertEqual(
+            row["person"],
+            {"label_key": "auditPersonUnknownAuthor", "photo_url": None},
+        )
         self.assertEqual(
             row["recorded_text"], "Historical data restored from the verified backup"
         )
@@ -1947,3 +1983,182 @@ class AuditJournalApiTests(TestCase):
             )
         with self.assertRaises(DjangoValidationError):
             AuditJournalProjection.objects.filter(pk=projection.pk).delete()
+
+    def test_admin_journal_scopes_member_photos_and_cards_without_extra_queries_per_row(
+        self,
+    ):
+        users = get_user_model().objects
+        jpeg = flat_jpeg()
+        hidden_member = users.create_user(
+            username="journal-hidden",
+            email="journal-hidden@example.invalid",
+            first_name="Hana",
+            last_name="Hidden",
+            password="secret",
+        )
+        former_member = users.create_user(
+            username="journal-former",
+            email="journal-former@example.invalid",
+            first_name="Finn",
+            last_name="Former",
+            password="secret",
+        )
+        OrganizationMembership.objects.create(
+            user=hidden_member,
+            organization=self.organization,
+            role=OrganizationMembership.Role.LAB_TECHNICIAN,
+            is_hidden_from_team=True,
+        )
+        former_membership = OrganizationMembership.objects.create(
+            user=former_member,
+            organization=self.organization,
+            role=OrganizationMembership.Role.LAB_TECHNICIAN,
+            is_active=False,
+        )
+        # Shared in second institution only: active in other_organization, inactive here.
+        OrganizationMembership.objects.create(
+            user=former_member,
+            organization=self.other_organization,
+            role=OrganizationMembership.Role.LAB_TECHNICIAN,
+            is_active=True,
+        )
+        OrganizationMembership.objects.create(
+            user=self.admin,
+            organization=self.other_organization,
+            role=OrganizationMembership.Role.ADMIN,
+            is_active=True,
+        )
+
+        member_photo = UserProfilePhoto.objects.create(user=self.member, jpeg=jpeg)
+        admin_photo = UserProfilePhoto.objects.create(user=self.admin, jpeg=jpeg)
+        UserProfilePhoto.objects.create(user=hidden_member, jpeg=jpeg)
+        former_photo = UserProfilePhoto.objects.create(user=former_member, jpeg=jpeg)
+
+        t0 = datetime(2026, 12, 15, 10, 0, tzinfo=datetime_timezone.utc)
+        member_log = self._log(user=self.member, created_at=t0)
+        admin_log = self._log(user=self.admin, created_at=t0 + timedelta(minutes=1))
+        hidden_log = self._log(user=hidden_member, created_at=t0 + timedelta(minutes=2))
+        former_log = self._log(user=former_member, created_at=t0 + timedelta(minutes=3))
+        unknown_log = self._log(user=None, created_at=t0 + timedelta(minutes=4))
+        other_org_log = self._log(
+            organization=self.other_organization,
+            object_id=self.foreign_box.global_code,
+            user=former_member,
+            created_at=t0 + timedelta(minutes=5),
+        )
+
+        rows = {
+            row["created_at"]: row
+            for row in self._results(self._admin_get("?period=all"))
+        }
+        member_person = rows[member_log.created_at.isoformat()]["person"]
+        self.assertEqual(
+            member_person,
+            {
+                "name": "Mina Member",
+                "photo_url": photo_url_for_version(member_photo.version),
+                "member": {
+                    "role": OrganizationMembership.Role.VIEWER,
+                    "role_label": OrganizationMembership.Role.VIEWER.label,
+                    "is_responsable": False,
+                    "organization_name": self.organization.name,
+                },
+            },
+        )
+        admin_person = rows[admin_log.created_at.isoformat()]["person"]
+        self.assertEqual(
+            admin_person["photo_url"], photo_url_for_version(admin_photo.version)
+        )
+        self.assertEqual(
+            admin_person["member"]["role"], OrganizationMembership.Role.ADMIN
+        )
+
+        # Hidden member and former member keep plain text, no photo_url, no card.
+        self.assertEqual(
+            rows[hidden_log.created_at.isoformat()]["person"],
+            {"name": "Hana Hidden", "photo_url": None},
+        )
+        self.assertEqual(
+            rows[former_log.created_at.isoformat()]["person"],
+            {"name": "Finn Former", "photo_url": None},
+        )
+        self.assertEqual(
+            rows[unknown_log.created_at.isoformat()]["person"],
+            {"label_key": "auditPersonUnknownAuthor", "photo_url": None},
+        )
+
+        # In the second institution, former_member IS active and visible.
+        other_rows = {
+            row["created_at"]: row
+            for row in self._results(
+                self._admin_get("?period=all", organization=self.other_organization)
+            )
+        }
+        self.assertEqual(
+            other_rows[other_org_log.created_at.isoformat()]["person"]["photo_url"],
+            photo_url_for_version(former_photo.version),
+        )
+        self.assertEqual(
+            other_rows[other_org_log.created_at.isoformat()]["person"]["member"][
+                "organization_name"
+            ],
+            self.other_organization.name,
+        )
+
+        # Personal journal never touches UserProfilePhoto or returns member cards.
+        photo_table = UserProfilePhoto._meta.db_table.casefold()
+        self._results(self._personal_get("?period=all", user=self.member))
+        with CaptureQueriesContext(connection) as personal_capture:
+            personal_rows = self._results(
+                self._personal_get("?period=all", user=self.member)
+            )
+        self.assertTrue(
+            all(
+                "member" not in row["person"] and "photo_url" not in row["person"]
+                for row in personal_rows
+            )
+        )
+        for query in personal_capture.captured_queries:
+            self.assertNotIn(photo_table, query["sql"].casefold())
+
+        # Break-glass superuser without membership sees photo_url=None.
+        superuser = users.create_superuser(
+            "journal-su-photo", "journal-su-photo@example.invalid", password="secret"
+        )
+        su_client = self.client_class()
+        su_client.force_login(superuser)
+        su_rows = {
+            row["created_at"]: row
+            for row in self._results(self._admin_get("?period=all", client=su_client))
+        }
+        self.assertIsNone(
+            su_rows[member_log.created_at.isoformat()]["person"]["photo_url"]
+        )
+
+        # Query count stays constant as more distinct authors with photos appear.
+        former_membership.delete()
+        self._results(self._admin_get("?period=all"))
+        with CaptureQueriesContext(connection) as before_capture:
+            self._results(self._admin_get("?period=all"))
+        baseline_queries = len(before_capture.captured_queries)
+
+        for idx in range(5):
+            extra = users.create_user(
+                username=f"journal-extra-{idx}",
+                email=f"journal-extra-{idx}@example.invalid",
+                first_name=f"Extra{idx}",
+                last_name="Author",
+                password="secret",
+            )
+            OrganizationMembership.objects.create(
+                user=extra,
+                organization=self.organization,
+                role=OrganizationMembership.Role.VIEWER,
+            )
+            UserProfilePhoto.objects.create(user=extra, jpeg=jpeg)
+            self._log(user=extra, created_at=t0 + timedelta(minutes=10 + idx))
+
+        self._results(self._admin_get("?period=all"))
+        with CaptureQueriesContext(connection) as after_capture:
+            self._results(self._admin_get("?period=all"))
+        self.assertEqual(len(after_capture.captured_queries), baseline_queries)

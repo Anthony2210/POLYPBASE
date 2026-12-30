@@ -1410,6 +1410,20 @@
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "institution_created",
+      "group": "references",
+      "order": 18,
+      "sentence_key": "auditDescriptionOrganizationCreated",
+      "fact_schema_version": 1,
+      "facts": {},
+      "action": "creation",
+      "object_type": "organization",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": ["admin", "personal"],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "box_reader_share_created",
       "group": "sharing",
       "order": 1,
@@ -1565,6 +1579,20 @@
       "fallback_sentence_key": "auditActionSharedBoxDataServedFallbackText",
       "action": "view",
       "object_type": "box_reader_share",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": ["none"],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "reconstructed_movements_imported",
+      "group": "technical",
+      "order": 5,
+      "sentence_key": "auditActionReconstructedMovementsImportedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "action": "import",
+      "object_type": "reconstructed_movement_import",
       "correction": false,
       "comparison_kind": "none",
       "journals": ["none"],

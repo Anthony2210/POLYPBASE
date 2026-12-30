@@ -100,8 +100,8 @@ export const appNavigation = {
     ja: '既存のユーザー',
   },
   lastComment: {
-    fr: 'Dernier commentaire',
-    en: 'Last comment',
+    fr: 'Dernière observation',
+    en: 'Latest observation',
     ja: '最新のコメント',
   },
   loading: {
@@ -140,8 +140,8 @@ export const appNavigation = {
     ja: 'ツール',
   },
   noComment: {
-    fr: 'Aucun commentaire récent pour cette boîte.',
-    en: 'No recent comment for this box.',
+    fr: 'Aucune observation récente pour cette boîte.',
+    en: 'No recent observation for this box.',
     ja: 'この容器には最近のコメントがありません。',
   },
   organizationChoiceIntro: {

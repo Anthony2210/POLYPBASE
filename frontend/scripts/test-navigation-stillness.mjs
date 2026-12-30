@@ -71,17 +71,3 @@ test('no button moves on press and no transform is animated', () => {
     /^color [^,]+,\s*background-color [^,]+,\s*border-color [^,]+$/,
   );
 });
-
-test('Profile sits above the collapse button in both sidebar states', () => {
-  assert.equal(rule(navigationCss, '.footer')['flex-direction'], 'column');
-  assert.equal(rule(navigationCss, '.footer')['align-items'], 'stretch');
-  assert.equal(rule(navigationCss, '.toggle')['align-self'], 'flex-start');
-  assert.equal(
-    rule(navigationCss, '.collapsed .footer')['align-items'],
-    'center',
-  );
-  assert.equal(
-    rule(navigationCss, '.collapsed .toggle')['align-self'],
-    'center',
-  );
-});

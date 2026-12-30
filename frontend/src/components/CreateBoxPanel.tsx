@@ -31,6 +31,7 @@ import {
 } from '../utils/boxCreationRecovery';
 import { getErrorMessage } from '../utils/errors';
 import Checkbox from './Checkbox';
+import styles from './CreateBoxPanel.module.css';
 import CreatedBoxIdentifier from './CreatedBoxIdentifier';
 import { isDnaEvidenceUrl } from './DnaEvidenceLink';
 import ModalPortal from './ModalPortal';
@@ -714,8 +715,8 @@ export default function CreateBoxPanel({
     <section
       className={
         presentation === 'modal'
-          ? 'create-box-panel is-modal'
-          : 'create-box-panel'
+          ? `create-box-panel is-modal ${styles.root}`
+          : `create-box-panel ${styles.root}`
       }
     >
       {presentation === 'inline' ? (
@@ -1032,7 +1033,7 @@ export default function CreateBoxPanel({
         >
           <section
             ref={dialogRef}
-            className="create-box-modal"
+            className={`create-box-modal ${styles.root}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-box-modal-title"

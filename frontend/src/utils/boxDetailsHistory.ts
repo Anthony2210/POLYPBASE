@@ -6,6 +6,7 @@ import type {
   IncomingSubculture,
 } from '../types';
 import type { BiologicalTimelineEntry } from './biologicalTimeline';
+import type { InactiveStatusRepairEvent } from './inactiveStatusRepair';
 import {
   establishedHistoryWeek,
   historicalTransitionInterval,
@@ -48,6 +49,10 @@ export type BoxDetailsRow = Row &
         from?: string;
         to?: string;
         correctionId?: number;
+        /** A recorded ordinary or unclassified movement, the only kinds the server removes. */
+        removalId?: number;
+        /** The lifecycle audit the server can repair, offered to Admins on desktop. */
+        repairAuditId?: number;
         context?: string;
         observationAnchor?: boolean;
       }
@@ -108,12 +113,28 @@ function movementDate(event: HistoryEvent, t: Translator) {
   return { orderDate: '', years: [], dateLabel: t('historyUnresolved') };
 }
 
+function lifecycleAuditId(event: HistoryEvent) {
+  const id = event.evidence?.audit_id;
+  return event.provenance === 'lifecycle_audit' && Number.isSafeInteger(id)
+    ? (id as number)
+    : null;
+}
+
 function moveRows(
   history: BoxHistoryState,
   locations: BoxLocation[],
   language: Language,
   t: Translator,
+  repairs: ReadonlyMap<number, InactiveStatusRepairEvent>,
 ): BoxDetailsRow[] {
+  const repairOf = (event: HistoryEvent) => {
+    const id = lifecycleAuditId(event);
+    return id == null ? undefined : repairs.get(id);
+  };
+  // A classified-inactive event stays hidden unless the server can repair it.
+  const isRepairableClassification = (event: HistoryEvent) =>
+    event.kind === 'qualification' &&
+    repairOf(event)?.operations.includes('qualify_active') === true;
   const initial = history.startingLocation;
   const assignments =
     initial?.represented_movement_id == null
@@ -127,6 +148,12 @@ function moveRows(
   const assignment = assignments.length === 1 ? assignments[0] : undefined;
   const correctionId = (event: HistoryEvent | undefined) =>
     event?.can_correct ? (event.recorded_movement_id ?? undefined) : undefined;
+  const removalId = (event: HistoryEvent) =>
+    event.provenance === 'box_movement' &&
+    event.can_correct &&
+    (event.kind === 'ordinary' || event.kind === 'unclassified')
+      ? (event.recorded_movement_id ?? undefined)
+      : undefined;
   const rows: BoxDetailsRow[] = historyTimelineEntries(
     history.events,
     history.candidates ?? [],
@@ -137,15 +164,29 @@ function moveRows(
     .filter(
       (event) =>
         event.id !== assignment?.id &&
-        !(
-          event.provenance === 'lifecycle_audit' &&
-          (event.kind === 'qualification' ||
-            (event.temporal_precision === 'unresolved' &&
-              (event.kind === 'reactivation' ||
-                (event.kind === 'deactivation' && !event.from_thermal_zone))))
-        ),
+        (isRepairableClassification(event) ||
+          !(
+            event.provenance === 'lifecycle_audit' &&
+            (event.kind === 'qualification' ||
+              (event.temporal_precision === 'unresolved' &&
+                (event.kind === 'reactivation' ||
+                  (event.kind === 'deactivation' && !event.from_thermal_zone))))
+          )),
     )
-    .map((event) => {
+    .map((event): BoxDetailsRow => {
+      const repair = repairOf(event);
+      if (isRepairableClassification(event) && repair)
+        return {
+          ...dated(repair.date),
+          id: `move:${event.id}`,
+          kind: 'move',
+          eventKind: event.kind,
+          eventLabel: t('boxLifecycleRepairClassifiedEvent'),
+          author: formatReadableUserIdentity(event.actor),
+          note: event.notes,
+          searchable: [],
+          repairAuditId: repair.audit_id,
+        };
       const from = event.from_thermal_zone?.name;
       const to = event.to_thermal_zone?.name;
       const potential = isUnconfirmedHistoryTransition(event);
@@ -176,6 +217,9 @@ function moveRows(
         note: event.notes,
         searchable: [from ?? '', to ?? ''],
         correctionId: correctionId(event),
+        removalId: removalId(event),
+        repairAuditId:
+          event.kind === 'deactivation' ? repair?.audit_id : undefined,
         context,
       };
     });
@@ -212,6 +256,7 @@ export function buildBoxDetailsRows({
   locations,
   language,
   t,
+  repairs = new Map(),
 }: {
   measurements: BiologicalMeasurement[];
   timeline?: readonly BiologicalTimelineEntry[];
@@ -220,6 +265,7 @@ export function buildBoxDetailsRows({
   locations: BoxLocation[];
   language: Language;
   t: Translator;
+  repairs?: ReadonlyMap<number, InactiveStatusRepairEvent>;
 }): BoxDetailsRow[] {
   const rows = new Map<string, BoxDetailsRow>();
   const sequences = new Map(
@@ -314,7 +360,7 @@ export function buildBoxDetailsRows({
       },
     ]);
   }
-  for (const row of moveRows(history, locations, language, t))
+  for (const row of moveRows(history, locations, language, t, repairs))
     rows.set(row.id, row);
   return [...rows.values()].sort(
     (a, b) =>

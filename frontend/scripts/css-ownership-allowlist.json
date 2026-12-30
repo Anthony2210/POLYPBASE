@@ -29,6 +29,21 @@
         "3"
       ]
     },
+    "src/components/BoxLifecycleModal.module.css": {
+      "box-shadow": [
+        "inset 0 -2px 0 var(--color-primary)"
+      ]
+    },
+    "src/components/ConfirmActionModal.module.css": {
+      "background": [
+        "rgb(236 243 247 / 82%)"
+      ]
+    },
+    "src/components/ErrorBoundary.module.css": {
+      "font-size": [
+        "1.6rem"
+      ]
+    },
     "src/components/LabelsView.module.css": {
       "border-radius": [
         "calc(var(--radius-md) * 2)"
@@ -45,6 +60,17 @@
         "90"
       ]
     },
+    "src/components/LocationPage.module.css": {
+      "background": [
+        "linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%))"
+      ],
+      "font-size": [
+        "2.5rem"
+      ],
+      "z-index": [
+        "1"
+      ]
+    },
     "src/components/ProbeSeriesChart.module.css": {
       "border-radius": [
         "2px"
@@ -53,24 +79,50 @@
         "2"
       ]
     },
+    "src/components/ProbeSeriesPalette.module.css": {
+      "--series-color": [
+        "#008300",
+        "#1baf7a",
+        "#2a78d6",
+        "#6250d6",
+        "#e34948",
+        "#e87ba4",
+        "#eb6834",
+        "#eda100"
+      ]
+    },
     "src/components/ProfileView.module.css": {
       "font-size": [
         "1.45rem"
       ]
     },
-    "src/components/SegmentedControl.module.css": {
-      "border-radius": [
-        "calc(var(--radius-sm) - 1px)"
+    "src/components/QrLabel.module.css": {
+      "--qr-label-border": [
+        "#111"
+      ],
+      "background": [
+        "#fff"
+      ],
+      "color": [
+        "#000",
+        "#111",
+        "#4b5563"
+      ],
+      "font-size": [
+        "0.62rem",
+        "0.8rem",
+        "max(4px, var(--label-preview-font-size))",
+        "max(4px, var(--label-preview-species-font-size))"
+      ]
+    },
+    "src/components/TabletQrScannerModal.module.css": {
+      "background": [
+        "rgb(12 32 41 / 76%)"
       ]
     },
     "src/components/ZoneProbeCharts.module.css": {
       "border-radius": [
         "50%"
-      ]
-    },
-    "src/components/box-utility-dialogs.css": {
-      "--control-height": [
-        "44px"
       ]
     },
     "src/labo/colors.css": {
@@ -258,20 +310,6 @@
         "2.25rem"
       ]
     },
-    "src/styles/components/entity-header.css": {
-      "--entity-columns": [
-        "minmax(280px, 1.1fr) minmax(320px, 1fr) auto"
-      ],
-      "background": [
-        "linear-gradient(90deg, transparent 65%, rgb(13 120 144 / 3%))"
-      ],
-      "font-size": [
-        "2.5rem"
-      ],
-      "z-index": [
-        "1"
-      ]
-    },
     "src/styles/components/lab-dialogs.css": {
       "--box-dialog-width": [
         "480px",
@@ -281,63 +319,16 @@
     },
     "src/styles/components/modals.css": {
       "background": [
-        "rgb(12 32 41 / 76%)",
-        "rgb(236 243 247 / 78%)",
-        "rgb(236 243 247 / 82%)"
-      ],
-      "box-shadow": [
-        "inset 0 -2px 0 var(--color-primary)"
+        "rgb(236 243 247 / 78%)"
       ],
       "z-index": [
         "1000"
-      ]
-    },
-    "src/styles/components/probe-charts.css": {
-      "--series-color": [
-        "#008300",
-        "#1baf7a",
-        "#2a78d6",
-        "#6250d6",
-        "#e34948",
-        "#e87ba4",
-        "#eb6834",
-        "#eda100"
-      ]
-    },
-    "src/styles/components/qr-label.css": {
-      "--qr-label-border": [
-        "#111"
-      ],
-      "--qr-label-image-size": [
-        "112px",
-        "48px",
-        "58px"
-      ],
-      "--qr-label-padding": [
-        "6px"
-      ],
-      "background": [
-        "#fff"
-      ],
-      "color": [
-        "#000",
-        "#111",
-        "#4b5563"
-      ],
-      "font-size": [
-        "0.62rem",
-        "0.8rem",
-        "max(4px, var(--label-preview-font-size))",
-        "max(4px, var(--label-preview-species-font-size))"
       ]
     },
     "src/styles/components/states.css": {
       "background": [
         "#e8f0f3",
         "linear-gradient( 100deg, transparent 20%, rgb(255 255 255 / 68%) 42%, transparent 64% )"
-      ],
-      "font-size": [
-        "1.6rem"
       ]
     },
     "src/styles/layout.css": {
@@ -357,97 +348,6 @@
         "25",
         "30",
         "80"
-      ]
-    },
-    "src/styles/pages/administration.css": {
-      "--box-dialog-width": [
-        "520px",
-        "620px"
-      ],
-      "--inventory-columns": [
-        "32px minmax(164px, 1.35fr) minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px",
-        "minmax(140px, 1fr) minmax(190px, 1.45fr) minmax(80px, 0.6fr) minmax(96px, 0.7fr) minmax(96px, 0.7fr) 36px",
-        "minmax(164px, 1.35fr) minmax(140px, 1fr) minmax(180px, 1.1fr) minmax(116px, 0.85fr) 36px"
-      ],
-      "--inventory-min-width": [
-        "660px",
-        "692px",
-        "710px"
-      ],
-      "background": [
-        "rgb(22 39 46 / 32%)"
-      ],
-      "border-radius": [
-        "10px"
-      ],
-      "box-shadow": [
-        "0 1px 2px rgb(20 45 55 / 20%)",
-        "inset 2px 0 0 var(--color-muted)",
-        "inset 2px 0 0 var(--color-primary)",
-        "inset 2px 0 0 var(--inventory-state-color)"
-      ],
-      "font-size": [
-        "0.56rem",
-        "0.6rem",
-        "0.96rem",
-        "1.15rem"
-      ],
-      "z-index": [
-        "260"
-      ]
-    },
-    "src/styles/pages/box-detail.css": {
-      "--metric-background": [
-        "rgb(255 255 255 / 72%)"
-      ],
-      "z-index": [
-        "1"
-      ]
-    },
-    "src/styles/pages/box-insights.css": {
-      "z-index": [
-        "5"
-      ]
-    },
-    "src/styles/pages/pilotage.css": {
-      "--scan-frame-height": [
-        "110px"
-      ],
-      "--scan-frame-width": [
-        "150px"
-      ],
-      "--scan-height": [
-        "150px",
-        "174px",
-        "min(58vw, 214px)"
-      ],
-      "--scan-width": [
-        "190px",
-        "220px",
-        "min(76vw, 280px)"
-      ],
-      "background": [
-        "#29abcd",
-        "rgb(16 25 35 / 76%)",
-        "rgb(255 255 255 / 72%)",
-        "rgb(255 255 255 / 90%)"
-      ],
-      "border-color": [
-        "rgb(13 120 144 / 18%)"
-      ],
-      "box-shadow": [
-        "0 0 14px rgb(41 171 205 / 90%)"
-      ],
-      "outline": [
-        "2px solid rgb(13 120 144 / 34%)"
-      ],
-      "z-index": [
-        "1",
-        "2",
-        "220",
-        "221",
-        "230",
-        "3"
       ]
     },
     "src/styles/responsive/phone.css": {

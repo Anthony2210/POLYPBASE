@@ -8,6 +8,8 @@ non-API web routes. Angle brackets mark Django route parameters.
 The HTTP methods shown come from handlers declared by the view. The inventory
 omits implicit `HEAD` (derived from `GET`) and `OPTIONS` supplied by Django or
 DRF. It does not describe permissions, request bodies, or response codes.
+For the historical movement read contracts and the operator-only import, see
+[Historical movements](annexes/historical-movements.md#api-compatibility-and-planned-cutover).
 
 Run from the repository root with the backend dependencies installed:
 
@@ -51,6 +53,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/admin/institution-species/historical/<int:species_id>/` | `GET`, `PATCH` | `apps.taxonomy.institution_species_api.HistoricalSpeciesDetailAPIView` |
 | `/api/admin/institution-species/historical/<int:species_id>/strains/` | `POST` | `apps.taxonomy.institution_species_api.HistoricalSpeciesStrainsAPIView` |
 | `/api/admin/institution-species/resolve/` | `POST` | `apps.taxonomy.institution_species_api.InstitutionSpeciesResolveAPIView` |
+| `/api/admin/lineage-suggestions/` | `GET` | `apps.cultures.lineage_suggestions_api.AdminLineageSuggestionsAPIView` |
 | `/api/admin/species-catalog/` | `GET` | `apps.taxonomy.admin_api.SpeciesCatalogAPIView` |
 | `/api/admin/species-catalog/species/` | `POST` | `apps.taxonomy.admin_api.AdminSpeciesCreateAPIView` |
 | `/api/admin/species-catalog/species/<int:pk>/code/` | `POST` | `apps.taxonomy.admin_api.AdminSpeciesCodeAPIView` |
@@ -81,6 +84,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/details/` | `PATCH` | `apps.cultures.box_details_api.BoxDetailsAPIView` |
 | `/api/boxes/<int:box_id>/dna-validation/` | `PATCH`, `POST` | `apps.cultures.dna_validation_api.BoxDnaValidationAPIView` |
 | `/api/boxes/<int:box_id>/dna-validation/revoke/` | `POST` | `apps.cultures.dna_validation_api.BoxDnaValidationRevokeAPIView` |
+| `/api/boxes/<int:box_id>/donation-history/` | `GET` | `apps.cultures.donated_box_history_api.DonatedBoxHistoryAPIView` |
 | `/api/boxes/<int:box_id>/historical-temperatures/` | `GET` | `apps.cultures.api_views.BoxHistoricalTemperatureAPIView` |
 | `/api/boxes/<int:box_id>/history/` | `GET` | `apps.cultures.history_api.BoxHistoryAPIView` |
 | `/api/boxes/<int:box_id>/history/preview/` | `GET`, `POST` | `apps.cultures.history_preview_api.BoxHistoryPreviewAPIView` |
@@ -88,6 +92,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/inactive-status-repairs/apply/` | `POST` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairApplyAPIView` |
 | `/api/boxes/<int:box_id>/inactive-status-repairs/preview/` | `GET` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairPreviewAPIView` |
 | `/api/boxes/<int:box_id>/lineage/` | `GET` | `apps.cultures.api_views.BoxLineageGraphAPIView` |
+| `/api/boxes/<int:box_id>/lineage/charts/` | `GET` | `apps.cultures.api_views.BoxFamilyChartsAPIView` |
 | `/api/boxes/<int:box_id>/measurements/` | `GET`, `POST` | `apps.cultures.api_views.BoxMeasurementListCreateAPIView` |
 | `/api/boxes/<int:box_id>/measurements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMeasurementDetailAPIView` |
 | `/api/boxes/<int:box_id>/missing-measurement-weeks/` | `GET` | `apps.cultures.missing_measurement_weeks_api.BoxMissingMeasurementWeeksAPIView` |
@@ -95,6 +100,8 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/move/` | `POST` | `apps.cultures.api_views.BoxMoveAPIView` |
 | `/api/boxes/<int:box_id>/movements/` | `POST` | `apps.cultures.api_views.BoxMovementInsertAPIView` |
 | `/api/boxes/<int:box_id>/movements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMovementDetailAPIView` |
+| `/api/boxes/<int:box_id>/movements/<int:pk>/removal/apply/` | `POST` | `apps.cultures.movement_removal_api.BoxMovementRemovalApplyAPIView` |
+| `/api/boxes/<int:box_id>/movements/<int:pk>/removal/preview/` | `GET` | `apps.cultures.movement_removal_api.BoxMovementRemovalPreviewAPIView` |
 | `/api/boxes/<int:box_id>/planned-weekday/` | `PATCH` | `apps.cultures.api_views.BoxPlannedWeekdayAPIView` |
 | `/api/boxes/<int:box_id>/qualify/` | `POST` | `apps.cultures.api_views.BoxQualifyAPIView` |
 | `/api/boxes/<int:box_id>/scan/` | `POST` | `apps.cultures.api_views.BoxScanAPIView` |
@@ -138,6 +145,8 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/profile/actions/` | `GET` | `apps.accounts.api_views.PersonalAuditLogListAPIView` |
 | `/api/profile/journal/` | `GET` | `apps.audit.journal_api.PersonalAuditJournalAPIView` |
 | `/api/profile/password-link/` | `POST` | `apps.accounts.api_views.ProfilePasswordLinkAPIView` |
+| `/api/profile/photo/` | `DELETE`, `GET`, `PUT` | `apps.accounts.profile_photo_api.ProfilePhotoAPIView` |
+| `/api/profile/photo/<uuid:version>/` | `GET` | `apps.accounts.profile_photo_api.ProfilePhotoImageView` |
 | `/api/profile/sessions/` | `GET` | `apps.accounts.session_api.ProfileSessionListAPIView` |
 | `/api/profile/sessions/<uuid:session_id>/close/` | `POST` | `apps.accounts.session_api.ProfileSessionCloseAPIView` |
 | `/api/profile/sessions/close-others/` | `POST` | `apps.accounts.session_api.ProfileSessionCloseAPIView` |

@@ -9,6 +9,7 @@ import {
 } from '../api/client';
 import type {
   AccountInvitation,
+  AccountInvitationResendPayload,
   AccountInvitationResendResponse,
   AccountInvitations,
   AccountMember,
@@ -51,10 +52,15 @@ import {
   formatFirstName,
   formatLastName,
   formatReadableUserIdentity,
+  getUserInitials,
 } from '../utils/userIdentity';
 
 import { getAccountErrorMessage } from '../utils/errors';
-import { createInvitationsStore } from '../utils/accountInvitations';
+import {
+  createInvitationsStore,
+  INVITATION_EMAIL_LANGUAGES,
+  resolveInvitationEmailLanguage,
+} from '../utils/accountInvitations';
 import {
   beginMemberMutation,
   endMemberMutation,
@@ -78,13 +84,21 @@ import { useConfirmAction } from './ConfirmActionModal';
 import LabConfigurationAdminSection from './LabConfigurationAdminSection';
 import DetailBackButton from './DetailBackButton';
 import PageLoader from './PageLoader';
+import PersonCard from './PersonCard';
 import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
 import SkeletonRows from './SkeletonRows';
 import SpeciesStrainsAdminSection from './SpeciesStrainsAdminSection';
+import UserBadge from './UserBadge';
 import { userCanAccessAdministration } from '../utils/profilePermissions';
 import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
+import type { SpeciesCodeChangeApplied } from '../utils/speciesCodeChange';
 import sectionNavStyles from './AdminSectionNav.module.css';
+import styles from './AdminView.module.css';
+import invitationStyles from './AccountInvitationsPanel.module.css';
+import memberTableStyles from './MemberTable.module.css';
+import sectionStyles from './AdminSection.module.css';
+import adminFormStyles from './AdminForm.module.css';
 
 export type { MeasurementCorrectionHandle } from '../types';
 
@@ -114,7 +128,7 @@ function getMemberDisplayName(
   return formatReadableUserIdentity(member);
 }
 
-type MemberFieldErrors = Partial<Record<'email', string>>;
+type MemberFieldErrors = Partial<Record<'email' | 'email_language', string>>;
 
 function getMemberFieldError(error: unknown, field: keyof MemberFieldErrors) {
   if (
@@ -135,10 +149,12 @@ function getMemberFieldError(error: unknown, field: keyof MemberFieldErrors) {
 }
 
 function AccountManagementSection({
+  language,
   organizationName,
   onResponsableChange,
   t,
 }: {
+  language: Language;
   organizationName: string;
   onResponsableChange: (organizationId: number, isResponsable: boolean) => void;
   t: Translator;
@@ -149,6 +165,7 @@ function AccountManagementSection({
   const [form, setForm] = useState(emptyMemberForm);
   const [organizationId, setOrganizationId] = useState<number | null>(null);
   const [role, setRole] = useState<MembershipRole>('viewer');
+  const [emailLanguage, setEmailLanguage] = useState<Language>(language);
   const [isAdding, setIsAdding] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<MemberFieldErrors>({});
@@ -272,6 +289,7 @@ function AccountManagementSection({
       last_name: formatLastName(form.last_name),
       organization_id: organizationId,
       role,
+      email_language: emailLanguage,
     };
 
     try {
@@ -296,16 +314,21 @@ function AccountManagementSection({
           data.roles[0]?.value ??
           'viewer',
       );
+      setEmailLanguage(language);
       setFormFieldErrors({});
       setIsMemberFormOpen(false);
       showMemberFeedback(member.membership_id, 'created');
     } catch (requestError) {
-      const fieldErrors = {
+      const fieldErrors: MemberFieldErrors = {
         email: getMemberFieldError(requestError, 'email') ?? undefined,
+        email_language:
+          getMemberFieldError(requestError, 'email_language') ?? undefined,
       };
       setFormFieldErrors(fieldErrors);
       setFormError(
-        fieldErrors.email ? null : getAccountErrorMessage(requestError, t),
+        fieldErrors.email || fieldErrors.email_language
+          ? null
+          : getAccountErrorMessage(requestError, t),
       );
     } finally {
       setIsAdding(false);
@@ -344,15 +367,21 @@ function AccountManagementSection({
     setBusyMemberIds(new Set(busyMemberIdsRef.current));
   }
 
-  async function handleInvitationResend(invitation: AccountInvitation) {
+  async function handleInvitationResend(
+    invitation: AccountInvitation,
+    resendLanguage: Language,
+  ) {
     if (!invitation.can_resend) return;
     setInvitationsError(null);
     if (!beginBusyMember(invitation.id)) return;
 
     try {
+      const payload: AccountInvitationResendPayload = {
+        email_language: resendLanguage,
+      };
       const response = await apiPost<AccountInvitationResendResponse>(
         `/api/accounts/invitations/${invitation.id}/resend/`,
-        {},
+        payload,
       );
       if (!isMountedRef.current) return;
       // Discards every list request started before this success.
@@ -531,7 +560,7 @@ function AccountManagementSection({
 
   return (
     <section
-      className="admin-section account-management"
+      className={`admin-section account-management ${styles.root} ${sectionStyles.root}`}
       id="admin-accounts"
       aria-labelledby="admin-accounts-title"
     >
@@ -552,6 +581,7 @@ function AccountManagementSection({
           onClick={() => {
             setFormError(null);
             setFormFieldErrors({});
+            setEmailLanguage(language);
             setIsInvitationInfoOpen(false);
             setIsMemberFormOpen(true);
           }}
@@ -566,7 +596,10 @@ function AccountManagementSection({
           closeLabel={t('close')}
           onClose={() => setIsMemberFormOpen(false)}
         >
-          <form className="member-add-form" onSubmit={handleAddMember}>
+          <form
+            className={`member-add-form ${styles.root}`}
+            onSubmit={handleAddMember}
+          >
             <div className="member-password-flow">
               <div className="member-password-flow-heading">
                 <strong>{t('manageTemporaryPasswordTitle')}</strong>
@@ -590,6 +623,7 @@ function AccountManagementSection({
               <label>
                 {t('manageFieldFirstName')}
                 <input
+                  disabled={isAdding || organizationId == null}
                   value={form.first_name}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -608,6 +642,7 @@ function AccountManagementSection({
               <label>
                 {t('manageFieldLastName')}
                 <input
+                  disabled={isAdding || organizationId == null}
                   value={form.last_name}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -629,6 +664,7 @@ function AccountManagementSection({
                   required
                   type="email"
                   autoComplete="email"
+                  disabled={isAdding || organizationId == null}
                   aria-invalid={Boolean(formFieldErrors.email)}
                   value={form.email}
                   onChange={(event) => {
@@ -643,8 +679,40 @@ function AccountManagementSection({
                   }}
                 />
                 {formFieldErrors.email ? (
-                  <small className="member-field-error">
+                  <small
+                    className={`member-field-error ${adminFormStyles.root}`}
+                  >
                     {formFieldErrors.email}
+                  </small>
+                ) : null}
+              </label>
+              <label>
+                {t('manageInvitationEmailLanguage')}
+                <select
+                  value={emailLanguage}
+                  disabled={isAdding || organizationId == null}
+                  aria-invalid={Boolean(formFieldErrors.email_language)}
+                  onChange={(event) => {
+                    setEmailLanguage(
+                      resolveInvitationEmailLanguage(event.target.value),
+                    );
+                    setFormFieldErrors((current) => ({
+                      ...current,
+                      email_language: undefined,
+                    }));
+                  }}
+                >
+                  {INVITATION_EMAIL_LANGUAGES.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {t(option.labelKey)}
+                    </option>
+                  ))}
+                </select>
+                {formFieldErrors.email_language ? (
+                  <small
+                    className={`member-field-error ${adminFormStyles.root}`}
+                  >
+                    {formFieldErrors.email_language}
                   </small>
                 ) : null}
               </label>
@@ -652,6 +720,7 @@ function AccountManagementSection({
                 {t('commonMembershipRole')}
                 <select
                   value={role}
+                  disabled={isAdding || organizationId == null}
                   onChange={(event) =>
                     setRole(event.target.value as MembershipRole)
                   }
@@ -666,7 +735,11 @@ function AccountManagementSection({
               </label>
             </div>
 
-            {formError ? <p className="inline-error">{formError}</p> : null}
+            {formError ? (
+              <p className="inline-error" role="alert">
+                {formError}
+              </p>
+            ) : null}
 
             <button type="submit" disabled={isAdding || organizationId == null}>
               {isAdding ? t('manageAdding') : t('manageAddAction')}
@@ -731,8 +804,8 @@ function AccountManagementSection({
       </div>
 
       {filteredMembers.length ? (
-        <div className="member-table-shell">
-          <table className="member-table">
+        <div className={`member-table-shell ${memberTableStyles.root}`}>
+          <table className={`member-table ${styles.root}`}>
             <thead>
               <tr>
                 <th scope="col">{t('commonMemberUser')}</th>
@@ -769,12 +842,30 @@ function AccountManagementSection({
                     )}
                   >
                     <td>
-                      <span className="member-identity">
-                        <strong>{memberName}</strong>
-                        {memberName !== member.email && member.email ? (
-                          <small>{member.email}</small>
-                        ) : null}
-                      </span>
+                      <div className="member-identity-row">
+                        <UserBadge
+                          initials={getUserInitials(member)}
+                          imageUrl={member.photo_url}
+                          className="member-avatar"
+                        />
+                        <span className="member-identity">
+                          <PersonCard
+                            name={memberName}
+                            initials={getUserInitials(member)}
+                            photoUrl={member.photo_url}
+                            roleLabel={getAccountMemberRoleLabel(
+                              member,
+                              t('roleResponsable'),
+                            )}
+                            institutionName={member.organization.name}
+                            closeLabel={t('close')}
+                            triggerClassName="member-name-trigger"
+                          />
+                          {memberName !== member.email && member.email ? (
+                            <small>{member.email}</small>
+                          ) : null}
+                        </span>
+                      </div>
                     </td>
                     <td>
                       <span className="member-role-value">
@@ -837,7 +928,7 @@ function AccountManagementSection({
         </p>
       )}
       <section
-        className="account-invitations"
+        className={`account-invitations ${invitationStyles.root}`}
         aria-labelledby="account-invitations-title"
       >
         <h3 id="account-invitations-title">{t('manageInvitationsTitle')}</h3>
@@ -956,6 +1047,7 @@ export default function AdminView({
   onOpenMemberSpecies,
   onCloseSpecies,
   onCreateBoxForStrain,
+  onSpeciesCodeChanged,
   t,
   zones,
 }: {
@@ -970,6 +1062,7 @@ export default function AdminView({
   onCloseSpecies: () => void;
   // Continues a Strain creation with the existing New Box form (absent: no offer).
   onCreateBoxForStrain?: (strainId: number) => void;
+  onSpeciesCodeChanged?: (applied: SpeciesCodeChangeApplied) => void;
   onOpenBoxByCode: (code: string) => void;
   // Only the species catalogue uses the complete institutional box collection.
   boxes: BoxItem[];
@@ -1045,7 +1138,7 @@ export default function AdminView({
   const activeOrganizationName = profile.active_organization?.name ?? '-';
 
   return (
-    <section className="admin-panel">
+    <section className={`admin-panel ${styles.root}`}>
       <div className={`admin-workspace ${sectionNavStyles.workspace}`}>
         {isSpeciesPage ? null : (
           <AdminSectionNav
@@ -1060,6 +1153,7 @@ export default function AdminView({
           {activeSection === 'accounts' ? (
             <AccountManagementSection
               key={profile.active_organization?.id ?? 'no-organization'}
+              language={language}
               organizationName={activeOrganizationName}
               onResponsableChange={onResponsableChange}
               t={t}
@@ -1100,6 +1194,7 @@ export default function AdminView({
               onOpenZone={onOpenZone}
               onBack={onCloseSpecies}
               onCreateBox={onCreateBoxForStrain}
+              onSpeciesCodeChanged={onSpeciesCodeChanged}
               boxTableVersion={speciesBoxTableVersion}
               t={t}
             />

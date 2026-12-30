@@ -31,6 +31,7 @@ type SidebarNavigationProps = {
   variant: 'sidebar' | 'rail';
   isCollapsed: boolean;
   identity: ReadableUserIdentity | null;
+  profilePhotoUrl?: string | null;
   t: Translator;
   onSelectTab: (tab: NavigationTab) => void;
   /** Desktop only: shows the collapse button on its own row below Profile. */
@@ -48,6 +49,7 @@ export function SidebarNavigation({
   variant,
   isCollapsed,
   identity,
+  profilePhotoUrl,
   t,
   onSelectTab,
   onToggleCollapsed,
@@ -71,12 +73,7 @@ export function SidebarNavigation({
         onClick={() => onSelectTab(tab)}
       >
         <span className={styles.icon} aria-hidden="true">
-          <PolypbaseIcon
-            name={
-              tab === 'labels' && isRail ? 'label-qr' : NAVIGATION_ICONS[tab]
-            }
-            size={iconSize}
-          />
+          <PolypbaseIcon name={NAVIGATION_ICONS[tab]} size={iconSize} />
         </span>
         {areLabelsHidden ? null : <span className={styles.label}>{label}</span>}
       </button>
@@ -103,7 +100,10 @@ export function SidebarNavigation({
         onClick={() => onSelectTab('profile')}
       >
         <span className={styles.icon}>
-          <UserBadge initials={getUserInitials(identity)} />
+          <UserBadge
+            initials={getUserInitials(identity)}
+            imageUrl={profilePhotoUrl}
+          />
         </span>
         {areLabelsHidden ? null : (
           <span className={styles.identity}>
@@ -146,11 +146,13 @@ export function SidebarNavigation({
                   role="group"
                   aria-labelledby={headingId}
                 >
-                  <span
-                    id={headingId}
-                    className={isCollapsed ? 'sr-only' : styles.groupLabel}
-                  >
-                    {t(group.labelKey)}
+                  <span className={styles.groupLabel}>
+                    <span
+                      id={headingId}
+                      className={isCollapsed ? 'sr-only' : undefined}
+                    >
+                      {t(group.labelKey)}
+                    </span>
                   </span>
                   {group.tabs.map(renderEntry)}
                 </div>
@@ -185,6 +187,7 @@ export function SidebarNavigation({
 type PhoneBottomNavigationProps = {
   activeTab: NavigationTab;
   identity: ReadableUserIdentity | null;
+  profilePhotoUrl?: string | null;
   t: Translator;
   onOpenQr: () => void;
   onSelectTab: (tab: PhoneDestination) => void;
@@ -194,6 +197,7 @@ type PhoneBottomNavigationProps = {
 export function PhoneBottomNavigation({
   activeTab,
   identity,
+  profilePhotoUrl,
   t,
   onOpenQr,
   onSelectTab,
@@ -230,6 +234,7 @@ export function PhoneBottomNavigation({
             key={item.tab}
             className={classes(
               styles.phoneEntry,
+              item.tab === 'profile' && styles.profile,
               isSelected && styles.selected,
             )}
             type="button"
@@ -240,7 +245,10 @@ export function PhoneBottomNavigation({
           >
             <span className={styles.phoneIcon} aria-hidden="true">
               {item.tab === 'profile' ? (
-                <UserBadge initials={getUserInitials(identity)} />
+                <UserBadge
+                  initials={getUserInitials(identity)}
+                  imageUrl={profilePhotoUrl}
+                />
               ) : (
                 <PolypbaseIcon name={item.icon} size={24} />
               )}

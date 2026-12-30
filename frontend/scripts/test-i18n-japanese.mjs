@@ -52,12 +52,33 @@ test('explicit Japanese values display Japanese rather than copied FR/EN text', 
       assert.equal(value, '{device}、{details}');
       continue;
     }
+    if (key === 'boxCommentAuthorDate') {
+      // The author and the date are inserted; the separator is Japanese punctuation.
+      assert.equal(value, '{name}、{date}');
+      continue;
+    }
+    if (key === 'familyHeaderPair') {
+      // Both inserted parts are localized; the separator is Japanese punctuation.
+      assert.equal(value, '{first}、{second}');
+      continue;
+    }
     if (key === 'auditFieldWormsAphiaId') {
       // WoRMS uses the same identifier label in every locale.
       assert.deepEqual(
         [fr[key], en[key], value],
         ['AphiaID', 'AphiaID', 'AphiaID'],
       );
+      continue;
+    }
+    const languageAutonyms = {
+      manageInvitationEmailLanguageFr: 'Français',
+      manageInvitationEmailLanguageEn: 'English',
+      manageInvitationEmailLanguageJa: '日本語',
+    };
+    if (Object.hasOwn(languageAutonyms, key)) {
+      // Language autonyms stay in their own script in every interface locale.
+      const autonym = languageAutonyms[key];
+      assert.deepEqual([fr[key], en[key], value], [autonym, autonym, autonym]);
       continue;
     }
     if (NEUTRAL_VALUES.has(key)) continue;
@@ -144,6 +165,7 @@ test('Japanese create-box count composition preserves zero and singular/plural s
   const translate = loadI18n().createTranslator('ja');
   const { default: StrainPicker } = moduleLoader({
     'src/components/PolypbaseIcon.tsx': { default: () => null },
+    'src/components/StrainPicker.module.css': { default: { root: 'root' } },
   })('src/components/StrainPicker.tsx');
   for (const count of [0, 1, 2, 12]) {
     const countKeys = [];

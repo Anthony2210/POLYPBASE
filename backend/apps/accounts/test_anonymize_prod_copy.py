@@ -29,6 +29,7 @@ from apps.accounts.models import (
     AccountInvitation,
     AuthenticationThrottle,
     OrganizationMembership,
+    UserProfilePhoto,
 )
 from apps.audit.models import Alert, AuditLog
 from apps.cultures.history_revision_models import BoxHistoryRevision, BoxHistoryStream
@@ -58,6 +59,8 @@ from apps.measurements.models import (
 from apps.organizations.models import Organization, PartnerInstitution, SharingAgreement
 from apps.sharing.models import BoxReaderShare
 from apps.taxonomy.models import Species, Strain
+
+from .test_profile_photo import flat_jpeg
 
 PROD_COPY_DATABASE = {
     "default": {
@@ -443,6 +446,22 @@ class AnonymizeProdCopyTests(TestCase):
         self.assertEqual(AutomaticBoxCreationRequest.objects.count(), 0)
         self.assertTrue(
             OrganizationMembership.objects.filter(pk=self.membership.pk).exists()
+        )
+
+    def test_deletes_every_profile_photo_without_deleting_its_owner(self):
+        for user in (self.user, self.other_user, self.marker_user):
+            UserProfilePhoto.objects.create(
+                user=user,
+                version=uuid4(),
+                jpeg=flat_jpeg(),
+            )
+
+        self._anonymize()
+
+        self.assertFalse(UserProfilePhoto.objects.exists())
+        self.assertCountEqual(
+            get_user_model().objects.values_list("pk", flat=True),
+            [self.user.pk, self.other_user.pk, self.marker_user.pk],
         )
 
     def test_anonymizes_organization_and_sharing_contacts(self):

@@ -45,7 +45,9 @@ class BoxDetailsAPIView(APIView):
         # The box was found in the active institution; same rule as the capability.
         if not can_edit_box_details(user=request.user, organization=box.organization):
             raise PermissionDenied()
-        serializer = BoxDetailsUpdateSerializer(data=request.data)
+        serializer = BoxDetailsUpdateSerializer(
+            data=request.data, context={"organization": box.organization}
+        )
         try:
             serializer.is_valid(raise_exception=True)
         except DRFValidationError as error:

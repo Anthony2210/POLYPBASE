@@ -1,3 +1,5 @@
+import historyStyles from './BoxHistoryStatus.module.css';
+import styles from './BoxInsights.module.css';
 import {
   lazy,
   Suspense,
@@ -20,6 +22,7 @@ import type {
 } from '../types';
 import { createTranslator, type Language, type Translator } from '../i18n';
 import type { BiologicalTimelineEntry } from '../utils/biologicalTimeline';
+import type { InactiveStatusRepairEvent } from '../utils/inactiveStatusRepair';
 
 import type { getBoxInsightsLabels } from '../utils/presentationLabels';
 import { useBoxHistory } from '../hooks/useBoxHistory';
@@ -29,7 +32,7 @@ import BoxDetailsHistory from './BoxDetailsHistory';
 import BoxModificationsPanel from './BoxModificationsPanel';
 import BoxTrackingChart, { buildLifecycleEvents } from './BoxTrackingChart';
 
-const InteractiveLineageGraph = lazy(() => import('./InteractiveLineageGraph'));
+const FamilyTimeline = lazy(() => import('./FamilyTimeline'));
 const baseTabOrder = ['chart', 'details', 'lineage'] as const;
 const fullTabOrder = [...baseTabOrder, 'modifications'] as const;
 export type BoxInsightTab = (typeof fullTabOrder)[number];
@@ -54,7 +57,11 @@ export default function BoxInsights({
   modifications,
   showModificationsTab = false,
   onCorrectMovement,
+  onRemoveMovement,
+  inactiveStatusRepairs,
+  onRepairInactiveStatus,
   onLoadLineageGraph,
+  onOpenZone,
   onSelectBox,
   onSelectTab,
   t,
@@ -81,7 +88,17 @@ export default function BoxInsights({
     movementId: number,
     returnFocus: HTMLButtonElement,
   ) => void;
+  onRemoveMovement?: (
+    movementId: number,
+    returnFocus: HTMLButtonElement,
+  ) => void;
+  inactiveStatusRepairs?: readonly InactiveStatusRepairEvent[];
+  onRepairInactiveStatus?: (
+    event: InactiveStatusRepairEvent,
+    returnFocus: HTMLButtonElement,
+  ) => void;
   onLoadLineageGraph: () => void;
+  onOpenZone?: (zoneId: number) => void;
   onSelectBox: (boxId: number, globalCode: string) => void;
   onSelectTab: (tab: BoxInsightTab) => void;
   t?: Translator;
@@ -166,7 +183,7 @@ export default function BoxInsights({
   }
 
   return (
-    <div className={`box-insights ${navStyles.workspace}`}>
+    <div className={`box-insights ${navStyles.workspace} ${styles.root}`}>
       <div
         className={navStyles.links}
         role="tablist"
@@ -241,6 +258,9 @@ export default function BoxInsights({
             timeline={biologicalTimeline}
             correctableMovementIds={correctableMovementIds}
             onCorrectMovement={onCorrectMovement}
+            onRemoveMovement={onRemoveMovement}
+            repairs={inactiveStatusRepairs}
+            onRepairStatus={onRepairInactiveStatus}
             onSelectBox={onSelectBox}
           />
         </div>
@@ -259,10 +279,10 @@ export default function BoxInsights({
             <h2>{labels.lineageTab}</h2>
           </div>
           {isGraphLoading ? (
-            <p className="lineage-inline-status">{labels.lineageLoading}</p>
+            <p className={historyStyles.status}>{labels.lineageLoading}</p>
           ) : null}
           {graphError ? (
-            <div className="lineage-inline-status is-error">
+            <div className={`${historyStyles.status} is-error`}>
               <p>{graphError}</p>
               <button type="button" onClick={onLoadLineageGraph}>
                 {labels.retryLineage}
@@ -272,13 +292,16 @@ export default function BoxInsights({
           {graph ? (
             <Suspense
               fallback={
-                <p className="lineage-inline-status">{labels.lineageLoading}</p>
+                <p className={historyStyles.status}>{labels.lineageLoading}</p>
               }
             >
-              <InteractiveLineageGraph
+              <FamilyTimeline
+                key={graph.root_box_id}
                 graph={graph}
                 language={language}
+                t={translator}
                 onSelectBox={onSelectBox}
+                onOpenZone={onOpenZone}
               />
             </Suspense>
           ) : null}

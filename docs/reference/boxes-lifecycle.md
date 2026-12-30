@@ -2,7 +2,7 @@
 
 ## Identifiers: Local ID and Global ID
 
-Despite its technical name, `Box.global_code` is the institution's **Local ID** (the `AAA-BBB-X.YYY` code). It is unique within its institution only (`cultures.0038_per_institution_code_namespaces`), never across institutions; it is neither renamed nor changed. The **Global ID** is a permanent UUID that identifies the same physical Box across institutions and remains globally unique everywhere: the `BoxGlobalIdentity` registry (unique `global_id`) and the nullable `Box.global_identity` foreign key (`global_id` column). Several institutional records can reference the same identity. The database allows at most one live record (`merged_into IS NULL`) per institution and identity.
+Despite its technical name, `Box.global_code` is the institution's **Local ID** (the `AAA-BBB-X.YYY` code). It is unique within its institution only (`cultures.0039_per_institution_code_namespaces`), never across institutions; it is neither renamed nor changed. The **Global ID** is a permanent UUID that identifies the same physical Box across institutions and remains globally unique everywhere: the `BoxGlobalIdentity` registry (unique `global_id`) and the nullable `Box.global_identity` foreign key (`global_id` column). Several institutional records can reference the same identity. The database allows at most one live record (`merged_into IS NULL`) per institution and identity.
 
 - Allocation: only `create_automatic_box` and `create_subculture` allocate a Global ID. Each child receives a new identity. Reassigning Species/Strain does not change the Global ID. Historical imports, Transfer v1, and other technical creation paths leave it `NULL`.
 - Permanence: once assigned, the Global ID cannot be changed or cleared (`Box.save()` + SQL triggers); the registry is immutable.
@@ -70,7 +70,8 @@ Paris midnight.
 
 #### Repair routes
 
-Three routes expose the service; no screen uses them yet. Each requires the
+Three routes expose the service; the box Details tab uses them (see
+[Repair screen](#repair-screen)). Each requires the
 `X-Organization-Id` header, looks the box up in that institution first (another
 institution's box, or a merged source box, is `404`), then requires an Admin of
 it or a platform superuser (`403 inactive_repair_forbidden`) before any repair
@@ -119,6 +120,27 @@ there is one:
 | `inactive_repair_historical_movement` | 409 | `blocking_historical_movement` (`id`, `iso_year`, `iso_week`, `week_start`) |
 | `inactive_repair_record_conflict` | 409 | `blocking_record` (`id`, `date`, `week_start`, `temporal_precision`) |
 | `inactive_repair_transplant_conflict` | 409 | `blocking_transplant` (`id`, `date`) |
+
+#### Repair screen
+
+Only an Admin on desktop sees it. The list is read only while the Details tab
+is open; a loading or failed list offers no repair and never blocks Details. A
+deactivation row, or a "classified inactive" row, gets "Correct this
+deactivation" in its menu only when the list names its audit. The classified
+row is otherwise hidden, as before, and disappears once repaired.
+
+The dialog asks one question per case: stopped then restarted (`cancel_pair`),
+still inactive (`cancel_deactivation` or `extend_to_date`, chosen by the
+Admin), or classified inactive (`qualify_active`, with a required location
+that is never preselected). Its `StatusTimeline` bars show order, not
+duration. Every date, location and timeline comes from the preview of the
+exact selection; a change point without a proven date gets no mark. Apply
+sends that preview's fingerprint. A stale answer says the history changed and
+reloads the preview; the Admin applies again. When a preview is stale, the
+event can no longer be repaired: the dialog keeps only that reason and a
+Close button. After
+success, the box detail, lists, locations, Details, chart and Journal tab are
+refreshed.
 
 ## Transferred boxes
 
@@ -222,13 +244,134 @@ transitions. The token is opaque and can advance more than once per transaction.
 The insertion, period split, and linked departure change are recorded in an
 immutable audit receipt; older audits are not updated.
 
+## Removing a movement
+
+An institution Admin (or the platform superuser override) can remove a wrong
+movement, however old. The box Details tab uses the routes (see
+[Removal screen](#removal-screen)). The service is
+`admin_movement_removals`; the operator command for round trips is unchanged
+([erroneous movement removal](../operations/erroneous-movement-removal.md)).
+
+- `GET /api/boxes/<box_id>/movements/<id>/removal/preview/` writes nothing,
+  audits and session included.
+- `POST /api/boxes/<box_id>/movements/<id>/removal/apply/` takes
+  `expected_fingerprint` from the preview and an optional `reason` (at most 240
+  characters, empty when omitted). It returns `box_id`, `movement_ids`,
+  `audit_ids`, `fingerprint`, `current_location_changed` and `replayed`.
+
+Both require the `X-Organization-Id` header (`403` without it). A box of another
+institution, a merged box, or a movement of another box is `404`; another role
+is `403 movement_removal_forbidden`, rechecked under the box lock. Responses are
+`no-store`.
+
+Only `ordinary` and `unclassified` movements can be removed: never an initial
+location, a qualification, a reactivation (a donation return is one), or a
+reconstructed `HistoricalBoxMovement`. Every link is proven with the exact
+rule used by past insertion: a recorded link must match, and a missing one only
+by the unique period of the same box and zone ending or starting at the
+movement's instant. No period is guessed.
+
+The removed movement went from X to Y. The period in X is kept and extended over
+the period in Y, which is deleted, so the box stays in X until the next boundary:
+
+- With a next movement from Y, its origin becomes X and its links point at the
+  kept period; its date, destination, author and note are unchanged and its
+  `revision` advances. The preview shows it as `next_movement` with
+  `effect: origin_changed`.
+- If that next movement goes back to X, it would become a move from X to X: the
+  server removes both together (`removed_together: true`, the second with role
+  `return_to_same_location`) and relinks the movement after them
+  (`effect: relinked`).
+- Without a next movement, the current location returns to X
+  (`current_location.changed: true`); X must still be an active location
+  (`movement_destination_inactive`).
+- If the box's final deactivation closed the period in Y, the kept period takes
+  that exact end (`deactivation_kept`), as for an insertion into the last closed
+  period. A deactivation followed by a reactivation is a barrier.
+
+The preview also lists `removed_movements` (role, kind, date, locations, note)
+and `periods` (`changed` or `removed`, with location and instants). Locations
+are named only inside the institution.
+
+Apply locks the Local ID registry, the Box, its movements, then its periods, as
+every movement writer does, and rebuilds the plan. A changed history, including
+a movement already removed by someone else, is `409 movement_removal_stale`. The
+same Admin repeating an applied request gets `200` with `replayed: true` and the
+original receipts; nothing is written again. The box `movement_history_revision`
+advances.
+
+Each removed movement gets its own `box_movement_removed` receipt (actor,
+reason, snapshot, period changes, fingerprint). The last receipt also records
+the kept period, the next departure change, the kept deactivation end and any
+current location change, and every receipt lists the exact audit IDs that name
+a deleted period but stay true (the next departure's receipts, the
+deactivation). Records, measurements and older audits are never changed. The
+removed movement disappears from Details, the chart, temperatures, planning and
+zone history, which follow the corrected periods; it stays in the journal and
+the box Journal tab.
+
+Refusals return `code` and `detail`, plus the blocking fact and its date:
+
+| Code | Status | Facts |
+|---|---|---|
+| `movement_removal_invalid` | 400 | None: malformed fingerprint or reason. |
+| `movement_removal_forbidden` | 403 | None. |
+| `box_transferred` | 409 | None. |
+| `movement_removal_kind`, `movement_removal_pair_kind` | 409 | `blocking_movement` (`id`, `kind`, Paris `date`) |
+| `movement_period_unproven` | 409 | `blocking_movement` |
+| `movement_lifecycle_barrier` | 409 | `blocking_event` (`audit_id`, `transition`, `date`) or `blocking_movement` |
+| `movement_lifecycle_unproven` | 409 | None. |
+| `movement_historical_evidence` | 409 | `blocking_historical_movement` (`id`, `iso_year`, `iso_week`, `week_start`) |
+| `movement_removal_reference_unproven` | 409 | `blocking_event` when a lifecycle audit names a merged period |
+| `movement_removal_location_hidden` | 409 | None: another institution's location is never named. |
+| `movement_destination_inactive` | 409 | `location` (`id`, `name`) |
+| `movement_removal_stale` | 409 | None. |
+
+#### Removal screen
+
+Only an Admin on desktop sees it. In Details, the "⋮" menu of a recorded
+`ordinary` or `unclassified` movement row offers "Supprimer le déplacement";
+no other row gets it, and the inactive-status repair stays on lifecycle rows.
+The dialog is a compact box dialog (`--dialog-width-movement`) with the box
+code under its title, "Supprimer ce déplacement ?" or "Supprimer ces {count}
+déplacements ?" when the server removes a return together with it
+(`removed_together`). It reads the preview first and shows two compact
+`StatusTimeline` bars, "Avant" and "Après", limited to the locations around
+the removed movements: each bar names its location, removed dates are struck
+out and announced as removed, and a name cut short, also after a resize, opens
+a tooltip above the dialog on hover or keyboard focus. Every location and date
+under "Après", and the count in the title once a preview is loaded, comes from
+the preview. Then come the optional one-line reason and one note: the records do
+not change. Cancel has the initial focus; the buttons are "Annuler" and
+"Supprimer". A refusal is titled "Suppression impossible": every refusal code
+has one short sentence with the blocking date, location or kind when the API
+gives them, and leaves only Close. A stale apply asks to reload the preview; the dialog never
+forces. An apply without a readable answer from Django (no response, timeout,
+`5xx`, or an answer that is not the receipt) has an unknown result, never a
+failure: the dialog reads the box again and finishes as a success when the
+movement is gone. That box read is published and settles the result alone; a
+failed locations read beside it recovers on its own. The box sheet keeps each request in memory per
+institution, box and movement from before it is sent until it is settled by
+a receipt, a readable refusal or a box read without the movement, even when
+that answer arrives after the dialog is gone. The box sheet, not the dialog, completes a confirmed removal, once and only while it is still the open request; focus moves to Details only if the dialog was open. A retry, even after closing and
+reopening the dialog, sends the same fingerprint and reason, which the server replays
+without writing twice. Until Django settles that request, the dialog is in
+retry mode: it shows the plan the request was built from, offers Retry and
+reads no fresh preview, and says only that the result is unknown; a stale answer forgets the request and asks to reload
+the preview. After success, the box detail, locations, Details,
+chart and Journal tab are refreshed and focus moves to the Details tab; the
+box detail is published even when the locations read fails, which then
+recovers on its own.
+
 ## Historical movements at Aquarium de Paris
 
 This product decision applies only to institution 1 and observations strictly before 2026-10-05: the temperature in historical tracking identifies the location, and a change between two consecutive reliable observations establishes a movement. `historical_location_transitions.py` makes this a read-only projection, with no `BoxMovement`, `BoxLocation`, receipt, audit, or timestamp. The zone is resolved only if exactly one `ThermalZone` in the institution has that setpoint; otherwise only the temperature category is retained. A transition without an existing representation adds an exit and an entry sharing the same `transition_id` to location history, outside the weekly bars. Both sides are sorted by the destination observation's week, a positioning convention never shown as a date. A zone query reconstructs only Boxes whose sequence includes that setpoint and another value. A matching movement, receipt, or pair of periods prevents double counting; any contradiction is retained in the backend. The UI shows new history rows only for established, unblocked transitions with both locations resolved. Temperature changes without a matching location, insufficient evidence, planner candidates, and technical period boundaries add neither a row in Box > Details nor a generic uncertainty banner. Recorded movements and already accepted reconstructions are kept with their existing actions. Unresolved source evidence does not hide them. Location lists, totals, and links continue to count only the sides added by the read model, without inventing an exact date.
 
+The [stored transition import](annexes/historical-movements.md#stored-historical-temperature-transitions) supersedes the decision not to persist this projection. In PR 1 the projection and all existing readers still run as before; only the separate operator command can store the reviewed snapshot. It does not write either movement ledger or location periods.
+
 ## History display and inline correction
 
-The chart distinguishes `movement` (persisted `BoxMovement`) from `location_change` (a boundary inferred from `BoxLocation`). Location history shows period entries and exits without claiming that each one was a physical move. On the box sheet, Details lists canonical records, movement history, and subcultures together. Search and filters run on the already-loaded box detail and history responses; the interface renders 24 events at a time. Observations remain searchable when closed and open from the row's observation button. The movement row action opens the existing inline editor only when both the history event and the box sheet allow correction. The box sheet currently offers correction only for the latest eligible persisted movement. A redacted endpoint does not hide the recorded event or its timestamp. The save action is hidden if the normalized values have not changed, and cancellation is available. A revision conflict requires an explicit reload and review. The backend remains authoritative: not all period links are exposed to the UI.
+The chart distinguishes `movement` (persisted `BoxMovement`) from `location_change` (a boundary inferred from `BoxLocation`). Location history shows period entries and exits without claiming that each one was a physical move. On the box sheet, Details lists canonical records, movement history, and subcultures together. Search and filters run on the already-loaded box detail and history responses; the interface renders 24 events at a time. Observations remain searchable when closed and open from the row's observation button. The movement row action opens the correction dialog only when both the history event and the box sheet allow correction; closing it returns the focus to the row's menu button. The box sheet offers correction for the latest eligible persisted movement. An Admin on desktop is also offered every ordinary movement whose date the API could correct (`has_origin_link` and `has_destination_link`); an older movement offers no destination field. The dialog, the same compact box dialog as the removal, always shows compact "Avant" and "Après" `StatusTimeline` bars: "Après" follows the entered day and the destination that Save sends, and the recorded day is struck out only once the day changes; an empty, impossible or refused day never reaches them. There is no server preview, so the save still validates and its refusal, with the blocking date when the API gives one, stays in the dialog. Below come a destination select when the destination can be corrected, then "Date" and "Heure" side by side, kept as two values, then a two-line note; when only the note can be corrected, the recorded date is plain text. The labels add "(Paris)" only on a device in another time zone, because values are always entered in Paris time. For an Admin on desktop, a day in the same Paris ISO week keeps the in-week `moved_at` correction with its time, and a day in another week hides the time field in place and sends `date` alone. Technicians, tablets and phones stay within the recorded week of the latest movement. A field error is one red sentence under its field; a refusal, a conflict or a lost right is one sentence above the buttons. Offering, opening and saving share one rule: every movement but the latest one overall, whatever its kind, needs an Admin on desktop, and a draft of the latest movement is reviewed again once a newer movement exists. If an open draft of an older movement, or of a day in another week, loses that right (tablet width, role or institution), its fields and text stay, Save waits with one sentence, and Cancel stays available. A redacted endpoint does not hide the recorded event or its timestamp. "Enregistrer" is disabled while the normalized values have not changed, and "Annuler" stays available; tablets and phones keep the hold-to-save control. A revision conflict requires an explicit reload and review. The backend remains authoritative: not all period links are exposed to the UI.
 
 The editor uses Paris time and rejects a changed time that is ambiguous or nonexistent during a DST transition. An unchanged value retains the original instant. UTC chart details and filters based on browser-local days follow a separate contract; there is no decision to unify all time zones. The historical UTC/Paris marker issue was put on hold. It does not lead to any reclassification or historical correction.
 
@@ -248,7 +391,30 @@ Each child takes the parent's [planned weekday](#planned-weekday) by default. Se
 
 The detailed contract, inspected consumers, and concurrency strategy are in [`../../backend/QUANTITATIVE_SUBCULTURE.md`](annexes/quantitative-subculture.md).
 
-Do not infer parentage from similar codes.
+### Family read for the box sheet
+
+`GET /api/boxes/<id>/lineage/` (`lineage_graph.build_lineage_graph`) returns the whole connected family of an authorized box, sisters included, following only stored `BoxLineage` rows whose two boxes belong to the active institution. Traversal (`family_traversal`) is breadth-first from the open box and stops at `max_nodes` (250) with `truncated: true`, so the nearest boxes are kept. The query count is fixed whatever the family size: one scoped query reads the link pairs, the traversal runs in memory, then bulk queries load links, record dates, and allocations.
+
+Each node keeps its earlier fields and adds `thermal_zone_id`, `first_record_on`, `last_record_on`, and `deactivated_on`. A zone of another institution is masked to `null`. Each edge adds `allocated_polyps`, the immutable allocation of that very event, `0` included; a legacy event or a `historical_import` link without an event reports `null`, never zero.
+
+`GET /api/boxes/<id>/lineage/charts/?box_ids=…` (`family_charts.build_family_charts`) returns, for 1 to 48 boxes of that same visible family, the Overview chart batch projection over each box's whole history, whatever its status: canonical measurements (`0` kept, missing weeks absent), locations, movements, historical transitions, lifecycle events, temperature periods, historical readings, setpoints, and the shared `temperatures_by_zone` series. It reuses `overview_temperature_stays` and `overview_chart_temperatures`, so zones of another institution are masked exactly as on the Overview. A requested id outside the family returns `400` and reads nothing. `average_temperature_c` is the mean of the measured daily averages during the box's own stays, never a setpoint or a week-precision reading; it is `null` when no day was measured. `location_setpoint_c` is the current setpoint of the box's location (the current location of an active box, the last own stay of any other box), as a decimal string with `0` kept; it is `null` without a location or setpoint, and when that location belongs to another institution, in which case no earlier location stands in. It is display only and never enters the mean. The query count is fixed for any batch size.
+
+The box sheet "Parenté" tab (`FamilyTimeline.tsx`, order and kinship in `utils/familyTimeline.ts`) shows this family. "Un graphique par boîte" draws one Overview-style card per box with the real `BiologicalTrendChart`, sharing one period control, one legend, and one count scale computed from the displayed boxes and period. Cards are ordered mother, open box, sisters, daughters, then other relatives; the first 6 show, then a button reveals the rest. The header line states the polyps received and the transplant date, "Repiquée le" when the count is unknown, "Lien retrouvé et confirmé" for a recovered link, or "Mère inconnue", followed by the deactivation date for an inactive box. Selecting a transplant diamond outlines its mother and every daughter of that date and greys the others; any click elsewhere, Escape, or the same diamond clears it. "Courbes superposées" aligns each displayed box on its first record for polyps, ephyrae, or temperature, breaks curves across inactive periods, and lists the boxes in the inventory table style. A box without links shows "Aucune famille connue pour cette boîte".
+
+Do not infer parentage from similar codes. Date-based lineage suggestions are allowed only as unconfirmed guidance for an Admin to review: a suggestion is never a recorded `BoxLineage` link.
+
+### Date-based lineage suggestions
+
+`GET /api/admin/lineage-suggestions/` is an Admin-only, read-only route scoped to the active institution. It suggests candidate mothers for unmerged boxes that have canonical records and no recorded parent in `BoxLineage`. It writes nothing, never uses box numbers or code ordering as evidence, and never names another institution or its locations.
+
+- Comparisons use ISO weeks (`week_start`) of canonical biological records (`BiologicalMeasurement.objects.canonical()`) strictly inside one institution and one strain.
+- Initial counts (`origin=box_creation` bonus records) are canonical records and participate in first and last record bounds; when a box has both a bonus record and a regular record in the same ISO week, the bonus record is ordered first and the regular record is ordered last.
+- Transferred boxes keep their local canonical history in the sending institution: an unlinked transferred box is still evaluated as a child, and a transferred box whose last record falls in the window counts as stopped in this institution.
+- Records with week-only precision (`temporal_precision=legacy_unverified`) are included on equal footing with `exact_date` records because comparisons use ISO weeks only; each endpoint reports its `temporal_precision`.
+- A box whose first record matches the earliest record week of its strain is reported as `no_earlier_box` and is never guessed.
+- Candidates for a later child are earlier boxes of the same strain (`first_week < child.first_week`) that would not create a `BoxLineage` cycle and either stopped within `SUGGESTION_WINDOW_WEEKS_BEFORE` (4) weeks before to `SUGGESTION_WINDOW_WEEKS_AFTER` (1) week after the child's first record, or continue beyond that window. An `active` box whose last record falls in the window has not stopped in the laboratory and is marked as `is_continuing: true`.
+- A child is `probable` only when exactly one candidate stopped in the window, it is a candidate for this child only, no earlier box of the strain continues, the mother's last `polyp_count` is strictly above `0`, and the child's first `polyp_count` is not above it. A last count of `0` is a real scientific value and yields `to_check` with `mother_last_count_zero`, never missing data. Every other child with at least one candidate is `to_check` with explicit reason codes (`no_stopped_candidate`, `multiple_stopped_candidates`, `continuing_candidates`, `shared_candidate`, `mother_last_count_zero`, `child_first_count_above_mother`).
+- Supports `level`, `species`, and `strain` filters, `limit`/`offset` pagination, stable ordering independent of box numbers, and per-level `totals`. Responses are `no-store`.
 
 ### Transfers between institutions
 
@@ -306,7 +472,7 @@ An Admin can edit three descriptive details of an existing box: `notes`, `volume
 
 - Writing: `PATCH /api/boxes/<box_id>/details/` (service `box_details.update_box_details`) with any subset of the three fields and, in `expected`, the previous value of each edited field and of no other: `{"volume_liters": "0", "expected": {"volume_liters": null}}`. Any other field, at the top level or in `expected`, is refused (`400`). Box eligibility is that of the planned weekday: `404` for another institution's box or a merged box, any other status accepted except transferred: a transferred box is refused after the Box lock with `409`, `code: box_transferred`, like every other write, and reads `can_edit_details: false`. One rule, `box_details.can_edit_box_details`, decides both the write and `can_edit_details`: an active institution and an active Admin membership, or a superuser (`403` otherwise). The write checks it again after the Box lock is taken.
 - Values (decisions of December 23, 2026): `notes` is trimmed like the creation notes; blank clears it. `volume_liters` uses the creation field (at most 3 digits before and 2 after the decimal point); `null` or an empty string means unknown and is never 0, and `0` is a real volume (`-0` is stored as `0.00`). A negative volume is refused with `400`, `code: box_volume_negative`, on this edit and at box creation (also as `error_code` on a creation intent); a stored negative value is not rewritten and stays a valid `expected` value. `entered_on` can be corrected but not cleared. The entry date of a box created by a transplant (it has a `SubcultureAllocation`) is the transplant date and cannot be edited: `400`, `code: box_entered_on_set_by_transplant`, with `transplant_on`; its notes and volume stay editable, and `can_edit_entered_on` is false. `can_edit_entered_on` is `can_edit_details` minus that case; for an Admin it costs one allocation read on the detail.
-- Entry date bounds, each `400` with a stable `code` and the blocking date, checked in this order under the Box lock: not after today's Europe/Paris date (`box_entered_on_in_future`, as at creation); not after the earliest biological record, duplicates included (`box_entered_on_after_first_measurement`, `first_measurement_on`); not after the Europe/Paris day of the earliest recorded `BoxMovement` of the box, `initial_location` movements included (`box_entered_on_after_movement`, `first_movement_on`); not after the Sunday of the earliest ISO week of a reviewed week-only reconstruction, `HistoricalBoxMovement` (`box_entered_on_after_historical_movement`, `first_historical_movement_week_end`); not after the earliest transplant made from the box, its `SubcultureEvent.event_date` (`box_entered_on_after_subculture`, `first_subculture_on`). A removed movement no longer exists and does not count; the initial location period is not a movement. A field whose value does not change is not checked.
+- Entry date bounds, each `400` with a stable `code` and the blocking date, checked in this order under the Box lock: not after today's date in the institution's `Organization.time_zone` (`box_entered_on_in_future`, as at creation); not after the earliest biological record, duplicates included (`box_entered_on_after_first_measurement`, `first_measurement_on`); not after the Europe/Paris day of the earliest recorded `BoxMovement` of the box, `initial_location` movements included (`box_entered_on_after_movement`, `first_movement_on`; movement dates stay on Europe/Paris for now); not after the Sunday of the earliest ISO week of a reviewed week-only reconstruction, `HistoricalBoxMovement` (`box_entered_on_after_historical_movement`, `first_historical_movement_week_end`); not after the earliest transplant made from the box, its `SubcultureEvent.event_date` (`box_entered_on_after_subculture`, `first_subculture_on`). A removed movement no longer exists and does not count; the initial location period is not a movement. A field whose value does not change is not checked.
 - Concurrency: the expected values and the bounds are read under the registry and Box locks, which measurement, movement, and transplant writers also take. A mismatch returns `409` with `code: box_details_changed`, the mismatched `fields`, and the `current` values of the three details. Nothing is written.
 - Other writers: once a box exists, these three fields are read-only in the Django admin, and a full `Box.save()` never writes them (as for `planned_weekday`), so a stale instance cannot revert an audited edit. Writers that name them in `update_fields` still write them.
 - Audit: a real change writes one `AuditLog` (`event: box_details_updated`, catalogue action of the same code) whose `modifications` hold `avant`/`apres` for the changed fields only, under the creation audit keys `note`, `volume_litres`, and `date_entree`. An empty volume or entry date is `null`, distinct from `"0.00"`. Saving identical values writes nothing. Both journals and the box `modifications` list show the before and after values; a note that is not safe to display is omitted from the journal details, not from the audit. The action is not a correction in the journal filters. Past audits, measurements, locations, movements, and lineage are not modified.

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { chromium, firefox } from 'playwright';
 import { createServer } from 'vite';
+import { emptyProfilePhotoResponse } from './fixtures/profile-photo.mjs';
 import {
   assertChartWindow,
   assertCompactLegend,
@@ -510,6 +511,8 @@ async function openOverview(
       return route.fulfill({ status: 204 });
     }
     if (request.method() !== 'GET') return reject();
+    const photo = emptyProfilePhotoResponse(route, path);
+    if (photo) return photo;
     if (path === '/api/auth/session/') return json({ demo_mode: true });
     if (path === '/api/profile/')
       return json({

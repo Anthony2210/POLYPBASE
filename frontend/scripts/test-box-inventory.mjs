@@ -260,6 +260,8 @@ function boxRowRenderer(componentName) {
     activeMeasurementFilter: 'older_than',
     referenceDate: '2026-08-31',
     ageMonths: '6',
+    rowMode: 'pending',
+    sourceRequestKey: 'test',
     onOpenBox() {},
     onOpenZone() {},
     openLifecycleAction() {},

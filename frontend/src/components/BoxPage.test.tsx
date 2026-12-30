@@ -13,6 +13,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api/client';
 import * as boxHistory from '../hooks/useBoxHistory';
+import * as inactiveStatusRepairs from '../hooks/useInactiveStatusRepairs';
 import { createTranslator } from '../i18n';
 import type {
   BiologicalMeasurement,
@@ -23,7 +24,10 @@ import type {
   UserProfile,
 } from '../types';
 import type { HistoryEvent } from '../utils/boxHistory';
+import type { MovementRemovalReceipt } from '../utils/movementRemoval';
+import { formatDisplayCalendarDate } from '../utils/dateFormat';
 import BoxPage from './BoxPage';
+import ReadingComment from './ReadingComment';
 
 // jsdom does not implement window.matchMedia, which the layout hooks query
 // during render; the stub answers no media query so the tablet layout renders.
@@ -37,15 +41,27 @@ function matchesLayout(query: string) {
   if (layout === 'phone') return !query.includes('pointer: fine');
   return false;
 }
+// The layout hooks listen for changes; a test can switch layout while rendered.
+const layoutListeners = new Set<() => void>();
+function switchLayout(next: typeof layout) {
+  layout = next;
+  act(() => {
+    for (const listener of [...layoutListeners]) listener();
+  });
+}
 
 beforeAll(async () => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string) => ({
-      matches: matchesLayout(query),
+      get matches() {
+        return matchesLayout(query);
+      },
       media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
+      addEventListener: (_type: string, listener: () => void) =>
+        layoutListeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) =>
+        layoutListeners.delete(listener),
     }),
   });
   class ResizeObserverStub {
@@ -183,6 +199,10 @@ async function renderBoxPageView({
   onUpdatePlannedWeekday = vi.fn(),
   onUpdateBoxDetails = vi.fn(async () => {}),
   onRefreshMeasurementState = vi.fn(async () => makeBoxDetail()),
+  onRepairInactiveStatus,
+  onRemoveMovement,
+  onRefreshMovementState = vi.fn(async () => makeBoxDetail()),
+  onReadRemovalBox = vi.fn(async () => makeBoxDetail()),
 }: {
   box?: BoxItem | null;
   zones?: ThermalZone[];
@@ -200,12 +220,24 @@ async function renderBoxPageView({
   onRefreshMeasurementState?: ComponentProps<
     typeof BoxPage
   >['onRefreshMeasurementState'];
+  onRepairInactiveStatus?: ComponentProps<
+    typeof BoxPage
+  >['onRepairInactiveStatus'];
+  onRemoveMovement?: ComponentProps<typeof BoxPage>['onRemoveMovement'];
+  onRefreshMovementState?: ComponentProps<
+    typeof BoxPage
+  >['onRefreshMovementState'];
+  onReadRemovalBox?: ComponentProps<typeof BoxPage>['onReadRemovalBox'];
 } = {}) {
-  const page = (box: BoxItem | null, isLoading = false) => (
+  const page = (
+    box: BoxItem | null,
+    isLoading = false,
+    viewer: UserProfile = profile,
+  ) => (
     <BoxPage
       box={box}
       zones={zones}
-      profile={profile}
+      profile={viewer}
       language="fr"
       qrLabelSelection={[]}
       isLoading={isLoading}
@@ -214,7 +246,8 @@ async function renderBoxPageView({
       onUpdateMeasurement={vi.fn()}
       onRefreshMeasurementState={onRefreshMeasurementState}
       onCorrectMovement={vi.fn()}
-      onRefreshMovementState={vi.fn(async () => makeBoxDetail())}
+      onRefreshMovementState={onRefreshMovementState}
+      onReadRemovalBox={onReadRemovalBox}
       onMutateDnaValidation={vi.fn()}
       onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
       onUpdatePlannedWeekday={onUpdatePlannedWeekday}
@@ -223,6 +256,8 @@ async function renderBoxPageView({
       onMoveBox={vi.fn(async () => makeBoxDetail())}
       onDeactivateBox={onDeactivateBox}
       onReactivateBox={onReactivateBox}
+      onRepairInactiveStatus={onRepairInactiveStatus}
+      onRemoveMovement={onRemoveMovement}
       onLoadLineageGraph={vi.fn()}
       measurementPrefill={measurementPrefill}
       onMeasurementPrefillConsumed={vi.fn()}
@@ -253,6 +288,8 @@ async function renderBoxPageView({
     header,
     refreshBox: (next: BoxItem | null, isLoading = false) =>
       rerender(page(next, isLoading)),
+    changeProfile: (next: UserProfile, nextBox: BoxItem | null = box) =>
+      rerender(page(nextBox, false, next)),
   };
 }
 
@@ -1587,5 +1624,1482 @@ describe('BoxPage note, tracking dates and details edit', () => {
     expect(view.container.querySelector('.box-header-note')).toBeNull();
     view.refreshBox(makeDetail({ notes: 'Saved demo note.' }));
     expect(view.header.getByText('Saved demo note.')).toBeDefined();
+  });
+});
+
+describe('BoxPage last comment', () => {
+  const t = createTranslator('fr');
+  const ja = createTranslator('ja');
+  const camille = {
+    first_name: 'Camille',
+    last_name: 'Martin',
+    email: 'camille.martin@example.test',
+  };
+  const corrector = {
+    first_name: 'Dominique',
+    last_name: 'Petit',
+    email: 'dominique.petit@example.test',
+  };
+  const importer = {
+    first_name: 'Import',
+    last_name: 'Operator',
+    email: 'importer@example.test',
+  };
+
+  function todayValue() {
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    return today.toISOString().slice(0, 10);
+  }
+
+  function record(
+    id: number,
+    measuredOn: string,
+    notes: string | null,
+    overrides: Record<string, unknown> = {},
+  ): BiologicalMeasurement {
+    return {
+      ...makeMeasurement(),
+      id,
+      measured_on: measuredOn,
+      polyp_count: 7,
+      ephyrae_count: 0,
+      notes,
+      origin: 'direct_entry',
+      observer_status: 'known',
+      user_identity: camille,
+      original_observer_identity: camille,
+      duplicate_of: null,
+      ...overrides,
+    } as BiologicalMeasurement;
+  }
+
+  // The history is ordered newest first, as the API and the optimistic
+  // update in App deliver it; latest_measurement is its first record.
+  function detailWith(history: BiologicalMeasurement[]): BoxDetail {
+    return {
+      ...makeBox(),
+      latest_measurement: history[0] ?? null,
+      biological_measurements: history,
+      can_create_measurement: true,
+    } as BoxDetail;
+  }
+
+  function commentRoot(container: HTMLElement) {
+    const root = container.querySelector<HTMLElement>('.last-reading-comment');
+    if (!root) throw new Error('the last comment block must render');
+    expect(within(root).getByRole('heading', { level: 3 }).textContent).toBe(
+      t('lastComment'),
+    );
+    return root;
+  }
+
+  function date(value: string) {
+    return formatDisplayCalendarDate(value) as string;
+  }
+
+  // The visible prefix is hidden from assistive technology; the full comment
+  // and its control remain in reading order.
+  function spokenText(element: Element) {
+    const copy = element.cloneNode(true) as Element;
+    for (const hidden of copy.querySelectorAll('[aria-hidden="true"], button'))
+      hidden.remove();
+    return copy.textContent;
+  }
+
+  function expectComment(
+    container: HTMLElement,
+    expected: { notes: string; tone: 'current' | 'older'; meta: string },
+  ) {
+    const root = commentRoot(container);
+    expect(root.dataset.tone).toBe(expected.tone);
+    const paragraphs = root.querySelectorAll('p');
+    expect(paragraphs).toHaveLength(2);
+    const [text, meta] = paragraphs;
+    expect(spokenText(text)).toBe(expected.notes);
+    expect(meta.textContent).toBe(expected.meta);
+    const mark = within(root).queryByRole('button', {
+      name: t('boxCommentFromLatestRecord'),
+    });
+    expect(Boolean(mark)).toBe(expected.tone === 'current');
+    expect(root.querySelector('img')).toBeNull();
+    expect(within(root).queryByText(t('noComment'))).toBeNull();
+    expect(
+      container
+        .querySelector('.last-reading-layout')
+        ?.classList.contains('is-without-comment'),
+    ).toBe(false);
+    return root;
+  }
+
+  function expectNothing(container: HTMLElement) {
+    expect(container.querySelector('.last-reading-comment')).toBeNull();
+    expect(
+      container
+        .querySelector('.last-reading-layout')
+        ?.classList.contains('is-without-comment'),
+    ).toBe(true);
+    expect(within(container).queryByText(t('noComment'))).toBeNull();
+  }
+
+  // jsdom has no layout: the text reports these heights to the measurement.
+  function mockTextHeights(scrollHeight: number, clientHeight: number) {
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.textContent && this.textContent.length > clientHeight / 2
+          ? scrollHeight
+          : clientHeight;
+      });
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(clientHeight);
+    return () => {
+      scroll.mockRestore();
+      client.mockRestore();
+    };
+  }
+
+  afterEach(() => {
+    layout = 'tablet';
+    cleanup();
+  });
+
+  it('marks the displayed record comment and names its author and date', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', 'Latest demo comment.'),
+        record(1, '2020-03-02', 'Older demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Latest demo comment.',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-09')}`,
+    });
+  });
+
+  it('shows an older comment without a mark, with its own date', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(3, '2020-03-16', '  '),
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-02', 'Older demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Older demo comment.',
+      tone: 'older',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+  });
+
+  it('tells two records of the same date apart by record, not by date', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-09', 'Same-day demo comment.'),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Same-day demo comment.',
+      tone: 'older',
+      meta: `Camille MARTIN, ${date('2020-03-09')}`,
+    });
+  });
+
+  it('keeps the original observer of a record corrected by someone else', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Corrected demo comment.', {
+          user_identity: corrector,
+          original_observer_identity: camille,
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Corrected demo comment.',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+    expect(container.textContent).not.toContain('Dominique PETIT');
+  });
+
+  it('names the known observer of an imported record, never the importer', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Imported demo comment.', {
+          origin: 'file_import',
+          user_identity: importer,
+          original_observer_identity: camille,
+        }),
+      ]),
+    });
+    expectComment(container, {
+      notes: 'Imported demo comment.',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+    expect(container.textContent).not.toContain('Import OPERATOR');
+  });
+
+  it('shows the date alone without a known author', async () => {
+    for (const overrides of [
+      {
+        origin: 'legacy_unclassified',
+        observer_status: 'legacy_unestablished',
+        user_identity: corrector,
+        original_observer_identity: null,
+      },
+      {
+        origin: 'file_import',
+        observer_status: 'not_recorded',
+        user_identity: importer,
+        original_observer_identity: null,
+      },
+      { original_observer_identity: null },
+      { original_observer_identity: undefined },
+      {
+        original_observer_identity: {
+          first_name: '',
+          last_name: '',
+          email: '',
+        },
+      },
+    ]) {
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', 'Demo comment.', overrides)]),
+      });
+      expectComment(container, {
+        notes: 'Demo comment.',
+        tone: 'current',
+        meta: date('2020-03-02'),
+      });
+      expect(container.textContent).not.toMatch(/Dominique PETIT|Import/);
+      cleanup();
+    }
+  });
+
+  it('keeps a long author name whole for the ellipsis and its title', async () => {
+    const longName = {
+      first_name: 'Marie-Dominique-Alexandrine',
+      last_name: 'De La Fontaine-Vasconcelos-Ribeiro',
+      email: 'long.name@example.test',
+    };
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Demo comment.', {
+          original_observer_identity: longName,
+        }),
+      ]),
+    });
+    const fullName =
+      'Marie-Dominique-Alexandrine DE LA FONTAINE-VASCONCELOS-RIBEIRO';
+    const root = expectComment(container, {
+      notes: 'Demo comment.',
+      tone: 'current',
+      meta: `${fullName}, ${date('2020-03-02')}`,
+    });
+    expect(within(root).getByTitle(fullName).textContent).toBe(fullName);
+  });
+
+  it('shows nothing when no record of the full history has a comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', ''),
+        record(1, '2020-03-02', null),
+      ]),
+    });
+    expectNothing(container);
+  });
+
+  it('keeps the uncertain no-comment text when the history is not loaded', async () => {
+    const { container } = await renderBoxPageView({
+      box: {
+        ...makeBox(),
+        latest_measurement: record(1, '2020-03-02', null),
+      },
+    });
+    const root = commentRoot(container);
+    expect(root.querySelector('p')?.textContent).toBe(t('noComment'));
+    expect(root.dataset.tone).toBeUndefined();
+  });
+
+  it('treats a comment equal to 0 as a real comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', '0')]),
+    });
+    expectComment(container, {
+      notes: '0',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+  });
+
+  it('keeps line breaks and shows markup as plain text', async () => {
+    const notes = 'First demo line.\nSecond <b>demo</b> line.\nThird line.';
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', notes)]),
+    });
+    const root = expectComment(container, {
+      notes,
+      tone: 'current',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+    expect(root.querySelector('b')).toBeNull();
+  });
+
+  it('offers Voir plus only when the two lines cut the text', async () => {
+    const view = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', 'Short demo comment.')]),
+    });
+    const root = commentRoot(view.container);
+    expect(
+      within(root).queryByRole('button', { name: 'Voir plus' }),
+    ).toBeNull();
+    expect(root.querySelector('[data-clamped]')).toBeNull();
+    expect(root.querySelector('p [aria-hidden="true"]')).toBeNull();
+  });
+
+  it('opens the full comment with its author and date, then returns focus', async () => {
+    const restore = mockTextHeights(200, 40);
+    try {
+      const notes = `Long demo comment.\n${'Demo words keep going. '.repeat(30)}`;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', notes)]),
+      });
+      const root = expectComment(container, {
+        notes: notes.trim(),
+        tone: 'current',
+        meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      });
+      const text = root.querySelector('p') as HTMLElement;
+      expect(text.hasAttribute('data-clamped')).toBe(true);
+      const more = within(root).getByRole('button', { name: 'Voir plus' });
+      expect(text.contains(more)).toBe(true);
+      expect(text.querySelector('.sr-only')?.textContent).toBe(notes.trim());
+      expect(more.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+
+      fireEvent.click(more);
+      const dialog = screen.getByRole('dialog', { name: t('lastComment') });
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      const [full, meta] = dialog.querySelectorAll('p');
+      expect(full.textContent).toBe(notes.trim());
+      expect(meta.textContent).toBe(`Camille MARTIN, ${date('2020-03-02')}`);
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(more);
+
+      fireEvent.click(more);
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: t('close'),
+        }),
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(more);
+    } finally {
+      restore();
+    }
+  });
+
+  it.each([
+    ['a very long word', `Demo${'Polypbase'.repeat(40)}`],
+    ['a URL', `https://example.test/${'culture-observation-'.repeat(20)}`],
+    ['Japanese text', 'ポリプの観察記録です。'.repeat(30)],
+    ['explicit line breaks', 'First line.\nSecond line.\nThird line.'],
+  ])(
+    'clamps %s while keeping the full comment available',
+    async (_label, notes) => {
+      const restore = mockTextHeights(120, 40);
+      try {
+        const { container } = await renderBoxPageView({
+          box: detailWith([record(1, '2020-03-02', notes)]),
+        });
+        const root = expectComment(container, {
+          notes,
+          tone: 'current',
+          meta: `Camille MARTIN, ${date('2020-03-02')}`,
+        });
+        const text = root.querySelector('p') as HTMLElement;
+        expect(text.hasAttribute('data-clamped')).toBe(true);
+        expect(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        ).toBeDefined();
+
+        fireEvent.click(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        );
+        expect(screen.getByRole('dialog').querySelector('p')?.textContent).toBe(
+          notes,
+        );
+      } finally {
+        restore();
+      }
+    },
+  );
+
+  // Two lines hold `budget` graphemes, control included: the measure fits any
+  // content up to that many user-perceived characters.
+  function mockGraphemeBudget(budget: number) {
+    const segmenter = new Intl.Segmenter(undefined, {
+      granularity: 'grapheme',
+    });
+    const count = (value: string) =>
+      Array.from(segmenter.segment(value)).length;
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return count(this.textContent ?? '') > budget ? 80 : 40;
+      });
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockReturnValue(40);
+    return () => {
+      scroll.mockRestore();
+      client.mockRestore();
+    };
+  }
+
+  const control = '… Voir plus';
+  const budget = 80;
+  const room = budget - Array.from(control).length;
+  const family = '👨‍👩‍👧';
+  it.each([
+    [
+      'a short word then a long URL',
+      `Voir https://example.test/${'culture-observation-'.repeat(10)}`,
+      (notes: string) => Array.from(notes).slice(0, room).join(''),
+    ],
+    [
+      'a sentence then a long word crossing line 2',
+      `Counted under the lamp today. Demo${'Polypbase'.repeat(20)}`,
+      (notes: string) => notes.slice(0, room),
+    ],
+    [
+      'Japanese with one early space',
+      `観察 ${'ポリプの観察記録です。'.repeat(10)}`,
+      (notes: string) => Array.from(notes).slice(0, room).join(''),
+    ],
+    [
+      'an emoji at the cut',
+      `${'あ'.repeat(room - 1)}${family}${'い'.repeat(30)}`,
+      () => `${'あ'.repeat(room - 1)}${family}`,
+    ],
+    [
+      'a normal sentence',
+      'Polyps counted under the lamp. '.repeat(8),
+      // Graphemes 0-68 end inside "counted": the cut goes back to its space.
+      (notes: string) => notes.slice(0, notes.lastIndexOf(' ', room)).trimEnd(),
+    ],
+  ])(
+    'fills the second line when it clamps %s',
+    async (_label, notes, expected) => {
+      const restore = mockGraphemeBudget(budget);
+      const consoleError = vi.spyOn(console, 'error');
+      try {
+        const { container } = await renderBoxPageView({
+          box: detailWith([record(1, '2020-03-02', notes)]),
+        });
+        const root = expectComment(container, {
+          notes: notes.trim(),
+          tone: 'current',
+          meta: `Camille MARTIN, ${date('2020-03-02')}`,
+        });
+        const text = root.querySelector('p') as HTMLElement;
+        expect(text.hasAttribute('data-clamped')).toBe(true);
+        const visible = text.querySelector(
+          ':scope > [aria-hidden="true"]',
+        ) as HTMLElement;
+        expect(visible.textContent).toBe(expected(notes));
+        // The visible prefix never ends on half an emoji or a lone surrogate.
+        expect(visible.textContent).not.toMatch(/[\uD800-\uDBFF]$|‍$/u);
+
+        // The paragraph holds phrasing content only; the dialog is portaled.
+        expect(text.querySelector('div, p, section, dialog')).toBeNull();
+        fireEvent.click(
+          within(root).getByRole('button', { name: 'Voir plus' }),
+        );
+        const dialog = screen.getByRole('dialog', { name: t('lastComment') });
+        expect(text.contains(dialog)).toBe(false);
+        expect(dialog.parentElement).toBe(document.body);
+        expect(consoleError).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
+        restore();
+      }
+    },
+  );
+
+  it('measures again when the card is resized', async () => {
+    // Only the comment text's observer is replayed; the chart has its own.
+    const callbacks: ResizeObserverCallback[] = [];
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+      observe(target: Element) {
+        if (target.closest('.last-reading-comment'))
+          callbacks.push(this.callback);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', 'Demo comment that wraps.')]),
+      });
+      const root = commentRoot(container);
+      expect(
+        within(root).queryByRole('button', { name: 'Voir plus' }),
+      ).toBeNull();
+
+      const restore = mockTextHeights(80, 40);
+      act(() => {
+        for (const callback of callbacks) callback([], {} as ResizeObserver);
+      });
+      expect(
+        within(root).getByRole('button', { name: 'Voir plus' }),
+      ).toBeDefined();
+      restore();
+
+      act(() => {
+        for (const callback of callbacks) callback([], {} as ResizeObserver);
+      });
+      expect(
+        within(root).queryByRole('button', { name: 'Voir plus' }),
+      ).toBeNull();
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+
+  it('names the mark and shows its tooltip on focus and on tap', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', 'Latest demo comment.')]),
+    });
+    const mark = within(commentRoot(container)).getByRole('button', {
+      name: 'Observation du dernier relevé',
+    });
+    act(() => mark.focus());
+    expect(screen.getByRole('tooltip').textContent).toBe(
+      'Observation du dernier relevé',
+    );
+    act(() => mark.blur());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.click(mark);
+    expect(screen.getByRole('tooltip').textContent).toBe(
+      'Observation du dernier relevé',
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('joins the author and the date in Japanese and names the mark', () => {
+    const notes =
+      'ポリプは壁面全体にしっかり付着しています。\n来週も観察します。';
+    const { container } = render(
+      <ReadingComment
+        className="last-reading-comment"
+        comment={{
+          notes,
+          isCurrent: true,
+          date: '2026年11月16日',
+          author: 'Camille MARTIN',
+        }}
+        t={ja}
+      />,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    const [text, meta] = root.querySelectorAll('p');
+    expect(spokenText(text)).toBe(notes);
+    expect(meta.textContent).toBe('Camille MARTIN、2026年11月16日');
+    expect(
+      within(root).getByRole('button', { name: '最新の測定記録の観察記録' }),
+    ).toBeDefined();
+  });
+
+  it('applies the same rules in the weekly summary', async () => {
+    const today = todayValue();
+    const older = record(1, '2020-03-02', 'Older demo comment.');
+    const view = await renderBoxPageView({
+      box: detailWith([record(2, today, 'Weekly demo comment.'), older]),
+    });
+    expect(
+      view.container.querySelector('.last-reading-card.measurement-summary'),
+    ).not.toBeNull();
+    expectComment(view.container, {
+      notes: 'Weekly demo comment.',
+      tone: 'current',
+      meta: `Camille MARTIN, ${date(today)}`,
+    });
+
+    view.refreshBox(detailWith([record(2, today, null), older]));
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      tone: 'older',
+      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+    });
+
+    view.refreshBox(detailWith([record(2, today, null)]));
+    expectNothing(view.container);
+  });
+
+  it('keeps the locked-record message readable beside the comment', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, todayValue(), 'Weekly demo comment.', {
+          can_edit: false,
+          edit_restriction: 'edit_window_expired',
+        }),
+      ]),
+    });
+    const card = container.querySelector('.last-reading-card') as HTMLElement;
+    expect(
+      within(card).getByText(t('weeklyMeasurementWindowExpired')),
+    ).toBeDefined();
+    expect(
+      within(card).queryByRole('button', {
+        name: t('modifyWeeklyMeasurement'),
+      }),
+    ).toBeNull();
+  });
+
+  it('colors recorded counts, zero included, and keeps a missing count neutral', async () => {
+    const view = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', null)]),
+    });
+    const polyps = view.container.querySelector(
+      '.last-reading-count.is-polyps',
+    );
+    const ephyrae = view.container.querySelector(
+      '.last-reading-count.is-ephyrae',
+    );
+    expect(polyps?.querySelector('strong')?.textContent).toBe('7');
+    expect(ephyrae?.querySelector('strong')?.textContent).toBe('0');
+    expect(polyps?.classList.contains('is-missing')).toBe(false);
+    expect(ephyrae?.classList.contains('is-missing')).toBe(false);
+
+    view.refreshBox(detailWith([]));
+    for (const count of view.container.querySelectorAll(
+      '.last-reading-count',
+    )) {
+      expect(count.querySelector('strong')?.textContent).toBe('-');
+      expect(count.classList.contains('is-missing')).toBe(true);
+    }
+    expectNothing(view.container);
+  });
+
+  it('updates the block at once when a comment is saved, corrected or cleared', async () => {
+    const older = record(1, '2020-03-02', 'Older demo comment.');
+    const olderMeta = `Camille MARTIN, ${date('2020-03-02')}`;
+    const latestMeta = `Camille MARTIN, ${date('2020-03-09')}`;
+    const view = await renderBoxPageView({
+      box: detailWith([record(2, '2020-03-09', null), older]),
+    });
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      tone: 'older',
+      meta: olderMeta,
+    });
+
+    view.refreshBox(
+      detailWith([record(2, '2020-03-09', 'Saved demo comment.'), older]),
+    );
+    expectComment(view.container, {
+      notes: 'Saved demo comment.',
+      tone: 'current',
+      meta: latestMeta,
+    });
+
+    view.refreshBox(
+      detailWith([record(2, '2020-03-09', 'Corrected demo comment.'), older]),
+    );
+    expectComment(view.container, {
+      notes: 'Corrected demo comment.',
+      tone: 'current',
+      meta: latestMeta,
+    });
+
+    view.refreshBox(detailWith([record(2, '2020-03-09', ''), older]));
+    expectComment(view.container, {
+      notes: 'Older demo comment.',
+      tone: 'older',
+      meta: olderMeta,
+    });
+  });
+
+  it('renders the same comment block on every device', async () => {
+    for (const device of ['desktop', 'tablet', 'phone'] as const) {
+      layout = device;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, '2020-03-02', 'Demo comment.')]),
+      });
+      expect(
+        container
+          .querySelector('.last-reading-card')
+          ?.getAttribute('data-layout'),
+      ).toBe(device === 'tablet' ? null : device);
+      expectComment(container, {
+        notes: 'Demo comment.',
+        tone: 'current',
+        meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      });
+      cleanup();
+    }
+  });
+
+  it('names the edit action on desktop and keeps the icon elsewhere', async () => {
+    for (const device of ['desktop', 'tablet', 'phone'] as const) {
+      layout = device;
+      const { container } = await renderBoxPageView({
+        box: detailWith([record(1, todayValue(), 'Weekly demo comment.')]),
+      });
+      const card = container.querySelector('.last-reading-card') as HTMLElement;
+      const edit = within(card).getByRole('button', {
+        name: t('modifyWeeklyMeasurement'),
+      });
+      if (device === 'desktop') {
+        expect(edit.classList.contains('secondary-button')).toBe(true);
+        expect(edit.textContent).toBe(t('modifyWeeklyMeasurement'));
+        expect(edit.getAttribute('aria-label')).toBeNull();
+      } else {
+        expect(edit.classList.contains('icon-button')).toBe(true);
+        expect(edit.textContent).toBe('');
+      }
+      cleanup();
+    }
+  });
+});
+
+describe('BoxPage inactive status repairs', () => {
+  const t = createTranslator('fr');
+  const admin = makeProfile({
+    memberships: [
+      {
+        organization,
+        role: 'admin',
+        role_label: 'Administrateur',
+        is_responsable: false,
+      },
+    ],
+  });
+  const repairEvent = {
+    audit_id: 51,
+    transition: 'active->inactive',
+    date: '2026-04-10',
+    operations: ['cancel_deactivation' as const],
+  };
+  const deactivation: HistoryEvent = {
+    id: 'lifecycle:51',
+    kind: 'deactivation',
+    temporal_precision: 'exact',
+    occurred_at: '2026-04-10T08:00:00Z',
+    iso_year: null,
+    iso_week: null,
+    from_thermal_zone: { id: 2, name: 'Armoire 4' },
+    to_thermal_zone: null,
+    actor: null,
+    provenance: 'lifecycle_audit',
+    evidence: { audit_id: 51 },
+    reconciliation_status: 'recorded',
+    recorded_movement_id: null,
+    can_correct: false,
+    notes: '',
+  };
+  const inactiveBox = () =>
+    ({
+      ...makeBoxDetail(),
+      status: 'inactive',
+      thermal_zone: null,
+      movements: [],
+      locations: [],
+    }) as unknown as BoxItem;
+
+  function spyHooks() {
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [deactivation],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    const repairs = vi
+      .spyOn(inactiveStatusRepairs, 'useInactiveStatusRepairs')
+      .mockImplementation((_boxId, enabled) => ({
+        events: enabled ? [repairEvent] : [],
+        loading: false,
+        failed: false,
+      }));
+    // Keep the dialog's preview read pending: these tests cover gating only.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => new Promise(() => {}));
+    return () => {
+      history.mockRestore();
+      repairs.mockRestore();
+      fetchSpy.mockRestore();
+    };
+  }
+
+  const enabledCalls = (spy: unknown) =>
+    (spy as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[1]);
+
+  it('loads repairs only for an Admin on desktop with Details open', async () => {
+    layout = 'desktop';
+    const restore = spyHooks();
+    try {
+      const view = await renderBoxPageView({
+        box: inactiveBox(),
+        profile: admin,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      const hook = inactiveStatusRepairs.useInactiveStatusRepairs;
+      expect(enabledCalls(hook)).not.toContain(true);
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(enabledCalls(hook).slice(-1)[0]).toBe(true);
+      const row = screen.getByRole('row', { name: /Désactivation/ });
+      await userEvent.click(
+        within(row).getByRole('button', { name: t('boxHeaderMoreActions') }),
+      );
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('boxLifecycleRepairAction') }),
+      );
+      expect(
+        screen.getByRole('dialog', {
+          name: t('boxLifecycleRepairInactiveTitle'),
+        }),
+      ).toBeTruthy();
+
+      // A role change closes the dialog and stops the reads.
+      view.changeProfile(makeProfile());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(enabledCalls(hook).slice(-1)[0]).toBe(false);
+      expect(
+        screen.queryByRole('button', { name: t('boxHeaderMoreActions') }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('closes the dialog when another box opens', async () => {
+    layout = 'desktop';
+    const restore = spyHooks();
+    try {
+      const view = await renderBoxPageView({
+        box: inactiveBox(),
+        profile: admin,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      await userEvent.click(
+        within(screen.getByRole('row', { name: /Désactivation/ })).getByRole(
+          'button',
+          { name: t('boxHeaderMoreActions') },
+        ),
+      );
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('boxLifecycleRepairAction') }),
+      );
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      view.refreshBox({
+        ...inactiveBox(),
+        id: 18,
+        global_code: 'ATL-AAU-1.002',
+      } as BoxItem);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it.each([
+    ['a technician on desktop', 'desktop' as const, makeProfile()],
+    ['an Admin on tablet', 'tablet' as const, admin],
+  ])('never loads repairs for %s', async (_label, device, profile) => {
+    layout = device;
+    const restore = spyHooks();
+    try {
+      await renderBoxPageView({
+        box: inactiveBox(),
+        profile,
+        onRepairInactiveStatus: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(
+        enabledCalls(inactiveStatusRepairs.useInactiveStatusRepairs),
+      ).not.toContain(true);
+      expect(
+        screen.queryByRole('menuitem', {
+          name: t('boxLifecycleRepairAction'),
+        }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+});
+
+describe('BoxPage movement removal', () => {
+  const t = createTranslator('fr');
+  const admin = makeProfile({
+    memberships: [
+      {
+        organization,
+        role: 'admin',
+        role_label: 'Administrateur',
+        is_responsable: false,
+      },
+    ],
+  });
+  const event = (
+    id: number,
+    kind: HistoryEvent['kind'],
+    occurred_at: string,
+  ): HistoryEvent => ({
+    id: `movement:${id}`,
+    kind,
+    temporal_precision: 'exact',
+    occurred_at,
+    iso_year: 2026,
+    iso_week: 10,
+    from_thermal_zone:
+      kind === 'initial_location' ? null : { id: 3, name: 'Étuve B' },
+    to_thermal_zone: { id: 2, name: 'Armoire 4' },
+    actor: null,
+    provenance: 'box_movement',
+    evidence: {},
+    reconciliation_status: 'recorded',
+    recorded_movement_id: id,
+    can_correct: true,
+    notes: '',
+  });
+  const movedBox = () =>
+    ({
+      ...makeBoxDetail(),
+      movements: [
+        {
+          id: 30,
+          kind: 'ordinary',
+          revision: 0,
+          has_origin_link: true,
+          has_destination_link: true,
+          from_thermal_zone: { id: 3, name: 'Étuve B' },
+          to_thermal_zone: { id: 2, name: 'Armoire 4' },
+          moved_at: '2026-03-02T23:30:00Z',
+          notes: '',
+          user: null,
+          user_identity: null,
+        },
+      ],
+      locations: [],
+    }) as unknown as BoxItem;
+
+  function spyHistory() {
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [
+        event(30, 'ordinary', '2026-03-02T23:30:00Z'),
+        event(29, 'initial_location', '2026-01-05T09:00:00Z'),
+      ],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    // Keep the dialog's preview read pending: these tests cover gating only.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => new Promise(() => {}));
+    return () => {
+      history.mockRestore();
+      fetchSpy.mockRestore();
+    };
+  }
+
+  async function openMenu(row: RegExp) {
+    await userEvent.click(
+      await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+    );
+    const trigger = within(screen.getByRole('row', { name: row })).queryByRole(
+      'button',
+      { name: t('boxHeaderMoreActions') },
+    );
+    if (trigger) await userEvent.click(trigger);
+    return trigger;
+  }
+
+  it('offers an Admin on desktop to remove an ordinary movement', async () => {
+    layout = 'desktop';
+    const restore = spyHistory();
+    try {
+      await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement: vi.fn(),
+      });
+      await openMenu(/Étuve B → Armoire 4/);
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('movementRemovalAction') }),
+      );
+      expect(
+        screen.getByRole('dialog', { name: t('movementRemovalTitle') }),
+      ).toBeTruthy();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('never offers to remove an initial location', async () => {
+    layout = 'desktop';
+    const restore = spyHistory();
+    try {
+      await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement: vi.fn(),
+      });
+      await openMenu(/Placé|Placée|Armoire 4$/);
+      expect(
+        screen.queryByRole('menuitem', { name: t('movementRemovalAction') }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('retries the same request after an unknown result, for that box only', async () => {
+    layout = 'desktop';
+    window.localStorage.setItem('polypbase.activeOrganizationId', '1');
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [
+        event(30, 'ordinary', '2026-03-02T23:30:00Z'),
+        event(29, 'initial_location', '2026-01-05T09:00:00Z'),
+      ],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        const boxId = Number(/boxes\/(\d+)\//.exec(String(input))?.[1]);
+        const zone = (id: number, name: string) => ({ id, name });
+        return new Response(
+          JSON.stringify({
+            box_id: boxId,
+            movement_id: 30,
+            fingerprint: 'a'.repeat(64),
+            removed_movements: [
+              {
+                id: 30,
+                role: 'selected',
+                kind: 'ordinary',
+                moved_at: '2026-03-02T23:30:00Z',
+                date: '2026-03-03',
+                from_location: zone(3, 'Étuve B'),
+                to_location: zone(2, 'Armoire 4'),
+                note: '',
+              },
+            ],
+            removed_together: false,
+            next_movement: null,
+            current_location: {
+              before: zone(2, 'Armoire 4'),
+              after: zone(3, 'Étuve B'),
+              changed: true,
+            },
+            periods: [],
+            deactivation_kept: null,
+          }),
+          { status: 200 },
+        );
+      });
+    const onRemoveMovement = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({
+        box_id: 17,
+        movement_ids: [30],
+        audit_ids: [1],
+        fingerprint: 'a'.repeat(64),
+        current_location_changed: true,
+        replayed: true,
+      });
+    // The box read after the unknown result still holds the movement.
+    const onReadRemovalBox = vi.fn(
+      async () => movedBox() as unknown as BoxDetail,
+    );
+    const openRemoval = async () => {
+      await openMenu(/Étuve B → Armoire 4/);
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('movementRemovalAction') }),
+      );
+      return screen.findByRole('dialog');
+    };
+    try {
+      const { refreshBox } = await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement,
+        onReadRemovalBox,
+      });
+      let dialog = await openRemoval();
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole('button', {
+            name: t('adminLabDeleteLocation'),
+          }),
+        ).toHaveProperty('disabled', false),
+      );
+      await userEvent.type(
+        within(dialog).getByRole('textbox'),
+        'Saisie double',
+      );
+      await userEvent.click(
+        within(dialog).getByRole('button', {
+          name: t('adminLabDeleteLocation'),
+        }),
+      );
+      expect(
+        (await within(dialog).findByText(t('movementRemovalUnknownNote')))
+          .textContent,
+      ).toBe(t('movementRemovalUnknownNote'));
+      expect(onReadRemovalBox).toHaveBeenCalledWith(17);
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: t('cancel') }),
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      // Reopened: the same request, with its reason, is all a retry can send.
+      dialog = await openRemoval();
+      const reason = within(dialog).getByRole('textbox') as HTMLTextAreaElement;
+      expect(reason.value).toBe('Saisie double');
+      expect(reason.disabled).toBe(true);
+      const retry = within(dialog).getByRole('button', {
+        name: t('commonRetry'),
+      });
+      await waitFor(() => expect(retry).toHaveProperty('disabled', false));
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: t('cancel') }),
+      );
+
+      // Another box, with a movement of the same ID, starts afresh.
+      refreshBox({ ...movedBox(), id: 18 } as unknown as BoxItem);
+      dialog = await openRemoval();
+      const fresh = within(dialog).getByRole('textbox') as HTMLTextAreaElement;
+      expect(fresh.value).toBe('');
+      expect(fresh.disabled).toBe(false);
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: t('cancel') }),
+      );
+
+      refreshBox(movedBox());
+      dialog = await openRemoval();
+      const again = within(dialog).getByRole('button', {
+        name: t('commonRetry'),
+      });
+      await waitFor(() => expect(again).toHaveProperty('disabled', false));
+      await userEvent.click(again);
+      expect(onRemoveMovement).toHaveBeenCalledTimes(2);
+      expect(onRemoveMovement).toHaveBeenLastCalledWith(17, 30, {
+        expected_fingerprint: 'a'.repeat(64),
+        reason: 'Saisie double',
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    } finally {
+      history.mockRestore();
+      fetchSpy.mockRestore();
+      window.localStorage.removeItem('polypbase.activeOrganizationId');
+      layout = 'tablet';
+    }
+  });
+
+  /** A removal whose answer the test releases once the dialog is gone. */
+  function heldRemoval() {
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [
+        event(30, 'ordinary', '2026-03-02T23:30:00Z'),
+        event(29, 'initial_location', '2026-01-05T09:00:00Z'),
+      ],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    const previews: string[] = [];
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input) => {
+        if (String(input).includes('/removal/preview/'))
+          previews.push(String(input));
+        const boxId = Number(/boxes\/(\d+)\//.exec(String(input))?.[1]);
+        const zone = (id: number, name: string) => ({ id, name });
+        return new Response(
+          JSON.stringify({
+            box_id: boxId,
+            movement_id: 30,
+            fingerprint: 'a'.repeat(64),
+            removed_movements: [
+              {
+                id: 30,
+                role: 'selected',
+                kind: 'ordinary',
+                moved_at: '2026-03-02T23:30:00Z',
+                date: '2026-03-03',
+                from_location: zone(3, 'Étuve B'),
+                to_location: zone(2, 'Armoire 4'),
+                note: '',
+              },
+            ],
+            removed_together: false,
+            next_movement: null,
+            current_location: {
+              before: zone(2, 'Armoire 4'),
+              after: zone(3, 'Étuve B'),
+              changed: true,
+            },
+            periods: [],
+            deactivation_kept: null,
+          }),
+          { status: 200 },
+        );
+      });
+    const answers: {
+      resolve: (receipt: MovementRemovalReceipt) => void;
+      reject: (error: unknown) => void;
+    }[] = [];
+    const onRemoveMovement = vi.fn(
+      () =>
+        new Promise<MovementRemovalReceipt>((resolve, reject) => {
+          answers.push({ resolve, reject });
+        }),
+    );
+    const receipt = (boxId: number): MovementRemovalReceipt => ({
+      box_id: boxId,
+      movement_ids: [30],
+      audit_ids: [1],
+      fingerprint: 'a'.repeat(64),
+      current_location_changed: true,
+      replayed: false,
+    });
+    const send = async () => {
+      await openMenu(/Étuve B → Armoire 4/);
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('movementRemovalAction') }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      const submit = within(dialog).getByRole('button', {
+        name: t('adminLabDeleteLocation'),
+      });
+      await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+      await userEvent.click(submit);
+      return dialog;
+    };
+    const restore = () => {
+      history.mockRestore();
+      fetchSpy.mockRestore();
+      window.localStorage.removeItem('polypbase.activeOrganizationId');
+      layout = 'tablet';
+    };
+    window.localStorage.setItem('polypbase.activeOrganizationId', '1');
+    layout = 'desktop';
+    return { previews, answers, onRemoveMovement, receipt, send, restore };
+  }
+
+  const removalDone = () =>
+    screen.queryByText(t('movementRemovalDone'), { selector: '[role=status]' });
+
+  it('completes a removal answered while its dialog was closed, once', async () => {
+    const held = heldRemoval();
+    try {
+      await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement: held.onRemoveMovement,
+      });
+      await held.send();
+      // Narrowed during the POST: the dialog unmounts, Django answers 200.
+      switchLayout('tablet');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await act(async () => held.answers[0].resolve(held.receipt(17)));
+      switchLayout('desktop');
+      await waitFor(() => expect(removalDone()).toBeTruthy());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(held.onRemoveMovement).toHaveBeenCalledTimes(1);
+      expect(held.previews).toHaveLength(1);
+    } finally {
+      held.restore();
+    }
+  });
+
+  it('completes a removal answered after another box is opened, with no message there', async () => {
+    const held = heldRemoval();
+    try {
+      const { refreshBox } = await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement: held.onRemoveMovement,
+      });
+      await held.send();
+      refreshBox({ ...movedBox(), id: 18 } as unknown as BoxItem);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await act(async () => held.answers[0].resolve(held.receipt(17)));
+      expect(removalDone()).toBeNull();
+      // Back on the first box, the removal is done: no dialog reopens.
+      refreshBox(movedBox());
+      await waitFor(() => expect(removalDone()).toBeTruthy());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(held.previews).toHaveLength(1);
+    } finally {
+      held.restore();
+    }
+  });
+
+  it('never closes the request of another box with a late answer', async () => {
+    const held = heldRemoval();
+    try {
+      const { refreshBox } = await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement: held.onRemoveMovement,
+      });
+      await held.send();
+      refreshBox({ ...movedBox(), id: 18 } as unknown as BoxItem);
+      await openMenu(/Étuve B → Armoire 4/);
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('movementRemovalAction') }),
+      );
+      const other = await screen.findByRole('dialog');
+      await act(async () => held.answers[0].resolve(held.receipt(17)));
+      expect(screen.getByRole('dialog')).toBe(other);
+      expect(removalDone()).toBeNull();
+    } finally {
+      held.restore();
+    }
+  });
+
+  it('reopens on a fresh preview after a refusal received while closed', async () => {
+    const held = heldRemoval();
+    try {
+      await renderBoxPageView({
+        box: movedBox(),
+        profile: admin,
+        onRemoveMovement: held.onRemoveMovement,
+      });
+      await held.send();
+      switchLayout('tablet');
+      await act(async () =>
+        held.answers[0].reject(
+          new ApiError(409, 'unproven', { code: 'movement_period_unproven' }),
+        ),
+      );
+      switchLayout('desktop');
+      const dialog = await screen.findByRole('dialog');
+      const submit = within(dialog).getByRole('button', {
+        name: t('adminLabDeleteLocation'),
+      });
+      await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+      expect(
+        within(dialog).queryByText(t('movementRemovalUnknownNote')),
+      ).toBeNull();
+      expect(within(dialog).queryByText(t('commonRequestFailed'))).toBeNull();
+      expect(within(dialog).getByRole('textbox')).toHaveProperty(
+        'disabled',
+        false,
+      );
+      expect(removalDone()).toBeNull();
+    } finally {
+      held.restore();
+    }
+  });
+
+  const twoMoves = () => {
+    const box = movedBox() as unknown as BoxDetail;
+    return {
+      ...box,
+      movements: [
+        ...box.movements,
+        {
+          ...box.movements[0],
+          id: 28,
+          from_thermal_zone: { id: 2, name: 'Armoire 4' },
+          to_thermal_zone: { id: 3, name: 'Étuve B' },
+          moved_at: '2026-02-02T10:00:00Z',
+        },
+      ],
+    } as unknown as BoxItem;
+  };
+
+  it.each([
+    ['an Admin on desktop', 'desktop' as const, admin, true],
+    ['a technician on desktop', 'desktop' as const, makeProfile(), false],
+    ['an Admin on tablet', 'tablet' as const, admin, false],
+  ])(
+    'offers to correct an older movement to %s: %s',
+    async (_label, device, profile, offered) => {
+      layout = device;
+      const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+        events: [
+          event(30, 'ordinary', '2026-03-02T23:30:00Z'),
+          {
+            ...event(28, 'ordinary', '2026-02-02T10:00:00Z'),
+            from_thermal_zone: { id: 2, name: 'Armoire 4' },
+            to_thermal_zone: { id: 3, name: 'Étuve B' },
+          },
+        ],
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      });
+      try {
+        await renderBoxPageView({ box: twoMoves(), profile });
+        await openMenu(/Armoire 4 → Étuve B/);
+        expect(
+          screen.queryAllByRole('menuitem', {
+            name: t('boxDetailsCorrectMove'),
+          }),
+        ).toHaveLength(offered ? 1 : 0);
+      } finally {
+        history.mockRestore();
+        layout = 'tablet';
+      }
+    },
+  );
+
+  it.each([
+    ['a technician on desktop', 'desktop' as const, makeProfile()],
+    ['an Admin on tablet', 'tablet' as const, admin],
+    ['an Admin on phone', 'phone' as const, admin],
+  ])('never offers removal to %s', async (_label, device, profile) => {
+    layout = device;
+    const restore = spyHistory();
+    try {
+      await renderBoxPageView({
+        box: movedBox(),
+        profile,
+        onRemoveMovement: vi.fn(),
+      });
+      await openMenu(/Étuve B → Armoire 4/);
+      expect(
+        screen.queryByRole('menuitem', { name: t('movementRemovalAction') }),
+      ).toBeNull();
+      // Correction of the latest movement stays as it is today.
+      expect(
+        screen.getByRole('menuitem', { name: t('boxDetailsCorrectMove') }),
+      ).toBeTruthy();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
   });
 });

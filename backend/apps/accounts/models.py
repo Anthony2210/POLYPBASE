@@ -7,6 +7,18 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 
+class InterfaceLanguage(models.TextChoices):
+    """Interface languages; also the languages offered for invitation emails."""
+
+    FRENCH = "fr", "Français"
+    ENGLISH = "en", _("Anglais")
+    JAPANESE = "ja", "日本語"
+
+
+# COMPAT: invitation emails were English-only before the inviter could choose.
+INVITATION_DEFAULT_EMAIL_LANGUAGE = InterfaceLanguage.ENGLISH
+
+
 class OrganizationMembership(models.Model):
     class Role(models.TextChoices):
         ADMIN = "admin", _("Administrateur")
@@ -70,6 +82,15 @@ class AccountInvitation(models.Model):
     generation = models.PositiveIntegerField(default=0)
     issued_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(null=True, blank=True)
+    # Chosen by the inviter for this invitation's emails; never the invitee's
+    # interface preference. db_default keeps existing rows and older workers'
+    # INSERTs on English.
+    email_language = models.CharField(
+        max_length=5,
+        choices=InterfaceLanguage.choices,
+        default=INVITATION_DEFAULT_EMAIL_LANGUAGE,
+        db_default=INVITATION_DEFAULT_EMAIL_LANGUAGE,
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -87,11 +108,21 @@ class AccountInvitation(models.Model):
         return f"Invitation for membership {self.membership_id}"
 
 
+class UserProfilePhoto(models.Model):
+    """Optional profile photo, visible to eligible institutional colleagues."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="+",
+    )
+    version = models.UUIDField(default=uuid.uuid4, editable=False)
+    jpeg = models.BinaryField(max_length=100_000)
+
+
 class UserPreference(models.Model):
-    class InterfaceLanguage(models.TextChoices):
-        FRENCH = "fr", "Français"
-        ENGLISH = "en", _("Anglais")
-        JAPANESE = "ja", "日本語"
+    InterfaceLanguage = InterfaceLanguage
 
     class OverviewGrouping(models.TextChoices):
         WEEKDAY = "weekday", "Weekday"

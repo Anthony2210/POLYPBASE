@@ -45,12 +45,8 @@ const anchors = [shared, zones, history, charts];
 assert.equal(new Set(anchors).size, anchors.length, 'Distinct module roots');
 
 // Global location classes that stay outside the modules on purpose: the
-// shared surface primitive, the responsive hero tracks, and Administration.
-const globalOwners = new Set([
-  '.zone-page-section',
-  '.zone-sheet-hero',
-  '.zone-occupancy',
-]);
+// shared surface primitive and the responsive hero tracks.
+const globalOwners = new Set(['.zone-page-section', '.zone-sheet-hero']);
 for (const { filename, rule } of rules) {
   for (const selector of rule.selectors) {
     const classes = selector.match(/(?<![\w-])\.zone-[\w-]+/g) ?? [];
@@ -100,6 +96,41 @@ expectRule(
   `${shared} .zone-sheet-hero .box-page-label`,
   { display: 'block' },
   PHONE,
+);
+// The entity header keeps the shared components layer under the frame root.
+expectRule(
+  `${shared} .entity-header`,
+  { display: 'grid', padding: 'var(--space-5)' },
+  undefined,
+  'components',
+);
+expectRule(
+  `${shared} .entity-header h2`,
+  { 'font-size': '2.5rem' },
+  undefined,
+  'components',
+);
+expectRule(
+  `${shared} .entity-header .box-page-label`,
+  { 'margin-bottom': 'var(--space-1)' },
+  undefined,
+  'components',
+);
+assert.deepEqual(
+  rules
+    .filter(({ filename }) => /^index-.*\.css$/.test(filename))
+    .flatMap(({ rule, ancestors }) =>
+      rule.selectors.filter(
+        (selector) =>
+          /\.entity-header/.test(selector) &&
+          !ancestors.some(
+            (parent) =>
+              parent.name === 'layer' && parent.params === 'responsive',
+          ),
+      ),
+    ),
+  [],
+  'Only the phone and tablet entity header variants stay global',
 );
 expectRule(
   `${zones} .zone-directory-box-row`,

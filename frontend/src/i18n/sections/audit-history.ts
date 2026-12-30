@@ -367,6 +367,11 @@ export const auditHistory = {
     en: 'Login attempt failed',
     ja: 'ログインに失敗しました',
   },
+  auditActionReconstructedMovementsImportedText: {
+    fr: 'Déplacements historiques reconstitués importés',
+    en: 'Reconstructed historical movements imported',
+    ja: '履歴から再構成した移動をインポートしました',
+  },
   auditActionHistoricalDataRestoredText: {
     fr: 'Données historiques restaurées',
     en: 'Historical data restored',
@@ -1203,11 +1208,6 @@ export const auditHistory = {
     en: 'This month',
     ja: '今月',
   },
-  auditJournalPersonalSearchPlaceholder: {
-    fr: 'Boîte, ancien code, espèce, emplacement ou note',
-    en: 'Box, former code, species, location, or note',
-    ja: '容器、旧コード、種、設置場所、メモ',
-  },
   auditJournalPersonalTitle: {
     fr: 'Mon journal d’activité',
     en: 'My activity log',
@@ -1234,9 +1234,9 @@ export const auditHistory = {
     ja: '履歴を検索',
   },
   auditJournalSearchPlaceholder: {
-    fr: 'Boîte, ancien code, espèce, emplacement, personne ou note',
-    en: 'Box, former code, species, location, person, or note',
-    ja: '容器、旧コード、種、設置場所、担当者、メモ',
+    fr: 'Boîte, espèce, note…',
+    en: 'Box, species, note…',
+    ja: '容器、種、メモ…',
   },
   auditJournalShortcutsLabel: {
     fr: 'Raccourcis',

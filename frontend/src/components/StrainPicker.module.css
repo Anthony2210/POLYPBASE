@@ -1,0 +1,137 @@
+@layer pages {
+  :where(.root):global(.strain-picker) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-2);
+  }
+
+  :where(.root) :global(.strain-picker-search) {
+    position: relative;
+  }
+
+  :where(.root) :global(.strain-picker-search > svg) {
+    position: absolute;
+    z-index: var(--z-local-raised);
+    top: 50%;
+    left: var(--space-3);
+    color: var(--color-muted);
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+
+  :where(.root) :global(.strain-picker-search input) {
+    width: 100%;
+    padding-left: 38px;
+  }
+
+  :where(.root) :global(.strain-picker-list) {
+    max-height: 224px;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root) :global(.strain-picker-list[aria-disabled="true"]) {
+    opacity: 0.7;
+  }
+
+  :where(.root) :global(.strain-picker-species) {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-local-raised);
+    margin: 0;
+    padding: var(--space-1-5) var(--space-3);
+    overflow-wrap: anywhere;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-bold);
+    background: var(--color-surface-subtle);
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.strain-picker-option) {
+    display: grid;
+    min-height: 46px;
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+    align-items: center;
+    gap: var(--space-3);
+    padding: 7px var(--space-3);
+    cursor: pointer;
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.strain-picker-option:hover) {
+    background: var(--color-surface-subtle);
+  }
+  :where(.root)
+    :global(.strain-picker-list[aria-disabled="true"] .strain-picker-option) {
+    cursor: default;
+  }
+  :where(.root)
+    :global(.strain-picker-group:last-child .strain-picker-option:last-child) {
+    border-bottom: 0;
+  }
+  :where(.root) :global(.strain-picker-option.is-active) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+
+  :where(.root) :global(.strain-picker-option.is-selected) {
+    background: var(--color-primary-faint);
+    box-shadow: var(--shadow-selected-inset);
+  }
+
+  :where(.root) :global(.strain-picker-option-main) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-half);
+  }
+  :where(.root) :global(.strain-picker-option-main strong) {
+    overflow-wrap: anywhere;
+    font-size: var(--font-size-ui-084);
+  }
+
+  :where(.root) :global(.strain-picker-option-main small) {
+    overflow: hidden;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-074);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.strain-picker-option-code) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  :where(.root) :global(.strain-picker-empty) {
+    margin: 0;
+    padding: var(--space-3);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-080);
+  }
+
+  @media (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root) :global(.strain-picker-option) {
+      min-height: var(--touch-target);
+    }
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(.strain-picker-list) {
+      max-height: 45dvh;
+    }
+    :where(.root) :global(.strain-picker-option) {
+      min-height: var(--touch-target);
+    }
+  }
+}

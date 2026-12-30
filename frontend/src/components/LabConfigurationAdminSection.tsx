@@ -46,6 +46,11 @@ import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import LocationBlocksAdminPanel from './LocationBlocksAdminPanel';
 import { RowActionMenu } from './RowActionMenu';
+import memberTableStyles from './MemberTable.module.css';
+import sectionStyles from './AdminSection.module.css';
+import adminFormStyles from './AdminForm.module.css';
+import confirmStyles from './ConfirmActionModal.module.css';
+import styles from './LabConfigurationAdminSection.module.css';
 
 async function readLocationBlocks(signal: AbortSignal) {
   const results: LocationBlock[] = [];
@@ -260,7 +265,7 @@ export default function LabConfigurationAdminSection({
 
   return (
     <section
-      className="admin-section lab-configuration"
+      className={`admin-section lab-configuration ${sectionStyles.root} ${styles.root}`}
       id="admin-environment"
       aria-labelledby="admin-environment-title"
     >
@@ -308,7 +313,7 @@ export default function LabConfigurationAdminSection({
           </button>
         }
         renderLocations={(groupLocations) => (
-          <div className="member-table-shell">
+          <div className={`member-table-shell ${memberTableStyles.root}`}>
             <table className="member-table lab-location-table">
               <thead>
                 <tr>
@@ -564,7 +569,10 @@ function useLabLocationForm({
   function fieldError(field: LabLocationField) {
     const message = fieldErrors[field];
     return message ? (
-      <small className="member-field-error" id={`${fieldId(field)}-error`}>
+      <small
+        className={`member-field-error ${adminFormStyles.root}`}
+        id={`${fieldId(field)}-error`}
+      >
         {message}
       </small>
     ) : null;
@@ -630,7 +638,7 @@ export function LabLocationCreateDialog({
         <section
           ref={dialogRef}
           tabIndex={-1}
-          className="lab-location-modal"
+          className={`lab-location-modal ${adminFormStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -728,7 +736,9 @@ export function LabLocationCreateDialog({
               </p>
             ) : null}
 
-            <footer className="lab-location-form-actions">
+            <footer
+              className={`lab-location-form-actions ${adminFormStyles.root}`}
+            >
               <button
                 className="secondary-button"
                 type="button"
@@ -1022,14 +1032,14 @@ export function LabLocationDeleteDialog({
   return (
     <ModalPortal>
       <div
-        className="modal-backdrop confirm-action-backdrop"
+        className={`modal-backdrop confirm-action-backdrop ${confirmStyles.root}`}
         role="presentation"
         onMouseDown={close}
       >
         <section
           ref={dialogRef}
           tabIndex={-1}
-          className={`confirm-action-modal ${canDelete ? 'is-danger' : 'is-default'} lab-location-delete-modal`}
+          className={`confirm-action-modal ${canDelete ? 'is-danger' : 'is-default'} lab-location-delete-modal ${styles.deleteDialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}

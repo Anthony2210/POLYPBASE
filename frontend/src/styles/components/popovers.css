@@ -43,6 +43,14 @@
   display: grid;
   min-width: 192px;
   padding: var(--space-1);
+  /* The first item needs to be focusable as soon as the measured menu is shown. */
+  transition-property: none;
+}
+
+.row-action-menu-items {
+  display: grid;
+  /* Keep menu items immediately focusable under prefers-reduced-motion: reduce. */
+  transition-property: none;
 }
 
 .row-action-menu button {
@@ -138,45 +146,6 @@
   cursor: pointer;
 }
 
-.box-inventory-suggestion-popover {
-  width: 290px;
-  padding: var(--space-3);
-}
-
-.box-inventory-suggestion-popover > strong {
-  display: block;
-  color: var(--color-ink);
-  font-size: var(--font-size-ui-078);
-}
-
-.box-inventory-suggestion-popover dl {
-  display: grid;
-  margin: var(--space-2) 0 0;
-  gap: 5px;
-}
-
-.box-inventory-suggestion-popover dt {
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-068);
-}
-
-.box-inventory-suggestion-popover dd {
-  margin: 0;
-  color: var(--color-ink-soft);
-  font-size: var(--font-size-ui-070);
-  font-weight: 720;
-  text-align: right;
-}
-
-.box-inventory-suggestion-popover p {
-  margin: var(--space-2) 0 0;
-  padding-top: var(--space-2);
-  color: var(--color-ink-soft);
-  font-size: var(--font-size-ui-068);
-  font-weight: var(--font-weight-bold);
-  border-top: 1px solid var(--color-line);
-}
-
 /* Shared style of every box link: Administration > Inventaire rows use this
    class, and more specific contexts (inventory cells, audit summaries) keep
    their own rules on top. Species links reuse it unchanged. */
@@ -234,13 +203,6 @@
   border: 0;
   border-radius: var(--radius-xs);
   cursor: pointer;
-}
-
-.box-inventory-suggestion-popover dl > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .box-tracking-preview .measurement-chart {

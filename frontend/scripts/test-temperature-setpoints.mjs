@@ -102,6 +102,7 @@ const chart = compile(read('../src/components/BiologicalTrendChart.tsx'), {
   }),
   '../utils/chartLocations': utility('chartLocations'),
   './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+  './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
   '../utils/temperatureGeometry': utility('temperatureGeometry'),
   '../utils/environmentFormat': environmentFormat,
 });
@@ -440,6 +441,7 @@ function trackingChart({ setpointPoints, setpointFailed }) {
     },
     '../utils/boxHistory': compile(read('../src/utils/boxHistory.ts')),
     './BoxHistoryStatus': { default: () => null },
+    './BoxTrackingChart.module.css': { default: { root: 'tracking' } },
     './TemperatureHistoryStatus': { default: () => null },
     './HistoricalTemperatureStatus': { default: () => null },
   }).default;

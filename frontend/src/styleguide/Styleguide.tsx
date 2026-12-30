@@ -1,5 +1,8 @@
 import { type CSSProperties, useState } from 'react';
 import Checkbox from '../components/Checkbox';
+import StatusTimeline, {
+  type StatusTimelineData,
+} from '../components/StatusTimeline';
 import {
   EmptyState,
   InlineError,
@@ -16,12 +19,98 @@ import '../labo/colors.css';
 import '../labo/tokens.css';
 import palette from '../labo/colors.css?raw';
 import { measurePairs, readPalette, statuses } from '../labo/contrast.mjs';
+import { SortableHeadersSpecimen } from './SortableHeadersSpecimen';
 import styles from './Styleguide.module.css';
 
 const languages = ['fr', 'en', 'ja'] as const;
 const typeScale = ['title', 'heading', 'body', 'label', 'caption'];
 const spacing = [1, 2, 3, 4, 6, 8, 12];
 const radii = ['small', 'control', 'panel', 'pill'];
+
+const timelineSpecimens: { title: string; timeline: StatusTimelineData }[] = [
+  {
+    title: 'Stopped, then restarted',
+    timeline: {
+      segments: [
+        { status: 'active', location: 'Incubator A' },
+        { status: 'stopped' },
+        { status: 'active', location: 'Incubator B, upper shelf, rack 4' },
+      ],
+      changes: ['2026-03-02', '2026-03-03'],
+    },
+  },
+  {
+    title: 'Unknown, then active',
+    timeline: {
+      segments: [
+        { status: 'unknown' },
+        { status: 'active', location: 'Incubator A' },
+      ],
+      changes: ['2025-11-18'],
+    },
+  },
+  {
+    title: 'Date still to choose',
+    timeline: {
+      segments: [
+        { status: 'active', location: 'Incubator A' },
+        { status: 'stopped' },
+      ],
+      changes: [null],
+    },
+  },
+  {
+    title: 'Single period',
+    timeline: {
+      segments: [{ status: 'active', location: 'Incubator A' }],
+      changes: [],
+    },
+  },
+];
+
+/** Compact pairs, as the movement dialogs show them: caption on the left. */
+const compactSpecimens: {
+  title: string;
+  before: StatusTimelineData;
+  after: StatusTimelineData;
+}[] = [
+  {
+    title: 'Compact, a removed movement',
+    before: {
+      segments: [
+        { status: 'active', location: 'Incubator A' },
+        { status: 'active', location: 'Incubator B' },
+        { status: 'active', location: 'Incubator C' },
+      ],
+      changes: [{ date: '2026-09-07', removed: true }, '2026-10-05'],
+    },
+    after: {
+      segments: [
+        { status: 'active', location: 'Incubator A' },
+        { status: 'active', location: 'Incubator C' },
+      ],
+      changes: ['2026-10-05'],
+    },
+  },
+  {
+    title: 'Compact, a long name and a tracking end',
+    before: {
+      segments: [
+        { status: 'active', location: 'Incubator B, upper shelf, rack 4' },
+        { status: 'active', location: 'Incubator A' },
+        { status: 'stopped' },
+      ],
+      changes: [{ date: '2026-03-02', removed: true }, '2026-04-06'],
+    },
+    after: {
+      segments: [
+        { status: 'active', location: 'Incubator B, upper shelf, rack 4' },
+        { status: 'stopped' },
+      ],
+      changes: ['2026-04-06'],
+    },
+  },
+];
 
 function SpecimenCrash(): never {
   throw new Error('Synthetic route render error for styleguide verification.');
@@ -147,6 +236,8 @@ export default function Styleguide() {
             </div>
           </div>
         </section>
+
+        <SortableHeadersSpecimen />
 
         <section>
           <h2>Status and information</h2>
@@ -379,6 +470,48 @@ export default function Styleguide() {
               <p className={styles.eyebrow}>Session expired</p>
               <SessionExpiredScreen onReconnect={() => undefined} t={stateT} />
             </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Status timeline</h2>
+          <p>
+            Order, not duration: every period gets the same width. Synthetic
+            locations; localized words read existing keys.
+          </p>
+          <div className={styles.grid}>
+            {timelineSpecimens.map(({ title, timeline }) => (
+              <div className={styles.panel} key={title}>
+                <StatusTimeline
+                  caption={title}
+                  timeline={timeline}
+                  t={stateT}
+                />
+              </div>
+            ))}
+          </div>
+          <div className={styles.grid}>
+            {compactSpecimens.map(({ title, before, after }) => (
+              <div className={styles.panel} key={title}>
+                <p className={styles.eyebrow}>{title}</p>
+                <StatusTimeline
+                  caption="Before"
+                  timeline={before}
+                  labels="location"
+                  pendingLabel={null}
+                  variant="compact"
+                  t={stateT}
+                />
+                <StatusTimeline
+                  caption="After"
+                  timeline={after}
+                  labels="location"
+                  pendingLabel={null}
+                  variant="compact"
+                  t={stateT}
+                />
+              </div>
+            ))}
           </div>
         </section>
 

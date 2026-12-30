@@ -108,6 +108,7 @@ const QrLabel = evaluate(read('components/QrLabel.tsx'), {
   react: React,
   'react/jsx-runtime': jsxRuntime,
   '../api/client': client,
+  './QrLabel.module.css': { default: {} },
 }).default;
 
 const labelsSource = read('components/LabelsView.tsx');
@@ -466,6 +467,7 @@ for (const language of ['fr', 'en']) {
 }
 
 const UserBadge = evaluate(read('components/UserBadge.tsx'), {
+  react: React,
   'react/jsx-runtime': jsxRuntime,
   './PolypbaseIcon': { default: PolypbaseIcon },
 }).default;

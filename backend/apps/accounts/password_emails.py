@@ -25,6 +25,7 @@ from django.db import close_old_connections
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
+from .models import INVITATION_DEFAULT_EMAIL_LANGUAGE, InterfaceLanguage
 from .tokens import INVITATION_TOKEN_PREFIX, invitation_token_generator
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,47 @@ _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="password-email
 PENDING_EMAIL_LIMIT = 100
 _pending_slots = threading.BoundedSemaphore(PENDING_EMAIL_LIMIT)
 
+# Team invitation email per language chosen by the inviter; `{link}` is the only
+# placeholder. Every version states the same facts: account created, one-time
+# link, valid 24 hours. The text lives here rather than in the Django catalogs
+# because the Japanese catalog only holds reviewer-validated strings, and this
+# Japanese text is not reviewed yet.
+INVITATION_EMAILS = {
+    InterfaceLanguage.FRENCH: (
+        "Invitation Polypbase",
+        "Bonjour,\n\n"
+        "Un compte Polypbase a été créé pour vous.\n\n"
+        "Choisissez votre mot de passe avec ce lien à usage unique :\n"
+        "{link}\n\n"
+        "Ce lien est valable 24 heures et ne peut être utilisé qu'une seule fois.\n",
+    ),
+    InterfaceLanguage.ENGLISH: (
+        "Invitation Polypbase",
+        "Hello,\n\n"
+        "A Polypbase account has been created for you.\n\n"
+        "Use this one-time link to choose your password:\n"
+        "{link}\n\n"
+        "This link is valid for 24 hours and can only be used once.\n",
+    ),
+    # Pending human review.
+    InterfaceLanguage.JAPANESE: (
+        "Polypbaseへの招待",
+        "こんにちは。\n\n"
+        "Polypbaseのアカウントが作成されました。\n\n"
+        "次の1回限りのリンクからパスワードを設定してください。\n"
+        "{link}\n\n"
+        "このリンクの有効期限は24時間で、1回のみ使用できます。\n",
+    ),
+}
+
+
+def invitation_email(language, link):
+    """Return the invitation subject and body; an unknown language gets English."""
+    subject, body = INVITATION_EMAILS.get(
+        language, INVITATION_EMAILS[INVITATION_DEFAULT_EMAIL_LANGUAGE]
+    )
+    return subject, body.format(link=link)
+
 
 def password_setup_link(user, *, invitation=None):
     """Build a setup link; `invitation` is the issued AccountInvitation, or None for a reset."""
@@ -51,17 +93,14 @@ def password_setup_link(user, *, invitation=None):
 
 
 def send_password_email(user, *, invitation=None):
-    """Send one password-setup email; invitation text for an invitation, reset text otherwise."""
+    """Send one password-setup email; invitation text for an invitation, reset text otherwise.
+
+    An invitation email uses the language stored on the invitation, never the
+    recipient's interface preference.
+    """
     link = password_setup_link(user, invitation=invitation)
     if invitation is not None:
-        subject = "Invitation Polypbase"
-        message = (
-            "Hello,\n\n"
-            "A Polypbase account has been created for you.\n\n"
-            "Use this one-time link to choose your password:\n"
-            f"{link}\n\n"
-            "This link is valid for 24 hours and can only be used once.\n"
-        )
+        subject, message = invitation_email(invitation.email_language, link)
     else:
         subject = "Réinitialisation de votre mot de passe Polypbase"
         message = (

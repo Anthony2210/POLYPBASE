@@ -40,7 +40,6 @@ export const retainedAuditPresentationCopy = Object.freeze({
       'auditDescriptionMemberCreated',
       'auditDescriptionMemberRestored',
       'auditDescriptionMemberUpdated',
-      'auditDescriptionOrganizationCreated',
       'auditDescriptionOrganizationDeleted',
       'auditDescriptionOrganizationUpdated',
       'auditDescriptionPasswordReset',

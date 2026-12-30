@@ -1055,3 +1055,179 @@ describe('BiologicalTrendChart manual temperature values', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe('BiologicalTrendChart caller-owned options', () => {
+  const subculture = {
+    id: 'sub-1',
+    kind: 'subculture' as const,
+    date: '2026-01-12',
+    title: 'Repiquage',
+  };
+  const chart = (props: Partial<Parameters<typeof BiologicalTrendChart>[0]>) =>
+    render(
+      <BiologicalTrendChart
+        startDate="2026-01-01"
+        endDate="2026-01-31"
+        labels={labels}
+        measurements={measurements}
+        temperatures={temperatures}
+        events={[subculture]}
+        {...props}
+      />,
+    );
+
+  it('keeps its own legend, scale and markers when the options are absent', () => {
+    const { container } = chart({});
+
+    expect(container.querySelector('.bio-trend-legend--footer')).not.toBeNull();
+    expect(container.querySelector('.bio-trend-event-pick')).toBeNull();
+    expect(
+      container.querySelector('.bio-trend-event')?.hasAttribute('aria-pressed'),
+    ).toBe(false);
+  });
+
+  it('follows a shared scale, hidden series and labelled temperature steps', () => {
+    const { container } = chart({
+      countMaximum: 480,
+      temperatureTickStep: 10,
+      series: {
+        polyps: true,
+        ephyrae: false,
+        temperature: true,
+        movements: true,
+      },
+    });
+    const values = [
+      ...container.querySelectorAll('.bio-trend-value-label'),
+    ].map((item) => item.textContent ?? '');
+
+    expect(values).toContain('500');
+    expect(
+      values
+        .filter((text) => text.endsWith('°C'))
+        .every((text) => /^(0|10|20|30|40) °C$/.test(text)),
+    ).toBe(true);
+    expect(
+      container.querySelectorAll('.bio-trend-dot.is-polyps').length,
+    ).toBeGreaterThan(0);
+    expect(
+      container.querySelectorAll('.bio-trend-dot.is-ephyrae'),
+    ).toHaveLength(0);
+    expect(container.querySelector('.bio-trend-legend--footer')).toBeNull();
+  });
+
+  it('picks a subculture from its diamond or the keyboard, never from its line', async () => {
+    const onPickEvent = vi.fn();
+    const { container } = chart({ onPickEvent, pickedEventId: 'sub-1' });
+    const marker = container.querySelector(
+      '.bio-trend-event.is-subculture',
+    ) as SVGGElement;
+
+    expect(marker.getAttribute('aria-pressed')).toBe('true');
+    expect(marker.classList.contains('is-picked')).toBe(true);
+    fireEvent.click(marker.querySelector('.bio-trend-event-line') as Element);
+    expect(onPickEvent).not.toHaveBeenCalled();
+    fireEvent.click(marker.querySelector('.bio-trend-event-pick') as Element);
+    fireEvent.keyDown(marker, { key: 'Enter' });
+    fireEvent.keyDown(marker, { key: ' ' });
+    expect(onPickEvent.mock.calls).toEqual([['sub-1'], ['sub-1'], ['sub-1']]);
+  });
+
+  it('gives close diamonds separate rows and targets', () => {
+    const onPickEvent = vi.fn();
+    const { container } = chart({
+      onPickEvent,
+      events: [subculture, { ...subculture, id: 'sub-2', date: '2026-01-13' }],
+      startDate: '2025-01-01',
+    });
+    const [first, second] = [
+      ...container.querySelectorAll('.bio-trend-event.is-subculture'),
+    ].map((marker) => marker.querySelector('.bio-trend-event-pick') as Element);
+    const firstTop = Number(first.getAttribute('y'));
+    const secondTop = Number(second.getAttribute('y'));
+    const [upper, lower] =
+      firstTop < secondTop ? [first, second] : [second, first];
+
+    // The rows do not overlap, so each diamond keeps its own target.
+    expect(
+      Number(upper.getAttribute('y')) + Number(upper.getAttribute('height')),
+    ).toBeLessThanOrEqual(Number(lower.getAttribute('y')));
+    // Neither line hit area reaches the diamond rows.
+    for (const line of container.querySelectorAll(
+      '.bio-trend-event.is-subculture .bio-trend-event-hit-area',
+    ))
+      expect(Number(line.getAttribute('y1'))).toBeGreaterThanOrEqual(
+        Number(lower.getAttribute('y')) + Number(lower.getAttribute('height')),
+      );
+    fireEvent.click(first);
+    fireEvent.click(second);
+    expect(onPickEvent.mock.calls).toEqual([['sub-1'], ['sub-2']]);
+  });
+
+  it('shows no detail for the selected diamond, by mouse, touch or keyboard', () => {
+    const tooltip = (root: HTMLElement) =>
+      root.querySelector('.bio-trend-tooltip');
+    const events = [
+      subculture,
+      { ...subculture, id: 'sub-2', date: '2026-01-20' },
+    ];
+    const { container, rerender } = chart({
+      onPickEvent: vi.fn(),
+      pickedEventId: 'sub-1',
+      events,
+    });
+    const [picked, other] = [
+      ...container.querySelectorAll('.bio-trend-event.is-subculture'),
+    ] as SVGGElement[];
+
+    fireEvent.mouseEnter(picked);
+    expect(tooltip(container)).toBeNull();
+    fireEvent.mouseLeave(picked);
+    fireEvent.focus(picked);
+    expect(tooltip(container)).toBeNull();
+    fireEvent.blur(picked);
+    const pick = picked.querySelector('.bio-trend-event-pick') as Element;
+    fireEvent.pointerDown(pick, { pointerType: 'touch' });
+    fireEvent.mouseEnter(picked);
+    fireEvent.click(pick);
+    expect(tooltip(container)).toBeNull();
+
+    // A diamond that is not selected still explains itself.
+    fireEvent.mouseEnter(other);
+    expect(tooltip(container)?.textContent).toContain('Repiquage');
+    fireEvent.mouseLeave(other);
+    fireEvent.focus(other);
+    expect(tooltip(container)?.textContent).toContain('Repiquage');
+    fireEvent.blur(other);
+
+    // Without a selection, the same diamond shows its detail again.
+    rerender(
+      <BiologicalTrendChart
+        startDate="2026-01-01"
+        endDate="2026-01-31"
+        labels={labels}
+        measurements={measurements}
+        temperatures={temperatures}
+        events={events}
+        onPickEvent={vi.fn()}
+      />,
+    );
+    fireEvent.mouseEnter(
+      container.querySelector('.bio-trend-event.is-subculture') as Element,
+    );
+    expect(tooltip(container)).not.toBeNull();
+  });
+
+  it('selects on a touch tap without opening the tooltip under the finger', () => {
+    const onPickEvent = vi.fn();
+    const { container } = chart({ onPickEvent });
+    const pick = container.querySelector('.bio-trend-event-pick') as Element;
+
+    fireEvent.pointerDown(pick, { pointerType: 'touch' });
+    fireEvent.mouseEnter(pick.closest('.bio-trend-event') as Element);
+    fireEvent.click(pick);
+
+    expect(onPickEvent).toHaveBeenCalledWith('sub-1');
+    expect(container.querySelector('.bio-trend-tooltip.is-pinned')).toBeNull();
+  });
+});

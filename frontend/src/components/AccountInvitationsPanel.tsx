@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { AccountInvitation } from '../types';
-import type { Translator } from '../i18n';
+import type { Language, Translator } from '../i18n';
 import {
   formatInvitationCountdown,
+  getInvitationEmailLanguageLabel,
   getInvitationRowClassName,
   getInvitationView,
   getServerClockOffset,
+  INVITATION_EMAIL_LANGUAGES,
   type InvitationsSnapshot,
   needsExpiryRevalidation,
+  resolveInvitationEmailLanguage,
   runInvitationRevalidation,
 } from '../utils/accountInvitations';
+import memberTableStyles from './MemberTable.module.css';
+import styles from './AccountInvitationsPanel.module.css';
 
 export type { InvitationsSnapshot };
 
@@ -25,6 +30,8 @@ export function AccountInvitationsTable({
   serverNowMs,
   busyIds,
   feedback,
+  selectedLanguages,
+  onSelectLanguage,
   getDisplayName,
   onResend,
   t,
@@ -33,12 +40,16 @@ export function AccountInvitationsTable({
   serverNowMs: number;
   busyIds: ReadonlySet<number>;
   feedback: { id: number; tone: 'positive' | 'negative' } | null;
+  selectedLanguages?: Readonly<Record<number, Language>>;
+  onSelectLanguage?: (invitationId: number, language: Language) => void;
   getDisplayName: (invitation: AccountInvitation) => string;
-  onResend: (invitation: AccountInvitation) => void;
+  onResend: (invitation: AccountInvitation, emailLanguage: Language) => void;
   t: Translator;
 }) {
   return (
-    <div className="member-table-shell">
+    <div
+      className={`member-table-shell ${memberTableStyles.root} ${styles.root}`}
+    >
       <table className="member-table invitation-table">
         <thead>
           <tr>
@@ -46,6 +57,7 @@ export function AccountInvitationsTable({
             <th scope="col">{t('commonMembershipRole')}</th>
             <th scope="col">{t('commonStatus')}</th>
             <th scope="col">{t('manageColValidity')}</th>
+            <th scope="col">{t('manageInvitationEmailLanguage')}</th>
             <th scope="col" className="member-action-heading" />
           </tr>
         </thead>
@@ -55,6 +67,11 @@ export function AccountInvitationsTable({
             const name = getDisplayName(invitation);
             const isExpired = view.status === 'expired';
             const isBusy = busyIds.has(invitation.id);
+            const storedLanguage = resolveInvitationEmailLanguage(
+              invitation.email_language,
+            );
+            const chosenLanguage =
+              selectedLanguages?.[invitation.id] ?? storedLanguage;
             return (
               <tr
                 key={invitation.id}
@@ -96,6 +113,32 @@ export function AccountInvitationsTable({
                     <span aria-hidden="true">-</span>
                   )}
                 </td>
+                <td className="invitation-language">
+                  {invitation.can_resend ? (
+                    <select
+                      className="invitation-language-select"
+                      aria-label={`${t('manageInvitationEmailLanguageFor')} ${name}`}
+                      value={chosenLanguage}
+                      disabled={isBusy}
+                      onChange={(event) =>
+                        onSelectLanguage?.(
+                          invitation.id,
+                          resolveInvitationEmailLanguage(event.target.value),
+                        )
+                      }
+                    >
+                      {INVITATION_EMAIL_LANGUAGES.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {t(option.labelKey)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="invitation-language-value">
+                      {getInvitationEmailLanguageLabel(storedLanguage, t)}
+                    </span>
+                  )}
+                </td>
                 <td className="member-action-cell">
                   {invitation.can_resend ? (
                     <button
@@ -105,7 +148,7 @@ export function AccountInvitationsTable({
                       aria-disabled={isBusy}
                       aria-busy={isBusy}
                       onClick={() => {
-                        if (!isBusy) onResend(invitation);
+                        if (!isBusy) onResend(invitation, chosenLanguage);
                       }}
                     >
                       {isBusy
@@ -136,7 +179,7 @@ export default function AccountInvitationsPanel({
   busyIds: ReadonlySet<number>;
   feedback: { id: number; tone: 'positive' | 'negative' } | null;
   getDisplayName: (invitation: AccountInvitation) => string;
-  onResend: (invitation: AccountInvitation) => void;
+  onResend: (invitation: AccountInvitation, emailLanguage: Language) => void;
   // Resolves true when fresh backend state was applied.
   onRevalidate: () => Promise<boolean>;
   t: Translator;
@@ -144,6 +187,9 @@ export default function AccountInvitationsPanel({
   const { invitations, serverTime, receivedAtMs } = snapshot;
   const offsetMs = getServerClockOffset(serverTime, receivedAtMs);
   const [localNowMs, setLocalNowMs] = useState(() => Date.now());
+  const [draftLanguages, setDraftLanguages] = useState<
+    Record<number, { base: Language; selected: Language }>
+  >({});
   const serverNowMs = localNowMs + offsetMs;
   const hasPending = invitations.some(
     (invitation) =>
@@ -182,12 +228,34 @@ export default function AccountInvitationsPanel({
     };
   }, [needsRevalidation, snapshot]);
 
+  const selectedLanguages: Record<number, Language> = {};
+  for (const invitation of invitations) {
+    const stored = resolveInvitationEmailLanguage(invitation.email_language);
+    const draft = draftLanguages[invitation.id];
+    selectedLanguages[invitation.id] =
+      invitation.can_resend && draft && draft.base === stored
+        ? draft.selected
+        : stored;
+  }
+
+  function handleSelectLanguage(invitationId: number, language: Language) {
+    const invitation = invitations.find((item) => item.id === invitationId);
+    if (!invitation?.can_resend) return;
+    const stored = resolveInvitationEmailLanguage(invitation.email_language);
+    setDraftLanguages((current) => ({
+      ...current,
+      [invitationId]: { base: stored, selected: language },
+    }));
+  }
+
   return (
     <AccountInvitationsTable
       invitations={invitations}
       serverNowMs={serverNowMs}
       busyIds={busyIds}
       feedback={feedback}
+      selectedLanguages={selectedLanguages}
+      onSelectLanguage={handleSelectLanguage}
       getDisplayName={getDisplayName}
       onResend={onResend}
       t={t}

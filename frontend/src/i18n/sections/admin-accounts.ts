@@ -124,6 +124,31 @@ export const adminAccounts = {
     en: 'Last name',
     ja: '姓',
   },
+  manageInvitationEmailLanguage: {
+    fr: 'Langue de l’e-mail',
+    en: 'Email language',
+    ja: 'メールの言語',
+  },
+  manageInvitationEmailLanguageEn: {
+    fr: 'English',
+    en: 'English',
+    ja: 'English',
+  },
+  manageInvitationEmailLanguageFor: {
+    fr: 'Langue de l’e-mail pour',
+    en: 'Email language for',
+    ja: 'メールの言語',
+  },
+  manageInvitationEmailLanguageFr: {
+    fr: 'Français',
+    en: 'Français',
+    ja: 'Français',
+  },
+  manageInvitationEmailLanguageJa: {
+    fr: '日本語',
+    en: '日本語',
+    ja: '日本語',
+  },
   manageInvitationExpired: {
     fr: 'Expirée',
     en: 'Expired',

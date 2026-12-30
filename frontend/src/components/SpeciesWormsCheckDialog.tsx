@@ -16,6 +16,8 @@ import { fillTemplate } from '../utils/template';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
 import styles from './SpeciesWormsCheckDialog.module.css';
+import dialogStyles from './SpeciesDialog.module.css';
+import feedbackStyles from './SpeciesFeedback.module.css';
 
 type Problem = {
   message: string;
@@ -50,6 +52,7 @@ export default function SpeciesWormsCheckDialog({
   onClose,
   onApplied,
   onReload,
+  onOpenCodeChange,
 }: {
   profileId: number;
   t: Translator;
@@ -57,6 +60,11 @@ export default function SpeciesWormsCheckDialog({
   // The name changed: the caller rereads the species when the dialog closes.
   onApplied: (profile: InstitutionSpecies) => void;
   onReload: () => void;
+  // Optional desktop-admin handoff to preview a suggested AAA code change.
+  onOpenCodeChange?: (
+    profile: InstitutionSpecies,
+    proposedCode: string,
+  ) => void;
 }) {
   const [state, setState] = useState<DialogState>({ status: 'checking' });
   const applied = state.status === 'applied' ? state.applied : null;
@@ -218,7 +226,7 @@ export default function SpeciesWormsCheckDialog({
         <section
           ref={dialogRef}
           aria-busy={isBusy || state.status === 'checking'}
-          className="box-dialog species-form-dialog"
+          className={`box-dialog species-form-dialog ${dialogStyles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -285,32 +293,54 @@ export default function SpeciesWormsCheckDialog({
               ) : null}
 
               {applied ? (
-                <div className="species-detail-message" role="status">
+                <div
+                  className={`species-detail-message ${feedbackStyles.root}`}
+                  role="status"
+                >
                   <p>
                     {fillTemplate(t('speciesWormsUpdated'), {
                       name: previous?.scientific_name ?? '',
                     })}
                   </p>
                   {suggestion ? (
-                    <p>
-                      {fillTemplate(
-                        t(
-                          suggestion.feasible
-                            ? 'speciesWormsCodeSuggestion'
-                            : 'speciesWormsCodeSuggestionBlocked',
-                        ),
-                        {
-                          code: suggestion.current_code,
-                          proposed: suggestion.proposed_code,
-                        },
-                      )}
-                    </p>
+                    <>
+                      <p>
+                        {fillTemplate(
+                          t(
+                            suggestion.feasible
+                              ? 'speciesWormsCodeSuggestion'
+                              : 'speciesWormsCodeSuggestionBlocked',
+                          ),
+                          {
+                            code: suggestion.current_code,
+                            proposed: suggestion.proposed_code,
+                          },
+                        )}
+                      </p>
+                      {onOpenCodeChange ? (
+                        <button
+                          className={`secondary-button ${styles.suggestionAction}`}
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            onOpenCodeChange(applied, suggestion.proposed_code)
+                          }
+                        >
+                          {fillTemplate(t('speciesCodeChangeWormsAction'), {
+                            code: suggestion.proposed_code,
+                          })}
+                        </button>
+                      ) : null}
+                    </>
                   ) : null}
                 </div>
               ) : null}
 
               {state.status === 'problem' ? (
-                <div className="species-admin-notice is-error" role="alert">
+                <div
+                  className={`species-admin-notice is-error ${feedbackStyles.root}`}
+                  role="alert"
+                >
                   <p>{state.problem.message}</p>
                   {state.problem.action ? (
                     <button

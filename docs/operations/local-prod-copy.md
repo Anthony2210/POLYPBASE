@@ -360,6 +360,7 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `AccountInvitation` (all rows) | Deleted (invalidates invitation tokens) |
 | `AuthenticationThrottle` (all rows) | Deleted (hashes of IP or email identifiers) |
 | `AutomaticBoxCreationRequest` (all rows) | Deleted (resume token digests, free-text intent) |
+| `UserProfilePhoto` (all rows) | Deleted (profile JPEGs, version identifiers, and visibility preferences) |
 | `OrganizationMembership`, `UserPreference` | Kept (roles, flags, language) |
 | `Organization.contact_email` | Replaced with `org-<pk>@example.invalid` |
 | `Organization.notes` | Cleared |
@@ -377,6 +378,7 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `BoxLineage.notes` | Cleared |
 | `BoxTransfer.notes` | Cleared |
 | `HistoricalBoxMovement.notes` | Cleared |
+| `ReconstructedBoxMovement.evidence` | Copied source box labels and spreadsheet payloads cleared; structured transition facts, source references and temperatures kept |
 | `BoxHistoryRevision.author_label` | Replaced with `user-<author_identifier>` (user triggers suspended) |
 | `BoxDnaValidation.evidence_url` | Replaced with `https://example.invalid/dna-evidence` |
 | `BiologicalMeasurement.notes` | Cleared |

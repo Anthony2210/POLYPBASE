@@ -6,8 +6,9 @@ import useMutationDialog from '../hooks/useMutationDialog';
 import BoxDialogIdentity from './BoxDialogIdentity';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
-import './box-utility-dialogs.css';
+import surfaceStyles from './DialogSurface.module.css';
 import styles from './MoveBoxModal.module.css';
+import layoutStyles from './MoveDialogLayout.module.css';
 
 type Props = {
   box: BoxItem | BoxDetail;
@@ -77,7 +78,7 @@ export default function MoveBoxModal({
           ref={dialogRef}
           tabIndex={-1}
           aria-busy={isBusy}
-          className={`move-modal box-dialog box-dialog--move ${styles.dialog}`}
+          className={`move-modal box-dialog box-dialog--move ${surfaceStyles.root} ${layoutStyles.root} ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="move-title"

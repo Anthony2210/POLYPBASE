@@ -27,9 +27,10 @@ import {
   type BoxDetailsRow,
 } from '../utils/boxDetailsHistory';
 import { formatDisplayDate, formatDisplayDateTime } from '../utils/dateFormat';
+import type { InactiveStatusRepairEvent } from '../utils/inactiveStatusRepair';
 import styles from './BoxDetailsHistory.module.css';
 import FilterBar from './FilterBar';
-import { RowActionMenu } from './RowActionMenu';
+import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 import { EmptyState, InlineError, LoadingState } from './states';
 import { TextPopover } from './TextPopover';
 
@@ -48,6 +49,14 @@ type CorrectMovement = (
   movementId: number,
   returnFocus: HTMLButtonElement,
 ) => void;
+type RemoveMovement = (
+  movementId: number,
+  returnFocus: HTMLButtonElement,
+) => void;
+type RepairStatus = (
+  event: InactiveStatusRepairEvent,
+  returnFocus: HTMLButtonElement,
+) => void;
 
 export default function BoxDetailsHistory({
   history,
@@ -58,6 +67,9 @@ export default function BoxDetailsHistory({
   timeline,
   correctableMovementIds,
   onCorrectMovement,
+  onRemoveMovement,
+  repairs,
+  onRepairStatus,
   onSelectBox,
 }: {
   history: BoxHistoryState;
@@ -68,6 +80,11 @@ export default function BoxDetailsHistory({
   timeline?: readonly BiologicalTimelineEntry[];
   correctableMovementIds?: readonly number[];
   onCorrectMovement?: CorrectMovement;
+  /** Offered to Admins on desktop only; the server previews and decides. */
+  onRemoveMovement?: RemoveMovement;
+  /** Repairs the server lists now; only an Admin on desktop receives them. */
+  repairs?: readonly InactiveStatusRepairEvent[];
+  onRepairStatus?: RepairStatus;
   onSelectBox: OpenBox;
 }) {
   const t = useMemo(() => createTranslator(language), [language]);
@@ -86,6 +103,15 @@ export default function BoxDetailsHistory({
   const [author, setAuthor] = useState('');
   const [year, setYear] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const repairsByAudit = useMemo(
+    () =>
+      new Map(
+        onRepairStatus
+          ? (repairs ?? []).map((event) => [event.audit_id, event])
+          : [],
+      ),
+    [repairs, onRepairStatus],
+  );
   const rows = useMemo(
     () =>
       buildBoxDetailsRows({
@@ -96,8 +122,18 @@ export default function BoxDetailsHistory({
         locations,
         language,
         t,
+        repairs: repairsByAudit,
       }),
-    [measurements, timeline, incoming, history, locations, language, t],
+    [
+      measurements,
+      timeline,
+      incoming,
+      history,
+      locations,
+      language,
+      t,
+      repairsByAudit,
+    ],
   );
   const authors = [
     ...new Set(rows.map((row) => row.author).filter(Boolean)),
@@ -264,6 +300,17 @@ export default function BoxDetailsHistory({
                 ? onCorrectMovement
                 : undefined
             }
+            onRemove={
+              row.kind === 'move' && row.removalId != null
+                ? onRemoveMovement
+                : undefined
+            }
+            repair={
+              row.kind === 'move' && row.repairAuditId != null
+                ? repairsByAudit.get(row.repairAuditId)
+                : undefined
+            }
+            onRepair={onRepairStatus}
           />
         ))}
       </div>
@@ -310,6 +357,9 @@ function HistoryRow({
   t,
   onSelectBox,
   onCorrect,
+  onRemove,
+  repair,
+  onRepair,
 }: {
   row: BoxDetailsRow;
   counts: string[];
@@ -317,11 +367,31 @@ function HistoryRow({
   t: Translator;
   onSelectBox: OpenBox;
   onCorrect?: CorrectMovement;
+  onRemove?: RemoveMovement;
+  repair?: InactiveStatusRepairEvent;
+  onRepair?: RepairStatus;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const note = row.note.trim();
 
   const record = row.kind === 'record' ? row.record : null;
+  const actions: RowActionMenuItem<'correct' | 'remove' | 'repair'>[] = [
+    ...(row.kind === 'move' && row.correctionId != null && onCorrect
+      ? [{ action: 'correct' as const, label: t('boxDetailsCorrectMove') }]
+      : []),
+    ...(row.kind === 'move' && row.removalId != null && onRemove
+      ? [
+          {
+            action: 'remove' as const,
+            label: t('movementRemovalAction'),
+            danger: true,
+          },
+        ]
+      : []),
+    ...(repair && onRepair
+      ? [{ action: 'repair' as const, label: t('boxLifecycleRepairAction') }]
+      : []),
+  ];
   const salinityValue = record?.salinity_psu?.trim();
   const salinity =
     salinityValue && Number.isFinite(Number(salinityValue))
@@ -347,8 +417,7 @@ function HistoryRow({
         <span className={styles.phoneEvent} aria-hidden="true">
           <span className={styles.record}>
             {row.kind === 'move'
-              ? row.eventKind === 'deactivation' ||
-                row.eventKind === 'reactivation'
+              ? isLifecycleTitle(row)
                 ? row.eventLabel
                 : t('movementEvent')
               : row.kind === 'subculture'
@@ -414,16 +483,29 @@ function HistoryRow({
           ) : null}
         </span>
         <span className={styles.actionSlot}>
-          {row.kind === 'move' && row.correctionId != null && onCorrect ? (
+          {actions.length ? (
             <RowActionMenu
               compact
               ariaLabel={t('boxHeaderMoreActions')}
-              actions={[
-                { action: 'correct', label: t('boxDetailsCorrectMove') },
-              ]}
+              actions={actions}
               triggerRef={trigger}
-              onAction={() => {
-                if (trigger.current && row.correctionId != null)
+              onAction={(action) => {
+                if (!trigger.current) return;
+                if (action === 'repair' && repair && onRepair)
+                  onRepair(repair, trigger.current);
+                else if (
+                  action === 'remove' &&
+                  onRemove &&
+                  row.kind === 'move' &&
+                  row.removalId != null
+                )
+                  onRemove(row.removalId, trigger.current);
+                else if (
+                  action === 'correct' &&
+                  onCorrect &&
+                  row.kind === 'move' &&
+                  row.correctionId != null
+                )
                   onCorrect(row.correctionId, trigger.current);
               }}
             />
@@ -436,13 +518,21 @@ function HistoryRow({
   );
 }
 
+/** Lifecycle rows name their event instead of the generic movement word. */
+function isLifecycleTitle(row: Extract<BoxDetailsRow, { kind: 'move' }>) {
+  return (
+    row.eventKind === 'deactivation' ||
+    row.eventKind === 'reactivation' ||
+    (row.eventKind === 'qualification' && row.repairAuditId != null)
+  );
+}
+
 function movementAccessibleLabel(
   row: Extract<BoxDetailsRow, { kind: 'move' }>,
   t: Translator,
 ) {
   const eventWord = t('movementEvent');
-  const lifecycle =
-    row.eventKind === 'deactivation' || row.eventKind === 'reactivation';
+  const lifecycle = isLifecycleTitle(row);
   const title = lifecycle ? row.eventLabel : eventWord;
   const specific =
     !lifecycle && row.eventLabel !== eventWord ? `${row.eventLabel} ` : '';
@@ -502,8 +592,7 @@ function MovementSummary({
   t: Translator;
 }) {
   const eventWord = t('movementEvent');
-  const lifecycle =
-    row.eventKind === 'deactivation' || row.eventKind === 'reactivation';
+  const lifecycle = isLifecycleTitle(row);
   const title = lifecycle ? row.eventLabel : eventWord;
   const specificLabel =
     !lifecycle && row.eventLabel !== eventWord ? row.eventLabel : null;

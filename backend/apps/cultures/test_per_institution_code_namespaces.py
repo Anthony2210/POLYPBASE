@@ -92,13 +92,13 @@ from .test_box_donation_steps import (
     handover_url,
 )
 
-BEFORE_CULTURES = ("cultures", "0037_box_donation_proposal_steps")
-AFTER_CULTURES = ("cultures", "0038_per_institution_code_namespaces")
+BEFORE_CULTURES = ("cultures", "0038_reconstructed_movements")
+AFTER_CULTURES = ("cultures", "0039_per_institution_code_namespaces")
 BEFORE_TAXONOMY = ("taxonomy", "0018_strain_revision")
 AFTER_TAXONOMY = ("taxonomy", "0019_per_institution_strain_code_namespace")
 _ALIAS_MIGRATION = import_module("apps.cultures.migrations.0023_box_local_id_alias")
 _NAMESPACE_MIGRATION = import_module(
-    "apps.cultures.migrations.0038_per_institution_code_namespaces"
+    "apps.cultures.migrations.0039_per_institution_code_namespaces"
 )
 _TAXONOMY_MIGRATION = import_module(
     "apps.taxonomy.migrations.0019_per_institution_strain_code_namespace"
@@ -861,7 +861,7 @@ class PerInstitutionCodeNamespacesMigrationTests(
             set(AfterTag.objects.values_list("organization_id", "code")),
             {(org.pk, "QR-MIG-1"), (org.pk, "QR-ZONE-1")},
         )
-        # 0036's transferred_box_has_no_location constraint / SQLite triggers survive 0038 forward.
+        # 0036's transferred_box_has_no_location constraint / SQLite triggers survive 0039 forward.
         self._assert_transferred_location_guard_active(
             AfterBox,
             box.pk,
@@ -870,7 +870,7 @@ class PerInstitutionCodeNamespacesMigrationTests(
             zone_id=zone.pk,
         )
 
-        # Single-institution data reverses cleanly back to 0037 + 0018.
+        # Single-institution data reverses cleanly back to 0038 + 0018.
         reverted_apps = self.migrate_to(
             cultures=BEFORE_CULTURES, taxonomy=BEFORE_TAXONOMY
         )
@@ -885,7 +885,7 @@ class PerInstitutionCodeNamespacesMigrationTests(
         self.assertEqual(
             reverted_apps.get_model("cultures", "IdentificationTag").objects.count(), 2
         )
-        # 0036's transferred_box_has_no_location constraint / SQLite triggers survive 0038 reverse.
+        # 0036's transferred_box_has_no_location constraint / SQLite triggers survive 0039 reverse.
         self._assert_transferred_location_guard_active(
             RevertedBox,
             box.pk,
@@ -1083,7 +1083,7 @@ class PerInstitutionCodeNamespacesMigrationTests(
             ),
         }
 
-    def test_0037_donation_steps_survive_0038_forward_and_reverse(self):
+    def test_0037_donation_steps_survive_0039_forward_and_reverse(self):
         before_apps = self.migrate_to(cultures=BEFORE_CULTURES)
         _, destination, _, proposals = self._seed_donation_steps(before_apps)
         before = self._donation_snapshot(before_apps)
@@ -1412,7 +1412,7 @@ class PerInstitutionCodeNamespacesPostgresTests(
             "rows": rows,
         }
 
-    def _seed_single_org_cultures_data(self, apps, *, pre_0038):
+    def _seed_single_org_cultures_data(self, apps, *, pre_0039):
         Org = apps.get_model("organizations", "Organization")
         SpeciesModel = apps.get_model("taxonomy", "Species")
         StrainModel = apps.get_model("taxonomy", "Strain")
@@ -1437,7 +1437,7 @@ class PerInstitutionCodeNamespacesPostgresTests(
             box_number="001",
             volume_liters=0,
         )
-        if pre_0038:
+        if pre_0039:
             AliasModel.objects.create(box=box, code="ATM-ALIAS-1.001")
             NamespaceModel.objects.create(namespace="ATM-LAB-1", high_water=4)
             NamespaceModel.objects.create(namespace="ATM-OLD-1", high_water=2)
@@ -1846,7 +1846,7 @@ class PerInstitutionCodeNamespacesPostgresTests(
             "functions": functions,
         }
 
-    def test_cultures_0038_and_taxonomy_0019_reverse_restores_complete_catalog(self):
+    def test_cultures_0039_and_taxonomy_0019_reverse_restores_complete_catalog(self):
         self.migrate_to(cultures=BEFORE_CULTURES, taxonomy=BEFORE_TAXONOMY)
         before = self._catalog()
         self.migrate_to(cultures=AFTER_CULTURES, taxonomy=AFTER_TAXONOMY)
@@ -1993,9 +1993,9 @@ class PerInstitutionCodeNamespacesPostgresTests(
         )
         self.assertEqual(self._pg_snapshot(("taxonomy_strain",)), before_rev)
 
-    def test_cultures_0038_atomic_forward_failure_and_restart(self):
+    def test_cultures_0039_atomic_forward_failure_and_restart(self):
         before_apps = self.migrate_to(cultures=BEFORE_CULTURES)
-        org, box = self._seed_single_org_cultures_data(before_apps, pre_0038=True)
+        org, box = self._seed_single_org_cultures_data(before_apps, pre_0039=True)
         before = self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True)
 
         data_op = _find_run_python(
@@ -2008,7 +2008,7 @@ class PerInstitutionCodeNamespacesPostgresTests(
                 "code",
                 self._fail_after(
                     _NAMESPACE_MIGRATION.migrate_box_code_namespace_forward,
-                    "after cultures.0038 namespace backfill",
+                    "after cultures.0039 namespace backfill",
                 ),
             ),
             self.assertRaises(_InjectedMigrationFailure),
@@ -2029,7 +2029,7 @@ class PerInstitutionCodeNamespacesPostgresTests(
                 "code",
                 self._fail_after(
                     _NAMESPACE_MIGRATION._install_scoped_guards,
-                    "after cultures.0038 constraints and guards",
+                    "after cultures.0039 constraints and guards",
                 ),
             ),
             self.assertRaises(_InjectedMigrationFailure),
@@ -2069,9 +2069,9 @@ class PerInstitutionCodeNamespacesPostgresTests(
             2,
         )
 
-    def test_cultures_0038_atomic_reverse_failure_and_restart(self):
+    def test_cultures_0039_atomic_reverse_failure_and_restart(self):
         after_apps = self.migrate_to(cultures=AFTER_CULTURES)
-        self._seed_single_org_cultures_data(after_apps, pre_0038=False)
+        self._seed_single_org_cultures_data(after_apps, pre_0039=False)
         before = self._pg_snapshot(_CULTURES_MIGRATION_TABLES, include_guard_procs=True)
 
         data_op = _find_run_python(
@@ -2084,7 +2084,7 @@ class PerInstitutionCodeNamespacesPostgresTests(
                 "reverse_code",
                 self._fail_after(
                     _NAMESPACE_MIGRATION.refuse_lossy_reverse,
-                    "after cultures.0038 reverse data check",
+                    "after cultures.0039 reverse data check",
                 ),
             ),
             self.assertRaises(_InjectedMigrationFailure),
@@ -2105,7 +2105,7 @@ class PerInstitutionCodeNamespacesPostgresTests(
                 "reverse_code",
                 self._fail_after(
                     _NAMESPACE_MIGRATION.migrate_box_global_code_reverse,
-                    "after cultures.0038 reverse constraints",
+                    "after cultures.0039 reverse constraints",
                 ),
             ),
             self.assertRaises(_InjectedMigrationFailure),
@@ -2131,9 +2131,9 @@ class PerInstitutionCodeNamespacesPostgresTests(
             reverted_apps.get_model("cultures", "IdentificationTag").objects.count(), 2
         )
 
-    def test_cultures_0038_locked_table_fails_quickly_forward_and_reverse(self):
+    def test_cultures_0039_locked_table_fails_quickly_forward_and_reverse(self):
         before_apps = self.migrate_to(cultures=BEFORE_CULTURES)
-        self._seed_single_org_cultures_data(before_apps, pre_0038=True)
+        self._seed_single_org_cultures_data(before_apps, pre_0039=True)
         before_fwd = self._pg_snapshot(
             _CULTURES_MIGRATION_TABLES, include_guard_procs=True
         )

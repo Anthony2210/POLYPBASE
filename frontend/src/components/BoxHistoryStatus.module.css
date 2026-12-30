@@ -1,0 +1,31 @@
+@layer pages {
+  .status {
+    display: grid;
+    min-height: 180px;
+    padding: var(--space-5);
+    place-items: center;
+    color: var(--color-muted);
+    text-align: center;
+    border: 1px dashed var(--color-line-strong);
+    border-radius: var(--radius-md);
+  }
+
+  .status:global(.is-error) {
+    color: var(--color-danger-hover);
+    background: var(--color-danger-soft);
+    border-color: var(--color-danger);
+  }
+  .status p {
+    margin: 0;
+  }
+
+  .status button {
+    min-height: 38px;
+    padding-inline: var(--space-3);
+    color: inherit;
+    font-weight: var(--font-weight-bold);
+    background: var(--color-surface);
+    border: 1px solid currentColor;
+    border-radius: var(--radius-sm);
+  }
+}

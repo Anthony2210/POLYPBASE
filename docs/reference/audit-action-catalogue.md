@@ -61,6 +61,11 @@ departure change distinguishes previously stored links, links proved before
 the split, and the persisted links after it. These
 internal details are not public journal facts, and previous audits are unchanged.
 
+`reconstructed_movements_imported` records the successful institution import
+once, with its receipt ID, policy, fingerprint and aggregate counts. It has no
+public facts and stays out of both journals, including the legacy endpoints.
+Replay and failed applies do not create an audit row.
+
 For `institution_species_updated`, use only the allowlisted scientific-name
 and AphiaID pairs from `metadata.changes`. The name-only variant takes its two
 labels from the recorded pair; AphiaID-only variants distinguish linking,

@@ -24,7 +24,10 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_movement_week_correction",
     "apps.cultures.test_movement_removals",
     "apps.cultures.test_movement_removal_history",
+    "apps.cultures.test_admin_movement_removals",
     "apps.cultures.test_historical_movements_postgres_ci",
+    "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementImportPostgresTests",
+    "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",
     "apps.cultures.test_overview_history.OverviewHistoryTests."
@@ -38,24 +41,58 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_box_detail_organization_scoping",
     "apps.cultures.test_zone_visibility_audit",
     "apps.cultures.test_zone_visibility_projections",
+    "apps.cultures.test_box_inventory_ordering",
+    "apps.cultures.test_box_inventory_performance",
     "apps.cultures.test_zone_summary_api",
     "apps.cultures.test_zone_history_api",
     "apps.cultures.test_box_strain_names",
     "apps.exports.test_zone_visibility",
 )
-MOVEMENT_INSERTION_REQUIRED = {
-    f"{MOVEMENT_LABELS[0]}.MovementInsertionPostgresTests.{method}"
-    for method in (
-        "test_two_insertions_with_one_revision_only_commit_once",
-        "test_add_column_forward_is_no_rewrite_and_reverse_preserves_history",
-    )
-} | {
-    f"{MOVEMENT_LABELS[1]}.MovementWeekCorrectionPostgresTests.{method}"
-    for method in (
-        "test_two_corrections_into_the_same_free_week_commit_once",
-        "test_correction_racing_an_insertion_into_the_same_week",
-    )
-}
+MOVEMENT_INSERTION_REQUIRED = (
+    {
+        f"{MOVEMENT_LABELS[0]}.MovementInsertionPostgresTests.{method}"
+        for method in (
+            "test_two_insertions_with_one_revision_only_commit_once",
+            "test_add_column_forward_is_no_rewrite_and_reverse_preserves_history",
+        )
+    }
+    | {
+        f"{MOVEMENT_LABELS[1]}.MovementWeekCorrectionPostgresTests.{method}"
+        for method in (
+            "test_two_corrections_into_the_same_free_week_commit_once",
+            "test_correction_racing_an_insertion_into_the_same_week",
+        )
+    }
+    | {
+        "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementImportPostgresTests."
+        + method
+        for method in (
+            "test_concurrent_apply_commits_once_then_replays",
+            "test_apply_uses_existing_runtime_permissions",
+            "test_source_inserts_are_fenced_until_commit",
+        )
+    }
+    | {
+        "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests."
+        + method
+        for method in (
+            "test_only_new_tables_are_added_and_reversed",
+            "test_rollback_refuses_with_only_a_stored_movement",
+            "test_rollback_refuses_with_only_an_empty_import_receipt",
+        )
+    }
+    | {
+        "apps.cultures.test_admin_movement_removals.AdminMovementRemovalPostgresTests."
+        + method
+        for method in (
+            "test_two_admins_removing_the_same_movement_remove_it_once",
+            "test_two_overlapping_removals_apply_only_one",
+            "test_a_removal_racing_a_new_move",
+            "test_a_removal_racing_a_correction_of_the_next_departure",
+            "test_a_removal_racing_a_past_insertion",
+        )
+    }
+)
 BOX_LABELS = ("apps.cultures.test_box_1902_correction_v2_postgres",)
 LOCATION_BLOCK_LABELS = ("apps.cultures.test_location_blocks_postgres",)
 LOCATION_BLOCK_REQUIRED = {
@@ -78,11 +115,21 @@ PROBE_ASSIGNMENT_LABELS = (
     "apps.measurements.test_probe_assignment_api",
 )
 INSTITUTION_TIME_ZONE_CONCURRENCY = "apps.organizations.test_time_zone_postgres"
+INSTITUTION_CREATION_CONCURRENCY = (
+    "apps.organizations.test_institution_creation_postgres"
+)
 INSTITUTION_TIME_ZONE_REQUIRED = {
     f"{INSTITUTION_TIME_ZONE_CONCURRENCY}.InstitutionTimeZoneConcurrencyTests.{method}"
     for method in (
         "test_existing_row_is_locked_from_comparison_until_save",
         "test_missing_row_cannot_turn_stale_save_into_update_of_concurrent_insert",
+    )
+} | {
+    f"{INSTITUTION_CREATION_CONCURRENCY}."
+    f"InstitutionCreationPostgresConcurrencyTests.{method}"
+    for method in (
+        "test_two_concurrent_creations_with_same_name_commit_once",
+        "test_two_concurrent_creations_with_distinct_names_both_commit",
     )
 }
 ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
@@ -232,6 +279,7 @@ DONATION_STEPS_LABELS = (
     "apps.cultures.test_box_donation_migrations.BoxDonationStepsRollbackGuardPostgresTests",
     "apps.cultures.test_box_donation_steps",
     "apps.cultures.test_box_donation_postgres",
+    "apps.cultures.test_donated_box_history",
 )
 DONATION_STEPS_REQUIRED = {
     (
@@ -264,7 +312,7 @@ DONATION_STEPS_REQUIRED = {
         )
     ),
 }
-# Migrations cultures.0038 + taxonomy.0019: per-institution code namespaces;
+# Migrations cultures.0039 + taxonomy.0019: per-institution code namespaces;
 # two-institution workflows, backfill/rollback guard, and PostgreSQL triggers/concurrency.
 CODE_NAMESPACES_LABELS = (
     "apps.cultures.test_per_institution_code_namespaces",
@@ -282,7 +330,7 @@ CODE_NAMESPACES_REQUIRED = {
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
     "test_reverse_refused_when_two_institutions_share_codes",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
-    "test_0037_donation_steps_survive_0038_forward_and_reverse",
+    "test_0037_donation_steps_survive_0039_forward_and_reverse",
     f"{CODE_NAMESPACES_LABELS[0]}.SharedBoxCodeDonationRepairHistorySearchTests."
     "test_donation_repair_history_and_search_touch_only_their_own_box",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
@@ -300,7 +348,7 @@ CODE_NAMESPACES_REQUIRED = {
             "test_box_1902_apply_is_replaced_only_by_its_owner_role",
             "test_box_1902_apply_absent_is_left_absent_both_ways",
             "test_box_1902_apply_unexpected_source_is_refused_without_change",
-            "test_cultures_0038_and_taxonomy_0019_reverse_restores_complete_catalog",
+            "test_cultures_0039_and_taxonomy_0019_reverse_restores_complete_catalog",
         )
     ),
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
@@ -310,11 +358,11 @@ CODE_NAMESPACES_REQUIRED = {
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
     "test_taxonomy_0019_locked_table_fails_quickly_forward_and_reverse",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_cultures_0038_atomic_forward_failure_and_restart",
+    "test_cultures_0039_atomic_forward_failure_and_restart",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_cultures_0038_atomic_reverse_failure_and_restart",
+    "test_cultures_0039_atomic_reverse_failure_and_restart",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesPostgresTests."
-    "test_cultures_0038_locked_table_fails_quickly_forward_and_reverse",
+    "test_cultures_0039_locked_table_fails_quickly_forward_and_reverse",
     f"{CODE_NAMESPACES_LABELS[1]}.LocalIdGuardSearchPathTests."
     "test_guards_accept_valid_and_refuse_invalid_writes_under_restricted_search_path",
 }
@@ -726,6 +774,8 @@ def run(service, evidence_dir):
                         "apps.organizations.test_time_zone",
                         "apps.organizations.test_temperature_thresholds.InstitutionSettingsAPITests",
                         INSTITUTION_TIME_ZONE_CONCURRENCY,
+                        "apps.organizations.test_institution_creation",
+                        INSTITUTION_CREATION_CONCURRENCY,
                     ),
                     template=template,
                     suffix="institution_time_zone",

@@ -1,0 +1,302 @@
+/* Shared by Inventory, Species, Exchanges, Labels and location views. */
+.box-inventory-section {
+  container-type: inline-size;
+  container-name: box-inventory;
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+}
+
+.box-inventory-filters {
+  display: grid;
+  padding: 0 0 var(--space-2);
+  align-items: end;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.box-inventory-filters label {
+  min-width: 0;
+}
+
+.box-inventory-filters :is(input, select) {
+  width: 100%;
+  min-height: 36px;
+  height: 36px;
+  padding-block: var(--space-1);
+  font-size: var(--font-size-ui-082);
+  font-weight: var(--font-weight-semibold-strong);
+}
+
+.box-inventory-search-control {
+  position: relative;
+  display: block;
+}
+
+.box-inventory-search-control svg {
+  position: absolute;
+  top: 50%;
+  left: var(--space-3);
+  color: var(--color-muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.box-inventory-search-control input {
+  padding-left: 38px;
+}
+
+.box-inventory-reset-slot button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  color: var(--color-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.box-inventory-list {
+  --inventory-columns: var(--inventory-grid-columns);
+  --inventory-min-width: var(--inventory-grid-min-width);
+  min-width: 0;
+  overflow-x: auto;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.box-inventory-table-head,
+.box-inventory-row {
+  display: grid;
+  min-width: var(--inventory-min-width);
+  padding-inline: var(--space-4) var(--space-1);
+  grid-template-columns: var(--inventory-columns);
+  align-items: stretch;
+}
+
+.box-inventory-table-head {
+  min-height: 32px;
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-066);
+  font-weight: var(--font-weight-bold-strong);
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.box-inventory-table-head span {
+  display: flex;
+  padding-inline: var(--space-2);
+  align-items: center;
+}
+
+.box-inventory-row {
+  --inventory-state-color: var(--color-muted);
+  position: relative;
+  min-height: 64px;
+  border-bottom: 1px solid var(--color-line-soft);
+  box-shadow: var(--shadow-inventory-row-stripe) var(--inventory-state-color);
+}
+
+.box-inventory-row.is-alive {
+  --inventory-state-color: var(--color-success);
+}
+.box-inventory-row.is-warning {
+  --inventory-state-color: var(--color-warning);
+}
+.box-inventory-row.is-dead {
+  background: var(--color-surface-subtle);
+}
+.box-inventory-row.is-transferred {
+  --inventory-state-color: var(--color-transferred);
+  background: var(--color-surface-subtle);
+}
+.box-inventory-row:last-child {
+  border-bottom: 0;
+}
+
+.box-inventory-row-status {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-ui-056);
+  font-weight: var(--font-weight-heavy);
+  line-height: var(--line-height-single);
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  transform: translateY(-50%) rotate(180deg);
+  pointer-events: none;
+}
+
+.box-inventory-cell {
+  display: flex;
+  min-width: 0;
+  padding: var(--space-1-5) var(--space-2);
+  align-items: center;
+}
+
+.box-inventory-identity {
+  display: grid;
+  align-content: center;
+  gap: 0;
+}
+
+.box-inventory-identity
+  a:where(:not(.inventory-box-link, .box-inventory-species)) {
+  color: var(--color-primary-hover);
+  font-size: var(--font-size-ui-086);
+  font-weight: var(--font-weight-heavy);
+  font-style: italic;
+  line-height: var(--line-height-ui);
+  overflow-wrap: anywhere;
+}
+
+.box-inventory-cell a {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.box-inventory-species {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-ui-072);
+  font-style: italic;
+  line-height: var(--line-height-compact-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.box-inventory-location a {
+  color: var(--color-primary-hover);
+  font-size: var(--font-size-ui-076);
+  font-weight: var(--font-weight-bold);
+}
+
+.box-inventory-location .is-muted {
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-072);
+  line-height: var(--line-height-ui);
+}
+
+.box-inventory-dates {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+}
+
+.box-inventory-dates span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1-5);
+}
+
+.box-inventory-dates small,
+.box-inventory-counts small {
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-066);
+  line-height: var(--line-height-compact-relaxed);
+}
+
+.box-inventory-dates strong {
+  color: var(--color-ink-soft);
+  font-size: var(--font-size-ui-072);
+  text-align: right;
+  line-height: var(--line-height-compact-relaxed);
+}
+
+.box-inventory-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: var(--space-2);
+}
+
+.box-inventory-counts strong {
+  color: var(--color-data-polyps);
+  font-size: var(--font-size-ui-096);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-ui);
+}
+
+.box-inventory-no-measurement {
+  grid-column: 1 / -1;
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-068);
+  font-style: italic;
+}
+
+.box-inventory-actions {
+  justify-content: center;
+  padding: 0;
+}
+
+.box-inventory-empty {
+  display: grid;
+  min-height: 190px;
+  padding: var(--space-5);
+  place-content: center;
+  text-align: center;
+}
+
+.box-inventory-empty p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-078);
+}
+
+.box-inventory-counts > span:not(.box-inventory-no-measurement) {
+  display: grid;
+  gap: 0;
+}
+
+.box-inventory-filters label > span:first-child {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--color-muted);
+  font-size: var(--font-size-ui-062);
+  font-weight: var(--font-weight-semibold-strong);
+  line-height: var(--line-height-compact);
+}
+
+.box-inventory-row:hover {
+  background: var(--color-surface-subtle);
+}
+
+.box-inventory-reset-slot button:hover {
+  color: var(--color-primary-hover);
+  background: var(--color-primary-soft);
+}
+
+.box-inventory-counts > span:nth-child(2) strong {
+  color: var(--color-data-ephyrae-text);
+}
+
+.box-inventory-row.is-warning .box-inventory-row-status {
+  color: var(--color-warning);
+}
+.box-inventory-row.is-dead .box-inventory-row-status {
+  color: var(--color-muted);
+}
+.box-inventory-row.is-transferred .box-inventory-row-status {
+  color: var(--color-transferred);
+}
+
+.box-inventory-cell a:hover {
+  text-decoration: underline;
+}
+
+.box-inventory-row.is-dead .box-inventory-identity a {
+  color: var(--color-muted);
+}
+
+.box-inventory-section :is(a, button, input, select):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

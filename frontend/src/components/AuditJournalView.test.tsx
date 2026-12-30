@@ -114,6 +114,59 @@ beforeEach(() => {
 });
 
 describe('AuditJournalView', () => {
+  it.each(['admin', 'personal'] as const)(
+    'uses the shared search placeholder in %s mode',
+    async (mode) => {
+      vi.mocked(apiGet).mockResolvedValueOnce(makeResponse());
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode={mode}
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+      const searchInput = await screen.findByLabelText(
+        tFr('auditJournalSearchLabel'),
+      );
+      expect(searchInput.getAttribute('placeholder')).toBe(
+        tFr('auditJournalSearchPlaceholder'),
+      );
+      expect(searchInput.getAttribute('placeholder')).toBe(
+        'Boîte, espèce, note…',
+      );
+    },
+  );
+
+  it('labels measurement text as an observation and box text as a note', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({ details: { note: 'Measurement observation' } }),
+          makeEntry({
+            action_code: 'box_created',
+            group: 'boxes',
+            sentence_key: 'auditActionBoxCreatedText',
+            details: { note: 'Box note' },
+          }),
+        ],
+      }),
+    );
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+    await screen.findByText('Measurement observation');
+    expect(screen.getByText('Observation', { exact: true })).toBeTruthy();
+    expect(screen.getByText('Note', { exact: true })).toBeTruthy();
+  });
+
   it('renders admin rows with day count, author labels, box link with formerly, italic species, zero value, and DNA proof link', async () => {
     const onOpenBoxByCode = vi.fn();
     vi.mocked(apiGet).mockResolvedValueOnce(
@@ -1259,5 +1312,89 @@ describe('AuditJournalView', () => {
     const card = container.querySelector('.admin-audit-page-body');
     expect(card).toBeTruthy();
     expect(card?.querySelector('.admin-audit-stream')).toBeTruthy();
+  });
+
+  it('shows badges and person cards for active members in admin journal and keeps plain text for former or unknown authors', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            created_at: '2026-12-14T11:00:00+00:00',
+            person: {
+              name: 'Mina Member',
+              photo_url: '/api/profile/photo/synthetic-mina/',
+              member: {
+                role: 'lab_technician',
+                role_label: 'Technicien laboratoire',
+                is_responsable: false,
+                organization_name: 'Aquarium Démo',
+              },
+            },
+          }),
+          makeEntry({
+            created_at: '2026-12-14T10:30:00+00:00',
+            person: {
+              name: 'Alex Admin',
+              photo_url: null,
+              member: {
+                role: 'admin',
+                role_label: 'Administrateur',
+                is_responsable: true,
+                organization_name: 'Aquarium Démo',
+              },
+            },
+          }),
+          makeEntry({
+            created_at: '2026-12-14T09:30:00+00:00',
+            person: { name: 'Finn Former', photo_url: null },
+          }),
+          makeEntry({
+            created_at: '2026-12-14T09:00:00+00:00',
+            person: { label_key: 'auditPersonUnknownAuthor', photo_url: null },
+          }),
+        ],
+      }),
+    );
+
+    render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+
+    const minaTrigger = await screen.findByRole('button', {
+      name: 'Mina Member',
+    });
+    expect(minaTrigger.querySelector('img')?.getAttribute('src')).toBe(
+      '/api/profile/photo/synthetic-mina/',
+    );
+    fireEvent.click(minaTrigger);
+    const minaDialog = screen.getByRole('dialog', { name: 'Mina Member' });
+    expect(minaDialog.querySelector('img')?.getAttribute('src')).toBe(
+      '/api/profile/photo/synthetic-mina/',
+    );
+    expect(within(minaDialog).getByText('Technicien laboratoire')).toBeTruthy();
+    expect(within(minaDialog).getByText('Aquarium Démo')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(minaTrigger);
+
+    const alexTrigger = screen.getByRole('button', { name: 'Alex Admin' });
+    expect(alexTrigger.querySelector('img')).toBeNull();
+    expect(alexTrigger.textContent).toContain('AA');
+    fireEvent.click(alexTrigger);
+    const alexDialog = screen.getByRole('dialog', { name: 'Alex Admin' });
+    expect(within(alexDialog).getByText('Responsable')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    // Former member and unknown author stay plain text with no button or photo.
+    expect(screen.getByText('Finn Former')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Finn Former' })).toBeNull();
+    expect(screen.getByText('Auteur inconnu')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Auteur inconnu' })).toBeNull();
   });
 });

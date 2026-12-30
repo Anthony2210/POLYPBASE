@@ -1120,6 +1120,20 @@
       "source_sha256": "6f5d46afef632ad85efd97c0a1d38796250bf7d1258e1c5bd71e92a6ba4da61f"
     }
   },
+  "auditActionReconstructedMovementsImportedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0c6a2f7b6c8aea5650107b71eb142e102fa18660103e1e4ccc1260df167a468f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0c6a2f7b6c8aea5650107b71eb142e102fa18660103e1e4ccc1260df167a468f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "cf9e9bb44a5ea335fecdac56e96d79bc643e898d29fd07179b133e045a8455b7"
+    }
+  },
   "auditActionHistoricalDataRestoredText": {
     "fr": {
       "status": "ai",
@@ -3731,20 +3745,6 @@
       "source_sha256": "fd787ef3d46c9b82d8cf2130a66bf71e81435981c2a3280759e73fcefb26988c"
     }
   },
-  "auditJournalPersonalSearchPlaceholder": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "611fb172aabcb2490222511cf6005528eb7509f196fb44b53b52e769cebb64fa"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "611fb172aabcb2490222511cf6005528eb7509f196fb44b53b52e769cebb64fa"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "49937dc9c0ac2be0d75c7d897793abd86d0278c8a175ef10046dd3be84b15210"
-    }
-  },
   "auditJournalPersonalTitle": {
     "fr": {
       "status": "ai",
@@ -3818,15 +3818,15 @@
   "auditJournalSearchPlaceholder": {
     "fr": {
       "status": "ai",
-      "source_sha256": "acaacf1ba6839e69a49c11d5abe7d804e12dab18d7d3815400e0fb4e1aa81378"
+      "source_sha256": "d76f7639a06667121feddb47f8c8b913c5a78cce4437bc2348c3e5d1d62b25c2"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "acaacf1ba6839e69a49c11d5abe7d804e12dab18d7d3815400e0fb4e1aa81378"
+      "source_sha256": "d76f7639a06667121feddb47f8c8b913c5a78cce4437bc2348c3e5d1d62b25c2"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "4a825eeb1223593a773cc561b3a755be739e85296638ffbc33e652d778c9cf59"
+      "source_sha256": "be4e937646d5d8487604f9629c0e7c3e90ae46244af2254c14bcadae8bf5519f"
     }
   },
   "auditJournalShortcutsLabel": {

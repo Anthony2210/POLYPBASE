@@ -17,6 +17,7 @@ import PolypbaseIcon from './PolypbaseIcon';
 
 import { DnaEvidenceLink, isDnaEvidenceUrl } from './DnaEvidenceLink';
 import styles from './DnaValidationBadge.module.css';
+import layoutStyles from './MoveDialogLayout.module.css';
 
 export default function DnaValidationBadge({
   validation,
@@ -296,7 +297,7 @@ export default function DnaValidationBadge({
               tabIndex={-1}
               id={`${id}-editor`}
               aria-busy={busy}
-              className="box-dialog"
+              className={`box-dialog ${layoutStyles.root}`}
               role="dialog"
               aria-modal="true"
               aria-labelledby={`${id}-editor-title`}

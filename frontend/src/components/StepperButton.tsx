@@ -1,3 +1,4 @@
+import styles from './StepperButton.module.css';
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -62,9 +63,7 @@ export default function StepperButton({
   return (
     <button
       type="button"
-      className={
-        isPressed ? 'count-stepper-button is-pressed' : 'count-stepper-button'
-      }
+      className={`count-stepper-button ${styles.root}${isPressed ? ' is-pressed' : ''}`}
       aria-label={ariaLabel}
       onPointerDown={startRepeat}
       onPointerUp={clearRepeat}

@@ -1,0 +1,77 @@
+@layer components {
+  :where(.root) :global(:where(.subculture-heading)) {
+    display: flex;
+    padding: var(--space-4) var(--space-5);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.subculture-heading :is(p, h2)) {
+    margin: 0;
+  }
+
+  :where(.root) :global(.subculture-heading p) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+    font-weight: var(--font-weight-heavy);
+    text-transform: uppercase;
+  }
+
+  :where(.root) :global(.subculture-heading h2) {
+    margin-top: var(--space-half);
+    font-size: var(--font-size-ui-125);
+    font-style: italic;
+  }
+
+  :where(.root) :global(:where(.move-form)) {
+    display: grid;
+    max-height: calc(100dvh - 110px);
+    padding: var(--space-5);
+    gap: var(--space-4);
+    overflow: auto;
+  }
+
+  :where(.root) :global(.subculture-error) {
+    margin: 0;
+    color: var(--color-danger-hover);
+  }
+
+  :where(.root) :global(.subculture-actions) {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.subculture-actions button.is-primary),
+  :where(.root) :global(.move-form .subculture-actions button.is-primary) {
+    color: var(--color-on-solid);
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    :where(.root) :global(:where(.subculture-heading, .move-form)) {
+      padding-inline: var(--space-4);
+    }
+
+    :where(.root) :global(:where(.move-fields)) {
+      grid-template-columns: 1fr;
+    }
+
+    :where(.root) :global(.subculture-actions button) {
+      flex: 1;
+    }
+  }
+
+  :where(.root):global(.box-dialog .subculture-error) {
+    margin: 0;
+  }
+
+  :where(.root):global(.box-dialog .move-fields) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

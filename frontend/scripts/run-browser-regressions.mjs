@@ -6,6 +6,15 @@ import { fileURLToPath } from 'node:url';
 const required = new Set([
   'Administration header and section controls at 1440 px',
   'Administration header and section controls at 1024 px',
+  ...[900, 420].flatMap((height) =>
+    ['Suivi', 'Profil'].map(
+      (current) =>
+        `Desktop navigation stays still at 1440x${height} on ${current}`,
+    ),
+  ),
+  'Navigation shows the current Profile on tablet',
+  'Navigation shows the current Profile on phone',
+  'Profile photo menu focuses its first action with reduced motion',
   'box dialogs share a compact identity and usable controls at 1440 and 390 px',
   'Labels includes all 201 active boxes across three pages, regardless of measurement',
   'phone navigation moves a visible non-color current indicator',
@@ -30,6 +39,11 @@ const required = new Set([
   'Overview draws the reconstructed historical move like the box page',
   'a checkbox is a small mark, not a full-width 44 px field, on desktop',
   'the label hit area reaches 44 px on coarse pointers without enlarging the box',
+  'Overview heading matches the shared page-heading size across phone, tablet and desktop',
+  'SegmentedControl uses one unified style, stays still on selection change, and matches FilterBar height',
+  'SegmentedControl reaches 44 px touch targets on phone and tablet',
+  'Navigation uses label-sticker for Labels and keeps qr-scan for scanning across desktop, tablet and phone',
+  'Chromium reading comments fill the second line when clamped',
 ]);
 let summary;
 
@@ -53,6 +67,8 @@ const files = [
   fileURLToPath(
     new URL('./qa-overview-movements-browser.mjs', import.meta.url),
   ),
+  fileURLToPath(new URL('./qa-ui-consistency-browser.mjs', import.meta.url)),
+  fileURLToPath(new URL('./qa-reading-comment-browser.mjs', import.meta.url)),
 ];
 for await (const line of run({ files }).compose(observe).compose(spec())) {
   process.stdout.write(line);

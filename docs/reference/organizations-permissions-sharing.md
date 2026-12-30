@@ -28,7 +28,16 @@ Accepted limits of this design:
 
 ## Planned: institution creation
 
-Not implemented. The institution-onboarding decisions of December 22, 2026 are recorded but not built; see [DECISIONS.md](../DECISIONS.md).
+Partially implemented. The institution-onboarding decisions of December 22, 2026 are recorded in [DECISIONS.md](../DECISIONS.md). The first step—the empty-institution creation domain service (`backend/apps/organizations/institution_creation.py`), the controlled `create_institution` operator command, and the `institution_created` audit catalogue action—is implemented. The platform privilege, Responsable invitations, invitation acceptance, cancellation, screens, and per-institution box/strain code uniqueness (#236) remain planned.
+
+**Production guardrail:** `create_institution` **must not be used in production before box and strain codes become unique per institution (#236)**. Today `Box.global_code` and `Strain (species, code)` are still globally unique across institutions.
+
+Implemented foundation:
+
+- `create_institution(*, name, city, country, time_zone, actor)` validates a unique non-empty name, a non-empty city, an ISO 3166-1 alpha-2 country code from `apps.taxonomy.countries` (reusing the provenance country list), an explicit IANA time zone via `validate_institution_time_zone` (no silent `Europe/Paris` default), and an active persisted actor. It creates the empty `Organization` row and writes the `institution_created` audit row in one atomic transaction; any audit failure rolls back the creation. Nothing is copied from another institution, no membership is created, and the actor receives no access.
+- `python manage.py create_institution --name ... --city ... --country ... --time-zone ... --actor-user-id ... [--apply]` is a dry run by default, requires an active Django superuser actor, prints the created institution ID on `--apply`, and never prints personal data.
+
+Remaining planned decisions:
 
 - An invisible platform privilege "can create institutions" is granted and revoked only by a controlled command. It appears in the interface only as access to the institution creation screen, and it is held at first by two people.
 - The privilege holder creates the institution (name, city, country chosen from a list, time zone chosen once and locked) and enters the email of its future Responsable. The invitee accepts with a new or existing account and becomes Admin and Responsable. The creator gets no membership or access unless invited.
@@ -49,6 +58,8 @@ Administration > Équipe separates **Membres** and **Invitations**, now shown as
 A legacy invitation has no recorded send time: it is exposed as `expired`, with a null `expires_at`, and can be resent immediately. No date is invented; its old links are no longer accepted. The exposed invitation ID is the membership ID.
 
 Common lock order: `Organization` → `OrganizationMembership` → `AccountInvitation` → `User`. Creation, resending, membership edits, and invitation confirmation lock the institution first. Confirmation revalidates the token against the locked state before writing the password, so a link replaced while waiting fails. Confirmation through “mot de passe oublié” locks only `User` and does not require an invitation row.
+
+`AccountInvitation.email_language` stores the email language the inviter chose for that invitation: `fr`, `en`, or `ja`, the interface languages. Member creation (`POST /api/accounts/members/`) and resend accept an optional `email_language`; a value outside these codes is refused with `400` before any write. Without one (absent or `null`), creation uses English and resend keeps the stored language. Rows created before the field existed, and legacy invitations without a row, use English. Invitation responses and the list return `email_language`. The choice applies to that invitation's emails only and never changes the invitee's interface preference. The email states the same facts in each language: account created, one-time link, valid 24 hours. The copy lives in `password_emails.py`, not in the Django catalogs, because the Japanese catalog holds only reviewer-validated strings; the Japanese email is pending review. Neither the audit nor the logs record the language, address, or link.
 
 `GET /api/accounts/invitations/` and `POST /api/accounts/invitations/<id>/resend/` require an Admin in the active institution; resending an invitation for the Admin role requires a Responsable, with the check based on the current locked role. The resend operation rejects a still-valid or accepted invitation (409), sends the email within the transaction, writes a “Member invitation resent” `UPDATE` audit entry with no link or token, and responds using the mutation state. No response or audit entry exposes a UID, token, or link.
 
@@ -144,24 +155,47 @@ in the same transaction as the save. If the row is absent, a save that allows
 insertion can only insert, never overwrite a concurrent insert.
 
 Only the institution creation privilege holder chooses it at creation
-(December 22, 2026 decision); until institution creation exists, new
-institutions get Europe/Paris. The institution creation flow is a separate
-project. `import_bdd_csv` and
-`seed_demo_data` use the validated default on creation and preserve the stored
-value on reuse. The
-registered Django `OrganizationAdmin` uses the same default and records it in
-its standard addition log if mounted; it is not routed by the application.
+(December 22, 2026 decision). The `create_institution` service and operator
+command require an explicit IANA time zone (never defaulting to `Europe/Paris`)
+and record an `institution_created` audit entry; do not run `create_institution`
+in production before box and strain codes become unique per institution (#236).
+The platform privilege, Responsable invitations, and creation screens are
+separate later changes. `import_bdd_csv` and
+`seed_demo_data` keep using the validated `Europe/Paris` default on creation
+and preserve the stored value on reuse, without recording a product audit entry.
+The registered Django `OrganizationAdmin` uses the same default and records it
+in its standard addition log if mounted; it is not routed by the application.
 There is no creation endpoint, platform creation UI, or shipped Organization
-fixture. Neither command records an institution creation event in the product
-audit journal. No new audit action is introduced.
+fixture.
 
 `GET /api/institution/settings/` returns `time_zone` for the explicitly selected,
 authorized active institution alongside the temperature thresholds. Active
 members can read it; the desktop Administration settings screen displays it as
 text. Threshold saves return the zone but do not accept it as input: submitting
 `time_zone` in `PUT` returns HTTP 400 with `{"code": "time_zone_locked"}` for
-otherwise authorized callers. The zone is not used in calendar or display
-calculations yet.
+otherwise authorized callers.
+
+The shared helper `backend/apps/organizations/calendar.py` derives each
+institution's `now`, `today`, and ISO week from `Organization.time_zone`
+(defaulting to `Europe/Paris` with no global Django time zone activation).
+
+- **Follows `Organization.time_zone` now:** biological measurement date bounds
+  and technician catch-up limits (`apps.measurements.services`), box entry-date
+  validation at creation and in box details (`automatic_box_creation.py`,
+  `box_details.py`), subculture event and child entry dates (`services.py`),
+  Overview weekly planning, planned-weekday history boundaries (DM-026), Home
+  today (`today_only=1`), chart-batch `reference_date` validation, planned
+  weekday PATCH planning snapshots, and missing measurement weeks
+  (`missing_measurement_weeks.py`).
+- **Stays on `Europe/Paris` for now:** the "one ordinary movement per week"
+  rule and every movement or location date (including Overview movement window
+  and `TruncDate` day bounds, `missing_measurement_weeks.py` location/movement
+  fallbacks when `entered_on` is empty, initial location `starts_at`, and
+  comparing `entered_on` against the earliest movement day in `box_details.py`),
+  temperatures, charts, exports, probes, inactive-status repairs, donation
+  handovers, and Admin inventory filters.
+- **Follows the viewer's device:** displayed times and browser-side date input
+  defaults (until screens read the institution calendar in a later change).
 
 ## Profile security
 
@@ -201,6 +235,46 @@ creates a metadata table without rewriting or requiring a backfill of Django
 sessions. Older workers can still remove sessions. Current workers cascade
 metadata on deletion and prune stale metadata in batches.
 
+## Profile photo
+
+The optional photo is a personal preference, not part of institution identity.
+`GET /api/profile/photo/` returns only the signed-in account's versioned image
+URL, or `null` in `url`, without fetching the image bytes. `PUT` on that route
+replaces the photo with a raw `image/jpeg` body and returns only the new URL;
+the photo is visible to eligible colleagues as soon as it is uploaded. `PATCH`
+is not supported. `DELETE` removes the photo and is idempotent. All writes
+require a session and CSRF. Only the owner can add, replace, or remove their
+photo.
+
+The versioned URL serves the current JPEG to its active owner, or to a signed-in
+user who shares an active membership in an active institution where the owner's
+membership is active and not hidden from the team list. No superuser bypass or
+access from another institution applies. Every other signed-in request returns
+the same `404`, and signed-out requests return `403`. Responses keep
+`Cache-Control: private, no-cache` (200) or `private, no-store` (errors),
+`Vary: Cookie`, `X-Content-Type-Options: nosniff`, and
+`Cross-Origin-Resource-Policy: same-origin`, so a photo stops being served
+immediately after its owner is hidden from the team list, replaces it, or removes it.
+
+Team (`GET /api/accounts/members/`) and Administration journal
+(`GET /api/accounts/audit-journal/`) responses include `photo_url` only when
+the person has a photo and is an active visible member of the active institution,
+and the viewer is an active member there; otherwise `null`.
+`/api/profile/`, exports, charts, prints, labels, and external sharing never
+contain photo data or URLs. As for other personal preferences, there is no
+audit entry for a change.
+
+The browser re-encodes the crop and removes all APP and COM headers. The server
+accepts up to 100,000 bytes and checks the structure of a metadata-free,
+single-scan baseline JPEG with a 256 × 256 frame; it does not decode pixels.
+The additive `accounts.0016_userprofilephoto` migration adds the separate table.
+There is no visibility column or preference. Photos are included in database
+backups, cascade on account deletion, and are removed when anonymizing a local
+copy. Reversing `0016` drops the photo table without changing accounts or their
+other preferences. A local database that already applied the removed `0017`
+keeps its extra column and migration-recorder row; the application no longer
+reads or writes that column, and this change does not drop it.
+
 ## Expected tests
 
 Any change that depends on organization context must include at least two institutions and verify:
@@ -220,7 +294,7 @@ Backend tests must use an isolated configuration. Commands are in [`development-
 - Organization resolution: `backend/apps/accounts/permissions.py`.
 - API for members, invitations, and relinquishing the Responsable privilege: `backend/apps/accounts/api_views.py`.
 - Platform-level privilege assignment: `backend/apps/accounts/management/commands/set_institution_responsable.py`.
-- Institution model: `backend/apps/organizations/`.
+- Institution model, creation service, and command: `backend/apps/organizations/`, `backend/apps/organizations/institution_creation.py`, and `backend/apps/organizations/management/commands/create_institution.py`.
 - Frontend API client: `frontend/src/api/client.ts`.
 - Data model traceability: [`../tracabilite_mcd.md`](data-model.md).
 

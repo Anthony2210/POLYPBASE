@@ -1,7 +1,6 @@
 import type { Translator } from '../i18n';
 import type { BoxSearchFilter } from '../utils/boxLookup';
 import SegmentedControl from './SegmentedControl';
-import './BoxSearch.css';
 
 export default function BoxSearchFilterControl({
   value,
@@ -22,7 +21,6 @@ export default function BoxSearchFilterControl({
       ]}
       value={value}
       onChange={onChange}
-      variant="embedded"
     />
   );
 }

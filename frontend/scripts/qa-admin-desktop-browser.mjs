@@ -11,6 +11,8 @@ import react from '@vitejs/plugin-react';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { adminFixtures, organization } from './fixtures/admin-desktop.mjs';
+import { emptyProfilePhotoResponse } from './fixtures/profile-photo.mjs';
+import { registerNavigationStillnessCases } from './navigation-stillness-browser-cases.mjs';
 
 const sections = [
   {
@@ -116,13 +118,24 @@ after(async () => {
   if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
 });
 
-async function openPage(t, width, count, { hasTouch = false } = {}) {
+async function openPage(
+  t,
+  width,
+  count,
+  {
+    hasTouch = false,
+    height = 900,
+    reducedMotion = 'reduce',
+    forcedColors,
+  } = {},
+) {
   const fixtures = adminFixtures(count);
   const context = await browser.newContext({
-    viewport: { width, height: 900 },
+    viewport: { width, height },
     locale: 'fr-FR',
     hasTouch,
-    reducedMotion: 'reduce',
+    reducedMotion,
+    forcedColors,
     serviceWorkers: 'block',
   });
   const unexpected = [];
@@ -145,6 +158,8 @@ async function openPage(t, width, count, { hasTouch = false } = {}) {
     const { origin: target, pathname } = new URL(request.url());
     if (target === origin && request.method() === 'GET') {
       if (!apiPath.test(pathname)) return route.continue();
+      const photo = emptyProfilePhotoResponse(route, pathname);
+      if (photo) return photo;
       const unscoped = ['/api/profile/', '/api/auth/session/'].includes(
         pathname,
       );
@@ -167,6 +182,30 @@ async function openPage(t, width, count, { hasTouch = false } = {}) {
   page.setDefaultTimeout(10_000);
   return page;
 }
+
+registerNavigationStillnessCases(openPage, () => origin);
+
+test('Profile photo menu focuses its first action with reduced motion', async (t) => {
+  const page = await openPage(t, 1440, 0, { reducedMotion: 'reduce' });
+  await page.goto(`${origin}/profile`);
+  const trigger = page
+    .getByRole('button', { name: 'Gérer la photo de profil', ...exact })
+    .and(page.locator(':not([aria-disabled="true"])'));
+  await trigger.press('ArrowDown');
+  const menu = page.getByRole('menu', {
+    name: 'Gérer la photo de profil',
+    ...exact,
+  });
+  const add = menu.getByRole('menuitem', {
+    name: 'Ajouter une photo',
+    ...exact,
+  });
+  await add.and(page.locator(':focus')).waitFor({ timeout: 2_000 });
+  assert.equal(await menu.getByRole('menuitem').count(), 1);
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  await trigger.and(page.locator(':focus')).waitFor();
+});
 
 async function assertSameLine(first, second, message) {
   assert.equal(await first.count(), 1, `${message}: ${first}`);
@@ -220,6 +259,21 @@ async function checkHeader(page) {
     title,
     institution,
     'Administration title and institution sit side by side',
+  );
+  // The Administration title must reuse the shared page-heading spacing rather
+  // than a page-local override, so its gap to the section tabs matches other pages.
+  const sharedSpacing = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.marginBottom = 'var(--space-6)';
+    document.body.append(probe);
+    const value = getComputedStyle(probe).marginBottom;
+    probe.remove();
+    return value;
+  });
+  assert.equal(
+    await title.evaluate((el) => getComputedStyle(el).marginBottom),
+    sharedSpacing,
+    'Administration title keeps the shared page-heading bottom spacing',
   );
 }
 

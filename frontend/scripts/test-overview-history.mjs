@@ -71,6 +71,7 @@ function loadTrendChart(reactOverrides = {}) {
     }),
     '../utils/chartLocations': loadModule('../src/utils/chartLocations.ts'),
     './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+    './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
     '../utils/environmentFormat': loadModule(
       '../src/utils/environmentFormat.ts',
     ),
@@ -1628,6 +1629,9 @@ function loadOverview(overrides = {}) {
       projectRecordedMovements,
     },
     '../utils/memberSpecies': loadModule('../src/utils/memberSpecies.ts'),
+    '../utils/overviewChartLabels': loadModule(
+      '../src/utils/overviewChartLabels.ts',
+    ),
     '../utils/historicalTemperature': loadModule(
       '../src/utils/historicalTemperature.ts',
       { '../api/client': {}, './temperatureHistory': {} },

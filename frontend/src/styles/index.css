@@ -10,18 +10,11 @@
 @import "./components/modals.css" layer(components);
 @import "./components/lab-dialogs.css" layer(components);
 @import "./components/states.css" layer(components);
-@import "./components/entity-header.css" layer(components);
-@import "./components/qr-label.css" layer(components);
-@import "./components/qr-search.css" layer(components);
-@import "./components/probe-charts.css" layer(components);
 @import "./components/popovers.css" layer(components);
-@import "./pages/box-detail.css" layer(pages);
 @import "./pages/box-insights.css" layer(pages);
-@import "./pages/pilotage.css" layer(pages);
 @import "./pages/profile.css" layer(pages);
-@import "./pages/species.css" layer(pages);
-@import "./pages/administration.css" layer(pages);
-@import "./pages/box-sharing.css" layer(pages);
+/* Administration table variants override these shared grid defaults. */
+@import "./components/inventory-table.css" layer(pages);
 @import "./responsive/tablet.css" layer(responsive);
 @import "./responsive/phone.css" layer(responsive);
 @import "./responsive/print.css" layer(print);

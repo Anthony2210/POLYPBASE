@@ -32,6 +32,8 @@ full field inventory (model.field and the action applied) lives in the same
 guide.
 """
 
+from itertools import batched
+
 from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
@@ -41,7 +43,11 @@ from django.db import connection, transaction
 from django.db.models import CharField, Value
 from django.db.models.functions import Cast, Concat
 
-from apps.accounts.models import AccountInvitation, AuthenticationThrottle
+from apps.accounts.models import (
+    AccountInvitation,
+    AuthenticationThrottle,
+    UserProfilePhoto,
+)
 from apps.accounts.prodcopy_server import LOCAL_HOSTS, require_local_prodcopy_server
 from apps.audit.models import Alert, AuditLog
 from apps.cultures.history_revision_models import BoxHistoryRevision
@@ -54,6 +60,7 @@ from apps.cultures.models import (
     BoxMovement,
     BoxTransfer,
     HistoricalBoxMovement,
+    ReconstructedBoxMovement,
     SubcultureEvent,
     ThermalZone,
 )
@@ -112,8 +119,8 @@ def require_prod_copy_target():
 class Command(BaseCommand):
     help = (
         "Anonymize a restored production copy in one transaction: fake user"
-        " identities and contact emails, delete sessions, invitations, throttles"
-        " and tokens, clear free-text fields that may hold names, and keep all"
+        " identities and contact emails, delete photos, sessions, invitations,"
+        " throttles and tokens, clear free-text fields that may hold names, and keep all"
         " scientific data and ids. The trigger-protected groups (quantitative"
         " subculture events, history revision author labels, import receipt"
         " payloads) are anonymized too, by suspending only their user triggers"
@@ -155,6 +162,7 @@ class Command(BaseCommand):
 
     def _anonymize_accounts(self):
         counts = [
+            ("profile photos deleted", UserProfilePhoto.objects.all().delete()[0]),
             ("sessions deleted", Session.objects.all().delete()[0]),
             ("admin log entries deleted", LogEntry.objects.all().delete()[0]),
             (
@@ -365,12 +373,39 @@ class Command(BaseCommand):
                 self._clear_text(HistoricalBoxMovement._base_manager, "notes"),
             ),
             (
+                "reconstructed movement source snapshots cleared",
+                self._anonymize_reconstructed_movements(),
+            ),
+            (
                 "DNA evidence URLs faked",
                 BoxDnaValidation.objects.exclude(evidence_url=DNA_EVIDENCE_URL).update(
                     evidence_url=DNA_EVIDENCE_URL
                 ),
             ),
         ]
+
+    @staticmethod
+    def _without_reconstructed_source_documents(evidence):
+        """Keep the observation facts and strip copied spreadsheet text."""
+        cleaned = dict(evidence)
+        cleaned["source_box_labels"] = []
+        for field in ("origin_observation", "destination_observation"):
+            cleaned[field] = {**evidence.get(field, {}), "sources": []}
+        return cleaned
+
+    def _anonymize_reconstructed_movements(self):
+        movements = ReconstructedBoxMovement.objects
+        rows = movements.only("evidence").iterator(chunk_size=500)
+        changed = 0
+        for batch in batched(rows, 500):
+            updates = []
+            for row in batch:
+                evidence = self._without_reconstructed_source_documents(row.evidence)
+                if row.evidence != evidence:
+                    row.evidence = evidence
+                    updates.append(row)
+            changed += movements.bulk_update(updates, ["evidence"])
+        return changed
 
     def _fake_legacy_subculture_authors(self):
         """Fake author name snapshots on legacy rows, keeping the account link.
@@ -684,6 +719,14 @@ class Command(BaseCommand):
             (BoxTransfer, "notes", None, None),
             (HistoricalBoxMovement, "notes", None, None),
             (
+                ReconstructedBoxMovement,
+                "evidence",
+                None,
+                lambda row: self._without_reconstructed_source_documents(
+                    row["evidence"]
+                ),
+            ),
+            (
                 BoxHistoryRevision,
                 "author_label",
                 None,
@@ -738,6 +781,7 @@ class Command(BaseCommand):
 
     # Tables whose rows are deleted entirely; verified empty after the run.
     DELETED_MODELS = (
+        UserProfilePhoto,
         Session,
         LogEntry,
         AccountInvitation,

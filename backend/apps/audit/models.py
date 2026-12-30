@@ -72,6 +72,8 @@ class Alert(models.Model):
 
 
 class AuditLog(models.Model):
+    RECONSTRUCTED_MOVEMENT_IMPORT = "reconstructed_movement_import"
+
     class Action(models.TextChoices):
         CREATION = "creation", "Creation"
         UPDATE = "update", "Update"

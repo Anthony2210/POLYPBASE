@@ -1,6 +1,60 @@
 {
   "entries": [
     {
+      "id": "reconstructed-historical-movement",
+      "domain": "locations",
+      "fr": "Déplacement historique reconstitué",
+      "en": "Reconstructed historical movement",
+      "ja": "履歴から再構成した移動",
+      "context": "A change inferred from historical temperature observations, not a movement recorded at an exact instant.",
+      "usage": "Keep the distinction from a movement recorded by a person and from a location period boundary.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee",
+          "text_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee",
+          "text_sha256": "4b1508f125eab3eaed9cd71f6fdd85419a666a23a86c18cd26866ad0c063dfad"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "4b1508f125eab3eaed9cd71f6fdd85419a666a23a86c18cd26866ad0c063dfad",
+          "text_sha256": "012075d7d4c8e7166a1d9bd41ad6df6e17f7e4638b91b49cf7acd054654d1f0e"
+        }
+      }
+    },
+    {
+      "id": "profile-photo",
+      "domain": "accounts",
+      "fr": "photo de profil",
+      "en": "profile photo",
+      "ja": "プロフィール写真",
+      "context": "An optional picture shown to its owner and to eligible active members of the same institution.",
+      "usage": "Use for the personal image in Profile, navigation, Team, and Administration journal, not a public avatar.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "8efbec478201ffcbe283fd3368fbc2f780a200ec4ae8a177f038e4de13a85c95",
+          "text_sha256": "8efbec478201ffcbe283fd3368fbc2f780a200ec4ae8a177f038e4de13a85c95"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "8efbec478201ffcbe283fd3368fbc2f780a200ec4ae8a177f038e4de13a85c95",
+          "text_sha256": "e709bd925d71c2562046b7af8d92b62e8951ee7cc6bdb5a0220ea0e8d3f76843"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "e709bd925d71c2562046b7af8d92b62e8951ee7cc6bdb5a0220ea0e8d3f76843",
+          "text_sha256": "14454240e3c6b6761c30f5e6fc54686292b6a921cc8af4786d2d588919864c39"
+        }
+      }
+    },
+    {
       "id": "box-inactive-status",
       "domain": "boxes",
       "fr": "statut inactif",
@@ -24,6 +78,87 @@
           "status": "ai",
           "source_sha256": "86d408e5badddc9347c8457a4de9f9aa220d0482428d367d7512786c693ad960",
           "text_sha256": "4d8cb8cc0c58d66899713f729062ba61619ddbdb958077419cd9eca853c9d908"
+        }
+      }
+    },
+    {
+      "id": "box-stopped",
+      "domain": "boxes",
+      "fr": "Arrêtée",
+      "en": "Stopped",
+      "ja": "停止",
+      "context": "A period of a box status timeline during which its tracking was stopped.",
+      "usage": "Use inside status timelines; the box status itself stays \"Inactive\".",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "c1d5d88bf7075e396f4494a5945832161ac189c34dd3e23e9e3a8571ac5d9bda",
+          "text_sha256": "c1d5d88bf7075e396f4494a5945832161ac189c34dd3e23e9e3a8571ac5d9bda"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "c1d5d88bf7075e396f4494a5945832161ac189c34dd3e23e9e3a8571ac5d9bda",
+          "text_sha256": "1a4f630ac1b69fd00728fa8a672ded71d0eae8516cb23e78f94529113399b79b"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "1a4f630ac1b69fd00728fa8a672ded71d0eae8516cb23e78f94529113399b79b",
+          "text_sha256": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4"
+        }
+      }
+    },
+    {
+      "id": "tracking-interruption",
+      "domain": "boxes",
+      "fr": "Interruption",
+      "en": "Interruption",
+      "ja": "中断",
+      "context": "A stopped period between a deactivation and the following reactivation of the same box.",
+      "usage": "Use for the gap only, not for the deactivation event or a transfer.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4",
+          "text_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4",
+          "text_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d646225f686319b26a3c2d447ad9a82377004a229bf6f3f34b9453df1c32b0b4",
+          "text_sha256": "f9d19345a067cbe11ff6311c4a4e200c6922207cdac5530e19eabbf5e792f7d1"
+        }
+      }
+    },
+    {
+      "id": "last-tracked-day",
+      "domain": "boxes",
+      "fr": "Dernier jour suivi",
+      "en": "Last tracked day",
+      "ja": "最終管理日",
+      "context": "The last calendar day on which a box was still tracked before it stopped, inclusive.",
+      "usage": "Show this day, never the following midnight where the location period ends.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "0246ebd5341939682f2abf67091556635ff6c10f20e0de89547f5357fa3ecf0d",
+          "text_sha256": "0246ebd5341939682f2abf67091556635ff6c10f20e0de89547f5357fa3ecf0d"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "0246ebd5341939682f2abf67091556635ff6c10f20e0de89547f5357fa3ecf0d",
+          "text_sha256": "693767a7b4c4fdd33dec52a47ad244a849dcdd837438cc8161d12a8134a2245d"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "693767a7b4c4fdd33dec52a47ad244a849dcdd837438cc8161d12a8134a2245d",
+          "text_sha256": "0c7cbb52245b6bfc58b61b42cca3ea18dff3686e4fbd74ae6a135c3621196101"
         }
       }
     },
@@ -1189,6 +1324,33 @@
       }
     },
     {
+      "id": "temperature-curve",
+      "domain": "measurements",
+      "fr": "Courbe de température",
+      "en": "Temperature curve",
+      "ja": "水温グラフ",
+      "context": "The chart line of the daily temperatures of a box, derived from the locations it was in.",
+      "usage": "Use when a change to the location history recalculates the temperatures shown for a box.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a",
+          "text_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a",
+          "text_sha256": "cbcdd7b0ae76844bfb504f99047c563ea39e09333b1c168a9f1b7f461f4ee3ea"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "cbcdd7b0ae76844bfb504f99047c563ea39e09333b1c168a9f1b7f461f4ee3ea",
+          "text_sha256": "7c3cf0de405cd4593f44b384ca5d208101e99e32184ede1571b46e6cd9894d33"
+        }
+      }
+    },
+    {
       "id": "temperature-deviation",
       "domain": "measurements",
       "fr": "Écart",
@@ -1605,6 +1767,60 @@
           "source_sha256": "8eca7ee8d22b57b313518d077f4d033baef0e74372e3e93ee6903de1850622b3",
           "text_sha256": "700fc25a824da5fe3db08bca499f899789f4b90530e5ced6a3b0961d417bd83a",
           "evidence": "auditMetaStrobilae"
+        }
+      }
+    },
+    {
+      "id": "record-comment",
+      "domain": "records",
+      "fr": "Observation",
+      "en": "Observation",
+      "ja": "観察記録",
+      "context": "Text attached to a record or measurement.",
+      "usage": "Use for free text attached to a record or measurement, including salinity. Do not use for other free text.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d239e9cf6a51335bf996fc5db77623d8be287e8b4d8e1cd1be3a0e00c8bbfe57",
+          "text_sha256": "72cfc701aff9f91fb5b79229480577264231f16092d992728b9a070d376b8209"
+        }
+      }
+    },
+    {
+      "id": "free-text-note",
+      "domain": "records",
+      "fr": "Note",
+      "en": "Note",
+      "ja": "メモ",
+      "context": "Free text attached to an entity or event other than a record or measurement.",
+      "usage": "Use for box, movement, subculture, lifecycle, assignment, and donation text.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d8da2c49df39d91df7ecd199b92da7bf264f026242ccc69b08daeadfe587c45b",
+          "text_sha256": "99fa5c96e07ec49d52fb7da88d13cbe24a791fbc26775be2549708d75c4a3fa1"
         }
       }
     },
@@ -3061,6 +3277,222 @@
           "status": "ai",
           "source_sha256": "5e37d1bb9d04a94d036998712b34544c1cc14e85c5ba6d76125881dedc390c33",
           "text_sha256": "e632b7997a2274a0be664ecbf719520dd11439f289c59c40c5a50f951df0b919"
+        }
+      }
+    },
+    {
+      "id": "mother-box",
+      "domain": "boxes",
+      "fr": "Mère",
+      "en": "Mother",
+      "ja": "親容器",
+      "context": "The box a recorded lineage link names as the source of the open box, on the family view.",
+      "usage": "Use as a short family heading; Boîte parent stays the term in transplant forms. Never infer it from codes or dates.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "21c3cb991b240b2cab237c8d616201cfdf103c897f6ab3321719f650df45d94c",
+          "text_sha256": "21c3cb991b240b2cab237c8d616201cfdf103c897f6ab3321719f650df45d94c"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "21c3cb991b240b2cab237c8d616201cfdf103c897f6ab3321719f650df45d94c",
+          "text_sha256": "86605cac7f0646867f62ff0f03ca6af9dc3ce860f772a8673cdb6cd34dffc3b1"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "86605cac7f0646867f62ff0f03ca6af9dc3ce860f772a8673cdb6cd34dffc3b1",
+          "text_sha256": "70d98b6c64df5af75df1b2f2d410775ac19a95046d7026ec6596ec43b1615f1c"
+        }
+      }
+    },
+    {
+      "id": "daughter-box",
+      "domain": "boxes",
+      "fr": "Fille",
+      "en": "Daughter",
+      "ja": "子容器",
+      "context": "A box a recorded lineage link names as created from the open box.",
+      "usage": "Use as the card heading on the family view. Only stored links count.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "ffd534545ea6765dba78ab3f7b349cc815d612858f2f108d3b079d6e2d7289b1",
+          "text_sha256": "ffd534545ea6765dba78ab3f7b349cc815d612858f2f108d3b079d6e2d7289b1"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "ffd534545ea6765dba78ab3f7b349cc815d612858f2f108d3b079d6e2d7289b1",
+          "text_sha256": "43f62fa29e3e85aa194f9a606053285467cb4fbb5cdb97dd3637a6f632995327"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "43f62fa29e3e85aa194f9a606053285467cb4fbb5cdb97dd3637a6f632995327",
+          "text_sha256": "1eb716c8d784b24b946d09a389169d1316eb54082d50310a7cd734457f70df38"
+        }
+      }
+    },
+    {
+      "id": "sister-box",
+      "domain": "boxes",
+      "fr": "Sœur",
+      "en": "Sister",
+      "ja": "姉妹容器",
+      "context": "Another daughter of the same mother box as the open box.",
+      "usage": "Use as the card heading on the family view. Only stored links count.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "d8279e56a3d85681acb9f06e69715533ae812806254fc7c644761feef1fdb2e5",
+          "text_sha256": "d8279e56a3d85681acb9f06e69715533ae812806254fc7c644761feef1fdb2e5"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "d8279e56a3d85681acb9f06e69715533ae812806254fc7c644761feef1fdb2e5",
+          "text_sha256": "345e9a5c3016810228f9f56c0e4e2ca4d00f3a6973c99498561ab72c4bcb3db5"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "345e9a5c3016810228f9f56c0e4e2ca4d00f3a6973c99498561ab72c4bcb3db5",
+          "text_sha256": "eeb4608901efeae7ef5aa0e9ab895a5c5d8220a317509ed2eac2e7cf22128b2c"
+        }
+      }
+    },
+    {
+      "id": "recovered-lineage-link",
+      "domain": "boxes",
+      "fr": "Lien retrouvé et confirmé",
+      "en": "Recovered and confirmed link",
+      "ja": "復元して確認したつながり",
+      "context": "A stored lineage link of type historical_import, recovered from earlier records and confirmed.",
+      "usage": "Never use for an unconfirmed or suggested link.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "bfa11d9078e04a685ba1484dd386d229aebd5af0ff0dc82a1d94d3b90e8e9a87",
+          "text_sha256": "bfa11d9078e04a685ba1484dd386d229aebd5af0ff0dc82a1d94d3b90e8e9a87"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "bfa11d9078e04a685ba1484dd386d229aebd5af0ff0dc82a1d94d3b90e8e9a87",
+          "text_sha256": "3213de36d3b5da8eca5a846bf1895c1c95699c49ac63b2f5a3f63c5b39dee87f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "3213de36d3b5da8eca5a846bf1895c1c95699c49ac63b2f5a3f63c5b39dee87f",
+          "text_sha256": "b32a6764be5d1c7ab0c04b4a8b341277913c5aca47d7b420b5eea4379d527cd9"
+        }
+      }
+    },
+    {
+      "id": "ancestor-box",
+      "domain": "boxes",
+      "fr": "Ancêtre",
+      "en": "Ancestor",
+      "ja": "祖先容器",
+      "context": "A box reached from the open box through stored parent links only, beyond its mother.",
+      "usage": "Use as the card heading on the family view. Never infer it from codes or dates.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "259b34a9c136bc2ebcadcf1a37d7d1c85fe994678b199e2095b38162f7323b09",
+          "text_sha256": "259b34a9c136bc2ebcadcf1a37d7d1c85fe994678b199e2095b38162f7323b09"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "259b34a9c136bc2ebcadcf1a37d7d1c85fe994678b199e2095b38162f7323b09",
+          "text_sha256": "d6e057a1606bce2077b3f328984a4cf7db7bdf7b6278d4d61365b81697fae43e"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "d6e057a1606bce2077b3f328984a4cf7db7bdf7b6278d4d61365b81697fae43e",
+          "text_sha256": "2a39da8ab7f61ec5f027f0ea37cb4d5c992fc2a1e8f3cdc524a8ef43245ef84f"
+        }
+      }
+    },
+    {
+      "id": "descendant-box",
+      "domain": "boxes",
+      "fr": "Descendante",
+      "en": "Descendant",
+      "ja": "子孫容器",
+      "context": "A box reached from the open box through stored child links only, beyond its daughters.",
+      "usage": "Use as the card heading on the family view. Only stored links count.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "8b25ea6dc4775192a54f92d7f358e32ef5dd1a3229f13ee90e1dacaefb023849",
+          "text_sha256": "8b25ea6dc4775192a54f92d7f358e32ef5dd1a3229f13ee90e1dacaefb023849"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "8b25ea6dc4775192a54f92d7f358e32ef5dd1a3229f13ee90e1dacaefb023849",
+          "text_sha256": "446625a5dfd3a4fe35a0c81873d544db71141290aa061458d388b26656d7c6a5"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "446625a5dfd3a4fe35a0c81873d544db71141290aa061458d388b26656d7c6a5",
+          "text_sha256": "e7feb55d4d447a382da02ff06403fc77ae5028243829f66f370888cc87ed9996"
+        }
+      }
+    },
+    {
+      "id": "related-box",
+      "domain": "boxes",
+      "fr": "Apparentée",
+      "en": "Relative",
+      "ja": "同じ家系の容器",
+      "context": "A box of the same stored family that is neither an ancestor nor a descendant of the open box, such as an aunt.",
+      "usage": "Use as the card heading on the family view. Only stored links count.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "2ddb553ccb0877eb5ba55e8bb8d54afbfb3b7075e06f52a1ff3318f86c4fba1c",
+          "text_sha256": "2ddb553ccb0877eb5ba55e8bb8d54afbfb3b7075e06f52a1ff3318f86c4fba1c"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "2ddb553ccb0877eb5ba55e8bb8d54afbfb3b7075e06f52a1ff3318f86c4fba1c",
+          "text_sha256": "8e99cd986fa2ec261c93d7669c1edfb2477d3b6355a6fb4fb08be4deba52ae2f"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "8e99cd986fa2ec261c93d7669c1edfb2477d3b6355a6fb4fb08be4deba52ae2f",
+          "text_sha256": "61f8c7eb209063b10225e9a115a39508e746e7618a33da4176e311c728960acb"
+        }
+      }
+    },
+    {
+      "id": "invitation-link",
+      "domain": "accounts",
+      "fr": "Lien d’invitation",
+      "en": "Invitation link",
+      "ja": "招待リンク",
+      "context": "The one-time link in an invitation email that lets a newly created account choose its password.",
+      "usage": "Describe it as one-time and valid 24 hours; distinguish it from a password change link. The inviter chooses the email language.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "213a4eff9dcb3bd08c3c484b949fe1153592b814120ded75215e0a5b61350cff",
+          "text_sha256": "213a4eff9dcb3bd08c3c484b949fe1153592b814120ded75215e0a5b61350cff"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "213a4eff9dcb3bd08c3c484b949fe1153592b814120ded75215e0a5b61350cff",
+          "text_sha256": "88c3be35063553d5af8344dc9dca2959c8744c09a2ed9c00c2df90de1bff6ec1"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "88c3be35063553d5af8344dc9dca2959c8744c09a2ed9c00c2df90de1bff6ec1",
+          "text_sha256": "6af02962f17a41adfed86698dcc90cc6c53687720005e8c44738b28f0742a8ba"
         }
       }
     }

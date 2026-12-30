@@ -1236,7 +1236,7 @@ lock on `cultures_box` until commit: box writes wait, reads continue. The
 backfill inserts and the key validation scale with the number of boxes that
 have a planned weekday; nothing scales with measurements or audit rows.
 
-#### Per-institution code namespaces (`taxonomy.0019` and `cultures.0038`)
+#### Per-institution code namespaces (`taxonomy.0019` and `cultures.0039`)
 
 These two migrations rewrite the code-uniqueness constraints on
 `taxonomy_strain`, `cultures_box`, `cultures_boxlocalidalias`,
@@ -1251,7 +1251,7 @@ them through the exceptional migration procedure with the application stopped:
   change).
 - Use the dedicated-migrator exceptional procedure with a verified pre-migration
   backup and reviewed commit/plan, rather than running against live traffic.
-- **Atomicity and restartability:** both `taxonomy.0019` and `cultures.0038`
+- **Atomicity and restartability:** both `taxonomy.0019` and `cultures.0039`
   run fully atomically inside one database transaction each (everything or
   nothing; no `CONCURRENTLY` DDL outside transactions). Any failure mid-migration
   rolls back all schema changes, backfills, trigger updates, and
@@ -1260,7 +1260,7 @@ them through the exceptional migration procedure with the application stopped:
   `SET LOCAL lock_timeout = '2s'` at the start of the transaction (forward and
   reverse). On PostgreSQL, `taxonomy.0019` takes a `SHARE` lock for the two
   partial unique indexes and an `ACCESS EXCLUSIVE` lock on `taxonomy_strain` to
-  drop `unique_strain_per_species`; `cultures.0038` takes `ACCESS EXCLUSIVE`
+  drop `unique_strain_per_species`; `cultures.0039` takes `ACCESS EXCLUSIVE`
   locks on `cultures_box`, `cultures_boxlocalidalias`,
   `cultures_boxcodenamespace`, and `cultures_identificationtag` for the column,
   `NOT NULL`, foreign-key, and unique-constraint changes, plus brief function
@@ -1271,11 +1271,13 @@ them through the exceptional migration procedure with the application stopped:
   with nothing changed.
 - **Rollback safety:** reversing either migration is refused with
   `IrreversibleError` if two institutions share a code, and otherwise runs
-  atomically with the same `SET LOCAL lock_timeout = '2s'`. `cultures.0038`
-  depends on the protected `cultures.0037_box_donation_proposal_steps`: unapply
-  `cultures.0038` alone first, then 0037 alone under its own guard. The reverse
+  atomically with the same `SET LOCAL lock_timeout = '2s'`. `cultures.0039`
+  depends on the protected `cultures.0038_reconstructed_movements`, which sits
+  above the protected `cultures.0037_box_donation_proposal_steps`: unapply
+  `cultures.0039` alone first, then 0038 alone and 0037 alone, each under its
+  own guard. The reverse
   also recreates the `varchar_pattern_ops` (`_like`) indexes the forward drops.
-- **`public.box_1902_apply_v2`:** when the function is installed, `cultures.0038`
+- **`public.box_1902_apply_v2`:** when the function is installed, `cultures.0039`
   changes only its two namespace statements, in both directions. It accepts
   only the exact expected source, identified by SHA-256, and refuses any other
   source with a clear error, leaving it unchanged and rolling back the

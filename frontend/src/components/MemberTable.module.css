@@ -1,0 +1,184 @@
+@layer pages {
+  :where(.root) :global(.member-identity) {
+    min-width: 0;
+  }
+
+  :where(.root) :global(.member-identity :is(strong, small)) {
+    display: block;
+  }
+
+  :where(.root) :global(.member-state) {
+    display: inline-flex;
+    min-height: 28px;
+    padding: 0 var(--space-2);
+    align-items: center;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-070);
+    font-style: normal;
+    font-weight: var(--font-weight-heavy);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-pill);
+  }
+
+  :where(.root) :global(.member-state.is-on) {
+    color: var(--color-success);
+    background: var(--color-success-soft);
+    border-color: color-mix(
+      in srgb,
+      var(--color-success) 25%,
+      var(--color-surface)
+    );
+  }
+
+  :where(.root) :global(.member-state.is-off) {
+    color: var(--color-danger-hover);
+    background: var(--color-danger-soft);
+  }
+
+  :where(.root):global(.member-table-shell) {
+    min-width: 0;
+    overflow-x: auto;
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(.root) :global(.member-table) {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  :where(.root) :global(.member-table th) {
+    height: 38px;
+    padding: 0 var(--space-3);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-070);
+    font-weight: var(--font-weight-dense-heading);
+    text-align: left;
+    background: var(--color-surface-subtle);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.member-table td) {
+    min-height: 56px;
+    padding: var(--space-2-5) var(--space-3);
+    vertical-align: middle;
+    border-bottom: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.member-table tbody tr:last-child td) {
+    border-bottom: 0;
+  }
+
+  :where(.root) :global(.member-table tbody tr) {
+    transition: background-color var(--transition-fast);
+  }
+
+  :where(.root) :global(.member-table tbody tr.is-inactive) {
+    background: var(--color-surface-subtle);
+  }
+
+  /* Shared primary tint, so hover stays distinct from the inactive row background. */
+
+  :where(.root) :global(.member-table tbody tr:hover) {
+    background: var(--color-primary-faint);
+  }
+
+  /* A promotion or reactivation briefly highlights its row without moving the layout. */
+
+  :where(.root) :global(.member-table tbody tr.is-updated-positive) {
+    background: var(--color-success-soft);
+  }
+
+  /* A demotion or deactivation briefly highlights its row the same non-disruptive way. */
+
+  :where(.root) :global(.member-table tbody tr.is-updated-negative) {
+    background: var(--color-danger-soft);
+  }
+
+  :where(.root) :global(.member-identity-row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2-5);
+    min-width: 0;
+  }
+
+  :where(.root) :global(.member-avatar) {
+    --user-badge-size: var(--space-8);
+  }
+
+  :where(.root) :global(.member-identity) {
+    display: grid;
+    min-width: 0;
+    gap: 1px;
+  }
+
+  :where(.root)
+    :global(.member-table tbody tr.is-inactive .member-identity-row) {
+    opacity: 0.68;
+  }
+
+  :where(.root) :global(.member-name-trigger) {
+    font-size: var(--font-size-ui-082);
+  }
+
+  :where(.root) :global(.member-identity strong),
+  :where(.root) :global(.member-identity small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.member-identity strong) {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-082);
+  }
+
+  :where(.root) :global(.member-identity small) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-068);
+  }
+
+  :where(.root) :global(.member-role-value) {
+    display: block;
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-semibold-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.root) :global(.member-state) {
+    min-height: 0;
+    padding: 0;
+    font-size: var(--font-size-ui-070);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  :where(.root) :global(.member-table .member-state.is-on),
+  :where(.root) :global(.member-table .member-state.is-off) {
+    background: transparent;
+    border: 0;
+  }
+
+  :where(.root) :global(.member-table .member-action-heading),
+  :where(.root) :global(.member-table .member-action-cell) {
+    text-align: right;
+  }
+
+  :where(.root) :global(.member-action-cell .row-action-menu-trigger) {
+    margin-left: auto;
+  }
+
+  @media (max-width: 1180px) {
+    :where(.root) :global(.member-table) {
+      min-width: 820px;
+    }
+  }
+}

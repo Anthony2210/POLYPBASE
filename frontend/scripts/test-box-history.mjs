@@ -1971,6 +1971,7 @@ const chart = load('components/BiologicalTrendChart.tsx', {
   }),
   '../utils/chartLocations': load('utils/chartLocations.ts'),
   './BiologicalTrendChart.module.css': { default: { root: 'root' } },
+  './ProbeSeriesPalette.module.css': { default: { root: 'palette-root' } },
   '../utils/temperatureGeometry': load('utils/temperatureGeometry.ts'),
   '../utils/environmentFormat': load('utils/environmentFormat.ts'),
 });
@@ -2270,6 +2271,7 @@ test('malformed assessments fail conservatively rather than silently discarding 
 test('history status never shows a partial banner for evidence, candidates, assessments or transitions', () => {
   const jsx = (type, props) => ({ type, props });
   const Status = load('components/BoxHistoryStatus.tsx', {
+    './BoxHistoryStatus.module.css': { default: { status: 'history-status' } },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '../i18n': {
       createTranslator: (language) => (key) =>
@@ -2350,6 +2352,7 @@ test('history status never shows a partial banner for evidence, candidates, asse
 test('showPartial is ignored while loading, errors and retry remain available', () => {
   const jsx = (type, props) => ({ type, props });
   const Status = load('components/BoxHistoryStatus.tsx', {
+    './BoxHistoryStatus.module.css': { default: { status: 'history-status' } },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '../i18n': {
       createTranslator: (language) => (key) =>

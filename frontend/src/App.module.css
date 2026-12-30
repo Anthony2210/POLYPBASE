@@ -1,0 +1,37 @@
+@layer pages {
+  @media (min-width: 901px), (min-width: 760px) and (orientation: landscape) {
+    :where(.root):global(.pilotage-page-heading) {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-4);
+    }
+
+    :where(.root) :global(.pilotage-create-action) {
+      min-height: 40px;
+    }
+  }
+
+  @media (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root) :global(.pilotage-create-action) {
+      min-height: var(--touch-target);
+    }
+  }
+}
+
+@layer pages {
+  :where(.root):global(.admin-page-heading) {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+
+  :where(.root):global(.admin-page-heading > span) {
+    min-width: 0;
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-086);
+    font-weight: var(--font-weight-semibold-strong);
+    overflow-wrap: anywhere;
+  }
+}

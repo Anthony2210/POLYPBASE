@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { globalSelectorText } from './css-module-text.mjs';
 import { pilotageHarness, searchBox } from './pilotage-test-harness.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const app = read('../src/App.tsx');
 const zones = read('../src/components/ZonesView.tsx');
-const css = read('../src/styles/pages/pilotage.css');
+const css = globalSelectorText(read('../src/components/LookupList.module.css'));
 function sourceFunction(source, name) {
   const file = ts.createSourceFile(
     'test.tsx',

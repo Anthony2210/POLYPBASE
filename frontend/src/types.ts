@@ -1,3 +1,4 @@
+import type { Language } from './i18n';
 import type { ReadableUserIdentity } from './utils/userIdentity';
 import type { HistoricalTransition, HistoryEvent } from './utils/boxHistory';
 import type { LocationBlock } from './types/admin';
@@ -89,6 +90,15 @@ export type BiologicalMeasurement = {
     | 'box_creation'
     | string;
   readonly period_temperature?: RecordPeriodTemperature | null;
+  // Record provenance. user_identity is the creation actor, then the latest
+  // corrector (the importer for a file import); the original observer is the
+  // author, and is known only when observer_status says so.
+  readonly observer_status?:
+    | 'known'
+    | 'not_recorded'
+    | 'legacy_unestablished'
+    | string;
+  readonly original_observer_identity?: ReadableUserIdentity | null;
 };
 
 export type CurrentPolypState = {
@@ -555,6 +565,8 @@ export type BoxMovementCorrectionPayload = {
   expected_revision: number;
   notes?: string;
   moved_at?: string;
+  /** Paris day (YYYY-MM-DD) in another ISO week; Admins only, instead of moved_at. */
+  date?: string;
   to_thermal_zone_id?: number;
 };
 
@@ -620,6 +632,12 @@ export type LineageGraphNode = {
   thermal_zone_name: string | null;
   organization_name: string;
   is_root: boolean;
+  // Masked to null for a zone of another institution.
+  thermal_zone_id: number | null;
+  // Canonical record bounds; null when the box has no record.
+  first_record_on: string | null;
+  last_record_on: string | null;
+  deactivated_on: string | null;
 };
 
 export type LineageGraphEdge = {
@@ -627,6 +645,8 @@ export type LineageGraphEdge = {
   source: number;
   target: number;
   relationship_type: string;
+  // Polyps given to the child by this subculture; null when unknown, never 0.
+  allocated_polyps: number | null;
   event: LineageEvent | null;
 };
 
@@ -636,6 +656,21 @@ export type LineageGraph = {
   edges: LineageGraphEdge[];
   truncated: boolean;
   max_nodes: number;
+};
+
+// GET /api/boxes/<id>/lineage/charts/: the Overview chart batch projection of
+// displayed family boxes, over their whole history.
+export type FamilyChartBox = OverviewChartBatchBox & {
+  // Mean of measured daily averages during the box's stays; null when none.
+  average_temperature_c: number | null;
+  // Current setpoint of the box's location, display only; '0.0' is real.
+  location_setpoint_c: string | null;
+};
+
+export type FamilyChartsResponse = {
+  history_end_date: string;
+  results: FamilyChartBox[];
+  temperatures_by_zone: OverviewChartBatchResponse['temperatures_by_zone'];
 };
 
 export type SubcultureChildPayload = {
@@ -1004,6 +1039,7 @@ export type AccountMember = {
   is_active: boolean;
   last_login: string | null;
   is_self: boolean;
+  photo_url?: string | null;
 };
 
 export type AccountInvitationStatus = 'pending' | 'expired';
@@ -1020,8 +1056,13 @@ export type AccountInvitation = {
   role: MembershipRole;
   role_label: string;
   status: AccountInvitationStatus;
+  email_language: Language;
   expires_at: string | null;
   can_resend: boolean;
+};
+
+export type AccountInvitationResendPayload = {
+  email_language: Language;
 };
 
 export type AccountInvitations = {
@@ -1219,6 +1260,7 @@ export type NewMemberPayload = {
   email: string;
   organization_id: number;
   role: MembershipRole;
+  email_language: Language;
 };
 
 export type ExportOptions = {

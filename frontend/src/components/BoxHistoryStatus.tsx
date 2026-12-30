@@ -1,3 +1,4 @@
+import styles from './BoxHistoryStatus.module.css';
 import { createTranslator, type Language } from '../i18n';
 import type { BoxHistoryState } from '../hooks/useBoxHistory';
 
@@ -14,7 +15,7 @@ export default function BoxHistoryStatus({
   const t = createTranslator(language);
   if (!history.failed && (!history.loading || !showLoading)) return null;
   return (
-    <div className="lineage-inline-status" role="status">
+    <div className={styles.status} role="status">
       <p>{t(history.failed ? 'historyFailed' : 'historyLoading')}</p>
       {history.failed ? (
         <button

@@ -76,12 +76,19 @@ from .invitations import (
     pending_invitation_memberships,
     unaccepted_invitation_q,
 )
-from .models import AccountInvitation, OrganizationMembership, UserPreference
+from .models import (
+    INVITATION_DEFAULT_EMAIL_LANGUAGE,
+    AccountInvitation,
+    OrganizationMembership,
+    UserPreference,
+)
 from .password_emails import queue_password_reset_email, send_password_email
+from .profile_photo_api import photo_urls_for_members
 from .serializers import (
     UserPreferenceSerializer,
     UserProfileSerializer,
     available_interface_languages,
+    validated_invitation_email_language,
 )
 from .session_control import has_live_session, owns_session, revoke_other_sessions
 from .throttling import (
@@ -570,7 +577,32 @@ def _changed_values(before, after):
     }
 
 
-def _member_data(membership, *, current_user):
+def _active_member_photo_urls(viewer, organization, memberships):
+    """Batch photo URLs for active, visible members of one institution."""
+    if not organization.is_active:
+        return {}
+    eligible_user_ids = [
+        membership.user_id
+        for membership in memberships
+        if membership.is_active
+        and not membership.is_hidden_from_team
+        and membership.user.is_active
+    ]
+    if not eligible_user_ids:
+        return {}
+    viewer_is_active_member = OrganizationMembership.objects.filter(
+        user_id=viewer.pk,
+        organization_id=organization.id,
+        is_active=True,
+        organization__is_active=True,
+    ).exists()
+    return photo_urls_for_members(
+        viewer_is_active_member=viewer_is_active_member,
+        user_ids=eligible_user_ids,
+    )
+
+
+def _member_data(membership, *, current_user, photo_url=None):
     """Serialize one membership into the account-management payload."""
     user = membership.user
     full_name = " ".join(
@@ -593,6 +625,7 @@ def _member_data(membership, *, current_user):
         "is_active": membership.is_active,
         "last_login": user.last_login.isoformat() if user.last_login else None,
         "is_self": user.id == current_user.id,
+        "photo_url": photo_url,
     }
 
 
@@ -616,6 +649,13 @@ def _invitation_data(membership, *, can_manage_admins, now, invitation=None):
         "role": membership.role,
         "role_label": membership.get_role_display(),
         "status": invitation_state,
+        # A legacy invitation without a row is resent in English unless the
+        # resend chooses another language.
+        "email_language": (
+            invitation.email_language
+            if invitation is not None
+            else INVITATION_DEFAULT_EMAIL_LANGUAGE
+        ),
         "expires_at": (
             invitation.expires_at.isoformat()
             if invitation is not None and invitation.expires_at is not None
@@ -746,6 +786,8 @@ class OrganizationInvitationResendAPIView(APIView):
 
     def post(self, request, pk):
         organization = _require_active_admin_organization(request)
+        # None keeps the language stored on the invitation.
+        email_language = validated_invitation_email_language(request.data)
         if not settings.EMAIL_DELIVERY_ENABLED:
             raise EmailDeliveryUnavailable()
 
@@ -801,7 +843,9 @@ class OrganizationInvitationResendAPIView(APIView):
                     error_code="invitation_still_valid",
                 )
 
-            invitation = issue_invitation(membership, now=now)
+            invitation = issue_invitation(
+                membership, now=now, email_language=email_language
+            )
             AuditLog.objects.create(
                 organization=organization,
                 user=request.user,
@@ -852,7 +896,7 @@ class OrganizationMemberListCreateAPIView(APIView):
             organization_id__in=organization_ids,
             is_hidden_from_team=False,
         )
-        memberships = (
+        memberships = list(
             visible_memberships.exclude(unaccepted_invitation_q())
             .select_related("organization", "user")
             .order_by(
@@ -868,11 +912,18 @@ class OrganizationMemberListCreateAPIView(APIView):
             .order_by("name")
         )
         active_organization = organizations.get(pk=organization_ids[0])
+        photo_urls = _active_member_photo_urls(
+            request.user, active_organization, memberships
+        )
 
         return Response(
             {
                 "members": [
-                    _member_data(membership, current_user=request.user)
+                    _member_data(
+                        membership,
+                        current_user=request.user,
+                        photo_url=photo_urls.get(membership.user_id),
+                    )
                     for membership in memberships
                 ],
                 "manageable_organizations": [
@@ -925,6 +976,8 @@ class OrganizationMemberListCreateAPIView(APIView):
                     "password": "Un mot de passe ne peut pas être défini par un administrateur."
                 }
             )
+        # None keeps the English default of a new invitation.
+        email_language = validated_invitation_email_language(data)
         if not settings.EMAIL_DELIVERY_ENABLED:
             raise EmailDeliveryUnavailable()
 
@@ -945,8 +998,10 @@ class OrganizationMemberListCreateAPIView(APIView):
                 is_active=True,
             )
 
+            # The email language is the inviter's choice for this invitation only;
+            # the invitee's interface preference keeps its own default.
             UserPreference.objects.get_or_create(user=user)
-            invitation = issue_invitation(membership)
+            invitation = issue_invitation(membership, email_language=email_language)
             AuditLog.objects.create(
                 organization=organization,
                 user=request.user,
@@ -1119,7 +1174,16 @@ class OrganizationMembershipDetailAPIView(APIView):
                 },
             )
 
-        return Response(_member_data(membership, current_user=actor))
+        photo_urls = _active_member_photo_urls(
+            actor, membership.organization, [membership]
+        )
+        return Response(
+            _member_data(
+                membership,
+                current_user=actor,
+                photo_url=photo_urls.get(membership.user_id),
+            )
+        )
 
     def _get_fresh_actor_membership(self, actor, organization):
         if not organization.is_active:
@@ -1263,9 +1327,14 @@ class InstitutionResponsableRelinquishAPIView(APIView):
                 "organization",
                 "user",
             ).get(pk=membership.pk)
+            photo_urls = _active_member_photo_urls(actor, organization, [membership])
             return Response(
                 {
-                    "member": _member_data(membership, current_user=actor),
+                    "member": _member_data(
+                        membership,
+                        current_user=actor,
+                        photo_url=photo_urls.get(membership.user_id),
+                    ),
                     **_account_management_capabilities(actor, organization),
                 }
             )

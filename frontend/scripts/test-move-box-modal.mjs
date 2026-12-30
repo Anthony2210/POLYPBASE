@@ -134,7 +134,8 @@ function harness(overrides = {}) {
     '../hooks/useMutationDialog': { default: useMutationDialog },
     './ModalPortal': { default: 'portal' },
     './PolypbaseIcon': { default: 'icon' },
-    './box-utility-dialogs.css': {},
+    './DialogSurface.module.css': { default: { root: 'dialog-surface' } },
+    './MoveDialogLayout.module.css': { default: { root: 'move-layout' } },
     './MoveBoxModal.module.css': {
       default: {
         dialog: 'dialog',
@@ -595,7 +596,7 @@ test('Move sends the exact date-free modal payload to the API only after confirm
 });
 
 test('Move shared utility styles remain screen-only and scoped to both utility dialogs', () => {
-  const source = read('components/box-utility-dialogs.css');
+  const source = read('components/DialogSurface.module.css');
   assert.match(source, /@layer components\s*\{\s*@media screen/);
   assert.match(source, /@layer responsive\s*\{\s*@media screen/);
   assert.match(source, /\.box-dialog--move/);

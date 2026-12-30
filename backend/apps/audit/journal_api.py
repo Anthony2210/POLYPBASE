@@ -22,6 +22,7 @@ from apps.accounts.permissions import (
     get_required_active_organization_from_request,
     user_is_org_admin,
 )
+from apps.accounts.profile_photo_api import photo_urls_for_members
 
 from apps.measurements.services import get_measurement_editability
 from apps.cultures.models import BoxLocalIdAlias
@@ -419,6 +420,41 @@ def _editable_measurement(log, measurements_by_id, *, user):
     }
 
 
+def _resolve_admin_journal_members(page, *, viewer, organization_id):
+    """Batch active visible memberships and shown photo URLs for admin rows."""
+    author_user_ids = {
+        projection.audit.user_id
+        for projection in page
+        if not projection.legacy_import
+        and projection.author_name
+        and projection.audit.user_id is not None
+    }
+    if not author_user_ids:
+        return {}, {}
+    memberships = list(
+        OrganizationMembership.objects.filter(
+            organization_id=organization_id,
+            organization__is_active=True,
+            user_id__in=author_user_ids | {viewer.pk},
+            is_active=True,
+            user__is_active=True,
+        ).select_related("organization")
+    )
+    viewer_is_active_member = any(
+        membership.user_id == viewer.pk for membership in memberships
+    )
+    visible_members = {
+        membership.user_id: membership
+        for membership in memberships
+        if membership.user_id in author_user_ids and not membership.is_hidden_from_team
+    }
+    photo_urls = photo_urls_for_members(
+        viewer_is_active_member=viewer_is_active_member,
+        user_ids=visible_members.keys(),
+    )
+    return visible_members, photo_urls
+
+
 def _row_projection(
     projection,
     *,
@@ -428,6 +464,9 @@ def _row_projection(
     canonical_boxes_by_code,
     proof_link,
     editable_measurement=None,
+    include_member_cards=False,
+    active_member=None,
+    photo_url=None,
 ):
     action = ACTIONS.get(projection.action_code)
     facts = dict(projection.facts or {})
@@ -465,6 +504,15 @@ def _row_projection(
         person = {"name": person_name}
     else:
         person = {"label_key": "auditPersonUnknownAuthor"}
+    if include_member_cards:
+        person["photo_url"] = photo_url if active_member is not None else None
+        if active_member is not None and person_name and not projection.legacy_import:
+            person["member"] = {
+                "role": active_member.role,
+                "role_label": active_member.get_role_display(),
+                "is_responsable": active_member.is_responsable,
+                "organization_name": active_member.organization.name,
+            }
 
     box_payload = None
     box = canonical_boxes.get(projection.box_id)
@@ -595,7 +643,12 @@ def _proof_reference(projection, log, canonical_boxes, organization_id):
 
 
 def render_journal_rows(
-    page, *, request, organization_id, editable_measurements_by_audit_id=None
+    page,
+    *,
+    request,
+    organization_id,
+    editable_measurements_by_audit_id=None,
+    include_member_cards=False,
 ):
     """Render authorized projections with the journal's batched disclosure rules."""
     canonical_boxes = _canonical_boxes_by_id(
@@ -615,6 +668,12 @@ def render_journal_rows(
     proof_links = project_dna_proof_links(
         request, (reference for reference in proof_references if reference is not None)
     )
+    visible_members = {}
+    photo_urls = {}
+    if include_member_cards:
+        visible_members, photo_urls = _resolve_admin_journal_members(
+            page, viewer=request.user, organization_id=organization_id
+        )
     editable_measurements_by_audit_id = editable_measurements_by_audit_id or {}
     return [
         _row_projection(
@@ -627,6 +686,9 @@ def render_journal_rows(
             editable_measurement=editable_measurements_by_audit_id.get(
                 projection.audit_id
             ),
+            include_member_cards=include_member_cards,
+            active_member=visible_members.get(projection.audit.user_id),
+            photo_url=photo_urls.get(projection.audit.user_id),
         )
         for projection, log, reference in zip(
             page, visible_logs, proof_references, strict=True
@@ -708,6 +770,7 @@ def _journal_response(request, *, organization_id, journal, actor=None):
         request=request,
         organization_id=organization_id,
         editable_measurements_by_audit_id=editable_measurements_by_audit_id,
+        include_member_cards=(journal == "admin"),
     )
     response = {
         "results": results,
