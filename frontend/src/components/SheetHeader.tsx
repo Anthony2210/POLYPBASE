@@ -7,7 +7,8 @@ export type SheetHeaderLayout = 'desktop' | 'tablet' | 'phone';
 type SheetHeaderProps = {
   layout: SheetHeaderLayout;
   title: string;
-  subtitle: ReactNode;
+  titleAs?: 'h1' | 'h2';
+  subtitle?: ReactNode;
   fields: ReactNode;
   actions?: ReactNode;
   /** A full-width row under the fields; nothing is rendered when absent. */
@@ -29,6 +30,7 @@ type SheetHeaderProps = {
 export default function SheetHeader({
   layout,
   title,
+  titleAs = 'h2',
   subtitle,
   fields,
   actions,
@@ -41,6 +43,7 @@ export default function SheetHeader({
   identityExtra,
   hooks,
 }: SheetHeaderProps) {
+  const Heading = titleAs;
   const className = (style: string, hook?: string) =>
     hook ? `${style} ${hook}` : style;
   return (
@@ -53,12 +56,12 @@ export default function SheetHeader({
       <div className={styles.grid}>
         <div className={className(styles.identity, hooks?.identity)}>
           <div className={className(styles.codeLine, hooks?.title)}>
-            <h2 className={styles.code} {...titleProps}>
+            <Heading className={styles.code} {...titleProps}>
               {title}
-            </h2>
+            </Heading>
             {titleCompanion}
           </div>
-          <p className={styles.speciesLine}>{subtitle}</p>
+          {subtitle ? <p className={styles.speciesLine}>{subtitle}</p> : null}
           {identityExtra}
         </div>
         {tools && (

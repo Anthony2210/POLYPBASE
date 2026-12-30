@@ -115,7 +115,7 @@ Entry points: `backend/apps/cultures/management/commands/`, `backend/apps/export
 
 ## Whole-box donations between institutions
 
-**Status.** The proposal and pre-reception step backend (`pending`, `accepted`, `given`/`shipped`, `refused`, `cancelled`, `not_received`) is implemented. Reception (receiver box creation/reuse and ownership episode handoff), cross-institution box page history, post-donation access, species/provenance at reception, and the new UI screens are not implemented yet. See [DECISIONS.md](../DECISIONS.md).
+**Status.** The proposal and pre-reception step backend (`pending`, `accepted`, `given`/`shipped`, `refused`, `cancelled`, `not_received`) and the box page's donation history reader are implemented. Reception (receiver box creation/reuse and ownership episode handoff), post-donation access, species/provenance at reception, and the new UI screens are not implemented yet. See [DECISIONS.md](../DECISIONS.md).
 
 **Identity and codes.** A box has two codes: a permanent global identity used by the box page link and QR code, and a local code in each institution's naming scheme. This is a decided change, not current behavior: today the link uses the local ID (`Box.global_code`). The global-identity link will work at every holder, with each institution seeing only what it is allowed to see. Old `/boxes/<local ID>` links will keep working. `GlobalBoxIdentity` represents the same biological box across local representations. A donated box keeps the same box page and identity: it changes institution and local code and keeps its full history, with no starting count entered. If it returns, new data appear on the same box page and it takes back its former local code, which stays reserved while the box is away. Data model direction: one box row per institution, all linked by the permanent identity; the box page assembles the history slices each viewer may see, and on return the former row is reused. Do not change `Box.organization` to simulate a transition. A transplant is a different box, not a new ownership episode.
 
@@ -128,6 +128,40 @@ Entry points: `backend/apps/cultures/management/commands/`, `backend/apps/export
 **Statuses and handover (current; reception is PR 7).** Steps: proposed (`pending`) -> `accepted` -> `given` (in person) or `shipped` -> `received` (PR 7), with final ends `refused`, `cancelled`, and `not_received`. At most one open proposal (`pending`, `accepted`, `given`, `shipped`) may exist per `GlobalBoxIdentity`. The receiving institution's Admin accepts or refuses before handover; refusal after handover is not available. While `accepted`, the box remains `active` and in stock at the sender with records and movements allowed. The sender declares `given` or `shipped` with a handover date (`handed_over_on`: not in the future in Europe/Paris, not before the last canonical record, movement, current location start, box entry date, or a transplant made from the box); from then on the box becomes `transferred` with no current location, open location periods close, laboratory writes are refused, and `sender_history_end` bounds the sender's history to `handed_over_on` before reception. The sender may cancel until reception; cancelling or marking `not_received` after handover returns the box to `active` in a sender-chosen active location (recording a `REACTIVATION` movement without consuming the weekly ordinary movement slot). Every transition checks `expected_revision`, acquires locks in the documented order, supports idempotent replay via `request_id` (`BoxDonationTransitionReceipt`), and writes one catalogue-validated audit action for the owning institution. Reception (receiver date, box creation/reuse, ownership episode handoff) remains to be implemented in PR 7.
 
 **Visibility on the box page.** On the box page of a donated box, the receiving institution sees all records, movements, and temperatures (temperature matters as much as counts), but not notes or authors. Locations of another institution are shown as "location name (institution name)". This applies only on the box page of a donated box; location masking is unchanged everywhere else. It partly replaces the December 3, 2026 rule that foreign temperatures are never shown.
+
+**Box page API (PR 8).** `GET /api/boxes/<box_id>/donation-history/`
+uses the local box ID in the authenticated, explicitly selected institution. The
+ordinary detail, Overview, history editor, temperature routes, sharing and exports
+keep their existing contracts and masking. The box page will fetch this endpoint
+separately; reception must commit the receiving row, the ownership handoff and
+any proposal receipt state together before it can return history.
+
+The reader verifies the chain linked to the requested row's permanent identity:
+contiguous episodes, matching institutions and representations, and a single
+last, open episode for the requested row in the active institution. A pending
+transfer on a `transferred` row does not grant history access. An arrival citing
+a donation proposal must match the preceding episode and cite a received proposal.
+A valid local row without eligible history returns `200 {"slices": []}`, including
+for a former holder or an unresolved or inconsistent chain. A row outside the
+active institution returns `404`. Knowing a global ID, a proposal ID or a share
+URL does not grant access.
+
+The response contains ordered **earlier** slices identified by `sequence`, not
+foreign row IDs. `is_local` marks an earlier tenure on the current institution's
+own row after a return. Keep ordinary detail for local editing and do not append
+`is_local` records to its local record list. Slices use explicit allow-lists for
+canonical scientific records, recorded movements, occupancy and recorded
+temperatures. Location labels (`name`, `institution_name`) are allowed only for
+the institution of that slice. Notes, observations and authors are always marked
+`not_shared` in `disclosure`, regardless of whether they exist. DNA, account,
+audit and probe data are not included.
+
+Instants use half-open ownership windows (start inclusive, end exclusive). An
+unknown origin start stays `null`. The sender's declared handover can cut off
+readings before the next episode starts. Daily temperatures are UTC zone-day
+aggregates supported by recorded occupancy; a historical temperature keeps its
+ISO week and is included only when that week fits in one slice. No values are
+synthesized between periods or attributed to an ambiguous episode.
 
 **Access after a donation.** The former holder keeps access to the data from before the donation and can request access to records made later. The current holder accepts once and can revoke. In a chain A -> B -> C, the current holder sees the full history; access granted by B to A does not cover records made at C, so A asks C. A share link opened by the sender keeps working after the donation, but shows nothing after the end of the sender's history.
 

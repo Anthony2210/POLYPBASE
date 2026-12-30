@@ -135,6 +135,8 @@ function harness(overrides = {}) {
     './ModalPortal': { default: 'portal' },
     './PolypbaseIcon': { default: 'icon' },
     './box-utility-dialogs.css': {},
+    './DialogSurface.module.css': { default: { root: 'dialog-surface' } },
+    './MoveDialogLayout.module.css': { default: { root: 'move-layout' } },
     './MoveBoxModal.module.css': {
       default: {
         dialog: 'dialog',

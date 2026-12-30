@@ -242,6 +242,7 @@
   /* Fixed controls use the base size even where the responsive height changes. */
   --dialog-width-species: 620px;
   --dialog-width-strain: 520px;
+  --dialog-width-species-code: 460px;
 
   --control-height-base: 44px;
   --control-height: var(--control-height-base);

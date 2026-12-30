@@ -8,6 +8,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 import { ast, functionNode } from './app-operation-test-harness.mjs';
+import { globalSelectorText } from './css-module-text.mjs';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -413,7 +414,9 @@ test('removed scanner description has no catalogue key or source consumer and no
   }
   inspect(new URL('../src/', import.meta.url));
   assert.doesNotMatch(scannerModalSource, /\bdescription\b|aria-describedby/);
-  const css = read('../src/styles/components/modals.css');
+  const css = globalSelectorText(
+    read('../src/components/TabletQrScannerModal.module.css'),
+  );
   assert.match(css, /\.tablet-scanner-modal-heading \{[^}]*min-height: 0;/);
   assert.doesNotMatch(css, /\.tablet-scanner-modal-heading (?:p|:is\(h2, p\))/);
 });

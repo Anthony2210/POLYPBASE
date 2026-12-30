@@ -3,6 +3,7 @@ import { useId, useRef } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import type { Translator } from '../i18n';
 import AuditJournalView from './AuditJournalView';
+import surfaceStyles from './DialogSurface.module.css';
 import ModalPortal from './ModalPortal';
 import styles from './PersonalJournalModal.module.css';
 import PolypbaseIcon from './PolypbaseIcon';
@@ -57,7 +58,7 @@ export default function PersonalJournalModal({
         <section
           ref={dialogRef}
           tabIndex={-1}
-          className={`history-modal ${styles.dialog}`}
+          className={`history-modal ${surfaceStyles.root} ${styles.dialog}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}

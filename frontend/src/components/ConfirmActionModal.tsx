@@ -7,6 +7,7 @@ import {
 } from 'react';
 
 import { createPendingResolver } from '../utils/confirmActionResolver';
+import styles from './ConfirmActionModal.module.css';
 import ModalPortal from './ModalPortal';
 
 export type ConfirmActionVariant = 'default' | 'warning' | 'danger';
@@ -155,7 +156,7 @@ function ConfirmActionModal({
   return (
     <ModalPortal>
       <div
-        className="modal-backdrop confirm-action-backdrop"
+        className={`modal-backdrop confirm-action-backdrop ${styles.root}`}
         role="presentation"
         onMouseDown={onCancel}
       >

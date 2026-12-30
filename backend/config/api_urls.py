@@ -36,6 +36,7 @@ from apps.cultures.box_donation_api import (
     BoxDonationRefuseAPIView,
     BoxDonationReverifyAPIView,
 )
+from apps.cultures.donated_box_history_api import DonatedBoxHistoryAPIView
 from apps.cultures.history_api import BoxHistoryAPIView
 from apps.cultures.missing_measurement_weeks_api import (
     BoxMissingMeasurementWeeksAPIView,
@@ -373,6 +374,11 @@ urlpatterns = [
         name="api_box_detail_by_code",
     ),
     path("boxes/<int:pk>/", BoxDetailAPIView.as_view(), name="api_box_detail"),
+    path(
+        "boxes/<int:box_id>/donation-history/",
+        DonatedBoxHistoryAPIView.as_view(),
+        name="api_donated_box_history",
+    ),
     path(
         "boxes/<int:box_id>/modifications/",
         BoxModificationsAPIView.as_view(),
