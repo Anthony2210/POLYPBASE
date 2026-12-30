@@ -158,6 +158,30 @@ def write_box_donation_action(
     )
 
 
+def write_reconstructed_movement_import(receipt, *, actor):
+    """Record the validated import receipt in the caller's locked transaction."""
+    code = "reconstructed_movements_imported"
+    action = AuditLog.Action.IMPORT
+    object_type = AuditLog.RECONSTRUCTED_MOVEMENT_IMPORT
+    envelope = prepare_audit_action(
+        code, action=action, object_type=object_type, facts={}
+    )
+    return AuditLog.objects.create(
+        organization_id=receipt.organization_id,
+        user=actor,
+        action=action,
+        object_type=object_type,
+        object_id=str(receipt.pk),
+        description="Reconstructed box movements imported",
+        metadata={
+            "catalogue_action": envelope,
+            "policy": receipt.policy,
+            "fingerprint": receipt.fingerprint,
+            "counts": receipt.counts,
+        },
+    )
+
+
 def write_account_security_action(code, *, actor):
     """Record an account-only event without request, credential or device details.
 

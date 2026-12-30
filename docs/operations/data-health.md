@@ -57,6 +57,14 @@ audit entry referencing a missing movement stays an error in
 `audit_dangling_movement_reference`, including one for a surviving legacy
 movement deleted later.
 
+**Stored reconstructed movements.** `reconstructed_movement_references` checks
+that each stored row has its institution's import receipt and that its box,
+readings and resolved zones are in scope. `reconstructed_movement_period_snapshot`
+warns when a snapshotted pair no longer resolves to the same box and zones,
+for example after an existing correction merges a period. Both checks report
+row IDs only. Neither reruns the historical projection or treats review
+blockers as data-health errors.
+
 ## Output
 
 The text output prints one `FAIL <check>: count=N examples=...` line per failing

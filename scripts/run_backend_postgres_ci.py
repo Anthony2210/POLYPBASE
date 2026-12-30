@@ -26,6 +26,8 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_movement_removal_history",
     "apps.cultures.test_admin_movement_removals",
     "apps.cultures.test_historical_movements_postgres_ci",
+    "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementImportPostgresTests",
+    "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",
     "apps.cultures.test_overview_history.OverviewHistoryTests."
@@ -59,6 +61,24 @@ MOVEMENT_INSERTION_REQUIRED = (
         for method in (
             "test_two_corrections_into_the_same_free_week_commit_once",
             "test_correction_racing_an_insertion_into_the_same_week",
+        )
+    }
+    | {
+        "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementImportPostgresTests."
+        + method
+        for method in (
+            "test_concurrent_apply_commits_once_then_replays",
+            "test_apply_uses_existing_runtime_permissions",
+            "test_source_inserts_are_fenced_until_commit",
+        )
+    }
+    | {
+        "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests."
+        + method
+        for method in (
+            "test_only_new_tables_are_added_and_reversed",
+            "test_rollback_refuses_with_only_a_stored_movement",
+            "test_rollback_refuses_with_only_an_empty_import_receipt",
         )
     }
     | {

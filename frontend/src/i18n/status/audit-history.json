@@ -1120,6 +1120,20 @@
       "source_sha256": "6f5d46afef632ad85efd97c0a1d38796250bf7d1258e1c5bd71e92a6ba4da61f"
     }
   },
+  "auditActionReconstructedMovementsImportedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0c6a2f7b6c8aea5650107b71eb142e102fa18660103e1e4ccc1260df167a468f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0c6a2f7b6c8aea5650107b71eb142e102fa18660103e1e4ccc1260df167a468f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "cf9e9bb44a5ea335fecdac56e96d79bc643e898d29fd07179b133e045a8455b7"
+    }
+  },
   "auditActionHistoricalDataRestoredText": {
     "fr": {
       "status": "ai",

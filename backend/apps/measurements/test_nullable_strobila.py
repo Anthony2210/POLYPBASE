@@ -4,7 +4,6 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from config.migration_test_utils import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
@@ -15,6 +14,7 @@ from apps.measurements.forms import BiologicalMeasurementForm
 from apps.measurements.models import BiologicalMeasurement
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
+from config.migration_test_utils import MigrationExecutor, historical_targets
 
 
 class NullableStrobilaModelTests(TestCase):
@@ -188,9 +188,15 @@ class NullableStrobilaMigrationTests(TransactionTestCase):
         executor = MigrationExecutor(connection)
         latest = executor.loader.graph.leaf_nodes()
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
-        before = [node for node in latest if node[0] != "measurements"] + [
-            ("measurements", "0006_quantitative_subculture")
-        ]
+        # The reconstructed movement table needs readings that did not exist in 0006.
+        before = historical_targets(
+            executor.loader,
+            {"cultures", "measurements"},
+            [
+                ("cultures", "0037_box_donation_proposal_steps"),
+                ("measurements", "0006_quantitative_subculture"),
+            ],
+        )
         executor.migrate(before)
         apps = executor.loader.project_state(before).apps
         org = apps.get_model("organizations", "Organization").objects.create(
