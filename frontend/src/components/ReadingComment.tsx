@@ -1,13 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
-import { createPortal } from 'react-dom';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
-import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import type { Translator } from '../i18n';
 import { clampedPrefix, textGraphemes } from '../utils/clampedText';
 import styles from './ReadingComment.module.css';
@@ -31,10 +23,11 @@ type ReadingCommentProps = {
 };
 
 /**
- * The comment of a reading: at most two lines, then "… Voir plus" at the end
- * of the second line opens the full comment. One secondary line gives the
- * author, when known, and the date of the record holding the comment. A
- * comment from the displayed record carries a mark naming it as such.
+ * The comment of a reading, cut to the line count set by the page through
+ * `--reading-comment-lines` (two by default); "… Voir plus" at the end of the
+ * last line opens the full comment. One secondary line gives the author when
+ * known. The date follows only when the comment belongs to an older record
+ * than the one the card shows.
  */
 export default function ReadingComment({
   comment,
@@ -52,42 +45,41 @@ export default function ReadingComment({
   }
   const { author, date, isCurrent, notes } = comment;
   const template = t('boxCommentAuthorDate');
+  let meta: ReactNode = date;
+  if (isCurrent) {
+    meta = author ? (
+      <span className={styles.name} title={author}>
+        {author}
+      </span>
+    ) : null;
+  } else if (author) {
+    meta = <AuthorDate template={template} author={author} date={date} />;
+  }
   return (
-    <div className={rootClass} data-tone={isCurrent ? 'current' : 'older'}>
+    <div className={rootClass}>
       <h3 className="sr-only">{t('lastComment')}</h3>
-      {isCurrent ? (
-        <LatestRecordMark label={t('boxCommentFromLatestRecord')} />
-      ) : null}
-      <div className={styles.content}>
-        <ClampedText
-          text={notes}
-          moreLabel={t('searchShowMore')}
-          popover={{
-            label: t('lastComment'),
-            closeLabel: t('close'),
-            meta: author
-              ? template
-                  .replace('{name}', () => author)
-                  .replace('{date}', () => date)
-              : date,
-          }}
-        />
-        <p className={styles.meta}>
-          {author ? (
-            <AuthorDate template={template} author={author} date={date} />
-          ) : (
-            date
-          )}
-        </p>
-      </div>
+      <ClampedText
+        text={notes}
+        moreLabel={t('searchShowMore')}
+        popover={{
+          label: t('lastComment'),
+          closeLabel: t('close'),
+          meta: author
+            ? template
+                .replace('{name}', () => author)
+                .replace('{date}', () => date)
+            : date,
+        }}
+      />
+      <p className={styles.meta}>{meta}</p>
     </div>
   );
 }
 
 /**
- * Two lines of text. The hidden measure finds the longest prefix, in whole
- * graphemes, that fits beside the control, so the control remains part of the
- * second line in every browser's inline layout. A cut inside a short word
+ * Clamped text. The hidden measure, as tall as the allowed lines, finds the
+ * longest prefix, in whole graphemes, that fits beside the control, so the
+ * control remains part of the last line in every browser's inline layout. A cut inside a short word
  * goes back to the previous space; a long word is cut where it stops fitting.
  * The trigger is phrasing content inside the paragraph; its popover renders
  * in a portal.
@@ -205,95 +197,4 @@ function AuthorDate({
       );
     return part ? <span key={key}>{part}</span> : null;
   });
-}
-
-/**
- * A small mark before the displayed record's comment. Its name is also a
- * tooltip shown on hover, focus and tap.
- */
-function LatestRecordMark({ label }: { label: string }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const closeTimer = useRef<number>();
-  const pointerInside = useRef(false);
-  const button = useRef<HTMLButtonElement | null>(null);
-  const clearCloseTimer = useCallback(
-    () => window.clearTimeout(closeTimer.current),
-    [],
-  );
-  // A tooltip never takes focus, so closing it has no focus to return; a
-  // returned focus would reopen it.
-  const close = useCallback(() => {
-    clearCloseTimer();
-    pointerInside.current = false;
-    setIsOpen(false);
-  }, [clearCloseTimer]);
-  const { anchorRef, panelRef, position, id } =
-    useAnchoredPopover<HTMLButtonElement>(isOpen, close);
-
-  useEffect(() => clearCloseTimer, [clearCloseTimer]);
-
-  // A short delay lets the pointer move onto the tooltip without closing it.
-  function scheduleClose() {
-    clearCloseTimer();
-    closeTimer.current = window.setTimeout(() => {
-      if (!pointerInside.current && document.activeElement !== button.current)
-        close();
-    }, 180);
-  }
-
-  return (
-    <>
-      <button
-        ref={(node) => {
-          button.current = node;
-          anchorRef.current = node;
-        }}
-        type="button"
-        className={styles.mark}
-        aria-label={label}
-        onPointerEnter={(event) => {
-          if (event.pointerType !== 'mouse') return;
-          pointerInside.current = true;
-          clearCloseTimer();
-          setIsOpen(true);
-        }}
-        onPointerLeave={() => {
-          pointerInside.current = false;
-          scheduleClose();
-        }}
-        onFocus={() => {
-          clearCloseTimer();
-          setIsOpen(true);
-        }}
-        onBlur={() => close()}
-        onClick={() => setIsOpen(true)}
-      >
-        <span className={styles.markDot} aria-hidden="true">
-          !
-        </span>
-      </button>
-      {isOpen
-        ? createPortal(
-            <div
-              ref={panelRef}
-              id={id}
-              className={`anchored-popover ${styles.tooltip}`}
-              role="tooltip"
-              style={position}
-              onPointerEnter={() => {
-                pointerInside.current = true;
-                clearCloseTimer();
-              }}
-              onPointerLeave={() => {
-                pointerInside.current = false;
-                scheduleClose();
-              }}
-            >
-              {label}
-            </div>,
-            document.body,
-          )
-        : null}
-    </>
-  );
 }

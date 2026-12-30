@@ -17,6 +17,7 @@ import {
   getLanguageLocale,
   selectPluralForm,
   type Language,
+  type PluralForms,
   type TranslationKey,
   type Translator,
 } from '../i18n';
@@ -35,7 +36,6 @@ import DetailBackButton from './DetailBackButton';
 import BoxDetailsDialog from './BoxDetailsDialog';
 import BoxHeader, { type BoxHeaderAction } from './BoxHeader';
 import DnaValidationBadge from './DnaValidationBadge';
-import Metric from './Metric';
 import MovementCorrectionEditor, {
   type MovementCorrectionRequest,
 } from './MovementCorrectionEditor';
@@ -1168,41 +1168,28 @@ export default function BoxPage({
               <div className="last-reading-heading">
                 <h2>{t('lastMeasurement')}</h2>
                 <span>
-                  {formatDisplayCalendarDate(
-                    weeklyMeasurement && showWeeklyMeasurementSummary
-                      ? weeklyMeasurement.measured_on
-                      : box.latest_measurement?.measured_on,
-                  ) ?? t('noDate')}
+                  {formatDisplayCalendarDate(summaryRecord?.measured_on) ??
+                    t('noDate')}
                 </span>
-                {showWeeklyMeasurementSummary &&
-                weeklyMeasurement &&
-                !weeklyMeasurement.can_edit ? (
-                  <p className="measurement-lock-note">
-                    {weeklyMeasurement.edit_restriction ===
-                    'edit_window_expired'
-                      ? t('weeklyMeasurementWindowExpired')
-                      : t('weeklyMeasurementReadOnly')}
-                  </p>
-                ) : null}
               </div>
-              <Metric
-                className={`last-reading-count is-polyps${summaryRecord?.polyp_count == null ? ' is-missing' : ''}`}
-                label={t('polypCountLabel')}
-                value={formatMeasurementCount(
-                  weeklyMeasurement && showWeeklyMeasurementSummary
-                    ? weeklyMeasurement.polyp_count
-                    : box.latest_measurement?.polyp_count,
-                )}
-              />
-              <Metric
-                className={`last-reading-count is-ephyrae${summaryRecord?.ephyrae_count == null ? ' is-missing' : ''}`}
-                label={t('ephyraeCountLabel')}
-                value={formatMeasurementCount(
-                  weeklyMeasurement && showWeeklyMeasurementSummary
-                    ? weeklyMeasurement.ephyrae_count
-                    : box.latest_measurement?.ephyrae_count,
-                )}
-              />
+              <div className="last-reading-counts">
+                <LastReadingCount
+                  className="is-polyps"
+                  value={summaryRecord?.polyp_count}
+                  forms={{
+                    one: t('boxLastReadingPolypsOne'),
+                    other: t('subcultureAvailablePolyps'),
+                  }}
+                />
+                <LastReadingCount
+                  className="is-ephyrae"
+                  value={summaryRecord?.ephyrae_count}
+                  forms={{
+                    one: t('boxLastReadingEphyraeOne'),
+                    other: t('boxLastReadingEphyrae'),
+                  }}
+                />
+              </div>
               {showsComment ? (
                 <ReadingComment
                   className="last-reading-comment"
@@ -1222,28 +1209,29 @@ export default function BoxPage({
                   t={t}
                 />
               ) : null}
+              {showWeeklyMeasurementSummary &&
+              weeklyMeasurement &&
+              !weeklyMeasurement.can_edit ? (
+                <p className="measurement-lock-note">
+                  {weeklyMeasurement.edit_restriction === 'edit_window_expired'
+                    ? t('weeklyMeasurementWindowExpired')
+                    : t('weeklyMeasurementReadOnly')}
+                </p>
+              ) : null}
               {showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? (
-                isDesktopApp ? (
-                  // Desktop names the action like the header's own buttons.
-                  <button
-                    className="secondary-button measurement-summary-edit-button"
-                    type="button"
-                    onClick={openWeeklyMeasurementEditor}
-                  >
-                    <Pencil aria-hidden="true" size={18} />
-                    {t('modifyWeeklyMeasurement')}
-                  </button>
-                ) : (
-                  <button
-                    className="icon-button measurement-summary-edit-button"
-                    type="button"
-                    aria-label={t('modifyWeeklyMeasurement')}
-                    title={t('modifyWeeklyMeasurement')}
-                    onClick={openWeeklyMeasurementEditor}
-                  >
-                    <Pencil aria-hidden="true" size={18} />
-                  </button>
-                )
+                // Desktop shows a short label; the accessible name stays full.
+                <button
+                  className={`${isDesktopApp ? 'secondary-button' : 'icon-button'} measurement-summary-edit-button`}
+                  type="button"
+                  aria-label={t('modifyWeeklyMeasurement')}
+                  title={
+                    isDesktopApp ? undefined : t('modifyWeeklyMeasurement')
+                  }
+                  onClick={openWeeklyMeasurementEditor}
+                >
+                  <Pencil aria-hidden="true" size={18} />
+                  {isDesktopApp ? t('adminLabEditLocation') : null}
+                </button>
               ) : null}
             </div>
           </section>
@@ -1981,6 +1969,35 @@ function getMeasurementHistory(box: BoxItem | BoxDetail) {
   }
 
   return box.latest_measurement ? [box.latest_measurement] : [];
+}
+
+/**
+ * One count of the summary card, read as "150 polypes": the number takes the
+ * count's data color and the label stays neutral. Only 1 takes the singular,
+ * so 0 reads "0 polypes" as in the existing count copy. A missing count keeps
+ * its dash and the plural label; it is never shown as 0.
+ */
+function LastReadingCount({
+  className,
+  value,
+  forms,
+}: {
+  className: string;
+  value: number | null | undefined;
+  forms: PluralForms;
+}) {
+  const [before, after] = (value === 1 ? forms.one : forms.other).split(
+    '{count}',
+  );
+  return (
+    <p
+      className={`last-reading-count ${className}${value == null ? ' is-missing' : ''}`}
+    >
+      {before ? <span>{before}</span> : null}
+      <strong>{formatMeasurementCount(value)}</strong>
+      {after ? <span>{after}</span> : null}
+    </p>
+  );
 }
 
 /**
