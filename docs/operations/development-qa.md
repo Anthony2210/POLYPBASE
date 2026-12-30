@@ -308,6 +308,18 @@ Linux browser dependencies, runs in parallel with the other frontend checks,
 and reports verified execution to `ci-ok` when the frontend path filter selects
 it. The pixel baseline below is separate and runs on demand.
 
+### Movement actions against the real API
+
+The box sheet's Admin movement actions have an on-demand check against Django:
+with the locked Python environment and Chromium installed, run
+`node --test scripts/qa-movement-edit-browser.mjs` from `frontend/`. Like the
+pixel baseline, it builds into a temporary directory and starts
+`visual-baseline-server.py` on a loopback port with a fresh in-memory SQLite
+database (`seed_demo_data --volume 2`), then builds the synthetic box history
+through the real past insertion API. It is not part of the CI browser job,
+which has no Django. Set `MOVEMENT_QA_CAPTURES` to a directory outside the
+repository to save its 1440 px captures; never commit them.
+
 ### Pixel baseline with synthetic data
 
 Install the locked dependencies (`uv sync --frozen` from the root and `npm ci`

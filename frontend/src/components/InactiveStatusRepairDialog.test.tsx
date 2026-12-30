@@ -19,6 +19,10 @@ import {
 import BoxDetailsHistory from './BoxDetailsHistory';
 import InactiveStatusRepairDialog from './InactiveStatusRepairDialog';
 import StatusTimeline from './StatusTimeline';
+import {
+  resizableLabel,
+  stubQuietResizeObserver,
+} from '../test/resizeObserver';
 
 vi.mock('../hooks/useIsPhoneLayout', () => ({
   useIsPhoneLayout: () => false,
@@ -221,14 +225,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(body), { status });
   });
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
+  stubQuietResizeObserver();
 });
 
 afterEach(() => {
@@ -389,7 +386,7 @@ describe('StatusTimeline', () => {
     const track = (caption: string) =>
       figureOf(
         screen.getByText(caption, { selector: 'figcaption' }),
-      ).querySelector('[aria-hidden="true"]');
+      ).querySelector('figcaption + div');
     expect(track('Single')?.hasAttribute('data-change')).toBe(false);
     // The row stays so a later date never moves the content, but has no mark.
     expect(track('Unproven')?.hasAttribute('data-change')).toBe(true);
@@ -567,6 +564,33 @@ describe('inactive status repair helpers', () => {
 });
 
 describe('InactiveStatusRepairDialog: stopped then restarted', () => {
+  it('makes a location cut short after a resize reachable by keyboard', async () => {
+    routes.cancel_pair = { status: 200, body: pairPreview };
+    const label = resizableLabel('Armoire 4');
+    try {
+      renderDialog();
+      const dialog = screen.getByRole('dialog', {
+        name: t('boxLifecycleRepairPairTitle'),
+      });
+      const name = `${t('boxLifecycleStatusActive')}, Armoire 4`;
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole('button', {
+            name: t('boxLifecycleRepairRemoveSubmit'),
+          }),
+        ).toHaveProperty('disabled', false),
+      );
+      expect(within(dialog).queryAllByRole('button', { name })).toHaveLength(0);
+      label.resize(true);
+      const [trigger] = within(dialog).getAllByRole('button', { name });
+      expect(trigger.tabIndex).toBe(0);
+      act(() => trigger.focus());
+      expect(screen.getByRole('tooltip').textContent).toBe(name);
+    } finally {
+      label.restore();
+    }
+  });
+
   it('previews the interruption and applies the previewed fingerprint once', async () => {
     routes.cancel_pair = { status: 200, body: pairPreview };
     const user = userEvent.setup();

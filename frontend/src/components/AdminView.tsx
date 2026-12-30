@@ -52,6 +52,7 @@ import {
   formatFirstName,
   formatLastName,
   formatReadableUserIdentity,
+  getUserInitials,
 } from '../utils/userIdentity';
 
 import { getAccountErrorMessage } from '../utils/errors';
@@ -83,10 +84,12 @@ import { useConfirmAction } from './ConfirmActionModal';
 import LabConfigurationAdminSection from './LabConfigurationAdminSection';
 import DetailBackButton from './DetailBackButton';
 import PageLoader from './PageLoader';
+import PersonCard from './PersonCard';
 import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
 import SkeletonRows from './SkeletonRows';
 import SpeciesStrainsAdminSection from './SpeciesStrainsAdminSection';
+import UserBadge from './UserBadge';
 import { userCanAccessAdministration } from '../utils/profilePermissions';
 import type { AdminSpeciesTarget } from '../utils/speciesCatalog';
 import type { SpeciesCodeChangeApplied } from '../utils/speciesCodeChange';
@@ -839,12 +842,30 @@ function AccountManagementSection({
                     )}
                   >
                     <td>
-                      <span className="member-identity">
-                        <strong>{memberName}</strong>
-                        {memberName !== member.email && member.email ? (
-                          <small>{member.email}</small>
-                        ) : null}
-                      </span>
+                      <div className="member-identity-row">
+                        <UserBadge
+                          initials={getUserInitials(member)}
+                          imageUrl={member.photo_url}
+                          className="member-avatar"
+                        />
+                        <span className="member-identity">
+                          <PersonCard
+                            name={memberName}
+                            initials={getUserInitials(member)}
+                            photoUrl={member.photo_url}
+                            roleLabel={getAccountMemberRoleLabel(
+                              member,
+                              t('roleResponsable'),
+                            )}
+                            institutionName={member.organization.name}
+                            closeLabel={t('close')}
+                            triggerClassName="member-name-trigger"
+                          />
+                          {memberName !== member.email && member.email ? (
+                            <small>{member.email}</small>
+                          ) : null}
+                        </span>
+                      </div>
                     </td>
                     <td>
                       <span className="member-role-value">

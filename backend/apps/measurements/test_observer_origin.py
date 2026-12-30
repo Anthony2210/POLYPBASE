@@ -8,7 +8,6 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
-from config.migration_test_utils import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -19,6 +18,7 @@ from apps.cultures.models import Box
 from apps.cultures.serializers import BiologicalMeasurementSerializer
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
+from config.migration_test_utils import MigrationExecutor, historical_targets
 
 from . import services
 from .models import BiologicalMeasurement
@@ -732,9 +732,19 @@ class ObserverOriginMigrationTests(TransactionTestCase):
         executor = MigrationExecutor(connection)
         latest = executor.loader.graph.leaf_nodes()
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
-        before = [node for node in latest if node[0] != "measurements"] + [
-            ("measurements", "0007_nullable_strobila_count"),
-        ]
+
+        def targets_at(executor, measurement_migration):
+            # cultures.0038 depends on readings introduced after this rehearsal.
+            return historical_targets(
+                executor.loader,
+                {"cultures", "measurements"},
+                [
+                    ("cultures", "0037_box_donation_proposal_steps"),
+                    ("measurements", measurement_migration),
+                ],
+            )
+
+        before = targets_at(executor, "0007_nullable_strobila_count")
         executor.migrate(before)
         old_apps = executor.loader.project_state(before).apps
         org = old_apps.get_model("organizations", "Organization").objects.create(
@@ -842,9 +852,7 @@ class ObserverOriginMigrationTests(TransactionTestCase):
             label: list(old_apps.get_model(*label).objects.order_by("pk").values())
             for label in labels
         }
-        targets = [node for node in latest if node[0] != "measurements"] + [
-            ("measurements", "0008_observer_origin")
-        ]
+        targets = targets_at(executor, "0008_observer_origin")
         with patch.object(
             BiologicalMeasurement,
             "save",
@@ -897,9 +905,7 @@ class ObserverOriginMigrationTests(TransactionTestCase):
             label: list(new_apps.get_model(*label).objects.order_by("pk").values())
             for label in labels
         }
-        targets = [node for node in latest if node[0] != "measurements"] + [
-            ("measurements", "0009_temporal_precision")
-        ]
+        targets = targets_at(executor, "0009_temporal_precision")
         with patch.object(
             BiologicalMeasurement,
             "save",

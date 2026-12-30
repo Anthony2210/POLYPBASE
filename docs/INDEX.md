@@ -7,7 +7,7 @@ Polypbase uses Django REST Framework and React to track cultures across institut
 1. An explicit product decision that applies to the task, subject to the invariants in [AGENTS.md](../AGENTS.md).
 2. Code, migrations, and tests for the behavior of the version under review. Observed behavior is not necessarily intended; ask for a decision when they disagree.
 3. The references below for contracts, [Status](STATUS.md) for dated findings and caveats, and [Decisions](DECISIONS.md) for product and technical decisions.
-4. [Archives](archive/README.md) are dated evidence, not current instructions. [Design sources](sources/) do not describe the deployed schema.
+4. [Archives](archive/README.md) are dated evidence, not current instructions, including the [December 9, 2026 status snapshot](archive/status-2026-12-09.md). [Design sources](sources/) do not describe the deployed schema.
 
 Use [Contributor conventions](CONVENTIONS.md) for coding and review standards.
 Update this index when adding, moving, or retiring a current guide, and link

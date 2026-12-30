@@ -28,12 +28,21 @@ Accepted limits of this design:
 
 ## Planned: institution creation
 
-Not implemented. The institution-onboarding decisions of December 22, 2026 are recorded but not built; see [DECISIONS.md](../DECISIONS.md).
+Partially implemented. The institution-onboarding decisions of December 22, 2026 are recorded in [DECISIONS.md](../DECISIONS.md). The first step—the empty-institution creation domain service (`backend/apps/organizations/institution_creation.py`), the controlled `create_institution` operator command, and the `institution_created` audit catalogue action—is implemented. The platform privilege, Responsable invitations, invitation acceptance, cancellation, screens, and per-institution box/strain code uniqueness (#236) remain planned.
+
+**Production guardrail:** `create_institution` **must not be used in production before box and strain codes become unique per institution (#236)**. Today `Box.global_code` and `Strain (species, code)` are still globally unique across institutions.
+
+Implemented foundation:
+
+- `create_institution(*, name, city, country, time_zone, actor)` validates a unique non-empty name, a non-empty city, an ISO 3166-1 alpha-2 country code from `apps.taxonomy.countries` (reusing the provenance country list), an explicit IANA time zone via `validate_institution_time_zone` (no silent `Europe/Paris` default), and an active persisted actor. It creates the empty `Organization` row and writes the `institution_created` audit row in one atomic transaction; any audit failure rolls back the creation. Nothing is copied from another institution, no membership is created, and the actor receives no access.
+- `python manage.py create_institution --name ... --city ... --country ... --time-zone ... --actor-user-id ... [--apply]` is a dry run by default, requires an active Django superuser actor, prints the created institution ID on `--apply`, and never prints personal data.
+
+Remaining planned decisions:
 
 - An invisible platform privilege "can create institutions" is granted and revoked only by a controlled command. It appears in the interface only as access to the institution creation screen, and it is held at first by two people.
 - The privilege holder creates the institution (name, city, country chosen from a list, time zone chosen once and locked) and enters the email of its future Responsable. The invitee accepts with a new or existing account and becomes Admin and Responsable. The creator gets no membership or access unless invited.
 - A new institution starts empty; nothing is copied from another institution.
-- Box Local IDs and strain codes are unique within an institution only; the permanent Global ID stays unique everywhere.
+- Box Local IDs and strain codes are unique within an institution only; the permanent Global ID stays unique everywhere (#236).
 - An institution creation invitation is valid 7 days and can be resent or cancelled.
 - The inviter chooses the email language (FR, EN, or JA) for every invitation.
 - A mistaken institution can be cancelled while its invitation is not accepted (the empty institution is deleted); afterwards, deactivation is by command only.
@@ -146,16 +155,18 @@ in the same transaction as the save. If the row is absent, a save that allows
 insertion can only insert, never overwrite a concurrent insert.
 
 Only the institution creation privilege holder chooses it at creation
-(December 22, 2026 decision); until institution creation exists, new
-institutions get Europe/Paris. The institution creation flow is a separate
-project. `import_bdd_csv` and
-`seed_demo_data` use the validated default on creation and preserve the stored
-value on reuse. The
-registered Django `OrganizationAdmin` uses the same default and records it in
-its standard addition log if mounted; it is not routed by the application.
+(December 22, 2026 decision). The `create_institution` service and operator
+command require an explicit IANA time zone (never defaulting to `Europe/Paris`)
+and record an `institution_created` audit entry; do not run `create_institution`
+in production before box and strain codes become unique per institution (#236).
+The platform privilege, Responsable invitations, and creation screens are
+separate later changes. `import_bdd_csv` and
+`seed_demo_data` keep using the validated `Europe/Paris` default on creation
+and preserve the stored value on reuse, without recording a product audit entry.
+The registered Django `OrganizationAdmin` uses the same default and records it
+in its standard addition log if mounted; it is not routed by the application.
 There is no creation endpoint, platform creation UI, or shipped Organization
-fixture. Neither command records an institution creation event in the product
-audit journal. No new audit action is introduced.
+fixture.
 
 `GET /api/institution/settings/` returns `time_zone` for the explicitly selected,
 authorized active institution alongside the temperature thresholds. Active
@@ -228,21 +239,43 @@ metadata on deletion and prune stale metadata in batches.
 
 The optional photo is a personal preference, not part of institution identity.
 `GET /api/profile/photo/` returns the signed-in account's versioned image URL
-or `null` in `url`, without fetching the image bytes. `PUT` on that route
-replaces the photo with a raw `image/jpeg` body and returns the new URL;
-`DELETE` removes it and is idempotent. Both writes require a session and CSRF.
-The versioned URL serves only the owner's current photo and requires browser
-caches to revalidate. No profile, team, or Administration response contains
-photo data or presence. As for other personal preferences, there is no audit
-entry for a change.
+or `null` in `url` together with `visible_to_colleagues`, without fetching the
+image bytes. `PUT` on that route replaces the photo with a raw `image/jpeg`
+body, marks it visible to colleagues (the upload screen informs the user before
+saving), and returns the new URL and visibility; `PATCH` toggles
+`visible_to_colleagues` (`true` or `false`) for the signed-in owner only;
+`DELETE` removes the photo and is idempotent. All writes require a session and
+CSRF. Only the owner can add, replace, show, hide, or remove their photo.
+
+The versioned URL serves the current JPEG to its owner, or to a signed-in user
+who shares an active membership in an active institution where the owner's
+membership is active and not hidden from the team list, when
+`visible_to_colleagues` is true. Every other signed-in request returns the same
+`404`, and signed-out requests return `403`. Responses keep
+`Cache-Control: private, no-cache` (200) or `private, no-store` (errors),
+`Vary: Cookie`, `X-Content-Type-Options: nosniff`, and
+`Cross-Origin-Resource-Policy: same-origin`, so a hidden, replaced, or removed
+photo stops being served immediately.
+
+Team (`GET /api/accounts/members/`) and Administration journal
+(`GET /api/accounts/audit-journal/`) responses include `photo_url` only when
+the photo is shown, the person is an active visible member of the active
+institution, and the viewer is an active member there; otherwise `null`.
+`/api/profile/`, exports, charts, prints, labels, and external sharing never
+contain photo data or URLs. As for other personal preferences, there is no
+audit entry for a change.
 
 The browser re-encodes the crop and removes all APP and COM headers. The server
 accepts up to 100,000 bytes and checks the structure of a metadata-free,
 single-scan baseline JPEG with a 256 × 256 frame; it does not decode pixels.
-The additive `accounts.0016_userprofilephoto` migration adds a separate table.
-Photos are included in database backups, cascade on account deletion, and are
-removed when anonymizing a local copy. Reversing the migration drops the photo
-table and its contents without changing accounts or their other preferences.
+The additive `accounts.0016_userprofilephoto` migration adds the separate table,
+and `accounts.0017_userprofilephoto_visible_to_colleagues` adds
+`visible_to_colleagues` with database default `False` so pre-existing photos
+stay private until their owner opts to show them. Photos are included in
+database backups, cascade on account deletion, and are removed when anonymizing
+a local copy. Reversing `0017` drops only the visibility column without losing
+photos; reversing `0016` drops the photo table without changing accounts or
+their other preferences.
 
 ## Expected tests
 
@@ -263,7 +296,7 @@ Backend tests must use an isolated configuration. Commands are in [`development-
 - Organization resolution: `backend/apps/accounts/permissions.py`.
 - API for members, invitations, and relinquishing the Responsable privilege: `backend/apps/accounts/api_views.py`.
 - Platform-level privilege assignment: `backend/apps/accounts/management/commands/set_institution_responsable.py`.
-- Institution model: `backend/apps/organizations/`.
+- Institution model, creation service, and command: `backend/apps/organizations/`, `backend/apps/organizations/institution_creation.py`, and `backend/apps/organizations/management/commands/create_institution.py`.
 - Frontend API client: `frontend/src/api/client.ts`.
 - Data model traceability: [`../tracabilite_mcd.md`](data-model.md).
 

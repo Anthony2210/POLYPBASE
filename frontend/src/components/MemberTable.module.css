@@ -98,13 +98,31 @@
     background: var(--color-danger-soft);
   }
 
+  :where(.root) :global(.member-identity-row) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2-5);
+    min-width: 0;
+  }
+
+  :where(.root) :global(.member-avatar) {
+    --user-badge-size: var(--space-8);
+  }
+
   :where(.root) :global(.member-identity) {
     display: grid;
+    min-width: 0;
     gap: 1px;
   }
 
-  :where(.root) :global(.member-table tbody tr.is-inactive .member-identity) {
+  :where(.root)
+    :global(.member-table tbody tr.is-inactive .member-identity-row) {
     opacity: 0.68;
+  }
+
+  :where(.root) :global(.member-name-trigger) {
+    font-size: var(--font-size-ui-082);
   }
 
   :where(.root) :global(.member-identity strong),

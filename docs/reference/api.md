@@ -8,6 +8,8 @@ non-API web routes. Angle brackets mark Django route parameters.
 The HTTP methods shown come from handlers declared by the view. The inventory
 omits implicit `HEAD` (derived from `GET`) and `OPTIONS` supplied by Django or
 DRF. It does not describe permissions, request bodies, or response codes.
+For the historical movement read contracts and the operator-only import, see
+[Historical movements](annexes/historical-movements.md#api-compatibility-and-planned-cutover).
 
 Run from the repository root with the backend dependencies installed:
 
@@ -143,7 +145,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/profile/actions/` | `GET` | `apps.accounts.api_views.PersonalAuditLogListAPIView` |
 | `/api/profile/journal/` | `GET` | `apps.audit.journal_api.PersonalAuditJournalAPIView` |
 | `/api/profile/password-link/` | `POST` | `apps.accounts.api_views.ProfilePasswordLinkAPIView` |
-| `/api/profile/photo/` | `DELETE`, `GET`, `PUT` | `apps.accounts.profile_photo_api.ProfilePhotoAPIView` |
+| `/api/profile/photo/` | `DELETE`, `GET`, `PATCH`, `PUT` | `apps.accounts.profile_photo_api.ProfilePhotoAPIView` |
 | `/api/profile/photo/<uuid:version>/` | `GET` | `apps.accounts.profile_photo_api.ProfilePhotoImageView` |
 | `/api/profile/sessions/` | `GET` | `apps.accounts.session_api.ProfileSessionListAPIView` |
 | `/api/profile/sessions/<uuid:session_id>/close/` | `POST` | `apps.accounts.session_api.ProfileSessionCloseAPIView` |

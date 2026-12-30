@@ -174,7 +174,7 @@ A species already used by the institution offers the same actions with or withou
 ## Visual patterns to reuse
 
 - Entity page: back navigation, a type label, a clear title, and actions at the same level. On Espèces, Boîte, or Emplacement detail pages, do not repeat the section header in the detail view.
-- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Open movement correction from the movement history, using the existing inline editor.
+- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Open movement correction and removal from the movement history, in compact box dialogs (`--dialog-width-movement`) with compact `StatusTimeline` bars.
 - Operational table: align values and dates, keep rows compact, and keep the action menu stable. A `BoxTrackingPreview` fetches data only when opened and remains accessible by keyboard focus.
 - Charts: make zero visible, distinguish missing data from breaks, and never present interpolation as an observation. Hover, focus, and touch must provide the same information.
 - Start from the [components and CSS organization](../../frontend/src/styles/README.md), tokens, and existing screens. Do not add a variant simply because a screen is isolated. Check large and small layouts, translated labels, keyboard navigation, and visible focus.

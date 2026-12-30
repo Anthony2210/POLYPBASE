@@ -234,6 +234,16 @@ async function goBoxAccess(page, path, selector = '.box-sheet-identity') {
     throw new Error(`Box access logging failed: ${access.status()}`);
 }
 
+async function waitForPageLayout(page) {
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
+}
+
 async function settledScreenshot(page) {
   // Image decoding and layout can finish before Chromium paints refreshed tiles.
   // Stabilize against the current render only, never against the reference.
@@ -283,13 +293,7 @@ async function captureDevice(browser, device, save, options) {
       coverage = await trackCssCoverage(context, page, options.coverage);
     await page.clock.setFixedTime(new Date(instant));
     const capturePage = async (screen, target, expected = target.url()) => {
-      await target.waitForLoadState('networkidle');
-      await target.evaluate(async () => {
-        await document.fonts.ready;
-        await new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        );
-      });
+      await waitForPageLayout(target);
       if (target.url() !== expected)
         throw new Error(`Route changed before capturing ${screen}`);
       if (target === page) await coverage?.sample(`${width}-${screen}`);
@@ -307,6 +311,16 @@ async function captureDevice(browser, device, save, options) {
       'box',
       'zone',
     ]);
+    const goToProbeChart = async () => {
+      await navigate(
+        `/zones/${zoneId}`,
+        '.zone-probe-chart-section .probe-series-line',
+      );
+      await page.locator('.zone-probe-last-reading').waitFor();
+      // Probe assignments can expand the header after the series is visible.
+      // Settle before scrolling; the screenshot wait cannot undo a stale scroll.
+      await waitForPageLayout(page);
+    };
     await goBoxAccess(page, boxPath);
     const record = page.locator('[data-measurement-index]').last();
     const temperature = page.locator('[data-temperature-index]').first();
@@ -351,11 +365,7 @@ async function captureDevice(browser, device, save, options) {
 
     await go(page, '/zones', '.zone-overview-shell');
     await capture('locations');
-    await go(
-      page,
-      `/zones/${zoneId}`,
-      '.zone-probe-chart-section .probe-series-line',
-    );
+    await goToProbeChart();
     await page
       .locator('.zone-probe-chart-section')
       .evaluate((chart) =>
@@ -420,7 +430,7 @@ async function captureDevice(browser, device, save, options) {
       };
       await captureStateCases(args);
       await captureAdminCases(args);
-      await captureLabCases(args);
+      await captureLabCases({ ...args, goToProbeChart });
     }
   } finally {
     await coverage?.stop();

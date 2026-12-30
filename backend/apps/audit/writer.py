@@ -158,6 +158,66 @@ def write_box_donation_action(
     )
 
 
+def write_institution_created(*, organization, actor):
+    """Record the catalogue-validated institution creation audit row.
+
+    Call inside the same transaction that inserts ``organization``. Records
+    only non-personal institutional fields (name, city, country, time zone)
+    plus the actor foreign key so the journal attributes the creation without
+    creating a membership.
+    """
+    code = "institution_created"
+    action = AuditLog.Action.CREATION
+    envelope = prepare_audit_action(
+        code,
+        action=action,
+        object_type="organization",
+        facts={},
+    )
+    return AuditLog.objects.create(
+        organization=organization,
+        user=actor,
+        action=action,
+        object_type="organization",
+        object_id=str(organization.pk),
+        description="Institution created",
+        metadata={
+            "event": code,
+            "catalogue_action": envelope,
+            "valeurs": {
+                "nom": organization.name,
+                "ville": organization.city,
+                "pays": organization.country,
+                "time_zone": organization.time_zone,
+            },
+        },
+    )
+
+
+def write_reconstructed_movement_import(receipt, *, actor):
+    """Record the validated import receipt in the caller's locked transaction."""
+    code = "reconstructed_movements_imported"
+    action = AuditLog.Action.IMPORT
+    object_type = AuditLog.RECONSTRUCTED_MOVEMENT_IMPORT
+    envelope = prepare_audit_action(
+        code, action=action, object_type=object_type, facts={}
+    )
+    return AuditLog.objects.create(
+        organization_id=receipt.organization_id,
+        user=actor,
+        action=action,
+        object_type=object_type,
+        object_id=str(receipt.pk),
+        description="Reconstructed box movements imported",
+        metadata={
+            "catalogue_action": envelope,
+            "policy": receipt.policy,
+            "fingerprint": receipt.fingerprint,
+            "counts": receipt.counts,
+        },
+    )
+
+
 def write_account_security_action(code, *, actor):
     """Record an account-only event without request, credential or device details.
 

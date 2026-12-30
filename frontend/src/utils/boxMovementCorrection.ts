@@ -4,6 +4,13 @@ import type { BoxDetail, BoxItem, BoxMovement } from '../types';
 
 export const MOVEMENT_TIME_ZONE = 'Europe/Paris';
 
+/** Whether this device shows Paris time, so a date field needs no "(Paris)". */
+export function deviceUsesParisTime(): boolean {
+  return (
+    new Intl.DateTimeFormat().resolvedOptions().timeZone === MOVEMENT_TIME_ZONE
+  );
+}
+
 const parisParts = new Intl.DateTimeFormat('en-GB', {
   timeZone: MOVEMENT_TIME_ZONE,
   year: 'numeric',
@@ -55,6 +62,31 @@ export function parisMovementWeekBounds(
   const date = (offset: number) =>
     new Date(monday + offset * 86400000).toISOString().slice(0, 10);
   return { min: `${date(0)}T00:00:00`, max: `${date(6)}T23:59:59` };
+}
+
+/** The Paris calendar day of a stored movement instant. */
+export function parisMovementDay(value: string): string | null {
+  return toParisMovementInput(value)?.slice(0, 10) ?? null;
+}
+
+/** Whether a value is a real calendar day written YYYY-MM-DD. */
+export function isCalendarDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return (
+    Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value
+  );
+}
+
+/**
+ * Whether a Paris day falls outside the ISO week of the original movement.
+ * Only an Admin may send such a day, as a date without time; the server
+ * still checks every bound and stores it at noon Europe/Paris.
+ */
+export function isAnotherParisWeek(original: string, day: string): boolean {
+  const bounds = parisMovementWeekBounds(original);
+  if (!bounds || !isCalendarDay(day)) return false;
+  return day < bounds.min.slice(0, 10) || day > bounds.max.slice(0, 10);
 }
 
 /** Reject folds as well as gaps: the editor never guesses which instant was intended. */
@@ -170,15 +202,41 @@ export function correctableLifecycleMovement(
     : null;
 }
 
-/** Only the newest recorded movement can be offered for correction in history. */
+/**
+ * Whether correcting this movement needs an Admin on desktop: every movement
+ * but the box's latest one, whatever its kind. The one rule to offer, open
+ * and save a correction.
+ */
+export function needsAdminDesktopAccess(
+  box: BoxItem | BoxDetail,
+  movement: BoxMovement,
+) {
+  return latestPersistedMovement(box)?.id !== movement.id;
+}
+
+/**
+ * The newest recorded movement can be offered for correction in history.
+ * With `anotherWeek` (an Admin on desktop), every movement whose date the
+ * server could correct is offered too, for a move to another week.
+ */
 export function correctableHistoryMovements(
   box: BoxItem | BoxDetail,
+  { anotherWeek = false }: { anotherWeek?: boolean } = {},
 ): BoxMovement[] {
   const latest = latestPersistedMovement(box);
-  return latest &&
-    canCorrectMovement(movementCorrectionCapabilities(box, latest))
-    ? [latest]
-    : [];
+  const offered =
+    latest && canCorrectMovement(movementCorrectionCapabilities(box, latest))
+      ? [latest]
+      : [];
+  if (!anotherWeek || !('movements' in box)) return offered;
+  return [
+    ...offered,
+    ...box.movements.filter(
+      (movement) =>
+        needsAdminDesktopAccess(box, movement) &&
+        movementCorrectionCapabilities(box, movement).date,
+    ),
+  ];
 }
 
 /** A notes-only correction is never offered: the editor needs a date or a destination the server can verify. */
@@ -258,6 +316,20 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
   movement_date_in_future: 'movementErrorFuture',
   movement_date_outside_week: 'movementErrorOutsideWeek',
   movement_correction_no_change: 'movementErrorNoChange',
+  movement_week_correction_forbidden: 'movementWeekForbiddenError',
+  movement_date_same_week: 'movementSameWeekError',
+  movement_before_creation: 'movementBeforeCreationError',
+  movement_box_inactive: 'movementBoxInactiveError',
+  movement_lifecycle_barrier: 'movementLifecycleBarrierError',
+  movement_lifecycle_unproven: 'movementLifecycleUnprovenError',
+  movement_historical_evidence: 'movementHistoricalEvidenceError',
+  box_transferred: 'boxInfoTransferred',
+};
+
+/** Codes whose refusal names a blocking date, and the key that says it. */
+const DATED_ERROR_KEYS: Record<string, TranslationKey> = {
+  box_movement_week_conflict: 'movementWeekConflictDatedError',
+  movement_chronology_conflict: 'movementChronologyDatedError',
 };
 
 export function movementCorrectionErrorCode(error: unknown): string | null {
@@ -269,6 +341,37 @@ export function movementCorrectionErrorCode(error: unknown): string | null {
     return null;
   const code = (error.data as Record<string, unknown>).code;
   return typeof code === 'string' ? code : null;
+}
+
+/**
+ * The refusal sentence and, when the API names one, the blocking Paris day:
+ * the movement that would be overtaken, or the start of the occupied week.
+ */
+export function movementCorrectionError(error: unknown): {
+  key: TranslationKey;
+  date: string | null;
+} {
+  const code = movementCorrectionErrorCode(error);
+  const data =
+    error instanceof ApiError && error.data && typeof error.data === 'object'
+      ? (error.data as Record<string, unknown>)
+      : {};
+  const blocking = data.blocking_movement;
+  const candidate =
+    code === 'movement_chronology_conflict'
+      ? blocking && typeof blocking === 'object'
+        ? (blocking as Record<string, unknown>).date
+        : null
+      : code === 'box_movement_week_conflict'
+        ? data.iso_week_start
+        : null;
+  const date =
+    typeof candidate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(candidate)
+      ? candidate
+      : null;
+  if (date && code && DATED_ERROR_KEYS[code])
+    return { key: DATED_ERROR_KEYS[code], date };
+  return { key: movementCorrectionErrorKey(error), date: null };
 }
 
 export function movementCorrectionErrorKey(error: unknown): TranslationKey {

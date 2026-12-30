@@ -74,20 +74,40 @@ export const movements = {
     en: 'This box location has changed. Its information has been refreshed: review it before moving the box again.',
     ja: 'この容器の設置場所が変更されました。情報が更新されたので、再度移動する前に内容を確認してください。',
   },
+  movementAdminDesktopOnlyNote: {
+    fr: 'Seul un administrateur sur ordinateur peut enregistrer.',
+    en: 'Only an administrator on a computer can save.',
+    ja: '保存できるのは、パソコンを使用する管理者のみです。',
+  },
   movementAtPeriodBoundaryNote: {
     fr: 'Coïncide avec une limite de période d’emplacement.',
     en: 'Coincides with a location period boundary.',
     ja: '設置期間の切り替わりと一致しています。',
   },
-  movementCorrect: {
-    fr: 'Corriger ce mouvement',
-    en: 'Correct this movement',
-    ja: 'この移動記録を修正',
+  movementBeforeCreationError: {
+    fr: 'Cette date est avant le premier relevé de la boîte.',
+    en: 'This date is before the first record of the box.',
+    ja: 'この日付は容器の最初の測定記録より前です。',
   },
-  movementDate: {
-    fr: 'Date et heure (Paris)',
-    en: 'Date and time (Paris)',
-    ja: '日時（パリ時間）',
+  movementBoxInactiveError: {
+    fr: 'La boîte n’était pas active à cette date.',
+    en: 'The box was not active on this date.',
+    ja: 'この日付には容器は稼働していませんでした。',
+  },
+  movementChronologyDatedError: {
+    fr: 'Cette date dépasse le déplacement du {date}.',
+    en: 'This date goes past the move on {date}.',
+    ja: 'この日付は{date}の移動を越えています。',
+  },
+  movementClock: {
+    fr: 'Heure',
+    en: 'Time',
+    ja: '時刻',
+  },
+  movementDay: {
+    fr: 'Date (Paris)',
+    en: 'Date (Paris)',
+    ja: '日付（パリ時間）',
   },
   movementDestination: {
     fr: 'Destination',
@@ -95,12 +115,12 @@ export const movements = {
     ja: '移動先',
   },
   movementErrorChanged: {
-    fr: 'Ce mouvement a été modifié. La fiche va être actualisée : vérifiez le résumé puis rouvrez la correction.',
+    fr: 'Ce déplacement a été modifié. La fiche va être actualisée : vérifiez le résumé puis rouvrez la correction.',
     en: 'This movement has changed. The box will be refreshed: review the summary, then reopen the correction.',
     ja: 'この移動記録は変更されました。容器情報を更新するので、概要を確認してから修正画面を開き直してください。',
   },
   movementErrorChronology: {
-    fr: 'Cette date n’est pas compatible avec la chronologie des mouvements et des emplacements.',
+    fr: 'Cette date n’est pas compatible avec la chronologie des déplacements et des emplacements.',
     en: 'This date is incompatible with the chronology of movements and locations.',
     ja: 'この日付は、移動や設置場所の履歴と前後関係が合いません。',
   },
@@ -110,22 +130,22 @@ export const movements = {
     ja: '修正内容が容器の現在の状態と矛盾しています。容器情報を更新してください。',
   },
   movementErrorDateReadOnly: {
-    fr: 'La date de ce mouvement est liée au cycle de vie et ne peut pas être corrigée.',
+    fr: 'La date de ce déplacement est liée au cycle de vie et ne peut pas être corrigée.',
     en: 'The date of this movement is tied to its lifecycle and cannot be corrected.',
     ja: 'この移動日は容器の履歴と連動しているため、変更できません。',
   },
   movementErrorForbidden: {
-    fr: 'Ce compte n’est pas autorisé à corriger ce mouvement. Merci de contacter un administrateur.',
+    fr: 'Ce compte n’est pas autorisé à corriger ce déplacement. Merci de contacter un administrateur.',
     en: 'This account is not allowed to correct this movement. Please contact your administrator.',
     ja: 'このアカウントでは、この移動記録を修正できません。管理者にお問い合わせください。',
   },
   movementErrorFuture: {
-    fr: 'Un mouvement enregistré ne peut pas être daté dans le futur.',
+    fr: 'Un déplacement enregistré ne peut pas être daté dans le futur.',
     en: 'A recorded movement cannot be dated in the future.',
     ja: '移動記録に未来の日付は指定できません。',
   },
   movementErrorMissingLink: {
-    fr: 'Une période liée au mouvement manque. La date et la destination ne peuvent pas être corrigées.',
+    fr: 'Une période liée au déplacement manque. La date et la destination ne peuvent pas être corrigées.',
     en: 'A period linked to this movement is missing. Its date and destination cannot be corrected.',
     ja: 'この移動に関連する期間データが欠けているため、日付と移動先を修正できません。',
   },
@@ -135,17 +155,17 @@ export const movements = {
     ja: '修正内容に変更がありません。',
   },
   movementErrorNotFound: {
-    fr: 'Ce mouvement ou cette boîte n’est plus accessible.',
+    fr: 'Ce déplacement ou cette boîte n’est plus accessible.',
     en: 'This movement or box is no longer accessible.',
     ja: 'この移動記録または容器にはアクセスできなくなっています。',
   },
   movementErrorNotTerminal: {
-    fr: 'La destination ne peut plus être corrigée : la boîte doit être active et ce mouvement doit correspondre à son emplacement actuel.',
+    fr: 'La destination ne peut plus être corrigée : la boîte doit être active et ce déplacement doit correspondre à son emplacement actuel.',
     en: 'The destination can no longer be corrected: the box must be active and this movement must match its current location.',
     ja: '移動先は変更できません。変更するには、容器が有効で、この移動先が現在の設置場所と一致している必要があります。',
   },
   movementErrorOutsideWeek: {
-    fr: 'La date doit rester dans la semaine du mouvement enregistré (du lundi au dimanche, Paris).',
+    fr: 'La date doit rester dans la semaine du déplacement enregistré (du lundi au dimanche, Paris).',
     en: 'The date must stay within the week of the recorded movement (Monday to Sunday, Paris).',
     ja: '日付は記録された移動と同じ週（月曜～日曜、パリ時間）に収めてください。',
   },
@@ -155,12 +175,12 @@ export const movements = {
     ja: '対象期間が、別の設置期間と重なっています。',
   },
   movementErrorPeriodMismatch: {
-    fr: 'Les périodes liées ne correspondent plus au mouvement. Vérifiez l’historique.',
+    fr: 'Les périodes liées ne correspondent plus au déplacement. Vérifiez l’historique.',
     en: 'The linked periods no longer match this movement. Review the history.',
     ja: '移動記録と、紐づく設置期間が一致していません。履歴を確認してください。',
   },
   movementErrorProvenance: {
-    fr: 'La provenance de ce mouvement n’est pas établie. Seule sa note peut être corrigée.',
+    fr: 'La provenance de ce déplacement n’est pas établie. Seule sa note peut être corrigée.',
     en: 'The provenance of this movement is not established. Only its note can be corrected.',
     ja: 'この移動の経緯は確認できません。修正できるのはメモのみです。',
   },
@@ -194,6 +214,11 @@ export const movements = {
     en: 'Move',
     ja: '移動',
   },
+  movementHistoricalEvidenceError: {
+    fr: 'Cette période contient un déplacement reconstitué.',
+    en: 'This period holds a reconstructed move.',
+    ja: 'この期間には再構成された移動があります。',
+  },
   movementKindInitialLocation: {
     fr: 'Premier emplacement (hors déplacement ordinaire)',
     en: 'Initial location (not an ordinary movement)',
@@ -224,6 +249,16 @@ export const movements = {
     en: 'Movements',
     ja: '移動',
   },
+  movementLifecycleBarrierError: {
+    fr: 'Un arrêt ou une réactivation sépare les deux dates.',
+    en: 'A stop or reactivation lies between the two dates.',
+    ja: '2つの日付の間に停止または再有効化があります。',
+  },
+  movementLifecycleUnprovenError: {
+    fr: 'L’activité de la boîte à cette date est incertaine.',
+    en: 'The box activity on this date is uncertain.',
+    ja: 'この日付の容器の稼働状況は不確かです。',
+  },
   movementNoOrigin: {
     fr: 'Non renseignée',
     en: 'Not recorded',
@@ -239,25 +274,180 @@ export const movements = {
     en: 'Refresh summary',
     ja: '概要を更新',
   },
-  movementReview: {
-    fr: 'Revenir au résumé pour vérifier',
-    en: 'Return to the summary to review',
-    ja: '概要に戻って確認',
+  movementRemovalAction: {
+    fr: 'Supprimer le déplacement',
+    en: 'Delete move',
+    ja: '移動を削除',
+  },
+  movementRemovalCheckingNote: {
+    fr: 'Vérification de la boîte…',
+    en: 'Checking the box…',
+    ja: '容器を確認しています…',
+  },
+  movementRemovalDestinationInactiveError: {
+    fr: '{location} n’est plus actif.',
+    en: '{location} is no longer active.',
+    ja: '{location}は現在使われていません。',
+  },
+  movementRemovalDestinationInactiveUnnamedError: {
+    fr: 'L’emplacement de retour n’est plus actif.',
+    en: 'The return location is no longer active.',
+    ja: '戻り先の設置場所は現在使われていません。',
+  },
+  movementRemovalDone: {
+    fr: 'Déplacement supprimé.',
+    en: 'Move deleted.',
+    ja: '移動を削除しました。',
+  },
+  movementRemovalForbidden: {
+    fr: 'Seul un administrateur peut supprimer un déplacement.',
+    en: 'Only an administrator can delete a move.',
+    ja: '移動を削除できるのは管理者のみです。',
+  },
+  movementRemovalHistoricalError: {
+    fr: 'La semaine du {date} contient un déplacement reconstitué.',
+    en: 'The week of {date} holds a reconstructed move.',
+    ja: '{date}の週に再構成された移動があります。',
+  },
+  movementRemovalHistoricalUndatedError: {
+    fr: 'Un déplacement reconstitué touche cette période.',
+    en: 'A reconstructed move touches this period.',
+    ja: '再構成された移動がこの期間に関わっています。',
+  },
+  movementRemovalInvalidError: {
+    fr: 'La demande de suppression n’est pas valide.',
+    en: 'The deletion request is not valid.',
+    ja: '削除の依頼が正しくありません。',
+  },
+  movementRemovalKeptNote: {
+    fr: 'Les relevés ne changent pas.',
+    en: 'Records do not change.',
+    ja: '測定記録は変わりません。',
+  },
+  movementRemovalKindDatedError: {
+    fr: 'Le déplacement du {date} est de type « {kind} ».',
+    en: 'The move on {date} is of type “{kind}”.',
+    ja: '{date}の移動は「{kind}」です。',
+  },
+  movementRemovalKindError: {
+    fr: 'Ce type de déplacement ne peut pas être supprimé.',
+    en: 'This type of move cannot be deleted.',
+    ja: 'この種類の移動は削除できません。',
+  },
+  movementRemovalLifecycleBarrierError: {
+    fr: 'Le changement d’état du {date} bloque la suppression.',
+    en: 'The status change on {date} blocks the deletion.',
+    ja: '{date}の状態変更が削除を妨げています。',
+  },
+  movementRemovalLifecycleBarrierUndatedError: {
+    fr: 'Un changement d’état bloque la suppression.',
+    en: 'A status change blocks the deletion.',
+    ja: '状態変更が削除を妨げています。',
+  },
+  movementRemovalLifecycleUnprovenError: {
+    fr: 'L’historique d’activité de la boîte est incertain.',
+    en: 'The activity history of the box is uncertain.',
+    ja: '容器の稼働履歴が不確かです。',
+  },
+  movementRemovalLocationHiddenError: {
+    fr: 'Un emplacement concerné appartient à une autre structure.',
+    en: 'A location concerned belongs to another institution.',
+    ja: '関係する設置場所が別の機関に属しています。',
+  },
+  movementRemovalMovementBarrierError: {
+    fr: 'Le déplacement du {date} bloque la suppression.',
+    en: 'The move on {date} blocks the deletion.',
+    ja: '{date}の移動が削除を妨げています。',
+  },
+  movementRemovalMovementKindBarrierError: {
+    fr: 'Le déplacement « {kind} » du {date} bloque la suppression.',
+    en: 'The “{kind}” move on {date} blocks the deletion.',
+    ja: '{date}の「{kind}」の移動が削除を妨げています。',
+  },
+  movementRemovalPairKindError: {
+    fr: 'Le retour du {date} est de type « {kind} ».',
+    en: 'The return on {date} is of type “{kind}”.',
+    ja: '{date}の戻りの移動は「{kind}」です。',
+  },
+  movementRemovalReactivationBarrierError: {
+    fr: 'La réactivation du {date} bloque la suppression.',
+    en: 'The reactivation on {date} blocks the deletion.',
+    ja: '{date}の再有効化が削除を妨げています。',
+  },
+  movementRemovalReason: {
+    fr: 'Motif (facultatif)',
+    en: 'Reason (optional)',
+    ja: '理由（任意）',
+  },
+  movementRemovalReferenceDatedError: {
+    fr: 'L’événement du {date} dépend d’une période supprimée.',
+    en: 'The event on {date} depends on a deleted period.',
+    ja: '{date}のイベントが削除される期間に依存しています。',
+  },
+  movementRemovalReferenceError: {
+    fr: 'Un événement dépend d’une période supprimée.',
+    en: 'An event depends on a deleted period.',
+    ja: 'イベントが削除される期間に依存しています。',
+  },
+  movementRemovalRefusedTitle: {
+    fr: 'Suppression impossible',
+    en: 'Cannot delete',
+    ja: '削除できません',
+  },
+  movementRemovalStaleError: {
+    fr: 'L’historique a changé : rechargez.',
+    en: 'The history changed: reload.',
+    ja: '履歴が変わったため、再読み込みしてください。',
+  },
+  movementRemovalStopBarrierError: {
+    fr: 'La fin du suivi du {date} bloque la suppression.',
+    en: 'The tracking end on {date} blocks the deletion.',
+    ja: '{date}の管理終了が削除を妨げています。',
+  },
+  movementRemovalTitle: {
+    fr: 'Supprimer ce déplacement ?',
+    en: 'Delete this move?',
+    ja: 'この移動を削除しますか？',
+  },
+  movementRemovalTitleMany: {
+    fr: 'Supprimer ces {count} déplacements ?',
+    en: 'Delete these {count} moves?',
+    ja: 'この{count}件の移動を削除しますか？',
+  },
+  movementRemovalUnknownNote: {
+    fr: 'Résultat inconnu.',
+    en: 'Result unknown.',
+    ja: '結果は不明です。',
+  },
+  movementRemovalUnprovenDatedError: {
+    fr: 'Les emplacements autour du {date} sont incertains.',
+    en: 'The locations around {date} are uncertain.',
+    ja: '{date}前後の設置場所が不確かです。',
+  },
+  movementRemovalUnprovenError: {
+    fr: 'Les emplacements autour de ce déplacement sont incertains.',
+    en: 'The locations around this move are uncertain.',
+    ja: 'この移動前後の設置場所が不確かです。',
   },
   movementReviewReopen: {
     fr: 'Les informations ont changé. Fermez cet éditeur, vérifiez le résumé actualisé puis rouvrez la correction.',
     en: 'The information has changed. Close this editor, review the updated summary, then reopen the correction.',
     ja: '情報が変更されました。この画面を閉じて更新後の概要を確認し、修正画面を開き直してください。',
   },
-  movementSave: {
-    fr: 'Enregistrer la correction',
-    en: 'Save correction',
-    ja: '修正内容を保存',
+  movementSameWeekError: {
+    fr: 'Cette date est dans la même semaine : changez l’heure.',
+    en: 'This date is in the same week: change the time.',
+    ja: '同じ週の日付のため、時刻を変更してください。',
   },
   movementSaved: {
     fr: 'Correction enregistrée.',
     en: 'Correction saved.',
     ja: '修正内容を保存しました',
+  },
+  movementTime: {
+    fr: 'Heure (Paris)',
+    en: 'Time (Paris)',
+    ja: '時刻（パリ時間）',
   },
   movementTimeAmbiguous: {
     fr: 'Cette heure correspond à deux instants à Paris lors du passage à l’heure d’hiver. Choisissez une heure non ambiguë.',
@@ -275,8 +465,23 @@ export const movements = {
     ja: '有効な日付と時刻を入力してください。',
   },
   movementTimeOutsideWeek: {
-    fr: 'Choisissez une heure dans la même semaine (du lundi au dimanche, Paris) que le mouvement enregistré.',
+    fr: 'Choisissez une heure dans la même semaine (du lundi au dimanche, Paris) que le déplacement enregistré.',
     en: 'Choose a time within the same week (Monday to Sunday, Paris) as the recorded movement.',
     ja: '記録された移動と同じ週（月曜～日曜、パリ時間）内の日時を選択してください。',
+  },
+  movementTimelineChangeRemoved: {
+    fr: 'Changement du {date}, supprimé',
+    en: 'Change on {date}, removed',
+    ja: '{date}の変更（削除）',
+  },
+  movementWeekConflictDatedError: {
+    fr: 'La semaine du {date} contient déjà un autre déplacement.',
+    en: 'The week of {date} already holds another move.',
+    ja: '{date}の週にはすでに別の移動があります。',
+  },
+  movementWeekForbiddenError: {
+    fr: 'Seul un administrateur peut changer la semaine d’un déplacement.',
+    en: 'Only an administrator can change the week of a move.',
+    ja: '移動の週を変更できるのは管理者のみです。',
   },
 };

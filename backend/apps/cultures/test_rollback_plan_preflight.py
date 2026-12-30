@@ -53,6 +53,7 @@ CULTURES_0034 = ("cultures", "0034_ownership_episode_row_reuse")
 CULTURES_0035 = ("cultures", "0035_box_movement_history_revision")
 CULTURES_0036 = ("cultures", "0036_box_transferred_status")
 CULTURES_0037 = ("cultures", "0037_box_donation_proposal_steps")
+CULTURES_0038 = ("cultures", "0038_reconstructed_movements")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -81,7 +82,8 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         call_command("migrate", *target, verbosity=0, interactive=False)
 
     def rollback_identity_link_migrations(self):
-        # 0037 and 0036 are protected: unapply each alone first, as an operator would.
+        # Unapply protected migrations one at a time.
+        self.migrate(CULTURES_0037)
         self.migrate(CULTURES_0036)
         self.migrate(CULTURES_0035)
         self.migrate(CULTURES_0027)
@@ -207,6 +209,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
+                "cultures.0038_reconstructed_movements",
                 "cultures.0037_box_donation_proposal_steps",
                 "cultures.0036_box_transferred_status",
                 "cultures.0035_box_movement_history_revision",
@@ -340,6 +343,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0038, True),
                 (*CULTURES_0037, True),
                 (*CULTURES_0036, True),
                 (*CULTURES_0035, True),
@@ -745,6 +749,9 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
     @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL advisory locks")
     def test_passed_preflight_blocks_new_evidence_until_the_rollback_ends(self):
         # Both 0024 branches and 0025 reverse without a protected step.
+        self.rollback_identity_link_migrations()
+        self.migrate(CULTURES_0026)
+        self.migrate(CULTURES_0025)
         self.migrate(CULTURES_0023)
         executor = MigrationExecutor(connection)
         plan = executor.migration_plan([CULTURES_0022])

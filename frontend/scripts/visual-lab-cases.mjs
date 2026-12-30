@@ -173,6 +173,7 @@ async function captureZoneCases({
   capture,
   layout,
   zoneId,
+  goToProbeChart,
   activate,
 }) {
   const zonePath = `/zones/${zoneId}`;
@@ -196,15 +197,7 @@ async function captureZoneCases({
     await capture(`zone-salinity-${mode}`);
   }
 
-  await go(zonePath, '.zone-probe-chart-section .probe-series-line');
-  await page.locator('.zone-probe-last-reading').waitFor();
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve)),
-    );
-  });
+  await goToProbeChart();
   const probeRangeButton = page.locator('.zone-probe-range-button');
   await frame(probeRangeButton);
   await probeRangeButton.click();
@@ -358,6 +351,7 @@ export async function captureLabCases({
   width,
   hasTouch,
   zoneId,
+  goToProbeChart,
   waitForImage,
 }) {
   await go('/', home);
@@ -401,7 +395,15 @@ export async function captureLabCases({
     await capture(phone ? 'box-create-inline' : 'box-create-dialog');
 
     await captureBoxCases({ page, goBox, capture, layout });
-    await captureZoneCases({ page, go, capture, layout, zoneId, activate });
+    await captureZoneCases({
+      page,
+      go,
+      capture,
+      layout,
+      zoneId,
+      goToProbeChart,
+      activate,
+    });
     await captureScannerCases({ page, go, capture, layout, activate });
     await go('/', home);
   } catch (error) {

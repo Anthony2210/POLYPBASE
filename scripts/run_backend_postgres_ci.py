@@ -26,6 +26,8 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_movement_removal_history",
     "apps.cultures.test_admin_movement_removals",
     "apps.cultures.test_historical_movements_postgres_ci",
+    "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementImportPostgresTests",
+    "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",
     "apps.cultures.test_overview_history.OverviewHistoryTests."
@@ -62,6 +64,24 @@ MOVEMENT_INSERTION_REQUIRED = (
         )
     }
     | {
+        "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementImportPostgresTests."
+        + method
+        for method in (
+            "test_concurrent_apply_commits_once_then_replays",
+            "test_apply_uses_existing_runtime_permissions",
+            "test_source_inserts_are_fenced_until_commit",
+        )
+    }
+    | {
+        "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests."
+        + method
+        for method in (
+            "test_only_new_tables_are_added_and_reversed",
+            "test_rollback_refuses_with_only_a_stored_movement",
+            "test_rollback_refuses_with_only_an_empty_import_receipt",
+        )
+    }
+    | {
         "apps.cultures.test_admin_movement_removals.AdminMovementRemovalPostgresTests."
         + method
         for method in (
@@ -95,11 +115,21 @@ PROBE_ASSIGNMENT_LABELS = (
     "apps.measurements.test_probe_assignment_api",
 )
 INSTITUTION_TIME_ZONE_CONCURRENCY = "apps.organizations.test_time_zone_postgres"
+INSTITUTION_CREATION_CONCURRENCY = (
+    "apps.organizations.test_institution_creation_postgres"
+)
 INSTITUTION_TIME_ZONE_REQUIRED = {
     f"{INSTITUTION_TIME_ZONE_CONCURRENCY}.InstitutionTimeZoneConcurrencyTests.{method}"
     for method in (
         "test_existing_row_is_locked_from_comparison_until_save",
         "test_missing_row_cannot_turn_stale_save_into_update_of_concurrent_insert",
+    )
+} | {
+    f"{INSTITUTION_CREATION_CONCURRENCY}."
+    f"InstitutionCreationPostgresConcurrencyTests.{method}"
+    for method in (
+        "test_two_concurrent_creations_with_same_name_commit_once",
+        "test_two_concurrent_creations_with_distinct_names_both_commit",
     )
 }
 ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
@@ -683,6 +713,8 @@ def run(service, evidence_dir):
                         "apps.organizations.test_time_zone",
                         "apps.organizations.test_temperature_thresholds.InstitutionSettingsAPITests",
                         INSTITUTION_TIME_ZONE_CONCURRENCY,
+                        "apps.organizations.test_institution_creation",
+                        INSTITUTION_CREATION_CONCURRENCY,
                     ),
                     template=template,
                     suffix="institution_time_zone",

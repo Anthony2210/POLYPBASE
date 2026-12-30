@@ -68,6 +68,50 @@ const timelineSpecimens: { title: string; timeline: StatusTimelineData }[] = [
   },
 ];
 
+/** Compact pairs, as the movement dialogs show them: caption on the left. */
+const compactSpecimens: {
+  title: string;
+  before: StatusTimelineData;
+  after: StatusTimelineData;
+}[] = [
+  {
+    title: 'Compact, a removed movement',
+    before: {
+      segments: [
+        { status: 'active', location: 'Incubator A' },
+        { status: 'active', location: 'Incubator B' },
+        { status: 'active', location: 'Incubator C' },
+      ],
+      changes: [{ date: '2026-09-07', removed: true }, '2026-10-05'],
+    },
+    after: {
+      segments: [
+        { status: 'active', location: 'Incubator A' },
+        { status: 'active', location: 'Incubator C' },
+      ],
+      changes: ['2026-10-05'],
+    },
+  },
+  {
+    title: 'Compact, a long name and a tracking end',
+    before: {
+      segments: [
+        { status: 'active', location: 'Incubator B, upper shelf, rack 4' },
+        { status: 'active', location: 'Incubator A' },
+        { status: 'stopped' },
+      ],
+      changes: [{ date: '2026-03-02', removed: true }, '2026-04-06'],
+    },
+    after: {
+      segments: [
+        { status: 'active', location: 'Incubator B, upper shelf, rack 4' },
+        { status: 'stopped' },
+      ],
+      changes: ['2026-04-06'],
+    },
+  },
+];
+
 function SpecimenCrash(): never {
   throw new Error('Synthetic route render error for styleguide verification.');
 }
@@ -441,6 +485,29 @@ export default function Styleguide() {
                 <StatusTimeline
                   caption={title}
                   timeline={timeline}
+                  t={stateT}
+                />
+              </div>
+            ))}
+          </div>
+          <div className={styles.grid}>
+            {compactSpecimens.map(({ title, before, after }) => (
+              <div className={styles.panel} key={title}>
+                <p className={styles.eyebrow}>{title}</p>
+                <StatusTimeline
+                  caption="Before"
+                  timeline={before}
+                  labels="location"
+                  pendingLabel={null}
+                  variant="compact"
+                  t={stateT}
+                />
+                <StatusTimeline
+                  caption="After"
+                  timeline={after}
+                  labels="location"
+                  pendingLabel={null}
+                  variant="compact"
                   t={stateT}
                 />
               </div>

@@ -565,6 +565,8 @@ export type BoxMovementCorrectionPayload = {
   expected_revision: number;
   notes?: string;
   moved_at?: string;
+  /** Paris day (YYYY-MM-DD) in another ISO week; Admins only, instead of moved_at. */
+  date?: string;
   to_thermal_zone_id?: number;
 };
 
@@ -1037,6 +1039,7 @@ export type AccountMember = {
   is_active: boolean;
   last_login: string | null;
   is_self: boolean;
+  photo_url?: string | null;
 };
 
 export type AccountInvitationStatus = 'pending' | 'expired';

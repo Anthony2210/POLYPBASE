@@ -1,13 +1,40 @@
 {
   "entries": [
     {
+      "id": "reconstructed-historical-movement",
+      "domain": "locations",
+      "fr": "Déplacement historique reconstitué",
+      "en": "Reconstructed historical movement",
+      "ja": "履歴から再構成した移動",
+      "context": "A change inferred from historical temperature observations, not a movement recorded at an exact instant.",
+      "usage": "Keep the distinction from a movement recorded by a person and from a location period boundary.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee",
+          "text_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "075f5b4823883eba50a5a3bba431e6b0df2cda840f64252b34d6666770dae4ee",
+          "text_sha256": "4b1508f125eab3eaed9cd71f6fdd85419a666a23a86c18cd26866ad0c063dfad"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "4b1508f125eab3eaed9cd71f6fdd85419a666a23a86c18cd26866ad0c063dfad",
+          "text_sha256": "012075d7d4c8e7166a1d9bd41ad6df6e17f7e4638b91b49cf7acd054654d1f0e"
+        }
+      }
+    },
+    {
       "id": "profile-photo",
       "domain": "accounts",
       "fr": "photo de profil",
       "en": "profile photo",
       "ja": "プロフィール写真",
-      "context": "An optional private picture shown only to the signed-in account holder.",
-      "usage": "Use for the personal image in Profile and navigation, not a team directory or public avatar.",
+      "context": "An optional picture shown to its owner and, when opted in, to active members of the same institution.",
+      "usage": "Use for the personal image in Profile, navigation, Team, and Administration journal, not a public avatar.",
       "forbidden": [],
       "review": {
         "fr": {
@@ -1293,6 +1320,33 @@
           "source_sha256": "b958ce8b871ab36b3ceee0e0f012b6182962b2db7926be0a670149f9fbd00b84",
           "text_sha256": "cd9faaee980ef3011586cd6805c132219476ec1e3b9e9f4ccfee256683b12fdf",
           "evidence": "temperature"
+        }
+      }
+    },
+    {
+      "id": "temperature-curve",
+      "domain": "measurements",
+      "fr": "Courbe de température",
+      "en": "Temperature curve",
+      "ja": "水温グラフ",
+      "context": "The chart line of the daily temperatures of a box, derived from the locations it was in.",
+      "usage": "Use when a change to the location history recalculates the temperatures shown for a box.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a",
+          "text_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a",
+          "text_sha256": "cbcdd7b0ae76844bfb504f99047c563ea39e09333b1c168a9f1b7f461f4ee3ea"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "cbcdd7b0ae76844bfb504f99047c563ea39e09333b1c168a9f1b7f461f4ee3ea",
+          "text_sha256": "7c3cf0de405cd4593f44b384ca5d208101e99e32184ede1571b46e6cd9894d33"
         }
       }
     },
