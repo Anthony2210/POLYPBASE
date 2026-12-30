@@ -632,20 +632,6 @@
       "source_sha256": "531f0fde14ced1eb566f875ea23ea3e386454445fddcd6748ae8d72742a2bdf9"
     }
   },
-  "boxLastReadingEphyrae": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "1bdd118ff8a803157d331c8830f182e25c2250f3e7c341361b99d2a7fe97f342"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "1bdd118ff8a803157d331c8830f182e25c2250f3e7c341361b99d2a7fe97f342"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "41d81ff1daf3919bfb3631e884e73380ca6ac5d76a3546e4f6da055840ef9cd9"
-    }
-  },
   "boxLastReadingEphyraeOne": {
     "fr": {
       "status": "ai",

@@ -224,11 +224,6 @@ export const boxSheet = {
     en: 'This box was transferred, so its details can no longer be edited.',
     ja: 'この容器は移管済みのため、基本情報は編集できません。',
   },
-  boxLastReadingEphyrae: {
-    fr: '{count} éphyrules',
-    en: '{count} ephyrae',
-    ja: 'エフィラ{count}個',
-  },
   boxLastReadingEphyraeOne: {
     fr: '{count} éphyrule',
     en: '{count} ephyra',

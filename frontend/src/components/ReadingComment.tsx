@@ -79,10 +79,10 @@ export default function ReadingComment({
 /**
  * Clamped text. The hidden measure, as tall as the allowed lines, finds the
  * longest prefix, in whole graphemes, that fits beside the control, so the
- * control remains part of the last line in every browser's inline layout. A cut inside a short word
- * goes back to the previous space; a long word is cut where it stops fitting.
- * The trigger is phrasing content inside the paragraph; its popover renders
- * in a portal.
+ * control remains part of the last line in every browser's inline layout.
+ * A cut inside a short word goes back to the previous space; a long word is
+ * cut where it stops fitting. The trigger is phrasing content inside the
+ * paragraph; its popover renders in a portal.
  */
 function ClampedText({
   text,

@@ -1186,7 +1186,7 @@ export default function BoxPage({
                   value={summaryRecord?.ephyrae_count}
                   forms={{
                     one: t('boxLastReadingEphyraeOne'),
-                    other: t('boxLastReadingEphyrae'),
+                    other: t('chartEphyraeCount'),
                   }}
                 />
               </div>
