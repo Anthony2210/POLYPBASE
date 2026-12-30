@@ -42,8 +42,6 @@ updates:
     ignore:
       - dependency-name: lucide-react
         update-types: [version-update:semver-major]
-      - dependency-name: "@xyflow/react"
-        update-types: [version-update:semver-major]
     groups:
       react-minor-patch:
         patterns: [react, react-dom, "@types/react", "@types/react-dom"]

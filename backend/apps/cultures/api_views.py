@@ -93,11 +93,10 @@ from .box_inventory_ordering import (
     order_box_inventory,
     parse_inventory_ordering,
 )
-from .historical_location_transitions import (
-    merge_zone_history,
-    project_historical_transitions,
-    rule_applies,
-    zone_history_rows,
+from .historical_location_transitions import merge_zone_history
+from .reconstructed_movement_reader import (
+    read_reconstructed_movements_by_box,
+    read_zone_history_rows,
 )
 from .read_only_snapshot import read_only_snapshot
 from .label_printing import box_label_strain_names
@@ -1048,17 +1047,10 @@ class OverviewActiveBoxesAPIView(APIView):
                 ]
         # Same historical transitions as box history, batched per institution, so
         # the Overview draws the same reconstructed movement markers.
-        transitions_by_box = defaultdict(list)
-        for organization_id in organization_ids:
-            if not rule_applies(organization_id):
-                continue
-            for transition in project_historical_transitions(
-                organization_id=organization_id,
-                box_ids=[
-                    box.id for box in boxes if box.organization_id == organization_id
-                ],
-            ):
-                transitions_by_box[transition["box_id"]].append(transition)
+        transitions_by_box = read_reconstructed_movements_by_box(
+            organization_ids=organization_ids,
+            boxes=boxes,
+        )
         # December 7, 2026: the Overview draws the box page's markers, including
         # deactivations. The box history projection itself runs for every box
         # in a fixed number of queries, never once per box.
@@ -3060,10 +3052,8 @@ def _thermal_zone_event_querysets(zone):
 
 
 def _historical_zone_rows(zone, direction):
-    if not rule_applies(zone.organization_id):
-        return []
     with read_only_snapshot():
-        return zone_history_rows(zone=zone, direction=direction)
+        return read_zone_history_rows(zone=zone, direction=direction)
 
 
 class ThermalZoneMovementHistoryAPIView(generics.ListAPIView):

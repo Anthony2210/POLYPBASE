@@ -9,11 +9,23 @@ from unittest import skipUnless
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TransactionTestCase
+from django.test import TestCase, TransactionTestCase
 
+from apps.accounts.management.commands.anonymize_prod_copy import Command as Anonymizer
 from apps.audit.models import AuditLog
-from apps.cultures.models import BoxLocation, BoxMovement
-from apps.measurements.models import BiologicalMeasurement
+from apps.cultures.data_health import run_data_health
+from apps.cultures.models import (
+    Box,
+    BoxLocation,
+    BoxMovement,
+    ReconstructedBoxMovement,
+    ThermalZone,
+)
+from apps.cultures.reconstructed_movement_test_fixtures import ImportFixtures
+from apps.measurements.models import (
+    BiologicalMeasurement,
+    HistoricalTemperatureReading,
+)
 from apps.taxonomy.models import (
     GlobalStrainIdentity,
     LocalStrainIdentity,
@@ -590,3 +602,65 @@ class DataHealthUniqueConstraintPostgresTests(
         result = self.check(report, "owned_strain_global_duplicate")
         self.assertEqual(result["count"], 2)
         self.assertEqual({e["id"] for e in result["examples"]}, set(fakes))
+
+
+class ReconstructedMovementDriftDataHealthTests(ImportFixtures, TestCase):
+    def _drift(self, *, organization_id=None):
+        report = run_data_health(organization_id=organization_id, example_limit=10)
+        return next(
+            row
+            for row in report["checks"]
+            if row["name"] == "reconstructed_movement_source_drift"
+        )
+
+    def test_reports_changed_removed_and_added_transitions_without_repairing(self):
+        changed_box = self.box
+        self.observe_pair(changed_box)
+        disappeared_box = self.make_box(2)
+        self.observe_pair(disappeared_box)
+        appeared_box = self.make_box(3)
+        self.observe(appeared_box, 7, "15.00")
+        self.observe(appeared_box, 8, "15.00")
+
+        # Unimported institution reports no drift.
+        self.assertEqual(self._drift(organization_id=self.org.pk)["count"], 0)
+
+        self.apply(self.command())
+        clean = self._drift(organization_id=self.org.pk)
+        self.assertEqual(
+            (clean["count"], clean["severity"], clean["ok"]), (0, "warning", True)
+        )
+
+        # Display-only updates and anonymization do not trigger false drift.
+        ThermalZone.objects.filter(pk=self.zone15.pk).update(name="Renamed 15")
+        Box.objects.filter(pk=changed_box.pk).update(status=Box.Status.ACTIVE)
+        Anonymizer()._anonymize_reconstructed_movements()
+        self.assertEqual(self._drift(organization_id=self.org.pk)["count"], 0)
+
+        stored_before = list(ReconstructedBoxMovement.objects.order_by("pk").values())
+
+        # Apply PostgreSQL-valid post-import source changes:
+        # changed (invalidated reading), stored_only (box retired by merge),
+        # and projected_only (new reading adding a transition).
+        HistoricalTemperatureReading._base_manager.filter(
+            biological_measurement__box=changed_box, iso_week=8
+        ).update(association_status="pending_review")
+        Box.objects.filter(pk=disappeared_box.pk).update(merged_into=appeared_box)
+        self.observe(appeared_box, 9, "10")
+
+        drift = self._drift(organization_id=self.org.pk)
+        self.assertEqual(drift["severity"], "warning")
+        self.assertFalse(drift["ok"])
+        self.assertEqual(drift["count"], 3)
+        by_box = {item["box_id"]: item for item in drift["examples"]}
+        self.assertEqual(by_box[changed_box.pk]["difference"], "changed")
+        self.assertEqual(by_box[disappeared_box.pk]["difference"], "stored_only")
+        self.assertEqual(by_box[appeared_box.pk]["difference"], "projected_only")
+        self.assertNotIn("id", by_box[appeared_box.pk])
+        # Unrelated institution stays clean when scoped.
+        self.assertEqual(self._drift(organization_id=self.other.pk)["count"], 0)
+        # Check is strictly read-only: stored rows are untouched.
+        self.assertEqual(
+            list(ReconstructedBoxMovement.objects.order_by("pk").values()),
+            stored_before,
+        )

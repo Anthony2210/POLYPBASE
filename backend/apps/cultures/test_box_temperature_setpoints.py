@@ -21,6 +21,7 @@ from apps.measurements.models import (
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
+from .historical_location_transitions import rule_applies
 from .models import Box, BoxLocation, ThermalZone
 from .services import (
     deactivate_box,
@@ -687,7 +688,7 @@ class BoxTemperatureSetpointTests(TestCase):
             )
 
         self.get()
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(14 + int(rule_applies(self.organization.pk))):
             points = self.get().json()["results"]
         local = [point for point in points if point["zone_id"] == self.zero_zone.pk]
         returned = [point for point in points if point["zone_id"] == self.warm_zone.pk]
@@ -740,8 +741,8 @@ class BoxTemperatureSetpointTests(TestCase):
             self.reading(date(2026, 1, 5) + timedelta(weeks=index), "15.0")
         # A first request establishes the session outside the measurement.
         self.get()
-        # The reconstructed-move projection adds a fixed number of queries.
-        with self.assertNumQueries(20):
+        # The reconstructed-move reader adds a fixed number of queries.
+        with self.assertNumQueries(21):
             self.assertTrue(self.get().json()["results"])
         for index in range(3, 12):
             self.reading(date(2026, 1, 5) + timedelta(weeks=index), "15.0")
@@ -751,5 +752,5 @@ class BoxTemperatureSetpointTests(TestCase):
                 computed_from_probes=index % 2 == 0,
             )
         self.location(self.zero_zone, "2026-09-01T12:00:00", unknown=True)
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(21):
             self.assertTrue(self.get().json()["results"])

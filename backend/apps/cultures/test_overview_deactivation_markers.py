@@ -26,7 +26,7 @@ from .services import deactivate_box, reactivate_box
 LOOKUP_QUERIES = 1
 LOADED_QUERIES = LOOKUP_QUERIES + 7
 # The whole Overview request, with no records in the chart window.
-OVERVIEW_QUERIES = 18
+OVERVIEW_QUERIES = 19
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
