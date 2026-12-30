@@ -21,8 +21,10 @@ Authorization is resolved before the adapter runs. The adapter only selects
 `AuditLog` rows in that institution, and additionally restricts personal
 projection creation to `user_id = request.user.pk`. Box and location lookups and
 target-person resolution are institution-scoped. Author names require membership
-in the institution unless the author is a superuser; the name still requires both
-first and last name, and e-mail is never used as a fallback.
+in the institution unless the author is a superuser, or the row is a declared
+`institution_created` audit entry (since an institution creator receives no
+membership); the name still requires both first and last name, and e-mail is
+never used as a fallback.
 Counts, people options, filters, and page results all derive from the authorized
 visible queryset. Event-time location names stored with a scoped zone ID take
 precedence; the current name of that same institution-scoped location is used
@@ -211,10 +213,12 @@ The frontend also derives inline summaries from typed measurement, movement,
 status, subculture, transfer, account, and environment details. Every exact and
 prefix description recognized by `auditPresentation.ts` is covered by the table
 above or the generic row; a recognized pattern without sufficient stored
-writer evidence stays `legacy_generic`. In particular, exact organization
-created/updated/deleted descriptions have no matching catalogue action, and a
-bare `Box moved` has no destination evidence. Raw English descriptions and raw
-alert messages are never returned.
+writer evidence stays `legacy_generic`. In particular, bare legacy organization
+created/updated/deleted rows without a declared catalogue code stay
+`legacy_generic` (new creations written by `create_institution` carry the
+declared `institution_created` catalogue code), and a bare `Box moved` has no
+destination evidence. Raw English descriptions and raw alert messages are never
+returned.
 
 ### Shapes found in the code history
 
