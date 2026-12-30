@@ -156,13 +156,24 @@ export async function captureAdminCases({ page, go, capture, width }) {
     .locator('.species-catalog-list')
     .getByRole('link', { name: /^Chrysaora colorata(?: \(CCO\))?$/ })
     .click();
-  await page.locator('.species-page-title').waitFor();
+  const species = page.locator('.species-page');
+  await species
+    .getByRole('heading', { level: 1, name: 'Chrysaora colorata', exact: true })
+    .waitFor();
   await capture('admin-species-detail');
-  await page.locator('.species-page-actions .secondary-button').last().click();
+  const speciesMenu = species.getByRole('button', {
+    name: 'Plus d’actions Chrysaora colorata',
+    exact: true,
+  });
+  await speciesMenu.click();
+  await page
+    .getByRole('menuitem', { name: 'Modifier le nom', exact: true })
+    .click();
   await recordDialog('admin-species-identification', '.species-form-dialog');
   // The standard seed has no verified species-code evidence for a new strain.
-  await page
-    .locator('.species-page-actions .secondary-button:disabled')
+  await species
+    .getByRole('button', { name: 'Ajouter une souche', exact: true })
+    .and(page.locator(':disabled'))
     .waitFor();
 
   const locationTable = '.lab-location-table';
