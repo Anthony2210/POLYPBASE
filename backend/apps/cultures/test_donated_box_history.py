@@ -9,7 +9,8 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.accounts.models import OrganizationMembership
+from apps.accounts.models import OrganizationMembership, UserProfilePhoto
+from apps.accounts.test_profile_photo import flat_jpeg
 from apps.measurements.models import (
     BiologicalMeasurement,
     DailyTemperature,
@@ -181,6 +182,24 @@ class DonatedBoxHistoryTests(BoxOwnershipTestCase):
         enroll_origin_box(organization=self.org_a, box=self.a1)
         self.assertEqual(self.slices(self.a1, self.org_a, ROLE.ADMIN), [])
         self.assertEqual(detail(), before)
+
+    def test_donated_history_never_contains_a_photo_url(self):
+        self.first()
+        UserProfilePhoto.objects.create(user=self.sender, jpeg=flat_jpeg())
+        self.record(
+            self.a1,
+            (FIRST - timedelta(days=12)).date(),
+            user=self.sender,
+            original_observer=self.sender,
+            observer_status=BiologicalMeasurement.ObserverStatus.KNOWN,
+            notes="Donor demo note",
+        )
+        response = self.get(self.b1)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.json()["slices"])
+        content = response.content.decode()
+        self.assertNotIn("photo_url", content)
+        self.assertNotIn("/api/profile/photo", content)
 
     def test_receiver_roles_get_only_allow_list_with_explicit_redaction(self):
         self.first()

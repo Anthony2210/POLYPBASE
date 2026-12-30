@@ -260,8 +260,17 @@ Team (`GET /api/accounts/members/`) and Administration journal
 (`GET /api/accounts/audit-journal/`) responses include `photo_url` only when
 the person has a photo and is an active visible member of the active institution,
 and the viewer is an active member there; otherwise `null`.
-`/api/profile/`, exports, charts, prints, labels, and external sharing never
-contain photo data or URLs. As for other personal preferences, there is no
+The box page reads `original_observer_photo_url` on each canonical record of
+box detail answers (`GET /api/boxes/<id>/`, by-code reads, and every write that
+returns the box detail) and on the record returned by
+`POST /api/boxes/<id>/measurements/` and its correction `PATCH`. It follows the
+same rule through `photo_urls_for_members`: a URL only for a known observer who
+is an active, visible member of the box's active institution with an active
+account, seen by an active member there, without superuser bypass; otherwise
+`null`, so a former, hidden, inactive, or other-institution observer shows
+initials. The lookup is batched per box (at most two queries). Duplicates, the
+box list, the measurement history list, `/api/profile/`, exports, charts,
+prints, labels, and external sharing never contain photo data or URLs. As for other personal preferences, there is no
 audit entry for a change.
 
 The browser re-encodes the crop and removes all APP and COM headers. The server
