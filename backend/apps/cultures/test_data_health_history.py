@@ -579,16 +579,14 @@ class ReconstructedMovementDriftDataHealthTests(ImportFixtures, TestCase):
 
         stored_before = list(ReconstructedBoxMovement.objects.order_by("pk").values())
 
-        # Mutate source readings after import: changed, disappeared (stored_only), appeared (projected_only).
+        # Apply PostgreSQL-valid post-import source changes:
+        # changed (invalidated reading), stored_only (box retired by merge),
+        # and projected_only (new reading adding a transition).
         HistoricalTemperatureReading._base_manager.filter(
             biological_measurement__box=changed_box, iso_week=8
-        ).update(temperature_c="0")
-        HistoricalTemperatureReading._base_manager.filter(
-            biological_measurement__box=disappeared_box, iso_week=8
-        ).update(temperature_c="15.00")
-        HistoricalTemperatureReading._base_manager.filter(
-            biological_measurement__box=appeared_box, iso_week=8
-        ).update(temperature_c="10")
+        ).update(association_status="pending_review")
+        Box.objects.filter(pk=disappeared_box.pk).update(merged_into=appeared_box)
+        self.observe(appeared_box, 9, "10")
 
         drift = self._drift(organization_id=self.org.pk)
         self.assertEqual(drift["severity"], "warning")

@@ -526,18 +526,15 @@ class ReconstructedMovementReaderTests(ImportFixtures, TestCase):
         self.apply(self.command())
         baseline = self._snapshot_every_reader(fixture)
 
-        # Change source reading temperatures and setpoints after import:
-        # 1. Remove the temperature change on established_unpaired (15 -> 15)
-        # 2. Change zero_box destination temperature from 0 to 15
-        # 3. Create a brand-new temperature change on empty_box (should NOT appear)
-        # 4. Change zone15 target_temperature_c and delete its mapping period
+        # Apply PostgreSQL-valid source changes after import:
+        # 1. Invalidate week 8's reading on established_unpaired (confirmed -> pending_review)
+        # 2. Add a brand-new temperature change on empty_box (should NOT create a movement)
+        # 3. Break the 10 °C setpoint mapping on zone10 (should NOT change stored zones)
         HistoricalTemperatureReading._base_manager.filter(
             biological_measurement__box=fixture["established_unpaired"], iso_week=8
-        ).update(temperature_c="15.00")
-        HistoricalTemperatureReading._base_manager.filter(
-            biological_measurement__box=fixture["zero_box"], iso_week=8
-        ).update(temperature_c="15.00")
+        ).update(association_status="pending_review")
         self.observe_pair(fixture["empty_box"])
+        ThermalZone.objects.filter(pk=self.zone10.pk).update(target_temperature_c=12)
 
         after_reading_edits = self._snapshot_every_reader(fixture)
         for box_id, before_payload in baseline["box_histories"].items():
@@ -548,7 +545,10 @@ class ReconstructedMovementReaderTests(ImportFixtures, TestCase):
                 box_id,
             )
             self.assertEqual(after_payload["events"], before_payload["events"], box_id)
-            if box_id != fixture["empty_box"].pk:
+            if box_id not in (
+                fixture["empty_box"].pk,
+                fixture["established_unpaired"].pk,
+            ):
                 self.assertEqual(after_payload, before_payload, box_id)
         self.assertEqual(
             after_reading_edits["zone_histories"], baseline["zone_histories"]
@@ -556,15 +556,24 @@ class ReconstructedMovementReaderTests(ImportFixtures, TestCase):
         self.assertEqual(
             after_reading_edits["zone_summaries"], baseline["zone_summaries"]
         )
-        self.assertEqual(
-            after_reading_edits["setpoints"][fixture["established_unpaired"].pk],
-            baseline["setpoints"][fixture["established_unpaired"].pk],
+        # Invalidating week 8 on established_unpaired still keeps the stored
+        # switch to zone10 in setpoints; zero_box keeps its exact setpoint payload.
+        self.assertIn(
+            self.zone10.pk,
+            {
+                point["zone_id"]
+                for point in after_reading_edits["setpoints"][
+                    fixture["established_unpaired"].pk
+                ]["results"]
+            },
         )
         self.assertEqual(
             after_reading_edits["setpoints"][fixture["zero_box"].pk],
             baseline["setpoints"][fixture["zero_box"].pk],
         )
-        # Overview & family charts keep identical historical_transitions and setpoints.
+        # Overview & family charts keep identical historical_transitions everywhere,
+        # and identical setpoints for boxes whose own confirmed readings and zone
+        # setpoint were untouched.
         for key in (
             "overview_default",
             "overview_full",
@@ -595,7 +604,7 @@ class ReconstructedMovementReaderTests(ImportFixtures, TestCase):
                             {self.zone15.pk},
                             (key, box_id),
                         )
-                    else:
+                    elif box_id == fixture["zero_box"].pk:
                         self.assertEqual(
                             by_id_after[box_id]["temperature_setpoints"],
                             by_id_before[box_id]["temperature_setpoints"],
@@ -619,7 +628,8 @@ class ReconstructedMovementReaderTests(ImportFixtures, TestCase):
             ]
             self.assertEqual(after_recon, before_recon, box_id)
 
-        # Even unconfirming the source readings keeps the stored setpoint switch active.
+        # Even unconfirming every source reading on zero_box keeps its stored
+        # 0 °C setpoint switch active.
         HistoricalTemperatureReading._base_manager.filter(
             biological_measurement__box=fixture["zero_box"]
         ).update(association_status="pending_review")
