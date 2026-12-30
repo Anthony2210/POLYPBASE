@@ -122,11 +122,15 @@ const nodes = (tree) =>
     : React.isValidElement(tree)
       ? [tree, ...nodes(tree.props.children)]
       : [];
+const PersonCardStub = ({ name }) =>
+  React.createElement('button', { type: 'button' }, name);
 const text = (tree) =>
   Array.isArray(tree)
     ? tree.map(text).join('')
     : React.isValidElement(tree)
-      ? text(tree.props.children)
+      ? tree.type === PersonCardStub
+        ? text(tree.props.name)
+        : text(tree.props.children)
       : String(tree ?? '');
 const hasClass = (node, name) =>
   node.props.className?.split(/\s+/).includes(name) ?? false;
@@ -454,10 +458,12 @@ function renderTeam(overrides = {}) {
       first_name: 'Member',
       last_name: 'FIXTURE',
       email: 'member@example.org',
+      organization: { id: 1, name: 'Structure fixture' },
       role: 'viewer',
       role_label: 'Lecteur',
       is_active: true,
       last_login: null,
+      photo_url: null,
     },
   ];
   const noop = () => {};
@@ -487,6 +493,9 @@ function renderTeam(overrides = {}) {
     memberActionLabel: noop,
     busyMemberIds: new Set(),
     RowActionMenu: noop,
+    PersonCard: PersonCardStub,
+    UserBadge: noop,
+    getUserInitials: () => 'MF',
     PolypbaseIcon: noop,
     SkeletonRows: noop,
     AccountInvitationsPanel: noop,

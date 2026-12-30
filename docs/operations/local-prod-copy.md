@@ -360,7 +360,7 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `AccountInvitation` (all rows) | Deleted (invalidates invitation tokens) |
 | `AuthenticationThrottle` (all rows) | Deleted (hashes of IP or email identifiers) |
 | `AutomaticBoxCreationRequest` (all rows) | Deleted (resume token digests, free-text intent) |
-| `UserProfilePhoto` (all rows) | Deleted (private JPEGs and their version identifiers) |
+| `UserProfilePhoto` (all rows) | Deleted (profile JPEGs, version identifiers, and visibility preferences) |
 | `OrganizationMembership`, `UserPreference` | Kept (roles, flags, language) |
 | `Organization.contact_email` | Replaced with `org-<pk>@example.invalid` |
 | `Organization.notes` | Cleared |

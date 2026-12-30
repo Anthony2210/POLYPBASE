@@ -1,5 +1,9 @@
 import type { TranslationKey, Translator } from '../i18n';
-import type { MeasurementCorrectionHandle, PlannedWeekday } from '../types';
+import type {
+  MeasurementCorrectionHandle,
+  MembershipRole,
+  PlannedWeekday,
+} from '../types';
 import { auditActionCatalogue } from './auditActionCatalogue.generated';
 import { getDecimalSeparator } from './temperatureThresholds';
 import { formatWeekdayName } from './weekday';
@@ -20,7 +24,24 @@ export type JournalRemovedMovement = {
   reason: string;
 };
 
-export type JournalPerson = { name: string } | { label_key: TranslationKey };
+export type JournalPersonMember = {
+  role: MembershipRole;
+  role_label: string;
+  is_responsable: boolean;
+  organization_name: string;
+};
+
+export type JournalPerson =
+  | {
+      name: string;
+      photo_url?: string | null;
+      member?: JournalPersonMember | null;
+    }
+  | {
+      label_key: TranslationKey;
+      photo_url?: null;
+      member?: null;
+    };
 
 export type JournalBox = {
   code: string;

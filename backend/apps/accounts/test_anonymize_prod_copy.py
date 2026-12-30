@@ -449,9 +449,16 @@ class AnonymizeProdCopyTests(TestCase):
         )
 
     def test_deletes_every_profile_photo_without_deleting_its_owner(self):
-        for user in (self.user, self.other_user, self.marker_user):
+        for user, visible in (
+            (self.user, True),
+            (self.other_user, False),
+            (self.marker_user, True),
+        ):
             UserProfilePhoto.objects.create(
-                user=user, version=uuid4(), jpeg=flat_jpeg()
+                user=user,
+                version=uuid4(),
+                jpeg=flat_jpeg(),
+                visible_to_colleagues=visible,
             )
 
         self._anonymize()

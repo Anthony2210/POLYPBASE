@@ -60,3 +60,11 @@ export function getUserInitials(
   const [localPart = ''] = (identity.email ?? '').trim().split('@');
   return firstLetter(localPart);
 }
+
+/** Initials derived from a pre-formatted display name (e.g. journal snapshots). */
+export function getInitialsFromName(name: string | null | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return firstLetter(parts[0]);
+  return firstLetter(parts[0]) + firstLetter(parts[parts.length - 1]);
+}

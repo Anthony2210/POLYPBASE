@@ -83,25 +83,50 @@ class ProfilePhotoTests(TestCase):
         response = client.put(PHOTO_URL, jpeg, content_type=JPEG_TYPE, **headers)
         self.assertEqual(response.status_code, 200, response.content)
         payload = response.json()
-        self.assertEqual(set(payload), {"url"})
+        self.assertEqual(set(payload), {"url", "visible_to_colleagues"})
         self.assertIsInstance(payload["url"], str)
+        self.assertTrue(payload["visible_to_colleagues"])
         return payload["url"]
 
-    def test_owner_can_read_replace_and_remove_optional_photo(self):
+    def set_visibility(self, visible, *, client=None, **headers):
+        if client is None:
+            client = self.client
+        return client.patch(
+            PHOTO_URL,
+            {"visible_to_colleagues": visible},
+            content_type="application/json",
+            **headers,
+        )
+
+    def test_owner_can_read_replace_toggle_visibility_and_remove_optional_photo(self):
         response = self.client.get(PHOTO_URL)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"url": None})
+        self.assertEqual(response.json(), {"url": None, "visible_to_colleagues": False})
         self.assertFalse(UserProfilePhoto.objects.exists())
+        self.assertEqual(self.set_visibility(True).status_code, 404)
 
         first_url = self.upload()
         stored = UserProfilePhoto.objects.get(user=self.owner)
         self.assertEqual(first_url, f"{PHOTO_URL}{stored.version}/")
         self.assertEqual(bytes(stored.jpeg), self.jpeg)
+        self.assertTrue(stored.visible_to_colleagues)
         response = self.client.get(PHOTO_URL)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"url": first_url})
+        self.assertEqual(
+            response.json(), {"url": first_url, "visible_to_colleagues": True}
+        )
         self.assertEqual(self.client.get(f"{PHOTO_URL}{uuid4()}/").status_code, 404)
 
+        hidden = self.set_visibility(False)
+        self.assertEqual(hidden.status_code, 200)
+        self.assertEqual(
+            hidden.json(), {"url": first_url, "visible_to_colleagues": False}
+        )
+        self.assertEqual(
+            self.client.get(PHOTO_URL).json(),
+            {"url": first_url, "visible_to_colleagues": False},
+        )
+        # Owner still sees their own hidden photo.
         image = self.client.get(first_url)
         self.assertEqual(image.status_code, 200)
         self.assertEqual(image.content, self.jpeg)
@@ -117,11 +142,20 @@ class ProfilePhotoTests(TestCase):
         self.assertEqual(image["X-Content-Type-Options"], "nosniff")
         self.assertEqual(image["Cross-Origin-Resource-Policy"], "same-origin")
 
+        shown = self.set_visibility(True)
+        self.assertEqual(shown.status_code, 200)
+        self.assertEqual(
+            shown.json(), {"url": first_url, "visible_to_colleagues": True}
+        )
+
         new_jpeg = flat_jpeg(brighter=True)
         second_url = self.upload(new_jpeg)
         self.assertNotEqual(second_url, first_url)
         self.assertEqual(self.client.get(first_url).status_code, 404)
-        self.assertEqual(self.client.get(PHOTO_URL).json(), {"url": second_url})
+        self.assertEqual(
+            self.client.get(PHOTO_URL).json(),
+            {"url": second_url, "visible_to_colleagues": True},
+        )
         image = self.client.get(second_url)
         self.assertEqual(image.status_code, 200)
         self.assertEqual(image.content, new_jpeg)
@@ -131,7 +165,10 @@ class ProfilePhotoTests(TestCase):
             deleted = self.client.delete(PHOTO_URL)
             self.assertEqual(deleted.status_code, 204)
             self.assertEqual(deleted.content, b"")
-        self.assertEqual(self.client.get(PHOTO_URL).json(), {"url": None})
+        self.assertEqual(
+            self.client.get(PHOTO_URL).json(),
+            {"url": None, "visible_to_colleagues": False},
+        )
         self.assertEqual(self.client.get(second_url).status_code, 404)
         self.assertFalse(UserProfilePhoto.objects.exists())
 
@@ -149,12 +186,18 @@ class ProfilePhotoTests(TestCase):
         peer_photo.refresh_from_db()
         self.assertEqual(bytes(peer_photo.jpeg), peer_jpeg)
 
-    def test_upload_and_remove_do_not_write_audit_entries(self):
+    def test_upload_visibility_change_and_remove_do_not_write_audit_entries(self):
         audit_count = AuditLog.objects.count()
         admin_log_count = LogEntry.objects.count()
         with self.captureOnCommitCallbacks(execute=True):
             self.upload()
         self.assertTrue(UserProfilePhoto.objects.filter(pk=self.owner.pk).exists())
+        self.assertEqual(AuditLog.objects.count(), audit_count)
+        self.assertEqual(LogEntry.objects.count(), admin_log_count)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.set_visibility(False).status_code, 200)
+            self.assertEqual(self.set_visibility(True).status_code, 200)
         self.assertEqual(AuditLog.objects.count(), audit_count)
         self.assertEqual(LogEntry.objects.count(), admin_log_count)
 
@@ -172,6 +215,11 @@ class ProfilePhotoTests(TestCase):
             anonymous.get(url),
             anonymous.get(f"{PHOTO_URL}{uuid4()}/"),
             anonymous.put(PHOTO_URL, self.jpeg, content_type=JPEG_TYPE),
+            anonymous.patch(
+                PHOTO_URL,
+                {"visible_to_colleagues": False},
+                content_type="application/json",
+            ),
             anonymous.delete(PHOTO_URL),
         )
         for response in responses:
@@ -180,33 +228,171 @@ class ProfilePhotoTests(TestCase):
                 path=response.request["PATH_INFO"],
             ):
                 self.assertEqual(response.status_code, 403)
-        self.assertEqual(self.client.get(PHOTO_URL).json(), {"url": url})
+        self.assertEqual(
+            self.client.get(PHOTO_URL).json(),
+            {"url": url, "visible_to_colleagues": True},
+        )
 
-    def test_other_accounts_cannot_read_owner_version_even_with_admin_privileges(self):
+    def test_colleague_image_access_depends_on_visibility_and_shared_active_membership(
+        self,
+    ):
         owner_url = self.upload()
         unknown_url = f"{PHOTO_URL}{uuid4()}/"
-        own_jpeg = flat_jpeg(brighter=True)
-        for user in (self.peer, self.org_admin, self.staff, self.superuser):
-            with self.subTest(username=user.username):
+        second_org = Organization.objects.create(name="Second photo lab")
+        third_org = Organization.objects.create(name="Foreign photo lab")
+        outsider = get_user_model().objects.create_user(
+            "photo-outsider", "photo-outsider@example.test"
+        )
+        OrganizationMembership.objects.create(
+            user=outsider,
+            organization=third_org,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        second_org_peer = get_user_model().objects.create_user(
+            "photo-second-peer", "photo-second-peer@example.test"
+        )
+        OrganizationMembership.objects.create(
+            user=second_org_peer,
+            organization=second_org,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+
+        # Active colleagues in the same active institution see a shown photo.
+        for user in (self.peer, self.org_admin):
+            with self.subTest(colleague=user.username):
+                colleague = Client()
+                colleague.force_login(user)
+                image = colleague.get(owner_url)
+                self.assertEqual(image.status_code, 200)
+                self.assertEqual(image.content, self.jpeg)
+                self.assertEqual(image["Content-Type"], JPEG_TYPE)
+                self.assertEqual(image["X-Content-Type-Options"], "nosniff")
+                self.assertEqual(image["Cross-Origin-Resource-Policy"], "same-origin")
+                self.assertTrue(has_vary_header(image, "Cookie"))
+                self.assertCountEqual(
+                    [
+                        directive.strip().lower()
+                        for directive in image["Cache-Control"].split(",")
+                    ],
+                    ["private", "no-cache"],
+                )
+
+        # Another institution, staff, and superuser without membership all get the same 404.
+        for user in (outsider, second_org_peer, self.staff, self.superuser):
+            with self.subTest(denied_viewer=user.username):
                 other = Client()
                 other.force_login(user)
-                response = other.get(PHOTO_URL)
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json(), {"url": None})
-                own_url = self.upload(own_jpeg, client=other)
-                image = other.get(own_url)
-                self.assertEqual(image.status_code, 200)
-                self.assertEqual(image.content, own_jpeg)
-
                 foreign = other.get(owner_url)
                 unknown = other.get(unknown_url)
                 self.assertEqual(foreign.status_code, 404)
                 self.assertEqual(unknown.status_code, 404)
                 self.assertEqual(foreign.content, unknown.content)
-                self.assertEqual(self.client.get(own_url).status_code, 404)
-                self.assertEqual(other.delete(PHOTO_URL).status_code, 204)
-        self.assertEqual(self.client.get(PHOTO_URL).json(), {"url": owner_url})
-        self.assertEqual(self.client.get(owner_url).content, self.jpeg)
+                self.assertEqual(foreign["Cache-Control"], "private, no-store")
+                self.assertEqual(foreign["X-Content-Type-Options"], "nosniff")
+
+        # Hiding stops serving immediately for colleagues, while owner still sees it.
+        self.assertEqual(self.set_visibility(False).status_code, 200)
+        self.assertEqual(self.client.get(owner_url).status_code, 200)
+        peer_client = Client()
+        peer_client.force_login(self.peer)
+        hidden_response = peer_client.get(owner_url)
+        unknown_response = peer_client.get(unknown_url)
+        self.assertEqual(hidden_response.status_code, 404)
+        self.assertEqual(hidden_response.content, unknown_response.content)
+        self.assertEqual(self.set_visibility(True).status_code, 200)
+        self.assertEqual(peer_client.get(owner_url).status_code, 200)
+
+        # Replacing rotates the URL so the previous URL stops serving.
+        replaced_jpeg = flat_jpeg(brighter=True)
+        replaced_url = self.upload(replaced_jpeg)
+        self.assertEqual(peer_client.get(owner_url).status_code, 404)
+        self.assertEqual(peer_client.get(replaced_url).content, replaced_jpeg)
+
+        # Two shared institutions: inactive in org 1 but active in org 2.
+        OrganizationMembership.objects.create(
+            user=self.owner,
+            organization=second_org,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        self.owner_membership.is_active = False
+        self.owner_membership.save(update_fields=["is_active"])
+        self.assertEqual(peer_client.get(replaced_url).status_code, 404)
+        second_peer_client = Client()
+        second_peer_client.force_login(second_org_peer)
+        self.assertEqual(second_peer_client.get(replaced_url).status_code, 200)
+
+        # Hidden member is never revealed in that institution.
+        OrganizationMembership.objects.filter(
+            user=self.owner, organization=second_org
+        ).update(is_hidden_from_team=True)
+        self.assertEqual(second_peer_client.get(replaced_url).status_code, 404)
+        self.assertEqual(self.client.get(replaced_url).status_code, 200)
+
+        # Restore org 1 membership, then check inactive viewer & inactive institution.
+        self.owner_membership.is_active = True
+        self.owner_membership.save(update_fields=["is_active"])
+        self.assertEqual(peer_client.get(replaced_url).status_code, 200)
+        OrganizationMembership.objects.filter(
+            user=self.peer, organization=self.organization
+        ).update(is_active=False)
+        self.assertEqual(peer_client.get(replaced_url).status_code, 404)
+        OrganizationMembership.objects.filter(
+            user=self.peer, organization=self.organization
+        ).update(is_active=True)
+
+        self.organization.is_active = False
+        self.organization.save(update_fields=["is_active"])
+        self.assertEqual(peer_client.get(replaced_url).status_code, 404)
+        self.organization.is_active = True
+        self.organization.save(update_fields=["is_active"])
+
+        # Inactive owner account is not served to colleagues.
+        self.owner.is_active = False
+        self.owner.save(update_fields=["is_active"])
+        self.assertEqual(peer_client.get(replaced_url).status_code, 404)
+        self.owner.is_active = True
+        self.owner.save(update_fields=["is_active"])
+
+        # Removing the photo stops serving.
+        self.assertEqual(self.client.delete(PHOTO_URL).status_code, 204)
+        self.assertEqual(peer_client.get(replaced_url).status_code, 404)
+
+    def test_visibility_patch_validates_payload_and_cannot_touch_another_account(self):
+        owner_url = self.upload()
+        admin_client = Client()
+        admin_client.force_login(self.org_admin)
+        # Admin has no photo of their own and cannot toggle owner's photo.
+        self.assertEqual(
+            self.set_visibility(False, client=admin_client).status_code, 404
+        )
+        self.assertTrue(
+            UserProfilePhoto.objects.get(user=self.owner).visible_to_colleagues
+        )
+        for label, body, content_type in (
+            ("non-json", b"visible=false", "text/plain"),
+            ("invalid-json", b"{", "application/json"),
+            ("missing-field", b"{}", "application/json"),
+            (
+                "extra-field",
+                b'{"visible_to_colleagues": false, "extra": 1}',
+                "application/json",
+            ),
+            ("int-not-bool", b'{"visible_to_colleagues": 0}', "application/json"),
+            (
+                "string-not-bool",
+                b'{"visible_to_colleagues": "false"}',
+                "application/json",
+            ),
+            ("null-not-bool", b'{"visible_to_colleagues": null}', "application/json"),
+        ):
+            with self.subTest(label=label):
+                response = self.client.patch(PHOTO_URL, body, CONTENT_TYPE=content_type)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()["code"], "photo_invalid_visibility")
+        self.assertEqual(
+            self.client.get(PHOTO_URL).json(),
+            {"url": owner_url, "visible_to_colleagues": True},
+        )
 
     def test_photo_routes_do_not_accept_a_user_id(self):
         owner_url = self.upload()
@@ -216,11 +402,19 @@ class ProfilePhotoTests(TestCase):
         for response in (
             other.get(user_url),
             other.put(user_url, self.jpeg, content_type=JPEG_TYPE),
+            other.patch(
+                user_url,
+                {"visible_to_colleagues": False},
+                content_type="application/json",
+            ),
             other.delete(user_url),
         ):
             with self.subTest(method=response.request["REQUEST_METHOD"]):
                 self.assertEqual(response.status_code, 404)
-        self.assertEqual(self.client.get(PHOTO_URL).json(), {"url": owner_url})
+        self.assertEqual(
+            self.client.get(PHOTO_URL).json(),
+            {"url": owner_url, "visible_to_colleagues": True},
+        )
 
     def test_session_mutations_require_csrf(self):
         browser = Client(enforce_csrf_checks=True)
@@ -231,12 +425,24 @@ class ProfilePhotoTests(TestCase):
         self.assertEqual(
             browser.put(PHOTO_URL, self.jpeg, content_type=JPEG_TYPE).status_code, 403
         )
-        self.assertEqual(browser.get(PHOTO_URL).json(), {"url": None})
+        self.assertEqual(
+            browser.get(PHOTO_URL).json(),
+            {"url": None, "visible_to_colleagues": False},
+        )
 
         url = self.upload(client=browser, **csrf)
         self.assertEqual(browser.get(url).status_code, 200)
+        self.assertEqual(self.set_visibility(False, client=browser).status_code, 403)
+        self.assertTrue(browser.get(PHOTO_URL).json()["visible_to_colleagues"])
+        self.assertEqual(
+            self.set_visibility(False, client=browser, **csrf).status_code, 200
+        )
+        self.assertFalse(browser.get(PHOTO_URL).json()["visible_to_colleagues"])
         self.assertEqual(browser.delete(PHOTO_URL).status_code, 403)
-        self.assertEqual(browser.get(PHOTO_URL).json(), {"url": url})
+        self.assertEqual(
+            browser.get(PHOTO_URL).json(),
+            {"url": url, "visible_to_colleagues": False},
+        )
         self.assertEqual(browser.delete(PHOTO_URL, **csrf).status_code, 204)
         self.assertEqual(browser.get(url).status_code, 404)
 
@@ -247,7 +453,10 @@ class ProfilePhotoTests(TestCase):
         self.assertEqual(response.json()["code"], code)
 
     def assert_original_photo_unchanged(self, url):
-        self.assertEqual(self.client.get(PHOTO_URL).json(), {"url": url})
+        self.assertEqual(
+            self.client.get(PHOTO_URL).json(),
+            {"url": url, "visible_to_colleagues": True},
+        )
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, self.jpeg)
@@ -322,53 +531,155 @@ class ProfilePhotoTests(TestCase):
                 self.assert_rejected_upload(jpeg, "photo_metadata_not_allowed")
         self.assertFalse(UserProfilePhoto.objects.exists())
 
-    def test_photo_is_not_exposed_in_profile_team_or_django_admin(self):
+    def test_photo_is_not_exposed_in_profile_or_django_admin(self):
         organization_headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
-        org_admin = Client()
-        org_admin.force_login(self.org_admin)
         profile_url = reverse("api_profile")
-        members_url = reverse("api_account_members")
         # Populate preferences and session tracking before measuring steady-state reads.
         self.assertEqual(
             self.client.get(profile_url, **organization_headers).status_code, 200
         )
-        self.assertEqual(
-            org_admin.get(members_url, **organization_headers).status_code, 200
-        )
-        # Snapshot each capture before the next request resets Django's query log.
         with CaptureQueriesContext(connection) as profile_capture:
             profile_before = self.client.get(profile_url, **organization_headers)
         profile_queries = profile_capture.captured_queries
-        with CaptureQueriesContext(connection) as member_capture:
-            members_before = org_admin.get(members_url, **organization_headers)
-        member_queries = member_capture.captured_queries
         self.assertEqual(profile_before.status_code, 200)
-        self.assertEqual(members_before.status_code, 200)
-        members = members_before.json()["members"]
-        self.assertIn(
-            self.owner_membership.pk, [row["membership_id"] for row in members]
-        )
         photo_fields = {"photo", "photo_url", "avatar", "avatar_url", "jpeg"}
-        for payload in (profile_before.json(), *members):
-            self.assertFalse(photo_fields.intersection(payload))
+        self.assertFalse(photo_fields.intersection(profile_before.json()))
 
         url = self.upload()
         photo_table = UserProfilePhoto._meta.db_table.casefold()
-        for client, endpoint, before, queries_before in (
-            (self.client, profile_url, profile_before, profile_queries),
-            (org_admin, members_url, members_before, member_queries),
-        ):
-            with self.subTest(path=endpoint):
-                with CaptureQueriesContext(connection) as after_capture:
-                    after = client.get(endpoint, **organization_headers)
-                queries_after = after_capture.captured_queries
-                self.assertEqual(len(queries_after), len(queries_before))
-                self.assertEqual(after.status_code, 200)
-                self.assertEqual(after.json(), before.json())
-                self.assertNotContains(after, url)
-                for query in (*queries_before, *queries_after):
-                    self.assertNotIn(photo_table, query["sql"].casefold())
+        with CaptureQueriesContext(connection) as after_capture:
+            after = self.client.get(profile_url, **organization_headers)
+        queries_after = after_capture.captured_queries
+        self.assertEqual(len(queries_after), len(profile_queries))
+        self.assertEqual(after.status_code, 200)
+        self.assertEqual(after.json(), profile_before.json())
+        self.assertNotContains(after, url)
+        for query in (*profile_queries, *queries_after):
+            self.assertNotIn(photo_table, query["sql"].casefold())
         self.assertFalse(admin.site.is_registered(UserProfilePhoto))
+
+    def test_team_api_exposes_scoped_photo_urls_with_fixed_query_count(self):
+        org_headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
+        second_org = Organization.objects.create(name="Second team lab")
+        second_headers = {"HTTP_X_ORGANIZATION_ID": str(second_org.pk)}
+        OrganizationMembership.objects.create(
+            user=self.org_admin,
+            organization=second_org,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        OrganizationMembership.objects.create(
+            user=self.owner,
+            organization=second_org,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        hidden_user = get_user_model().objects.create_user(
+            "photo-hidden-member", "photo-hidden@example.test"
+        )
+        OrganizationMembership.objects.create(
+            user=hidden_user,
+            organization=self.organization,
+            role=OrganizationMembership.Role.VIEWER,
+            is_hidden_from_team=True,
+        )
+        UserProfilePhoto.objects.create(
+            user=hidden_user, jpeg=self.jpeg, visible_to_colleagues=True
+        )
+        org_admin = Client()
+        org_admin.force_login(self.org_admin)
+        members_url = reverse("api_account_members")
+
+        def members_by_id(client, headers):
+            response = client.get(members_url, **headers)
+            self.assertEqual(response.status_code, 200, response.content)
+            return {row["membership_id"]: row for row in response.json()["members"]}
+
+        # Before upload: photo_url is null, hidden member absent.
+        rows = members_by_id(org_admin, org_headers)
+        self.assertIsNone(rows[self.owner_membership.pk]["photo_url"])
+        self.assertNotIn(hidden_user.pk, {r["user_id"] for r in rows.values()})
+
+        # Shown photo appears in both active institutions; hidden photo becomes null.
+        url = self.upload()
+        self.assertEqual(
+            members_by_id(org_admin, org_headers)[self.owner_membership.pk][
+                "photo_url"
+            ],
+            url,
+        )
+        second_rows = members_by_id(org_admin, second_headers)
+        second_owner_row = next(
+            r for r in second_rows.values() if r["user_id"] == self.owner.pk
+        )
+        self.assertEqual(second_owner_row["photo_url"], url)
+
+        self.assertEqual(self.set_visibility(False).status_code, 200)
+        self.assertIsNone(
+            members_by_id(org_admin, org_headers)[self.owner_membership.pk]["photo_url"]
+        )
+        self.assertEqual(self.set_visibility(True).status_code, 200)
+
+        # Deactivating membership via PATCH clears photo_url in org 1 while org 2 keeps it.
+        detail_url = reverse(
+            "api_account_member_detail", kwargs={"pk": self.owner_membership.pk}
+        )
+        deactivated = org_admin.patch(
+            detail_url,
+            {"is_active": False},
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(deactivated.status_code, 200)
+        self.assertIsNone(deactivated.json()["photo_url"])
+        self.assertIsNone(
+            members_by_id(org_admin, org_headers)[self.owner_membership.pk]["photo_url"]
+        )
+        second_rows = members_by_id(org_admin, second_headers)
+        second_owner_row = next(
+            r for r in second_rows.values() if r["user_id"] == self.owner.pk
+        )
+        self.assertEqual(second_owner_row["photo_url"], url)
+
+        # Reactivating restores photo_url.
+        reactivated = org_admin.patch(
+            detail_url,
+            {"is_active": True},
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(reactivated.status_code, 200)
+        self.assertEqual(reactivated.json()["photo_url"], url)
+
+        # Break-glass superuser without membership gets null photo_url.
+        superuser_client = Client()
+        superuser_client.force_login(self.superuser)
+        self.assertIsNone(
+            members_by_id(superuser_client, org_headers)[self.owner_membership.pk][
+                "photo_url"
+            ]
+        )
+
+        # Query count stays fixed regardless of member count.
+        org_admin.get(members_url, **org_headers)
+        with CaptureQueriesContext(connection) as small_capture:
+            self.assertEqual(org_admin.get(members_url, **org_headers).status_code, 200)
+        small_count = len(small_capture.captured_queries)
+
+        for idx in range(5):
+            extra_user = get_user_model().objects.create_user(
+                f"photo-extra-{idx}", f"photo-extra-{idx}@example.test", password="pw"
+            )
+            OrganizationMembership.objects.create(
+                user=extra_user,
+                organization=self.organization,
+                role=OrganizationMembership.Role.VIEWER,
+            )
+            UserProfilePhoto.objects.create(
+                user=extra_user, jpeg=self.jpeg, visible_to_colleagues=True
+            )
+        with CaptureQueriesContext(connection) as large_capture:
+            large_response = org_admin.get(members_url, **org_headers)
+        self.assertEqual(large_response.status_code, 200)
+        self.assertEqual(len(large_capture.captured_queries), small_count)
 
 
 @skipUnless(
@@ -426,6 +737,62 @@ class ProfilePhotoMigrationTests(TransactionTestCase):
         reapplied_apps = executor.loader.project_state(after).apps
         reapplied_photo_model = reapplied_apps.get_model("accounts", "UserProfilePhoto")
         self.assertFalse(reapplied_photo_model.objects.exists())
+        self.assert_existing_account_preserved(reapplied_apps, user.pk)
+
+    def test_visibility_migration_defaults_existing_photos_to_false_and_reverses_cleanly(
+        self,
+    ):
+        before = [("accounts", "0016_userprofilephoto")]
+        after = [("accounts", "0017_userprofilephoto_visible_to_colleagues")]
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+
+        executor.migrate(before)
+        old_apps = executor.loader.project_state(before).apps
+        user = old_apps.get_model("auth", "User").objects.create(
+            username="profile-photo-migration-user",
+            email="photo-migration@example.test",
+            password="!",
+        )
+        old_apps.get_model("accounts", "UserPreference").objects.create(
+            user_id=user.pk, interface_language="en"
+        )
+        version, jpeg = uuid4(), flat_jpeg()
+        old_apps.get_model("accounts", "UserProfilePhoto").objects.create(
+            user_id=user.pk, version=version, jpeg=jpeg
+        )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        new_apps = executor.loader.project_state(after).apps
+        photo_model = new_apps.get_model("accounts", "UserProfilePhoto")
+        persisted = photo_model.objects.get(pk=user.pk)
+        self.assertEqual(persisted.version, version)
+        self.assertEqual(bytes(persisted.jpeg), jpeg)
+        self.assertFalse(persisted.visible_to_colleagues)
+        persisted.visible_to_colleagues = True
+        persisted.save(update_fields=["visible_to_colleagues"])
+        self.assert_existing_account_preserved(new_apps, user.pk)
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(before)
+        reverted_apps = executor.loader.project_state(before).apps
+        reverted_photo = reverted_apps.get_model(
+            "accounts", "UserProfilePhoto"
+        ).objects.get(pk=user.pk)
+        self.assertEqual(reverted_photo.version, version)
+        self.assertEqual(bytes(reverted_photo.jpeg), jpeg)
+        self.assert_existing_account_preserved(reverted_apps, user.pk)
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        reapplied_apps = executor.loader.project_state(after).apps
+        reapplied = reapplied_apps.get_model(
+            "accounts", "UserProfilePhoto"
+        ).objects.get(pk=user.pk)
+        self.assertEqual(reapplied.version, version)
+        self.assertFalse(reapplied.visible_to_colleagues)
         self.assert_existing_account_preserved(reapplied_apps, user.pk)
 
     def assert_existing_account_preserved(self, apps, user_id):

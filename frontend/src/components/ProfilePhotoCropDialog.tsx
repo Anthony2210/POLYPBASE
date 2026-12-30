@@ -257,6 +257,7 @@ export default function ProfilePhotoCropDialog({
               }}
             />
           </div>
+          <p className={styles.hint}>{t('profilePhotoVisibilityNotice')}</p>
           <div
             role="alert"
             className={saveFailed || previewFailed ? 'inline-error' : 'sr-only'}

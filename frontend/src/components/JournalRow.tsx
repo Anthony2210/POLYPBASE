@@ -1,5 +1,6 @@
 import type { Translator } from '../i18n';
 import type { MeasurementCorrectionHandle } from '../types';
+import { getAccountMemberRoleLabel } from '../utils/accountMembers';
 import {
   formatJournalDateTime,
   formatJournalScalar,
@@ -20,7 +21,9 @@ import {
 } from '../utils/auditJournal';
 import { followEntityLink } from '../utils/entityLink';
 import { fillTemplate } from '../utils/template';
+import { getInitialsFromName } from '../utils/userIdentity';
 import styles from './JournalRow.module.css';
+import PersonCard from './PersonCard';
 import { RowActionMenu } from './RowActionMenu';
 
 function formatMeasurementEstimate(
@@ -316,16 +319,36 @@ export default function JournalRow({
         </time>
 
         {showAuthor ? (
-          <strong
-            className={
-              isBoxVariant
-                ? `admin-audit-author ${styles.boxAuthor}`
-                : 'admin-audit-author'
-            }
-            title={author}
-          >
-            {author}
-          </strong>
+          !isBoxVariant &&
+          mode === 'admin' &&
+          'name' in entry.person &&
+          entry.person.member ? (
+            <div className={`admin-audit-author ${styles.authorCell}`}>
+              <PersonCard
+                name={author}
+                initials={getInitialsFromName(author)}
+                photoUrl={entry.person.photo_url}
+                roleLabel={getAccountMemberRoleLabel(
+                  entry.person.member,
+                  t('roleResponsable'),
+                )}
+                institutionName={entry.person.member.organization_name}
+                closeLabel={t('close')}
+                inlineBadge
+              />
+            </div>
+          ) : (
+            <strong
+              className={
+                isBoxVariant
+                  ? `admin-audit-author ${styles.boxAuthor}`
+                  : 'admin-audit-author'
+              }
+              title={author}
+            >
+              {author}
+            </strong>
+          )
         ) : null}
 
         <div
