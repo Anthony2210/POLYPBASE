@@ -1,3 +1,4 @@
+import { componentStyleText } from './css-module-text.mjs';
 import assert from 'node:assert/strict';
 import { readBoxHeaderCss } from './box-header-css.mjs';
 import { readFileSync } from 'node:fs';
@@ -136,6 +137,7 @@ test('quick buttons expose the salinity accessible label and never submit the fo
     useRef: () => ({ current: null }),
     useEffect() {},
     triggerHaptic() {},
+    styles: { root: 'quick-counts-root' },
     window: {
       setTimeout() {
         return 1;
@@ -167,7 +169,7 @@ test('tablet header shares the non-phone identity and action tracks', () => {
   assert.match(header, /"tools identity actions"/);
   assert.match(header, /"tools identity"\s+"actions actions"/);
   assert.doesNotMatch(header, /\.compactAction|display: none/);
-  const boxCss = read('../src/styles/pages/box-detail.css');
+  const boxCss = componentStyleText('BoxPage');
   assert.match(boxCss, /quick-counts button\) \{\s*min-height: 52px/);
   assert.match(boxCss, /quick-counts button\) \{\s*min-height: 56px/);
   assert.match(

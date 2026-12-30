@@ -1,3 +1,5 @@
+import historyStyles from './BoxHistoryStatus.module.css';
+import styles from './BoxInsights.module.css';
 import {
   lazy,
   Suspense,
@@ -181,7 +183,7 @@ export default function BoxInsights({
   }
 
   return (
-    <div className={`box-insights ${navStyles.workspace}`}>
+    <div className={`box-insights ${navStyles.workspace} ${styles.root}`}>
       <div
         className={navStyles.links}
         role="tablist"
@@ -277,10 +279,10 @@ export default function BoxInsights({
             <h2>{labels.lineageTab}</h2>
           </div>
           {isGraphLoading ? (
-            <p className="lineage-inline-status">{labels.lineageLoading}</p>
+            <p className={historyStyles.status}>{labels.lineageLoading}</p>
           ) : null}
           {graphError ? (
-            <div className="lineage-inline-status is-error">
+            <div className={`${historyStyles.status} is-error`}>
               <p>{graphError}</p>
               <button type="button" onClick={onLoadLineageGraph}>
                 {labels.retryLineage}
@@ -290,7 +292,7 @@ export default function BoxInsights({
           {graph ? (
             <Suspense
               fallback={
-                <p className="lineage-inline-status">{labels.lineageLoading}</p>
+                <p className={historyStyles.status}>{labels.lineageLoading}</p>
               }
             >
               <FamilyTimeline

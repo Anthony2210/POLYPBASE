@@ -1,3 +1,4 @@
+import { componentStyleText } from './css-module-text.mjs';
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import { resolveTypography } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
@@ -100,6 +101,7 @@ const common = {
   './PolypbaseIcon': { default: PolypbaseIcon },
   './LabelPrintConfirmationDialog': { default: () => null },
   './QrLabelModal.module.css': { default: { dialog: 'qr-dialog' } },
+  './DialogSurface.module.css': {},
   '../hooks/useMutationDialog': {
     default: (isBusy, onClose) => ({
       dialogRef: { current: null },
@@ -699,7 +701,9 @@ function matchesMedia(query, { width, height, pointer = 'fine' }) {
   );
 }
 const labRules = cssRules(read('styles/components/lab-dialogs.css'));
-const utilityRules = cssRules(read('components/box-utility-dialogs.css'));
+const utilityRules = cssRules(componentStyleText('DialogSurface')).filter(
+  ({ selector }) => selector.includes('.box-dialog--move'),
+);
 const qrModuleRules = cssRules(read('components/QrLabelModal.module.css'));
 const moveModuleRules = cssRules(read('components/MoveBoxModal.module.css'));
 const identityRules = cssRules(read('components/BoxDialogIdentity.module.css'));
@@ -990,8 +994,12 @@ for (const viewport of [
 
 test('local utility screen styling does not override physical print geometry or introduce nested scroll containers', () => {
   assert.match(
+    read('components/QrLabelModal.tsx'),
+    /import '\.\/DialogSurface\.module\.css';/,
+  );
+  assert.match(
     read('components/MoveBoxModal.tsx'),
-    /import '\.\/box-utility-dialogs\.css';/,
+    /import surfaceStyles from '\.\/DialogSurface\.module\.css';/,
   );
   assert.match(
     read('components/QrLabelModal.tsx'),

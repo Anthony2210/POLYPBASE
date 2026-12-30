@@ -2272,6 +2272,7 @@ test('malformed assessments fail conservatively rather than silently discarding 
 test('history status never shows a partial banner for evidence, candidates, assessments or transitions', () => {
   const jsx = (type, props) => ({ type, props });
   const Status = load('components/BoxHistoryStatus.tsx', {
+    './BoxHistoryStatus.module.css': { default: { status: 'history-status' } },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '../i18n': {
       createTranslator: (language) => (key) =>
@@ -2352,6 +2353,7 @@ test('history status never shows a partial banner for evidence, candidates, asse
 test('showPartial is ignored while loading, errors and retry remain available', () => {
   const jsx = (type, props) => ({ type, props });
   const Status = load('components/BoxHistoryStatus.tsx', {
+    './BoxHistoryStatus.module.css': { default: { status: 'history-status' } },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '../i18n': {
       createTranslator: (language) => (key) =>

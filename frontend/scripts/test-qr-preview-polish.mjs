@@ -59,7 +59,7 @@ const QrLabelModal = loadModule('components/QrLabelModal.tsx', {
   './ModalPortal': { default: ({ children }) => children },
   './PolypbaseIcon': { default: () => null },
   './LabelPrintConfirmationDialog': { default: () => null },
-  './box-utility-dialogs.css': {},
+  './DialogSurface.module.css': {},
   './QrLabel.module.css': { default: { strain: 'qr-label-strain' } },
   './QrLabelModal.module.css': { default: { dialog: 'qr-dialog' } },
 }).default;
@@ -246,7 +246,7 @@ function rule(source, selector) {
 
 const qrModule = read('components/QrLabelModal.module.css');
 const utilityScreen = mediaBlock(
-  read('components/box-utility-dialogs.css'),
+  read('components/DialogSurface.module.css'),
   '@media screen',
 );
 

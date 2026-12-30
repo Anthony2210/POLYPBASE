@@ -52,9 +52,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
 const noPhoto = {
   status: 'ready' as const,
   url: null,
-  visibleToColleagues: false,
   changePhoto: vi.fn(),
-  changeVisibility: vi.fn(),
   retryPhoto: vi.fn(),
 };
 

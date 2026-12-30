@@ -2029,18 +2029,10 @@ class AuditJournalApiTests(TestCase):
             is_active=True,
         )
 
-        member_photo = UserProfilePhoto.objects.create(
-            user=self.member, jpeg=jpeg, visible_to_colleagues=True
-        )
-        UserProfilePhoto.objects.create(
-            user=self.admin, jpeg=jpeg, visible_to_colleagues=False
-        )
-        UserProfilePhoto.objects.create(
-            user=hidden_member, jpeg=jpeg, visible_to_colleagues=True
-        )
-        former_photo = UserProfilePhoto.objects.create(
-            user=former_member, jpeg=jpeg, visible_to_colleagues=True
-        )
+        member_photo = UserProfilePhoto.objects.create(user=self.member, jpeg=jpeg)
+        admin_photo = UserProfilePhoto.objects.create(user=self.admin, jpeg=jpeg)
+        UserProfilePhoto.objects.create(user=hidden_member, jpeg=jpeg)
+        former_photo = UserProfilePhoto.objects.create(user=former_member, jpeg=jpeg)
 
         t0 = datetime(2026, 12, 15, 10, 0, tzinfo=datetime_timezone.utc)
         member_log = self._log(user=self.member, created_at=t0)
@@ -2073,9 +2065,10 @@ class AuditJournalApiTests(TestCase):
                 },
             },
         )
-        # Hidden photo: card stays available with initials, photo_url is null.
         admin_person = rows[admin_log.created_at.isoformat()]["person"]
-        self.assertIsNone(admin_person["photo_url"])
+        self.assertEqual(
+            admin_person["photo_url"], photo_url_for_version(admin_photo.version)
+        )
         self.assertEqual(
             admin_person["member"]["role"], OrganizationMembership.Role.ADMIN
         )
@@ -2162,9 +2155,7 @@ class AuditJournalApiTests(TestCase):
                 organization=self.organization,
                 role=OrganizationMembership.Role.VIEWER,
             )
-            UserProfilePhoto.objects.create(
-                user=extra, jpeg=jpeg, visible_to_colleagues=True
-            )
+            UserProfilePhoto.objects.create(user=extra, jpeg=jpeg)
             self._log(user=extra, created_at=t0 + timedelta(minutes=10 + idx))
 
         self._results(self._admin_get("?period=all"))

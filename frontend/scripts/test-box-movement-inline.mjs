@@ -1,3 +1,4 @@
+import { componentStyleText } from './css-module-text.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -1406,7 +1407,7 @@ test('source contracts: the correction is a 460 px box dialog and the old page p
     boxSource,
     /<MovementCorrectionEditor[\s\S]*?canEdit=\{canWriteLabData\}[\s\S]*?onCorrect=\{onCorrectMovement\}[\s\S]*?onRefresh=\{onRefreshMovementState\}/,
   );
-  const css = read('styles/pages/box-detail.css');
+  const css = componentStyleText('BoxPage');
   assert.match(css, /\.box-history-stack \{[^}]*grid-area: insights/);
   assert.doesNotMatch(css, /movement-correction|movement-kind-label/);
   const editor = read('components/MovementCorrectionEditor.tsx');

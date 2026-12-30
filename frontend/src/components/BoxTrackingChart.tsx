@@ -1,3 +1,4 @@
+import styles from './BoxTrackingChart.module.css';
 import { useMemo, useState } from 'react';
 
 import type {
@@ -300,7 +301,7 @@ export default function BoxTrackingChart({
   );
 
   return (
-    <div className="measurement-chart">
+    <div className={`measurement-chart ${styles.root}`}>
       <ChartWindowControls
         compact={compact}
         endDate={endDate}

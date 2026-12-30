@@ -1,0 +1,19 @@
+@layer pages {
+  :global(:where(.quick-counts button):hover) {
+    background: var(--color-primary-soft);
+    border-color: var(--color-primary);
+  }
+
+  :where(.root):global(.quick-counts) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+
+  :where(.root):global(.quick-counts button) {
+    min-height: 38px;
+  }
+  :where(.root):global(.quick-counts button.is-pressed) {
+    transform: scale(0.97);
+  }
+}

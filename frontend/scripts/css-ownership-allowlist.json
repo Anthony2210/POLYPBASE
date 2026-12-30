@@ -122,11 +122,6 @@
         "50%"
       ]
     },
-    "src/components/box-utility-dialogs.css": {
-      "--control-height": [
-        "44px"
-      ]
-    },
     "src/labo/colors.css": {
       "--ln-accent": [
         "#056d80",
@@ -350,11 +345,6 @@
         "25",
         "30",
         "80"
-      ]
-    },
-    "src/styles/pages/box-detail.css": {
-      "z-index": [
-        "1"
       ]
     },
     "src/styles/responsive/phone.css": {

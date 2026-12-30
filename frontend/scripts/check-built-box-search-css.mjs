@@ -57,6 +57,7 @@ const normalizeQuery = (text) =>
 const normalizeSelector = (text) =>
   text
     .replace(/::(before|after)\b/g, ':$1')
+    .replace(/\[data-box-status="([\w]+)"\]/g, '[data-box-status=$1]')
     .replace(/\s*([>,])\s*/g, '$1')
     .replace(/\(\s+/g, '(')
     .replace(/\s+\)/g, ')')
@@ -119,12 +120,26 @@ for (const [
     .filter(({ context }) => !context.some(([name]) => name === 'keyframes'))
     .map(({ selector, context }) => {
       const scope = selector.match(sourceAnchor);
+      if (owner === 'SearchField' && selector.startsWith(':global(')) {
+        const globalSelector = normalizeSelector(selector.slice(8, -1).trim());
+        assert.ok(
+          rules.some(
+            (entry) =>
+              normalizeSelector(entry.selector) === globalSelector &&
+              JSON.stringify(entry.context) === JSON.stringify(context) &&
+              /^App-.*\.css$/.test(entry.asset),
+          ),
+          `${owner}: missing built shared control selector ${globalSelector}`,
+        );
+        return null;
+      }
       assert.ok(scope, `${owner}: missing module anchor: ${selector}`);
       return [
         normalizeSelector(`${scope[1] ? ' ' : ''}${scope[2].trim()}`),
         context,
       ];
-    });
+    })
+    .filter(Boolean);
   const actual = rules.filter(({ selector }) => selector.startsWith(root));
   assert.ok(
     actual.every(({ asset }) => /^App-.*\.css$/.test(asset)),
@@ -148,11 +163,18 @@ assert.ok(
   order(sharedRow) >= 0 && order(sharedRow) < recentOrder,
   'Recent button background overrides its shared default',
 );
-const phoneRowOrder = order('.suggestion-panel.is-phone .suggestion-row');
-const resultsRow = `${compiledRoots.get('BoxSearchResults')} .suggestion-row`;
+const resultsRoot = compiledRoots.get('BoxSearchResults');
+const resultsRow = `${resultsRoot} .suggestion-row`;
+const phoneRow = `${resultsRoot}.suggestion-panel.is-phone .suggestion-row`;
+const statusRow = `${resultsRoot} .suggestion-row[data-box-status]`;
 assert.ok(
-  order(resultsRow) >= 0 && order(resultsRow) < phoneRowOrder,
-  'BoxSearch.css must retain its position after base result styles',
+  order(resultsRow) >= 0 && order(resultsRow) < order(phoneRow),
+  'Phone result rows must follow their base layout',
+);
+const deckRow = `${resultsRoot}.pilotage-search-surface .suggestion-row`;
+assert.ok(
+  order(deckRow) >= 0 && order(deckRow) < order(statusRow),
+  'Status bands must follow the equal-specificity deck border defaults',
 );
 
 const scanLine = `${compiledRoots.get('TabletQrScanner')}.tablet-scanner-panel.is-scanning .scanner-preview:after`;

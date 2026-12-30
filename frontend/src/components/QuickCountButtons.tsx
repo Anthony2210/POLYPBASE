@@ -1,3 +1,4 @@
+import styles from './QuickCountButtons.module.css';
 import { useEffect, useRef, useState } from 'react';
 
 import { triggerHaptic } from '../utils/haptics';
@@ -34,7 +35,7 @@ export default function QuickCountButtons({
   }
 
   return (
-    <span className="quick-counts">
+    <span className={`quick-counts ${styles.root}`}>
       {values.map((value) => (
         <button
           key={value}

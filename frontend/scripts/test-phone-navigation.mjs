@@ -62,7 +62,7 @@ const boxes = [
 
 test('phone menu omits Move for inactive boxes and gates Subculture to active boxes', () => {
   for (const path of [
-    'pages/box-detail.css',
+    '../components/BoxPage.module.css',
     'responsive/phone.css',
     'responsive/tablet.css',
     '../components/BoxHeader.module.css',
