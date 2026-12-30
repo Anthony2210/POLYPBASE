@@ -1320,9 +1320,28 @@ Each migration runs in its own transaction, so a failure leaves the failed
 migration fully rolled back and the earlier ones in the plan applied. Find out
 which state you are in before doing anything else, using read-only commands
 only. Keep the runner output and the `MIGRATION_BACKUP_OK` file name if one was
-printed. The runner hides database error text; the cause, such as a lock
-timeout, a refused `box_1902_apply_v2` source or a duplicate precheck, is in
-the PostgreSQL server log.
+printed.
+
+The runner prints only a generic `MIGRATION_ERROR` and hides the error text.
+Only an error raised by PostgreSQL itself appears in the PostgreSQL server log,
+at the time of the failure: a lock timeout (`canceling statement due to lock
+timeout`), a permission error, or a constraint violation. The checks of the two
+migrations are raised in Python and leave no explaining error in that log:
+
+- the `box_1902_apply_v2` checks (unexpected source, statement not found
+  exactly once, role that cannot act as the owner, mismatch after the update);
+- the duplicate prechecks before each new unique constraint (`taxonomy.0019`
+  owned and unowned strains; `cultures.0039` Local IDs, aliases, namespaces and
+  identification tags);
+- an ambiguous `BoxCodeNamespace` attribution and the backfill checks for an
+  empty `organization_id`;
+- the check that each migration runs inside a transaction.
+
+If the generic error has no matching database error in the log, stop: do not
+retry. Ask for a read-only Box 1902 review of `public.box_1902_apply_v2` (its
+source hash, owner and privileges against the reviewed values) and a read-only
+review of the duplicate and attribution checks on the data. Retry only after
+that review has identified and fixed the cause.
 
 ```bash
 # Which of the two migrations are recorded (0, 1 or 2 rows).
@@ -1331,8 +1350,9 @@ sudo -u postgres env PGOPTIONS='-c default_transaction_read_only=on' \
   WHERE (app, name) IN (('taxonomy', '0019_per_institution_strain_code_namespace'),
                         ('cultures', '0039_per_institution_code_namespaces'))
   ORDER BY applied"
-# Schema markers: the five per-institution names exist only after the forward
-# migrations; unique_strain_per_species and cultures_box_global_code_key only before.
+# Schema markers: six new names (two strain, four cultures) exist only after
+# the forward migrations; unique_strain_per_species and cultures_box_global_code_key
+# exist only before them. Each is a constraint or index name, so it is a pg_class row.
 sudo -u postgres env PGOPTIONS='-c default_transaction_read_only=on' \
     psql -p 5433 -d polypbase -XAtc "SELECT relname FROM pg_class WHERE relname IN (
   'unique_owned_strain_per_organization_species_code', 'unique_unowned_strain_per_species',
@@ -1346,33 +1366,48 @@ sudo -u postgres env PGOPTIONS='-c default_transaction_read_only=on' \
   FROM pg_stat_activity WHERE datname = 'polypbase' AND pid <> pg_backend_pid()"
 ```
 
-A recorded migration must match its markers. A row in `django_migrations`
-without its markers, or markers without the row, is not one of the states
-below: stop and ask for a review. A restore from the backup is then a separate,
+Expected marker results:
+
+| Recorded in `django_migrations` | Exact `pg_class` result |
+|---|---|
+| Neither | `cultures_box_global_code_key`, `unique_strain_per_species` |
+| `cultures.0039` only | `unique_box_code_namespace_per_organization`, `unique_box_global_code_per_organization`, `unique_box_local_id_alias_per_organization`, `unique_identification_tag_code_per_organization`, `unique_strain_per_species` |
+| `taxonomy.0019` only | `cultures_box_global_code_key`, `unique_owned_strain_per_organization_species_code`, `unique_unowned_strain_per_species` |
+| Both | the six new names only: `unique_box_code_namespace_per_organization`, `unique_box_global_code_per_organization`, `unique_box_local_id_alias_per_organization`, `unique_identification_tag_code_per_organization`, `unique_owned_strain_per_organization_species_code`, `unique_unowned_strain_per_species` |
+
+The runner applies the plan in the order of the approved JSON plan. For this
+release Django plans `cultures.0039` before `taxonomy.0019`, so the only
+partial state it can leave is `cultures.0039` only; check the order in the
+approved plan rather than assume it.
+
+A recorded migration must match its markers. Any other result, such as a row in
+`django_migrations` without its markers, or markers without the row, is not one
+of the states below: stop and ask for a review. A restore from the backup is then a separate,
 explicitly approved operation (see [Completeness and restore](#completeness-and-restore)).
 
-1. **No migration applied.** Neither row is recorded, the three old names exist,
-   and none of the per-institution names does. Nothing changed in the schema.
+1. **No migration applied.** Neither row is recorded, and the marker query
+   returns the two old names only. Nothing changed in the schema.
    Check: the cause in the server log, and that no other session is connected
-   (the web service must be stopped). For a refused
-   `box_1902_apply_v2` source, stop and review it through the Box 1902
-   procedure; never edit the function to make it match. Next: fix the cause,
+   (the web service must be stopped). Without a matching database error, stop
+   for the read-only reviews described above; never edit
+   `box_1902_apply_v2` or the data to make a check pass. Next: fix the cause,
    then capture a new plan with `--plan` into a new file. If its SHA-256 equals
    the approved plan, the existing `COMMIT:SHA256` approval still applies, but
    the retry needs a new explicit authorization; otherwise the new plan needs a
    new review and approval. `--apply` takes and verifies a new backup itself
    before any change.
-2. **Some applied.** One row is recorded and its markers exist; the other
-   migration is absent with its old names. The schema is consistent, but the
+2. **Some applied.** One row is recorded and the marker query returns exactly
+   the matching partial result in the table above. The schema is consistent, but the
    application is not usable: keep the web service stopped. The approved plan no
    longer matches, so `--apply` refuses it. Check: the cause of the failed
-   migration in the server log, as in the first state. Next: capture a new plan
+   migration in the server log, or the read-only reviews when the log has no
+   matching database error, as in the first state. Next: capture a new plan
    with `--plan`, which lists only the remaining migration, have it reviewed and
    approved (`COMMIT:SHA256`), and get explicit authorization. `--apply` takes a
    new verified backup, which now includes the applied migration, before
    continuing. Never go back to the previous commit's code with this schema.
-3. **All applied, `MIGRATION_COMPLETE` missing.** Both rows are recorded and all
-   five per-institution names exist; the old names are gone. `--plan` prints
+3. **All applied, `MIGRATION_COMPLETE` missing.** Both rows are recorded and the
+   marker query returns the six new names only. `--plan` prints
    `MIGRATION_NO_PENDING`, and `--apply` refuses an empty plan. The failure came
    after the migrations: the identity or checkout check, the pending-plan
    recheck, or the post-migrate step. Check: the runner's last
