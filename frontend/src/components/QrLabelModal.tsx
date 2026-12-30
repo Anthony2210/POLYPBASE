@@ -32,7 +32,7 @@ import LabelPrintConfirmationDialog, {
   type LabelPrintConfirmationCopy,
 } from './LabelPrintConfirmationDialog';
 
-import './box-utility-dialogs.css';
+import './DialogSurface.module.css';
 import styles from './QrLabelModal.module.css';
 
 type QrLabelModalLabels = QrLabelPreparationLabels & {

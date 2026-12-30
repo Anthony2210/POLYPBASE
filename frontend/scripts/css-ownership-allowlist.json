@@ -125,11 +125,6 @@
         "50%"
       ]
     },
-    "src/components/box-utility-dialogs.css": {
-      "--control-height": [
-        "44px"
-      ]
-    },
     "src/labo/colors.css": {
       "--ln-accent": [
         "#056d80",

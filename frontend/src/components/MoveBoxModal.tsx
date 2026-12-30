@@ -6,7 +6,6 @@ import useMutationDialog from '../hooks/useMutationDialog';
 import BoxDialogIdentity from './BoxDialogIdentity';
 import ModalPortal from './ModalPortal';
 import PolypbaseIcon from './PolypbaseIcon';
-import './box-utility-dialogs.css';
 import surfaceStyles from './DialogSurface.module.css';
 import styles from './MoveBoxModal.module.css';
 import layoutStyles from './MoveDialogLayout.module.css';
