@@ -242,6 +242,12 @@
     aspect-ratio: 640 / 238;
   }
 
+  :where(.root):global(
+    .bio-trend.is-compact .bio-trend-svg.has-subculture-lane
+  ) {
+    aspect-ratio: auto;
+  }
+
   :where(.root) :global(:where(.bio-trend-axis, .bio-trend-grid)) {
     stroke: var(--color-line);
     stroke-width: 1;
@@ -436,6 +442,11 @@
 
   :where(.root) :global(.bio-trend-event.is-subculture.is-picked path) {
     fill: var(--color-data-polyps);
+  }
+
+  :where(.root) :global(.bio-trend-event.is-subculture:focus-visible path) {
+    stroke: var(--color-ink);
+    stroke-width: 2.5;
   }
 
   :where(.root) :global(.bio-trend-legend .is-subculture::before) {

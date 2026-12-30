@@ -5,9 +5,11 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTranslator } from '../i18n';
 
 import BiologicalTrendChart, {
+  buildGeometry,
   type TrendEvent,
   type TrendLocation,
   type TrendMeasurement,
+  type TrendPolypState,
   type TrendTemperature,
 } from './BiologicalTrendChart';
 
@@ -1512,6 +1514,44 @@ describe('BiologicalTrendChart caller-owned options', () => {
 
 describe('BiologicalTrendChart subculture drawing', () => {
   const baseLabels = { ...labels, subculture: 'Repiquage' };
+
+  it('joins the before snapshot to the zero after-count at the same date, even at the start of the window', () => {
+    const state: TrendPolypState = {
+      id: 'sub-snapshot',
+      date: '2026-01-15',
+      kind: 'subculture',
+      polypCount: 0,
+      polypCountBefore: 120,
+      title: 'Repiquage',
+    };
+    function geometry(start: string) {
+      return buildGeometry(
+        measurements,
+        [],
+        [],
+        start,
+        '2026-01-31',
+        false,
+        undefined,
+        [state],
+      );
+    }
+    const all = geometry('2026-01-01');
+    const cropped = geometry(state.date);
+    for (const result of [all, cropped]) {
+      expect(result.subcultureBridges).toHaveLength(1);
+      expect(result.subcultureBridges[0]).toMatchObject({
+        from: { date: state.date, polypCount: 120 },
+        to: { date: state.date, polypCount: 0 },
+      });
+      expect(result.maxCount).toBeGreaterThanOrEqual(120);
+      expect(result.plottedMeasurements).not.toContainEqual(
+        expect.objectContaining({ polypCount: 120 }),
+      );
+    }
+    expect(all.polypSegments[0].at(-1)?.polypCount).toBe(120);
+    expect(all.polypSegments[1][0].polypCount).toBe(0);
+  });
 
   it('adds a diamond lane above the plot only when a subculture is present and keeps max-value points below it', () => {
     const plain = render(

@@ -298,9 +298,8 @@ const DAY_MS = 86_400_000;
 // Touch target of a pickable subculture diamond, and the row offset used when
 // two diamonds are closer than one target.
 const PICK_TARGET_WIDTH = 22;
-const PICK_LANE_OFFSET = 18;
-// Dedicated lane above the plot, added only when the chart plots a subculture diamond.
-const SUBCULTURE_LANE_HEIGHT = 20;
+const PICK_LANE_OFFSET = 20;
+const SUBCULTURE_LANE_HEIGHT = 24;
 export const TEMPERATURE_CLIP_BLEED = 4;
 const TEMPERATURE_MARKER_RADIUS = 3;
 export const BIOLOGICAL_TEMPERATURE_DOMAIN = [0, 40] as const;
@@ -794,6 +793,7 @@ export default function BiologicalTrendChart({
     pickLanes,
     polypSegments,
     subcultureBridges,
+    subcultureLaneHeight,
     padding,
     plotHeight,
     plotTop,
@@ -1439,7 +1439,7 @@ export default function BiologicalTrendChart({
         {/* biome-ignore lint/a11y/useSemanticElements: The SVG groups the named plot controls; a fieldset cannot replace the SVG root. */}
         <svg
           ref={svgRef}
-          className="bio-trend-svg"
+          className={`bio-trend-svg${subcultureLaneHeight ? ' has-subculture-lane' : ''}`}
           viewBox={`0 0 ${width} ${countHeight}`}
           role="group"
           aria-label={labels.chartTitle}
@@ -1854,9 +1854,9 @@ export default function BiologicalTrendChart({
                         : 'bio-trend-event-hit-area'
                     }
                     x={-PICK_TARGET_WIDTH / 2}
-                    y={pickOffset ? pickOffset - 3 : -4}
+                    y={hasSecondPickLane ? pickOffset - 4 : -6}
                     width={PICK_TARGET_WIDTH}
-                    height={hasSecondPickLane ? PICK_LANE_OFFSET : 20}
+                    height={hasSecondPickLane ? PICK_LANE_OFFSET : 28}
                   />
                 ) : null}
                 {!isSubculture && labelledEventIds.has(detail.id) ? (
@@ -2696,22 +2696,27 @@ export function buildPolypCurveGeometry(
           gap.start < instant(point.date) && gap.end > instant(previous.date),
       );
     const isParentSubculture = 'kind' in point && point.kind === 'subculture';
-    if (!previous || hasLifecycleGap || isParentSubculture) {
-      segments.push([]);
-    }
-    if (isParentSubculture && previous && !hasLifecycleGap) {
-      const before = point.polypCountBefore ?? point.subculture?.before ?? null;
+    if (isParentSubculture) {
+      const before = point.polypCountBefore ?? point.subculture?.before;
       if (
         before != null &&
         Number.isFinite(before) &&
         Number.isFinite(point.polypCount)
       ) {
-        bridges.push({
-          id: getTrendPointId(point),
-          from: previous,
-          to: point,
-        });
+        const snapshot = { ...point, polypCount: before };
+        // The before snapshot is a curve endpoint, not an extra record control.
+        if (
+          previous &&
+          !hasLifecycleGap &&
+          (previous.date !== snapshot.date || previous.polypCount !== before)
+        ) {
+          segments.at(-1)?.push(snapshot);
+        }
+        bridges.push({ id: getTrendPointId(point), from: snapshot, to: point });
       }
+    }
+    if (!previous || hasLifecycleGap || isParentSubculture) {
+      segments.push([]);
     }
     segments[segments.length - 1].push(point);
   });
@@ -2786,7 +2791,7 @@ export function buildGeometry(
   countMaximum?: number,
   pickableSubcultures = false,
 ) {
-  const { width, countHeight } = layout;
+  const { width } = layout;
   const visibleTemperatures = temperatures.filter(
     (point) =>
       isTemperatureInRange(point, startDate, endDate) &&
@@ -2895,14 +2900,21 @@ export function buildGeometry(
   const zoneBandGap = 0;
   const plotTop =
     padding.top + subcultureLaneHeight + zoneBandHeight + zoneBandGap;
+  const countHeight = layout.countHeight + subcultureLaneHeight;
   const plotHeight = countHeight - padding.bottom - plotTop;
   const chartAreaHeight = countHeight - padding.bottom - padding.top;
+  const lifecycleGaps = resolveLifecycleGaps(locations, events);
+  const { segments: polypSegments, bridges: subcultureBridges } =
+    buildPolypCurveGeometry(plottedMeasurements, lifecycleGaps);
   const maxCount = countAxisMaximum(
     countMaximum == null
-      ? plottedMeasurements.flatMap((point) => [
-          point.polypCount,
-          point.ephyraeCount,
-        ])
+      ? [
+          ...plottedMeasurements.flatMap((point) => [
+            point.polypCount,
+            point.ephyraeCount,
+          ]),
+          ...subcultureBridges.map(({ from }) => from.polypCount),
+        ]
       : [countMaximum],
   );
   const yCount = scaleLinear()
@@ -3006,9 +3018,6 @@ export function buildGeometry(
       }),
     );
 
-  const lifecycleGaps = resolveLifecycleGaps(locations, events);
-  const { segments: polypSegments, bridges: subcultureBridges } =
-    buildPolypCurveGeometry(plottedMeasurements, lifecycleGaps);
   return {
     countHeight,
     countLine,
