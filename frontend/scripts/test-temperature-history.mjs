@@ -724,6 +724,7 @@ function trackingChartHarness() {
     },
     '../utils/boxHistory': load('../src/utils/boxHistory.ts', {}),
     './BoxHistoryStatus': { default: () => null },
+    './BoxTrackingChart.module.css': {},
   }).default;
   function find(tree, type) {
     if (Array.isArray(tree)) return tree.flatMap((node) => find(node, type));

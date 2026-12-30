@@ -1,3 +1,4 @@
+import './BoxHistoryStatus.module.css';
 import { createTranslator, type Language } from '../i18n';
 import type { BoxHistoryState } from '../hooks/useBoxHistory';
 

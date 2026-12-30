@@ -441,6 +441,7 @@ function trackingChart({ setpointPoints, setpointFailed }) {
     },
     '../utils/boxHistory': compile(read('../src/utils/boxHistory.ts')),
     './BoxHistoryStatus': { default: () => null },
+    './BoxTrackingChart.module.css': {},
     './TemperatureHistoryStatus': { default: () => null },
     './HistoricalTemperatureStatus': { default: () => null },
   }).default;

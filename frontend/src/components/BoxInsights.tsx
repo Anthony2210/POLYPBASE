@@ -1,3 +1,5 @@
+import './BoxHistoryStatus.module.css';
+import './BoxInsights.module.css';
 import {
   lazy,
   Suspense,

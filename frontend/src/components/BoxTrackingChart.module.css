@@ -1,0 +1,12 @@
+@layer pages {
+  :global(.measurement-chart) {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    gap: var(--space-2);
+  }
+
+  :global(.chart-window-viewport) {
+    min-width: 0;
+  }
+}

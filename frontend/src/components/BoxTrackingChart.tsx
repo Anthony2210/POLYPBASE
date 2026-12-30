@@ -1,3 +1,4 @@
+import './BoxTrackingChart.module.css';
 import { useMemo, useState } from 'react';
 
 import type {

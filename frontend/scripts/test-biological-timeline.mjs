@@ -48,6 +48,7 @@ const historyDependencies = {
   },
   '../utils/boxHistory': utility('boxHistory'),
   './BoxHistoryStatus': { default: () => null },
+  './BoxTrackingChart.module.css': {},
   '../hooks/useTemperatureSetpoints': {
     useTemperatureSetpoints: () => ({
       points: [],
@@ -557,6 +558,7 @@ for (const [language, catalog] of [
     assert.equal(status.props.showPartial, false);
     assert.equal(status.props.showLoading, false);
     const Status = load('../src/components/BoxHistoryStatus.tsx', {
+      './BoxHistoryStatus.module.css': {},
       'react/jsx-runtime': jsxRuntime,
       '../i18n': { createTranslator: () => (key) => catalog[key] },
     }).default;
