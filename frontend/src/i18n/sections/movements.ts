@@ -75,9 +75,9 @@ export const movements = {
     ja: 'この容器の設置場所が変更されました。情報が更新されたので、再度移動する前に内容を確認してください。',
   },
   movementAdminDesktopOnlyNote: {
-    fr: 'Seul un administrateur sur ordinateur peut enregistrer cette correction. Votre saisie est conservée ; vous pouvez annuler.',
-    en: 'Only an administrator on a computer can save this correction. Your entry is kept; you can cancel.',
-    ja: 'この修正を保存できるのは、パソコンを使用する管理者のみです。入力内容は保持されています。キャンセルできます。',
+    fr: 'Seul un administrateur sur ordinateur peut enregistrer.',
+    en: 'Only an administrator on a computer can save.',
+    ja: '保存できるのは、パソコンを使用する管理者のみです。',
   },
   movementAtPeriodBoundaryNote: {
     fr: 'Coïncide avec une limite de période d’emplacement.',
@@ -95,24 +95,14 @@ export const movements = {
     ja: 'この日付には容器は稼働していませんでした。',
   },
   movementChronologyDatedError: {
-    fr: 'Cette date dépasse le déplacement du {date} : un déplacement reste toujours entre le précédent et le suivant.',
-    en: 'This date goes past the move on {date}: a move always stays between the previous and the next one.',
-    ja: 'この日付は{date}の移動を越えています。移動は常に前後の移動の間に置かれます。',
+    fr: 'Cette date dépasse le déplacement du {date}.',
+    en: 'This date goes past the move on {date}.',
+    ja: 'この日付は{date}の移動を越えています。',
   },
-  movementCorrect: {
-    fr: 'Corriger ce déplacement',
-    en: 'Correct this movement',
-    ja: 'この移動記録を修正',
-  },
-  movementCorrectionDaySummary: {
-    fr: 'La boîte arrive dans {location} le {date}. La suite ne change pas.',
-    en: 'The box arrives in {location} on {date}. What follows does not change.',
-    ja: '容器は{date}に{location}に移ります。その後の履歴は変わりません。',
-  },
-  movementDate: {
-    fr: 'Date et heure (Paris)',
-    en: 'Date and time (Paris)',
-    ja: '日時（パリ時間）',
+  movementClock: {
+    fr: 'Heure',
+    en: 'Time',
+    ja: '時刻',
   },
   movementDay: {
     fr: 'Date (Paris)',
@@ -225,9 +215,9 @@ export const movements = {
     ja: '移動',
   },
   movementHistoricalEvidenceError: {
-    fr: 'Cette correction toucherait un déplacement reconstitué à partir des données historiques.',
-    en: 'This correction would touch a move reconstructed from historical data.',
-    ja: 'この修正は、過去のデータから再構成された移動に影響します。',
+    fr: 'Cette période contient un déplacement reconstitué.',
+    en: 'This period holds a reconstructed move.',
+    ja: 'この期間には再構成された移動があります。',
   },
   movementKindInitialLocation: {
     fr: 'Premier emplacement (hors déplacement ordinaire)',
@@ -260,14 +250,14 @@ export const movements = {
     ja: '移動',
   },
   movementLifecycleBarrierError: {
-    fr: 'Un arrêt ou une réactivation de la boîte se trouve entre l’ancienne et la nouvelle date.',
-    en: 'A stop or reactivation of the box falls between the old and the new date.',
-    ja: '元の日付と新しい日付の間に、容器の停止または再有効化があります。',
+    fr: 'Un arrêt ou une réactivation sépare les deux dates.',
+    en: 'A stop or reactivation lies between the two dates.',
+    ja: '2つの日付の間に停止または再有効化があります。',
   },
   movementLifecycleUnprovenError: {
-    fr: 'L’historique d’activité de la boîte n’est pas assez établi pour cette date.',
-    en: 'The activity history of the box is not established well enough for this date.',
-    ja: 'この日付について、容器の稼働履歴が十分に確定していません。',
+    fr: 'L’activité de la boîte à cette date est incertaine.',
+    en: 'The box activity on this date is uncertain.',
+    ja: 'この日付の容器の稼働状況は不確かです。',
   },
   movementNoOrigin: {
     fr: 'Non renseignée',
@@ -439,25 +429,15 @@ export const movements = {
     en: 'The locations around this move are uncertain.',
     ja: 'この移動前後の設置場所が不確かです。',
   },
-  movementReview: {
-    fr: 'Revenir au résumé pour vérifier',
-    en: 'Return to the summary to review',
-    ja: '概要に戻って確認',
-  },
   movementReviewReopen: {
     fr: 'Les informations ont changé. Fermez cet éditeur, vérifiez le résumé actualisé puis rouvrez la correction.',
     en: 'The information has changed. Close this editor, review the updated summary, then reopen the correction.',
     ja: '情報が変更されました。この画面を閉じて更新後の概要を確認し、修正画面を開き直してください。',
   },
   movementSameWeekError: {
-    fr: 'Cette date est dans la même semaine que le déplacement : corrigez-la avec l’heure.',
-    en: 'This date is in the same week as the move: correct it with the time.',
-    ja: 'この日付は移動と同じ週です。時刻と合わせて修正してください。',
-  },
-  movementSave: {
-    fr: 'Enregistrer la correction',
-    en: 'Save correction',
-    ja: '修正内容を保存',
+    fr: 'Cette date est dans la même semaine : changez l’heure.',
+    en: 'This date is in the same week: change the time.',
+    ja: '同じ週の日付のため、時刻を変更してください。',
   },
   movementSaved: {
     fr: 'Correction enregistrée.',
@@ -500,8 +480,8 @@ export const movements = {
     ja: '{date}の週にはすでに別の移動があります。',
   },
   movementWeekForbiddenError: {
-    fr: 'Seul un administrateur peut placer un déplacement dans une autre semaine. Merci de contacter un administrateur.',
-    en: 'Only an administrator can place a move in another week. Please contact your administrator.',
-    ja: '移動を別の週に変更できるのは管理者のみです。管理者にお問い合わせください。',
+    fr: 'Seul un administrateur peut changer la semaine d’un déplacement.',
+    en: 'Only an administrator can change the week of a move.',
+    ja: '移動の週を変更できるのは管理者のみです。',
   },
 };

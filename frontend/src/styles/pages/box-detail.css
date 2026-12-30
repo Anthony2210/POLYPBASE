@@ -566,56 +566,6 @@
   animation: measurement-editor-open 240ms ease-out;
 }
 
-.movement-kind-label {
-  margin: var(--space-1) 0 0;
-  color: var(--color-muted);
-  font-size: var(--font-size-ui-078);
-  line-height: var(--line-height-body-relaxed);
-}
-
-.movement-correction-feedback {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-.movement-correction-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.movement-correction-details {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.movement-correction-editor input[readonly] {
-  background: var(--color-surface-subtle);
-  color: var(--color-muted);
-}
-
-.movement-correction-editor .measurement-lock-note {
-  margin: 0;
-  font-weight: var(--font-weight-regular);
-  line-height: var(--line-height-prose);
-}
-
-.movement-correction-fields > label,
-.movement-correction-details > label {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-2);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .movement-correction-editor.is-expanded .fake-form {
-    animation: none;
-  }
-}
-
 @keyframes measurement-editor-open {
   from {
     opacity: 0;
@@ -644,9 +594,6 @@
 }
 
 @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-  .movement-correction-details {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .box-page {
     gap: var(--space-3);
   }

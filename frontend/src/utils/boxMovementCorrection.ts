@@ -4,6 +4,13 @@ import type { BoxDetail, BoxItem, BoxMovement } from '../types';
 
 export const MOVEMENT_TIME_ZONE = 'Europe/Paris';
 
+/** Whether this device shows Paris time, so a date field needs no "(Paris)". */
+export function deviceUsesParisTime(): boolean {
+  return (
+    new Intl.DateTimeFormat().resolvedOptions().timeZone === MOVEMENT_TIME_ZONE
+  );
+}
+
 const parisParts = new Intl.DateTimeFormat('en-GB', {
   timeZone: MOVEMENT_TIME_ZONE,
   year: 'numeric',

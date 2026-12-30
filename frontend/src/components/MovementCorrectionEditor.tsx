@@ -1,4 +1,6 @@
+import { X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import type { Language, TranslationKey, Translator } from '../i18n';
 import type {
   BoxDetail,
@@ -10,6 +12,7 @@ import type {
 import {
   canCorrectMovement,
   correctableHistoryMovements,
+  deviceUsesParisTime,
   formatMovementTimestamp,
   isAnotherParisWeek,
   isCalendarDay,
@@ -18,7 +21,6 @@ import {
   needsAdminDesktopAccess,
   movementCorrectionError,
   movementCorrectionErrorCode,
-  movementKindKey,
   parisMovementDay,
   parisMovementWeekBounds,
   resolveParisMovementTime,
@@ -27,6 +29,7 @@ import {
 import { formatDisplayDate } from '../utils/dateFormat';
 
 import MeasurementSaveButton from './MeasurementSaveButton';
+import ModalPortal from './ModalPortal';
 import styles from './MovementCorrectionEditor.module.css';
 import StatusTimeline, { type StatusTimelineSegment } from './StatusTimeline';
 
@@ -129,6 +132,10 @@ function MovementCorrectionState({
   const dateInputRef = useRef<HTMLInputElement>(null);
   const notesInputRef = useRef<HTMLTextAreaElement>(null);
   const focusOnOpen = useRef(false);
+  const { dialogRef } = useDialogFocusTrap<HTMLElement>({
+    isOpen: Boolean(draft),
+    onClose: () => closeEditor(),
+  });
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -181,13 +188,20 @@ function MovementCorrectionState({
     draft?.capabilities.date && !anotherWeek
       ? resolveParisMovementTime(draftInput, draft.movement.moved_at)
       : null;
-  // Split fields check themselves as they are typed: an empty or impossible
-  // day never reaches the timeline, a formatter or the server.
-  const dayError = splitDate && !dayValid;
-  const timeError = splitDate && !dayError ? (draftTime?.error ?? null) : null;
-  const inputError: TranslationKey | null = dayError
-    ? 'speciesStrainEditInvalidDate'
-    : timeError;
+  // The day and time check themselves as they are typed: an empty or
+  // impossible day never reaches the timeline, a formatter or the server.
+  const hasDate = Boolean(draft?.capabilities.date);
+  const dayError: TranslationKey | null =
+    hasDate && !dayValid
+      ? 'speciesStrainEditInvalidDate'
+      : draftTime?.error === 'movementTimeOutsideWeek'
+        ? draftTime.error
+        : null;
+  const timeError: TranslationKey | null =
+    hasDate && !dayError ? (draftTime?.error ?? null) : null;
+  const inputError = dayError ?? timeError;
+  // The day the bars show: a day that cannot be saved keeps the recorded one.
+  const shownDay = dayValid && !dayError ? draftDay : originalDay;
   // An older movement or another week needs an Admin on desktop. If that right
   // goes while the draft is open, Save waits and the draft stays as typed.
   const accessLost = Boolean(
@@ -409,290 +423,291 @@ function MovementCorrectionState({
     return refreshedSuccessfully;
   }
 
-  const feedback = (
-    <>
-      {accessLost ? (
-        <p className="measurement-lock-note movement-correction-feedback">
-          {t('movementAdminDesktopOnlyNote')}
-        </p>
-      ) : null}
-      {inputError && draft ? (
-        <p
-          id={`movement-${box.organization.id}-${box.id}-${draft.movement.id}-input-error`}
-          className="inline-error movement-correction-feedback"
-        >
-          {t(inputError)}
-        </p>
-      ) : null}
-      {saved ? (
-        <p className="movement-correction-feedback" role="status">
-          {t('movementSaved')}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="inline-error movement-correction-feedback" role="alert">
-          {error.date
-            ? t(error.key).replace('{date}', formatDisplayDate(error.date))
-            : t(error.key)}
-        </p>
-      ) : null}
-      {pending ? (
-        <p className="movement-correction-feedback" role="status">
-          {t(saved || reviewRequired || refreshRequired ? 'loading' : 'saving')}
-        </p>
-      ) : null}
-      {refreshRequired && !pending ? (
-        <button
-          type="button"
-          className="secondary-button"
-          onClick={() => void retryRefresh()}
-        >
-          {t('movementRefresh')}
-        </button>
-      ) : null}
-    </>
-  );
+  // One sentence above the buttons: a refusal first, then what is happening,
+  // then what blocks the save, then what was done.
+  function currentNotice(): {
+    text: string;
+    role: 'alert' | 'status';
+    error?: boolean;
+  } | null {
+    if (error)
+      return {
+        text: error.date
+          ? t(error.key).replace('{date}', formatDisplayDate(error.date))
+          : t(error.key),
+        role: 'alert',
+        error: true,
+      };
+    if (saved) return { text: t('movementSaved'), role: 'status' };
+    if (pending)
+      return {
+        text: t(reviewRequired || refreshRequired ? 'loading' : 'saving'),
+        role: 'status',
+      };
+    if (accessLost)
+      return { text: t('movementAdminDesktopOnlyNote'), role: 'status' };
+    if (draft && (reviewRequired || draftChanged))
+      return { text: t('movementReviewReopen'), role: 'status' };
+    return null;
+  }
+  const notice = currentNotice();
+  const feedback =
+    notice || refreshRequired ? (
+      <div className={styles.message}>
+        {notice ? (
+          <p
+            className={notice.error ? 'inline-error' : undefined}
+            role={notice.role}
+          >
+            {notice.text}
+          </p>
+        ) : null}
+        {refreshRequired && !pending ? (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => void retryRefresh()}
+          >
+            {t('movementRefresh')}
+          </button>
+        ) : null}
+      </div>
+    ) : null;
 
-  if (draft) {
-    // The two locations around the movement, before and after the new day.
-    // After shows the destination that Save sends, not the recorded one.
-    const sentDestination =
-      (draft.capabilities.destination &&
-        availableZones.find((zone) => zone.id === draft.destination)?.name) ||
-      draft.movement.to_thermal_zone.name;
-    const route = (to: string): StatusTimelineSegment[] => [
-      { status: 'active', location: draft.movement.from_thermal_zone?.name },
-      { status: 'active', location: to },
-    ];
-    const id = `movement-${box.organization.id}-${box.id}-${draft.movement.id}`;
-    return (
-      <section
-        className="box-section measurement-form-section measurement-module is-expanded movement-correction-editor"
-        aria-busy={pending}
+  if (!draft) return refreshRequired ? feedback : null;
+
+  // The two locations around the movement, as recorded and as Save sends
+  // them. After shows the destination that Save sends, not the recorded one.
+  const sentDestination =
+    (draft.capabilities.destination &&
+      availableZones.find((zone) => zone.id === draft.destination)?.name) ||
+    draft.movement.to_thermal_zone.name;
+  const route = (to: string): StatusTimelineSegment[] => [
+    {
+      status: 'active',
+      location: draft.movement.from_thermal_zone?.name ?? t('movementNoOrigin'),
+    },
+    { status: 'active', location: to },
+  ];
+  const dayChanged = Boolean(originalDay && shownDay !== originalDay);
+  const id = `movement-${box.organization.id}-${box.id}-${draft.movement.id}`;
+  // Every value is entered in Paris time: only a device elsewhere says so.
+  const inParis = deviceUsesParisTime();
+  const dateLabel = t(inParis ? 'auditMetaDate' : 'movementDay');
+  const reviewing = reviewRequired || draftChanged;
+  return (
+    <ModalPortal>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is a presentation layer that closes the dialog on pointer down. */}
+      <div
+        className="modal-backdrop box-dialog-backdrop"
+        role="presentation"
+        onMouseDown={closeEditor}
       >
-        <form
-          className="fake-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (isDesktop) void saveCorrection();
-          }}
+        <section
+          ref={dialogRef}
+          tabIndex={-1}
+          aria-busy={pending}
+          className={`box-dialog ${styles.dialog}`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={`${id}-title`}
+          onMouseDown={(event) => event.stopPropagation()}
         >
-          <div className="section-title">
+          <header className="box-dialog-heading">
             <div>
-              <h2>{t('movementCorrect')}</h2>
-              {draft.movement.kind !== 'ordinary' &&
-              draft.movement.kind !== 'unclassified' ? (
-                <p className="movement-kind-label">
-                  {t(movementKindKey(draft.movement))}
-                </p>
-              ) : null}
+              <h2 id={`${id}-title`}>{t('boxDetailsCorrectMove')}</h2>
+              <p className={styles.code}>{box.local_code}</p>
             </div>
-          </div>
-          <fieldset className="measurement-editor-fields" disabled={locked}>
-            <div className="movement-correction-fields">
-              <label htmlFor={`${id}-origin`}>
-                {t('movementOrigin')}
-                <input
-                  id={`${id}-origin`}
-                  readOnly
-                  value={
-                    draft.movement.from_thermal_zone?.name ??
-                    t('movementNoOrigin')
-                  }
-                />
-              </label>
-              <label htmlFor={`${id}-destination`}>
-                {t('movementDestination')}
-                {draft.capabilities.destination ? (
-                  <select
-                    id={`${id}-destination`}
-                    value={draft.destination}
-                    required
-                    onChange={(event) =>
-                      setDraft({
-                        ...draft,
-                        destination: Number(event.target.value),
-                      })
-                    }
-                  >
-                    {!availableZones.some(
-                      (zone) => zone.id === draft.movement.to_thermal_zone.id,
-                    ) ? (
-                      <option value={draft.movement.to_thermal_zone.id}>
-                        {draft.movement.to_thermal_zone.name}
-                      </option>
-                    ) : null}
-                    {availableZones.map((zone) => (
-                      <option key={zone.id} value={zone.id}>
-                        {zone.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    id={`${id}-destination`}
-                    readOnly
-                    value={draft.movement.to_thermal_zone.name}
-                  />
-                )}
-              </label>
-            </div>
-            <div className="movement-correction-details">
-              {splitDate ? (
-                <div className={styles.dateTime}>
-                  <label htmlFor={`${id}-date`}>
-                    {t('movementDay')}
-                    <input
-                      id={`${id}-date`}
-                      type="date"
-                      required
-                      value={draftDay}
-                      ref={dateInputRef}
-                      aria-invalid={dayError || undefined}
-                      aria-describedby={
-                        dayError ? `${id}-input-error` : undefined
-                      }
-                      onChange={(event) =>
-                        setDraft({ ...draft, day: event.target.value })
-                      }
-                    />
-                  </label>
-                  {/* Hidden, not removed, so the note never moves. */}
-                  <label
-                    htmlFor={`${id}-time`}
-                    className={anotherWeek ? styles.hidden : undefined}
-                    aria-hidden={anotherWeek || undefined}
-                  >
-                    {t('movementTime')}
-                    <input
-                      id={`${id}-time`}
-                      type="time"
-                      step="1"
-                      required={!anotherWeek}
-                      disabled={anotherWeek}
-                      value={draftClock}
-                      aria-invalid={Boolean(timeError) || undefined}
-                      aria-describedby={
-                        timeError ? `${id}-input-error` : undefined
-                      }
-                      onChange={(event) =>
-                        setDraft({
-                          ...draft,
-                          clock:
-                            event.target.value.length === 5
-                              ? `${event.target.value}:00`
-                              : event.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                </div>
-              ) : (
-                <label htmlFor={`${id}-date`}>
-                  {t('movementDate')}
-                  {draft.capabilities.date ? (
-                    <input
-                      id={`${id}-date`}
-                      type="datetime-local"
-                      step="1"
-                      required
-                      value={draftInput}
-                      min={weekBounds?.min}
-                      max={weekBounds?.max}
-                      ref={dateInputRef}
-                      onChange={(event) => {
-                        const [day = '', clock = ''] =
-                          event.target.value.split('T');
-                        setDraft({ ...draft, day, clock });
-                      }}
-                    />
-                  ) : (
-                    <input
-                      id={`${id}-date`}
-                      readOnly
-                      value={formatMovementTimestamp(
-                        draft.movement.moved_at,
-                        language,
-                      )}
-                    />
-                  )}
-                </label>
-              )}
-              <label className="notes-field" htmlFor={`${id}-notes`}>
-                {t('moveDialogNote')}
-                <textarea
-                  id={`${id}-notes`}
-                  ref={notesInputRef}
-                  value={draft.notes}
-                  rows={3}
-                  onChange={(event) =>
-                    setDraft({ ...draft, notes: event.target.value })
-                  }
-                />
-              </label>
-            </div>
-          </fieldset>
-          {splitDate && dayValid && originalDay && draftDay !== originalDay ? (
-            <div className={styles.preview}>
-              <StatusTimeline
-                caption={t('auditPrevious')}
-                labels="location"
-                timeline={{
-                  segments: route(draft.movement.to_thermal_zone.name),
-                  changes: [{ date: originalDay, removed: true }],
-                }}
-                t={t}
-              />
-              {/* Illustrates the entered day only: there is no server preview. */}
-              <StatusTimeline
-                caption={t('auditNew')}
-                labels="location"
-                timeline={{
-                  segments: route(sentDestination),
-                  changes: [draftDay],
-                }}
-                t={t}
-              />
-              <p className={styles.summary}>
-                {t('movementCorrectionDaySummary')
-                  .replace('{location}', sentDestination)
-                  .replace('{date}', formatDisplayDate(draftDay))}
-              </p>
-            </div>
-          ) : null}
-          {feedback}
-          {!pending && (reviewRequired || draftChanged) ? (
-            <p className="measurement-lock-note" role="status">
-              {t('movementReviewReopen')}
-            </p>
-          ) : null}
-          <div className="measurement-actions-row">
-            {hasChanges ? (
-              <MeasurementSaveButton
-                isDesktop={isDesktop}
-                isDisabled={locked || Boolean(inputError) || accessLost}
-                isSaving={pending}
-                labels={{
-                  hold: t('holdToUpdate'),
-                  save: t('movementSave'),
-                  saving: t(saved ? 'loading' : 'saving'),
-                }}
-                onSave={saveCorrection}
-              />
-            ) : null}
             <button
+              className="icon-button box-dialog-close"
               type="button"
-              className="secondary-button measurement-cancel-button"
+              aria-label={t('close')}
+              title={t('close')}
               disabled={pending}
               onClick={closeEditor}
             >
-              {t(reviewRequired || draftChanged ? 'movementReview' : 'cancel')}
+              <X aria-hidden="true" size={19} />
             </button>
-          </div>
-        </form>
-      </section>
-    );
-  }
-
-  return refreshRequired ? <div>{feedback}</div> : null;
+          </header>
+          <form
+            className="box-dialog-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (isDesktop) void saveCorrection();
+            }}
+          >
+            <div className="box-dialog-body">
+              {/* Illustrates the entered day only: there is no server preview. */}
+              <div className={styles.timelines}>
+                <StatusTimeline
+                  caption={t('auditPrevious')}
+                  labels="location"
+                  variant="compact"
+                  timeline={{
+                    segments: route(draft.movement.to_thermal_zone.name),
+                    changes: [
+                      dayChanged
+                        ? { date: originalDay ?? '', removed: true }
+                        : (originalDay ?? ''),
+                    ],
+                  }}
+                  t={t}
+                />
+                <StatusTimeline
+                  caption={t('auditNew')}
+                  labels="location"
+                  variant="compact"
+                  timeline={{
+                    segments: route(sentDestination),
+                    changes: [shownDay ?? ''],
+                  }}
+                  t={t}
+                />
+              </div>
+              <fieldset className={styles.fields} disabled={locked}>
+                {draft.capabilities.destination ? (
+                  <label htmlFor={`${id}-destination`}>
+                    {t('movementDestination')}
+                    <select
+                      id={`${id}-destination`}
+                      value={draft.destination}
+                      required
+                      onChange={(event) =>
+                        setDraft({
+                          ...draft,
+                          destination: Number(event.target.value),
+                        })
+                      }
+                    >
+                      {!availableZones.some(
+                        (zone) => zone.id === draft.movement.to_thermal_zone.id,
+                      ) ? (
+                        <option value={draft.movement.to_thermal_zone.id}>
+                          {draft.movement.to_thermal_zone.name}
+                        </option>
+                      ) : null}
+                      {availableZones.map((zone) => (
+                        <option key={zone.id} value={zone.id}>
+                          {zone.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {hasDate ? (
+                  <div className={styles.dateTime}>
+                    <label htmlFor={`${id}-date`}>
+                      {dateLabel}
+                      <input
+                        id={`${id}-date`}
+                        type="date"
+                        required
+                        value={draftDay}
+                        min={
+                          splitDate ? undefined : weekBounds?.min.slice(0, 10)
+                        }
+                        max={
+                          splitDate ? undefined : weekBounds?.max.slice(0, 10)
+                        }
+                        ref={dateInputRef}
+                        aria-invalid={Boolean(dayError) || undefined}
+                        aria-describedby={
+                          dayError ? `${id}-date-error` : undefined
+                        }
+                        onChange={(event) =>
+                          setDraft({ ...draft, day: event.target.value })
+                        }
+                      />
+                      {dayError ? (
+                        <span id={`${id}-date-error`} className="inline-error">
+                          {t(dayError)}
+                        </span>
+                      ) : null}
+                    </label>
+                    {/* Hidden, not removed, so the note never moves. */}
+                    <label
+                      htmlFor={`${id}-time`}
+                      className={anotherWeek ? styles.hidden : undefined}
+                      aria-hidden={anotherWeek || undefined}
+                    >
+                      {t(inParis ? 'movementClock' : 'movementTime')}
+                      <input
+                        id={`${id}-time`}
+                        type="time"
+                        step="1"
+                        required={!anotherWeek}
+                        disabled={anotherWeek}
+                        value={draftClock}
+                        aria-invalid={Boolean(timeError) || undefined}
+                        aria-describedby={
+                          timeError ? `${id}-time-error` : undefined
+                        }
+                        onChange={(event) =>
+                          setDraft({
+                            ...draft,
+                            clock:
+                              event.target.value.length === 5
+                                ? `${event.target.value}:00`
+                                : event.target.value,
+                          })
+                        }
+                      />
+                      {timeError ? (
+                        <span id={`${id}-time-error`} className="inline-error">
+                          {t(timeError)}
+                        </span>
+                      ) : null}
+                    </label>
+                  </div>
+                ) : (
+                  <p className={styles.recorded}>
+                    <span>{dateLabel}</span>
+                    {formatMovementTimestamp(draft.movement.moved_at, language)}
+                  </p>
+                )}
+                <label htmlFor={`${id}-notes`}>
+                  {t('moveDialogNote')}
+                  <textarea
+                    id={`${id}-notes`}
+                    ref={notesInputRef}
+                    value={draft.notes}
+                    rows={2}
+                    onChange={(event) =>
+                      setDraft({ ...draft, notes: event.target.value })
+                    }
+                  />
+                </label>
+              </fieldset>
+            </div>
+            <footer className={`box-dialog-actions ${styles.footer}`}>
+              {feedback}
+              <div className={styles.buttons}>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={pending}
+                  onClick={closeEditor}
+                >
+                  {t(reviewing ? 'close' : 'cancel')}
+                </button>
+                <MeasurementSaveButton
+                  isDesktop={isDesktop}
+                  isDisabled={
+                    !hasChanges || locked || Boolean(inputError) || accessLost
+                  }
+                  isSaving={pending}
+                  labels={{
+                    hold: t('holdToUpdate'),
+                    save: t('commonSave'),
+                    saving: t(saved ? 'loading' : 'saving'),
+                  }}
+                  onSave={saveCorrection}
+                />
+              </div>
+            </footer>
+          </form>
+        </section>
+      </div>
+    </ModalPortal>
+  );
 }

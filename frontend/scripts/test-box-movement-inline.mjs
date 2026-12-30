@@ -1,4 +1,3 @@
-import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -83,6 +82,7 @@ const movement = (extra = {}) => ({
 });
 const box = (extra = {}) => ({
   id: 17,
+  local_code: 'BOX-17',
   organization,
   status: 'active',
   thermal_zone: destination,
@@ -100,6 +100,17 @@ const box = (extra = {}) => ({
 const failure = (code, status = 409) =>
   new ApiError(status, 'Test refusal', { code });
 
+// The focus trap is the shared hook's job: the tests only read what it is given.
+const focusTrapMock = {
+  calls: [],
+  useDialogFocusTrap(options) {
+    focusTrapMock.calls.push(options);
+    return { dialogRef: { current: null } };
+  },
+};
+
+const iconMock = { X: () => null };
+
 // This deliberately models only hook slots, keyed remounts, JSX and layout effects.
 // It tests component state/handlers, not browser layout, native focus or DOM semantics.
 function editorHarness(overrides = {}) {
@@ -115,6 +126,7 @@ function editorHarness(overrides = {}) {
   const frames = [],
     calls = [],
     refreshes = [];
+  focusTrapMock.calls = [];
   const hooks = {
     useState(initial) {
       const index = cursor++;
@@ -158,20 +170,23 @@ function editorHarness(overrides = {}) {
     {
       react: hooks,
       'react/jsx-runtime': { jsx, jsxs: jsx },
-      '../utils/boxMovementCorrection': helpers,
+      // The device time zone is the test's choice, never the machine's.
+      '../utils/boxMovementCorrection': {
+        ...helpers,
+        deviceUsesParisTime: () => overrides.parisDevice ?? true,
+      },
       '../utils/dateFormat': { formatDisplayDate: (value) => `day:${value}` },
       './MovementCorrectionEditor.module.css': {
-        default: {
-          dateTime: 'dateTime',
-          hidden: 'hidden',
-          preview: 'preview',
-          summary: 'summary',
-        },
+        default: new Proxy({}, { get: (_, name) => String(name) }),
       },
+      'lucide-react': iconMock,
+      '../hooks/useDialogFocusTrap': focusTrapMock,
+      './ModalPortal': { default: (props) => props.children },
       './StatusTimeline': {
         default: (props) =>
           jsx('figure', {
             'data-caption': props.caption,
+            'data-variant': props.variant,
             'data-timeline': JSON.stringify(props.timeline),
           }),
       },
@@ -249,6 +264,9 @@ function editorHarness(overrides = {}) {
   const h = {
     calls,
     refreshes,
+    get focusTrap() {
+      return focusTrapMock.calls.at(-1);
+    },
     get nodes() {
       return nodes;
     },
@@ -260,6 +278,28 @@ function editorHarness(overrides = {}) {
     },
     t: (name) => props.t(name),
     find: (predicate) => nodes.find(predicate),
+    get dialog() {
+      return nodes.find((node) => node.props.role === 'dialog');
+    },
+    get save() {
+      return nodes.find(
+        (node) => node.props.className === 'measurement-save-button',
+      );
+    },
+    get figures() {
+      return nodes
+        .filter((node) => node.type === 'figure')
+        .map((node) => ({
+          caption: node.props['data-caption'],
+          variant: node.props['data-variant'],
+          ...JSON.parse(node.props['data-timeline']),
+        }));
+    },
+    label: (name) =>
+      nodes.find(
+        (node) =>
+          node.type === 'label' && node.props.htmlFor?.endsWith(`-${name}`),
+      ),
     field: (name) =>
       nodes.find(
         (node) =>
@@ -299,6 +339,12 @@ function editorHarness(overrides = {}) {
       button.props.onClick();
       this.flush();
     },
+    /** Types a Paris day and time, as the two side-by-side fields. */
+    changeWhen(value) {
+      const [day, clock] = value.split('T');
+      this.change('date', day);
+      this.change('time', clock);
+    },
     change(name, value) {
       const field = this.field(name);
       assert.ok(field?.props.onChange);
@@ -328,68 +374,71 @@ function editorHarness(overrides = {}) {
 }
 
 for (const language of ['fr', 'en']) {
-  test(`editor ${language}: route precedes date and note, with visible labels and linked help`, () => {
+  test(`editor ${language}: a dialog with the bars, then date and time, then the note`, () => {
     const h = editorHarness({ language });
     h.openMovement();
-    const content = text(h.tree);
-    const labels = [
-      'movementOrigin',
-      'movementDestination',
-      'movementDate',
-      'moveDialogNote',
-    ];
-    for (let index = 1; index < labels.length; index++) {
-      assert.ok(
-        content.indexOf(h.t(labels[index - 1])) <
-          content.indexOf(h.t(labels[index])),
-      );
-    }
-    for (const removed of [
-      'movementCorrectionHelp',
-      'movementDateReadOnly',
-      'movementDestinationReadOnly',
-      'movementTimeHelp',
-    ]) {
-      for (const language of ['fr', 'en'])
-        assert.equal(
-          catalogues[language][removed],
-          undefined,
-          `${removed} was removed`,
-        );
-    }
+    assert.equal(h.dialog.props['aria-modal'], 'true');
+    assert.ok(h.dialog.props.className.startsWith('box-dialog '));
+    const title = h.find((node) => node.type === 'h2');
+    assert.equal(text(title), h.t('boxDetailsCorrectMove'));
+    assert.equal(h.dialog.props['aria-labelledby'], title.props.id);
     assert.equal(
-      h.find((node) => node.type === 'small'),
+      text(h.find((node) => node.props.className === 'code')),
+      'BOX-17',
+    );
+    // Before and after are always there, in the compact variant.
+    assert.deepEqual(
+      h.figures.map(({ caption, variant }) => [caption, variant]),
+      [
+        [h.t('auditPrevious'), 'compact'],
+        [h.t('auditNew'), 'compact'],
+      ],
+    );
+    const order = [
+      h.nodes.findLastIndex((node) => node.type === 'figure'),
+      ...['destination', 'date', 'time', 'notes'].map((name) =>
+        h.nodes.indexOf(h.label(name)),
+      ),
+    ];
+    assert.ok(order.every((index) => index >= 0));
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+      'bars, destination, date, time, then note',
+    );
+    // No disabled origin or destination field, and no summary sentence.
+    assert.equal(h.field('origin'), undefined);
+    assert.equal(
+      h.nodes.filter((node) => node.props.readOnly).length,
+      0,
+      'nothing read only',
+    );
+    assert.equal(
+      h.find((node) => node.props.className === 'summary'),
       undefined,
-      'no helper paragraph in the editor',
     );
     for (const [name, key] of [
-      ['origin', 'movementOrigin'],
       ['destination', 'movementDestination'],
-      ['date', 'movementDate'],
+      ['date', 'auditMetaDate'],
+      ['time', 'movementClock'],
       ['notes', 'moveDialogNote'],
     ]) {
-      const field = h.field(name);
-      const label = h.find(
-        (node) =>
-          node.type === 'label' && node.props.htmlFor === field.props.id,
-      );
       assert.ok(
-        text(label).includes(h.t(key)),
+        text(h.label(name)).startsWith(h.t(key)),
         `${name} has a visible translated label`,
       );
     }
+    assert.equal(h.field('notes').props.rows, 2);
     assert.equal(
       h.focused?.props.id,
       h.field('date').props.id,
       'date field receives focus on open',
     );
-    assert.equal(h.field('date').props.min, '2026-07-06T00:00:00');
-    assert.equal(h.field('date').props.max, '2026-07-12T23:59:59');
-    assert.equal(
-      h.button('movementSave'),
-      undefined,
-      'unchanged form has no save action',
-    );
+    // A technician stays within the recorded week.
+    assert.equal(h.field('date').props.min, '2026-07-06');
+    assert.equal(h.field('date').props.max, '2026-07-12');
+    assert.equal(h.save.props.disabled, true, 'nothing to save yet');
+    assert.equal(text(h.save), h.t('commonSave'));
     h.click('cancel');
     assert.equal(h.tree, null);
     h.setProps({
@@ -412,6 +461,52 @@ for (const language of ['fr', 'en']) {
   });
 }
 
+test('the date labels name Paris only on a device in another time zone', () => {
+  for (const [parisDevice, date, time] of [
+    [true, 'auditMetaDate', 'movementClock'],
+    [false, 'movementDay', 'movementTime'],
+  ]) {
+    const h = editorHarness({ language: 'fr', parisDevice });
+    h.openMovement();
+    assert.equal(text(h.label('date')), h.t(date));
+    assert.equal(text(h.label('time')), h.t(time));
+  }
+  assert.equal(catalogues.fr.auditMetaDate, 'Date');
+  assert.equal(catalogues.fr.movementClock, 'Heure');
+  assert.equal(catalogues.fr.movementDay, 'Date (Paris)');
+  assert.equal(catalogues.fr.movementTime, 'Heure (Paris)');
+  assert.equal(
+    helpers.deviceUsesParisTime(),
+    Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Paris',
+  );
+});
+
+test('the dialog traps focus, closes on Escape and returns focus to the menu button', () => {
+  const h = editorHarness();
+  assert.equal(h.focusTrap.isOpen, false);
+  h.openMovement();
+  assert.equal(h.focusTrap.isOpen, true);
+  h.change('notes', 'Unsaved');
+  h.focusTrap.onClose();
+  h.flush();
+  assert.equal(h.tree, null);
+  assert.equal(h.focused, h.trigger);
+  assert.equal(h.focusTrap.isOpen, false);
+  // The close button and the backdrop close it the same way.
+  h.openMovement();
+  h.find((node) => node.props['aria-label'] === h.t('close')).props.onClick();
+  h.flush();
+  assert.equal(h.tree, null);
+  h.openMovement();
+  h.find(
+    (node) => node.props.className === 'modal-backdrop box-dialog-backdrop',
+  ).props.onMouseDown();
+  h.flush();
+  assert.equal(h.tree, null);
+  assert.equal(h.focused, h.trigger);
+  assert.equal(h.calls.length, 0);
+});
+
 test('the correction editor renders nothing until requested by movement history', () => {
   const h = editorHarness();
   assert.equal(h.tree, null);
@@ -431,20 +526,36 @@ test('a redacted origin is never inferred in a destination correction', () => {
   const latest = movement({ from_thermal_zone: null });
   const h = editorHarness({ box: box({ movements: [latest] }) });
   h.openMovement();
-  assert.equal(h.field('origin').props.value, h.t('movementNoOrigin'));
-  assert.equal(h.field('date').props.readOnly, true);
+  // The origin bar says it is not recorded; the date is read as plain text.
+  assert.deepEqual(
+    h.figures.map((figure) => figure.segments[0].location),
+    [h.t('movementNoOrigin'), h.t('movementNoOrigin')],
+  );
+  assert.equal(h.field('date'), undefined);
+  assert.equal(h.field('time'), undefined);
+  const recorded = h.find((node) => node.props.className === 'recorded');
+  assert.ok(
+    text(recorded).startsWith(h.t('auditMetaDate')) ||
+      text(recorded).startsWith(h.t('movementDay')),
+  );
+  assert.ok(
+    text(recorded).includes(
+      helpers.formatMovementTimestamp(latest.moved_at, 'en'),
+    ),
+  );
   assert.equal(h.field('destination').props.value, destination.id);
+  assert.equal(h.focused?.props.id, h.field('notes').props.id);
 });
 
-test('movement history opens a prefilled inline editor with immutable origin and scoped active destinations; cancel discards changes', () => {
+test('movement history opens a prefilled dialog with scoped active destinations; cancel discards changes', () => {
   const h = editorHarness();
   h.openMovement();
-  assert.equal(h.field('date').props.value, '2026-07-06T12:12:13');
-  assert.equal(h.field('date').props.type, 'datetime-local');
-  assert.equal(h.field('date').props.step, '1');
-  assert.equal(h.field('origin').props.value, origin.name);
-  assert.equal(h.field('origin').props.readOnly, true);
-  assert.equal(h.field('origin').props.onChange, undefined);
+  assert.equal(h.field('date').props.value, '2026-07-06');
+  assert.equal(h.field('date').props.type, 'date');
+  assert.equal(h.field('time').props.value, '12:12:13');
+  assert.equal(h.field('time').props.type, 'time');
+  assert.equal(h.field('time').props.step, '1');
+  assert.equal(h.field('destination').type, 'select');
   assert.equal(h.field('destination').props.value, destination.id);
   assert.equal(h.field('notes').props.value, 'Recorded comment');
   assert.deepEqual(
@@ -452,6 +563,20 @@ test('movement history opens a prefilled inline editor with immutable origin and
       .filter((node) => node.type === 'option')
       .map((node) => node.props.value),
     [2, 3],
+  );
+  assert.deepEqual(
+    h.figures.map((figure) =>
+      figure.segments.map((segment) => segment.location),
+    ),
+    [
+      ['Origin zone', 'Destination zone'],
+      ['Origin zone', 'Destination zone'],
+    ],
+  );
+  assert.deepEqual(
+    h.figures.map((figure) => figure.changes),
+    [['2026-07-06'], ['2026-07-06']],
+    'the recorded day is not struck out while it is unchanged',
   );
   h.change('notes', 'Unsaved');
   h.click('cancel');
@@ -466,45 +591,31 @@ test('movement history opens a prefilled inline editor with immutable origin and
 });
 
 for (const language of ['fr', 'en']) {
-  test(`editor ${language}: visibly labelled date with help and normalized dirty actions`, () => {
+  test(`editor ${language}: Save is disabled until something changes, after Cancel`, () => {
     const h = editorHarness({ language });
     h.openMovement();
-    const label = h.find(
-      (node) =>
-        node.type === 'label' &&
-        node.props.htmlFor === h.field('date').props.id,
-    );
-    assert.ok(text(label).includes(h.t('movementDate')));
-    assert.equal(h.button('movementSave'), undefined);
+    assert.equal(h.save.props.disabled, true);
     assert.ok(h.button('cancel'), 'clean draft can still be closed');
     h.change('notes', '  Recorded comment  ');
-    assert.equal(
-      h.button('movementSave'),
-      undefined,
-      'compare trimmed API content',
-    );
+    assert.equal(h.save.props.disabled, true, 'compare trimmed API content');
     for (const [field, changed, original] of [
       ['notes', 'Correction', 'Recorded comment'],
       ['destination', 3, 2],
-      ['date', '2026-07-06T12:13:13', '2026-07-06T12:12:13'],
+      ['time', '12:13:13', '12:12:13'],
+      ['date', '2026-07-07', '2026-07-06'],
     ]) {
       h.change(field, changed);
-      assert.ok(h.button('movementSave'));
-      const row = h.find(
-        (node) => node.props.className === 'measurement-actions-row',
-      );
-      assert.equal(text(row.props.children[0]), h.t('movementSave'));
-      assert.equal(text(row.props.children[1]), h.t('cancel'));
+      assert.equal(h.save.props.disabled, false, `${field} changed`);
+      const buttons = h.find((node) => node.props.className === 'buttons').props
+        .children;
+      assert.equal(text(buttons[0]), h.t('cancel'));
+      assert.equal(text(buttons[1]), h.t('commonSave'));
       h.change(field, original);
-      assert.equal(
-        h.button('movementSave'),
-        undefined,
-        'reset hides save again',
-      );
+      assert.equal(h.save.props.disabled, true, 'reset disables save again');
     }
     h.click('cancel');
     h.openMovement();
-    assert.equal(h.button('movementSave'), undefined, 'reopen starts clean');
+    assert.equal(h.save.props.disabled, true, 'reopen starts clean');
     assert.equal(h.calls.length, 0);
   });
 }
@@ -513,12 +624,12 @@ test('tablet uses the shared hold-save control and ignores direct form submissio
   const h = editorHarness({ isDesktop: false });
   h.openMovement();
   h.change('notes', 'Tablet correction');
-  const save = h.button('movementSave');
+  const save = h.button('commonSave');
   assert.equal(save.props.type, 'button');
   assert.equal(save.props['aria-label'], h.t('holdToUpdate'));
   h.submit();
   assert.equal(h.calls.length, 0);
-  h.click('movementSave');
+  h.click('commonSave');
   await h.settle();
   assert.equal(h.calls.length, 1);
   assert.equal(
@@ -550,7 +661,7 @@ test('notes-only save preserves fractional timestamp/revision zero, locks pendin
   ]);
   assert.equal(h.find((node) => node.type === 'fieldset').props.disabled, true);
   assert.equal(h.button('cancel').props.disabled, true);
-  assert.equal(h.tree.props['aria-busy'], true);
+  assert.equal(h.dialog.props['aria-busy'], true);
   h.submit();
   h.click('cancel');
   assert.equal(calls.length, 1);
@@ -582,14 +693,23 @@ test('no-change submit and invalid Paris DST input are rejected locally without 
   const h = editorHarness();
   h.openMovement();
   h.submit();
-  assert.equal(h.button('movementSave'), undefined);
+  assert.equal(h.save.props.disabled, true);
   assert.ok(!text(h.tree).includes(h.t('movementErrorNoChange')));
-  h.change('date', '2026-03-29T02:30:00');
+  // A DST gap or fold is one red sentence under the time.
+  h.changeWhen('2026-03-29T02:30:00');
   h.submit();
-  assert.ok(text(h.tree).includes(h.t('movementTimeGap')));
-  h.change('date', '2026-10-25T02:30:00');
+  assert.equal(
+    text(h.find((node) => node.props.id?.endsWith('-time-error'))),
+    h.t('movementTimeGap'),
+  );
+  assert.equal(h.field('time').props['aria-invalid'], true);
+  h.changeWhen('2026-10-25T02:30:00');
   h.submit();
-  assert.ok(text(h.tree).includes(h.t('movementTimeAmbiguous')));
+  assert.equal(
+    text(h.find((node) => node.props.id?.endsWith('-time-error'))),
+    h.t('movementTimeAmbiguous'),
+  );
+  assert.equal(h.save.props.disabled, true);
   assert.equal(h.calls.length, 0);
 });
 
@@ -616,11 +736,18 @@ test('stale revision refresh freezes the submitted draft until review/reopen; ne
   await h.settle();
   assert.equal(h.field('notes').props.value, 'My draft');
   assert.equal(h.find((node) => node.type === 'fieldset').props.disabled, true);
-  assert.ok(text(h.tree).includes(h.t('movementReviewReopen')));
+  // One sentence above the buttons: the conflict, which asks to reopen.
+  assert.equal(feedbackText(h), h.t('movementErrorChanged'));
+  assert.ok(!text(h.tree).includes(h.t('movementReviewReopen')));
+  assert.equal(text(h.button('close')), '', 'the close button has no text');
+  assert.ok(
+    h.find((node) => node.type === 'button' && text(node) === h.t('close')),
+    'Cancel becomes Close',
+  );
   h.submit();
   assert.equal(calls.length, 1);
   assert.equal(calls[0][2].expected_revision, 0);
-  h.click('movementReview');
+  h.click('close');
   assert.equal(h.tree, null);
   h.setProps({
     onCorrect: async (...args) => {
@@ -669,8 +796,9 @@ test('saved correction with failed refresh stays locked; retry refresh closes wi
   h.change('notes', 'Saved notes');
   h.submit();
   await h.settle();
-  assert.ok(text(h.tree).includes(h.t('movementSaved')));
-  assert.ok(text(h.tree).includes(h.t('movementErrorRefresh')));
+  // One sentence: the failed refresh, with its retry beside it.
+  assert.equal(feedbackText(h), h.t('movementErrorRefresh'));
+  assert.ok(h.button('movementRefresh'));
   assert.equal(h.find((node) => node.type === 'fieldset').props.disabled, true);
   h.submit();
   assert.equal(h.calls.length, 1);
@@ -717,7 +845,7 @@ test('new prop revision locks an existing draft and readOnly removes editing cap
   h.setProps({ box: box({ movements: [movement({ revision: 1 })] }) });
   assert.equal(h.field('notes').props.value, 'Frozen');
   assert.equal(h.find((node) => node.type === 'fieldset').props.disabled, true);
-  h.click('movementReview');
+  h.click('close');
   h.setProps({ canEdit: false });
   h.openMovement();
   assert.equal(h.tree, null);
@@ -840,7 +968,7 @@ test('normalized zero seconds retain the exact original fractional timestamp and
       box: box({ movements: [movement({ moved_at: original })] }),
     });
     h.openMovement();
-    h.change('date', normalizedByControl);
+    h.changeWhen(normalizedByControl);
     h.change('notes', 'Notes correction only');
     h.submit();
     await h.settle();
@@ -870,7 +998,7 @@ for (const kind of ['initial_location', 'qualification', 'reactivation']) {
     h.flush();
     assert.equal(handled, 1);
     assert.equal(h.field('destination').type, 'select');
-    assert.equal(h.field('date').props.readOnly, true);
+    assert.equal(h.field('date'), undefined);
     h.change('destination', '3');
     h.change('notes', 'Corrected');
     h.submit();
@@ -923,7 +1051,7 @@ test('lifecycle correction: failed refresh stays recoverable after the editor cl
     'retry is offered inside the open editor',
   );
   // Dismiss the editor with the review action: the recovery must remain reachable.
-  h.click('movementReview');
+  h.click('close');
   assert.equal(
     h.find((node) => node.type === 'form'),
     undefined,
@@ -983,7 +1111,7 @@ test('lifecycle correction: the visible retry button also recovers after dismiss
   h.change('notes', 'Corrected');
   h.submit();
   await h.settle();
-  h.click('movementReview');
+  h.click('close');
   h.click('movementRefresh');
   await h.settle();
   assert.equal(refreshAttempts, 2);
@@ -1262,7 +1390,7 @@ for (const operation of ['correctMovement', 'refreshMovementState']) {
   });
 }
 
-test('source contracts: movement editor wiring stays independent of measurement editor and responsive CSS permits narrow fields/actions', () => {
+test('source contracts: the correction is a 460 px box dialog and the old page panel rules are gone', () => {
   assert.match(appSource, /onCorrectMovement=\{correctMovement\}/);
   assert.match(appSource, /onRefreshMovementState=\{refreshMovementState\}/);
   assert.doesNotMatch(appSource, /<MovementCorrectionEditor\b/);
@@ -1272,40 +1400,42 @@ test('source contracts: movement editor wiring stays independent of measurement 
   );
   const css = read('styles/pages/box-detail.css');
   assert.match(css, /\.box-history-stack \{[^}]*grid-area: insights/);
-  for (const selector of ['movement-correction-fields']) {
-    const block = css.match(new RegExp(`\\.${selector}\\s*\\{([^}]+)\\}`))?.[1];
-    assert.ok(block, `Missing ${selector}`);
-    assert.match(
-      block,
-      /repeat\(auto-fit,\s*minmax\(min\(100%,\s*\d+px\),\s*1fr\)\)/,
-    );
-  }
+  assert.doesNotMatch(css, /movement-correction|movement-kind-label/);
+  const editor = read('components/MovementCorrectionEditor.tsx');
+  assert.match(editor, /<ModalPortal>/);
+  assert.match(editor, /className=\{`box-dialog \$\{styles\.dialog\}`\}/);
+  assert.match(editor, /className="box-dialog-heading"/);
+  assert.match(editor, /className="icon-button box-dialog-close"/);
+  assert.doesNotMatch(editor, /measurement-|movement-correction|readOnly/);
   assert.match(
-    read('components/MovementCorrectionEditor.tsx'),
-    /className="measurement-actions-row"/,
+    read('components/MovementCorrectionEditor.module.css'),
+    /--box-dialog-width:\s*var\(--dialog-width-movement\)/,
   );
-  assert.match(
-    resolveControlSizes(css),
-    /\.measurement-cancel-button\s*\{[^}]*min-height:\s*44px/,
-  );
-  assert.match(
-    css,
-    /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.movement-correction-editor[^}]*animation:\s*none/,
-  );
+  assert.match(read('styles/tokens.css'), /--dialog-width-movement:\s*460px;/);
 });
 
-test('editor refuses a date outside the original Paris week locally and saves one inside it', async () => {
+test('a day outside the recorded week is refused under the date and never reaches the bars', async () => {
   const h = editorHarness();
   h.openMovement();
-  h.change('date', '2026-07-13T00:00:00'); // Monday after the original Monday week
+  h.changeWhen('2026-07-13T00:00:00'); // Monday after the original Monday week
+  assert.equal(
+    text(h.find((node) => node.props.id?.endsWith('-date-error'))),
+    h.t('movementTimeOutsideWeek'),
+  );
+  assert.equal(h.field('date').props['aria-invalid'], true);
+  assert.equal(h.save.props.disabled, true);
+  assert.deepEqual(
+    h.figures.map((figure) => figure.changes),
+    [['2026-07-06'], ['2026-07-06']],
+  );
   h.submit();
   await h.settle();
   assert.equal(h.calls.length, 0);
-  assert.equal(
-    text(h.find((node) => node.props.role === 'alert')),
-    h.t('movementTimeOutsideWeek'),
+  h.changeWhen('2026-07-12T23:59:59');
+  assert.deepEqual(
+    h.figures.map((figure) => figure.changes),
+    [[{ date: '2026-07-06', removed: true }], ['2026-07-12']],
   );
-  h.change('date', '2026-07-12T23:59:59');
   h.submit();
   await h.settle();
   assert.deepEqual(plain(h.calls), [
@@ -1410,13 +1540,6 @@ test('a day in another week hides the time in place and sends the day alone', as
   assert.deepEqual(JSON.parse(after.props['data-timeline']).changes, [
     '2026-06-22',
   ]);
-  assert.equal(
-    text(h.find((node) => node.props.className === 'summary')),
-    h
-      .t('movementCorrectionDaySummary')
-      .replace('{location}', 'Destination zone')
-      .replace('{date}', 'day:2026-06-22'),
-  );
   h.submit();
   await h.settle();
   assert.deepEqual(plain(h.calls[0][2]), {
@@ -1425,26 +1548,39 @@ test('a day in another week hides the time in place and sends the day alone', as
   });
 });
 
-test('the bars appear only once the day changes', () => {
+test('the bars stay in place and strike the old day only once it changes', () => {
   const h = adminDesktop();
   h.openMovement();
-  assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 0);
+  const unchanged = [['2026-07-06'], ['2026-07-06']];
+  assert.deepEqual(
+    h.figures.map((figure) => figure.changes),
+    unchanged,
+  );
   h.change('time', '08:00');
-  assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 0);
+  assert.deepEqual(
+    h.figures.map((figure) => figure.changes),
+    unchanged,
+    'a new time on the same day strikes nothing',
+  );
   assert.equal(h.field('time').props.value, '08:00:00');
+  h.change('date', '2026-07-08');
+  assert.deepEqual(
+    h.figures.map((figure) => figure.changes),
+    [[{ date: '2026-07-06', removed: true }], ['2026-07-08']],
+  );
 });
 
 for (const [label, overrides] of [
   ['a technician on desktop', { allowAnotherWeek: false }],
   ['an Admin on tablet', { allowAnotherWeek: true, isDesktop: false }],
 ]) {
-  test(`${label} keeps the in-week date and time field`, () => {
+  test(`${label} keeps the date and time within the recorded week`, () => {
     const h = editorHarness(overrides);
     h.openMovement();
-    assert.equal(h.field('date').props.type, 'datetime-local');
-    assert.equal(h.field('time'), undefined);
-    assert.equal(h.field('date').props.min, '2026-07-06T00:00:00');
-    assert.equal(h.field('date').props.max, '2026-07-12T23:59:59');
+    assert.equal(h.field('date').props.type, 'date');
+    assert.equal(h.field('time').props.type, 'time');
+    assert.equal(h.field('date').props.min, '2026-07-06');
+    assert.equal(h.field('date').props.max, '2026-07-12');
   });
 }
 
@@ -1479,9 +1615,9 @@ test('an Admin on desktop can open an older movement and only its date changes',
   const h = editorHarness({ box: withHistory, allowAnotherWeek: true });
   h.openMovement(11);
   assert.equal(h.field('date').props.value, '2026-05-04');
-  // Not the terminal movement: the destination stays read only.
-  assert.equal(h.field('destination').type, 'input');
-  assert.equal(h.field('destination').props.readOnly, true);
+  // Not the terminal movement: no destination field at all.
+  assert.equal(h.field('destination'), undefined);
+  assert.equal(h.field('date').props.min, undefined, 'any week');
   // The draft is not locked by the newer movement: it is checked by its own ID.
   assert.equal(
     h.find((node) => node.type === 'fieldset').props.disabled,
@@ -1573,8 +1709,6 @@ test('a network failure keeps the draft and saves once on retry', async () => {
   assert.equal(h.focused, h.trigger);
 });
 
-const saveButton = (h) =>
-  h.find((node) => node.props.className === 'measurement-save-button');
 const nodeTexts = (h) => h.nodes.map(text).join(' ');
 
 for (const [label, day] of [
@@ -1591,15 +1725,15 @@ for (const [label, day] of [
     // The time is its own value: clearing the day never shifts it.
     assert.equal(h.field('time').props.value, '12:12:13');
     assert.equal(h.field('time').props.disabled, false);
-    assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 0);
-    assert.equal(
-      h.find((node) => node.props.className === 'summary'),
-      undefined,
+    // The bars keep the recorded day, unstruck.
+    assert.deepEqual(
+      h.figures.map((figure) => figure.changes),
+      [['2026-07-06'], ['2026-07-06']],
     );
     assert.doesNotMatch(nodeTexts(h), /day:/);
     assert.match(nodeTexts(h), new RegExp(h.t('speciesStrainEditInvalidDate')));
     assert.equal(h.field('date').props['aria-invalid'], true);
-    assert.equal(saveButton(h).props.disabled, true);
+    assert.equal(h.save.props.disabled, true);
     h.submit();
     await h.settle();
     assert.equal(h.calls.length, 0);
@@ -1607,7 +1741,7 @@ for (const [label, day] of [
     h.change('date', '2026-07-06');
     assert.equal(h.field('time').props.value, '12:12:13');
     assert.equal(h.field('date').props['aria-invalid'], undefined);
-    assert.equal(saveButton(h), undefined);
+    assert.equal(h.save.props.disabled, true);
   });
 }
 
@@ -1619,13 +1753,13 @@ test('a cleared time keeps the day and leaves Save unavailable with a plain mess
   assert.equal(h.field('time').props.value, '');
   assert.equal(h.field('time').props['aria-invalid'], true);
   assert.match(nodeTexts(h), new RegExp(h.t('movementTimeInvalid')));
-  assert.equal(saveButton(h).props.disabled, true);
+  assert.equal(h.save.props.disabled, true);
   h.submit();
   await h.settle();
   assert.equal(h.calls.length, 0);
   // Another week needs no time: the cleared time no longer blocks the day.
   h.change('date', '2026-06-22');
-  assert.equal(saveButton(h).props.disabled, false);
+  assert.equal(h.save.props.disabled, false);
   h.submit();
   await h.settle();
   assert.deepEqual(plain(h.calls[0][2]), {
@@ -1634,21 +1768,24 @@ test('a cleared time keeps the day and leaves Save unavailable with a plain mess
   });
 });
 
-test('going back to the original day restores the time field and drops the bars', () => {
+test('going back to the original day restores the time field and unstrikes the bars', () => {
   const h = adminDesktop();
   h.openMovement();
   h.change('time', '08:30');
   h.change('date', '2026-06-22');
-  assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 2);
+  assert.equal(h.figures[0].changes[0].removed, true);
   h.change('date', '2026-07-06');
   const timeLabel = h.find(
     (node) => node.type === 'label' && node.props.htmlFor?.endsWith('-time'),
   );
   assert.equal(timeLabel.props.className, undefined);
   assert.equal(h.field('time').props.value, '08:30:00');
-  assert.equal(h.nodes.filter((node) => node.type === 'figure').length, 0);
+  assert.deepEqual(
+    h.figures.map((figure) => figure.changes),
+    [['2026-07-06'], ['2026-07-06']],
+  );
   h.change('time', '12:12:13');
-  assert.equal(saveButton(h), undefined);
+  assert.equal(h.save.props.disabled, true);
 });
 
 test('with a new day and a new destination, After names the destination that is sent', async () => {
@@ -1663,13 +1800,6 @@ test('with a new day and a new destination, After names the destination that is 
     );
   assert.deepEqual(names(before), ['Origin zone', 'Destination zone']);
   assert.deepEqual(names(after), ['Origin zone', 'Alternative zone']);
-  assert.equal(
-    text(h.find((node) => node.props.className === 'summary')),
-    h
-      .t('movementCorrectionDaySummary')
-      .replace('{location}', 'Alternative zone')
-      .replace('{date}', 'day:2026-06-22'),
-  );
   h.submit();
   await h.settle();
   assert.deepEqual(plain(h.calls[0][2]), {
@@ -1709,15 +1839,15 @@ for (const [label, lost] of [
     assert.equal(h.field('date').props.value, '2026-05-18');
     assert.equal(h.field('notes').props.value, 'Typed note');
     assert.match(nodeTexts(h), new RegExp(h.t('movementAdminDesktopOnlyNote')));
-    assert.equal(saveButton(h).props.disabled, true);
+    assert.equal(h.save.props.disabled, true);
     assert.equal(h.button('cancel').props.disabled, false);
     h.submit();
-    await saveButton(h).props.onClick();
+    await h.save.props.onClick();
     await h.settle();
     assert.equal(h.calls.length, 0);
     // Access back: the same draft saves.
     h.setProps({ isDesktop: true, allowAnotherWeek: true });
-    assert.equal(saveButton(h).props.disabled, false);
+    assert.equal(h.save.props.disabled, false);
     h.submit();
     await h.settle();
     assert.deepEqual(plain(h.calls[0][2]), {
@@ -1748,12 +1878,12 @@ test('a movement followed by a reactivation follows one rule to offer, open and 
   const h = editorHarness({ box: followed, allowAnotherWeek: true });
   h.openMovement(11);
   h.change('date', '2026-05-05');
-  assert.equal(saveButton(h).props.disabled, false);
+  assert.equal(h.save.props.disabled, false);
   h.setProps({ isDesktop: false });
   h.flush();
   assert.equal(h.field('date').props.value, '2026-05-05');
   assert.match(nodeTexts(h), new RegExp(h.t('movementAdminDesktopOnlyNote')));
-  assert.equal(saveButton(h).props.disabled, true);
+  assert.equal(h.save.props.disabled, true);
   h.submit();
   await h.settle();
   assert.equal(h.calls.length, 0);
@@ -1763,7 +1893,7 @@ test('a latest-movement draft is reviewed again once a newer movement exists', (
   const h = editorHarness();
   h.openMovement();
   h.change('notes', 'Typed note');
-  assert.equal(saveButton(h).props.disabled, false);
+  assert.equal(h.save.props.disabled, false);
   // A reactivation recorded meanwhile: the draft is no longer the latest one.
   h.setProps({
     box: box({
@@ -1780,7 +1910,7 @@ test('a latest-movement draft is reviewed again once a newer movement exists', (
   });
   h.flush();
   assert.equal(h.field('notes').props.value, 'Typed note');
-  assert.equal(saveButton(h).props.disabled, true);
+  assert.equal(h.save.props.disabled, true);
 });
 
 test('a day in another week is blocked once the user is no longer an Admin', async () => {
@@ -1790,7 +1920,7 @@ test('a day in another week is blocked once the user is no longer an Admin', asy
   h.setProps({ allowAnotherWeek: false });
   assert.equal(h.field('date').props.value, '2026-06-22');
   assert.match(nodeTexts(h), new RegExp(h.t('movementAdminDesktopOnlyNote')));
-  assert.equal(saveButton(h).props.disabled, true);
+  assert.equal(h.save.props.disabled, true);
   h.submit();
   await h.settle();
   assert.equal(h.calls.length, 0);
@@ -1800,18 +1930,14 @@ test('a day in another week is blocked once the user is no longer an Admin', asy
     nodeTexts(h),
     new RegExp(h.t('movementAdminDesktopOnlyNote')),
   );
-  assert.equal(saveButton(h).props.disabled, false);
+  assert.equal(h.save.props.disabled, false);
 });
 
-for (const [language, contact] of [
-  ['fr', /Merci de contacter un administrateur\.$/],
-  ['en', /Please contact your administrator\.$/],
-  ['ja', /管理者にお問い合わせください。$/],
-]) {
-  test(`a missing right to correct says to contact an administrator (${language})`, async () => {
-    for (const [code, status] of [
-      ['movement_week_correction_forbidden', 403],
-      ['permission_denied', 403],
+for (const language of ['fr', 'en', 'ja']) {
+  test(`a missing right to correct is one sentence above the buttons (${language})`, async () => {
+    for (const [code, status, key] of [
+      ['movement_week_correction_forbidden', 403, 'movementWeekForbiddenError'],
+      ['permission_denied', 403, 'movementErrorForbidden'],
     ]) {
       const h = editorHarness({
         language,
@@ -1824,19 +1950,34 @@ for (const [language, contact] of [
       h.change('date', '2026-06-22');
       h.submit();
       await h.settle();
-      assert.match(feedbackText(h), contact, code);
+      assert.equal(feedbackText(h), h.t(key), code);
+      assert.ok(
+        h.find((node) => node.props.className === 'message'),
+        'the sentence sits in the footer, above the buttons',
+      );
+      // The draft stays, as typed.
+      assert.equal(h.field('date').props.value, '2026-06-22');
     }
+    assert.equal(
+      catalogues[language].movementWeekForbiddenError.match(/[.。]/g).length,
+      1,
+    );
   });
 }
 
-test('French movement copy says déplacement, as "Corriger le déplacement" does', () => {
+test('French movement copy says déplacement, and the dialog title matches the menu', () => {
   const french = catalogues.fr;
-  assert.equal(french.movementCorrect, 'Corriger ce déplacement');
+  assert.equal(french.boxDetailsCorrectMove, 'Corriger le déplacement');
   const stray = Object.keys(french).filter(
     (key) => key.startsWith('movement') && /mouvement/i.test(french[key]),
   );
   assert.deepEqual(stray, []);
-  // English and Japanese keep their meaning.
-  assert.equal(catalogues.en.movementCorrect, 'Correct this movement');
-  assert.equal(catalogues.ja.movementCorrect, 'この移動記録を修正');
+  for (const removed of [
+    'movementCorrect',
+    'movementCorrectionDaySummary',
+    'movementDate',
+    'movementReview',
+    'movementSave',
+  ])
+    assert.equal(french[removed], undefined, `${removed} was removed`);
 });
