@@ -42,6 +42,7 @@ from .models import (
     BoxGlobalIdentity,
     BoxLineage,
     BoxLocation,
+    BoxMovement,
     HistoricalBoxMovement,
     ReconstructedBoxMovement,
     ThermalZone,
@@ -736,6 +737,13 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self._assert_clean_health()
 
         # 2. Remove MIDDLE movement R2 (now 15 -> 20): recorded M_rec (20 -> 0) origin becomes 15 and origin_location becomes P1!
+        recorded_before = (
+            recorded.moved_at,
+            recorded.to_thermal_zone_id,
+            recorded.user_id,
+            recorded.notes,
+            recorded.kind,
+        )
         prev2, app2 = self._do_remove(box, r2)
         self.assertEqual(prev2["next_movement"]["source"], "recorded")
         self.assertEqual(prev2["next_movement"]["effect"], "origin_changed")
@@ -747,7 +755,16 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self.assertEqual(recorded.from_thermal_zone_id, self.zone15.pk)
         self.assertEqual(recorded.origin_location_id, p1.pk)
         self.assertEqual(recorded.revision, 1)
-        self.assertEqual(recorded.notes, "Recorded final move")
+        self.assertEqual(
+            (
+                recorded.moved_at,
+                recorded.to_thermal_zone_id,
+                recorded.user_id,
+                recorded.notes,
+                recorded.kind,
+            ),
+            recorded_before,
+        )
         self.assertFalse(BoxLocation.objects.filter(pk=p3.pk).exists())
         self._assert_clean_health()
 
@@ -1019,6 +1036,247 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self.assertEqual(
             zero_len.json()["code"], "reconstructed_movement_chronology_conflict"
         )
+
+    def test_correction_boundary_shift_refusals_for_movement_lifecycle_and_evidence(
+        self,
+    ):
+        # 1. Recorded movement lying inside the affected periods blocks boundary shift
+        box_m = self.make_box(40)
+        self.observe(box_m, 7, "15")
+        self.observe(box_m, 10, "10")
+        p1_m = BoxLocation.objects.create(
+            box=box_m,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(9),
+        )
+        BoxLocation.objects.create(
+            box=box_m, thermal_zone=self.zone10, starts_at=week_instant(9)
+        )
+        Box.objects.filter(pk=box_m.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone10
+        )
+
+        # 2. Lifecycle status change between old and new boundary blocks boundary shift
+        box_lc = self.make_box(41)
+        self.observe(box_lc, 7, "15")
+        self.observe(box_lc, 10, "10")
+        BoxLocation.objects.create(
+            box=box_lc,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(9),
+        )
+        BoxLocation.objects.create(
+            box=box_lc, thermal_zone=self.zone10, starts_at=week_instant(9)
+        )
+        Box.objects.filter(pk=box_lc.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone10
+        )
+
+        # 3. HistoricalBoxMovement evidence referencing the proven periods blocks shift
+        box_h = self.make_box(42)
+        self.observe(box_h, 7, "15")
+        self.observe(box_h, 10, "10")
+        p1_h = BoxLocation.objects.create(
+            box=box_h,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(9),
+        )
+        p2_h = BoxLocation.objects.create(
+            box=box_h, thermal_zone=self.zone10, starts_at=week_instant(9)
+        )
+        Box.objects.filter(pk=box_h.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone10
+        )
+
+        # 4. Other audit referencing origin period in closed_location_ids blocks shift
+        box_a = self.make_box(43)
+        self.observe(box_a, 7, "15")
+        self.observe(box_a, 10, "10")
+        p1_a = BoxLocation.objects.create(
+            box=box_a,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(9),
+        )
+        BoxLocation.objects.create(
+            box=box_a, thermal_zone=self.zone10, starts_at=week_instant(9)
+        )
+        Box.objects.filter(pk=box_a.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone10
+        )
+
+        self._import_org()
+
+        # Add blocking facts after import so the rows start as established with proven periods.
+        m_inside = BoxMovement.objects.create(
+            box=box_m,
+            from_thermal_zone=self.zone15,
+            to_thermal_zone=self.zone20,
+            moved_at=noon(week_monday(8)),
+        )
+        r_m = self._row(box_m)
+        res_m = self._correct_preview(
+            box_m,
+            r_m.source_key,
+            week_monday(8).isoformat(),
+            week_monday(9).isoformat(),
+        )
+        self.assertEqual(res_m.status_code, 409)
+        self.assertEqual(
+            res_m.json()["code"], "reconstructed_movement_chronology_conflict"
+        )
+        self.assertEqual(res_m.json()["blocking_movement"]["id"], m_inside.pk)
+        m_inside.delete()
+        BoxMovement.objects.create(
+            box=box_m,
+            from_thermal_zone=self.zone15,
+            to_thermal_zone=self.zone10,
+            moved_at=p1_m.ends_at,
+        )
+        res_m2 = self._correct_preview(
+            box_m,
+            r_m.source_key,
+            week_monday(8).isoformat(),
+            week_monday(9).isoformat(),
+        )
+        self.assertEqual(res_m2.status_code, 409)
+        self.assertEqual(
+            res_m2.json()["code"], "reconstructed_movement_period_unproven"
+        )
+
+        lc_audit = AuditLog.objects.create(
+            organization=self.org,
+            user=self.admin,
+            action=AuditLog.Action.UPDATE,
+            object_type="box",
+            object_id=box_lc.global_code,
+            description="Synthetic lifecycle event",
+            metadata={
+                "box_id": box_lc.pk,
+                "transition": "pending_review->active",
+                "changed_at": noon(week_monday(8)).isoformat(),
+            },
+        )
+        r_lc = self._row(box_lc)
+        res_lc = self._correct_preview(
+            box_lc,
+            r_lc.source_key,
+            week_monday(8).isoformat(),
+            week_monday(9).isoformat(),
+        )
+        self.assertEqual(res_lc.status_code, 409)
+        self.assertEqual(res_lc.json()["code"], "movement_lifecycle_barrier")
+        self.assertEqual(res_lc.json()["blocking_event"]["audit_id"], lc_audit.pk)
+
+        HistoricalBoxMovement.objects.create(
+            box=box_h,
+            iso_year=2026,
+            iso_week=8,
+            from_thermal_zone=self.zone15,
+            to_thermal_zone=self.zone10,
+            origin_location=p1_h,
+            destination_location=p2_h,
+            candidate_key="c" * 64,
+            plan_fingerprint="d" * 64,
+        )
+        r_h = self._row(box_h)
+        res_h = self._correct_preview(
+            box_h,
+            r_h.source_key,
+            week_monday(8).isoformat(),
+            week_monday(9).isoformat(),
+        )
+        self.assertEqual(res_h.status_code, 409)
+        self.assertEqual(res_h.json()["code"], "movement_historical_evidence")
+
+        AuditLog.objects.create(
+            organization=self.org,
+            user=self.admin,
+            action=AuditLog.Action.UPDATE,
+            object_type="box",
+            object_id=box_a.global_code,
+            description="Synthetic closure reference",
+            metadata={
+                "box_id": box_a.pk,
+                "closed_location_ids": [p1_a.pk],
+            },
+        )
+        r_a = self._row(box_a)
+        res_a = self._correct_preview(
+            box_a,
+            r_a.source_key,
+            week_monday(8).isoformat(),
+            week_monday(9).isoformat(),
+        )
+        self.assertEqual(res_a.status_code, 409)
+        self.assertEqual(res_a.json()["code"], "movement_removal_reference_unproven")
+
+    def test_unpaired_abc_origin_update_and_undo(self):
+        # Unpaired A -> B followed by unpaired B -> C: B -> C leaves from A, undo restores both
+        box_u = self.make_box(44)
+        self.observe(box_u, 7, "15")
+        self.observe(box_u, 8, "10")
+        self.observe(box_u, 9, "20")
+        Box.objects.filter(pk=box_u.pk).update(status=Box.Status.ACTIVE)
+        self._import_org()
+
+        u1, u2 = self._row(box_u, 0), self._row(box_u, 1)
+        prev_u, app_u = self._do_remove(box_u, u1)
+        self.assertEqual(prev_u["next_movement"]["source"], "reconstructed")
+        self.assertEqual(prev_u["next_movement"]["effect"], "origin_changed")
+        self.assertEqual(
+            prev_u["next_movement"]["from_location"]["after"]["id"], self.zone15.pk
+        )
+        u2.refresh_from_db()
+        self.assertEqual(u2.from_thermal_zone_id, self.zone15.pk)
+        self.assertEqual(u2.imported_from_thermal_zone_id, self.zone10.pk)
+        self._assert_clean_health()
+
+        self._do_undo(box_u, app_u["receipt_id"])
+        u1.refresh_from_db()
+        u2.refresh_from_db()
+        self.assertFalse(u1.is_removed)
+        self.assertEqual(u2.from_thermal_zone_id, self.zone10.pk)
+        self._assert_clean_health()
+
+    def test_unproven_recorded_next_movement_is_refused(self):
+        # Paired A -> B followed by recorded B -> C with unproven destination period -> refused
+        box_r = self.make_box(45)
+        self.observe_pair(box_r)
+        BoxLocation.objects.create(
+            box=box_r,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(8),
+        )
+        p2_r = BoxLocation.objects.create(
+            box=box_r,
+            thermal_zone=self.zone10,
+            starts_at=week_instant(8),
+            ends_at=noon(week_monday(10)),
+        )
+        m_bad = BoxMovement.objects.create(
+            box=box_r,
+            from_thermal_zone=self.zone10,
+            to_thermal_zone=self.zone20,
+            origin_location=p2_r,
+            moved_at=noon(week_monday(10)),
+        )
+        Box.objects.filter(pk=box_r.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone20
+        )
+        self._import_org()
+
+        r_bad = self._row(box_r)
+        refused = self._remove_preview(box_r, r_bad.source_key)
+        self.assertEqual(refused.status_code, 409)
+        self.assertEqual(
+            refused.json()["code"], "reconstructed_movement_period_unproven"
+        )
+        self.assertEqual(refused.json()["blocking_movement"]["id"], m_bad.pk)
 
     # --- Box lifecycle states: inactive, moved, repaired, donated, merged ---
 
