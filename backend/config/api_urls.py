@@ -58,6 +58,14 @@ from apps.cultures.movement_removal_api import (
     BoxMovementRemovalApplyAPIView,
     BoxMovementRemovalPreviewAPIView,
 )
+from apps.cultures.reconstructed_movement_edit_api import (
+    ReconstructedMovementCorrectionApplyAPIView,
+    ReconstructedMovementCorrectionPreviewAPIView,
+    ReconstructedMovementRemovalApplyAPIView,
+    ReconstructedMovementRemovalPreviewAPIView,
+    ReconstructedMovementUndoApplyAPIView,
+    ReconstructedMovementUndoPreviewAPIView,
+)
 from apps.measurements.probe_assignment_api import (
     ProbeLocationAssignmentEndAPIView,
     ThermalZoneProbeAssignmentsAPIView,
@@ -524,6 +532,36 @@ urlpatterns = [
         "boxes/<int:box_id>/movements/<int:pk>/removal/apply/",
         BoxMovementRemovalApplyAPIView.as_view(),
         name="api_box_movement_removal_apply",
+    ),
+    path(
+        "boxes/<int:box_id>/reconstructed-movements/<str:transition_id>/removal/preview/",
+        ReconstructedMovementRemovalPreviewAPIView.as_view(),
+        name="api_reconstructed_movement_removal_preview",
+    ),
+    path(
+        "boxes/<int:box_id>/reconstructed-movements/<str:transition_id>/removal/apply/",
+        ReconstructedMovementRemovalApplyAPIView.as_view(),
+        name="api_reconstructed_movement_removal_apply",
+    ),
+    path(
+        "boxes/<int:box_id>/reconstructed-movements/<str:transition_id>/correction/preview/",
+        ReconstructedMovementCorrectionPreviewAPIView.as_view(),
+        name="api_reconstructed_movement_correction_preview",
+    ),
+    path(
+        "boxes/<int:box_id>/reconstructed-movements/<str:transition_id>/correction/apply/",
+        ReconstructedMovementCorrectionApplyAPIView.as_view(),
+        name="api_reconstructed_movement_correction_apply",
+    ),
+    path(
+        "boxes/<int:box_id>/reconstructed-movements/receipts/<int:receipt_id>/undo/preview/",
+        ReconstructedMovementUndoPreviewAPIView.as_view(),
+        name="api_reconstructed_movement_undo_preview",
+    ),
+    path(
+        "boxes/<int:box_id>/reconstructed-movements/receipts/<int:receipt_id>/undo/apply/",
+        ReconstructedMovementUndoApplyAPIView.as_view(),
+        name="api_reconstructed_movement_undo_apply",
     ),
     path(
         "boxes/<int:box_id>/lineage/",
