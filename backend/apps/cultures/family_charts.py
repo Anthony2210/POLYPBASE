@@ -190,6 +190,9 @@ def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
                 "average_temperature_c": _average_daily_temperature(
                     temperatures["temperature_periods"], temperatures_by_zone
                 ),
+                "location_setpoint_c": _location_setpoint(
+                    box, stays_by_box.get(box.pk, ())
+                ),
             }
         )
     return {
@@ -199,6 +202,25 @@ def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
             str(zone_id): values for zone_id, values in temperatures_by_zone.items()
         },
     }
+
+
+def _location_setpoint(box, stays):
+    """Current setpoint of the box's location, shown when no day was measured.
+
+    An active box reads its current location; any other box reads the location
+    of its last own stay. A location of another institution is never exposed,
+    and no earlier location stands in for it. ``None`` when there is no
+    location or no setpoint; a 0 °C setpoint is returned as ``"0.0"``.
+    """
+    if box.status == Box.Status.ACTIVE:
+        zone = box.thermal_zone
+    else:
+        own = [stay.location for stay in stays if stay.location.box_id == box.pk]
+        zone = own[-1].thermal_zone if own else None
+    zone = visible_zone(zone, box.organization_id)
+    if zone is None or zone.target_temperature_c is None:
+        return None
+    return str(zone.target_temperature_c)
 
 
 def _average_daily_temperature(periods, temperatures_by_zone):

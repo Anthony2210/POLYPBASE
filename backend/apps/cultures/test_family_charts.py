@@ -185,6 +185,50 @@ class FamilyChartsApiTests(LineageFixture, TestCase):
         self.assertEqual(box["id"], mother.id)
         self.assertEqual(len(box["measurements"]), 1)
 
+    def test_location_setpoint_stands_apart_from_the_measured_mean(self):
+        # A setpoint at 0 °C is real; it never enters the measured mean.
+        measured = self.box(1, zone=self.zone)
+        self.stay(measured, self.zone, date(2026, 3, 1))
+        self.daily(self.zone, date(2026, 3, 2), "4.00")
+        self.record(measured, date(2026, 3, 2), 10)
+        setpoint_only = self.box(2, zone=self.warm_zone)
+        self.stay(setpoint_only, self.warm_zone, date(2026, 3, 1))
+        unlocated = self.box(3)
+        self.link(measured, setpoint_only, allocated=2)
+        self.link(measured, unlocated, allocated=2)
+
+        boxes = self.by_id(
+            self.get_charts(
+                measured, [measured.id, setpoint_only.id, unlocated.id]
+            ).json()
+        )
+
+        self.assertEqual(boxes[measured.id]["average_temperature_c"], 4.0)
+        self.assertEqual(boxes[measured.id]["location_setpoint_c"], "0.0")
+        self.assertIsNone(boxes[setpoint_only.id]["average_temperature_c"])
+        self.assertEqual(boxes[setpoint_only.id]["location_setpoint_c"], "19.0")
+        self.assertIsNone(boxes[unlocated.id]["location_setpoint_c"])
+
+    def test_inactive_box_reads_its_last_location_never_a_hidden_one(self):
+        local_last = self.box(1, status=Box.Status.INACTIVE)
+        self.stay(local_last, self.zone, date(2026, 1, 1), date(2026, 2, 1))
+        self.stay(local_last, self.warm_zone, date(2026, 2, 1), date(2026, 3, 1))
+        foreign_last = self.box(2, status=Box.Status.INACTIVE)
+        self.stay(foreign_last, self.warm_zone, date(2026, 1, 1), date(2026, 2, 1))
+        self.stay(foreign_last, self.foreign_zone, date(2026, 2, 1), date(2026, 3, 1))
+        root = self.box(3)
+        self.link(local_last, root, allocated=2)
+        self.link(local_last, foreign_last, allocated=2)
+
+        response = self.get_charts(root, [local_last.id, foreign_last.id])
+
+        boxes = self.by_id(response.json())
+        self.assertEqual(boxes[local_last.id]["location_setpoint_c"], "19.0")
+        # The hidden last location is not replaced by an earlier one.
+        self.assertIsNone(boxes[foreign_last.id]["location_setpoint_c"])
+        self.assertNotIn("12.0", response.content.decode())
+        self.assertNotIn("Secret foreign room", response.content.decode())
+
     def test_query_count_does_not_grow_with_the_batch(self):
         def family(start, size):
             root = self.box(start, zone=self.zone)
