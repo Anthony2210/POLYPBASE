@@ -12,10 +12,7 @@ from django.db.models import Prefetch
 from apps.measurements.models import BiologicalMeasurement
 
 from .box_history import box_chart_lifecycle_events
-from .historical_location_transitions import (
-    project_historical_transitions,
-    rule_applies,
-)
+from .reconstructed_movement_reader import read_reconstructed_movements_by_box
 from .lineage_graph import LINEAGE_GRAPH_MAX_NODES, family_traversal
 from .models import Box, BoxMovement
 from .overview_temperature import overview_chart_temperatures
@@ -72,15 +69,10 @@ def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
         .order_by("pk")
     )
     stays_by_box = overview_temperature_stays(boxes, organization_ids)
-    transitions_by_box = defaultdict(list)
-    for organization_id in organization_ids:
-        if not rule_applies(organization_id):
-            continue
-        for transition in project_historical_transitions(
-            organization_id=organization_id,
-            box_ids=[box.id for box in boxes if box.organization_id == organization_id],
-        ):
-            transitions_by_box[transition["box_id"]].append(transition)
+    transitions_by_box = read_reconstructed_movements_by_box(
+        organization_ids=organization_ids,
+        boxes=boxes,
+    )
     lifecycle_by_box = box_chart_lifecycle_events(boxes=boxes)
 
     measurements_by_box = defaultdict(list)

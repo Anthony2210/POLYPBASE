@@ -41,9 +41,9 @@ from .historical_location_transitions import (
     ESTABLISHED,
     POLICY as TRANSITION_POLICY,
     PROVENANCE as TRANSITION_PROVENANCE,
-    project_historical_transitions,
     project_starting_location,
 )
+from .reconstructed_movement_reader import read_reconstructed_movements
 from .historical_movements import (
     PROVENANCE as RECONSTRUCTION_PROVENANCE,
     _plan,
@@ -557,7 +557,7 @@ def _add_reconstructions(builder, box, audits, by_period, organization_id, zone)
 def _add_transitions(builder, box, by_period, organization_id):
     """Institution-specific observed changes; empty wherever the rule does not apply."""
     evidences = {}
-    for transition in project_historical_transitions(
+    for transition in read_reconstructed_movements(
         organization_id=organization_id, box_ids=[box.pk]
     ):
         if transition["status"] not in (ESTABLISHED, ALREADY_REPRESENTED):

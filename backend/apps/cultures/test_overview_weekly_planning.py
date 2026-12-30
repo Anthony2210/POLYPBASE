@@ -354,7 +354,7 @@ class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
             box=self.box, measured_on=date(2025, 1, 1), polyp_count=0
         )
         self.overview(today)  # Initialize preferences before measuring.
-        with self.assertNumQueries(19):
+        with self.assertNumQueries(20):
             _, rows = self.overview(today, months=1)
         self.assertEqual(len(rows), 1)
         for number in range(2, 9):
@@ -362,10 +362,10 @@ class OverviewWeeklyPlanningTests(OverviewPlanningTestBase):
             BiologicalMeasurement.objects.create(
                 box=box, measured_on=date(2025, 1, 1), polyp_count=0
             )
-        with self.assertNumQueries(21):
+        with self.assertNumQueries(22):
             _, rows = self.overview(today, months=12)
         self.assertEqual(len(rows), 8)
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(21):
             self.overview(today, history="full")
 
     def test_dst_spring_forward_keeps_the_weekly_status_on_local_days(self):
