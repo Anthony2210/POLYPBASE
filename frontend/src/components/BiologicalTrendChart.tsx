@@ -714,41 +714,56 @@ export default function BiologicalTrendChart({
     setFocusedDetail(null);
   }, [startDate, endDate]);
 
-  // A touch-shown reading label hides on a tap outside the chart or on a page
-  // scroll outside an active horizontal slide.
+  // A completed tap dismisses a touch reading; the pointer down that starts a
+  // page scroll must leave it available for repositioning.
   useEffect(() => {
     if (!pointerIsTouch) return undefined;
-    const canvas = canvasRef.current;
-    const doc = canvas?.ownerDocument;
-    const view = doc?.defaultView;
-    if (!doc || !view) return undefined;
-    const hideOnScroll = (event: Event) => {
-      if (event.target === tooltipRef.current) return;
-      if (touchGestureRef.current?.sliding) return;
-      setHoveredDetail(null);
-      setFocusedDetail(null);
-      setPointerIsTouch(false);
-    };
-    const hideOnOutsidePointer = (event: PointerEvent) => {
-      const target = event.target;
-      if (
+    const doc = canvasRef.current?.ownerDocument;
+    if (!doc) return undefined;
+    let outsidePress: { id: number; x: number; y: number } | null = null;
+    function isOutside(target: EventTarget | null) {
+      return (
         target instanceof Node &&
-        (svgRef.current?.contains(target) ||
-          tooltipRef.current?.contains(target))
-      )
-        return;
+        !svgRef.current?.contains(target) &&
+        !tooltipRef.current?.contains(target)
+      );
+    }
+    function dismiss() {
       setHoveredDetail(null);
       setFocusedDetail(null);
       setPointerIsTouch(false);
-    };
-    view.addEventListener('scroll', hideOnScroll, {
-      capture: true,
-      passive: true,
-    });
-    doc.addEventListener('pointerdown', hideOnOutsidePointer, true);
+    }
+    function startOutsidePress(event: PointerEvent) {
+      outsidePress =
+        event.button === 0 && isOutside(event.target)
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+          : null;
+    }
+    function endOutsidePress(event: PointerEvent) {
+      if (outsidePress?.id !== event.pointerId) return;
+      const { x, y } = outsidePress;
+      outsidePress = null;
+      if (
+        isOutside(event.target) &&
+        Math.hypot(event.clientX - x, event.clientY - y) < 6
+      )
+        dismiss();
+    }
+    function cancelOutsidePress() {
+      outsidePress = null;
+    }
+    function hideOnOutsideClick(event: Event) {
+      if (isOutside(event.target)) dismiss();
+    }
+    doc.addEventListener('pointerdown', startOutsidePress, true);
+    doc.addEventListener('pointerup', endOutsidePress, true);
+    doc.addEventListener('pointercancel', cancelOutsidePress, true);
+    doc.addEventListener('click', hideOnOutsideClick, true);
     return () => {
-      view.removeEventListener('scroll', hideOnScroll, true);
-      doc.removeEventListener('pointerdown', hideOnOutsidePointer, true);
+      doc.removeEventListener('pointerdown', startOutsidePress, true);
+      doc.removeEventListener('pointerup', endOutsidePress, true);
+      doc.removeEventListener('pointercancel', cancelOutsidePress, true);
+      doc.removeEventListener('click', hideOnOutsideClick, true);
     };
   }, [pointerIsTouch]);
 
@@ -1248,11 +1263,12 @@ export default function BiologicalTrendChart({
     setPointerIsTouch(isTouch);
     if (!isTouch) return;
     setFocusedDetail(null);
-    setHoveredDetail(null);
+    if (!pointerIsTouch) setHoveredDetail(null);
     if (
       event.target instanceof Element &&
       event.target.closest('.bio-trend-event-pick') != null
     ) {
+      setHoveredDetail(null);
       pickTouchRef.current = true;
       touchGestureRef.current = null;
       return;
@@ -1326,12 +1342,11 @@ export default function BiologicalTrendChart({
   function handleSvgPointerCancel(event: ReactPointerEvent<SVGSVGElement>) {
     if (touchGestureRef.current?.pointerId === event.pointerId) {
       touchGestureRef.current = null;
-      setHoveredDetail(null);
-      setPointerIsTouch(false);
     }
   }
 
   function handleControlMouseLeave(event?: MouseEvent<SVGGElement>) {
+    if (pointerIsTouch) return;
     const related = event?.relatedTarget;
     if (
       typeof Node !== 'undefined' &&
@@ -1384,6 +1399,7 @@ export default function BiologicalTrendChart({
     return watchChartReadingLabel(canvas, svg, panel, {
       x: visibleDetail.x,
       plotTop: plotTop - subcultureLaneHeight,
+      axisBottom: countHeight,
     });
   });
 
@@ -1460,7 +1476,8 @@ export default function BiologicalTrendChart({
           onPointerUp={handleSvgPointerUp}
           onPointerCancel={handleSvgPointerCancel}
           onPointerLeave={(pointerEvent) => {
-            if (pointerEvent.pointerType === 'mouse') setHoveredDetail(null);
+            if (pointerEvent.pointerType === 'mouse' && !pointerIsTouch)
+              setHoveredDetail(null);
           }}
           onClick={() => {
             if (!pointerIsTouch) setHoveredDetail(null);

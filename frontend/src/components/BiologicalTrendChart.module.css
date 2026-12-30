@@ -604,7 +604,7 @@
     margin-inline-start: var(--space-1);
   }
 
-  :where(.root):global(.bio-trend-tooltip[data-reading-primary-only])
+  :where(.root):global(.bio-trend-tooltip[data-reading-placement="compact"])
     :global(:is(.bio-trend-reading-secondary, .bio-trend-reading-note)) {
     display: none;
   }

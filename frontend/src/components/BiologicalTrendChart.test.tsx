@@ -437,19 +437,26 @@ describe('BiologicalTrendChart tooltips', () => {
     );
   });
 
-  it('hides a touch-revealed reading label on a tap elsewhere or a page scroll', () => {
+  it('keeps a touch reading on scroll but dismisses it on an outside tap', () => {
     const view = renderChart();
     fireEvent.pointerDown(view.svg as Element, { pointerType: 'touch' });
     fireEvent.mouseEnter(secondRecord());
     expect(tooltip()).not.toBeNull();
 
+    const outsideTap = {
+      pointerId: 5,
+      pointerType: 'touch',
+      button: 0,
+      clientX: 20,
+      clientY: 40,
+    };
+    fireEvent.pointerDown(document.body, outsideTap);
+    fireEvent.pointerCancel(document.body, outsideTap);
     fireEvent.scroll(window);
-    expect(tooltip()).toBeNull();
-
-    fireEvent.pointerDown(view.svg as Element, { pointerType: 'touch' });
-    fireEvent.mouseEnter(secondRecord());
     expect(tooltip()).not.toBeNull();
-    fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+
+    fireEvent.pointerDown(document.body, outsideTap);
+    fireEvent.pointerUp(document.body, outsideTap);
     expect(tooltip()).toBeNull();
   });
 
@@ -514,7 +521,7 @@ describe('BiologicalTrendChart tooltips', () => {
     });
     expect(tooltip()?.textContent).toContain('13 janv. 2026');
 
-    // Vertical scroll takeover (pointercancel) clears the label.
+    // Native vertical scrolling keeps the existing reading.
     fireEvent.pointerDown(svg, {
       pointerId: 8,
       pointerType: 'touch',
@@ -528,7 +535,7 @@ describe('BiologicalTrendChart tooltips', () => {
       clientY: 140,
     });
     fireEvent.pointerCancel(svg, { pointerId: 8, pointerType: 'touch' });
-    expect(tooltip()).toBeNull();
+    expect(tooltip()?.textContent).toContain('13 janv. 2026');
   });
 
   it('formats records, initial counts, salinity, long locations/observations, subcultures, lifecycle events, and compact first-line-only cards', () => {

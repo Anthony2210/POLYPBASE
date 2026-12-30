@@ -301,7 +301,10 @@ export default function BoxTrackingChart({
   );
 
   return (
-    <div className={`measurement-chart ${styles.root}`}>
+    <div
+      className={`measurement-chart ${styles.root}`}
+      data-chart-reading-scope
+    >
       <ChartWindowControls
         compact={compact}
         endDate={endDate}

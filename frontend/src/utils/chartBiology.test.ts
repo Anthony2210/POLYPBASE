@@ -88,7 +88,9 @@ describe('placeChartReadingLabel', () => {
   const baseBounds = {
     chartLeft: 100,
     chartRight: 900,
+    chartTop: 190,
     plotTop: 200,
+    axisBottom: 600,
     viewportLeft: 0,
     viewportTop: 0,
     viewportWidth: 1440,
@@ -103,7 +105,7 @@ describe('placeChartReadingLabel', () => {
     expect(result.left).toBe(380);
     expect(result.top).toBe(200 - 4 - 54);
     expect(result.top + 54).toBeLessThan(baseBounds.plotTop);
-    expect(result.fitsAbovePlot).toBe(true);
+    expect(result.mode).toBe('above');
   });
 
   it('clamps first and last points inside the chart width', () => {
@@ -120,13 +122,80 @@ describe('placeChartReadingLabel', () => {
     expect(last.left + 240).toBe(896);
   });
 
-  it('reports insufficient space rather than drawing over the plot', () => {
-    const result = placeChartReadingLabel(
-      500,
-      { ...baseBounds, plotTop: 24 },
-      { width: 240, height: 60 },
-    );
-    expect(result.fitsAbovePlot).toBe(false);
+  it.each([24, -120])(
+    'places the full label after the axis when the plot starts at %d',
+    (plotTop) => {
+      const result = placeChartReadingLabel(
+        500,
+        { ...baseBounds, chartTop: plotTop - 10, plotTop },
+        { width: 240, height: 60 },
+      );
+      expect(result).toMatchObject({ mode: 'below', left: 380, top: 604 });
+    },
+  );
+
+  it('pins one line to the visible chart top when neither end fits', () => {
+    const panel = { width: 240, height: 60 };
+    const compactPanel = { width: 150, height: 28 };
+    expect(
+      placeChartReadingLabel(
+        500,
+        {
+          ...baseBounds,
+          chartTop: -100,
+          plotTop: -90,
+          axisBottom: 880,
+        },
+        panel,
+        { compactPanel },
+      ),
+    ).toMatchObject({ mode: 'compact', left: 425, top: 8 });
+    expect(
+      placeChartReadingLabel(
+        500,
+        {
+          ...baseBounds,
+          chartTop: 20,
+          plotTop: 30,
+          axisBottom: 880,
+        },
+        panel,
+        { compactPanel },
+      ),
+    ).toMatchObject({ mode: 'compact', top: 20 });
+  });
+
+  it('waits for clearance before promoting a fallback during a small scroll', () => {
+    const panel = { width: 240, height: 60 };
+    const at = (plotTop: number, axisBottom: number) => ({
+      ...baseBounds,
+      plotTop,
+      axisBottom,
+    });
+    expect(
+      placeChartReadingLabel(500, at(71, 600), panel, { previous: 'above' })
+        .mode,
+    ).toBe('below');
+    expect(
+      placeChartReadingLabel(500, at(73, 600), panel, { previous: 'below' })
+        .mode,
+    ).toBe('below');
+    expect(
+      placeChartReadingLabel(500, at(85, 600), panel, { previous: 'below' })
+        .mode,
+    ).toBe('above');
+    expect(
+      placeChartReadingLabel(500, at(24, 827), panel, { previous: 'compact' })
+        .mode,
+    ).toBe('compact');
+    expect(
+      placeChartReadingLabel(500, at(24, 816), panel, { previous: 'compact' })
+        .mode,
+    ).toBe('below');
+    expect(
+      placeChartReadingLabel(500, at(74, 880), panel, { previous: 'below' })
+        .mode,
+    ).toBe('above');
   });
 
   it('stays inside narrow screen edges and scrolled containers', () => {
@@ -135,7 +204,9 @@ describe('placeChartReadingLabel', () => {
       {
         chartLeft: 0,
         chartRight: 375,
+        chartTop: 130,
         plotTop: 140,
+        axisBottom: 480,
         viewportLeft: 0,
         viewportTop: 0,
         viewportWidth: 375,

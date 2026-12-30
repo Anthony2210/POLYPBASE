@@ -113,6 +113,11 @@
     pointer-events: none;
   }
 
+  /* The date bubble is decorative; both handles keep their accessible date. */
+  :where([data-chart-reading-scope]:has([data-reading-placement])) .date {
+    visibility: hidden;
+  }
+
   .end .date {
     inset-inline: auto 0;
   }

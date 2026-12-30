@@ -302,8 +302,10 @@ export type ChartReadingLabelBounds = {
   /** Visible horizontal band of the chart in viewport coordinates. */
   chartLeft: number;
   chartRight: number;
-  /** Top edge of the plot area (above the curves) in viewport coordinates. */
+  chartTop: number;
+  /** Block edges of the plot and its time axis, in viewport coordinates. */
   plotTop: number;
+  axisBottom: number;
   /** Viewport bounds (including visualViewport offset on zoomed mobile screens). */
   viewportLeft: number;
   viewportTop: number;
@@ -311,17 +313,26 @@ export type ChartReadingLabelBounds = {
   viewportHeight: number;
 };
 
-/**
- * Place the reading label above the plot, centered horizontally on the read point,
- * clamped to the chart width and screen edges so it is never cut by a card, scroll
- * container or viewport edge. Report when the measured content cannot fit above
- * the plot so the caller can try the primary line alone.
- */
+type ReadingPlacement = 'above' | 'below' | 'compact';
+
+/** Prefer the full label outside the curves; pin one line if neither end fits. */
 export function placeChartReadingLabel(
   anchorX: number,
   bounds: ChartReadingLabelBounds,
   panel: ChartDetailSize,
-  { gap = 4, inset = 4, screenInset = 8 } = {},
+  {
+    gap = 4,
+    inset = 4,
+    screenInset = 8,
+    previous,
+    compactPanel = panel,
+  }: {
+    gap?: number;
+    inset?: number;
+    screenInset?: number;
+    previous?: ReadingPlacement;
+    compactPanel?: ChartDetailSize;
+  } = {},
 ) {
   const minLeft = Math.max(
     bounds.chartLeft + inset,
@@ -332,35 +343,48 @@ export function placeChartReadingLabel(
     bounds.viewportLeft + bounds.viewportWidth - screenInset,
   );
   const availableWidth = Math.max(0, maxRight - minLeft);
-  const width = Math.min(panel.width, availableWidth);
+  const minTop = bounds.viewportTop + screenInset;
+  const maxBottom = bounds.viewportTop + bounds.viewportHeight - screenInset;
+  const aboveTop = Math.min(bounds.plotTop - gap, maxBottom) - panel.height;
+  const belowTop = Math.max(bounds.axisBottom + gap, minTop);
+  const aboveClearance = aboveTop - minTop;
+  const belowClearance = maxBottom - belowTop - panel.height;
+  // Leave an unsafe placement immediately; require extra clearance before
+  // returning to a preferred one so a small scroll cannot toggle it back.
+  const promotionMargin = 8;
+  const mode: ReadingPlacement =
+    aboveClearance >= 0 &&
+    (!previous ||
+      previous === 'above' ||
+      aboveClearance >= promotionMargin ||
+      (previous === 'below' && belowClearance < 0))
+      ? 'above'
+      : belowClearance >= (previous === 'compact' ? promotionMargin : 0)
+        ? 'below'
+        : 'compact';
+  const size = mode === 'compact' ? compactPanel : panel;
+  const width = Math.min(size.width, availableWidth);
   const left = Math.max(
     minLeft,
     Math.min(maxRight - width, anchorX - width / 2),
   );
-  const minTop = bounds.viewportTop + screenInset;
-  const maxTop = Math.max(
-    minTop,
-    bounds.viewportTop + bounds.viewportHeight - screenInset - panel.height,
-  );
-  const top = Math.max(
-    minTop,
-    Math.min(maxTop, bounds.plotTop - gap - panel.height),
-  );
-  const fitsAbovePlot =
-    panel.height <= bounds.viewportHeight - 2 * screenInset &&
-    top + panel.height + gap <= bounds.plotTop;
-  return { left, top, availableWidth, fitsAbovePlot } as const;
+  const top =
+    mode === 'above'
+      ? aboveTop
+      : mode === 'below'
+        ? belowTop
+        : Math.max(minTop, Math.min(bounds.chartTop, maxBottom - size.height));
+  return { left, top, availableWidth, mode } as const;
 }
 
 /**
- * Keep the portaled fixed-position reading label aligned above the plot and within
- * both the chart width and viewport bounds across resize, scroll, and zoom.
+ * Keep the portaled reading aligned with the chart as the viewport changes.
  */
 export function watchChartReadingLabel(
   canvas: HTMLElement,
   svg: SVGSVGElement,
   panel: HTMLElement,
-  anchor: { x: number; plotTop: number },
+  anchor: { x: number; plotTop: number; axisBottom: number },
 ) {
   const inset = 4;
   const screenInset = 8;
@@ -368,10 +392,16 @@ export function watchChartReadingLabel(
   const view = document.defaultView;
   const viewport = view?.visualViewport;
 
+  function hide() {
+    panel.style.visibility = 'hidden';
+    delete panel.dataset.readingPlacement;
+    delete canvas.dataset.readingPlacement;
+  }
+
   function update() {
     const matrix = svg.getScreenCTM();
     if (!matrix) {
-      panel.style.visibility = 'hidden';
+      hide();
       return;
     }
     const canvasBounds = canvas.getBoundingClientRect();
@@ -389,6 +419,8 @@ export function watchChartReadingLabel(
     point.x = anchor.x;
     point.y = anchor.plotTop;
     const projected = point.matrixTransform(matrix);
+    point.y = anchor.axisBottom;
+    const axisBottom = point.matrixTransform(matrix).y;
     const availableWidth =
       Math.min(chartRight - inset, viewportLeft + viewportWidth - screenInset) -
       Math.max(chartLeft + inset, viewportLeft + screenInset);
@@ -401,7 +433,7 @@ export function watchChartReadingLabel(
       svgBounds.top >= viewportTop + viewportHeight ||
       availableWidth <= 0
     ) {
-      panel.style.visibility = 'hidden';
+      hide();
       return;
     }
 
@@ -417,31 +449,40 @@ export function watchChartReadingLabel(
     const bounds = {
       chartLeft,
       chartRight,
+      chartTop: svgBounds.top,
       plotTop: projected.y,
+      axisBottom,
       viewportLeft,
       viewportTop,
       viewportWidth,
       viewportHeight,
     };
-    const place = () =>
-      placeChartReadingLabel(
-        projected.x,
-        bounds,
-        panel.getBoundingClientRect(),
-        {
-          inset,
-          screenInset,
-        },
-      );
-    panel.removeAttribute('data-reading-primary-only');
-    let placement = place();
-    if (!placement.fitsAbovePlot) {
-      panel.setAttribute('data-reading-primary-only', '');
-      placement = place();
+    const lastMode = panel.dataset.readingPlacement;
+    const previous =
+      lastMode === 'above' || lastMode === 'below' || lastMode === 'compact'
+        ? lastMode
+        : undefined;
+    delete panel.dataset.readingPlacement;
+    const fullSize = panel.getBoundingClientRect();
+    const options = { inset, screenInset, previous } as const;
+    let placement = placeChartReadingLabel(
+      projected.x,
+      bounds,
+      fullSize,
+      options,
+    );
+    if (placement.mode === 'compact') {
+      panel.dataset.readingPlacement = 'compact';
+      placement = placeChartReadingLabel(projected.x, bounds, fullSize, {
+        ...options,
+        compactPanel: panel.getBoundingClientRect(),
+      });
     }
+    panel.dataset.readingPlacement = placement.mode;
+    canvas.dataset.readingPlacement = placement.mode;
     panel.style.left = `${placement.left}px`;
     panel.style.top = `${placement.top}px`;
-    panel.style.visibility = placement.fitsAbovePlot ? 'visible' : 'hidden';
+    panel.style.visibility = 'visible';
   }
 
   update();
@@ -456,6 +497,7 @@ export function watchChartReadingLabel(
   viewport?.addEventListener('scroll', update, { passive: true });
   viewport?.addEventListener('resize', update);
   return () => {
+    delete canvas.dataset.readingPlacement;
     observer.disconnect();
     view?.removeEventListener('scroll', onScroll, true);
     view?.removeEventListener('resize', update);
