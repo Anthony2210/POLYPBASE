@@ -102,7 +102,7 @@ class ManifestTests(unittest.TestCase):
 
     def test_reassignment_receipt_keeps_its_own_code(self):
         codes = {entry["code"]: entry for entry in self.manifest["actions"]}
-        self.assertEqual(len(codes), 103)
+        self.assertEqual(len(codes), 106)
         self.assertEqual(
             codes["institution_created"]["sentence_key"],
             "auditDescriptionOrganizationCreated",

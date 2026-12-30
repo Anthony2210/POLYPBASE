@@ -84,9 +84,7 @@ class ReconstructedMovementEditPostgresTests(
         )
         self.box.refresh_from_db()
         self.apply(self.command())
-        row = ReconstructedBoxMovement.objects.get(
-            organization=self.org, box=self.box
-        )
+        row = ReconstructedBoxMovement.objects.get(organization=self.org, box=self.box)
         return p1, p2, row
 
     def _run_concurrent(self, *callables):
@@ -211,7 +209,9 @@ class ReconstructedMovementEditPostgresTests(
         # Either removal wins then move departs from zone15, OR move wins then
         # removal fails stale; in both cases open periods and pointer agree.
         self.box.refresh_from_db()
-        open_periods = list(BoxLocation.objects.filter(box=self.box, ends_at__isnull=True))
+        open_periods = list(
+            BoxLocation.objects.filter(box=self.box, ends_at__isnull=True)
+        )
         self.assertEqual(len(open_periods), 1, results)
         self.assertEqual(open_periods[0].thermal_zone_id, self.box.thermal_zone_id)
 
@@ -238,9 +238,7 @@ class ReconstructedMovementEditPostgresTests(
             notes="Recorded closer",
         )
         self.apply(self.command())
-        row = ReconstructedBoxMovement.objects.get(
-            organization=self.org, box=self.box
-        )
+        row = ReconstructedBoxMovement.objects.get(organization=self.org, box=self.box)
         plan = plan_reconstructed_movement_removal(
             organization_id=self.org.pk,
             box_id=self.box.pk,
@@ -340,9 +338,7 @@ class ReconstructedMovementEditMigrationTests(
         self.observe_pair(self.box)
         Box.objects.filter(pk=self.box.pk).update(status=Box.Status.ACTIVE)
         self.apply(self.command())
-        row = ReconstructedBoxMovement.objects.get(
-            organization=self.org, box=self.box
-        )
+        row = ReconstructedBoxMovement.objects.get(organization=self.org, box=self.box)
         try:
             # Unedited rows allow clean reverse and forward re-apply
             executor = MigrationExecutor(connection)

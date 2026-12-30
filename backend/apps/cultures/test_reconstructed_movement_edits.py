@@ -26,7 +26,6 @@ from apps.measurements.models import (
     BiologicalMeasurement,
     HistoricalTemperatureReading,
 )
-from apps.organizations.models import Organization
 
 from .box_ownership import append_ownership_episode, enroll_origin_box
 from .data_health import run_data_health
@@ -43,13 +42,10 @@ from .models import (
     BoxGlobalIdentity,
     BoxLineage,
     BoxLocation,
-    BoxMovement,
     HistoricalBoxMovement,
     ReconstructedBoxMovement,
-    ReconstructedMovementImport,
     ThermalZone,
 )
-from .movement_corrections import correct_box_movement
 from .reconstructed_movement_edits import (
     CORRECTION_EVENT,
     REMOVAL_EVENT,
@@ -61,7 +57,7 @@ from .reconstructed_movement_reader import (
     read_zone_history_rows,
 )
 from .reconstructed_movement_test_fixtures import ImportFixtures, paris
-from .services import deactivate_box, move_box_to_thermal_zone, reactivate_box
+from .services import deactivate_box, move_box_to_thermal_zone
 from .temperature_setpoints import box_setpoint_weeks
 
 
@@ -348,7 +344,10 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             self._remove_preview(self.box, fake_id),
             self._remove_apply(self.box, fake_id, fp),
             self._correct_preview(
-                self.box, fake_id, week_monday(7).isoformat(), week_monday(8).isoformat()
+                self.box,
+                fake_id,
+                week_monday(7).isoformat(),
+                week_monday(8).isoformat(),
             ),
             self._correct_apply(
                 self.box,
@@ -361,7 +360,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             self._undo_apply(self.box, 999999, fp),
         ):
             self.assertEqual(resp.status_code, 409, resp.content)
-            self.assertEqual(resp.json()["code"], "reconstructed_movement_import_required")
+            self.assertEqual(
+                resp.json()["code"], "reconstructed_movement_import_required"
+            )
 
     def test_permissions_and_two_institutions_scope(self):
         self.observe_pair(self.box)
@@ -383,7 +384,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             client = self._client(non_admin)
             resp = self._remove_preview(self.box, row.source_key, client=client)
             self.assertEqual(resp.status_code, 403)
-            self.assertEqual(resp.json()["code"], "reconstructed_movement_edit_forbidden")
+            self.assertEqual(
+                resp.json()["code"], "reconstructed_movement_edit_forbidden"
+            )
             resp_c = self._correct_preview(
                 self.box,
                 row.source_key,
@@ -411,7 +414,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             other_box, row.source_key, client=other_client, org=self.other
         )
         self.assertEqual(no_import.status_code, 409)
-        self.assertEqual(no_import.json()["code"], "reconstructed_movement_import_required")
+        self.assertEqual(
+            no_import.json()["code"], "reconstructed_movement_import_required"
+        )
 
         # Preview response carries Cache-Control: no-store
         ok = self._remove_preview(self.box, row.source_key)
@@ -426,7 +431,10 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self.observe_pair(review_box)
         self.period_pair(review_box)
         BoxLocation.objects.create(
-            box=review_box, thermal_zone=self.zone15, starts_at=paris(18), ends_at=paris(20)
+            box=review_box,
+            thermal_zone=self.zone15,
+            starts_at=paris(18),
+            ends_at=paris(20),
         )
         Box.objects.filter(pk=review_box.pk).update(
             status=Box.Status.ACTIVE, thermal_zone=self.zone10
@@ -467,7 +475,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             self.assertEqual(row.status, expected_status)
             rem = self._remove_preview(box, row.source_key)
             self.assertEqual(rem.status_code, 409)
-            self.assertEqual(rem.json()["code"], "reconstructed_movement_status_not_editable")
+            self.assertEqual(
+                rem.json()["code"], "reconstructed_movement_status_not_editable"
+            )
             self.assertEqual(rem.json()["status"], expected_status)
             cor = self._correct_preview(
                 box,
@@ -476,7 +486,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
                 week_monday(8).isoformat(),
             )
             self.assertEqual(cor.status_code, 409)
-            self.assertEqual(cor.json()["code"], "reconstructed_movement_status_not_editable")
+            self.assertEqual(
+                cor.json()["code"], "reconstructed_movement_status_not_editable"
+            )
 
     def test_environment_only_remove_pair_correct_and_undo_with_zero_c(self):
         # 0 °C -> 7 °C -> 0 °C (unmapped 7 °C => both environment_only!)
@@ -494,12 +506,18 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
 
         # Correct r1 interval to W8..W9 (between W7 and W9 readings)
         preview, applied = self._do_correct(
-            box, r1, week_monday(8).isoformat(), week_monday(10).isoformat(), reason="Narrowed"
+            box,
+            r1,
+            week_monday(8).isoformat(),
+            week_monday(10).isoformat(),
+            reason="Narrowed",
         )
         self.assertEqual(preview["periods"], [])
         self.assertFalse(applied["periods_changed"])
         r1.refresh_from_db()
-        self.assertEqual((r1.starts_on, r1.ends_before), (week_monday(8), week_monday(10)))
+        self.assertEqual(
+            (r1.starts_on, r1.ends_before), (week_monday(8), week_monday(10))
+        )
         self.assertEqual(r1.revision, 2)
         self._assert_clean_health()
 
@@ -507,7 +525,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         _, undone = self._do_undo(box, applied["receipt_id"])
         self.assertEqual(undone["undone_receipt_id"], applied["receipt_id"])
         r1.refresh_from_db()
-        self.assertEqual((r1.starts_on, r1.ends_before), (week_monday(7), week_monday(10)))
+        self.assertEqual(
+            (r1.starts_on, r1.ends_before), (week_monday(7), week_monday(10))
+        )
         self.assertEqual(r1.revision, 3)
 
         # Remove r1: r2 returns to 0 °C (0 == 0.0) so both go together!
@@ -527,19 +547,28 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         # Undo pair removal -> both restored!
         self._do_undo(box, rem_applied["receipt_id"])
         self.assertEqual(
-            len(read_reconstructed_movements(organization_id=self.org.pk, box_ids=[box.pk])),
+            len(
+                read_reconstructed_movements(
+                    organization_id=self.org.pk, box_ids=[box.pk]
+                )
+            ),
             2,
         )
         self._assert_clean_health()
 
     # --- Established with proven periods: first, middle, last, pair, recorded closer, deactivation ---
 
-    def test_last_movement_with_proven_periods_updates_current_zone_and_undo_restores(self):
+    def test_last_movement_with_proven_periods_updates_current_zone_and_undo_restores(
+        self,
+    ):
         # 15 °C -> 0 °C (scientific zero destination zone!)
         box = self.make_box(15)
         self.observe_pair(box, "0")
         p1 = BoxLocation.objects.create(
-            box=box, thermal_zone=self.zone15, starts_at=week_instant(6), ends_at=week_instant(8)
+            box=box,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(8),
         )
         p2 = BoxLocation.objects.create(
             box=box, thermal_zone=self.zone0, starts_at=week_instant(8)
@@ -549,10 +578,14 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         )
         self._import_org()
         row = self._row(box)
-        self.assertEqual((row.origin_location_id, row.destination_location_id), (p1.pk, p2.pk))
+        self.assertEqual(
+            (row.origin_location_id, row.destination_location_id), (p1.pk, p2.pk)
+        )
         self.assertEqual(row.to_thermal_zone_id, self.zone0.pk)
 
-        readings_before = list(HistoricalTemperatureReading.objects.order_by("pk").values())
+        readings_before = list(
+            HistoricalTemperatureReading.objects.order_by("pk").values()
+        )
         bio_before = list(BiologicalMeasurement.objects.order_by("pk").values())
 
         # Preview writes nothing
@@ -647,7 +680,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         # Undo already undone -> 409
         already = self._undo_preview(box, data["receipt_id"])
         self.assertEqual(already.status_code, 409)
-        self.assertEqual(already.json()["code"], "reconstructed_movement_undo_already_undone")
+        self.assertEqual(
+            already.json()["code"], "reconstructed_movement_undo_already_undone"
+        )
 
     def test_first_and_middle_movements_relink_next_stored_and_recorded_movements(self):
         # Box chain:
@@ -657,10 +692,16 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self.observe(box, 8, "10")
         self.observe(box, 9, "20")
         p1 = BoxLocation.objects.create(
-            box=box, thermal_zone=self.zone15, starts_at=week_instant(6), ends_at=week_instant(8)
+            box=box,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(8),
         )
         p2 = BoxLocation.objects.create(
-            box=box, thermal_zone=self.zone10, starts_at=week_instant(8), ends_at=week_instant(9)
+            box=box,
+            thermal_zone=self.zone10,
+            starts_at=week_instant(8),
+            ends_at=week_instant(9),
         )
         p3 = BoxLocation.objects.create(
             box=box, thermal_zone=self.zone20, starts_at=week_instant(9)
@@ -683,7 +724,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         prev1, app1 = self._do_remove(box, r1)
         self.assertEqual(prev1["next_movement"]["source"], "reconstructed")
         self.assertEqual(prev1["next_movement"]["effect"], "origin_changed")
-        self.assertEqual(prev1["next_movement"]["from_location"]["after"]["id"], self.zone15.pk)
+        self.assertEqual(
+            prev1["next_movement"]["from_location"]["after"]["id"], self.zone15.pk
+        )
         r2.refresh_from_db()
         self.assertEqual(r2.from_thermal_zone_id, self.zone15.pk)
         self.assertEqual(r2.imported_from_thermal_zone_id, self.zone10.pk)
@@ -697,7 +740,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self.assertEqual(prev2["next_movement"]["source"], "recorded")
         self.assertEqual(prev2["next_movement"]["effect"], "origin_changed")
         self.assertEqual(prev2["next_movement"]["id"], recorded.pk)
-        self.assertEqual(prev2["next_movement"]["from_location"]["after"]["id"], self.zone15.pk)
+        self.assertEqual(
+            prev2["next_movement"]["from_location"]["after"]["id"], self.zone15.pk
+        )
         recorded.refresh_from_db()
         self.assertEqual(recorded.from_thermal_zone_id, self.zone15.pk)
         self.assertEqual(recorded.origin_location_id, p1.pk)
@@ -721,7 +766,8 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         refused_undo1 = self._undo_preview(box, app1["receipt_id"])
         self.assertEqual(refused_undo1.status_code, 409)
         self.assertEqual(
-            refused_undo1.json()["code"], "reconstructed_movement_undo_dependency_changed"
+            refused_undo1.json()["code"],
+            "reconstructed_movement_undo_dependency_changed",
         )
 
         # Undo app2 -> restores R2, P3, and recorded movement (revision advances 1 -> 2!)
@@ -737,7 +783,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             reverse("api_box_history", args=[box.pk]), **self._headers()
         )
         rec_events2 = [
-            e for e in hist2.json()["events"] if e["recorded_movement_id"] == recorded.pk
+            e
+            for e in hist2.json()["events"]
+            if e["recorded_movement_id"] == recorded.pk
         ]
         self.assertTrue(rec_events2[0]["evidence"]["recorded_via_polypbase"])
 
@@ -748,10 +796,16 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self.observe(box, 8, "10")
         self.observe(box, 9, "15")
         p1 = BoxLocation.objects.create(
-            box=box, thermal_zone=self.zone15, starts_at=week_instant(6), ends_at=week_instant(8)
+            box=box,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(8),
         )
         p2 = BoxLocation.objects.create(
-            box=box, thermal_zone=self.zone10, starts_at=week_instant(8), ends_at=week_instant(9)
+            box=box,
+            thermal_zone=self.zone10,
+            starts_at=week_instant(8),
+            ends_at=week_instant(9),
         )
         p3 = BoxLocation.objects.create(
             box=box, thermal_zone=self.zone15, starts_at=week_instant(9)
@@ -808,18 +862,25 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         r1 = self._row(box)
         resp = self._remove_preview(box, r1.source_key)
         self.assertEqual(resp.status_code, 409)
-        self.assertEqual(resp.json()["code"], "reconstructed_movement_pair_not_editable")
+        self.assertEqual(
+            resp.json()["code"], "reconstructed_movement_pair_not_editable"
+        )
         self.assertEqual(resp.json()["blocking_movement"]["id"], m_return.pk)
 
     # --- Correction bounds, period boundary shifting, and refusals ---
 
-    def test_correction_with_proven_periods_keeps_or_shifts_boundary_and_undo_restores(self):
+    def test_correction_with_proven_periods_keeps_or_shifts_boundary_and_undo_restores(
+        self,
+    ):
         # Readings in W7 (15 °C) and W10 (10 °C); proven boundary at Mon(W9)
         box = self.make_box(19)
         self.observe(box, 7, "15")
         self.observe(box, 10, "10")
         p1 = BoxLocation.objects.create(
-            box=box, thermal_zone=self.zone15, starts_at=week_instant(6), ends_at=week_instant(9)
+            box=box,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(9),
         )
         p2 = BoxLocation.objects.create(
             box=box, thermal_zone=self.zone10, starts_at=week_instant(9)
@@ -832,22 +893,36 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
 
         # Validation refusals: non-Monday, inverted, no-change, out-of-bounds
         self.assertEqual(
-            self._correct_preview(box, row.source_key, "2026-02-10", week_monday(10).isoformat()).status_code,
+            self._correct_preview(
+                box, row.source_key, "2026-02-10", week_monday(10).isoformat()
+            ).status_code,
             400,
         )
         self.assertEqual(
-            self._correct_preview(box, row.source_key, week_monday(9).isoformat(), week_monday(9).isoformat()).status_code,
+            self._correct_preview(
+                box,
+                row.source_key,
+                week_monday(9).isoformat(),
+                week_monday(9).isoformat(),
+            ).status_code,
             400,
         )
         self.assertEqual(
-            self._correct_preview(box, row.source_key, week_monday(7).isoformat(), week_monday(11).isoformat()).status_code,
+            self._correct_preview(
+                box,
+                row.source_key,
+                week_monday(7).isoformat(),
+                week_monday(11).isoformat(),
+            ).status_code,
             400,
         )
         oob = self._correct_preview(
             box, row.source_key, week_monday(6).isoformat(), week_monday(10).isoformat()
         )
         self.assertEqual(oob.status_code, 400)
-        self.assertEqual(oob.json()["code"], "reconstructed_movement_interval_out_of_bounds")
+        self.assertEqual(
+            oob.json()["code"], "reconstructed_movement_interval_out_of_bounds"
+        )
         self.assertEqual(oob.json()["min_starts_on"], week_monday(7).isoformat())
         self.assertEqual(oob.json()["max_ends_before"], week_monday(11).isoformat())
 
@@ -893,7 +968,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         row.refresh_from_db()
         self.assertEqual(p1.ends_at, week_instant(9))
         self.assertEqual(p2.starts_at, week_instant(9))
-        self.assertEqual((row.starts_on, row.ends_before), (week_monday(8), week_monday(10)))
+        self.assertEqual(
+            (row.starts_on, row.ends_before), (week_monday(8), week_monday(10))
+        )
         self._assert_clean_health()
 
     def test_unproven_or_changed_periods_are_refused(self):
@@ -911,11 +988,16 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         for resp in (
             self._remove_preview(box, row.source_key),
             self._correct_preview(
-                box, row.source_key, week_monday(7).isoformat(), week_monday(8).isoformat()
+                box,
+                row.source_key,
+                week_monday(7).isoformat(),
+                week_monday(8).isoformat(),
             ),
         ):
             self.assertEqual(resp.status_code, 409)
-            self.assertEqual(resp.json()["code"], "reconstructed_movement_period_unproven")
+            self.assertEqual(
+                resp.json()["code"], "reconstructed_movement_period_unproven"
+            )
 
         # Restore gap, add overlapping period -> unproven
         BoxLocation.objects.filter(pk=p1_id).update(ends_at=paris(16))
@@ -934,16 +1016,23 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             box, row.source_key, week_monday(7).isoformat(), week_monday(8).isoformat()
         )
         self.assertEqual(zero_len.status_code, 409)
-        self.assertEqual(zero_len.json()["code"], "reconstructed_movement_chronology_conflict")
+        self.assertEqual(
+            zero_len.json()["code"], "reconstructed_movement_chronology_conflict"
+        )
 
     # --- Box lifecycle states: inactive, moved, repaired, donated, merged ---
 
-    def test_inactive_box_removal_keeps_deactivation_and_undo_blocks_after_repair_or_move(self):
+    def test_inactive_box_removal_keeps_deactivation_and_undo_blocks_after_repair_or_move(
+        self,
+    ):
         # 1. Inactive box: P2 closed by deactivation -> remove keeps deactivation, undo allowed
         box = self.make_box(21)
         self.observe_pair(box)
         p1 = BoxLocation.objects.create(
-            box=box, thermal_zone=self.zone15, starts_at=week_instant(6), ends_at=week_instant(8)
+            box=box,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+            ends_at=week_instant(8),
         )
         p2 = BoxLocation.objects.create(
             box=box, thermal_zone=self.zone10, starts_at=week_instant(8)
@@ -1068,7 +1157,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
 
         # 3. Merged box -> 404
         merged = self.make_box(24)
-        Box.objects.filter(pk=merged.pk).update(merged_into=box, status=Box.Status.INACTIVE)
+        Box.objects.filter(pk=merged.pk).update(
+            merged_into=box, status=Box.Status.INACTIVE
+        )
         self.assertEqual(
             self._remove_preview(merged, donated_row.source_key).status_code, 404
         )
@@ -1083,7 +1174,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
 
         rem_preview = self._remove_preview(box, row.source_key).json()
         # Apply a correction first, making the removal preview stale
-        self._do_correct(box, row, week_monday(8).isoformat(), week_monday(10).isoformat())
+        self._do_correct(
+            box, row, week_monday(8).isoformat(), week_monday(10).isoformat()
+        )
         stale = self._remove_apply(box, row.source_key, rem_preview["fingerprint"])
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(stale.json()["code"], "reconstructed_movement_edit_stale")
@@ -1095,7 +1188,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         # Details (box_history), zone history & summary, box setpoints, Overview,
         # family charts, effective history / temperature preview!
         parent = self.make_box(30)
-        BoxLocation.objects.create(box=parent, thermal_zone=self.zone15, starts_at=week_instant(6))
+        BoxLocation.objects.create(
+            box=parent, thermal_zone=self.zone15, starts_at=week_instant(6)
+        )
         Box.objects.filter(pk=parent.pk).update(
             status=Box.Status.ACTIVE, thermal_zone=self.zone15
         )
@@ -1190,12 +1285,20 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         baseline = snapshot_all_readers()
         self.assertEqual(len(baseline["direct"]), 1)
         self.assertEqual(len(baseline["zone_sides"]), 1)
-        self.assertEqual(baseline["zone_sides"][0]["historical_interval"]["from_iso_week"], 7)
-        self.assertEqual(baseline["zone_sides"][0]["historical_interval"]["to_iso_week"], 10)
+        self.assertEqual(
+            baseline["zone_sides"][0]["historical_interval"]["from_iso_week"], 7
+        )
+        self.assertEqual(
+            baseline["zone_sides"][0]["historical_interval"]["to_iso_week"], 10
+        )
 
         # 1. CORRECT to single week W8 ([Mon(W8), Mon(W9))) on both boxes
         _, app_corr = self._do_correct(
-            box, row, week_monday(8).isoformat(), week_monday(9).isoformat(), reason="Notebook W8"
+            box,
+            row,
+            week_monday(8).isoformat(),
+            week_monday(9).isoformat(),
+            reason="Notebook W8",
         )
         _, sp_corr = self._do_correct(
             setpoint_box,
@@ -1205,13 +1308,32 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             reason="Notebook W8",
         )
         after_corr = snapshot_all_readers()
-        for key in ("direct", "by_box", "history", "overview_transitions", "family_transitions"):
-            self.assertEqual(after_corr[key][0]["interval"]["starts_on"], week_monday(8).isoformat())
-            self.assertEqual(after_corr[key][0]["interval"]["ends_before"], week_monday(9).isoformat())
-        self.assertEqual(after_corr["zone_sides"][0]["historical_interval"]["from_iso_week"], 8)
-        self.assertEqual(after_corr["zone_sides"][0]["historical_interval"]["to_iso_week"], 8)
-        self.assertEqual(after_corr["zone_hist"][0]["historical_interval"]["from_iso_week"], 8)
-        self.assertEqual(after_corr["eff_events"][0].details["from_iso_week"], [2026, 8])
+        for key in (
+            "direct",
+            "by_box",
+            "history",
+            "overview_transitions",
+            "family_transitions",
+        ):
+            self.assertEqual(
+                after_corr[key][0]["interval"]["starts_on"], week_monday(8).isoformat()
+            )
+            self.assertEqual(
+                after_corr[key][0]["interval"]["ends_before"],
+                week_monday(9).isoformat(),
+            )
+        self.assertEqual(
+            after_corr["zone_sides"][0]["historical_interval"]["from_iso_week"], 8
+        )
+        self.assertEqual(
+            after_corr["zone_sides"][0]["historical_interval"]["to_iso_week"], 8
+        )
+        self.assertEqual(
+            after_corr["zone_hist"][0]["historical_interval"]["from_iso_week"], 8
+        )
+        self.assertEqual(
+            after_corr["eff_events"][0].details["from_iso_week"], [2026, 8]
+        )
         self.assertEqual(after_corr["eff_events"][0].details["to_iso_week"], [2026, 8])
         self.assertNotEqual(after_corr["setpoints"], baseline["setpoints"])
         self._assert_clean_health()
@@ -1229,7 +1351,11 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             "overview_transitions",
             "family_transitions",
         ):
-            self.assertEqual(after_undo_corr[key], baseline[key], f"Reader {key} diverged after undo correct")
+            self.assertEqual(
+                after_undo_corr[key],
+                baseline[key],
+                f"Reader {key} diverged after undo correct",
+            )
         self._assert_clean_health()
 
         # 3. REMOVE on both boxes
@@ -1246,7 +1372,9 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             "family_transitions",
             "eff_events",
         ):
-            self.assertEqual(after_rem[key], [], f"Reader {key} still returned removed row")
+            self.assertEqual(
+                after_rem[key], [], f"Reader {key} still returned removed row"
+            )
         self.assertNotIn(row.source_key, after_rem["eff_preview_keys"])
         # Without the transition and with merged period, setpoint stays at zone15 (no zone10 setpoint!)
         self.assertFalse(
@@ -1267,7 +1395,11 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             "overview_transitions",
             "family_transitions",
         ):
-            self.assertEqual(after_undo_rem[key], baseline[key], f"Reader {key} diverged after undo remove")
+            self.assertEqual(
+                after_undo_rem[key],
+                baseline[key],
+                f"Reader {key} diverged after undo remove",
+            )
         self._assert_clean_health()
 
         # 4. Journals: Admin journal, Personal journal, and Box "Journal" tab (modifications)
@@ -1283,8 +1415,13 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             self.assertEqual(resp.status_code, 200, resp.content)
             rows = resp.json()["results"]
             seen = {item["action_code"] for item in rows}
-            self.assertTrue(expected_codes <= seen, f"{route_name} missing codes: {expected_codes - seen}")
-            corr_row = next(item for item in rows if item["action_code"] == CORRECTION_EVENT)
+            self.assertTrue(
+                expected_codes <= seen,
+                f"{route_name} missing codes: {expected_codes - seen}",
+            )
+            corr_row = next(
+                item for item in rows if item["action_code"] == CORRECTION_EVENT
+            )
             self.assertTrue(corr_row["comparison"]["available"])
 
         # 5. Real post-import source mutation STILL triggers drift even on an Admin-edited box!

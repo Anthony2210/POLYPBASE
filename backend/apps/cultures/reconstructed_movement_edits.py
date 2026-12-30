@@ -10,7 +10,7 @@ Lock order matches every other movement writer:
 Local ID registry -> Box -> BoxMovement -> BoxLocation -> ReconstructedBoxMovement.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.db.models import F, Q
@@ -82,7 +82,9 @@ class ReconstructedMovementEditForbidden(BoxMovementForbidden):
 
 
 class ReconstructedMovementInvalid(BoxMovementInvalid):
-    def __init__(self, detail, *, error_code="reconstructed_movement_edit_invalid", **extra):
+    def __init__(
+        self, detail, *, error_code="reconstructed_movement_edit_invalid", **extra
+    ):
         super().__init__(detail, error_code=error_code)
         self.extra = extra
 
@@ -208,7 +210,9 @@ def _interval_label(starts_on, ends_before):
     last_iso = last_week.isocalendar()
     if starts_on == last_week:
         return f"{first_iso.year}-W{first_iso.week:02d}"
-    return f"{first_iso.year}-W{first_iso.week:02d} → {last_iso.year}-W{last_iso.week:02d}"
+    return (
+        f"{first_iso.year}-W{first_iso.week:02d} → {last_iso.year}-W{last_iso.week:02d}"
+    )
 
 
 def _row_state(row):
@@ -271,7 +275,10 @@ def _prove_stored_periods(row, by_period, movements):
         or origin.ends_at is None
         or origin.ends_at != destination.starts_at
         or origin.starts_at >= origin.ends_at
-        or (destination.ends_at is not None and destination.starts_at >= destination.ends_at)
+        or (
+            destination.ends_at is not None
+            and destination.starts_at >= destination.ends_at
+        )
     ):
         raise _period_unproven(transition=row)
     boundary = origin.ends_at
@@ -295,7 +302,10 @@ def _prove_recorded_closer(movement, by_period, movements, expected_origin):
 
 
 def _check_zone_ownership(box, zones):
-    if any(zone is not None and zone.organization_id != box.organization_id for zone in zones):
+    if any(
+        zone is not None and zone.organization_id != box.organization_id
+        for zone in zones
+    ):
         raise _conflict(
             "movement_removal_location_hidden",
             "A location of this history belongs to another institution.",
@@ -422,7 +432,15 @@ def _same_environment(left, right):
 
 
 def _check_removal_period_span(
-    box, movements, periods, stored_rows, retained, removed_rows, absorbed, recorded_closer, stored_closer
+    box,
+    movements,
+    periods,
+    stored_rows,
+    retained,
+    removed_rows,
+    absorbed,
+    recorded_closer,
+    stored_closer,
 ):
     end_period = absorbed[-1]
     end = end_period.ends_at
@@ -501,7 +519,9 @@ def _removal_lifecycle_end(box, movements, retained, end_period, has_closer):
 
 
 def _plan_removal(*, box, actor, movements, periods, stored_rows, transition_id):
-    selected = next((row for row in stored_rows if row.source_key == transition_id), None)
+    selected = next(
+        (row for row in stored_rows if row.source_key == transition_id), None
+    )
     if selected is None:
         raise BoxMovementNotFound("ReconstructedBoxMovement")
     if selected.is_removed:
@@ -648,7 +668,9 @@ def _plan_removal(*, box, actor, movements, periods, stored_rows, transition_id)
         if recorded_closer is not None:
             zones.append(recorded_closer.to_thermal_zone)
         if stored_closer is not None:
-            zones.extend([stored_closer.from_thermal_zone, stored_closer.to_thermal_zone])
+            zones.extend(
+                [stored_closer.from_thermal_zone, stored_closer.to_thermal_zone]
+            )
         _check_zone_ownership(box, zones)
         location_changes = end_period.ends_at is None and (
             box.thermal_zone_id != retained.thermal_zone_id
@@ -669,7 +691,9 @@ def _plan_removal(*, box, actor, movements, periods, stored_rows, transition_id)
                 selected.status == ReconstructedBoxMovement.Status.ESTABLISHED
                 and next_active.from_thermal_zone_id == selected.to_thermal_zone_id
             ):
-                returning = next_active.to_thermal_zone_id == selected.from_thermal_zone_id
+                returning = (
+                    next_active.to_thermal_zone_id == selected.from_thermal_zone_id
+                )
                 if returning:
                     if next_active.status not in EDITABLE_STATUSES:
                         raise _conflict(
@@ -685,15 +709,23 @@ def _plan_removal(*, box, actor, movements, periods, stored_rows, transition_id)
                     if next_active.origin_location_id is not None:
                         raise _period_unproven(transition=next_active)
                     _check_zone_ownership(
-                        box, [next_active.from_thermal_zone, next_active.to_thermal_zone]
+                        box,
+                        [next_active.from_thermal_zone, next_active.to_thermal_zone],
                     )
                     stored_closer = next_active
             elif (
                 selected.status == ReconstructedBoxMovement.Status.ENVIRONMENT_ONLY
-                and _same_environment(selected.to_environment_c, next_active.from_environment_c)
-                and _same_environment(next_active.to_environment_c, selected.from_environment_c)
+                and _same_environment(
+                    selected.to_environment_c, next_active.from_environment_c
+                )
+                and _same_environment(
+                    next_active.to_environment_c, selected.from_environment_c
+                )
             ):
-                if next_active.status != ReconstructedBoxMovement.Status.ENVIRONMENT_ONLY:
+                if (
+                    next_active.status
+                    != ReconstructedBoxMovement.Status.ENVIRONMENT_ONLY
+                ):
                     raise _conflict(
                         "reconstructed_movement_pair_not_editable",
                         "The next reconstructed movement would return to the same environment but cannot be removed.",
@@ -711,7 +743,9 @@ def _plan_removal(*, box, actor, movements, periods, stored_rows, transition_id)
         for period in [retained, *absorbed]:
             zone_map[period.thermal_zone_id] = period.thermal_zone
     if recorded_closer is not None:
-        zone_map[recorded_closer.from_thermal_zone_id] = recorded_closer.from_thermal_zone
+        zone_map[recorded_closer.from_thermal_zone_id] = (
+            recorded_closer.from_thermal_zone
+        )
         zone_map[recorded_closer.to_thermal_zone_id] = recorded_closer.to_thermal_zone
 
     period_changes = []
@@ -1187,7 +1221,15 @@ def _check_boundary_shift_references(box, origin_period, dest_period):
 
 
 def _plan_correction(
-    *, box, actor, movements, periods, stored_rows, transition_id, starts_on, ends_before
+    *,
+    box,
+    actor,
+    movements,
+    periods,
+    stored_rows,
+    transition_id,
+    starts_on,
+    ends_before,
 ):
     new_starts_on = parse_iso_monday(starts_on, field="starts_on")
     new_ends_before = parse_iso_monday(ends_before, field="ends_before")
@@ -1196,7 +1238,9 @@ def _plan_correction(
             {"ends_before": ["ends_before must be after starts_on."]}
         )
 
-    selected = next((row for row in stored_rows if row.source_key == transition_id), None)
+    selected = next(
+        (row for row in stored_rows if row.source_key == transition_id), None
+    )
     if selected is None:
         raise BoxMovementNotFound("ReconstructedBoxMovement")
     if selected.is_removed:
@@ -1268,7 +1312,9 @@ def _plan_correction(
         origin_period, dest_period = _prove_stored_periods(
             selected, by_period, movements
         )
-        _check_zone_ownership(box, [origin_period.thermal_zone, dest_period.thermal_zone])
+        _check_zone_ownership(
+            box, [origin_period.thermal_zone, dest_period.thermal_zone]
+        )
         zone_map[origin_period.thermal_zone_id] = origin_period.thermal_zone
         zone_map[dest_period.thermal_zone_id] = dest_period.thermal_zone
         boundary = origin_period.ends_at
@@ -1283,7 +1329,10 @@ def _plan_correction(
                     "reconstructed_movement_chronology_conflict",
                     "The moved boundary must be after the start of the origin period.",
                 )
-            if dest_period.ends_at is not None and target_boundary >= dest_period.ends_at:
+            if (
+                dest_period.ends_at is not None
+                and target_boundary >= dest_period.ends_at
+            ):
                 raise _conflict(
                     "reconstructed_movement_chronology_conflict",
                     "The moved boundary must be before the end of the destination period.",
@@ -1296,7 +1345,8 @@ def _plan_correction(
             _check_historical_evidence([origin_period.pk, dest_period.pk])
             for movement in movements:
                 inside = movement.moved_at > origin_period.starts_at and (
-                    dest_period.ends_at is None or movement.moved_at < dest_period.ends_at
+                    dest_period.ends_at is None
+                    or movement.moved_at < dest_period.ends_at
                 )
                 if inside:
                     raise _conflict(
@@ -1682,10 +1732,9 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
                 "history_revision_changed",
                 "The box location history changed after this receipt.",
             )
-        if (
-            box.status != meta.get("box_status_after")
-            or box.thermal_zone_id != meta.get("current_zone_id_after")
-        ):
+        if box.status != meta.get(
+            "box_status_after"
+        ) or box.thermal_zone_id != meta.get("current_zone_id_after"):
             raise _undo_dependency_changed(
                 "current_location_changed",
                 "The box status or current location changed after this receipt.",
@@ -1726,9 +1775,10 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
                 )
             zones_needed.add(period.thermal_zone_id)
         elif op == "deleted":
-            if change["period_id"] in by_period or BoxLocation.objects.filter(
-                pk=change["period_id"]
-            ).exists():
+            if (
+                change["period_id"] in by_period
+                or BoxLocation.objects.filter(pk=change["period_id"]).exists()
+            ):
                 raise _undo_dependency_changed(
                     "period_changed",
                     "A deleted period identifier is no longer free.",
@@ -1744,7 +1794,9 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
                 "recorded_movement_changed",
                 "The relinked recorded movement changed after this receipt.",
                 blocking_movement=(
-                    movement_fact(recorded_closer) if recorded_closer is not None else None
+                    movement_fact(recorded_closer)
+                    if recorded_closer is not None
+                    else None
                 ),
             )
         zones_needed.add(departure["before"]["from_thermal_zone_id"])
@@ -1755,7 +1807,9 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
             "after": {
                 "from_thermal_zone_id": departure["before"]["from_thermal_zone_id"],
                 "origin_location_id": departure["before"]["origin_location_id"],
-                "destination_location_id": departure["before"]["destination_location_id"],
+                "destination_location_id": departure["before"][
+                    "destination_location_id"
+                ],
                 "revision": recorded_closer.revision + 1,
             },
         }
@@ -1787,9 +1841,7 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
             **change["before"],
             "revision": row.revision + 1,
         }
-        undo_row_changes.append(
-            _row_change(row, role=change["role"], after=restored)
-        )
+        undo_row_changes.append(_row_change(row, role=change["role"], after=restored))
 
     undo_period_changes = [
         {

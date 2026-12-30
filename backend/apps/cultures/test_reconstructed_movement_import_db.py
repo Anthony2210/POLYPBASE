@@ -148,7 +148,9 @@ class ReconstructedMovementMigrationTests(
             executor.migrate([self.current])
             executor = MigrationExecutor(connection)
             historical = executor.loader.project_state([self.current]).apps
-            movement_model = historical.get_model("cultures", "ReconstructedBoxMovement")
+            movement_model = historical.get_model(
+                "cultures", "ReconstructedBoxMovement"
+            )
             receipt_model = historical.get_model(
                 "cultures", "ReconstructedMovementImport"
             )
