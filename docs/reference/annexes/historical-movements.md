@@ -223,12 +223,61 @@ cutover switch, per institution, and both sources are never mixed in one answer:
 
 The live projection in `historical_location_transitions.py` remains in place
 for the import plan/apply command and for `check_data_health`'s read-only
-`reconstructed_movement_source_drift` warning, which compares stored rows
-against a fresh live projection without repairing them.
+`reconstructed_movement_source_drift` warning, which compares stored rows'
+imported baselines against a fresh live projection without repairing them or
+reporting authorized Admin edits as source drift.
 
-PR 3 will add audited Admin corrections, removal and undo on editable,
-revisioned rows. There is no effective-period layer or append-only revision
-model for the new rows.
+### Editing stored historical transitions
+
+Migration `cultures.0039_reconstructed_movement_edits` adds `is_removed`,
+`removed_at`, `removed_by`, `removal_reason`, and
+`imported_from_thermal_zone_id` to `ReconstructedBoxMovement`, with a check
+constraint and a guarded reverse migration (`refuse_reconstructed_movement_edit_loss`)
+that refuses rollback once any row has been edited.
+
+Once an institution has its `ReconstructedMovementImport` receipt, active
+institution Admins (including the existing platform superuser override) can
+preview and apply removal, interval correction, and receipt undo via
+`reconstructed_movement_edits.py` and `reconstructed_movement_edit_api.py`.
+Institutions without an import receipt are refused with `409 reconstructed_movement_import_required`.
+Every route requires `X-Organization-Id`, scopes the canonical unmerged box first
+(`404` for another institution or merged box), refuses transferred boxes
+(`409 box_transferred`), returns `Cache-Control: no-store`, and revalidates
+under the shared lock order (`lock_local_id_registry`, `Box`, `BoxMovement`,
+`BoxLocation`, `ReconstructedBoxMovement`).
+
+| Status | Proven period IDs | Remove | Correct interval | `BoxLocation` periods |
+| --- | --- | --- | --- | --- |
+| `established` | No | Marks removed (`is_removed=True`), pairs return to same location, updates next unpaired stored movement origin | ISO-week Mondays within `[origin_week, dest_week + 7d]`, single week allowed | None |
+| `established` | Yes | Reproves periods, merges destination into origin (or pair), updates current zone if open, keeps final deactivation end, relinks next stored or recorded `BoxMovement` origin/link (refuses recorded return to same location) | Same ISO-week bounds; leaves periods untouched if boundary remains inside `[starts_on, ends_before)`, otherwise shifts both periods to destination-week Paris Monday midnight inside the interval (refuses on any conflicting movement, lifecycle event, or audit) | Remove merges; Correct shifts only when boundary falls outside |
+| `environment_only` | Never | Marks removed, pairs return to same temperature | Same ISO-week bounds | None |
+| `already_represented` | Never | Refused (`reconstructed_movement_status_not_editable`) | Refused (`reconstructed_movement_status_not_editable`) | None |
+| `review` | N/A | Refused (`reconstructed_movement_status_not_editable`) | Refused (`reconstructed_movement_status_not_editable`) | None |
+
+Routes:
+
+- `GET  /api/boxes/<box_id>/reconstructed-movements/<transition_id>/removal/preview/`
+- `POST /api/boxes/<box_id>/reconstructed-movements/<transition_id>/removal/apply/`
+- `GET  /api/boxes/<box_id>/reconstructed-movements/<transition_id>/correction/preview/?starts_on=YYYY-MM-DD&ends_before=YYYY-MM-DD`
+- `POST /api/boxes/<box_id>/reconstructed-movements/<transition_id>/correction/apply/`
+- `GET  /api/boxes/<box_id>/reconstructed-movements/receipts/<receipt_id>/undo/preview/`
+- `POST /api/boxes/<box_id>/reconstructed-movements/receipts/<receipt_id>/undo/apply/`
+
+Stored rows are never deleted. Every apply increments `revision` monotonically,
+advances `Box.movement_history_revision`, and writes one complete catalogued
+audit receipt (`reconstructed_movement_removed`,
+`reconstructed_movement_corrected`, or `reconstructed_movement_edit_undone`)
+projected into the Admin journal, Personal journal, and box Journal tab. The
+same Admin repeating an applied fingerprint receives `200` with `replayed: true`
+and no second write; another caller or a changed history receives
+`409 reconstructed_movement_edit_stale`. Undo restores rows, deleted/shifted
+periods (with original IDs), current location, and relinked recorded movement
+origin/link (advancing its revision monotonically so history replay stays exact)
+while nothing depending on the receipt has changed since; otherwise it refuses
+with `409 reconstructed_movement_undo_dependency_changed` or
+`409 reconstructed_movement_undo_already_undone`. Every reader of #296 skips
+rows with `is_removed=True` and reads the current corrected `starts_on` /
+`ends_before` interval.
 
 ## Authorized GET and frontend contract
 

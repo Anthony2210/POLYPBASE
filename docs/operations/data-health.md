@@ -60,13 +60,14 @@ movement deleted later.
 **Stored reconstructed movements.** `reconstructed_movement_references` checks
 that each stored row has its institution's import receipt and that its box,
 readings and resolved zones are in scope. `reconstructed_movement_period_snapshot`
-warns when a snapshotted pair no longer resolves to the same box and zones,
-for example after an existing correction merges a period.
+warns when an active (non-removed) snapshotted pair no longer resolves to the
+same box and zones, for example after an existing correction merges a period.
 `reconstructed_movement_source_drift` warns when an imported institution's
-stored rows differ from a fresh live projection (changed, `stored_only`, or
-`projected_only`) after later source changes, without repairing stored rows or
-treating review blockers as data-health errors. All three checks report IDs
-and fixed labels only, never names or source text.
+stored rows' imported baselines differ from a fresh live projection (changed,
+`stored_only`, or `projected_only`) after later source changes, without
+repairing stored rows, treating review blockers as errors, or reporting
+authorized Admin edits on stored movements as source drift. All three checks
+report IDs and fixed labels only, never names or source text.
 
 ## Output
 
@@ -169,8 +170,8 @@ where the rows belong to an institution.
 | `weekly_record_gap` *(warning)* | gaps between two consecutive records | at least `--record-gap-weeks` (default 8) missing ISO weeks between consecutive canonical weekly records (bonus excluded) while the box was active for the whole gap; activity comes from the lifecycle audit transitions, as in weekly planning, never from the current status alone | DECISIONS record gap plausibility; [Overview weekly planning](../reference/overview.md#weekly-planning) |
 | `foreign_zone_reference` | referencing rows (labeled per relation) | zone references into another institution (`Box`, `BoxLocation`, `BoxMovement`, `HistoricalBoxMovement`) | movement-week diagnostic `foreign_zone_relations`; `HistoricalBoxMovement.clean` |
 | `reconstructed_movement_references` | stored reconstructed movements | stored row missing its institution's import receipt, or referencing a box, reading, or thermal zone outside scope | [Stored historical transitions](../reference/annexes/historical-movements.md#stored-historical-temperature-transitions) |
-| `reconstructed_movement_period_snapshot` *(warning)* | stored reconstructed movements | snapshotted location-period pair that no longer resolves to the same box and zones (for example after an authorized period merge) | [Stored historical transitions](../reference/annexes/historical-movements.md#stored-historical-temperature-transitions) |
-| `reconstructed_movement_source_drift` *(warning)* | differing transitions (`changed`, `stored_only`, `projected_only`) | stored rows of an imported institution differ from a fresh live projection after later source edits; reports IDs and fixed labels only and never repairs | [Shared reader and institution cutover](../reference/annexes/historical-movements.md#shared-reader-and-institution-cutover) |
+| `reconstructed_movement_period_snapshot` *(warning)* | stored reconstructed movements | active (non-removed) snapshotted location-period pair that no longer resolves to the same box and zones (for example after an authorized period merge) | [Stored historical transitions](../reference/annexes/historical-movements.md#stored-historical-temperature-transitions) |
+| `reconstructed_movement_source_drift` *(warning)* | differing transitions (`changed`, `stored_only`, `projected_only`) | stored rows' imported baselines of an imported institution differ from a fresh live projection after later source edits; authorized Admin edits on stored rows are not reported as source drift; reports IDs and fixed labels only and never repairs | [Shared reader and institution cutover](../reference/annexes/historical-movements.md#shared-reader-and-institution-cutover) · [Editing stored historical transitions](../reference/annexes/historical-movements.md#editing-stored-historical-transitions) |
 | `foreign_strain_reference` | boxes | box referencing a strain owned by another institution | `taxonomy.scoping.eligible_strains` |
 | `measurement_foreign_reference` | measurements | environment source / `duplicate_of` / observer accounts crossing the institution boundary | `BiologicalMeasurement.clean` and `save()` validation |
 | `lineage_cycle` | cycle start nodes (per graph) | cycles in `BoxLineage` and `PortableLineageEdge` | transfer v2 protocol cycle rejection; `box_aliases` cycle rejection |
@@ -183,7 +184,7 @@ where the rows belong to an institution.
 | `legacy_movement_without_audit` *(warning)* | movements | unclassified (legacy) movement with no same-institution audit referencing it | as above; DECISIONS legacy movements |
 | `audit_dangling_movement_reference` | audit entries | audit referencing a non-persisted movement id, except the known deleted test movements and references covered by a `box_movement_removed` deletion audit | location diagnostic `AUDITED_MOVEMENT_NOT_FOUND`; [erroneous movement removal](erroneous-movement-removal.md) |
 | `legacy_audit_dangling_movement_reference` *(warning)* | audit entries | the same, restricted to the 74 known audit ids of deleted test movements | as above; DECISIONS deleted test movements |
-| `audit_dangling_location_reference` | audit entries (plus `skipped_non_integer_values`: malformed array entries skipped) | audit `closed_location_ids` / `legacy_closed_location_ids` referencing non-persisted periods, except period IDs covered by a `box_movement_removed` deletion audit | location diagnostic `AUDITED_LOCATION_NOT_FOUND`; [erroneous movement removal](erroneous-movement-removal.md) |
+| `audit_dangling_location_reference` | audit entries (plus `skipped_non_integer_values`: malformed array entries skipped) | audit `closed_location_ids` / `legacy_closed_location_ids` referencing non-persisted periods, except period IDs covered by a `box_movement_removed` or non-undone `reconstructed_movement_removed` deletion audit | location diagnostic `AUDITED_LOCATION_NOT_FOUND`; [erroneous movement removal](erroneous-movement-removal.md) |
 | `planned_weekday_history_mismatch` *(warning)* | boxes | current `Box.planned_weekday` differs from the latest `BoxPlannedWeekdayChange` value, or a box has a day and no history row (for example a change written between migration `cultures.0027` and the deploy). Reports counts and box ids only; never repaired automatically. The time of the change can be recovered from its audit entry (`box_planned_weekday_updated`) | DM-026; [Overview weekly planning](../reference/overview.md#weekly-planning) |
 | `box_global_code_duplicate` | boxes | duplicate `Box.global_code` | `unique` constraint; taxonomy diagnostic `BOX_GLOBAL_CODE_DUPLICATES` |
 | `strain_species_code_duplicate` | strains | duplicate `(species, code)` strain | `unique_strain_per_species`; taxonomy diagnostic |

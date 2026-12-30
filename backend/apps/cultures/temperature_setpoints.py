@@ -164,12 +164,20 @@ def _switches_from_transitions(transitions):
         ):
             continue
         origin_week = date.fromisoformat(origin["week_start"])
-        destination_week = date.fromisoformat(destination["week_start"])
+        interval_start = date.fromisoformat(transition["interval"]["starts_on"])
+        interval_end = date.fromisoformat(transition["interval"]["ends_before"])
+        last_week = interval_end - timedelta(days=7)
+        if interval_start < last_week:
+            marker = _marker_day(interval_start, last_week)
+        else:
+            # Single-week corrected interval: visual centre of that ISO week.
+            marker = interval_start + timedelta(days=3)
+        gap_start = min(origin_week + timedelta(days=7), marker)
         switches.append(
             (
-                origin_week + timedelta(days=7),
-                _marker_day(origin_week, destination_week),
-                destination_week,
+                gap_start,
+                marker,
+                last_week,
                 transition["from_thermal_zone"]["id"],
                 transition["to_thermal_zone"]["id"],
             )

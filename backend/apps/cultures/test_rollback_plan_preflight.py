@@ -54,6 +54,7 @@ CULTURES_0035 = ("cultures", "0035_box_movement_history_revision")
 CULTURES_0036 = ("cultures", "0036_box_transferred_status")
 CULTURES_0037 = ("cultures", "0037_box_donation_proposal_steps")
 CULTURES_0038 = ("cultures", "0038_reconstructed_movements")
+CULTURES_0039 = ("cultures", "0039_reconstructed_movement_edits")
 Reason = BoxGlobalIdentity.AllocationReason
 
 
@@ -83,6 +84,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
 
     def rollback_identity_link_migrations(self):
         # Unapply protected migrations one at a time.
+        self.migrate(CULTURES_0038)
         self.migrate(CULTURES_0037)
         self.migrate(CULTURES_0036)
         self.migrate(CULTURES_0035)
@@ -209,6 +211,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
         self.assertEqual(
             names(CULTURES_0021),
             [
+                "cultures.0039_reconstructed_movement_edits",
                 "cultures.0038_reconstructed_movements",
                 "cultures.0037_box_donation_proposal_steps",
                 "cultures.0036_box_transferred_status",
@@ -343,6 +346,7 @@ class RollbackPlanPreflightTests(DisposablePostgresFlushMixin, TransactionTestCa
                 for migration, backwards in plan
             ],
             [
+                (*CULTURES_0039, True),
                 (*CULTURES_0038, True),
                 (*CULTURES_0037, True),
                 (*CULTURES_0036, True),

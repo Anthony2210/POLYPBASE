@@ -218,6 +218,41 @@ def write_reconstructed_movement_import(receipt, *, actor):
     )
 
 
+def write_reconstructed_movement_edit(
+    code, *, action, box, actor, description, metadata
+):
+    """Record and project one stored reconstructed movement edit receipt."""
+    from .journal_projection import ensure_journal_projections
+
+    envelope = prepare_audit_action(
+        code, action=action, object_type="box", facts={"boxCode": box.global_code}
+    )
+    audit = AuditLog.objects.create(
+        organization_id=box.organization_id,
+        user=actor,
+        action=action,
+        object_type="box",
+        object_id=box.global_code,
+        description=description,
+        metadata={
+            **metadata,
+            "event": code,
+            "box_id": box.pk,
+            "catalogue_action": envelope,
+        },
+    )
+    if (
+        ensure_journal_projections(
+            organization_id=box.organization_id, actor=actor, audit_ids=[audit.pk]
+        )
+        != 1
+    ):
+        raise RuntimeError(
+            "The reconstructed movement edit could not be projected into the audit journal."
+        )
+    return audit
+
+
 def write_account_security_action(code, *, actor):
     """Record an account-only event without request, credential or device details.
 

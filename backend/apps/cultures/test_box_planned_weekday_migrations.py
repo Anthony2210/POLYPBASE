@@ -201,6 +201,13 @@ class BoxPlannedWeekdayRollbackGuardPostgresTests(
         call_command(
             "migrate",
             "cultures",
+            "0038_reconstructed_movements",
+            verbosity=0,
+            interactive=False,
+        )
+        call_command(
+            "migrate",
+            "cultures",
             "0037_box_donation_proposal_steps",
             verbosity=0,
             interactive=False,

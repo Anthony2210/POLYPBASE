@@ -367,6 +367,21 @@ export const auditHistory = {
     en: 'Login attempt failed',
     ja: 'ログインに失敗しました',
   },
+  auditActionReconstructedMovementCorrectedText: {
+    fr: 'Déplacement historique reconstitué corrigé pour {boxCode}',
+    en: 'Reconstructed historical movement corrected for {boxCode}',
+    ja: '{boxCode}の履歴から再構成した移動を修正しました',
+  },
+  auditActionReconstructedMovementEditUndoneText: {
+    fr: 'Modification de déplacement historique reconstitué annulée pour {boxCode}',
+    en: 'Reconstructed historical movement edit undone for {boxCode}',
+    ja: '{boxCode}の履歴から再構成した移動の変更を取り消しました',
+  },
+  auditActionReconstructedMovementRemovedText: {
+    fr: 'Déplacement historique reconstitué supprimé pour {boxCode}',
+    en: 'Reconstructed historical movement removed for {boxCode}',
+    ja: '{boxCode}の履歴から再構成した移動を削除しました',
+  },
   auditActionReconstructedMovementsImportedText: {
     fr: 'Déplacements historiques reconstitués importés',
     en: 'Reconstructed historical movements imported',

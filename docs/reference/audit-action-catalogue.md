@@ -66,6 +66,15 @@ once, with its receipt ID, policy, fingerprint and aggregate counts. It has no
 public facts and stays out of both journals, including the legacy endpoints.
 Replay and failed applies do not create an audit row.
 
+`reconstructed_movement_removed`, `reconstructed_movement_corrected`, and
+`reconstructed_movement_edit_undone` project to both journals and the box
+Journal tab with the scoped `boxCode` fact and FR/EN/JA headlines (Japanese
+review status `ai`). `reconstructed_movement_corrected` is flagged as a
+movement correction and records before/after ISO-week intervals for comparison.
+Each receipt stores the complete before/after row, period, current-location,
+and relinked departure snapshots needed for undo and history replay without
+mutating earlier audits.
+
 For `institution_species_updated`, use only the allowlisted scientific-name
 and AphiaID pairs from `metadata.changes`. The name-only variant takes its two
 labels from the recorded pair; AphiaID-only variants distinguish linking,

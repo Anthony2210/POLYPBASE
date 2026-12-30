@@ -5,6 +5,9 @@ from django.db.models import BooleanField, F, Func
 from django.db.models.fields.json import KeyTransform
 
 REMOVAL_EVENT = "box_movement_removed"
+RECONSTRUCTED_REMOVAL_EVENT = "reconstructed_movement_removed"
+RECONSTRUCTED_CORRECTION_EVENT = "reconstructed_movement_corrected"
+RECONSTRUCTED_UNDO_EVENT = "reconstructed_movement_edit_undone"
 MAX_MOVEMENT_REMOVAL_REASON_LENGTH = 240
 
 
@@ -130,18 +133,26 @@ def kept_reference_audit_ids(audits):
 
 
 def removal_departure_changes(audits, *, box):
-    """Yield ``(receipt, change)`` for a next departure relinked by a removal.
+    """Yield ``(receipt, change)`` for a next departure relinked by a removal or undo.
 
     The change has the shape of a past insertion's ``next_departure_change``,
     so the movement's revision chain replays the same way.
     """
-    for audit in _removal_receipts(audits):
+    valid_pairs = {
+        (REMOVAL_EVENT, "deletion"),
+        (RECONSTRUCTED_REMOVAL_EVENT, "deletion"),
+        (RECONSTRUCTED_UNDO_EVENT, "update"),
+    }
+    for audit in audits:
         metadata = audit.metadata
+        if not isinstance(metadata, dict):
+            continue
+        event = metadata.get("event")
         change = metadata.get("next_departure_change")
         if (
-            audit.organization_id == box.organization_id
+            (event, audit.action) in valid_pairs
+            and audit.organization_id == box.organization_id
             and audit.object_type == "box"
-            and audit.action == "deletion"
             and type(metadata.get("box_id")) is int
             and metadata["box_id"] == box.pk
             and isinstance(change, dict)

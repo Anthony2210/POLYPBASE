@@ -29,6 +29,8 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementImportPostgresTests",
     "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests",
     "apps.cultures.test_reconstructed_movement_reader",
+    "apps.cultures.test_reconstructed_movement_edits",
+    "apps.cultures.test_reconstructed_movement_edits_postgres",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",
     "apps.cultures.test_overview_history.OverviewHistoryTests."
@@ -90,6 +92,21 @@ MOVEMENT_INSERTION_REQUIRED = (
             "test_post_import_source_reading_changes_do_not_change_any_reader",
             "test_reader_query_budgets_drop_after_import_and_stay_fixed_at_scale",
         )
+    }
+    | {
+        "apps.cultures.test_reconstructed_movement_edits_postgres.ReconstructedMovementEditPostgresTests."
+        + method
+        for method in (
+            "test_two_admins_removing_same_stored_movement_commit_once",
+            "test_same_admin_concurrent_duplicate_remove_commits_once_and_replays",
+            "test_removal_racing_live_move_serializes_without_corruption",
+            "test_removal_racing_correction_of_next_recorded_movement_serializes",
+            "test_concurrent_undo_by_two_admins_commits_once",
+        )
+    }
+    | {
+        "apps.cultures.test_reconstructed_movement_edits_postgres.ReconstructedMovementEditMigrationTests."
+        "test_migration_0039_reverses_when_unedited_and_refuses_when_edited",
     }
     | {
         "apps.cultures.test_admin_movement_removals.AdminMovementRemovalPostgresTests."

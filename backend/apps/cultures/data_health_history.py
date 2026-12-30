@@ -376,7 +376,7 @@ def check_reconstructed_movement_period_snapshot(*, organization_id, example_lim
         thermal_zone_id=OuterRef("to_thermal_zone_id"),
     )
     rows = ReconstructedBoxMovement.objects.filter(
-        origin_location_id__isnull=False
+        is_removed=False, origin_location_id__isnull=False
     ).filter(~Exists(origin) | ~Exists(destination))
     if organization_id is not None:
         rows = rows.filter(organization_id=organization_id)
@@ -385,13 +385,12 @@ def check_reconstructed_movement_period_snapshot(*, organization_id, example_lim
     )
 
 
-def _reconstructed_drift_snapshot(transition):
-    """Comparable transition facts, excluding mutable display labels and source text."""
+def _reconstructed_source_snapshot(transition):
+    """Source reading and zone-mapping facts, independent of Admin period edits."""
     return {
         "id": transition["id"],
         "policy": transition["policy"],
         "provenance": transition["provenance"],
-        "status": transition["status"],
         "box_id": transition["box_id"],
         "from_environment_c": transition["from_environment_c"],
         "to_environment_c": transition["to_environment_c"],
@@ -417,6 +416,14 @@ def _reconstructed_drift_snapshot(transition):
         },
         "interval": transition["interval"],
         "physical_occurrence_known": transition["physical_occurrence_known"],
+    }
+
+
+def _reconstructed_drift_snapshot(transition):
+    """Comparable transition facts, excluding mutable display labels and source text."""
+    return {
+        **_reconstructed_source_snapshot(transition),
+        "status": transition["status"],
         "representation": transition["representation"],
         "blockers": transition["blockers"],
         "adds_location_history": transition["adds_location_history"],
@@ -428,6 +435,7 @@ def check_reconstructed_movement_source_drift(*, organization_id, example_limit)
 
     Stored rows remain authoritative for readers; this check only reports
     differences (changed, stored_only, projected_only) using IDs and fixed labels.
+    Authorized Admin edits on stored rows are never reported as source drift.
     """
     receipts = ReconstructedMovementImport.objects.order_by("organization_id")
     if organization_id is not None:
@@ -436,13 +444,17 @@ def check_reconstructed_movement_source_drift(*, organization_id, example_limit)
     if not imported_orgs:
         return _finish("reconstructed_movement_source_drift", 0, (), severity=WARNING)
     stored_by_org = {}
+    edited_boxes_by_org = {}
     for row in ReconstructedBoxMovement.objects.filter(
         organization_id__in=imported_orgs
     ).order_by("organization_id", "box_id", "pk"):
         stored_by_org.setdefault(row.organization_id, {})[row.source_key] = row
+        if row.has_active_admin_edit():
+            edited_boxes_by_org.setdefault(row.organization_id, set()).add(row.box_id)
     differences = []
     for org_id in imported_orgs:
         stored = stored_by_org.get(org_id, {})
+        edited_boxes = edited_boxes_by_org.get(org_id, set())
         projected = {
             row["id"]: row
             for row in project_historical_transitions(organization_id=org_id)
@@ -475,21 +487,26 @@ def check_reconstructed_movement_source_drift(*, organization_id, example_limit)
                         },
                     )
                 )
-            elif _reconstructed_drift_snapshot(
-                stored_row.to_projection()
-            ) != _reconstructed_drift_snapshot(projected_row):
-                differences.append(
-                    (
-                        stored_row.box_id,
-                        stored_row.pk,
-                        "changed",
-                        {
-                            "id": stored_row.pk,
-                            "box_id": stored_row.box_id,
-                            "difference": "changed",
-                        },
-                    )
+            else:
+                baseline = stored_row.imported_projection()
+                compare = (
+                    _reconstructed_source_snapshot
+                    if stored_row.box_id in edited_boxes
+                    else _reconstructed_drift_snapshot
                 )
+                if compare(baseline) != compare(projected_row):
+                    differences.append(
+                        (
+                            stored_row.box_id,
+                            stored_row.pk,
+                            "changed",
+                            {
+                                "id": stored_row.pk,
+                                "box_id": stored_row.box_id,
+                                "difference": "changed",
+                            },
+                        )
+                    )
     differences.sort(key=lambda item: (item[0], item[1], item[2]))
     return _finish(
         "reconstructed_movement_source_drift",
@@ -781,7 +798,13 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
                            THEN r.metadata -> 'removed_period_ids' ELSE '[]'::jsonb END
                   ) AS d(value)
                   WHERE r.organization_id = a.organization_id
-                    AND r.metadata ->> 'event' = 'box_movement_removed'
+                    AND r.metadata ->> 'event' IN ('box_movement_removed', 'reconstructed_movement_removed')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM {audit_table} u
+                        WHERE u.organization_id = r.organization_id
+                          AND u.metadata ->> 'event' = 'reconstructed_movement_edit_undone'
+                          AND u.metadata ->> 'undone_receipt_id' = r.id::text
+                    )
                     AND jsonb_typeof(d.value) = 'number'
                     AND d.value #>> '{{}}' = j.value #>> '{{}}'
               )
@@ -805,7 +828,13 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
                   json_each(CASE WHEN json_type(r.metadata, '$.removed_period_ids') = 'array'
                                  THEN json_extract(r.metadata, '$.removed_period_ids') ELSE '[]' END) d
                   WHERE r.organization_id = a.organization_id
-                    AND json_extract(r.metadata, '$.event') = 'box_movement_removed'
+                    AND json_extract(r.metadata, '$.event') IN ('box_movement_removed', 'reconstructed_movement_removed')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM {audit_table} u
+                        WHERE u.organization_id = r.organization_id
+                          AND json_extract(u.metadata, '$.event') = 'reconstructed_movement_edit_undone'
+                          AND json_extract(u.metadata, '$.undone_receipt_id') = r.id
+                    )
                     AND d.type = 'integer' AND d.value = j.value
               )
             UNION
@@ -817,7 +846,13 @@ def check_audit_dangling_location_reference(*, organization_id, example_limit):
                   json_each(CASE WHEN json_type(r.metadata, '$.removed_period_ids') = 'array'
                                  THEN json_extract(r.metadata, '$.removed_period_ids') ELSE '[]' END) d
                   WHERE r.organization_id = a.organization_id
-                    AND json_extract(r.metadata, '$.event') = 'box_movement_removed'
+                    AND json_extract(r.metadata, '$.event') IN ('box_movement_removed', 'reconstructed_movement_removed')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM {audit_table} u
+                        WHERE u.organization_id = r.organization_id
+                          AND json_extract(u.metadata, '$.event') = 'reconstructed_movement_edit_undone'
+                          AND json_extract(u.metadata, '$.undone_receipt_id') = r.id
+                    )
                     AND d.type = 'integer' AND d.value = j.value
               )
         """
