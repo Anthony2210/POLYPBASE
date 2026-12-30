@@ -1164,6 +1164,60 @@ describe('BiologicalTrendChart caller-owned options', () => {
     expect(onPickEvent.mock.calls).toEqual([['sub-1'], ['sub-2']]);
   });
 
+  it('shows no detail for the selected diamond, by mouse, touch or keyboard', () => {
+    const tooltip = (root: HTMLElement) =>
+      root.querySelector('.bio-trend-tooltip');
+    const events = [
+      subculture,
+      { ...subculture, id: 'sub-2', date: '2026-01-20' },
+    ];
+    const { container, rerender } = chart({
+      onPickEvent: vi.fn(),
+      pickedEventId: 'sub-1',
+      events,
+    });
+    const [picked, other] = [
+      ...container.querySelectorAll('.bio-trend-event.is-subculture'),
+    ] as SVGGElement[];
+
+    fireEvent.mouseEnter(picked);
+    expect(tooltip(container)).toBeNull();
+    fireEvent.mouseLeave(picked);
+    fireEvent.focus(picked);
+    expect(tooltip(container)).toBeNull();
+    fireEvent.blur(picked);
+    const pick = picked.querySelector('.bio-trend-event-pick') as Element;
+    fireEvent.pointerDown(pick, { pointerType: 'touch' });
+    fireEvent.mouseEnter(picked);
+    fireEvent.click(pick);
+    expect(tooltip(container)).toBeNull();
+
+    // A diamond that is not selected still explains itself.
+    fireEvent.mouseEnter(other);
+    expect(tooltip(container)?.textContent).toContain('Repiquage');
+    fireEvent.mouseLeave(other);
+    fireEvent.focus(other);
+    expect(tooltip(container)?.textContent).toContain('Repiquage');
+    fireEvent.blur(other);
+
+    // Without a selection, the same diamond shows its detail again.
+    rerender(
+      <BiologicalTrendChart
+        startDate="2026-01-01"
+        endDate="2026-01-31"
+        labels={labels}
+        measurements={measurements}
+        temperatures={temperatures}
+        events={events}
+        onPickEvent={vi.fn()}
+      />,
+    );
+    fireEvent.mouseEnter(
+      container.querySelector('.bio-trend-event.is-subculture') as Element,
+    );
+    expect(tooltip(container)).not.toBeNull();
+  });
+
   it('selects on a touch tap without opening the tooltip under the finger', () => {
     const onPickEvent = vi.fn();
     const { container } = chart({ onPickEvent });

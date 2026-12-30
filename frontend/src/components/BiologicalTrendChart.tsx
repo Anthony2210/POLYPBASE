@@ -1028,9 +1028,17 @@ export default function BiologicalTrendChart({
           ...eventDetails,
           ...(temperatureEnabled ? temperatureDetails : []),
         ].find((item) => item.detail.id === detail.id)?.detail ?? null);
+  // The picked diamond already shows its selection: its detail would cover
+  // the curves it highlights, whether reached by mouse, touch or keyboard.
+  const pickedDetailId =
+    onPickEvent != null && pickedEventId != null
+      ? `event-${pickedEventId}`
+      : null;
+  const unlessPicked = (detail: ActiveDetail | null) =>
+    detail != null && detail.id === pickedDetailId ? null : detail;
   const visibleDetail = resolveChartDetail(
-    liveDetail(focusedDetail),
-    liveDetail(hoveredDetail),
+    unlessPicked(liveDetail(focusedDetail)),
+    unlessPicked(liveDetail(hoveredDetail)),
   );
   const activeEventId =
     visibleDetail?.id.startsWith('event-') === true
