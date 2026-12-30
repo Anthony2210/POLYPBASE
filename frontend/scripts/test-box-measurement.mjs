@@ -396,8 +396,14 @@ test('weekly measurement defaults to one compact server-authorized summary', () 
     appSource,
     /showWeeklyMeasurementSummary \? ' measurement-summary measurement-module' : ''/,
   );
-  assert.match(appSource, /weeklyMeasurement\.polyp_count/);
-  assert.match(appSource, /weeklyMeasurement\.ephyrae_count/);
+  // The card reads its date and counts from the record it shows: the weekly
+  // record while its summary is shown, otherwise the latest record.
+  assert.match(
+    appSource,
+    /const summaryRecord =\s*weeklyMeasurement && showWeeklyMeasurementSummary\s*\?\s*weeklyMeasurement\s*:\s*box\.latest_measurement;/,
+  );
+  assert.match(appSource, /value=\{summaryRecord\?\.polyp_count\}/);
+  assert.match(appSource, /value=\{summaryRecord\?\.ephyrae_count\}/);
   assert.match(appSource, /formatMeasurementCount\(/);
 
   const summaryStart = appSource.indexOf(
@@ -414,10 +420,13 @@ test('weekly measurement defaults to one compact server-authorized summary', () 
   );
   assert.match(
     summarySource,
-    /className="icon-button measurement-summary-edit-button"/,
+    /className=\{`\$\{isDesktopApp \? 'secondary-button' : 'icon-button'\} measurement-summary-edit-button`\}/,
   );
   assert.match(summarySource, /aria-label=\{t\('modifyWeeklyMeasurement'\)\}/);
-  assert.match(summarySource, /title=\{t\('modifyWeeklyMeasurement'\)\}/);
+  assert.match(
+    summarySource,
+    /title=\{\s*isDesktopApp \? undefined : t\('modifyWeeklyMeasurement'\)\s*\}/,
+  );
   assert.match(summarySource, /<Pencil aria-hidden="true" size=\{18\} \/>/);
   assert.match(summarySource, /onClick=\{openWeeklyMeasurementEditor\}/);
   assert.match(
@@ -517,15 +526,12 @@ test('measurement summary and editor are mutually exclusive states of one anchor
   );
   assert.match(appSource, /<div className="last-reading-heading">/);
   assert.doesNotMatch(appSource, /measurement-summary-action/);
-  assert.match(
-    css,
-    /grid-template-areas: "reading polyps ephyrae comment action";/,
-  );
-  // The edit action owns its grid track, so it never overlaps the comment.
+  assert.match(css, /grid-template-columns: auto auto minmax\(0, 1fr\) auto;/);
+  // The edit action owns the last grid track, so it never overlaps the comment.
   const editButton = resolveControlSizes(css).match(
-    /\.measurement-summary-edit-button \{[^}]*\}/,
+    /\.last-reading-layout > \.measurement-summary-edit-button \{[^}]*\}/,
   )?.[0];
-  assert.match(editButton, /grid-area: action;/);
+  assert.match(editButton, /grid-column: -2;/);
   assert.doesNotMatch(editButton, /position: absolute/);
   // The icon button keeps its 44px target; the desktop button is labelled
   // at the header actions' height.
@@ -541,9 +547,11 @@ test('measurement summary and editor are mutually exclusive states of one anchor
     )?.[0],
     /--control-height: var\(--control-height-base\);/,
   );
+  // Desktop shows the short "Modifier" label after the pencil; the full name
+  // stays the accessible name on every device.
   assert.match(
     appSource,
-    /className="secondary-button measurement-summary-edit-button"[^>]*>\s*<Pencil aria-hidden="true" size=\{18\} \/>\s*\{t\('modifyWeeklyMeasurement'\)\}/,
+    /<Pencil aria-hidden="true" size=\{18\} \/>\s*\{isDesktopApp \? t\('adminLabEditLocation'\) : null\}/,
   );
   assert.match(
     css,

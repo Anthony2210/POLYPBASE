@@ -211,6 +211,7 @@ const chartSource = read('../src/components/BiologicalTrendChart.tsx');
 const chart = compile(chartSource, {
   'react/jsx-runtime': {},
   react: {},
+  'react-dom': { createPortal: (node) => node },
   'd3-scale': scales,
   'd3-shape': shapes,
   '../utils/userIdentity': compile(read('../src/utils/userIdentity.ts')),

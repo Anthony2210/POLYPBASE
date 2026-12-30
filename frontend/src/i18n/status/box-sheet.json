@@ -58,20 +58,6 @@
       "source_sha256": "7c3bb98cfccd3a9a96051d3a02521db307e9fc636fd91ef7dcbcb5a6a3475282"
     }
   },
-  "boxCommentFromLatestRecord": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "466b39c81681108dfdc190edbbdb5de756ddf2247c8ab5d6dea18e5761789eca"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "466b39c81681108dfdc190edbbdb5de756ddf2247c8ab5d6dea18e5761789eca"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "2b33446243f98fe252c6267102f97a69bcbe41a7ea3859180dbf92728b34013a"
-    }
-  },
   "boxDetailsAllAuthors": {
     "fr": {
       "status": "ai",
@@ -646,6 +632,34 @@
       "source_sha256": "531f0fde14ced1eb566f875ea23ea3e386454445fddcd6748ae8d72742a2bdf9"
     }
   },
+  "boxLastReadingEphyraeOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "17812a6f038774db84e4b3d4292c1ad348a94c0c4a054f15728979689ef7db1a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "17812a6f038774db84e4b3d4292c1ad348a94c0c4a054f15728979689ef7db1a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8e798219eadeb06afe41c77c907b8f4d361667cea3a02fb101ee6cdfc66a5b77"
+    }
+  },
+  "boxLastReadingPolypsOne": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c5ae4fd451dbdc8f32b471f9f93fd398b83eb548c134eb0447667d268eac9ab7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c5ae4fd451dbdc8f32b471f9f93fd398b83eb548c134eb0447667d268eac9ab7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e74312e5585d5cd79ecfa2a8a031ac34480025db028233eefd9bfc916db7781d"
+    }
+  },
   "boxModificationsEmpty": {
     "fr": {
       "status": "ai",
@@ -756,6 +770,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "chartDeactivationOn": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1cf2a2c9ddafed76deccf996a370af85cd81b4e87eebeadab350e95133cfb451"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1cf2a2c9ddafed76deccf996a370af85cd81b4e87eebeadab350e95133cfb451"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "332b40fb02b24fe8518169764c49aba8dca6f7eefa01b11a1ccb9ab23af8fdfd"
+    }
+  },
   "chartEmpty": {
     "fr": {
       "status": "validated",
@@ -787,6 +815,20 @@
       "status": "validated",
       "source_sha256": "38e424fc367c7b294cc6070a342c37e08f2f0256a7055bc99a00e72d8fe6e076",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "chartEphyraeCount": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1bdd118ff8a803157d331c8830f182e25c2250f3e7c341361b99d2a7fe97f342"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1bdd118ff8a803157d331c8830f182e25c2250f3e7c341361b99d2a7fe97f342"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "41d81ff1daf3919bfb3631e884e73380ca6ac5d76a3546e4f6da055840ef9cd9"
     }
   },
   "chartMissingReading": {
@@ -823,6 +865,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "chartMovementOn": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "bc59b2509e0293afab58c93f6b6dc366c28b2673b6b829cf0f9ae998724ad253"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "bc59b2509e0293afab58c93f6b6dc366c28b2673b6b829cf0f9ae998724ad253"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "225f48dfc12d3d46c4142f7c53ac950852e46e6d1887ef459507eef7bbf09e22"
+    }
+  },
   "chartPeriodTo": {
     "fr": {
       "status": "validated",
@@ -840,6 +896,20 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "chartReactivationOn": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "1cbc54bb5bf2986bf20356f086a7ddcc1d21a008bd6deeda8b994ed7c2bd06df"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "1cbc54bb5bf2986bf20356f086a7ddcc1d21a008bd6deeda8b994ed7c2bd06df"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c06626e01885b9a15fb4aa62a1bf3c65a8ea0c3936ac08479a94fe5475b31885"
+    }
+  },
   "chartStartPeriod": {
     "fr": {
       "status": "validated",
@@ -855,6 +925,62 @@
       "status": "validated",
       "source_sha256": "84a3e4a7be69e2b4f0a44450fea7b5f6e0320db2016430eb1503455603045d15",
       "reviewer": "japanese-reviewer"
+    }
+  },
+  "chartSubcultureDaughter": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e34216cdf3d6464f9a779fec07d9204a8a0a08e060746bdd7d0b9d98450773bc"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e34216cdf3d6464f9a779fec07d9204a8a0a08e060746bdd7d0b9d98450773bc"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "98d7595e4e084c9c2262e36d83fa517ec4d2456c17b9c1e449015eb68c3e9330"
+    }
+  },
+  "chartSubcultureDaughterUnknown": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "7967a98608e69b9c593766462d8cc1e90ab640561f8be23c4b955e4a3716ac9e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "7967a98608e69b9c593766462d8cc1e90ab640561f8be23c4b955e4a3716ac9e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "9868fba15cbdf090ff0afdabc5250b3772107919476a378ed68d14f52283ee32"
+    }
+  },
+  "chartSubcultureOn": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c857f85eb5ba4fb369ea1f57f8994ff31836ca9f5b0d1b6e169df988cc28ae6b"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c857f85eb5ba4fb369ea1f57f8994ff31836ca9f5b0d1b6e169df988cc28ae6b"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "686a930e62923c1ed54f8a5e54136b415ab7efb0c76eacac9a3a36a893c77c57"
+    }
+  },
+  "chartSubcultureRange": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "f02fe188823d49df1ec00fb5634be5d313d0f83007f074096b430949c4ffa287"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "f02fe188823d49df1ec00fb5634be5d313d0f83007f074096b430949c4ffa287"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e265606e005a70054ab0f371b61c6e784c13db01a04534ed7959cffe77009e74"
     }
   },
   "chartTotalPeriod": {

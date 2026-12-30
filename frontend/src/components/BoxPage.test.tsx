@@ -14,7 +14,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import * as boxHistory from '../hooks/useBoxHistory';
 import * as inactiveStatusRepairs from '../hooks/useInactiveStatusRepairs';
-import { createTranslator } from '../i18n';
+import { createTranslator, type Language } from '../i18n';
 import type {
   BiologicalMeasurement,
   BoxDetail,
@@ -203,7 +203,9 @@ async function renderBoxPageView({
   onRemoveMovement,
   onRefreshMovementState = vi.fn(async () => makeBoxDetail()),
   onReadRemovalBox = vi.fn(async () => makeBoxDetail()),
+  language = 'fr',
 }: {
+  language?: Language;
   box?: BoxItem | null;
   zones?: ThermalZone[];
   profile?: UserProfile;
@@ -238,7 +240,7 @@ async function renderBoxPageView({
       box={box}
       zones={zones}
       profile={viewer}
-      language="fr"
+      language={language}
       qrLabelSelection={[]}
       isLoading={isLoading}
       onCreateMeasurement={onCreateMeasurement}
@@ -269,7 +271,7 @@ async function renderBoxPageView({
       onOpenQrLabelSelection={vi.fn()}
       onConfirmPrintedLabels={vi.fn(async () => true)}
       confirmAction={vi.fn(async () => true)}
-      t={createTranslator('fr')}
+      t={createTranslator(language)}
     />
   );
   const { container, rerender } = render(page(box));
@@ -1707,21 +1709,21 @@ describe('BoxPage last comment', () => {
     return copy.textContent;
   }
 
+  // The meta line names the author; the date follows only for a comment
+  // from an older record than the one the card shows.
   function expectComment(
     container: HTMLElement,
-    expected: { notes: string; tone: 'current' | 'older'; meta: string },
+    expected: { notes: string; meta: string },
   ) {
     const root = commentRoot(container);
-    expect(root.dataset.tone).toBe(expected.tone);
     const paragraphs = root.querySelectorAll('p');
     expect(paragraphs).toHaveLength(2);
     const [text, meta] = paragraphs;
     expect(spokenText(text)).toBe(expected.notes);
     expect(meta.textContent).toBe(expected.meta);
-    const mark = within(root).queryByRole('button', {
-      name: t('boxCommentFromLatestRecord'),
-    });
-    expect(Boolean(mark)).toBe(expected.tone === 'current');
+    // Only the "Voir plus" control may be a button: no mark, no tooltip.
+    for (const button of root.querySelectorAll('button'))
+      expect(button.textContent).toContain(t('searchShowMore'));
     expect(root.querySelector('img')).toBeNull();
     expect(within(root).queryByText(t('noComment'))).toBeNull();
     expect(
@@ -1765,7 +1767,7 @@ describe('BoxPage last comment', () => {
     cleanup();
   });
 
-  it('marks the displayed record comment and names its author and date', async () => {
+  it('names the author of the shown record comment, without its date', async () => {
     const { container } = await renderBoxPageView({
       box: detailWith([
         record(2, '2020-03-09', 'Latest demo comment.'),
@@ -1774,12 +1776,11 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: 'Latest demo comment.',
-      tone: 'current',
-      meta: `Camille MARTIN, ${date('2020-03-09')}`,
+      meta: 'Camille MARTIN',
     });
   });
 
-  it('shows an older comment without a mark, with its own date', async () => {
+  it('adds its own date after the author of an older record comment', async () => {
     const { container } = await renderBoxPageView({
       box: detailWith([
         record(3, '2020-03-16', '  '),
@@ -1789,7 +1790,6 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: 'Older demo comment.',
-      tone: 'older',
       meta: `Camille MARTIN, ${date('2020-03-02')}`,
     });
   });
@@ -1803,7 +1803,6 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: 'Same-day demo comment.',
-      tone: 'older',
       meta: `Camille MARTIN, ${date('2020-03-09')}`,
     });
   });
@@ -1819,8 +1818,7 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: 'Corrected demo comment.',
-      tone: 'current',
-      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      meta: 'Camille MARTIN',
     });
     expect(container.textContent).not.toContain('Dominique PETIT');
   });
@@ -1837,13 +1835,12 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: 'Imported demo comment.',
-      tone: 'current',
-      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      meta: 'Camille MARTIN',
     });
     expect(container.textContent).not.toContain('Import OPERATOR');
   });
 
-  it('shows the date alone without a known author', async () => {
+  it('shows no author without a known one, and the date alone for an older record', async () => {
     for (const overrides of [
       {
         origin: 'legacy_unclassified',
@@ -1872,10 +1869,21 @@ describe('BoxPage last comment', () => {
       });
       expectComment(container, {
         notes: 'Demo comment.',
-        tone: 'current',
-        meta: date('2020-03-02'),
+        meta: '',
       });
       expect(container.textContent).not.toMatch(/Dominique PETIT|Import/);
+      cleanup();
+
+      const older = await renderBoxPageView({
+        box: detailWith([
+          record(2, '2020-03-09', null),
+          record(1, '2020-03-02', 'Demo comment.', overrides),
+        ]),
+      });
+      expectComment(older.container, {
+        notes: 'Demo comment.',
+        meta: date('2020-03-02'),
+      });
       cleanup();
     }
   });
@@ -1897,8 +1905,7 @@ describe('BoxPage last comment', () => {
       'Marie-Dominique-Alexandrine DE LA FONTAINE-VASCONCELOS-RIBEIRO';
     const root = expectComment(container, {
       notes: 'Demo comment.',
-      tone: 'current',
-      meta: `${fullName}, ${date('2020-03-02')}`,
+      meta: fullName,
     });
     expect(within(root).getByTitle(fullName).textContent).toBe(fullName);
   });
@@ -1922,7 +1929,6 @@ describe('BoxPage last comment', () => {
     });
     const root = commentRoot(container);
     expect(root.querySelector('p')?.textContent).toBe(t('noComment'));
-    expect(root.dataset.tone).toBeUndefined();
   });
 
   it('treats a comment equal to 0 as a real comment', async () => {
@@ -1931,8 +1937,7 @@ describe('BoxPage last comment', () => {
     });
     expectComment(container, {
       notes: '0',
-      tone: 'current',
-      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      meta: 'Camille MARTIN',
     });
   });
 
@@ -1943,8 +1948,7 @@ describe('BoxPage last comment', () => {
     });
     const root = expectComment(container, {
       notes,
-      tone: 'current',
-      meta: `Camille MARTIN, ${date('2020-03-02')}`,
+      meta: 'Camille MARTIN',
     });
     expect(root.querySelector('b')).toBeNull();
   });
@@ -1970,8 +1974,7 @@ describe('BoxPage last comment', () => {
       });
       const root = expectComment(container, {
         notes: notes.trim(),
-        tone: 'current',
-        meta: `Camille MARTIN, ${date('2020-03-02')}`,
+        meta: 'Camille MARTIN',
       });
       const text = root.querySelector('p') as HTMLElement;
       expect(text.hasAttribute('data-clamped')).toBe(true);
@@ -2020,8 +2023,7 @@ describe('BoxPage last comment', () => {
         });
         const root = expectComment(container, {
           notes,
-          tone: 'current',
-          meta: `Camille MARTIN, ${date('2020-03-02')}`,
+          meta: 'Camille MARTIN',
         });
         const text = root.querySelector('p') as HTMLElement;
         expect(text.hasAttribute('data-clamped')).toBe(true);
@@ -2105,8 +2107,7 @@ describe('BoxPage last comment', () => {
         });
         const root = expectComment(container, {
           notes: notes.trim(),
-          tone: 'current',
-          meta: `Camille MARTIN, ${date('2020-03-02')}`,
+          meta: 'Camille MARTIN',
         });
         const text = root.querySelector('p') as HTMLElement;
         expect(text.hasAttribute('data-clamped')).toBe(true);
@@ -2175,28 +2176,7 @@ describe('BoxPage last comment', () => {
     }
   });
 
-  it('names the mark and shows its tooltip on focus and on tap', async () => {
-    const { container } = await renderBoxPageView({
-      box: detailWith([record(1, '2020-03-02', 'Latest demo comment.')]),
-    });
-    const mark = within(commentRoot(container)).getByRole('button', {
-      name: 'Observation du dernier relevé',
-    });
-    act(() => mark.focus());
-    expect(screen.getByRole('tooltip').textContent).toBe(
-      'Observation du dernier relevé',
-    );
-    act(() => mark.blur());
-    expect(screen.queryByRole('tooltip')).toBeNull();
-    fireEvent.click(mark);
-    expect(screen.getByRole('tooltip').textContent).toBe(
-      'Observation du dernier relevé',
-    );
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('tooltip')).toBeNull();
-  });
-
-  it('joins the author and the date in Japanese and names the mark', () => {
+  it('joins the author and the date of an older record in Japanese', () => {
     const notes =
       'ポリプは壁面全体にしっかり付着しています。\n来週も観察します。';
     const { container } = render(
@@ -2204,7 +2184,7 @@ describe('BoxPage last comment', () => {
         className="last-reading-comment"
         comment={{
           notes,
-          isCurrent: true,
+          isCurrent: false,
           date: '2026年11月16日',
           author: 'Camille MARTIN',
         }}
@@ -2215,9 +2195,7 @@ describe('BoxPage last comment', () => {
     const [text, meta] = root.querySelectorAll('p');
     expect(spokenText(text)).toBe(notes);
     expect(meta.textContent).toBe('Camille MARTIN、2026年11月16日');
-    expect(
-      within(root).getByRole('button', { name: '最新の測定記録の観察記録' }),
-    ).toBeDefined();
+    expect(root.querySelector('button')).toBeNull();
   });
 
   it('applies the same rules in the weekly summary', async () => {
@@ -2231,14 +2209,12 @@ describe('BoxPage last comment', () => {
     ).not.toBeNull();
     expectComment(view.container, {
       notes: 'Weekly demo comment.',
-      tone: 'current',
-      meta: `Camille MARTIN, ${date(today)}`,
+      meta: 'Camille MARTIN',
     });
 
     view.refreshBox(detailWith([record(2, today, null), older]));
     expectComment(view.container, {
       notes: 'Older demo comment.',
-      tone: 'older',
       meta: `Camille MARTIN, ${date('2020-03-02')}`,
     });
 
@@ -2246,25 +2222,36 @@ describe('BoxPage last comment', () => {
     expectNothing(view.container);
   });
 
-  it('keeps the locked-record message readable beside the comment', async () => {
-    const { container } = await renderBoxPageView({
-      box: detailWith([
-        record(2, todayValue(), 'Weekly demo comment.', {
-          can_edit: false,
-          edit_restriction: 'edit_window_expired',
-        }),
-      ]),
-    });
-    const card = container.querySelector('.last-reading-card') as HTMLElement;
-    expect(
-      within(card).getByText(t('weeklyMeasurementWindowExpired')),
-    ).toBeDefined();
-    expect(
-      within(card).queryByRole('button', {
-        name: t('modifyWeeklyMeasurement'),
-      }),
-    ).toBeNull();
-  });
+  it.each([
+    ['edit_window_expired', 'weeklyMeasurementWindowExpired'],
+    ['read_only', 'weeklyMeasurementReadOnly'],
+  ] as const)(
+    'shows the %s message instead of the edit action, with or without a comment',
+    async (restriction, message) => {
+      for (const notes of ['Weekly demo comment.', null]) {
+        const { container } = await renderBoxPageView({
+          box: detailWith([
+            record(2, todayValue(), notes, {
+              can_edit: false,
+              edit_restriction: restriction,
+            }),
+          ]),
+        });
+        const card = container.querySelector(
+          '.last-reading-card',
+        ) as HTMLElement;
+        expect(card.querySelector('.measurement-lock-note')?.textContent).toBe(
+          t(message),
+        );
+        expect(
+          within(card).queryByRole('button', {
+            name: t('modifyWeeklyMeasurement'),
+          }),
+        ).toBeNull();
+        cleanup();
+      }
+    },
+  );
 
   it('colors recorded counts, zero included, and keeps a missing count neutral', async () => {
     const view = await renderBoxPageView({
@@ -2278,8 +2265,24 @@ describe('BoxPage last comment', () => {
     );
     expect(polyps?.querySelector('strong')?.textContent).toBe('7');
     expect(ephyrae?.querySelector('strong')?.textContent).toBe('0');
+    expect(polyps?.textContent).toBe('7 polypes');
+    expect(ephyrae?.textContent).toBe('0 éphyrules');
     expect(polyps?.classList.contains('is-missing')).toBe(false);
     expect(ephyrae?.classList.contains('is-missing')).toBe(false);
+
+    // One record with a zero and a missing count.
+    view.refreshBox(
+      detailWith([
+        record(1, '2020-03-02', null, {
+          polyp_count: 0,
+          ephyrae_count: null,
+        }),
+      ]),
+    );
+    expect(polyps?.textContent).toBe('0 polypes');
+    expect(polyps?.classList.contains('is-missing')).toBe(false);
+    expect(ephyrae?.textContent).toBe('- éphyrules');
+    expect(ephyrae?.classList.contains('is-missing')).toBe(true);
 
     view.refreshBox(detailWith([]));
     for (const count of view.container.querySelectorAll(
@@ -2291,16 +2294,43 @@ describe('BoxPage last comment', () => {
     expectNothing(view.container);
   });
 
+  it.each([
+    ['fr', [1, 1], ['1 polype', '1 éphyrule']],
+    ['en', [1, 2], ['1 polyp', '2 ephyrae']],
+    ['ja', [1, 0], ['ポリプ1個', 'エフィラ0個']],
+    ['fr', [12345, 99999], ['12345 polypes', '99999 éphyrules']],
+  ] as const)(
+    'reads %s counts %j as whole phrases',
+    async (language, [polypCount, ephyraeCount], expected) => {
+      const { container } = await renderBoxPageView({
+        language,
+        box: detailWith([
+          record(1, '2020-03-02', null, {
+            polyp_count: polypCount,
+            ephyrae_count: ephyraeCount,
+          }),
+        ]),
+      });
+      const counts = [...container.querySelectorAll('.last-reading-count')].map(
+        (count) => count.textContent,
+      );
+      expect(counts).toEqual(expected);
+      // The number stays whole in its own element for its data color.
+      expect(
+        container.querySelector('.last-reading-count.is-polyps strong')
+          ?.textContent,
+      ).toBe(String(polypCount));
+    },
+  );
+
   it('updates the block at once when a comment is saved, corrected or cleared', async () => {
     const older = record(1, '2020-03-02', 'Older demo comment.');
     const olderMeta = `Camille MARTIN, ${date('2020-03-02')}`;
-    const latestMeta = `Camille MARTIN, ${date('2020-03-09')}`;
     const view = await renderBoxPageView({
       box: detailWith([record(2, '2020-03-09', null), older]),
     });
     expectComment(view.container, {
       notes: 'Older demo comment.',
-      tone: 'older',
       meta: olderMeta,
     });
 
@@ -2309,8 +2339,7 @@ describe('BoxPage last comment', () => {
     );
     expectComment(view.container, {
       notes: 'Saved demo comment.',
-      tone: 'current',
-      meta: latestMeta,
+      meta: 'Camille MARTIN',
     });
 
     view.refreshBox(
@@ -2318,14 +2347,12 @@ describe('BoxPage last comment', () => {
     );
     expectComment(view.container, {
       notes: 'Corrected demo comment.',
-      tone: 'current',
-      meta: latestMeta,
+      meta: 'Camille MARTIN',
     });
 
     view.refreshBox(detailWith([record(2, '2020-03-09', ''), older]));
     expectComment(view.container, {
       notes: 'Older demo comment.',
-      tone: 'older',
       meta: olderMeta,
     });
   });
@@ -2343,14 +2370,13 @@ describe('BoxPage last comment', () => {
       ).toBe(device === 'tablet' ? null : device);
       expectComment(container, {
         notes: 'Demo comment.',
-        tone: 'current',
-        meta: `Camille MARTIN, ${date('2020-03-02')}`,
+        meta: 'Camille MARTIN',
       });
       cleanup();
     }
   });
 
-  it('names the edit action on desktop and keeps the icon elsewhere', async () => {
+  it('labels the edit action briefly on desktop and keeps the pencil elsewhere', async () => {
     for (const device of ['desktop', 'tablet', 'phone'] as const) {
       layout = device;
       const { container } = await renderBoxPageView({
@@ -2360,10 +2386,15 @@ describe('BoxPage last comment', () => {
       const edit = within(card).getByRole('button', {
         name: t('modifyWeeklyMeasurement'),
       });
+      // The full name stays the accessible name; desktop shows a short
+      // label contained in it, the other devices the pencil alone.
+      expect(edit.getAttribute('aria-label')).toBe(
+        t('modifyWeeklyMeasurement'),
+      );
       if (device === 'desktop') {
         expect(edit.classList.contains('secondary-button')).toBe(true);
-        expect(edit.textContent).toBe(t('modifyWeeklyMeasurement'));
-        expect(edit.getAttribute('aria-label')).toBeNull();
+        expect(edit.textContent).toBe('Modifier');
+        expect(t('modifyWeeklyMeasurement')).toContain(edit.textContent);
       } else {
         expect(edit.classList.contains('icon-button')).toBe(true);
         expect(edit.textContent).toBe('');

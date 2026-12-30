@@ -25,206 +25,101 @@
     grid-template: "last" auto "insights" auto / minmax(0, 1fr);
   }
 
-  /* The card is its own size container: the reading, the counts, the comment
-     and the edit action share one row when there is room, wrap the comment
-     below when space is short, and stack on the phone. */
+  /* One white card, its own size container. A wide card puts the reading,
+     the two counts, the comment and the edit action on one row; a narrower
+     card moves the comment under the counts; the phone stacks the counts and
+     the comment under the reading. The action always ends the first row. */
   :where(.root) :global(.last-reading-card) {
-    --last-reading-padding: var(--space-5);
-    --last-reading-padding-block: var(--last-reading-padding);
-    --last-reading-padding-inline: var(--last-reading-padding);
+    --last-reading-padding-block: var(--space-3);
+    --last-reading-padding-inline: var(--space-5);
+    --last-reading-gap: var(--space-6);
 
     container: last-reading / inline-size;
     min-width: 0;
     padding: var(--last-reading-padding-block)
       var(--last-reading-padding-inline);
-    overflow: clip;
     background: var(--color-surface);
     border: 1px solid var(--color-line);
     border-radius: var(--radius-md);
   }
 
-  :where(.root) :global(.last-reading-card h2) {
-    margin-bottom: var(--space-1);
-    font-size: var(--font-size-ui-100);
-    font-style: italic;
+  :where(.root) :global(.last-reading-card[data-layout="desktop"]) {
+    --last-reading-padding-inline: var(--space-6);
+    --last-reading-gap: var(--space-8);
   }
 
-  :where(.root) :global(.last-reading-layout) {
-    --last-reading-row-gap: var(--space-3);
-    --last-reading-column-gap: var(--space-4);
+  :where(.root) :global(.last-reading-card[data-layout="phone"]) {
+    --last-reading-padding-block: var(--space-4);
+    --last-reading-padding-inline: var(--space-4);
+  }
 
+  /* Stacked by default: reading and action, then the counts, the comment and
+     the lock note across the card. Only filled rows exist, so a missing part
+     leaves no gap. */
+  :where(.root) :global(.last-reading-layout) {
     display: grid;
     min-width: 0;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-    grid-template-areas:
-      "reading reading action"
-      "polyps ephyrae ."
-      "comment comment comment";
-    align-items: start;
-    gap: var(--last-reading-row-gap) var(--last-reading-column-gap);
+    grid-template-columns: minmax(0, 1fr) auto;
+    /* The first row is never shorter than the edit action, so a locked
+       record's card is as tall as an editable one. */
+    grid-template-rows: minmax(var(--control-height-base), auto);
+    align-items: center;
+    gap: var(--space-3) var(--last-reading-gap);
   }
 
-  :where(.root) :global(.last-reading-layout.is-without-comment) {
-    grid-template-areas:
-      "reading reading action"
-      "polyps ephyrae .";
+  :where(.root) :global(.last-reading-layout > *) {
+    grid-column: 1 / -1;
+    min-width: 0;
   }
 
-  /* A light primary tint lies behind the reading and the counts, out to the
-     card edges, and fades to the surface where the comment starts, so the
-     comment and the edit action always sit on the surface. As the first grid
-     item, it paints below the others. */
-  :where(.root) :global(.last-reading-layout::before) {
-    grid-row: reading-start / ephyrae-end;
-    grid-column: reading-start / ephyrae-end;
-    align-self: stretch;
-    margin: calc(-1 * var(--last-reading-padding-block)) 0
-      calc(-1 * var(--last-reading-row-gap))
-      calc(-1 * var(--last-reading-padding-inline));
-    background:
-      linear-gradient(to right, transparent 75%, var(--color-surface)),
-      linear-gradient(
-        to bottom,
-        var(--color-primary-soft) 40%,
-        var(--color-surface)
-      );
-    content: "";
-    pointer-events: none;
-  }
-
-  :where(.root) :global(.last-reading-layout.is-without-comment::before) {
-    margin-bottom: calc(-1 * var(--last-reading-padding-block));
-  }
-
-  @container last-reading (width >= 480px) {
-    :where(.root) :global(.last-reading-layout) {
-      grid-template-columns: minmax(0, 1fr) auto auto auto;
-      grid-template-areas:
-        "reading polyps ephyrae action"
-        "comment comment comment comment";
-    }
-
-    :where(.root) :global(.last-reading-layout.is-without-comment) {
-      grid-template-areas: "reading polyps ephyrae action";
-    }
-  }
-
-  /* Wide cards read from the left with one regular gap; the comment keeps a
-     comfortable measure and the edit action stays at the far right. */
-  @container last-reading (width >= 760px) {
-    :where(.root) :global(.last-reading-layout) {
-      --last-reading-column-gap: var(--space-6);
-
-      grid-template-columns: auto auto auto minmax(0, 1fr) auto;
-      grid-template-areas: "reading polyps ephyrae comment action";
-      align-items: center;
-    }
-
-    :where(.root) :global(.last-reading-layout.is-without-comment) {
-      grid-template-columns: auto auto auto minmax(0, 1fr) auto;
-      grid-template-areas: "reading polyps ephyrae . action";
-    }
-
-    :where(.root) :global(.last-reading-layout::before),
-    :where(.root) :global(.last-reading-layout.is-without-comment::before) {
-      margin: calc(-1 * var(--last-reading-padding-block))
-        calc(-1 * var(--last-reading-column-gap))
-        calc(-1 * var(--last-reading-padding-block))
-        calc(-1 * var(--last-reading-padding-inline));
-      background: linear-gradient(
-        to right,
-        var(--color-primary-soft) 50%,
-        var(--color-surface)
-      );
-    }
+  :where(.root) :global(.last-reading-layout > .last-reading-heading) {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   :where(.root)
-    :global(.last-reading-card[data-layout="phone"] .last-reading-layout) {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-    grid-template-areas:
-      "reading reading action"
-      "polyps ephyrae ."
-      "comment comment comment";
-  }
-
-  :where(.root)
-    :global(
-      .last-reading-card[data-layout="phone"]
-        .last-reading-layout.is-without-comment
-    ) {
-    grid-template-areas:
-      "reading reading action"
-      "polyps ephyrae .";
-  }
-
-  /* When the comment wraps below the counts on desktop, a card without any
-     comment keeps an empty row of the comment's height, so the form below
-     never moves. Tablet and phone drop that row. */
-  @container last-reading (width < 760px) {
-    :where(.root)
-      :global(
-        .last-reading-card[data-layout="desktop"]
-          .last-reading-layout.is-without-comment::before
-      ) {
-      margin-bottom: calc(-1 * var(--last-reading-row-gap));
-    }
-
-    :where(.root)
-      :global(
-        .last-reading-card[data-layout="desktop"]
-          .last-reading-layout.is-without-comment::after
-      ) {
-      grid-column: 1 / -1;
-      block-size: calc(
-        2 *
-        var(--line-height-body) *
-        1em +
-        var(--space-1) +
-        var(--font-size-ui-078) *
-        var(--line-height-ui)
-      );
-      content: "";
-    }
-  }
-
-  @media (forced-colors: active) {
-    :where(.root) :global(.last-reading-layout::before) {
-      display: none;
-    }
+    :global(.last-reading-layout > .measurement-summary-edit-button) {
+    grid-column: -2;
+    grid-row: 1;
+    justify-self: end;
   }
 
   :where(.root) :global(.last-reading-heading) {
-    min-width: 0;
-    grid-area: reading;
+    line-height: var(--line-height-body);
   }
 
-  /* Counts read like the search suggestions: no tile, larger colored numbers,
-     neutral labels. A missing value keeps its dash in a neutral color. */
-  :where(.root) :global(.last-reading-card .metric) {
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    overflow-wrap: anywhere;
-    background: transparent;
-    border-radius: 0;
+  :where(.root) :global(.last-reading-card h2) {
+    margin: 0;
+    font-size: var(--font-size-ui-100);
+    font-style: italic;
+    line-height: inherit;
   }
 
-  :where(.root) :global(.last-reading-card .metric small) {
+  :where(.root) :global(.last-reading-heading > span) {
+    display: block;
+  }
+
+  /* "150 polypes": a larger number in its data color beside a neutral label,
+     on one baseline. The pair never wraps inside; the two counts wrap only
+     when even they do not fit. A missing value keeps its dash, neutral. */
+  :where(.root) :global(.last-reading-counts) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--last-reading-gap);
+  }
+
+  :where(.root) :global(.last-reading-count) {
+    margin: 0;
     color: var(--color-ink-soft);
-  }
-
-  :where(.root) :global(.last-reading-card .metric strong) {
-    font-size: var(--font-size-ui-175);
+    font-size: var(--font-size-ui-100);
     line-height: var(--line-height-compact);
+    white-space: nowrap;
   }
 
-  :where(.root) :global(.last-reading-count.is-polyps) {
-    grid-area: polyps;
-  }
-
-  :where(.root) :global(.last-reading-count.is-ephyrae) {
-    grid-area: ephyrae;
+  :where(.root) :global(.last-reading-count strong) {
+    font-size: var(--font-size-ui-175);
+    font-weight: var(--font-weight-bold);
   }
 
   :where(.root) :global(.last-reading-count.is-polyps strong) {
@@ -239,15 +134,20 @@
     color: var(--color-ink-soft);
   }
 
+  /* The comment keeps one line beside or under the counts and two on the
+     phone, after a thin separator. */
   :where(.root) :global(.last-reading-comment) {
-    min-width: 0;
-    max-inline-size: 100ch;
-    grid-area: comment;
+    --reading-comment-lines: 1;
+
+    /* The separator and its space add to the block's fixed height. */
+    box-sizing: content-box;
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--color-line);
   }
 
-  :where(.root) :global(.measurement-summary-edit-button) {
-    grid-area: action;
-    justify-self: end;
+  :where(.root)
+    :global(.last-reading-card[data-layout="phone"] .last-reading-comment) {
+    --reading-comment-lines: 2;
   }
 
   :where(.root) :global(.measurement-summary-edit-button.icon-button) {
@@ -267,48 +167,112 @@
     white-space: nowrap;
   }
 
-  /* Desktop lines the card up with the box header above: same padding, so
-     the reading starts under the header content and the edit button ends
-     under its last action, with a wider regular gap between the columns. */
-  :where(.root) :global(.last-reading-card[data-layout="desktop"]) {
-    --last-reading-padding-inline: var(--space-6);
+  /* Beside the counts: reading, counts, then the action at the far right;
+     the comment takes the second row. The lock note stands in for the
+     action, which a locked record does not offer. */
+  @container last-reading (width >= 560px) {
+    :where(.root)
+      :global(
+        .last-reading-card:not([data-layout="phone"]) .last-reading-layout
+      ) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    :where(.root)
+      :global(
+        .last-reading-card:not([data-layout="phone"])
+          .last-reading-layout
+          > :is(.last-reading-counts, .measurement-lock-note)
+      ) {
+      grid-row: 1;
+    }
+
+    :where(.root)
+      :global(
+        .last-reading-card:not([data-layout="phone"])
+          .last-reading-layout
+          > .last-reading-counts
+      ) {
+      grid-column: 2;
+    }
+
+    :where(.root)
+      :global(
+        .last-reading-card:not([data-layout="phone"])
+          .last-reading-layout
+          > .measurement-lock-note
+      ) {
+      grid-column: -2;
+      justify-self: end;
+      text-align: end;
+    }
   }
 
-  :where(.root)
-    :global(.last-reading-card[data-layout="desktop"] .last-reading-layout) {
-    --last-reading-column-gap: var(--space-8);
+  /* On desktop, a card without a comment keeps the comment row's height
+     (its separator, one text line and the meta line, as in
+     ReadingComment.module.css), so the form below never moves. */
+  @container last-reading (width >= 560px) and (width < 900px) {
+    :where(.root)
+      :global(
+        .last-reading-card[data-layout="desktop"]
+          .last-reading-layout.is-without-comment::after
+      ) {
+      grid-column: 1 / -1;
+      block-size: calc(
+        var(--space-3) +
+        1px +
+        var(--line-height-body) *
+        1em +
+        var(--space-1) +
+        var(--font-size-ui-086) *
+        var(--line-height-ui)
+      );
+      content: "";
+    }
   }
 
-  /* On one row, the labels, the reading title and the first comment line
-     share a baseline. The row keeps the comment's height with or without a
-     comment, so the card never changes height. */
-  @container last-reading (width >= 760px) {
+  /* One row: the comment sits between the counts and the action, after a
+     vertical separator. Every part keeps its own column, so the action stays
+     at the far right with or without a comment. */
+  @container last-reading (width >= 800px) {
+    :where(.root)
+      :global(.last-reading-card:not([data-layout]) .last-reading-layout) {
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+    }
+
+    :where(.root)
+      :global(
+        .last-reading-card:not([data-layout])
+          .last-reading-layout
+          > .last-reading-comment
+      ) {
+      grid-row: 1;
+      grid-column: 3;
+      padding-block-start: 0;
+      padding-inline-start: var(--last-reading-gap);
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--color-line);
+    }
+  }
+
+  @container last-reading (width >= 900px) {
     :where(.root)
       :global(.last-reading-card[data-layout="desktop"] .last-reading-layout) {
-      --reading-comment-align: start;
-      --reading-comment-items: first baseline;
-
-      /* Two comment lines and the meta line, as in ReadingComment.module.css. */
-      grid-template-rows: minmax(
-          calc(
-            2 *
-            var(--line-height-body) *
-            1em +
-            var(--space-1) +
-            var(--font-size-ui-078) *
-            var(--line-height-ui)
-          ),
-          auto
-        );
-      align-items: first baseline;
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
     }
 
     :where(.root)
       :global(
         .last-reading-card[data-layout="desktop"]
-          .measurement-summary-edit-button
+          .last-reading-layout
+          > .last-reading-comment
       ) {
-      align-self: center;
+      grid-row: 1;
+      grid-column: 3;
+      padding-block-start: 0;
+      padding-inline-start: var(--last-reading-gap);
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--color-line);
     }
   }
 
@@ -374,10 +338,10 @@
     line-height: var(--line-height-body-relaxed);
   }
 
-  /* The card's faint tint leaves the muted token under AA for small text. A
-     shorter measure keeps the reading column from pushing the comment away. */
+  /* In the card, the note keeps a short measure so the comment keeps room. */
   :where(.root) :global(.last-reading-card .measurement-lock-note) {
     max-width: 32ch;
+    margin: 0;
     color: var(--color-ink-soft);
   }
 
@@ -528,9 +492,6 @@
     :where(.root) :global(.box-page-grid) {
       grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
       gap: var(--space-3);
-    }
-    :where(.root) :global(.last-reading-card) {
-      --last-reading-padding: var(--space-4);
     }
     :where(.root) :global(.measurement-form-section),
     :where(.root) :global(.box-insights-section) {

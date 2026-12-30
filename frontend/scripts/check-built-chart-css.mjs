@@ -56,7 +56,13 @@ for (const [label, layer, selector, property, value] of [
     'stroke',
     'var(--color-danger)',
   ],
-  ['tooltip stacking', 'components', '.bio-trend-tooltip', 'z-index', '3'],
+  [
+    'tooltip stacking',
+    'components',
+    '.bio-trend-tooltip',
+    'z-index',
+    'var(--z-popover)',
+  ],
   [
     'zero-specificity series status',
     'components',
