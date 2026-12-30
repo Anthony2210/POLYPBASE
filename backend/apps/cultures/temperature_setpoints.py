@@ -21,12 +21,9 @@ from django.utils import timezone
 from apps.measurements.models import BiologicalMeasurement, DailyTemperature
 from apps.measurements.temperature_series import iso_week_bounds
 
-from .historical_location_transitions import (
-    ALREADY_REPRESENTED,
-    project_historical_transitions,
-    rule_applies,
-)
+from .historical_location_transitions import ALREADY_REPRESENTED
 from .models import Box, ThermalZone
+from .reconstructed_movement_reader import read_reconstructed_movements
 from .temperature_history import (
     confirmed_box_temperature_readings,
     historical_reading_stay,
@@ -142,10 +139,10 @@ def _historical_switches(box):
     move (``until``, exclusive) or, without one, until the stay's recorded end,
     which is the next recorded location change (``until`` is ``None``).
     """
-    if not rule_applies(box.organization_id) or box.merged_into_id is not None:
+    if box.merged_into_id is not None:
         return []
     return _switches_from_transitions(
-        project_historical_transitions(
+        read_reconstructed_movements(
             organization_id=box.organization_id, box_ids=[box.pk]
         )
     )
@@ -304,8 +301,7 @@ def box_setpoint_weeks(box):
     if not eligible:
         return []
     week_days = _confirmed_week_days(box, stays)
-    # A reconstructed move needs confirmed weeks; skip the projection without them.
-    switches = _historical_switches(box) if week_days else []
+    switches = _historical_switches(box)
     switch_zones = {}
     if switches:
         switch_zones = {
@@ -469,11 +465,7 @@ def overview_setpoint_weeks(
                 for reading in readings
             ),
         )
-        switches = (
-            _switches_from_transitions(transitions_by_box.get(box.pk, ()))
-            if week_days
-            else []
-        )
+        switches = _switches_from_transitions(transitions_by_box.get(box.pk, ()))
         switch_zone_ids.update(zone_id for switch in switches for zone_id in switch[3:])
         eligible_by_box[box.pk] = eligible
         switches_by_box[box.pk] = switches

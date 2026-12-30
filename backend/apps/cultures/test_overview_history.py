@@ -1252,12 +1252,12 @@ class OverviewHistoryTests(TestCase):
         self.get_overview(
             params=params
         )  # Initialize user preferences outside the budget.
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(21):
             small = self.get_overview(params=params)
         self.assertEqual(len(small["results"]), 2)
         self.assertEqual(sum(len(box["movements"]) for box in small["results"]), 2)
         # No records fall inside either recent window; period reads are skipped.
-        with self.assertNumQueries(18):
+        with self.assertNumQueries(19):
             small_windowed = self.get_overview()
         self.assertEqual(
             sum(len(box["movements"]) for box in small_windowed["results"]), 1
@@ -1290,11 +1290,11 @@ class OverviewHistoryTests(TestCase):
                     polyp_count=week,
                 )
 
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(21):
             large = self.get_overview(params=params)
         self.assertEqual(len(large["results"]), 8)
         self.assertEqual(sum(len(box["movements"]) for box in large["results"]), 20)
-        with self.assertNumQueries(18):
+        with self.assertNumQueries(19):
             large_windowed = self.get_overview()
         self.assertEqual(
             sum(len(box["movements"]) for box in large_windowed["results"]), 13

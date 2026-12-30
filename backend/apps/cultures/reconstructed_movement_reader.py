@@ -119,7 +119,9 @@ def read_reconstructed_movements_by_box(*, organization_ids, boxes):
     allowed_orgs = set(organization_ids)
     box_ids_by_org = defaultdict(list)
     for box in boxes:
-        if box.organization_id in allowed_orgs and box.merged_into_id is None:
+        # Both SQL paths enforce merged_into__isnull=True; avoid touching
+        # box.merged_into_id in Python when callers use .only(...) on Box.
+        if box.organization_id in allowed_orgs:
             box_ids_by_org[box.organization_id].append(box.pk)
     if not box_ids_by_org:
         return {}
@@ -180,4 +182,4 @@ def read_zone_history_rows(*, zone, direction=None):
                 zone,
                 direction,
             )
-        return projection.zone_history_rows(zone=zone, direction=direction)
+        return projection.project_zone_history_rows(zone=zone, direction=direction)

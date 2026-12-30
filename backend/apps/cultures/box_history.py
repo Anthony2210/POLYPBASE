@@ -18,10 +18,8 @@ from apps.audit.expressions import AuditBoxId
 from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement
 
-from .historical_location_transitions import (
-    project_historical_transitions,
-    project_starting_location,
-)
+from .historical_location_transitions import project_starting_location
+from .reconstructed_movement_reader import read_reconstructed_movements
 from .inactive_status_receipts import (
     effective_status_audits,
     repaired_last_tracked_on,
@@ -779,7 +777,7 @@ def _box_history(*, box, user):
             )
 
     events.sort(key=_event_order, reverse=True)
-    transitions = project_historical_transitions(
+    transitions = read_reconstructed_movements(
         organization_id=organization_id, box_ids=[box.pk]
     )
     for transition in transitions:
