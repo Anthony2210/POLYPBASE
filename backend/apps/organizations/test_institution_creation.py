@@ -425,7 +425,7 @@ class InstitutionCreationServiceTests(TestCase):
         self.assertEqual(row["action_code"], "institution_created")
         self.assertEqual(row["group"], "references")
         self.assertEqual(row["sentence_key"], "auditDescriptionOrganizationCreated")
-        self.assertEqual(row["person"], {"name": "Cora Creator"})
+        self.assertEqual(row["person"], {"name": "Cora Creator", "photo_url": None})
         self.assertNotIn(self.actor.email, json.dumps(payload))
         self.assertEqual(payload["people"], [{"name": "Cora Creator"}])
 
@@ -455,7 +455,7 @@ class InstitutionCreationServiceTests(TestCase):
         other_payload = other_response.json()
         self.assertEqual(
             other_payload["results"][0]["person"],
-            {"label_key": "auditPersonUnknownAuthor"},
+            {"label_key": "auditPersonUnknownAuthor", "photo_url": None},
         )
         self.assertNotIn(nameless.email, json.dumps(other_payload))
         self.assertNotIn(nameless.username, json.dumps(other_payload))
@@ -580,7 +580,10 @@ class InstitutionCreationServiceTests(TestCase):
         ).json()
         self.assertEqual(journal["total_count"], 1)
         self.assertEqual(journal["results"][0]["action_code"], "institution_created")
-        self.assertEqual(journal["results"][0]["person"], {"name": "Otto Operator"})
+        self.assertEqual(
+            journal["results"][0]["person"],
+            {"name": "Otto Operator", "photo_url": None},
+        )
 
         # Data health checks succeed cleanly on the new empty institution.
         report = run_data_health(organization_id=organization.pk)
