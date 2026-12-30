@@ -228,14 +228,14 @@
     }
 
     /* A long author name after the date shortens before the counts or the
-       comment lose room. */
+       comment lose room: half the card beside the counts, less on one row. */
     :where(.root)
       :global(
         .last-reading-card:not([data-layout="phone"])
           .last-reading-layout
           > .last-reading-heading
       ) {
-      max-inline-size: 30cqi;
+      max-inline-size: 50cqi;
     }
 
     :where(.root)
@@ -295,6 +295,15 @@
       :global(
         .last-reading-card:not([data-layout])
           .last-reading-layout
+          > .last-reading-heading
+      ) {
+      max-inline-size: 30cqi;
+    }
+
+    :where(.root)
+      :global(
+        .last-reading-card:not([data-layout])
+          .last-reading-layout
           > .last-reading-comment
       ) {
       grid-row: 1;
@@ -310,6 +319,15 @@
     :where(.root)
       :global(.last-reading-card[data-layout="desktop"] .last-reading-layout) {
       grid-template-columns: auto auto minmax(0, 1fr) auto;
+    }
+
+    :where(.root)
+      :global(
+        .last-reading-card[data-layout="desktop"]
+          .last-reading-layout
+          > .last-reading-heading
+      ) {
+      max-inline-size: 30cqi;
     }
 
     :where(.root)

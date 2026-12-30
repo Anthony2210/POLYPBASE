@@ -28,12 +28,14 @@
   /* The badge keeps its own column, so the text, the clamp and the meta line
      start at the same place whether the photo loads, fails or never comes. */
   .hasBadge {
+    --reading-comment-badge-size: calc(var(--space-8) + var(--space-1-5));
+
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: var(--space-3);
   }
 
   .badge {
-    --user-badge-size: calc(var(--space-8) + var(--space-1-5));
+    --user-badge-size: var(--reading-comment-badge-size);
     --user-badge-initials-size: var(--font-size-ui-086);
 
     grid-row: 1;
@@ -47,10 +49,12 @@
     align-content: start;
   }
 
-  /* No comment: the record's author alone, centred on the badge. */
+  /* No comment: the record's author alone. The line is as tall as the badge
+     and placed like it, so the name stays centred on the badge. */
   .authorOnly {
     min-width: 0;
     margin: 0;
+    line-height: var(--reading-comment-badge-size);
     overflow: hidden;
     align-self: var(--reading-comment-badge-align, center);
     color: var(--reading-comment-meta-ink, var(--color-muted));
