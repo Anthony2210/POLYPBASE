@@ -56,13 +56,15 @@ function isRemoved(change: StatusTimelineChange | undefined) {
  * mark when `pendingLabel` is null. A removed date is struck out and announced
  * as removed. The date row is reserved only when the timeline has a point of
  * change. A name cut short by a narrow bar shows in full in a tooltip, on
- * hover and on keyboard focus.
+ * hover and on keyboard focus. The compact variant puts the caption on the
+ * left of smaller bars, for dialogs that show two timelines.
  */
 export default function StatusTimeline({
   caption,
   timeline,
   pendingLabel,
   labels = 'status',
+  variant = 'default',
   t,
 }: {
   caption: string;
@@ -70,6 +72,7 @@ export default function StatusTimeline({
   /** Shown for a null change; defaults to a date still to choose. Null shows no mark. */
   pendingLabel?: string | null;
   labels?: 'status' | 'location';
+  variant?: 'default' | 'compact';
   t: Translator;
 }) {
   const pending =
@@ -81,7 +84,7 @@ export default function StatusTimeline({
     labels === 'location' && segment.status !== 'stopped';
 
   return (
-    <figure className={styles.timeline}>
+    <figure className={styles.timeline} data-variant={variant}>
       <figcaption className={styles.caption}>{caption}</figcaption>
       <div
         className={styles.track}
@@ -101,7 +104,11 @@ export default function StatusTimeline({
                   ? segment.location || '—'
                   : t(words[segment.status])
               }
-              location={named(segment) ? null : (segment.location ?? '')}
+              location={
+                named(segment) || (labels === 'location' && !segment.location)
+                  ? null
+                  : (segment.location ?? '')
+              }
             />
             {index < timeline.segments.length - 1 ? (
               <ChangeMark value={timeline.changes[index]} pending={pending} />
@@ -191,7 +198,7 @@ function SegmentBar({
       </span>
       {location !== null ? (
         <span ref={locationRef} className={styles.location} aria-hidden="true">
-          {location || ' '}
+          {location || '\u00a0'}
         </span>
       ) : null}
     </div>

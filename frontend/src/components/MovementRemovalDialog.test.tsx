@@ -821,6 +821,48 @@ describe('StatusTimeline locations', () => {
       />,
     );
 
+  it('keeps the default variant and its location line, and marks the compact one', () => {
+    const timeline = {
+      segments: [
+        { status: 'active' as const, location: 'Armoire 4' },
+        { status: 'stopped' as const },
+      ],
+      changes: ['2026-03-02'],
+    };
+    const { container, unmount } = render(
+      <StatusTimeline caption="Default" timeline={timeline} t={t} />,
+    );
+    const figure = container.querySelector('figure');
+    expect(figure?.dataset.variant).toBe('default');
+    // A status bar keeps an empty location line, as on main.
+    const bars = container.querySelectorAll('figure > div > div > div');
+    expect(bars[1].children).toHaveLength(2);
+    expect(bars[1].children[1].textContent).toBe(' ');
+    unmount();
+    const compact = render(
+      <StatusTimeline
+        caption="Compact"
+        timeline={timeline}
+        labels="location"
+        variant="compact"
+        t={t}
+      />,
+    );
+    expect(compact.container.querySelector('figure')?.dataset.variant).toBe(
+      'compact',
+    );
+    // In location mode a stopped bar has one line only.
+    const stopped = compact.container.querySelectorAll(
+      'figure > div > div > div',
+    )[1];
+    expect(stopped.children).toHaveLength(1);
+    expect(spoken('Compact')).toEqual([
+      'Armoire 4',
+      t('boxLifecycleRepairChangeOn').replace('{date}', day('2026-03-02')),
+      t('boxLifecycleRepairStopped'),
+    ]);
+  });
+
   it('makes a name cut short after a resize reachable by keyboard, and back', async () => {
     const label = resizableLabel('Étuve à très long nom');
     try {

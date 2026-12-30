@@ -245,6 +245,7 @@
   --dialog-width-species: 620px;
   --dialog-width-strain: 520px;
   --dialog-width-species-code: 460px;
+  --dialog-width-movement: 460px;
 
   --control-height-base: 44px;
   --control-height: var(--control-height-base);
