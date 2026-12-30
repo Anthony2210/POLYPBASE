@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { apiDelete, apiGet, apiPatch, apiPutBlob } from '../api/client';
+import { apiDelete, apiGet, apiPutBlob } from '../api/client';
 
 const PATH = '/api/profile/photo/';
 const requestOptions = {
@@ -8,15 +8,11 @@ const requestOptions = {
   cache: 'no-store',
 } as const;
 
-type PhotoResponse = { url: string | null; visible_to_colleagues: boolean };
+type PhotoResponse = { url: string | null };
 type PhotoState =
-  | { status: 'loading' | 'error'; url: null; visibleToColleagues: false }
-  | { status: 'ready'; url: string | null; visibleToColleagues: boolean };
-const loading: PhotoState = {
-  status: 'loading',
-  url: null,
-  visibleToColleagues: false,
-};
+  | { status: 'loading' | 'error'; url: null }
+  | { status: 'ready'; url: string | null };
+const loading: PhotoState = { status: 'loading', url: null };
 
 type AccountRequest = { userId: number; controller: AbortController };
 
@@ -36,23 +32,16 @@ export function useProfilePhoto(userId: number | null) {
     current.current = request;
     const { signal } = request.controller;
     void apiGet<PhotoResponse>(PATH, { ...requestOptions, signal }).then(
-      ({ url, visible_to_colleagues }) => {
+      ({ url }) => {
         if (!signal.aborted) {
-          setResult({
-            request,
-            photo: {
-              status: 'ready',
-              url,
-              visibleToColleagues: Boolean(url && visible_to_colleagues),
-            },
-          });
+          setResult({ request, photo: { status: 'ready', url } });
         }
       },
       () => {
         if (!signal.aborted) {
           setResult({
             request,
-            photo: { status: 'error', url: null, visibleToColleagues: false },
+            photo: { status: 'error', url: null },
           });
         }
       },
@@ -80,42 +69,16 @@ export function useProfilePhoto(userId: number | null) {
     const { signal } = request.controller;
     const options = { ...requestOptions, signal };
     let url: string | null = null;
-    let visibleToColleagues = false;
     if (jpeg) {
       const response = await apiPutBlob<PhotoResponse>(PATH, jpeg, options);
       url = response.url;
-      visibleToColleagues = Boolean(url && response.visible_to_colleagues);
     } else {
       await apiDelete<void>(PATH, options);
     }
     if (!signal.aborted) {
       setResult({
         request,
-        photo: { status: 'ready', url, visibleToColleagues },
-      });
-    }
-  }
-
-  async function changeVisibility(visibleToColleagues: boolean) {
-    const request = current.current;
-    if (!request || request.userId !== userId) return;
-    const { signal } = request.controller;
-    const options = { ...requestOptions, signal };
-    const response = await apiPatch<PhotoResponse>(
-      PATH,
-      { visible_to_colleagues: visibleToColleagues },
-      options,
-    );
-    if (!signal.aborted) {
-      setResult({
-        request,
-        photo: {
-          status: 'ready',
-          url: response.url,
-          visibleToColleagues: Boolean(
-            response.url && response.visible_to_colleagues,
-          ),
-        },
+        photo: { status: 'ready', url },
       });
     }
   }
@@ -123,7 +86,6 @@ export function useProfilePhoto(userId: number | null) {
   return {
     ...photo,
     changePhoto,
-    changeVisibility,
     retryPhoto: loadPhoto,
   };
 }
