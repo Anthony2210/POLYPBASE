@@ -666,6 +666,16 @@ class BoxLocalIdAliasMigrationTests(DisposablePostgresFlushMixin, TransactionTes
         HistoricalBox.objects.filter(pk=conflict.pk).update(
             previous_global_code="ambiguous"
         )
+        # cultures.0039 will not restore the global resolver while two
+        # institutions claim "ambiguous" (a previous code here, a current code
+        # there). Give the foreign box another code to reach 0022.
+        with self.assertRaisesMessage(
+            IrreversibleError, "code 'ambiguous' is claimed by 2 institutions"
+        ):
+            MigrationExecutor(connection).migrate(before)
+        HistoricalBox.objects.filter(
+            organization=foreign, global_code="ambiguous"
+        ).update(global_code="foreign-ambiguous")
         MigrationExecutor(connection).migrate(before)
         self.assertNotIn(
             "cultures_boxlocalidalias", connection.introspection.table_names()

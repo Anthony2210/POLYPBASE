@@ -1277,6 +1277,52 @@ def refuse_lossy_reverse(apps, schema_editor):
                 f"value {duplicate[field_name]!r} is shared by {duplicate['row_count']} rows "
                 "across institutions."
             )
+    _refuse_local_id_claimed_by_two_institutions(schema_editor)
+
+
+# Every Local ID claim the pre-0039 global resolver reads, with its institution.
+# The resolver matches codes by exact string equality and ignores empty codes;
+# GROUP BY compares the same way (SQLite BINARY, PostgreSQL deterministic
+# collation). An alias counts for its own institution and for its box's.
+_LOCAL_ID_CLAIMS_SQL = """
+SELECT claim.code, COUNT(DISTINCT claim.organization_id)
+FROM (
+    SELECT global_code AS code, organization_id FROM cultures_box
+    UNION ALL
+    SELECT previous_global_code, organization_id FROM cultures_box
+        WHERE previous_global_code IS NOT NULL
+    UNION ALL
+    SELECT code, organization_id FROM cultures_boxlocalidalias
+    UNION ALL
+    SELECT alias.code, box.organization_id
+        FROM cultures_boxlocalidalias alias
+        JOIN cultures_box box ON box.id = alias.box_id
+) claim
+WHERE claim.code IS NOT NULL AND claim.code <> ''
+GROUP BY claim.code
+HAVING COUNT(DISTINCT claim.organization_id) > 1
+ORDER BY claim.code
+LIMIT 1
+"""
+
+
+def _refuse_local_id_claimed_by_two_institutions(schema_editor):
+    """Refuse when two institutions claim one code under any claim kind.
+
+    The per-column checks miss a code kept as an alias or previous code in one
+    institution and used as a current code in another. After the rollback the
+    global resolver would see two claims and resolve neither. Several claims
+    inside one institution are left as they are.
+    """
+    with schema_editor.connection.cursor() as cursor:
+        cursor.execute(_LOCAL_ID_CLAIMS_SQL)
+        shared = cursor.fetchone()
+    if shared is not None:
+        raise IrreversibleError(
+            "Cannot restore global Local ID resolution: code "
+            f"{shared[0]!r} is claimed by {shared[1]} institutions as a current "
+            "code, previous code or Local ID alias. Nothing was changed."
+        )
 
 
 class Migration(migrations.Migration):

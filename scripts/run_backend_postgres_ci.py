@@ -340,6 +340,22 @@ CODE_NAMESPACES_REQUIRED = {
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
     "test_reverse_refused_when_two_institutions_share_codes",
     f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_refused_for_shared_current_and_current_claim",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_refused_for_shared_current_and_previous_claim",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_refused_for_shared_current_and_alias_claim",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_refused_for_shared_previous_and_previous_claim",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_refused_for_shared_previous_and_alias_claim",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_refused_for_shared_alias_and_alias_claim",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_allows_several_claims_inside_one_institution",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
+    "test_reverse_allows_distinct_claims_in_two_institutions",
+    f"{CODE_NAMESPACES_LABELS[0]}.PerInstitutionCodeNamespacesMigrationTests."
     "test_0037_donation_steps_survive_0039_forward_and_reverse",
     f"{CODE_NAMESPACES_LABELS[0]}.SharedBoxCodeDonationRepairHistorySearchTests."
     "test_donation_repair_history_and_search_touch_only_their_own_box",

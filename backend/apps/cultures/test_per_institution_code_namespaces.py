@@ -72,6 +72,7 @@ from .models import (
     Box,
     BoxCodeNamespace,
     BoxDonationProposal,
+    BoxLocalIdAlias,
     BoxLocation,
     BoxOwnershipEpisode,
     GlobalBoxIdentity,
@@ -948,6 +949,130 @@ class PerInstitutionCodeNamespacesMigrationTests(
         # Rows remain intact after refused rollback.
         self.assertEqual(Box.objects.filter(global_code="REV-LAB-1.001").count(), 2)
         self.assertEqual(Strain.objects.filter(code="REV-LAB-1").count(), 2)
+
+    # Each kind of Local ID claim the pre-0039 global resolver reads.
+    CLAIM_KINDS = ("current", "previous", "alias")
+    SHARED_CLAIM = "CLAIM-SHARED"
+
+    def _claim_fixture(self):
+        species = Species.objects.create(scientific_name="Claimia testa")
+        strains = {}
+        for name in ("A", "B"):
+            org = Organization.objects.create(
+                name=f"Claim {name}", slug=f"claim-{name.lower()}"
+            )
+            strains[name] = Strain.objects.create(
+                organization=org, species=species, code=f"CLM-LAB-{name}"
+            )
+        return strains
+
+    def _claim(self, strain, kind, code, number):
+        """Give one new box of ``strain`` a claim of ``kind`` on ``code``."""
+        own_code = f"{strain.code}.{number:03}"
+        box = Box.objects.create(
+            organization=strain.organization,
+            strain=strain,
+            global_code=code if kind == "current" else own_code,
+            previous_global_code=code if kind == "previous" else "",
+            box_number=f"{number:03}",
+        )
+        if kind == "alias":
+            with transaction.atomic():
+                register_box_local_id_alias(
+                    box=box, code=code, organization_id=box.organization_id
+                )
+        return box
+
+    def _reverse_state(self):
+        applied = MigrationExecutor(connection).loader.applied_migrations
+        return {
+            "applied": sorted(
+                key for key in applied if key[0] in ("cultures", "taxonomy")
+            ),
+            "boxes": list(Box.objects.order_by("pk").values()),
+            "aliases": list(BoxLocalIdAlias.objects.order_by("pk").values()),
+            "namespaces": list(BoxCodeNamespace.objects.order_by("pk").values()),
+            "strains": list(Strain.objects.order_by("pk").values()),
+        }
+
+    def _assert_shared_claim_refused(self, first, second):
+        strains = self._claim_fixture()
+        self._claim(strains["A"], first, self.SHARED_CLAIM, 1)
+        self._claim(strains["B"], second, self.SHARED_CLAIM, 1)
+        before = self._reverse_state()
+        self.assertIn(AFTER_CULTURES, before["applied"])
+        single_column = first == second and first != "previous"
+        # current/current and alias/alias also break a single-column unique
+        # constraint; every other pair is seen only by the claim check.
+        message = (
+            "Cannot restore global uniqueness"
+            if single_column
+            else f"code {self.SHARED_CLAIM!r} is claimed by 2 institutions"
+        )
+        for rollback in (
+            lambda: self.migrate_to(cultures=BEFORE_CULTURES),
+            lambda: call_command(
+                "migrate", *BEFORE_CULTURES, verbosity=0, interactive=False
+            ),
+        ):
+            with self.assertRaisesMessage(IrreversibleError, message):
+                rollback()
+            self.assertEqual(self._reverse_state(), before)
+
+    def _shared_claim_test(first, second):
+        def test(self):
+            self._assert_shared_claim_refused(first, second)
+
+        test.__name__ = f"test_reverse_refused_for_shared_{first}_and_{second}_claim"
+        return test
+
+    for _index, _first in enumerate(CLAIM_KINDS):
+        for _second in CLAIM_KINDS[_index:]:
+            _test = _shared_claim_test(_first, _second)
+            locals()[_test.__name__] = _test
+    del _index, _first, _second, _test, _shared_claim_test
+
+    def test_reverse_allows_several_claims_inside_one_institution(self):
+        strains = self._claim_fixture()
+        # One institution claims the code three times, all reaching one box:
+        # the canonical current code, and a merged donor's previous code and
+        # alias. Institution B holds unrelated, distinct codes.
+        canonical = self._claim(strains["A"], "current", self.SHARED_CLAIM, 1)
+        donor = self._claim(strains["A"], "current", "CLM-LAB-A.002", 2)
+        Box.objects.filter(pk=donor.pk).update(
+            merged_into=canonical,
+            status="inactive",
+            previous_global_code=self.SHARED_CLAIM,
+        )
+        donor.refresh_from_db()
+        with transaction.atomic():
+            register_box_local_id_alias(
+                box=donor, code=self.SHARED_CLAIM, organization_id=donor.organization_id
+            )
+        self._claim(strains["B"], "previous", "CLAIM-B-OLD", 1)
+        self._claim(strains["B"], "alias", "CLAIM-B-ALIAS", 2)
+        before = self._reverse_state()
+
+        self.migrate_to(cultures=BEFORE_CULTURES)
+        self.assertNotIn(
+            AFTER_CULTURES, MigrationExecutor(connection).loader.applied_migrations
+        )
+        self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertEqual(self._reverse_state(), before)
+
+    def test_reverse_allows_distinct_claims_in_two_institutions(self):
+        strains = self._claim_fixture()
+        for number, kind in enumerate(self.CLAIM_KINDS, start=1):
+            self._claim(strains["A"], kind, f"CLAIM-A-{kind}", number)
+            self._claim(strains["B"], kind, f"CLAIM-B-{kind}", number)
+        before = self._reverse_state()
+
+        call_command("migrate", *BEFORE_CULTURES, verbosity=0, interactive=False)
+        self.assertNotIn(
+            AFTER_CULTURES, MigrationExecutor(connection).loader.applied_migrations
+        )
+        self.migrate_to(cultures=AFTER_CULTURES)
+        self.assertEqual(self._reverse_state(), before)
 
     def _seed_donation_steps(self, apps):
         """Create accepted, given and not-received (returned) 0037 proposals."""
