@@ -184,6 +184,7 @@ function loadSection(force = () => undefined) {
     './MemberTable.module.css': { default: { root: 'member-table-root' } },
     './AdminSection.module.css': { default: { root: 'admin-section-root' } },
     './AdminForm.module.css': { default: { root: 'admin-form-root' } },
+    './ConfirmActionModal.module.css': { default: { root: 'confirm-root' } },
     './LabConfigurationAdminSection.module.css': {
       default: {
         root: 'lab-configuration-root',
@@ -620,10 +621,10 @@ test('the delete dialog names the location, states its active boxes and checks f
   assert.equal(dialog.role, 'dialog');
   assert.equal(dialog['aria-modal'], 'true');
   assert.equal(dialog['aria-busy'], 'true');
-  assert.match(
-    html,
-    /^<div data-portal=""><div class="modal-backdrop confirm-action-backdrop" role="presentation">/,
-  );
+  const [portal, backdrop] = tags(html, 'div');
+  assert.equal(portal['data-portal'], '');
+  assert.equal(backdrop.role, 'presentation');
+  assert.ok(backdrop.class.split(' ').includes('confirm-action-backdrop'));
   const heading = html.match(/<h2 id="([^"]+)">([^<]+)<\/h2>/);
   assert.deepEqual(
     [heading?.[1], heading?.[2]],

@@ -1,0 +1,208 @@
+@layer components {
+  :where(.root):global(.box-lifecycle-modal) {
+    width: min(620px, 100%);
+    overflow: auto;
+  }
+
+  :where(.root) :global(.box-lifecycle-heading) {
+    display: flex;
+    min-height: 72px;
+    padding: var(--space-4) var(--space-5);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  :where(.root) :global(.box-lifecycle-heading :is(span, h2)) {
+    margin: 0;
+  }
+
+  :where(.root) :global(.box-lifecycle-heading span) {
+    display: block;
+    margin-bottom: var(--space-half);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+    font-weight: 760;
+  }
+
+  :where(.root) :global(.box-lifecycle-heading h2) {
+    font-size: var(--font-size-ui-120);
+    font-style: italic;
+  }
+
+  :where(.root) :global(.box-lifecycle-heading > button) {
+    display: grid;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+    place-items: center;
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-circle);
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.box-lifecycle-form) {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+  }
+
+  :where(.root) :global(.box-lifecycle-identity) {
+    display: flex;
+    min-width: 0;
+    padding: var(--space-3);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    background: var(--color-surface-info);
+    border-left: 3px solid var(--color-primary);
+  }
+
+  :where(.root) :global(.box-lifecycle-identity span) {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-half);
+  }
+
+  :where(.root) :global(.box-lifecycle-identity strong) {
+    color: var(--color-primary-hover);
+    font-style: italic;
+  }
+
+  :where(.root) :global(.box-lifecycle-identity small),
+  :where(.root) :global(.box-lifecycle-identity em) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-076);
+  }
+
+  :where(.root) :global(.box-lifecycle-identity em) {
+    flex: 0 0 auto;
+    font-style: normal;
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  :where(.root) :global(.box-lifecycle-status-choice) {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    border: 0;
+  }
+
+  :where(.root) :global(.box-lifecycle-status-choice legend) {
+    grid-column: 1 / -1;
+  }
+
+  :where(.root) :global(.box-lifecycle-status-choice label) {
+    display: flex;
+    min-height: var(--control-height);
+    padding: 0 var(--space-3);
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-ink-soft);
+    font-weight: var(--font-weight-bold-strong);
+    background: var(--color-surface);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.box-lifecycle-status-choice label.is-selected) {
+    color: var(--color-primary-hover);
+    background: var(--color-primary-faint);
+    border-color: var(--color-primary);
+    box-shadow: inset 0 -2px 0 var(--color-primary);
+  }
+
+  :where(.root) :global(.box-lifecycle-warning) {
+    display: grid;
+    padding: var(--space-3);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-2);
+    color: var(--color-warning);
+    background: var(--color-warning-soft);
+    border-left: 3px solid var(--color-warning);
+  }
+
+  :where(.root) :global(.box-lifecycle-warning p) {
+    margin: 0;
+    font-size: var(--font-size-ui-080);
+    line-height: var(--line-height-body-relaxed);
+  }
+
+  :where(.root) :global(.box-lifecycle-history-check) {
+    display: grid;
+    padding: var(--space-3);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  :where(.root) :global(.box-lifecycle-history-check span) {
+    display: grid;
+    gap: var(--space-half);
+  }
+
+  :where(.root) :global(.box-lifecycle-history-check small) {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+    line-height: var(--line-height-body);
+  }
+
+  :where(.root) :global(.box-lifecycle-error) {
+    margin: 0;
+  }
+
+  :where(.root) :global(.box-lifecycle-actions) {
+    display: flex;
+    padding-top: var(--space-2);
+    justify-content: flex-end;
+    gap: var(--space-2);
+    border-top: 1px solid var(--color-line-soft);
+  }
+
+  :where(.root) :global(.box-lifecycle-actions .primary-button.is-danger) {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+  }
+
+  :where(.root) :global(.box-lifecycle-actions button:disabled),
+  :where(.root) :global(.box-lifecycle-heading button:disabled) {
+    opacity: 0.52;
+    cursor: not-allowed;
+  }
+
+  :where(.root) :global(.box-lifecycle-heading > button:hover:not(:disabled)) {
+    color: var(--color-primary-hover);
+    border-color: var(--color-primary);
+  }
+
+  @media (max-width: 559px) {
+    :where(.root) :global(.box-lifecycle-form),
+    :where(.root) :global(.box-lifecycle-heading) {
+      padding: var(--space-4);
+    }
+
+    :where(.root) :global(.box-lifecycle-status-choice) {
+      grid-template-columns: 1fr;
+    }
+
+    :where(.root) :global(.box-lifecycle-actions) {
+      flex-direction: column-reverse;
+    }
+
+    :where(.root) :global(.box-lifecycle-actions button) {
+      width: 100%;
+    }
+  }
+}

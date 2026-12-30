@@ -719,21 +719,6 @@
       "source_sha256": "7ccfc58ba9b765786cbf76750c234147f1756fd8c8ac09dd9586949a1e1e33c1"
     }
   },
-  "speciesDetailBox": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "93e5402fe157c2bad719d8ee1e58091b77fb7ec672f666e85f838cd087c3791e",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "93e5402fe157c2bad719d8ee1e58091b77fb7ec672f666e85f838cd087c3791e"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "26f8567f2569182294c3fa5b9f9cb2270b554eef628b4c149cf82a42888ff4ae"
-    }
-  },
   "speciesDetailCode": {
     "fr": {
       "status": "validated",
@@ -822,21 +807,6 @@
     "ja": {
       "status": "ai",
       "source_sha256": "10de84d1b88f364fcf9315639a8971cbea3343f2515ceea1699e978a17871988"
-    }
-  },
-  "speciesDetailIdentification": {
-    "fr": {
-      "status": "validated",
-      "source_sha256": "4663f08b4396f4024db42739e6cf5d6ce6ef802d642b5db1f44c73a030f01ff7",
-      "reviewer": "french-reviewer"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "4663f08b4396f4024db42739e6cf5d6ce6ef802d642b5db1f44c73a030f01ff7"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "05b9e1638d3a4e34ec1d07e173fa5a5900d370b1cfcac587e6bf5a3a1715bcd3"
     }
   },
   "speciesDetailLoadError": {
@@ -1049,32 +1019,32 @@
       "source_sha256": "2622958e2b4dcc9869fae86aa4f9f460cf579b445c2392f4495e82334b81f71a"
     }
   },
-  "speciesPageActiveOne": {
+  "speciesPageEditName": {
     "fr": {
       "status": "ai",
-      "source_sha256": "236c95c7c7b0da626796483633ee8e4b2df41916cf35538acae5790533d61484"
+      "source_sha256": "983facff538bc2240416bf0720cc912bfa36e62e8d4cf32639d0f20884b4cc42"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "236c95c7c7b0da626796483633ee8e4b2df41916cf35538acae5790533d61484"
+      "source_sha256": "983facff538bc2240416bf0720cc912bfa36e62e8d4cf32639d0f20884b4cc42"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "3e1416cadac8604b128bd1782967204a34ec3464afb7ffd9e75d2a6084f97965"
+      "source_sha256": "308b88fcc3dffe504d196e7e9d5e1e30563df75511cb09d41513625ad00c93ec"
     }
   },
-  "speciesPageActiveOther": {
+  "speciesPageInactiveBoxes": {
     "fr": {
       "status": "ai",
-      "source_sha256": "d5e49dc62c0b81f43583cc9fb3cd75e6fdbf159316155a38c390fad1c5739a4b"
+      "source_sha256": "5fcaaf3a835ae899be2d5755bbaf42cb8703db075e1fdcefb482d1470e33195d"
     },
     "en": {
       "status": "ai",
-      "source_sha256": "d5e49dc62c0b81f43583cc9fb3cd75e6fdbf159316155a38c390fad1c5739a4b"
+      "source_sha256": "5fcaaf3a835ae899be2d5755bbaf42cb8703db075e1fdcefb482d1470e33195d"
     },
     "ja": {
       "status": "ai",
-      "source_sha256": "3e1416cadac8604b128bd1782967204a34ec3464afb7ffd9e75d2a6084f97965"
+      "source_sha256": "0c4211f8a79e3e33452b7b07988078c87af15d4f82873b284172a66e1bb18250"
     }
   },
   "speciesPreviousNames": {

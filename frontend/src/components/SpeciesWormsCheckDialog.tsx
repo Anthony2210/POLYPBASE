@@ -52,6 +52,7 @@ export default function SpeciesWormsCheckDialog({
   onClose,
   onApplied,
   onReload,
+  onOpenCodeChange,
 }: {
   profileId: number;
   t: Translator;
@@ -59,6 +60,11 @@ export default function SpeciesWormsCheckDialog({
   // The name changed: the caller rereads the species when the dialog closes.
   onApplied: (profile: InstitutionSpecies) => void;
   onReload: () => void;
+  // Optional desktop-admin handoff to preview a suggested AAA code change.
+  onOpenCodeChange?: (
+    profile: InstitutionSpecies,
+    proposedCode: string,
+  ) => void;
 }) {
   const [state, setState] = useState<DialogState>({ status: 'checking' });
   const applied = state.status === 'applied' ? state.applied : null;
@@ -297,19 +303,35 @@ export default function SpeciesWormsCheckDialog({
                     })}
                   </p>
                   {suggestion ? (
-                    <p>
-                      {fillTemplate(
-                        t(
-                          suggestion.feasible
-                            ? 'speciesWormsCodeSuggestion'
-                            : 'speciesWormsCodeSuggestionBlocked',
-                        ),
-                        {
-                          code: suggestion.current_code,
-                          proposed: suggestion.proposed_code,
-                        },
-                      )}
-                    </p>
+                    <>
+                      <p>
+                        {fillTemplate(
+                          t(
+                            suggestion.feasible
+                              ? 'speciesWormsCodeSuggestion'
+                              : 'speciesWormsCodeSuggestionBlocked',
+                          ),
+                          {
+                            code: suggestion.current_code,
+                            proposed: suggestion.proposed_code,
+                          },
+                        )}
+                      </p>
+                      {onOpenCodeChange ? (
+                        <button
+                          className={`secondary-button ${styles.suggestionAction}`}
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            onOpenCodeChange(applied, suggestion.proposed_code)
+                          }
+                        >
+                          {fillTemplate(t('speciesCodeChangeWormsAction'), {
+                            code: suggestion.proposed_code,
+                          })}
+                        </button>
+                      ) : null}
+                    </>
                   ) : null}
                 </div>
               ) : null}

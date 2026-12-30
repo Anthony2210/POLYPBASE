@@ -500,3 +500,106 @@ class SpeciesCodeChangeApplyAPITests(SpeciesCodeChangePreviewBase):
         self.assertEqual(AuditLog.objects.count(), audits_before)
         self.assertEqual(BoxLocalIdAlias.objects.count(), aliases_before)
         self.assertFalse(SpeciesCodeChangeRequest.objects.exists())
+
+    def test_reverting_to_old_code_is_blocked_when_strains_or_boxes_were_renamed(self):
+        self.client.force_login(self.admin)
+
+        # 1. With a renamed strain and box, reverting AUR -> AAU is blocked by
+        # both box_namespace_reserved and box_local_id_historically_reserved.
+        forward = self.fetch_preview("AUR")
+        self.assertTrue(forward["feasible"])
+        applied = self.post_apply(
+            {
+                "request_id": str(uuid.uuid4()),
+                "proposed_code": "AUR",
+                "expected_plan_fingerprint": forward["plan_fingerprint"],
+            }
+        )
+        self.assertEqual(applied.status_code, 201, applied.content)
+
+        revert_preview = self.fetch_preview("AAU")
+        self.assertFalse(revert_preview["feasible"])
+        preview_blocker_codes = {b["code"] for b in revert_preview["blockers"]}
+        self.assertIn("box_namespace_reserved", preview_blocker_codes)
+        self.assertIn("box_local_id_historically_reserved", preview_blocker_codes)
+
+        revert_apply = self.post_apply(
+            {
+                "request_id": str(uuid.uuid4()),
+                "proposed_code": "AAU",
+                "expected_plan_fingerprint": revert_preview["plan_fingerprint"],
+            }
+        )
+        self.assertEqual(revert_apply.status_code, 409, revert_apply.content)
+        self.assertEqual(revert_apply.json()["code"], "species_code_change_blocked")
+        apply_blocker_codes = {b["code"] for b in revert_apply.json()["blockers"]}
+        self.assertIn("box_namespace_reserved", apply_blocker_codes)
+        self.assertIn("box_local_id_historically_reserved", apply_blocker_codes)
+        self.aaa.refresh_from_db()
+        self.assertEqual(self.aaa.code, "AUR")
+
+        # 2. With a renamed strain and no boxes, reverting is still blocked by
+        # box_namespace_reserved.
+        strain_only_species = Species.objects.create(scientific_name="Rhizostoma pulmo")
+        strain_only_profile = InstitutionSpecies.objects.create(
+            organization=self.a,
+            species=strain_only_species,
+            scientific_name="Rhizostoma pulmo",
+        )
+        OrganizationSpeciesCode.objects.create(
+            organization=self.a, species=strain_only_species, code="RPU"
+        )
+        self.owned_strain("RPU-BRE-1", species=strain_only_species)
+        strain_only_forward = self.fetch_preview(
+            "RHP", profile_pk=strain_only_profile.pk
+        )
+        self.assertTrue(strain_only_forward["feasible"])
+        self.assertEqual(
+            self.post_apply(
+                {
+                    "request_id": str(uuid.uuid4()),
+                    "proposed_code": "RHP",
+                    "expected_plan_fingerprint": strain_only_forward[
+                        "plan_fingerprint"
+                    ],
+                },
+                profile_pk=strain_only_profile.pk,
+            ).status_code,
+            201,
+        )
+        strain_only_revert = self.fetch_preview(
+            "RPU", profile_pk=strain_only_profile.pk
+        )
+        self.assertFalse(strain_only_revert["feasible"])
+        self.assertIn(
+            "box_namespace_reserved",
+            {b["code"] for b in strain_only_revert["blockers"]},
+        )
+
+        # 3. With 0 strains and 0 boxes, no reservation is written so reverting
+        # remains feasible.
+        empty_species = Species.objects.create(scientific_name="Chrysaora hysoscella")
+        empty_profile = InstitutionSpecies.objects.create(
+            organization=self.a,
+            species=empty_species,
+            scientific_name="Chrysaora hysoscella",
+        )
+        OrganizationSpeciesCode.objects.create(
+            organization=self.a, species=empty_species, code="CHY"
+        )
+        empty_forward = self.fetch_preview("CHR", profile_pk=empty_profile.pk)
+        self.assertTrue(empty_forward["feasible"])
+        self.assertEqual(
+            self.post_apply(
+                {
+                    "request_id": str(uuid.uuid4()),
+                    "proposed_code": "CHR",
+                    "expected_plan_fingerprint": empty_forward["plan_fingerprint"],
+                },
+                profile_pk=empty_profile.pk,
+            ).status_code,
+            201,
+        )
+        empty_revert = self.fetch_preview("CHY", profile_pk=empty_profile.pk)
+        self.assertTrue(empty_revert["feasible"])
+        self.assertEqual(empty_revert["blockers"], [])

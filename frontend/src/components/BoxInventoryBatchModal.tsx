@@ -9,6 +9,8 @@ import type {
   BoxInventorySelectionItem,
 } from '../types';
 import styles from './BoxInventoryBatchModal.module.css';
+import lifecycleStyles from './BoxLifecycleModal.module.css';
+import surfaceStyles from './DialogSurface.module.css';
 import ModalPortal from './ModalPortal';
 
 export type BoxInventoryBatchAction = 'active' | 'inactive';
@@ -62,7 +64,7 @@ export default function BoxInventoryBatchModal({
           ref={dialogRef}
           tabIndex={-1}
           aria-busy={isBusy}
-          className={`box-inventory-batch-modal ${styles.root}`}
+          className={`box-inventory-batch-modal ${surfaceStyles.root} ${lifecycleStyles.root} ${styles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="box-inventory-batch-title"

@@ -172,6 +172,7 @@ import {
   getProfileLabels,
 } from './utils/presentationLabels';
 import type { QrLabelItem } from './utils/qrLabels';
+import type { SpeciesCodeChangeApplied } from './utils/speciesCodeChange';
 import type { BoxDetailsPayload } from './utils/boxDetailsEdit';
 import { isBoxLocationChangedError } from './utils/boxErrors';
 import type {
@@ -2214,6 +2215,42 @@ export default function App() {
     goBack(ADMIN_SECTION_PATHS.species);
   }
 
+  function handleSpeciesCodeChanged(applied: SpeciesCodeChangeApplied) {
+    const generation = organizationRequestGenerationRef.current;
+    const renamedBoxes = new Map(
+      applied.boxes.map((box) => [box.id, box.new_local_id]),
+    );
+    for (const boxId of renamedBoxes.keys()) {
+      invalidateBoxDetail(boxId, generation);
+    }
+    invalidateInFlightGet('/api/export-options/', activeOrganizationId);
+    invalidateInFlightGet(OVERVIEW_PATH, activeOrganizationId);
+    setData((current) => {
+      const nextBoxDetails = { ...current.boxDetails };
+      for (const boxId of renamedBoxes.keys()) {
+        delete nextBoxDetails[boxId];
+      }
+      return {
+        ...current,
+        boxes: [],
+        boxDetails: nextBoxDetails,
+        overview: null,
+        exportOptions: null,
+      };
+    });
+    setQrLabelSelection((current) =>
+      current.map((item) => {
+        const nextCode = renamedBoxes.get(item.id);
+        return nextCode ? { ...item, globalCode: nextCode } : item;
+      }),
+    );
+    setRouteCollection(null);
+    setRouteCollectionAttempt((attempt) => attempt + 1);
+    setAdminSpeciesBoxVersion((version) => version + 1);
+    resetBoxCollection();
+    void requestBoxCollection({ force: true });
+  }
+
   async function confirmQrLabelsPrinted(boxIds: number[], requestId: string) {
     try {
       await apiPost('/api/boxes/labels/printed/', {
@@ -4183,6 +4220,7 @@ export default function App() {
                         ? (strainId) => setSpeciesBoxStrainId(strainId)
                         : undefined
                     }
+                    onSpeciesCodeChanged={handleSpeciesCodeChanged}
                     onBack={closeSpeciesPage}
                     t={t}
                   />
@@ -4416,6 +4454,7 @@ export default function App() {
                     onCreateBoxForStrain={
                       canCreateBox ? setAdminBoxStrainId : undefined
                     }
+                    onSpeciesCodeChanged={handleSpeciesCodeChanged}
                     t={t}
                     zones={data.zones}
                   />

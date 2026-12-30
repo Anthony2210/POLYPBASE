@@ -14,6 +14,8 @@ import type {
   ThermalZone,
 } from '../types';
 import BoxDialogIdentity from './BoxDialogIdentity';
+import styles from './BoxLifecycleModal.module.css';
+import surfaceStyles from './DialogSurface.module.css';
 import ModalPortal from './ModalPortal';
 
 export type BoxLifecycleAction =
@@ -208,7 +210,7 @@ export default function BoxLifecycleModal({
           ref={dialogRef}
           tabIndex={-1}
           aria-busy={isBusy}
-          className="box-lifecycle-modal"
+          className={`box-lifecycle-modal ${surfaceStyles.root} ${styles.root}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="box-lifecycle-title"

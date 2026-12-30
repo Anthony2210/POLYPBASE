@@ -49,6 +49,7 @@ import { RowActionMenu } from './RowActionMenu';
 import memberTableStyles from './MemberTable.module.css';
 import sectionStyles from './AdminSection.module.css';
 import adminFormStyles from './AdminForm.module.css';
+import confirmStyles from './ConfirmActionModal.module.css';
 import styles from './LabConfigurationAdminSection.module.css';
 
 async function readLocationBlocks(signal: AbortSignal) {
@@ -1031,7 +1032,7 @@ export function LabLocationDeleteDialog({
   return (
     <ModalPortal>
       <div
-        className="modal-backdrop confirm-action-backdrop"
+        className={`modal-backdrop confirm-action-backdrop ${confirmStyles.root}`}
         role="presentation"
         onMouseDown={close}
       >
