@@ -62,6 +62,7 @@ function loadTrendChart(reactOverrides = {}) {
       jsxs: chartJsx,
       Fragment: Symbol('Fragment'),
     },
+    'react-dom': { createPortal: (node) => node },
     'd3-scale': scales,
     'd3-shape': shapes,
     '../utils/userIdentity': loadModule('../src/utils/userIdentity.ts'),

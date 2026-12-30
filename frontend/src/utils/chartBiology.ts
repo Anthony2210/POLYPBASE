@@ -297,3 +297,319 @@ export function toggleChartSeries(
     return current;
   return { ...current, [series]: !current[series] };
 }
+
+export type ChartReadingLabelBounds = {
+  /** Visible horizontal band of the chart in viewport coordinates. */
+  chartLeft: number;
+  chartRight: number;
+  chartTop: number;
+  /** Block edges of the plot and its time axis, in viewport coordinates. */
+  plotTop: number;
+  axisBottom: number;
+  /** Viewport bounds (including visualViewport offset on zoomed mobile screens). */
+  viewportLeft: number;
+  viewportTop: number;
+  viewportWidth: number;
+  viewportHeight: number;
+};
+
+type ReadingPlacement = 'above' | 'below' | 'compact';
+
+/** Prefer the full label outside the curves; pin one line if neither end fits. */
+export function placeChartReadingLabel(
+  anchorX: number,
+  bounds: ChartReadingLabelBounds,
+  panel: ChartDetailSize,
+  {
+    gap = 4,
+    inset = 4,
+    screenInset = 8,
+    previous,
+    compactPanel = panel,
+  }: {
+    gap?: number;
+    inset?: number;
+    screenInset?: number;
+    previous?: ReadingPlacement;
+    compactPanel?: ChartDetailSize;
+  } = {},
+) {
+  const minLeft = Math.max(
+    bounds.chartLeft + inset,
+    bounds.viewportLeft + screenInset,
+  );
+  const maxRight = Math.min(
+    bounds.chartRight - inset,
+    bounds.viewportLeft + bounds.viewportWidth - screenInset,
+  );
+  const availableWidth = Math.max(0, maxRight - minLeft);
+  const minTop = bounds.viewportTop + screenInset;
+  const maxBottom = bounds.viewportTop + bounds.viewportHeight - screenInset;
+  const aboveTop = Math.min(bounds.plotTop - gap, maxBottom) - panel.height;
+  const belowTop = Math.max(bounds.axisBottom + gap, minTop);
+  const aboveClearance = aboveTop - minTop;
+  const belowClearance = maxBottom - belowTop - panel.height;
+  // Leave an unsafe placement immediately; require extra clearance before
+  // returning to a preferred one so a small scroll cannot toggle it back.
+  const promotionMargin = 8;
+  const mode: ReadingPlacement =
+    aboveClearance >= 0 &&
+    (!previous ||
+      previous === 'above' ||
+      aboveClearance >= promotionMargin ||
+      (previous === 'below' && belowClearance < 0))
+      ? 'above'
+      : belowClearance >= (previous === 'compact' ? promotionMargin : 0)
+        ? 'below'
+        : 'compact';
+  const size = mode === 'compact' ? compactPanel : panel;
+  const width = Math.min(size.width, availableWidth);
+  const left = Math.max(
+    minLeft,
+    Math.min(maxRight - width, anchorX - width / 2),
+  );
+  const top =
+    mode === 'above'
+      ? aboveTop
+      : mode === 'below'
+        ? belowTop
+        : Math.max(minTop, Math.min(bounds.chartTop, maxBottom - size.height));
+  return { left, top, availableWidth, mode } as const;
+}
+
+/**
+ * Keep the portaled reading aligned with the chart as the viewport changes.
+ */
+export function watchChartReadingLabel(
+  canvas: HTMLElement,
+  svg: SVGSVGElement,
+  panel: HTMLElement,
+  anchor: { x: number; plotTop: number; axisBottom: number },
+) {
+  const inset = 4;
+  const screenInset = 8;
+  const document = canvas.ownerDocument;
+  const view = document.defaultView;
+  const viewport = view?.visualViewport;
+
+  function hide() {
+    panel.style.visibility = 'hidden';
+    delete panel.dataset.readingPlacement;
+    delete canvas.dataset.readingPlacement;
+  }
+
+  function update() {
+    const matrix = svg.getScreenCTM();
+    if (!matrix) {
+      hide();
+      return;
+    }
+    const canvasBounds = canvas.getBoundingClientRect();
+    const svgBounds = svg.getBoundingClientRect();
+    const chartLeft = canvasBounds.left + canvas.clientLeft;
+    const chartRight = chartLeft + canvas.clientWidth;
+    const viewportLeft = viewport?.offsetLeft ?? 0;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportWidth =
+      viewport?.width ?? document.documentElement.clientWidth;
+    const viewportHeight =
+      viewport?.height ?? document.documentElement.clientHeight;
+
+    const point = svg.createSVGPoint();
+    point.x = anchor.x;
+    point.y = anchor.plotTop;
+    const projected = point.matrixTransform(matrix);
+    point.y = anchor.axisBottom;
+    const axisBottom = point.matrixTransform(matrix).y;
+    const availableWidth =
+      Math.min(chartRight - inset, viewportLeft + viewportWidth - screenInset) -
+      Math.max(chartLeft + inset, viewportLeft + screenInset);
+
+    // Hide if the chart is scrolled completely out of the viewport or the anchor is clipped off horizontally.
+    if (
+      projected.x < chartLeft - 1 ||
+      projected.x > chartRight + 1 ||
+      svgBounds.bottom <= viewportTop ||
+      svgBounds.top >= viewportTop + viewportHeight ||
+      availableWidth <= 0
+    ) {
+      hide();
+      return;
+    }
+
+    panel.style.setProperty(
+      '--chart-tooltip-available-width',
+      `${availableWidth}px`,
+    );
+    panel.removeAttribute('data-reading-dense');
+    const primary = panel.querySelector('.bio-trend-reading-primary');
+    if (primary && primary.scrollWidth > primary.clientWidth) {
+      panel.setAttribute('data-reading-dense', '');
+    }
+    const bounds = {
+      chartLeft,
+      chartRight,
+      chartTop: svgBounds.top,
+      plotTop: projected.y,
+      axisBottom,
+      viewportLeft,
+      viewportTop,
+      viewportWidth,
+      viewportHeight,
+    };
+    const lastMode = panel.dataset.readingPlacement;
+    const previous =
+      lastMode === 'above' || lastMode === 'below' || lastMode === 'compact'
+        ? lastMode
+        : undefined;
+    delete panel.dataset.readingPlacement;
+    const fullSize = panel.getBoundingClientRect();
+    const options = { inset, screenInset, previous } as const;
+    let placement = placeChartReadingLabel(
+      projected.x,
+      bounds,
+      fullSize,
+      options,
+    );
+    if (placement.mode === 'compact') {
+      panel.dataset.readingPlacement = 'compact';
+      placement = placeChartReadingLabel(projected.x, bounds, fullSize, {
+        ...options,
+        compactPanel: panel.getBoundingClientRect(),
+      });
+    }
+    panel.dataset.readingPlacement = placement.mode;
+    canvas.dataset.readingPlacement = placement.mode;
+    panel.style.left = `${placement.left}px`;
+    panel.style.top = `${placement.top}px`;
+    panel.style.visibility = 'visible';
+  }
+
+  update();
+  const observer = new ResizeObserver(update);
+  observer.observe(canvas);
+  observer.observe(svg);
+  const onScroll = (event: Event) => {
+    if (event.target !== panel) update();
+  };
+  view?.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  view?.addEventListener('resize', update);
+  viewport?.addEventListener('scroll', update, { passive: true });
+  viewport?.addEventListener('resize', update);
+  return () => {
+    delete canvas.dataset.readingPlacement;
+    observer.disconnect();
+    view?.removeEventListener('scroll', onScroll, true);
+    view?.removeEventListener('resize', update);
+    viewport?.removeEventListener('scroll', update);
+    viewport?.removeEventListener('resize', update);
+  };
+}
+
+export type ChartHitCandidate<T> = {
+  item: T;
+  x: number;
+  /** Plotted y positions of the item's marks (dots or diamond). */
+  ys: readonly number[];
+  kind: 'record' | 'event' | 'diamond' | 'temperature';
+};
+
+/**
+ * Pick the nearest readable record, event or day-without-record from SVG coordinates.
+ * Anywhere in the plot reads the nearest record or event without requiring aim;
+ * hovering a temperature point on a day without a record reads that temperature;
+ * hovering the subculture lane above the plot reads the nearest diamond.
+ */
+export function findNearestChartItem<T>(
+  pointer: { x: number; y: number },
+  candidates: readonly ChartHitCandidate<T>[],
+  options: {
+    plotTop: number;
+    temperatureHitRadius?: number;
+    laneHitRadius?: number;
+  },
+): T | null {
+  if (!candidates.length) return null;
+  const temperatureHitRadius = options.temperatureHitRadius ?? 9;
+  const laneHitRadius = options.laneHitRadius ?? 20;
+
+  if (pointer.y < options.plotTop) {
+    const diamonds = candidates.filter((item) => item.kind === 'diamond');
+    let bestDiamond: ChartHitCandidate<T> | null = null;
+    let bestDistance = Infinity;
+    for (const candidate of diamonds) {
+      const y = candidate.ys[0] ?? options.plotTop / 2;
+      const distance = Math.hypot(pointer.x - candidate.x, pointer.y - y);
+      if (distance <= laneHitRadius && distance < bestDistance) {
+        bestDistance = distance;
+        bestDiamond = candidate;
+      }
+    }
+    return bestDiamond?.item ?? null;
+  }
+
+  const primary = candidates.filter((item) => item.kind !== 'temperature');
+  const temperatures = candidates.filter((item) => item.kind === 'temperature');
+
+  if (!primary.length) {
+    let bestTemp: ChartHitCandidate<T> | null = null;
+    let bestDx = Infinity;
+    let bestDy = Infinity;
+    for (const candidate of temperatures) {
+      const dx = Math.abs(pointer.x - candidate.x);
+      const dy = Math.abs(pointer.y - (candidate.ys[0] ?? pointer.y));
+      if (dx < bestDx - 0.5 || (Math.abs(dx - bestDx) <= 0.5 && dy < bestDy)) {
+        bestDx = dx;
+        bestDy = dy;
+        bestTemp = candidate;
+      }
+    }
+    return bestTemp?.item ?? null;
+  }
+
+  let minPrimaryDx = Infinity;
+  for (const candidate of primary) {
+    const dx = Math.abs(pointer.x - candidate.x);
+    if (dx < minPrimaryDx) minPrimaryDx = dx;
+  }
+
+  // On a day without a record or event, reading near the temperature curve reveals it.
+  if (temperatures.length && minPrimaryDx > 6) {
+    let bestTemp: ChartHitCandidate<T> | null = null;
+    let bestDist = Infinity;
+    for (const candidate of temperatures) {
+      const y = candidate.ys[0];
+      if (y == null) continue;
+      const dist = Math.hypot(pointer.x - candidate.x, pointer.y - y);
+      if (dist <= temperatureHitRadius && dist < bestDist) {
+        bestDist = dist;
+        bestTemp = candidate;
+      }
+    }
+    if (bestTemp) return bestTemp.item;
+  }
+
+  const tied = primary.filter(
+    (candidate) => Math.abs(pointer.x - candidate.x) <= minPrimaryDx + 1.5,
+  );
+  if (tied.length === 1) return tied[0].item;
+
+  // Several items on the same day: prefer the one whose mark is closest vertically.
+  let bestCandidate: ChartHitCandidate<T> | null = null;
+  let bestDy = Infinity;
+  for (const candidate of tied) {
+    if (!candidate.ys.length) continue;
+    const dy = Math.min(
+      ...candidate.ys.map((value) => Math.abs(pointer.y - value)),
+    );
+    if (dy < bestDy) {
+      bestDy = dy;
+      bestCandidate = candidate;
+    }
+  }
+  const eventLine = tied.find((candidate) => candidate.kind === 'event');
+  if (eventLine && bestDy > 18 && Math.abs(pointer.x - eventLine.x) <= 7) {
+    return eventLine.item;
+  }
+  return (bestCandidate ?? tied[0]).item;
+}

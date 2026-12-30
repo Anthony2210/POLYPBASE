@@ -94,6 +94,16 @@ export function subcultureEvents(
     kind: 'subculture',
     date: subculture.date,
     title: t('subcultureEvent'),
+    subculture: {
+      before: null,
+      after: null,
+      daughters: subculture.daughters
+        .map(({ id, allocatedPolyps }) => ({
+          code: codes.get(id) ?? '',
+          allocatedPolyps,
+        }))
+        .filter((daughter) => daughter.code !== ''),
+    },
     detailLines: [
       { label: t('commonDate'), value: formatDisplayDate(subculture.date) },
       ...subculture.daughters.map(({ id, allocatedPolyps }) => ({

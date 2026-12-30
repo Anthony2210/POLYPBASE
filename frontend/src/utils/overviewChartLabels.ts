@@ -33,5 +33,17 @@ export function overviewChartLabels(
     historicalPeriod: t('historicalTemperaturePeriod'),
     sourceLocation: t('recordedOriginalLocation'),
     temperatureOutsideScale: t('temperatureOutsideScale'),
+    polypsCount: t('subcultureAvailablePolyps'),
+    ephyraeCount: t('chartEphyraeCount'),
+    movementOn: t('chartMovementOn'),
+    subcultureOn: t('chartSubcultureOn'),
+    subcultureRange: t('chartSubcultureRange'),
+    subcultureDaughter: t('chartSubcultureDaughter'),
+    subcultureDaughterUnknown: t('chartSubcultureDaughterUnknown'),
+    subcultureFromParent: t('auditInlineSubculture'),
+    deactivationOn: t('chartDeactivationOn'),
+    reactivationOn: t('chartReactivationOn'),
+    historicalMovement: t('historyHistoricalMovement'),
+    unknownCount: t('familyCountUnknown'),
   };
 }
