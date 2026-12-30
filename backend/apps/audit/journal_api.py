@@ -22,7 +22,7 @@ from apps.accounts.permissions import (
     get_required_active_organization_from_request,
     user_is_org_admin,
 )
-from apps.accounts.profile_photo_api import visible_photo_urls_for_members
+from apps.accounts.profile_photo_api import photo_urls_for_members
 
 from apps.measurements.services import get_measurement_editability
 from apps.cultures.models import BoxLocalIdAlias
@@ -447,7 +447,7 @@ def _resolve_admin_journal_members(page, *, viewer, organization_id):
         for membership in memberships
         if membership.user_id in author_user_ids and not membership.is_hidden_from_team
     }
-    photo_urls = visible_photo_urls_for_members(
+    photo_urls = photo_urls_for_members(
         viewer_is_active_member=viewer_is_active_member,
         user_ids=visible_members.keys(),
     )

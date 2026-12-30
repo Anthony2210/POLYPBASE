@@ -83,7 +83,7 @@ from .models import (
     UserPreference,
 )
 from .password_emails import queue_password_reset_email, send_password_email
-from .profile_photo_api import visible_photo_urls_for_members
+from .profile_photo_api import photo_urls_for_members
 from .serializers import (
     UserPreferenceSerializer,
     UserProfileSerializer,
@@ -578,7 +578,7 @@ def _changed_values(before, after):
 
 
 def _active_member_photo_urls(viewer, organization, memberships):
-    """Batch shown photo URLs for active, visible members of one institution."""
+    """Batch photo URLs for active, visible members of one institution."""
     if not organization.is_active:
         return {}
     eligible_user_ids = [
@@ -596,7 +596,7 @@ def _active_member_photo_urls(viewer, organization, memberships):
         is_active=True,
         organization__is_active=True,
     ).exists()
-    return visible_photo_urls_for_members(
+    return photo_urls_for_members(
         viewer_is_active_member=viewer_is_active_member,
         user_ids=eligible_user_ids,
     )
