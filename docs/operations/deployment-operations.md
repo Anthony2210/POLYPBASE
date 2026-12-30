@@ -1271,7 +1271,14 @@ them through the exceptional migration procedure with the application stopped:
   with nothing changed.
 - **Rollback safety:** reversing either migration is refused with
   `IrreversibleError` if two institutions share a code, and otherwise runs
-  atomically with the same `SET LOCAL lock_timeout = '2s'`. `cultures.0039`
+  atomically with the same `SET LOCAL lock_timeout = '2s'`. For `cultures.0039`
+  a shared code is any code claimed by two institutions, whatever the kind of
+  claim: a current Local ID (`Box.global_code`), a previous code
+  (`Box.previous_global_code`), or a Local ID alias (`BoxLocalIdAlias.code`),
+  compared exactly as the pre-0039 global resolver does. Several claims inside
+  one institution are allowed. The check runs before any reverse change. Such a
+  claim could already exist before 0039 (the old resolver left it unresolved):
+  on that database, 0039 cannot be reversed until the claim is resolved. `cultures.0039`
   depends on the protected `cultures.0038_reconstructed_movements`, which sits
   above the protected `cultures.0037_box_donation_proposal_steps`: unapply
   `cultures.0039` alone first, then 0038 alone and 0037 alone, each under its
@@ -1287,6 +1294,98 @@ them through the exceptional migration procedure with the application stopped:
   documented `SET ROLE box1902_owner`. The SET-only membership of
   `box1902_migrator` is not enough on its own. When the function is absent
   (retired), both directions do nothing.
+
+#### After a failure of the per-institution code namespace migrations
+
+The [dedicated runner](#recovery-with-the-dedicated-migrator) only goes
+forward: it refuses any backwards plan (`backwards migration refused`) and never
+reverses, fakes or restores anything. Rolling back `cultures.0039` or
+`taxonomy.0019` is not a recovery step. It needs its own approved procedure:
+a reviewed plan, a new verified backup, explicit authorization, and the reverse
+guards described above. Do not change the runner, run `migrate` as another
+account, or use `--fake` to get out of a failure.
+
+The web service stays stopped in every state below, until an authorized
+continuation (the remaining forward plan and then the normal deploy) has
+finished.
+
+Before approving the plan, check that it lists only
+`taxonomy.0019_per_institution_strain_code_namespace` and
+`cultures.0039_per_institution_code_namespaces`. Apply any other pending
+migration first through its own path. These two migrations add no model, so the
+Django post-migrate step that runs before `MIGRATION_COMPLETE` has no content
+type or permission to create for them (see the third state).
+
+Each migration runs in its own transaction, so a failure leaves the failed
+migration fully rolled back and the earlier ones in the plan applied. Find out
+which state you are in before doing anything else, using read-only commands
+only. Keep the runner output and the `MIGRATION_BACKUP_OK` file name if one was
+printed. The runner hides database error text; the cause, such as a lock
+timeout, a refused `box_1902_apply_v2` source or a duplicate precheck, is in
+the PostgreSQL server log.
+
+```bash
+# Which of the two migrations are recorded (0, 1 or 2 rows).
+sudo -u postgres env PGOPTIONS='-c default_transaction_read_only=on' \
+    psql -p 5433 -d polypbase -XAtc "SELECT app, name, applied FROM django_migrations
+  WHERE (app, name) IN (('taxonomy', '0019_per_institution_strain_code_namespace'),
+                        ('cultures', '0039_per_institution_code_namespaces'))
+  ORDER BY applied"
+# Schema markers: the five per-institution names exist only after the forward
+# migrations; unique_strain_per_species and cultures_box_global_code_key only before.
+sudo -u postgres env PGOPTIONS='-c default_transaction_read_only=on' \
+    psql -p 5433 -d polypbase -XAtc "SELECT relname FROM pg_class WHERE relname IN (
+  'unique_owned_strain_per_organization_species_code', 'unique_unowned_strain_per_species',
+  'unique_strain_per_species', 'unique_box_global_code_per_organization',
+  'unique_box_local_id_alias_per_organization', 'unique_box_code_namespace_per_organization',
+  'unique_identification_tag_code_per_organization', 'cultures_box_global_code_key')
+  ORDER BY relname"
+# Sessions that could hold a lock on the migrated tables (no query text).
+sudo -u postgres env PGOPTIONS='-c default_transaction_read_only=on' \
+    psql -p 5433 -d polypbase -XAtc "SELECT pid, usename, application_name, state, backend_start
+  FROM pg_stat_activity WHERE datname = 'polypbase' AND pid <> pg_backend_pid()"
+```
+
+A recorded migration must match its markers. A row in `django_migrations`
+without its markers, or markers without the row, is not one of the states
+below: stop and ask for a review. A restore from the backup is then a separate,
+explicitly approved operation (see [Completeness and restore](#completeness-and-restore)).
+
+1. **No migration applied.** Neither row is recorded, the three old names exist,
+   and none of the per-institution names does. Nothing changed in the schema.
+   Check: the cause in the server log, and that no other session is connected
+   (the web service must be stopped). For a refused
+   `box_1902_apply_v2` source, stop and review it through the Box 1902
+   procedure; never edit the function to make it match. Next: fix the cause,
+   then capture a new plan with `--plan` into a new file. If its SHA-256 equals
+   the approved plan, the existing `COMMIT:SHA256` approval still applies, but
+   the retry needs a new explicit authorization; otherwise the new plan needs a
+   new review and approval. `--apply` takes and verifies a new backup itself
+   before any change.
+2. **Some applied.** One row is recorded and its markers exist; the other
+   migration is absent with its old names. The schema is consistent, but the
+   application is not usable: keep the web service stopped. The approved plan no
+   longer matches, so `--apply` refuses it. Check: the cause of the failed
+   migration in the server log, as in the first state. Next: capture a new plan
+   with `--plan`, which lists only the remaining migration, have it reviewed and
+   approved (`COMMIT:SHA256`), and get explicit authorization. `--apply` takes a
+   new verified backup, which now includes the applied migration, before
+   continuing. Never go back to the previous commit's code with this schema.
+3. **All applied, `MIGRATION_COMPLETE` missing.** Both rows are recorded and all
+   five per-institution names exist; the old names are gone. `--plan` prints
+   `MIGRATION_NO_PENDING`, and `--apply` refuses an empty plan. The failure came
+   after the migrations: the identity or checkout check, the pending-plan
+   recheck, or the post-migrate step. Check: the runner's last
+   `MIGRATION_ERROR` line. A `database identity mismatch`, `migration connection
+   changed` or `checkout commit changed` error is a security stop: do not
+   continue, investigate who changed the connection or the checkout, and ask for
+   a review. Otherwise, because the plan contained only these two migrations,
+   the post-migrate step had nothing to create. Next: with explicit
+   authorization, resume the normal deploy for the same commit. Its
+   `migrate --check` finds nothing pending, it takes its own backup, then starts
+   the service. If the plan contained other migrations that create models, their
+   content types and permissions may be missing, and neither the runner nor the
+   broker can complete that step on an empty plan: stop and ask for a review.
 
 ### Box 1902 PostgreSQL setup and resuming a prepared release
 
