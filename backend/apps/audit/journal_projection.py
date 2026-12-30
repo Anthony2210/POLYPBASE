@@ -1099,12 +1099,15 @@ def _resolver_maps(logs, organization_id):
     zone_ids = set()
     target_user_ids = set()
     author_user_ids = set()
+    institution_creator_ids = set()
     institution_species_ids = set()
     species_ids = set()
     strain_ids = set()
     for log in logs:
         if log.user_id:
             author_user_ids.add(log.user_id)
+            if _classification(log) == "institution_created":
+                institution_creator_ids.add(log.user_id)
         if log.object_type == "box":
             code = _safe_box_code(log.object_id)
             if code:
@@ -1200,6 +1203,17 @@ def _resolver_maps(logs, organization_id):
             name = _safe_text(full_user_display_name(superuser), maximum=300)
             if name:
                 author_names_by_id[superuser.pk] = name
+    # An institution creator never receives a membership, so institution_created
+    # rows resolve their author's full name separately without exposing that
+    # non-member name on any other row in the batch.
+    creator_author_names_by_id = {}
+    unresolved_creator_ids = institution_creator_ids - author_names_by_id.keys()
+    if unresolved_creator_ids:
+        creators = get_user_model().objects.filter(pk__in=unresolved_creator_ids)
+        for creator in creators:
+            name = _safe_text(full_user_display_name(creator), maximum=300)
+            if name:
+                creator_author_names_by_id[creator.pk] = name
     species_rows = (
         InstitutionSpecies.objects.filter(
             organization_id=organization_id,
@@ -1226,6 +1240,7 @@ def _resolver_maps(logs, organization_id):
         {zone.id: zone for zone in zones},
         users_by_id,
         author_names_by_id,
+        creator_author_names_by_id,
         species_by_id,
         strain_codes_by_id,
         reference_species_by_id,
@@ -1302,6 +1317,7 @@ def build_batch_projections(batch, organization_id, *, snapshots=None):
         zones_by_id,
         users_by_id,
         author_names_by_id,
+        creator_author_names_by_id,
         species_by_id,
         strain_codes_by_id,
         reference_species_by_id,
@@ -1322,12 +1338,15 @@ def build_batch_projections(batch, organization_id, *, snapshots=None):
         strain_code = strain_codes_by_id.get(metadata.get("strain_id"))
         if strain_code is None:
             strain_code = strain_codes_by_id.get(_object_pk(log, "strain"))
+        resolved_author = author_names_by_id.get(log.user_id)
+        if resolved_author is None and _classification(log) == "institution_created":
+            resolved_author = creator_author_names_by_id.get(log.user_id)
         projected, flags = _build_projection(
             log,
             box=box,
             location=location,
             person=target_user,
-            author_name=stored_author or author_names_by_id.get(log.user_id) or "",
+            author_name=stored_author or resolved_author or "",
             species_name=species_name,
             profile_name=profiles_by_id.get(_object_pk(log, "institution_species")),
             strain_code=strain_code,
