@@ -93,6 +93,10 @@ function TestReadingComment() {
   return null;
 }
 
+function TestLastReadingDate({ date }) {
+  return React.createElement('span', null, date);
+}
+
 test('the box summary renders the existing no-date fallback without hiding zero counts', () => {
   function findSummary(node) {
     if (
@@ -135,8 +139,13 @@ test('the box summary renders the existing no-date fallback without hiding zero 
       summaryRecord: latestMeasurement,
       lastComment: null,
       showsComment: false,
-      getMeasurementAuthor: () => null,
+      isRecentComment: false,
+      headingAuthor: null,
+      summaryAuthor: null,
+      isHistoryComplete: true,
+      getMeasurementAuthorBadge: () => null,
       ReadingComment: TestReadingComment,
+      LastReadingDate: TestLastReadingDate,
       box: { latest_measurement: latestMeasurement },
       formatDisplayCalendarDate,
       formatMeasurementCount,

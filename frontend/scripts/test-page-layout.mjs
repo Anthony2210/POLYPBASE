@@ -522,15 +522,25 @@ function containerQuery(source, name, condition) {
 test('the last reading card lays out by its own width and stacks on the phone', () => {
   const card = cssRule(boxDetailCss, '.last-reading-card');
   assert.match(card, /container:\s*last-reading\s*\/\s*inline-size/);
-  // One white card: no tint, gradient or clipping behind its content.
+  // One white card: no tint, gradient or clipping behind its content, except
+  // the recent comment state, which takes the box header's danger recipe.
   assert.match(card, /background:\s*var\(--color-surface\)/);
   assert.doesNotMatch(card, /overflow/);
   assert.doesNotMatch(boxDetailCss, /last-reading[^{]*::before/);
+  const recent = cssRule(boxDetailCss, '.last-reading-card.is-recent-comment');
+  assert.match(recent, /--last-reading-accent:\s*var\(--color-danger\)/);
+  assert.match(recent, /border-color:\s*var\(--last-reading-accent\)/);
+  assert.match(
+    recent,
+    /linear-gradient\(\s*90deg,\s*var\(--color-surface\) 66%,\s*color-mix\(in srgb, var\(--last-reading-accent\) 7%, var\(--color-surface\)\)\s*\)/,
+  );
   assert.doesNotMatch(
-    boxDetailCss.slice(
-      boxDetailCss.indexOf('.last-reading-card'),
-      boxDetailCss.indexOf('.measurement-form-section'),
-    ),
+    boxDetailCss
+      .slice(
+        boxDetailCss.indexOf('.last-reading-card'),
+        boxDetailCss.indexOf('.measurement-form-section'),
+      )
+      .replace(recent, ''),
     /linear-gradient|--color-primary-soft/,
   );
   // Stacked by default: reading and action share the first row, every other

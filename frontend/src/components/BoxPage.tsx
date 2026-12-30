@@ -1192,7 +1192,7 @@ export default function BoxPage({
                     t('noDate')
                   }
                   author={headingAuthor?.name ?? null}
-                  template={t('boxLastReadingDateAuthor')}
+                  template={t('familyHeaderPair')}
                 />
               </div>
               <div className="last-reading-counts">
@@ -2031,7 +2031,8 @@ function LastReadingCount({
 
 /**
  * The shown record's date, then its author when the comment block does not
- * name them: "24 nov. 2026, Camille MARTIN". Only the name shortens.
+ * name them: "24 nov. 2026, Camille MARTIN", through the shared pair copy
+ * (date first, then name). Only the name shortens.
  */
 function LastReadingDate({
   date,
@@ -2045,15 +2046,15 @@ function LastReadingDate({
   if (!author) return <span>{date}</span>;
   return (
     <span className="last-reading-date">
-      {template.split(/(\{date\}|\{name\})/).map((part, index) => {
+      {template.split(/(\{first\}|\{second\})/).map((part, index) => {
         const key = `${index}-${part}`;
-        if (part === '{name}')
+        if (part === '{second}')
           return (
             <span key={key} className="last-reading-author" title={author}>
               {author}
             </span>
           );
-        if (part === '{date}') return <span key={key}>{date}</span>;
+        if (part === '{first}') return <span key={key}>{date}</span>;
         return part ? <span key={key}>{part}</span> : null;
       })}
     </span>
