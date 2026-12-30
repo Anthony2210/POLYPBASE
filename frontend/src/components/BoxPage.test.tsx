@@ -1734,6 +1734,36 @@ describe('BoxPage last comment', () => {
     return root;
   }
 
+  function headingDate(container: HTMLElement) {
+    return container.querySelector('.last-reading-heading > span')?.textContent;
+  }
+
+  function badgeOf(root: Element) {
+    return root.querySelector('[aria-hidden="true"]:has(> img, > span)');
+  }
+
+  // No comment: the badge and the author's name, alone after the separator.
+  function expectAuthorOnly(
+    container: HTMLElement,
+    name: string,
+    initials: string,
+  ) {
+    const root = container.querySelector<HTMLElement>('.last-reading-comment');
+    if (!root) throw new Error('the author block must render');
+    expect(root.querySelector('h3')).toBeNull();
+    const paragraphs = root.querySelectorAll('p');
+    expect(paragraphs).toHaveLength(1);
+    expect(paragraphs[0].textContent).toBe(name);
+    expect(paragraphs[0].getAttribute('title')).toBe(name);
+    expect(badgeOf(root)?.textContent).toBe(initials);
+    expect(
+      container
+        .querySelector('.last-reading-layout')
+        ?.classList.contains('is-without-comment'),
+    ).toBe(false);
+    return root;
+  }
+
   function expectNothing(container: HTMLElement) {
     expect(container.querySelector('.last-reading-comment')).toBeNull();
     expect(
@@ -1910,14 +1940,25 @@ describe('BoxPage last comment', () => {
     expect(within(root).getByTitle(fullName).textContent).toBe(fullName);
   });
 
-  it('shows nothing when no record of the full history has a comment', async () => {
+  it('shows the record author alone when no record of the full history has a comment', async () => {
     const { container } = await renderBoxPageView({
       box: detailWith([
         record(2, '2020-03-09', ''),
         record(1, '2020-03-02', null),
       ]),
     });
+    expectAuthorOnly(container, 'Camille MARTIN', 'CM');
+  });
+
+  it('shows nothing, not even the separator, without a comment or a known author', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', '', { observer_status: 'not_recorded' }),
+        record(1, '2020-03-02', null),
+      ]),
+    });
     expectNothing(container);
+    expect(headingDate(container)).toBe(date('2020-03-09'));
   });
 
   it('keeps the uncertain no-comment text when the history is not loaded', async () => {
@@ -2186,7 +2227,7 @@ describe('BoxPage last comment', () => {
           notes,
           isCurrent: false,
           date: '2026年11月16日',
-          author: 'Camille MARTIN',
+          author: { name: 'Camille MARTIN', initials: 'CM', photoUrl: null },
         }}
         t={ja}
       />,
@@ -2219,7 +2260,219 @@ describe('BoxPage last comment', () => {
     });
 
     view.refreshBox(detailWith([record(2, today, null)]));
-    expectNothing(view.container);
+    expectAuthorOnly(view.container, 'Camille MARTIN', 'CM');
+  });
+
+  // Calendar days around the page's current week.
+  function weekDay(weeksBack: number, isoWeekday: number) {
+    const day = new Date(`${todayValue()}T00:00:00Z`);
+    const weekday = day.getUTCDay() || 7;
+    day.setUTCDate(day.getUTCDate() - weekday + isoWeekday - 7 * weeksBack);
+    return day.toISOString().slice(0, 10);
+  }
+
+  function card(container: HTMLElement) {
+    return container.querySelector('.last-reading-card') as HTMLElement;
+  }
+
+  function isHighlighted(container: HTMLElement) {
+    const highlighted = card(container).classList.contains('is-recent-comment');
+    const note = within(card(container)).queryByText(
+      t('boxLastReadingPreviousComment'),
+    );
+    expect(Boolean(note)).toBe(highlighted);
+    if (note) expect(note.classList.contains('sr-only')).toBe(true);
+    return highlighted;
+  }
+
+  const alex = {
+    first_name: 'Alex',
+    last_name: 'Durand',
+    email: 'alex.durand@example.test',
+  };
+
+  it.each([
+    ['Monday', 1],
+    ['Sunday', 7],
+  ])(
+    'highlights a comment of the week just before, on its %s, until the week is recorded',
+    async (_day, isoWeekday) => {
+      const previous = record(1, weekDay(1, isoWeekday), 'Previous demo note.');
+      const view = await renderBoxPageView({ box: detailWith([previous]) });
+      expect(isHighlighted(view.container)).toBe(true);
+      expectComment(view.container, {
+        notes: 'Previous demo note.',
+        meta: 'Camille MARTIN',
+      });
+
+      // Right after saving the record of the week, the card is unchanged.
+      view.refreshBox(detailWith([record(2, todayValue(), null), previous]));
+      expect(isHighlighted(view.container)).toBe(false);
+      expect(
+        card(view.container).classList.contains('measurement-summary'),
+      ).toBe(true);
+    },
+  );
+
+  it.each([
+    [
+      'an older comment after a skipped week',
+      () => [record(1, weekDay(2, 3), 'Older demo note.')],
+    ],
+    [
+      'a previous record without comment above an older comment',
+      () => [
+        record(2, weekDay(1, 3), null),
+        record(1, weekDay(3, 3), 'Older demo note.'),
+      ],
+    ],
+    ['no comment at all', () => [record(1, weekDay(1, 3), null)]],
+    [
+      'the record of the week already saved',
+      () => [
+        record(2, todayValue(), 'Weekly demo note.'),
+        record(1, weekDay(1, 3), 'Previous demo note.'),
+      ],
+    ],
+  ])('keeps the card unchanged for %s', async (_case, history) => {
+    const { container } = await renderBoxPageView({
+      box: detailWith(history()),
+    });
+    expect(isHighlighted(container)).toBe(false);
+  });
+
+  it('keeps the card unchanged while the history is not loaded', async () => {
+    const { container } = await renderBoxPageView({
+      box: {
+        ...makeBox(),
+        latest_measurement: record(1, weekDay(1, 3), 'Previous demo note.'),
+      },
+    });
+    expect(isHighlighted(container)).toBe(false);
+  });
+
+  it('follows the calendar date of the page, not UTC, outside Europe/Paris', async () => {
+    vi.stubEnv('TZ', 'Pacific/Auckland');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // Sunday 27 December 2026 in UTC and Paris, already Monday 28 in
+    // Auckland: the 27th is the week just before, the 20th two weeks back.
+    vi.setSystemTime(new Date('2026-12-27T13:30:00Z'));
+    try {
+      const previousWeek = await renderBoxPageView({
+        box: detailWith([record(1, '2026-12-27', 'Sunday demo note.')]),
+      });
+      expect(isHighlighted(previousWeek.container)).toBe(true);
+      cleanup();
+      const twoWeeksBack = await renderBoxPageView({
+        box: detailWith([record(1, '2026-12-20', 'Older demo note.')]),
+      });
+      expect(isHighlighted(twoWeeksBack.container)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('puts the badge before the shown record comment and names its author once', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([record(1, '2020-03-02', 'Demo note.')]),
+    });
+    const root = expectComment(container, {
+      notes: 'Demo note.',
+      meta: 'Camille MARTIN',
+    });
+    expect(badgeOf(root)?.textContent).toBe('CM');
+    expect(headingDate(container)).toBe(date('2020-03-02'));
+    expect(within(card(container)).getAllByText('Camille MARTIN')).toHaveLength(
+      1,
+    );
+  });
+
+  it.each([
+    ['the same person', camille, 'Camille MARTIN', 'CM'],
+    ['two different people', alex, 'Alex DURAND', 'AD'],
+  ])(
+    'names the shown record author after its date for an older comment by %s',
+    async (_case, commentAuthor, commentName, initials) => {
+      const { container } = await renderBoxPageView({
+        box: detailWith([
+          record(2, '2020-03-09', null),
+          record(1, '2020-03-02', 'Older demo note.', {
+            original_observer_identity: commentAuthor,
+          }),
+        ]),
+      });
+      const root = expectComment(container, {
+        notes: 'Older demo note.',
+        meta: `${commentName}, ${date('2020-03-02')}`,
+      });
+      expect(badgeOf(root)?.textContent).toBe(initials);
+      expect(headingDate(container)).toBe(
+        `${date('2020-03-09')}, Camille MARTIN`,
+      );
+      expect(
+        container.querySelector('.last-reading-author')?.getAttribute('title'),
+      ).toBe('Camille MARTIN');
+    },
+  );
+
+  it('shows the author alone without a comment, also when another person wrote nothing', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(2, '2020-03-09', null, { original_observer_identity: alex }),
+        record(1, '2020-03-02', null),
+      ]),
+    });
+    expectAuthorOnly(container, 'Alex DURAND', 'AD');
+    expect(headingDate(container)).toBe(date('2020-03-09'));
+  });
+
+  it('shows no badge for a comment without a known author', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', 'Demo note.', {
+          observer_status: 'not_recorded',
+        }),
+      ]),
+    });
+    const root = expectComment(container, { notes: 'Demo note.', meta: '' });
+    expect(badgeOf(root)).toBeNull();
+  });
+
+  it('names the author after the date while the history is not loaded', async () => {
+    const { container } = await renderBoxPageView({
+      box: {
+        ...makeBox(),
+        latest_measurement: record(1, '2020-03-02', null),
+      },
+    });
+    expect(headingDate(container)).toBe(
+      `${date('2020-03-02')}, Camille MARTIN`,
+    );
+    expect(
+      within(commentRoot(container)).getByText(t('noComment')),
+    ).toBeDefined();
+  });
+
+  it('shows the allowed photo and falls back to the initials when it fails', async () => {
+    const { container } = await renderBoxPageView({
+      box: detailWith([
+        record(1, '2020-03-02', null, {
+          original_observer_photo_url: '/api/profile/photo/demo/',
+        }),
+      ]),
+    });
+    const root = container.querySelector(
+      '.last-reading-comment',
+    ) as HTMLElement;
+    const image = root.querySelector('img') as HTMLImageElement;
+    expect(image.getAttribute('src')).toBe('/api/profile/photo/demo/');
+    expect(image.getAttribute('alt')).toBe('');
+    expect(badgeOf(root)?.getAttribute('aria-hidden')).toBe('true');
+    fireEvent.error(image);
+    expect(root.querySelector('img')).toBeNull();
+    expect(badgeOf(root)?.textContent).toBe('CM');
+    expect(root.querySelector('p')?.textContent).toBe('Camille MARTIN');
   });
 
   it.each([

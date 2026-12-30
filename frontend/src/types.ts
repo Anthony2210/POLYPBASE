@@ -99,6 +99,8 @@ export type BiologicalMeasurement = {
     | 'legacy_unestablished'
     | string;
   readonly original_observer_identity?: ReadableUserIdentity | null;
+  // Box page answers only: the observer's photo when the server allows it.
+  readonly original_observer_photo_url?: string | null;
 };
 
 export type CurrentPolypState = {

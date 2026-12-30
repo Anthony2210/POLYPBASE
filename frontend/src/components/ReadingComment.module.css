@@ -1,7 +1,10 @@
 @layer components {
   /* The block always takes its text lines and the meta line, so the card
-     never changes height with the comment or its author. A page sets
-     --reading-comment-lines (two by default) to cut the text shorter. */
+     never changes height with the comment, its author or the badge. A page
+     sets --reading-comment-lines (two by default) to cut the text shorter,
+     --reading-comment-badge-align (center by default) to place the badge,
+     --reading-comment-meta-ink for the secondary text and
+     --reading-comment-surface for the "Voir plus" background on a tint. */
   .root {
     --reading-comment-line: calc(var(--line-height-body) * 1em);
     --reading-comment-text: calc(
@@ -20,6 +23,39 @@
     align-content: start;
     color: var(--color-ink);
     line-height: var(--line-height-body);
+  }
+
+  /* The badge keeps its own column, so the text, the clamp and the meta line
+     start at the same place whether the photo loads, fails or never comes. */
+  .hasBadge {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-3);
+  }
+
+  .badge {
+    --user-badge-size: calc(var(--space-8) + var(--space-1-5));
+    --user-badge-initials-size: var(--font-size-ui-086);
+
+    grid-row: 1;
+    grid-column: 1;
+    align-self: var(--reading-comment-badge-align, center);
+  }
+
+  .body {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+  }
+
+  /* No comment: the record's author alone, centred on the badge. */
+  .authorOnly {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    align-self: var(--reading-comment-badge-align, center);
+    color: var(--reading-comment-meta-ink, var(--color-muted));
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .unknown {
@@ -57,7 +93,7 @@
     font-weight: var(--font-weight-semibold);
     line-height: inherit;
     white-space: nowrap;
-    background: var(--color-surface);
+    background: var(--reading-comment-surface, var(--color-surface));
     border: 0;
     border-radius: var(--radius-xs);
     cursor: pointer;
@@ -91,7 +127,7 @@
     display: flex;
     min-width: 0;
     margin: var(--space-1) 0 0;
-    color: var(--color-muted);
+    color: var(--reading-comment-meta-ink, var(--color-muted));
     font-size: var(--font-size-ui-086);
     line-height: var(--line-height-ui);
     white-space: pre;

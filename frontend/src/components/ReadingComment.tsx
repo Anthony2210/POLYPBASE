@@ -1,9 +1,13 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Translator } from '../i18n';
+import type { MeasurementAuthorBadge } from '../utils/boxMeasurement';
 import { clampedPrefix, textGraphemes } from '../utils/clampedText';
 import styles from './ReadingComment.module.css';
 import { TextPopover } from './TextPopover';
+import UserBadge from './UserBadge';
+
+export type ReadingCommentAuthor = MeasurementAuthorBadge;
 
 export type ReadingCommentValue = {
   notes: string;
@@ -11,13 +15,20 @@ export type ReadingCommentValue = {
   isCurrent: boolean;
   /** Display date of the record holding the comment. */
   date: string;
-  /** Readable name of the record's known original observer. */
-  author: string | null;
+  /** Known original observer of the record holding the comment. */
+  author: ReadingCommentAuthor | null;
 };
 
 type ReadingCommentProps = {
-  /** `null` when the history is incomplete and no comment is known. */
+  /**
+   * `null` without a comment: the block then shows `recordAuthor` alone, or,
+   * without one, says that no comment is known.
+   */
   comment: ReadingCommentValue | null;
+  /** Author of the shown record, shown alone when there is no comment. */
+  recordAuthor?: ReadingCommentAuthor | null;
+  /** Screen reader text read before the comment. */
+  screenReaderNote?: string;
   t: Translator;
   className?: string;
 };
@@ -27,23 +38,50 @@ type ReadingCommentProps = {
  * `--reading-comment-lines` (two by default); "… Voir plus" at the end of the
  * last line opens the full comment. One secondary line gives the author when
  * known. The date follows only when the comment belongs to an older record
- * than the one the card shows.
+ * than the one the card shows. A known author also gets a decorative badge
+ * before the text; the name stays the accessible text.
  */
 export default function ReadingComment({
   comment,
+  recordAuthor,
+  screenReaderNote,
   t,
   className,
 }: ReadingCommentProps) {
-  const rootClass = className ? `${styles.root} ${className}` : styles.root;
+  const badgeAuthor = comment ? comment.author : recordAuthor;
+  const rootClass = [
+    styles.root,
+    badgeAuthor ? styles.hasBadge : null,
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const badge = badgeAuthor ? (
+    <UserBadge
+      className={styles.badge}
+      initials={badgeAuthor.initials}
+      imageUrl={badgeAuthor.photoUrl}
+    />
+  ) : null;
   if (!comment) {
     return (
       <div className={rootClass}>
-        <h3 className="sr-only">{t('lastComment')}</h3>
-        <p className={styles.unknown}>{t('noComment')}</p>
+        {badge}
+        {recordAuthor ? (
+          <p className={styles.authorOnly} title={recordAuthor.name}>
+            {recordAuthor.name}
+          </p>
+        ) : (
+          <>
+            <h3 className="sr-only">{t('lastComment')}</h3>
+            <p className={styles.unknown}>{t('noComment')}</p>
+          </>
+        )}
       </div>
     );
   }
-  const { author, date, isCurrent, notes } = comment;
+  const { date, isCurrent, notes } = comment;
+  const author = comment.author?.name ?? null;
   const template = t('boxCommentAuthorDate');
   let meta: ReactNode = date;
   if (isCurrent) {
@@ -57,21 +95,27 @@ export default function ReadingComment({
   }
   return (
     <div className={rootClass}>
-      <h3 className="sr-only">{t('lastComment')}</h3>
-      <ClampedText
-        text={notes}
-        moreLabel={t('searchShowMore')}
-        popover={{
-          label: t('lastComment'),
-          closeLabel: t('close'),
-          meta: author
-            ? template
-                .replace('{name}', () => author)
-                .replace('{date}', () => date)
-            : date,
-        }}
-      />
-      <p className={styles.meta}>{meta}</p>
+      {badge}
+      <div className={styles.body}>
+        <h3 className="sr-only">{t('lastComment')}</h3>
+        {screenReaderNote ? (
+          <span className="sr-only">{screenReaderNote}</span>
+        ) : null}
+        <ClampedText
+          text={notes}
+          moreLabel={t('searchShowMore')}
+          popover={{
+            label: t('lastComment'),
+            closeLabel: t('close'),
+            meta: author
+              ? template
+                  .replace('{name}', () => author)
+                  .replace('{date}', () => date)
+              : date,
+          }}
+        />
+        <p className={styles.meta}>{meta}</p>
+      </div>
     </div>
   );
 }

@@ -51,6 +51,28 @@
   :where(.root) :global(.last-reading-card[data-layout="phone"]) {
     --last-reading-padding-block: var(--space-4);
     --last-reading-padding-inline: var(--space-4);
+    --reading-comment-badge-align: start;
+  }
+
+  /* A comment of the week just before, while this week's record is still
+     missing: the box header's recipe in the danger accent, a 1 px border and
+     a light tint on the right. The secondary text takes the header's darker
+     grey so it keeps AA contrast on the tint. */
+  :where(.root) :global(.last-reading-card.is-recent-comment) {
+    --last-reading-accent: var(--color-danger);
+    --reading-comment-meta-ink: color-mix(
+      in srgb,
+      var(--color-muted) 80%,
+      var(--color-ink-soft)
+    );
+    --reading-comment-surface: transparent;
+
+    background-image: linear-gradient(
+      90deg,
+      var(--color-surface) 66%,
+      color-mix(in srgb, var(--last-reading-accent) 7%, var(--color-surface))
+    );
+    border-color: var(--last-reading-accent);
   }
 
   /* Stacked by default: reading and action, then the counts, the comment and
@@ -97,6 +119,24 @@
 
   :where(.root) :global(.last-reading-heading > span) {
     display: block;
+  }
+
+  /* "24 nov. 2026, Camille MARTIN": only the name shortens. */
+  :where(.root) :global(.last-reading-heading > .last-reading-date) {
+    display: flex;
+    min-width: 0;
+    white-space: pre;
+  }
+
+  :where(.root) :global(.last-reading-date > span) {
+    flex: none;
+  }
+
+  :where(.root) :global(.last-reading-date > .last-reading-author) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* "150 polypes": a larger number in its data color beside a neutral label,
@@ -185,6 +225,17 @@
           > :is(.last-reading-counts, .measurement-lock-note)
       ) {
       grid-row: 1;
+    }
+
+    /* A long author name after the date shortens before the counts or the
+       comment lose room. */
+    :where(.root)
+      :global(
+        .last-reading-card:not([data-layout="phone"])
+          .last-reading-layout
+          > .last-reading-heading
+      ) {
+      max-inline-size: 30cqi;
     }
 
     :where(.root)
@@ -525,6 +576,14 @@
     :where(.root) :global(.measurement-actions-row > .measurement-save-button) {
       min-height: 58px;
       border-radius: var(--radius-md);
+    }
+  }
+}
+
+@layer print {
+  @media print {
+    :where(.root) :global(.last-reading-card.is-recent-comment) {
+      background: var(--color-surface);
     }
   }
 }

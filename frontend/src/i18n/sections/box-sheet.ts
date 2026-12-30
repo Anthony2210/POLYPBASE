@@ -224,6 +224,11 @@ export const boxSheet = {
     en: 'This box was transferred, so its details can no longer be edited.',
     ja: 'この容器は移管済みのため、基本情報は編集できません。',
   },
+  boxLastReadingDateAuthor: {
+    fr: '{date}, {name}',
+    en: '{date}, {name}',
+    ja: '{date}、{name}',
+  },
   boxLastReadingEphyraeOne: {
     fr: '{count} éphyrule',
     en: '{count} ephyra',
@@ -233,6 +238,11 @@ export const boxSheet = {
     fr: '{count} polype',
     en: '{count} polyp',
     ja: 'ポリプ{count}個',
+  },
+  boxLastReadingPreviousComment: {
+    fr: 'Observation du relevé précédent',
+    en: 'Observation from the previous record',
+    ja: '前回の測定記録の観察記録',
   },
   boxModificationsEmpty: {
     fr: 'Aucune modification pour cette boîte.',
