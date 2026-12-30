@@ -61,9 +61,12 @@ movement deleted later.
 that each stored row has its institution's import receipt and that its box,
 readings and resolved zones are in scope. `reconstructed_movement_period_snapshot`
 warns when a snapshotted pair no longer resolves to the same box and zones,
-for example after an existing correction merges a period. Both checks report
-row IDs only. Neither reruns the historical projection or treats review
-blockers as data-health errors.
+for example after an existing correction merges a period.
+`reconstructed_movement_source_drift` warns when an imported institution's
+stored rows differ from a fresh live projection (changed, `stored_only`, or
+`projected_only`) after later source changes, without repairing stored rows or
+treating review blockers as data-health errors. All three checks report IDs
+and fixed labels only, never names or source text.
 
 ## Output
 
@@ -165,6 +168,9 @@ where the rows belong to an institution.
 | `measurement_null_vs_zero` | measurements | `direct_entry` record with `NULL` strobila instead of a real `0`; the box creation bonus record (`origin=box_creation`) keeps `NULL` ("not observed") and is not checked | zero invariant (measurements reference, `strobila_count` comment); DECISIONS bonus strobila |
 | `weekly_record_gap` *(warning)* | gaps between two consecutive records | at least `--record-gap-weeks` (default 8) missing ISO weeks between consecutive canonical weekly records (bonus excluded) while the box was active for the whole gap; activity comes from the lifecycle audit transitions, as in weekly planning, never from the current status alone | DECISIONS record gap plausibility; [Overview weekly planning](../reference/overview.md#weekly-planning) |
 | `foreign_zone_reference` | referencing rows (labeled per relation) | zone references into another institution (`Box`, `BoxLocation`, `BoxMovement`, `HistoricalBoxMovement`) | movement-week diagnostic `foreign_zone_relations`; `HistoricalBoxMovement.clean` |
+| `reconstructed_movement_references` | stored reconstructed movements | stored row missing its institution's import receipt, or referencing a box, reading, or thermal zone outside scope | [Stored historical transitions](../reference/annexes/historical-movements.md#stored-historical-temperature-transitions) |
+| `reconstructed_movement_period_snapshot` *(warning)* | stored reconstructed movements | snapshotted location-period pair that no longer resolves to the same box and zones (for example after an authorized period merge) | [Stored historical transitions](../reference/annexes/historical-movements.md#stored-historical-temperature-transitions) |
+| `reconstructed_movement_source_drift` *(warning)* | differing transitions (`changed`, `stored_only`, `projected_only`) | stored rows of an imported institution differ from a fresh live projection after later source edits; reports IDs and fixed labels only and never repairs | [Shared reader and institution cutover](../reference/annexes/historical-movements.md#shared-reader-and-institution-cutover) |
 | `foreign_strain_reference` | boxes | box referencing a strain owned by another institution | `taxonomy.scoping.eligible_strains` |
 | `measurement_foreign_reference` | measurements | environment source / `duplicate_of` / observer accounts crossing the institution boundary | `BiologicalMeasurement.clean` and `save()` validation |
 | `lineage_cycle` | cycle start nodes (per graph) | cycles in `BoxLineage` and `PortableLineageEdge` | transfer v2 protocol cycle rejection; `box_aliases` cycle rejection |
