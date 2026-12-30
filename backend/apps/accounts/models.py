@@ -109,7 +109,7 @@ class AccountInvitation(models.Model):
 
 
 class UserProfilePhoto(models.Model):
-    """Optional profile photo; shown to colleagues only when opted in."""
+    """Optional profile photo, visible to eligible institutional colleagues."""
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -119,9 +119,6 @@ class UserProfilePhoto(models.Model):
     )
     version = models.UUIDField(default=uuid.uuid4, editable=False)
     jpeg = models.BinaryField(max_length=100_000)
-    # Existing rows stay private until the owner chooses to show them;
-    # db_default keeps older workers' INSERTs valid between migrate and deploy.
-    visible_to_colleagues = models.BooleanField(default=False, db_default=False)
 
 
 class UserPreference(models.Model):

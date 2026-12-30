@@ -19,10 +19,9 @@ type PhotoError =
   | 'profilePhotoLoadError'
   | 'profilePhotoTooLargeError'
   | 'profilePhotoUnreadableError'
-  | 'profilePhotoRemoveError'
-  | 'profilePhotoVisibilityError';
-type PhotoStatus = 'profilePhotoLoading' | 'profilePhotoRemoving' | 'saving';
-type PhotoMenuAction = 'pick' | 'toggle-visibility' | 'remove';
+  | 'profilePhotoRemoveError';
+type PhotoStatus = 'profilePhotoLoading' | 'profilePhotoRemoving';
+type PhotoMenuAction = 'pick' | 'remove';
 
 function PhotoFeedback({
   error,
@@ -75,16 +74,14 @@ export default function ProfilePhotoControls({
   const pendingDecode = useRef<AbortController | null>(null);
   const [image, setImage] = useState<ImageBitmap | null>(null);
   const [removing, setRemoving] = useState(false);
-  const [updatingVisibility, setUpdatingVisibility] = useState(false);
+
   const [decoding, setDecoding] = useState(false);
   const [error, setError] = useState<PhotoError | null>(null);
   const status: PhotoStatus | null = removing
     ? 'profilePhotoRemoving'
-    : updatingVisibility
-      ? 'saving'
-      : photo.status === 'loading' || decoding
-        ? 'profilePhotoLoading'
-        : null;
+    : photo.status === 'loading' || decoding
+      ? 'profilePhotoLoading'
+      : null;
   const disabled =
     photo.status !== 'ready' || status !== null || image !== null;
 
@@ -132,19 +129,6 @@ export default function ProfilePhotoControls({
     }
   }
 
-  async function toggleVisibility() {
-    if (disabled || !photo.url) return;
-    setUpdatingVisibility(true);
-    setError(null);
-    try {
-      await photo.changeVisibility(!photo.visibleToColleagues);
-    } catch {
-      setError('profilePhotoVisibilityError');
-    } finally {
-      setUpdatingVisibility(false);
-    }
-  }
-
   return (
     <div
       className={styles.identity}
@@ -173,14 +157,6 @@ export default function ProfilePhotoControls({
             ? [
                 { action: 'pick', label: t('profilePhotoChange') },
                 {
-                  action: 'toggle-visibility',
-                  label: t(
-                    photo.visibleToColleagues
-                      ? 'profilePhotoHideFromMembers'
-                      : 'profilePhotoShowToMembers',
-                  ),
-                },
-                {
                   action: 'remove',
                   label: t('profilePhotoRemove'),
                   danger: true,
@@ -197,7 +173,6 @@ export default function ProfilePhotoControls({
         }
         onAction={(action) => {
           if (action === 'pick') fileInput.current?.click();
-          else if (action === 'toggle-visibility') void toggleVisibility();
           else void remove();
         }}
       />
