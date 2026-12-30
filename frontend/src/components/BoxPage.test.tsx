@@ -2028,9 +2028,16 @@ describe('BoxPage last comment', () => {
       fireEvent.click(more);
       const dialog = screen.getByRole('dialog', { name: t('lastComment') });
       expect(more.getAttribute('aria-expanded')).toBe('true');
-      const [full, meta] = dialog.querySelectorAll('p');
-      expect(full.textContent).toBe(notes.trim());
-      expect(meta.textContent).toBe(`Camille MARTIN, ${date('2020-03-02')}`);
+      expectBubble(dialog, {
+        name: 'Camille MARTIN',
+        date: date('2020-03-02'),
+        initials: 'CM',
+        notes: notes.trim(),
+      });
+      // The long text scrolls inside the bubble and is a keyboard stop.
+      expect(dialog.querySelectorAll('p')[0].getAttribute('tabindex')).toBe(
+        '0',
+      );
 
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -2044,6 +2051,110 @@ describe('BoxPage last comment', () => {
       );
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(document.activeElement).toBe(more);
+    } finally {
+      restore();
+    }
+  });
+
+  // The bubble header: badge, name, then the date under it; the label stays
+  // the accessible name only. The text follows, whole, with its line breaks.
+  function expectBubble(
+    dialog: HTMLElement,
+    expected: {
+      name: string | null;
+      date: string;
+      initials: string | null;
+      notes: string;
+    },
+  ) {
+    expect(dialog.getAttribute('aria-label')).toBe(t('lastComment'));
+    expect(within(dialog).queryByText(t('lastComment'))).toBeNull();
+    const badge = dialog.querySelector(
+      '[aria-hidden="true"]:has(> img, > span)',
+    );
+    expect(badge?.textContent ?? null).toBe(expected.initials);
+    expect(dialog.querySelector('strong')?.textContent ?? null).toBe(
+      expected.name,
+    );
+    expect(within(dialog).getByText(expected.date)).toBeDefined();
+    const text = dialog.querySelector('p') as HTMLElement;
+    expect(text.textContent).toBe(expected.notes);
+    expect(dialog.querySelectorAll('p')).toHaveLength(1);
+    expect(dialog.classList.contains('anchored-popover')).toBe(true);
+  }
+
+  async function openBubble(history: BiologicalMeasurement[]) {
+    const view = await renderBoxPageView({ box: detailWith(history) });
+    const more = within(
+      view.container.querySelector('.last-reading-comment') as HTMLElement,
+    ).getByRole('button', { name: 'Voir plus' });
+    fireEvent.click(more);
+    return screen.getByRole('dialog', { name: t('lastComment') });
+  }
+
+  it('shows the date alone, without a badge, for an unknown author', async () => {
+    const restore = mockTextHeights(200, 40);
+    try {
+      const notes = `Unknown demo author.\n${'Demo words. '.repeat(30)}`;
+      const dialog = await openBubble([
+        record(1, '2020-03-02', notes, { observer_status: 'not_recorded' }),
+      ]);
+      expectBubble(dialog, {
+        name: null,
+        date: date('2020-03-02'),
+        initials: null,
+        notes: notes.trim(),
+      });
+    } finally {
+      restore();
+    }
+  });
+
+  it('names the older record author and date, with the allowed photo', async () => {
+    const restore = mockTextHeights(200, 40);
+    try {
+      const notes = `Older demo comment.\n${'Demo words. '.repeat(30)}`;
+      const dialog = await openBubble([
+        record(2, '2020-03-09', null),
+        record(1, '2020-03-02', notes, {
+          original_observer_identity: {
+            first_name: 'Alex',
+            last_name: 'Durand',
+            email: 'alex.durand@example.test',
+          },
+          original_observer_photo_url: '/api/profile/photo/demo/',
+        }),
+      ]);
+      expect(dialog.querySelector('strong')?.textContent).toBe('Alex DURAND');
+      expect(within(dialog).getByText(date('2020-03-02'))).toBeDefined();
+      expect(dialog.querySelector('img')?.getAttribute('src')).toBe(
+        '/api/profile/photo/demo/',
+      );
+      expect(dialog.querySelector('p')?.textContent).toBe(notes.trim());
+    } finally {
+      restore();
+    }
+  });
+
+  it('reaches the scrolling text with the keyboard and keeps the header in place', async () => {
+    const restore = mockTextHeights(400, 40);
+    try {
+      const user = userEvent.setup();
+      const notes = `${'Very long demo comment. '.repeat(80)}`.trim();
+      const dialog = await openBubble([record(1, '2020-03-02', notes)]);
+      await waitFor(() => expect(document.activeElement).toBe(dialog));
+      await user.tab();
+      expect(document.activeElement).toBe(
+        within(dialog).getByRole('button', { name: t('close') }),
+      );
+      await user.tab();
+      expect(document.activeElement).toBe(dialog.querySelector('p'));
+      // The close button sits in the header, outside the scrolling text.
+      expect(
+        dialog
+          .querySelector('p')
+          ?.contains(within(dialog).getByRole('button', { name: t('close') })),
+      ).toBe(false);
     } finally {
       restore();
     }

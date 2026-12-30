@@ -4,7 +4,7 @@ import type { Translator } from '../i18n';
 import type { MeasurementAuthorBadge } from '../utils/boxMeasurement';
 import { clampedPrefix, textGraphemes } from '../utils/clampedText';
 import styles from './ReadingComment.module.css';
-import { TextPopover } from './TextPopover';
+import { TextPopover, type TextPopoverOptions } from './TextPopover';
 import UserBadge from './UserBadge';
 
 export type ReadingCommentAuthor = MeasurementAuthorBadge;
@@ -48,6 +48,7 @@ export default function ReadingComment({
   t,
   className,
 }: ReadingCommentProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const badgeAuthor = comment ? comment.author : recordAuthor;
   const rootClass = [
     styles.root,
@@ -82,6 +83,25 @@ export default function ReadingComment({
   }
   const { date, isCurrent, notes } = comment;
   const author = comment.author?.name ?? null;
+  // The full comment opens over this block with the badge, the name and the
+  // date of the record holding it; the date stands alone without an author.
+  const popoverHeader = (
+    <span className={styles.popoverHeader}>
+      {comment.author ? (
+        <UserBadge
+          className={styles.popoverBadge}
+          initials={comment.author.initials}
+          imageUrl={comment.author.photoUrl}
+        />
+      ) : null}
+      <span className={styles.popoverIdentity}>
+        {author ? (
+          <strong className={styles.popoverName}>{author}</strong>
+        ) : null}
+        <span className={styles.popoverDate}>{date}</span>
+      </span>
+    </span>
+  );
   const template = t('boxCommentAuthorDate');
   let meta: ReactNode = date;
   if (isCurrent) {
@@ -94,7 +114,7 @@ export default function ReadingComment({
     meta = <AuthorDate template={template} author={author} date={date} />;
   }
   return (
-    <div className={rootClass}>
+    <div className={rootClass} ref={rootRef}>
       {badge}
       <div className={styles.body}>
         <h3 className="sr-only">{t('lastComment')}</h3>
@@ -107,11 +127,12 @@ export default function ReadingComment({
           popover={{
             label: t('lastComment'),
             closeLabel: t('close'),
-            meta: author
-              ? template
-                  .replace('{name}', () => author)
-                  .replace('{date}', () => date)
-              : date,
+            header: popoverHeader,
+            cover: () => rootRef.current,
+            variant: 'reading',
+            panelClassName: comment.author
+              ? `${styles.popover} ${styles.popoverWithBadge}`
+              : styles.popover,
           }}
         />
         <p className={styles.meta}>{meta}</p>
@@ -135,7 +156,7 @@ function ClampedText({
 }: {
   text: string;
   moreLabel: string;
-  popover: { label: string; closeLabel: string; meta: string };
+  popover: { label: string; closeLabel: string } & TextPopoverOptions;
 }) {
   const measureRef = useRef<HTMLDivElement>(null);
   const [visibleText, setVisibleText] = useState(text);
@@ -198,10 +219,8 @@ function ClampedText({
         <span aria-hidden={isClamped ? true : undefined}>{visibleText}</span>
         {isClamped ? (
           <TextPopover
-            label={popover.label}
-            closeLabel={popover.closeLabel}
+            {...popover}
             text={text}
-            meta={popover.meta}
             trigger={{ content: control, className: styles.more }}
           />
         ) : null}

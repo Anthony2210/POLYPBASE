@@ -146,4 +146,45 @@
   .date {
     flex: none;
   }
+
+  /* The full comment bubble, portaled: the same tokens as every anchored
+     popover. Its text aligns with the name on wide panels. */
+  .popover {
+    --text-popover-text-indent: 0;
+  }
+
+  .popoverWithBadge {
+    --text-popover-text-indent: calc(
+      var(--space-8) +
+      var(--space-1-5) +
+      var(--space-3)
+    );
+  }
+
+  .popoverHeader {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .popoverBadge {
+    --user-badge-size: calc(var(--space-8) + var(--space-1-5));
+    --user-badge-initials-size: var(--font-size-ui-086);
+  }
+
+  .popoverIdentity {
+    display: grid;
+    min-width: 0;
+    line-height: var(--line-height-ui);
+  }
+
+  .popoverName {
+    overflow-wrap: anywhere;
+  }
+
+  .popoverDate {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-086);
+  }
 }

@@ -246,6 +246,9 @@
   --dialog-width-strain: 520px;
   --dialog-width-species-code: 460px;
   --dialog-width-movement: 460px;
+  /* Reading text bubble: at most this wide, its text scrolls past this height. */
+  --popover-width-reading: 720px;
+  --popover-text-max-block-size: 260px;
 
   --control-height-base: 44px;
   --control-height: var(--control-height-base);
