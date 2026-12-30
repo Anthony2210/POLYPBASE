@@ -314,8 +314,8 @@ export type ChartReadingLabelBounds = {
 /**
  * Place the reading label above the plot, centered horizontally on the read point,
  * clamped to the chart width and screen edges so it is never cut by a card, scroll
- * container or viewport edge. When there is no space above the plot, it clamps to
- * the top edge of the viewport rather than disappearing off-screen.
+ * container or viewport edge. Report when the measured content cannot fit above
+ * the plot so the caller can try the primary line alone.
  */
 export function placeChartReadingLabel(
   anchorX: number,
@@ -346,7 +346,10 @@ export function placeChartReadingLabel(
     minTop,
     Math.min(maxTop, bounds.plotTop - gap - panel.height),
   );
-  return { left, top, availableWidth } as const;
+  const fitsAbovePlot =
+    panel.height <= bounds.viewportHeight - 2 * screenInset &&
+    top + panel.height + gap <= bounds.plotTop;
+  return { left, top, availableWidth, fitsAbovePlot } as const;
 }
 
 /**
@@ -406,28 +409,34 @@ export function watchChartReadingLabel(
       '--chart-tooltip-available-width',
       `${availableWidth}px`,
     );
-    const measured = panel.getBoundingClientRect();
-    if (measured.width <= 0 || measured.height <= 0) {
-      panel.style.visibility = 'hidden';
-      return;
+    const bounds = {
+      chartLeft,
+      chartRight,
+      plotTop: projected.y,
+      viewportLeft,
+      viewportTop,
+      viewportWidth,
+      viewportHeight,
+    };
+    const place = () =>
+      placeChartReadingLabel(
+        projected.x,
+        bounds,
+        panel.getBoundingClientRect(),
+        {
+          inset,
+          screenInset,
+        },
+      );
+    panel.removeAttribute('data-reading-primary-only');
+    let placement = place();
+    if (!placement.fitsAbovePlot) {
+      panel.setAttribute('data-reading-primary-only', '');
+      placement = place();
     }
-    const placement = placeChartReadingLabel(
-      projected.x,
-      {
-        chartLeft,
-        chartRight,
-        plotTop: projected.y,
-        viewportLeft,
-        viewportTop,
-        viewportWidth,
-        viewportHeight,
-      },
-      measured,
-      { inset, screenInset },
-    );
     panel.style.left = `${placement.left}px`;
     panel.style.top = `${placement.top}px`;
-    panel.style.visibility = 'visible';
+    panel.style.visibility = placement.fitsAbovePlot ? 'visible' : 'hidden';
   }
 
   update();
@@ -456,7 +465,7 @@ export type ChartHitCandidate<T> = {
   x: number;
   /** Plotted y positions of the item's marks (dots or diamond). */
   ys: readonly number[];
-  kind: 'record' | 'event' | 'subculture' | 'temperature';
+  kind: 'record' | 'event' | 'diamond' | 'temperature';
 };
 
 /**
@@ -479,7 +488,7 @@ export function findNearestChartItem<T>(
   const laneHitRadius = options.laneHitRadius ?? 20;
 
   if (pointer.y < options.plotTop) {
-    const diamonds = candidates.filter((item) => item.kind === 'subculture');
+    const diamonds = candidates.filter((item) => item.kind === 'diamond');
     let bestDiamond: ChartHitCandidate<T> | null = null;
     let bestDistance = Infinity;
     for (const candidate of diamonds) {
@@ -490,7 +499,7 @@ export function findNearestChartItem<T>(
         bestDiamond = candidate;
       }
     }
-    if (bestDiamond) return bestDiamond.item;
+    return bestDiamond?.item ?? null;
   }
 
   const primary = candidates.filter((item) => item.kind !== 'temperature');

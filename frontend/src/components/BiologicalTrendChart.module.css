@@ -581,12 +581,22 @@
     pointer-events: none;
   }
 
-  :where(.root):global(.bio-trend-tooltip) :global(.bio-trend-reading-primary) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--space-2-5);
-    row-gap: var(--space-half);
+  :where(.root):global(.bio-trend-tooltip) :global(.bio-trend-reading-primary),
+  :where(.root):global(.bio-trend-tooltip)
+    :global(.bio-trend-reading-secondary) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.root):global(.bio-trend-tooltip)
+    :global(.bio-trend-reading-primary > :not(:first-child)) {
+    margin-inline-start: var(--space-2);
+  }
+
+  :where(.root):global(.bio-trend-tooltip[data-reading-primary-only])
+    :global(:is(.bio-trend-reading-secondary, .bio-trend-reading-note)) {
+    display: none;
   }
 
   :where(.root):global(.bio-trend-tooltip) :global(.bio-trend-reading-title) {
@@ -730,6 +740,15 @@
   @media (prefers-reduced-motion: reduce) {
     :where(.root) :global(.bio-trend-dot) {
       transition: none;
+    }
+  }
+}
+
+@layer print {
+  @media print {
+    :where(.root):global(.bio-trend-tooltip),
+    :where(.root) :global(.bio-trend-reading-guide) {
+      display: none;
     }
   }
 }

@@ -103,6 +103,7 @@ describe('placeChartReadingLabel', () => {
     expect(result.left).toBe(380);
     expect(result.top).toBe(200 - 4 - 54);
     expect(result.top + 54).toBeLessThan(baseBounds.plotTop);
+    expect(result.fitsAbovePlot).toBe(true);
   });
 
   it('clamps first and last points inside the chart width', () => {
@@ -119,13 +120,13 @@ describe('placeChartReadingLabel', () => {
     expect(last.left + 240).toBe(896);
   });
 
-  it('clamps to the viewport top when there is no space above the plot', () => {
+  it('reports insufficient space rather than drawing over the plot', () => {
     const result = placeChartReadingLabel(
       500,
       { ...baseBounds, plotTop: 24 },
       { width: 240, height: 60 },
     );
-    expect(result.top).toBe(8);
+    expect(result.fitsAbovePlot).toBe(false);
   });
 
   it('stays inside narrow screen edges and scrolled containers', () => {
@@ -151,8 +152,8 @@ describe('findNearestChartItem', () => {
   const candidates = [
     { item: 'record-1', x: 100, ys: [120, 180], kind: 'record' as const },
     { item: 'record-2', x: 300, ys: [80, 190], kind: 'record' as const },
-    { item: 'subculture-2', x: 300, ys: [150], kind: 'subculture' as const },
-    { item: 'diamond-2', x: 300, ys: [10], kind: 'subculture' as const },
+    { item: 'subculture-2', x: 300, ys: [150], kind: 'record' as const },
+    { item: 'diamond-2', x: 300, ys: [10], kind: 'diamond' as const },
     { item: 'move-3', x: 500, ys: [], kind: 'event' as const },
     { item: 'temp-mid', x: 200, ys: [160], kind: 'temperature' as const },
   ];

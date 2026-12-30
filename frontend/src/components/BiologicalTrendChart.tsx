@@ -611,7 +611,7 @@ export default function BiologicalTrendChart({
     startY: number;
     sliding: boolean;
   } | null>(null);
-  const justRevealedByTouchRef = useRef(false);
+
   const [ownSeries, setVisibleSeries] = useState({
     polyps: true,
     ephyrae: true,
@@ -726,6 +726,7 @@ export default function BiologicalTrendChart({
       if (event.target === tooltipRef.current) return;
       if (touchGestureRef.current?.sliding) return;
       setHoveredDetail(null);
+      setFocusedDetail(null);
       setPointerIsTouch(false);
     };
     const hideOnOutsidePointer = (event: PointerEvent) => {
@@ -1127,10 +1128,23 @@ export default function BiologicalTrendChart({
       : null;
   const unlessPicked = (detail: ActiveDetail | null) =>
     detail != null && detail.id === pickedDetailId ? null : detail;
-  const visibleDetail = resolveChartDetail(
-    unlessPicked(liveDetail(focusedDetail)),
-    unlessPicked(liveDetail(hoveredDetail)),
-  );
+  const focusReading = unlessPicked(liveDetail(focusedDetail));
+  const pointerReading = unlessPicked(liveDetail(hoveredDetail));
+  const visibleDetail = pointerIsTouch
+    ? resolveChartDetail(pointerReading, focusReading)
+    : resolveChartDetail(focusReading, pointerReading);
+  const hasVisibleDetail = visibleDetail != null;
+  useEffect(() => {
+    if (!hasVisibleDetail) return;
+    const view = canvasRef.current?.ownerDocument.defaultView;
+    function dismiss(event: globalThis.KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setHoveredDetail(null);
+      setFocusedDetail(null);
+    }
+    view?.addEventListener('keydown', dismiss);
+    return () => view?.removeEventListener('keydown', dismiss);
+  }, [hasVisibleDetail]);
   const activeEventId =
     visibleDetail?.id.startsWith('event-') === true
       ? visibleDetail.id.slice('event-'.length)
@@ -1148,15 +1162,7 @@ export default function BiologicalTrendChart({
       if (visibleSeries.polyps) ys.push(yCount(measurement.polypCount));
       if (visibleSeries.ephyrae && measurement.ephyraeCount != null)
         ys.push(yCount(measurement.ephyraeCount));
-      return {
-        item: detail,
-        x,
-        ys,
-        kind:
-          'kind' in measurement && measurement.kind === 'subculture'
-            ? ('subculture' as const)
-            : ('record' as const),
-      };
+      return { item: detail, x, ys, kind: 'record' as const };
     }),
     ...eventDetails.map(({ event, x, detail }) => ({
       item: detail,
@@ -1170,9 +1176,7 @@ export default function BiologicalTrendChart({
             ]
           : [],
       kind:
-        event.kind === 'subculture'
-          ? ('subculture' as const)
-          : ('event' as const),
+        event.kind === 'subculture' ? ('diamond' as const) : ('event' as const),
     })),
     ...(temperatureEnabled
       ? temperatureDetails.map(({ detail, x, y }) => ({
@@ -1243,6 +1247,8 @@ export default function BiologicalTrendChart({
       event.pointerType === 'touch' || event.pointerType === 'pen';
     setPointerIsTouch(isTouch);
     if (!isTouch) return;
+    setFocusedDetail(null);
+    setHoveredDetail(null);
     if (
       event.target instanceof Element &&
       event.target.closest('.bio-trend-event-pick') != null
@@ -1261,13 +1267,19 @@ export default function BiologicalTrendChart({
 
   function handleSvgPointerMove(event: ReactPointerEvent<SVGSVGElement>) {
     if (event.pointerType === 'mouse') {
+      setPointerIsTouch(false);
       const next = resolvePointerDetail(
         event.currentTarget,
         event.clientX,
         event.clientY,
-        event.target,
+        event.target instanceof Element &&
+          event.target.closest('.bio-trend-event.is-subculture')
+          ? event.target
+          : null,
       );
-      setHoveredDetail(next);
+      setHoveredDetail((current) =>
+        current?.id === next?.id ? current : next,
+      );
       return;
     }
     const gesture = touchGestureRef.current;
@@ -1285,7 +1297,10 @@ export default function BiologicalTrendChart({
         event.clientY,
         null,
       );
-      if (next) setHoveredDetail(next);
+      if (next)
+        setHoveredDetail((current) =>
+          current?.id === next.id ? current : next,
+        );
     }
   }
 
@@ -1293,10 +1308,7 @@ export default function BiologicalTrendChart({
     const gesture = touchGestureRef.current;
     touchGestureRef.current = null;
     if (!gesture || gesture.pointerId !== event.pointerId) return;
-    if (gesture.sliding) {
-      justRevealedByTouchRef.current = true;
-      return;
-    }
+    if (gesture.sliding) return;
     const next = resolvePointerDetail(
       event.currentTarget,
       event.clientX,
@@ -1304,7 +1316,6 @@ export default function BiologicalTrendChart({
       event.target,
     );
     if (next) {
-      justRevealedByTouchRef.current = true;
       setHoveredDetail(next);
     } else {
       setHoveredDetail(null);
@@ -1372,7 +1383,7 @@ export default function BiologicalTrendChart({
 
     return watchChartReadingLabel(canvas, svg, panel, {
       x: visibleDetail.x,
-      plotTop,
+      plotTop: plotTop - subcultureLaneHeight,
     });
   });
 
@@ -1452,12 +1463,7 @@ export default function BiologicalTrendChart({
             if (pointerEvent.pointerType === 'mouse') setHoveredDetail(null);
           }}
           onClick={() => {
-            if (justRevealedByTouchRef.current) {
-              justRevealedByTouchRef.current = false;
-              return;
-            }
-            setHoveredDetail(null);
-            setPointerIsTouch(false);
+            if (!pointerIsTouch) setHoveredDetail(null);
           }}
         >
           <defs>
@@ -1541,6 +1547,16 @@ export default function BiologicalTrendChart({
             x2={padding.left}
             y2={countHeight - padding.bottom}
           />
+
+          {visibleDetail ? (
+            <line
+              className="bio-trend-reading-guide"
+              x1={visibleDetail.x}
+              x2={visibleDetail.x}
+              y1={plotTop}
+              y2={countHeight - padding.bottom}
+            />
+          ) : null}
 
           {visibleSeries.polyps &&
             polypSegments.map((segment) => (
@@ -1645,16 +1661,6 @@ export default function BiologicalTrendChart({
               );
             })}
 
-          {visibleDetail ? (
-            <line
-              className="bio-trend-reading-guide"
-              x1={visibleDetail.x}
-              x2={visibleDetail.x}
-              y1={plotTop}
-              y2={countHeight - padding.bottom}
-            />
-          ) : null}
-
           {plottedReadingDetails.map(
             ({ detail, measurement, x }, measurementIndex) => {
               const isSelected = visibleDetail?.id === detail.id;
@@ -1734,6 +1740,13 @@ export default function BiologicalTrendChart({
             const isSubculture = event.kind === 'subculture';
             const isPickable = isSubculture && onPickEvent != null;
             const isSelected = visibleDetail?.id === detail.id;
+            const description = detail.lines.length
+              ? detail.lines
+                  .map(({ label, value }) =>
+                    label ? `${label}: ${value}` : value,
+                  )
+                  .join('. ')
+              : detail.secondary;
             const pickOffset =
               (pickLanes.get(String(event.id)) ?? 0) * PICK_LANE_OFFSET;
             return (
@@ -1749,6 +1762,11 @@ export default function BiologicalTrendChart({
                 role="button"
                 tabIndex={0}
                 aria-label={detail.accessibleTitle ?? detail.title}
+                aria-describedby={
+                  description
+                    ? `${chartId}-${detail.id}-description`
+                    : undefined
+                }
                 aria-pressed={
                   isPickable ? pickedEventId === String(event.id) : undefined
                 }
@@ -1789,6 +1807,11 @@ export default function BiologicalTrendChart({
                 onFocus={() => setFocusedDetail(detail)}
                 onBlur={() => setFocusedDetail(null)}
               >
+                {description ? (
+                  <desc id={`${chartId}-${detail.id}-description`}>
+                    {description}
+                  </desc>
+                ) : null}
                 {!isSubculture ? (
                   <line
                     className="bio-trend-event-hit-area"
@@ -2398,7 +2421,7 @@ function buildEventReadingDetail(
       x,
       left: (x / width) * 100,
       top: plotTop + 6,
-      title: readingCopy.historicalMovement ?? eventTitle,
+      title: `${readingCopy.historicalMovement ?? eventTitle}, ${event.temporalLabel ?? dateText}`,
       accessibleTitle,
       secondary: route,
       screenReaderNotes: event.temporalLabel
@@ -2710,7 +2733,7 @@ export function buildPolypCurveGeometry(
           !hasLifecycleGap &&
           (previous.date !== snapshot.date || previous.polypCount !== before)
         ) {
-          segments.at(-1)?.push(snapshot);
+          segments[segments.length - 1].push(snapshot);
         }
         bridges.push({ id: getTrendPointId(point), from: snapshot, to: point });
       }

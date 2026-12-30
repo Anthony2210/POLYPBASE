@@ -253,6 +253,11 @@ describe('BiologicalTrendChart movement legend', () => {
     const toggle = screen.getByRole('button', { name: 'Déplacements' });
     expect(movement).not.toBeNull();
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      screen.getByRole('button', {
+        description: 'Emplacement: Zone 7 → Zone 8',
+      }),
+    ).toBe(movement);
     fireEvent.focus(movement as SVGGElement);
     const movementTooltip = tooltip();
     expect(movementTooltip).not.toBeNull();
@@ -397,6 +402,14 @@ describe('BiologicalTrendChart tooltips', () => {
     fireEvent.mouseEnter(secondRecord());
     expect(tooltip()).not.toBeNull();
     fireEvent.mouseLeave(secondRecord());
+    expect(tooltip()).toBeNull();
+  });
+
+  it('dismisses a pointer reading with Escape without focusing the chart', () => {
+    renderChart();
+    fireEvent.mouseEnter(secondRecord());
+    expect(tooltip()).not.toBeNull();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(tooltip()).toBeNull();
   });
 
@@ -1549,7 +1562,9 @@ describe('BiologicalTrendChart subculture drawing', () => {
         expect.objectContaining({ polypCount: 120 }),
       );
     }
-    expect(all.polypSegments[0].at(-1)?.polypCount).toBe(120);
+    expect(all.polypSegments[0].map((point) => point.polypCount)).toEqual([
+      5, 8, 120,
+    ]);
     expect(all.polypSegments[1][0].polypCount).toBe(0);
   });
 
