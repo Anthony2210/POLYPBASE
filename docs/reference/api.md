@@ -90,6 +90,7 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/boxes/<int:box_id>/inactive-status-repairs/apply/` | `POST` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairApplyAPIView` |
 | `/api/boxes/<int:box_id>/inactive-status-repairs/preview/` | `GET` | `apps.cultures.inactive_status_repair_api.InactiveStatusRepairPreviewAPIView` |
 | `/api/boxes/<int:box_id>/lineage/` | `GET` | `apps.cultures.api_views.BoxLineageGraphAPIView` |
+| `/api/boxes/<int:box_id>/lineage/charts/` | `GET` | `apps.cultures.api_views.BoxFamilyChartsAPIView` |
 | `/api/boxes/<int:box_id>/measurements/` | `GET`, `POST` | `apps.cultures.api_views.BoxMeasurementListCreateAPIView` |
 | `/api/boxes/<int:box_id>/measurements/<int:pk>/` | `PATCH` | `apps.cultures.api_views.BoxMeasurementDetailAPIView` |
 | `/api/boxes/<int:box_id>/missing-measurement-weeks/` | `GET` | `apps.cultures.missing_measurement_weeks_api.BoxMissingMeasurementWeeksAPIView` |

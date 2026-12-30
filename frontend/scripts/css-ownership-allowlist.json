@@ -360,11 +360,6 @@
         "1"
       ]
     },
-    "src/styles/pages/box-insights.css": {
-      "z-index": [
-        "5"
-      ]
-    },
     "src/styles/responsive/phone.css": {
       "--control-height": [
         "50px"

@@ -406,6 +406,21 @@
     stroke: var(--color-primary);
   }
 
+  /* Present only when the caller lets a diamond be picked. */
+  :where(.root) :global(.bio-trend-event-pick) {
+    fill: transparent;
+    pointer-events: all;
+  }
+
+  :where(.root) :global(.bio-trend-event.is-subculture.is-picked path) {
+    fill: var(--color-primary);
+  }
+
+  :where(.root) :global(.bio-trend-event.is-picked .bio-trend-event-line) {
+    stroke: var(--color-primary);
+    stroke-width: 1.5;
+  }
+
   :where(.root) :global(.bio-trend-dot.is-subculture) {
     fill: var(--series-color);
     stroke: var(--color-surface);

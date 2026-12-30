@@ -1,0 +1,375 @@
+/*
+ * Family view of the box sheet "Parenté" tab: one Overview-style card per box,
+ * or overlaid curves with an inventory-style table. Cards and charts keep the
+ * Overview and chart modules' looks; this module only adds the family states.
+ */
+@layer components {
+  .root {
+    --family-card-header-height: 44px;
+    --family-shortcut-width: 70px;
+    --family-legend-marker: 12px;
+    --family-card-border: 1px;
+    --family-outline: 2px;
+    --family-outline-strong: 3px;
+    display: grid;
+    min-width: 0;
+    gap: var(--space-3);
+  }
+
+  .notice {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-078);
+    background: var(--color-warning-soft);
+    border: 1px solid var(--color-warning);
+    border-radius: var(--radius-sm);
+  }
+
+  .empty {
+    padding: var(--space-6);
+    color: var(--color-ink-soft);
+    text-align: center;
+    border: 1px dashed var(--color-line-strong);
+    border-radius: var(--radius-md);
+  }
+
+  .empty p {
+    margin: var(--space-1) 0 0;
+    color: var(--color-muted);
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .diamond {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-ink-soft);
+  }
+
+  /* The diamond replaces the line marker the chart legend draws before each entry. */
+  .legend .diamond::before {
+    content: none;
+  }
+
+  /* The chart module sizes every svg under its root; the marker keeps its own size. */
+  .legend .diamond svg {
+    width: var(--family-legend-marker);
+    height: var(--family-legend-marker);
+    min-height: 0;
+  }
+
+  .diamond path {
+    fill: var(--color-surface);
+    stroke: var(--color-primary);
+    stroke-width: 1.8;
+  }
+
+  .cell {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: var(--space-1);
+    overflow-anchor: none;
+    scroll-margin-top: var(--space-10);
+  }
+
+  .kin {
+    justify-self: start;
+    margin: 0;
+    padding-block: var(--space-half);
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-082);
+    font-weight: var(--font-weight-bold-strong);
+    line-height: var(--line-height-heading);
+    border-radius: var(--radius-xs);
+  }
+
+  /* The selection's mother and daughters: a filled label, not color alone. */
+  .kinOn {
+    padding-inline: var(--space-2);
+    color: var(--color-surface);
+    background: var(--color-primary);
+  }
+
+  .cellDim .kin {
+    opacity: 0.4;
+  }
+
+  .card {
+    transition:
+      opacity var(--transition-fast),
+      outline-color var(--transition-fast);
+  }
+
+  .card > header {
+    min-height: var(--family-card-header-height);
+  }
+
+  /*
+   * The Overview card border sits in a later layer; outlines drawn over it
+   * (negative offset) give the current, related and linked cards their edge.
+   */
+  .current,
+  .related,
+  .linked {
+    outline-style: solid;
+    outline-offset: calc(-1 * var(--family-card-border));
+  }
+
+  .current {
+    outline-width: var(--family-outline);
+    outline-color: var(--color-primary);
+  }
+
+  .related {
+    outline-width: var(--family-outline-strong);
+    outline-color: var(--color-primary-soft);
+  }
+
+  .linked {
+    outline-width: var(--family-outline-strong);
+    outline-color: var(--color-primary);
+  }
+
+  .dim {
+    opacity: 0.32;
+    filter: grayscale(1);
+  }
+
+  .code {
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-092);
+  }
+
+  .origin {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-medium);
+  }
+
+  .originLines {
+    display: grid;
+  }
+
+  .originLine {
+    display: block;
+  }
+
+  .originLine::first-letter {
+    text-transform: uppercase;
+  }
+
+  .chart {
+    min-width: 0;
+  }
+
+  .shortcuts {
+    position: sticky;
+    z-index: var(--z-local-raised);
+    top: 0;
+    display: flex;
+    gap: var(--space-1-5);
+    padding-block: var(--space-1-5);
+    overflow-x: auto;
+    background: var(--color-surface);
+    scrollbar-width: none;
+  }
+
+  .shortcuts button {
+    display: grid;
+    flex: 0 0 auto;
+    min-width: var(--family-shortcut-width);
+    min-height: var(--touch-target);
+    padding: var(--space-half) var(--space-2);
+    justify-items: start;
+    align-content: center;
+    color: var(--color-ink);
+    font-size: var(--font-size-ui-080);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-heading);
+    background: var(--color-surface-subtle);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+  }
+
+  .shortcuts small {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-068);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .curves {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-3);
+  }
+
+  .curves > fieldset {
+    justify-self: start;
+  }
+
+  .curvesSvg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .muted {
+    cursor: pointer;
+  }
+
+  .muted :global(.bio-trend-line) {
+    stroke: var(--color-line-strong);
+  }
+
+  .muted:hover :global(.bio-trend-line) {
+    stroke: var(--color-muted);
+  }
+
+  .hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14;
+  }
+
+  .end {
+    fill: var(--color-muted);
+    font-size: var(--font-size-ui-066);
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+    paint-order: stroke;
+    stroke: var(--color-surface);
+    stroke-width: 2px;
+  }
+
+  .endOn {
+    fill: var(--color-ink);
+    font-weight: var(--font-weight-heavy);
+  }
+
+  .picked {
+    font-size: var(--font-size-ui-080);
+  }
+
+  .list {
+    --inventory-grid-columns: minmax(150px, 1.2fr) minmax(130px, 1fr)
+      minmax(190px, 1.15fr) minmax(120px, 0.7fr) minmax(150px, 0.9fr);
+    --inventory-grid-min-width: 0;
+    container: family-list / inline-size;
+  }
+
+  .list :global(.box-inventory-row) {
+    cursor: pointer;
+  }
+
+  .list :global(.box-inventory-dates) {
+    padding-inline-end: var(--space-6);
+  }
+
+  .rowOn,
+  .rowOn:hover {
+    background: var(--color-primary-faint);
+  }
+
+  .pick {
+    justify-self: start;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .pick:disabled {
+    cursor: default;
+  }
+
+  .rowKin {
+    color: var(--color-ink-soft);
+    font-size: var(--font-size-ui-074);
+  }
+
+  .temperature {
+    display: flex;
+    align-items: center;
+  }
+
+  .temperature strong {
+    color: var(--color-data-temperature);
+    font-size: var(--font-size-ui-096);
+  }
+
+  .temperature span {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-072);
+  }
+
+  /* "Consigne 15,0 °C": the label and its value stay on one line. */
+  .setpoint {
+    white-space: nowrap;
+  }
+}
+
+@layer responsive {
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    .toolbar fieldset {
+      width: 100%;
+    }
+
+    .toolbar fieldset button {
+      flex: 1 1 0;
+    }
+
+    /* While a subculture is selected, greyed cards below the mother fold to their header. */
+    .folded .chart {
+      display: none;
+    }
+  }
+
+  /* A narrow table stacks its cells; the Inventory rules sit in the pages layer. */
+  @container family-list (max-width: 700px) {
+    .list :global(.box-inventory-table-head) {
+      display: none;
+    }
+
+    .list :global(.box-inventory-row) {
+      padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-1) var(--space-3);
+    }
+
+    .list :global(.box-inventory-cell) {
+      padding: var(--space-1);
+    }
+
+    .list :global(.box-inventory-dates) {
+      grid-column: 1 / -1;
+      padding-inline-end: var(--space-1);
+    }
+
+    .temperature {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .temperature::after {
+      content: attr(data-label);
+      color: var(--color-muted);
+      font-size: var(--font-size-ui-066);
+    }
+  }
+}
