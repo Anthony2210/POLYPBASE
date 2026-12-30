@@ -507,12 +507,6 @@
   gap: var(--space-2);
 }
 
-/* Full width in the measurement form; a dialog footer sizes it as a button. */
-.measurement-actions-row > .measurement-save-button {
-  width: 100%;
-  min-height: 52px;
-}
-
 .measurement-save-button {
   position: relative;
   overflow: hidden;
@@ -523,6 +517,12 @@
   cursor: pointer;
   touch-action: none;
   user-select: none;
+}
+
+/* Full width in the measurement form; a dialog footer sizes it as a button. */
+.measurement-actions-row > .measurement-save-button {
+  width: 100%;
+  min-height: 52px;
 }
 
 .measurement-save-button.is-hold-action::before {
