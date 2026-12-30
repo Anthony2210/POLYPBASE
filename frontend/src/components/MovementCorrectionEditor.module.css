@@ -1,0 +1,108 @@
+@layer components {
+  /* The shared box dialog shell keeps its heading, close button and text
+     sizes; only the width and the content below are this dialog's. */
+  .dialog {
+    --box-dialog-width: var(--dialog-width-movement);
+
+    container: movement-correction / inline-size;
+  }
+
+  .code {
+    margin: var(--space-half) 0 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-090);
+  }
+
+  .timelines {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .fields {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .fields label,
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .fields label {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .fields :global(.inline-error) {
+    margin: 0;
+    font-size: var(--font-size-ui-090);
+    font-weight: var(--font-weight-regular);
+  }
+
+  /* The day and the time side by side, aligned on their top edge so an
+     error under one never moves the other. */
+  .dateTime {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  /* A day in another week has no time: the field keeps its place. */
+  .hidden {
+    visibility: hidden;
+  }
+
+  /* A date that cannot be corrected is read, not typed. */
+  .recorded {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    color: var(--color-ink);
+  }
+
+  .recorded > span {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  /* One full-width track: on phones the shared rule shares the row
+     between the buttons. */
+  .dialog:global(.box-dialog) .footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    font-size: var(--font-size-ui-090);
+  }
+
+  .message p {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  @container movement-correction (width < 22rem) {
+    .dateTime {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

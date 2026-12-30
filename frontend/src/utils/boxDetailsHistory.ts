@@ -49,6 +49,8 @@ export type BoxDetailsRow = Row &
         from?: string;
         to?: string;
         correctionId?: number;
+        /** A recorded ordinary or unclassified movement, the only kinds the server removes. */
+        removalId?: number;
         /** The lifecycle audit the server can repair, offered to Admins on desktop. */
         repairAuditId?: number;
         context?: string;
@@ -146,6 +148,12 @@ function moveRows(
   const assignment = assignments.length === 1 ? assignments[0] : undefined;
   const correctionId = (event: HistoryEvent | undefined) =>
     event?.can_correct ? (event.recorded_movement_id ?? undefined) : undefined;
+  const removalId = (event: HistoryEvent) =>
+    event.provenance === 'box_movement' &&
+    event.can_correct &&
+    (event.kind === 'ordinary' || event.kind === 'unclassified')
+      ? (event.recorded_movement_id ?? undefined)
+      : undefined;
   const rows: BoxDetailsRow[] = historyTimelineEntries(
     history.events,
     history.candidates ?? [],
@@ -209,6 +217,7 @@ function moveRows(
         note: event.notes,
         searchable: [from ?? '', to ?? ''],
         correctionId: correctionId(event),
+        removalId: removalId(event),
         repairAuditId:
           event.kind === 'deactivation' ? repair?.audit_id : undefined,
         context,

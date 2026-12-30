@@ -1324,6 +1324,33 @@
       }
     },
     {
+      "id": "temperature-curve",
+      "domain": "measurements",
+      "fr": "Courbe de température",
+      "en": "Temperature curve",
+      "ja": "水温グラフ",
+      "context": "The chart line of the daily temperatures of a box, derived from the locations it was in.",
+      "usage": "Use when a change to the location history recalculates the temperatures shown for a box.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a",
+          "text_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "892ac2eb82ba0d87d767e438cf546f07abb953a326f4d77f158401f198cc932a",
+          "text_sha256": "cbcdd7b0ae76844bfb504f99047c563ea39e09333b1c168a9f1b7f461f4ee3ea"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "cbcdd7b0ae76844bfb504f99047c563ea39e09333b1c168a9f1b7f461f4ee3ea",
+          "text_sha256": "7c3cf0de405cd4593f44b384ca5d208101e99e32184ede1571b46e6cd9894d33"
+        }
+      }
+    },
+    {
       "id": "temperature-deviation",
       "domain": "measurements",
       "fr": "Écart",

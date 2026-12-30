@@ -59,7 +59,17 @@ import type {
   InactiveStatusRepairEvent,
   InactiveStatusRepairReceipt,
 } from '../utils/inactiveStatusRepair';
+import {
+  isRemovalReceipt,
+  movementIsGone,
+  isUnknownRemovalResult,
+  removalKey,
+  type MovementRemovalAttempt,
+  type MovementRemovalPayload,
+  type MovementRemovalReceipt,
+} from '../utils/movementRemoval';
 import InactiveStatusRepairDialog from './InactiveStatusRepairDialog';
+import MovementRemovalDialog from './MovementRemovalDialog';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import type {
@@ -147,6 +157,7 @@ export default function BoxPage({
   onRefreshMeasurementState,
   onCorrectMovement,
   onRefreshMovementState,
+  onReadRemovalBox,
   onMutateDnaValidation,
   onRefreshDnaValidation,
   onUpdatePlannedWeekday,
@@ -156,6 +167,7 @@ export default function BoxPage({
   onDeactivateBox,
   onReactivateBox,
   onRepairInactiveStatus,
+  onRemoveMovement,
   onLoadLineageGraph,
   measurementPrefill,
   onMeasurementPrefillConsumed,
@@ -192,6 +204,8 @@ export default function BoxPage({
     payload: BoxMovementCorrectionPayload,
   ) => Promise<void>;
   onRefreshMovementState: (boxId: number) => Promise<BoxDetail>;
+  /** Reads the box after a removal of unknown result; a locations failure never holds it back. */
+  onReadRemovalBox: (boxId: number) => Promise<BoxDetail>;
   onMutateDnaValidation: (
     boxId: number,
     mutation: DnaValidationMutation,
@@ -223,6 +237,12 @@ export default function BoxPage({
     boxId: number,
     payload: InactiveStatusRepairApplyPayload,
   ) => Promise<InactiveStatusRepairReceipt>;
+  /** Applies a previewed movement removal; absent where none is offered. */
+  onRemoveMovement?: (
+    boxId: number,
+    movementId: number,
+    payload: MovementRemovalPayload,
+  ) => Promise<MovementRemovalReceipt>;
   onLoadLineageGraph: (boxId: number) => Promise<LineageGraph>;
   measurementPrefill: MeasurementCorrectionHandle | null;
   onMeasurementPrefillConsumed: () => void;
@@ -347,6 +367,64 @@ export default function BoxPage({
     event: InactiveStatusRepairEvent;
   } | null>(null);
   const [repairSaved, setRepairSaved] = useState<number | null>(null);
+  // The interface offers removal to Admins on desktop only; Django rechecks the Admin.
+  const canRemoveMovement =
+    box != null &&
+    isDesktopApp &&
+    !isBoxTransferred &&
+    onRemoveMovement != null &&
+    activeOrganizationId === box.organization.id &&
+    userHasAdminRole(profile, box.organization.id);
+  const [removalRequest, setRemovalRequest] = useState<{
+    boxId: number;
+    organizationId: number;
+    movementId: number;
+  } | null>(null);
+  const [removalSaved, setRemovalSaved] = useState<number | null>(null);
+  // Removal requests sent without a known result, per institution, box and
+  // movement, so a reopened dialog retries the very same request. Each is kept
+  // before it is sent and forgotten only once settled. Memory only.
+  const pendingRemovals = useRef(new Map<string, MovementRemovalAttempt>());
+  // The box sheet, not the dialog, completes a removal: its answer may arrive
+  // after the dialog unmounted (a narrower window, another box).
+  const currentRemoval = useRef(removalRequest);
+  currentRemoval.current = removalRequest;
+  const removalDialogShown = useRef(false);
+  removalDialogShown.current = Boolean(
+    removalRequest &&
+      canRemoveMovement &&
+      removalRequest.boxId === box?.id &&
+      removalRequest.organizationId === box?.organization.id,
+  );
+  /**
+   * Completes a confirmed removal once, only while it is still the open
+   * request: a late answer never closes another request or speaks on another box.
+   */
+  function completeRemoval(request: NonNullable<typeof removalRequest>) {
+    const current = currentRemoval.current;
+    if (!current || removalKey(current) !== removalKey(request)) return;
+    currentRemoval.current = null;
+    const dialogWasOpen = removalDialogShown.current;
+    setRemovalRequest(null);
+    setRemovalSaved(request.boxId);
+    setModificationsRefreshToken((value) => value + 1);
+    setRepairRefreshToken((value) => value + 1);
+    // The removed row and its menu leave the list: focus the Details tab.
+    if (dialogWasOpen)
+      requestAnimationFrame(() =>
+        insightsSectionRef.current
+          ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+          ?.focus(),
+      );
+  }
+  // Moving a movement to another week is offered to Admins on desktop only;
+  // Django rechecks the Admin under the box lock.
+  const canMoveToAnotherWeek =
+    box != null &&
+    isDesktopApp &&
+    !isBoxTransferred &&
+    activeOrganizationId === box.organization.id &&
+    userHasAdminRole(profile, box.organization.id);
   const insightsSectionRef = useRef<HTMLElement>(null);
   const canCreateMeasurement =
     box && 'can_create_measurement' in box ? box.can_create_measurement : false;
@@ -610,7 +688,9 @@ export default function BoxPage({
   const lineage = getBoxLineage(box);
   const currentZone = getCurrentThermalZone(box, zones);
   const correctableMovementIds = canWriteLabData
-    ? correctableHistoryMovements(box).map((movement) => movement.id)
+    ? correctableHistoryMovements(box, {
+        anotherWeek: canMoveToAnotherWeek,
+      }).map((movement) => movement.id)
     : undefined;
 
   const speciesHref = onOpenSpecies
@@ -1538,6 +1618,7 @@ export default function BoxPage({
             language={language}
             canEdit={canWriteLabData}
             isDesktop={isDesktopApp}
+            allowAnotherWeek={canMoveToAnotherWeek}
             onCorrect={onCorrectMovement}
             onRefresh={onRefreshMovementState}
             onCorrected={() =>
@@ -1556,6 +1637,9 @@ export default function BoxPage({
           <section className="box-insights-section" ref={insightsSectionRef}>
             <p className="sr-only" role="status">
               {repairSaved === box.id ? t('movementSaved') : ''}
+            </p>
+            <p className="sr-only" role="status">
+              {removalSaved === box.id ? t('movementRemovalDone') : ''}
             </p>
             <Suspense
               fallback={<LoadingState label={t('loading')} shape="chart" />}
@@ -1594,6 +1678,18 @@ export default function BoxPage({
                 }
                 onCorrectMovement={(movementId, returnFocus) =>
                   setMovementCorrectionRequest({ movementId, returnFocus })
+                }
+                onRemoveMovement={
+                  canRemoveMovement
+                    ? (movementId) => {
+                        setRemovalSaved(null);
+                        setRemovalRequest({
+                          boxId: box.id,
+                          organizationId: box.organization.id,
+                          movementId,
+                        });
+                      }
+                    : undefined
                 }
                 inactiveStatusRepairs={
                   canRepairInactiveStatus
@@ -1652,6 +1748,63 @@ export default function BoxPage({
               );
             }}
             onClose={() => setRepairRequest(null)}
+          />
+        ) : null}
+
+        {removalRequest &&
+        canRemoveMovement &&
+        removalRequest.boxId === box.id &&
+        removalRequest.organizationId === box.organization.id ? (
+          <MovementRemovalDialog
+            key={removalKey(removalRequest)}
+            boxId={removalRequest.boxId}
+            boxCode={box.local_code}
+            movementId={removalRequest.movementId}
+            t={t}
+            onApply={(payload) => {
+              const request = removalRequest;
+              const { boxId, movementId } = request;
+              const key = removalKey(removalRequest);
+              // Settles only this request, also after the dialog is gone; a
+              // later request for the same movement is left alone.
+              const settle = () => {
+                if (pendingRemovals.current.get(key)?.payload === payload)
+                  pendingRemovals.current.delete(key);
+              };
+              return onRemoveMovement(boxId, movementId, payload).then(
+                (receipt) => {
+                  if (isRemovalReceipt(receipt, boxId, movementId)) {
+                    settle();
+                    completeRemoval(request);
+                  }
+                  return receipt;
+                },
+                (error: unknown) => {
+                  if (!isUnknownRemovalResult(error)) settle();
+                  throw error;
+                },
+              );
+            }}
+            onReadBox={() => {
+              const request = removalRequest;
+              return onReadRemovalBox(request.boxId).then((detail) => {
+                if (movementIsGone(detail, request.boxId, request.movementId)) {
+                  pendingRemovals.current.delete(removalKey(request));
+                  completeRemoval(request);
+                }
+                return detail;
+              });
+            }}
+            pendingRequest={
+              pendingRemovals.current.get(removalKey(removalRequest)) ?? null
+            }
+            onPendingRequest={(attempt) => {
+              const key = removalKey(removalRequest);
+              if (attempt) pendingRemovals.current.set(key, attempt);
+              else pendingRemovals.current.delete(key);
+            }}
+            onApplied={() => completeRemoval(removalRequest)}
+            onClose={() => setRemovalRequest(null)}
           />
         ) : null}
 

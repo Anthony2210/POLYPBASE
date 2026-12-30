@@ -196,6 +196,8 @@
   /* Overlay stacking roles. */
   --z-export-picker: 16;
   --z-popover: 180;
+  /* Above .modal-backdrop (1000): a tooltip opened from inside a dialog. */
+  --z-dialog-popover: 1010;
   --z-create-box-phone-panel: 220;
   --z-create-box-phone-lookup: 221;
   --z-create-box-phone-workspace: 230;
@@ -243,6 +245,7 @@
   --dialog-width-species: 620px;
   --dialog-width-strain: 520px;
   --dialog-width-species-code: 460px;
+  --dialog-width-movement: 460px;
 
   --control-height-base: 44px;
   --control-height: var(--control-height-base);

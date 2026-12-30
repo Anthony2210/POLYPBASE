@@ -1,0 +1,106 @@
+@layer components {
+  /* The shared box dialog shell keeps the heading and footer fixed and
+     scrolls only the body; its heading, close button and text sizes stay. */
+  .dialog {
+    --box-dialog-width: var(--dialog-width-movement);
+
+    container: movement-dialog / inline-size;
+  }
+
+  .code {
+    margin: var(--space-half) 0 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-090);
+  }
+
+  .timelines {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .kept {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-090);
+  }
+
+  .refusal {
+    margin: 0;
+    color: var(--color-ink);
+  }
+
+  /* A message sits beside the buttons in the fixed footer, so a status or a
+     reload never moves them. */
+  .dialog:global(.box-dialog) .footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .dialog:global(.box-dialog) .footer > :only-child {
+    grid-column: 2;
+  }
+
+  .message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    font-size: var(--font-size-ui-090);
+  }
+
+  .message p {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  /* A narrow dialog puts the message above the buttons, so every word
+     wraps whole instead of being cut. */
+  @container movement-dialog (width < 24rem) {
+    .dialog:global(.box-dialog) :global(.box-dialog-heading) h2,
+    .dialog:global(.box-dialog) .footer button {
+      overflow-wrap: normal;
+    }
+
+    .dialog:global(.box-dialog) .footer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dialog:global(.box-dialog) .footer > :only-child {
+      grid-column: 1;
+      justify-self: end;
+    }
+
+    .buttons {
+      justify-content: flex-end;
+    }
+  }
+
+  .submitLabels {
+    display: inline-grid;
+  }
+
+  .submitLabels > span {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+
+  .submitLabels > span[data-shown] {
+    visibility: visible;
+  }
+}
