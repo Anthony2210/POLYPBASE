@@ -139,7 +139,6 @@ function harness() {
       './SearchField': searchExports,
       './BoxSearchFilterControl': {
         default: loadComponent('BoxSearchFilterControl', {
-          './BoxSearch.css': {},
           'react/jsx-runtime': runtime,
           './SegmentedControl': {
             default: loadComponent('SegmentedControl', {
@@ -155,7 +154,6 @@ function harness() {
         default: loadComponent('SuggestionList', {
           react: hooks,
           'react/jsx-runtime': runtime,
-          './BoxSearch.css': {},
           './BoxSearchResults.module.css': resultStyles,
           './LookupList.module.css': { default: { root: 'lookup-root' } },
           './PolypbaseIcon': { default: 'icon' },

@@ -1,3 +1,4 @@
+import { componentStyleText } from './css-module-text.mjs';
 import { resolveControlSizes } from './resolve-style-values.mjs';
 import assert from 'node:assert/strict';
 import { readBoxHeaderCss } from './box-header-css.mjs';
@@ -493,7 +494,7 @@ function containerBlock(source, name, minWideWidth) {
   assert.fail(`unclosed ${marker}`);
 }
 
-const boxDetailCss = readSource('src/styles/pages/box-detail.css');
+const boxDetailCss = componentStyleText('BoxPage');
 const overviewCss = globalSelectorText(
   readSource('src/components/OverviewView.module.css'),
 );

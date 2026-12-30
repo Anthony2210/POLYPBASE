@@ -8,7 +8,6 @@ import styles from './BoxSearchResults.module.css';
 import BoxSearchResultStatus from './BoxSearchResultStatus';
 import listStyles from './LookupList.module.css';
 import PolypbaseIcon from './PolypbaseIcon';
-import './BoxSearch.css';
 
 export default function SuggestionList({
   boxes,

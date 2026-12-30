@@ -1,7 +1,7 @@
 /*
  * Phone QR search window. The backdrop carries the root; `:where(.root)` keeps
  * the specificity of the global class names read by tests and QA scripts.
- * The manual search tray rules stay with BoxSearch.css.
+ * The shared search-control layout lives in SearchField.module.css.
  */
 @layer components {
   :where(.root) :global(.qr-search-modal) {

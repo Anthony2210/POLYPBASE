@@ -1,3 +1,4 @@
+import styles from './MeasurementSaveButton.module.css';
 import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
@@ -96,7 +97,7 @@ export default function MeasurementSaveButton({
   if (isDesktop) {
     return (
       <button
-        className="measurement-save-button"
+        className={`measurement-save-button ${styles.root}`}
         type="submit"
         disabled={isDisabled || isSaving}
       >
@@ -107,6 +108,7 @@ export default function MeasurementSaveButton({
 
   const buttonClass = [
     'measurement-save-button',
+    styles.root,
     'is-hold-action',
     isHolding ? 'is-holding' : '',
   ]

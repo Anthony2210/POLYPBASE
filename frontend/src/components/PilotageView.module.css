@@ -1,4 +1,28 @@
 @layer pages {
+  :where(.root) :global(.pilotage-search-surface .box-search-controls) {
+    align-items: center;
+    padding-inline-end: var(--space-1-5);
+  }
+
+  /* Recessed status tray sits vertically centered inside the search deck
+     with breathing room above and below. */
+  :where(.root)
+    :global(.pilotage-search-surface .box-search-controls fieldset) {
+    --segmented-control-button-height: var(--space-8);
+  }
+
+  /* Tablet and coarse-pointer decks raise the input and filter buttons toward
+     the touch target while staying nested inside the search bar. */
+  @media (max-width: 1023px),
+    (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
+    :where(.root)
+      :global(.pilotage-search-surface .box-search-controls fieldset) {
+      --segmented-control-button-height: calc(
+        var(--touch-target) -
+        var(--space-2)
+      );
+    }
+  }
   :where(.root):global(.pilotage-flow) {
     --lookup-width: 100%;
     --scan-width: var(--scanner-default-width);

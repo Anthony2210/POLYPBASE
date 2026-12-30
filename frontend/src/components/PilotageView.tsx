@@ -20,7 +20,6 @@ import {
   isExactBoxMatch,
 } from '../utils/boxLookup';
 import { userCanCreateBoxes } from '../utils/profilePermissions';
-// Keep the legacy pages-layer base rules ahead of BoxSearch.css overrides.
 import resultStyles from './BoxSearchResults.module.css';
 import searchStyles from './SearchField.module.css';
 import './LookupList.module.css';

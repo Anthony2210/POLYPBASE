@@ -824,7 +824,7 @@ function componentHarness(file, api) {
     './PolypbaseIcon': () => null,
     './QrLabel': () => null,
     './QrLabel.module.css': { default: { strain: 'qr-label-strain' } },
-    './box-utility-dialogs.css': {},
+    './DialogSurface.module.css': {},
     './QrLabelModal.module.css': { default: { dialog: 'qr-dialog' } },
     'lucide-react': { ChevronDown() {}, ChevronRight() {}, Printer() {} },
     './BoxTrackingPreview': () => null,

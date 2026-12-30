@@ -487,6 +487,7 @@ test('Box tracking forwards daily and weekly readings independently of biology a
           },
           '../utils/boxHistory': compile(read('../src/utils/boxHistory.ts')),
           './BoxHistoryStatus': { default: () => null },
+          './BoxTrackingChart.module.css': { default: { root: 'tracking' } },
           './TemperatureHistoryStatus': { default: () => null },
           './HistoricalTemperatureStatus': { default: () => null },
         },
