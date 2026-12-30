@@ -150,7 +150,7 @@ are evaluated independently on each request and may change as rows arrive;
 cursor pages continue strictly after the previous key.
 
 `people` is included only by Administration History. In that endpoint only,
-`person` also includes `photo_url` (`null` unless the author has a shown photo,
+`person` also includes `photo_url` (`null` unless the author has a photo,
 is an active non-hidden member of the active institution, and the viewer is an
 active member there) and, for an active non-hidden member of the active
 institution, `member` (`role`, `role_label`, `is_responsable`,

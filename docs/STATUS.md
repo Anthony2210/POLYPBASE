@@ -6,7 +6,7 @@ Production runs `000e4475`, merged as PR #274, since December 28. The five migra
 
 ## Merged on `main`, not deployed
 
-Since `000e4475`, merged work adds private profile photos and a choice of invitation email language (`accounts.0015_accountinvitation_email_language` and `accounts.0016_userprofilephoto`); reads donated-box history in the current institution; adds an all-boxes and an action view to inventory; and adds the AAA species-code change dialog. The remaining merged work mainly moves UI styles into their owning modules and improves dialogs, loaders, QR, and navigation.
+Since `000e4475`, merged work adds profile photos visible to eligible active colleagues and a choice of invitation email language (`accounts.0015_accountinvitation_email_language` and `accounts.0016_userprofilephoto`); reads donated-box history in the current institution; adds an all-boxes and an action view to inventory; and adds the AAA species-code change dialog. The remaining merged work mainly moves UI styles into their owning modules and improves dialogs, loaders, QR, and navigation.
 
 The next ordinary deployment is not scheduled. PR #236 needs its own exceptional migration window after that deployment; do not treat it as part of the ordinary release.
 
