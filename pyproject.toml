@@ -3,13 +3,13 @@ name = "polypbase"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "asgiref==3.13.0",
-    "django==5.2.19",
+    "asgiref==3.14.0",
+    "django==5.2.20",
     "djangorestframework==3.18.3",
     "gunicorn==26.2.0",
-    "psycopg[binary]==3.3.9",
-    "python-dotenv==1.2.4",
-    "qrcode>=8.2",
+    "psycopg[binary]==3.3.11",
+    "python-dotenv==1.2.5",
+    "qrcode>=8.3.1",
     "sqlparse==0.6.1",
     "tzdata==2026.6",
 ]
@@ -17,15 +17,15 @@ dependencies = [
 [dependency-groups]
 analysis = [
     "ipykernel>=7.4.0",
-    "jupyterlab>=4.6.6",
+    "jupyterlab>=4.7.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "openpyxl>=3.1.5",
-    "pandas>=3.1.1",
-    "scikit-learn>=1.9.1",
+    "pandas>=3.1.2",
+    "scikit-learn>=1.10.0",
     "seaborn>=0.13.2",
 ]
-quality = ["ruff==0.17.6"]
+quality = ["ruff==0.17.8"]
 
 [tool.ruff]
 target-version = "py312"
