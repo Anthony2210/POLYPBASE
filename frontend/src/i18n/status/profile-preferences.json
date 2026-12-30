@@ -412,20 +412,7 @@
       "source_sha256": "4b54966567e6cc28a1bad487164d54732e080bc1960189fc814599a8c6049e15"
     }
   },
-  "profilePhotoHideFromMembers": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "1f870ce591825212991a7658b64d9c82e6517eb6e8857a0c6a10bbd628953684"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "1f870ce591825212991a7658b64d9c82e6517eb6e8857a0c6a10bbd628953684"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "dd5a73e2b06b017007fb514330bfe2174f48ecf2e1db91d6cc6a5665362bd95c"
-    }
-  },
+
   "profilePhotoLoadError": {
     "fr": {
       "status": "ai",
@@ -524,20 +511,7 @@
       "source_sha256": "6a1a7b1f8ac1cb5eb4a260d852093d8cd44720104bf598b4f487d5f75db95c8f"
     }
   },
-  "profilePhotoShowToMembers": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "97519c25db9f371eced0db1dec8e04dfa47e2be2b9700cbb4084b063cace824f"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "97519c25db9f371eced0db1dec8e04dfa47e2be2b9700cbb4084b063cace824f"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "e371ea6aa499a156bd4b0f8227f4346ac9a7673c37c704be8ced7586f29c2fa6"
-    }
-  },
+
   "profilePhotoTooLargeError": {
     "fr": {
       "status": "ai",
@@ -566,20 +540,7 @@
       "source_sha256": "be1f2b4d08c4d3e528eb77ece215374afb83c7858d367dc549e0ae84e8872e17"
     }
   },
-  "profilePhotoVisibilityError": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "09cc3a3e768a7b01aa1fa315f1d271059c540b5608400c14580b674acd7d2c24"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "09cc3a3e768a7b01aa1fa315f1d271059c540b5608400c14580b674acd7d2c24"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "5fd6563ffd11f982f6ddbe3025e0bdb183e73658a6cb61ab5a1d5be3d8cc6c6b"
-    }
-  },
+
   "profilePhotoVisibilityNotice": {
     "fr": {
       "status": "ai",
