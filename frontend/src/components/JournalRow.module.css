@@ -151,6 +151,12 @@
   .boxRow {
     grid-template-columns: 56px minmax(120px, 160px) minmax(0, 1fr);
   }
+
+  .authorCell {
+    display: flex;
+    align-items: center;
+    overflow: visible;
+  }
 }
 
 @layer responsive {

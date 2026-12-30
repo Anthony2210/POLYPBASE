@@ -1014,6 +1014,7 @@ export type AccountMember = {
   is_active: boolean;
   last_login: string | null;
   is_self: boolean;
+  photo_url?: string | null;
 };
 
 export type AccountInvitationStatus = 'pending' | 'expired';

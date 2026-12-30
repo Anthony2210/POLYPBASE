@@ -216,3 +216,81 @@ it('announces a rejected file and leaves focus on the badge for another attempt'
   expect(document.activeElement).toBe(trigger);
   expect(trigger.getAttribute('aria-disabled')).toBeNull();
 });
+
+it.each([
+  [
+    'fr',
+    'Visible par les membres de vos structures.',
+    'Masquer aux membres',
+    'Afficher aux membres',
+  ],
+  [
+    'en',
+    'Visible to members of your institutions.',
+    'Hide from members',
+    'Show to members',
+  ],
+  [
+    'ja',
+    '所属する機関のメンバーに表示されます。',
+    'メンバーから隠す',
+    'メンバーに表示',
+  ],
+] as const)(
+  'renders localized photo visibility notice and menu items in %s',
+  async (language, notice, hideLabel, showLabel) => {
+    const user = userEvent.setup();
+    const translator = createTranslator(language);
+    const basePhoto: ProfilePhotoResource = {
+      status: 'ready',
+      url: null,
+      visibleToColleagues: false,
+      changePhoto: vi.fn().mockResolvedValue(undefined),
+      changeVisibility: vi.fn().mockResolvedValue(undefined),
+      retryPhoto: vi.fn(),
+    };
+    const { rerender } = render(
+      <ProfilePhotoControls
+        initials="DR"
+        isPhoneLayout={false}
+        photo={basePhoto}
+        t={translator}
+      >
+        <h2>Demo Researcher</h2>
+      </ProfilePhotoControls>,
+    );
+    const trigger = screen.getByRole('button', {
+      name: translator('profilePhotoMenuLabel'),
+    });
+    await user.click(trigger);
+    expect(screen.getByText(notice)).toBeTruthy();
+    await user.keyboard('{Escape}');
+
+    rerender(
+      <ProfilePhotoControls
+        initials="DR"
+        isPhoneLayout={false}
+        photo={{ ...basePhoto, url: photoUrl, visibleToColleagues: true }}
+        t={translator}
+      >
+        <h2>Demo Researcher</h2>
+      </ProfilePhotoControls>,
+    );
+    await user.click(trigger);
+    expect(screen.getByRole('menuitem', { name: hideLabel })).toBeTruthy();
+    await user.keyboard('{Escape}');
+
+    rerender(
+      <ProfilePhotoControls
+        initials="DR"
+        isPhoneLayout={false}
+        photo={{ ...basePhoto, url: photoUrl, visibleToColleagues: false }}
+        t={translator}
+      >
+        <h2>Demo Researcher</h2>
+      </ProfilePhotoControls>,
+    );
+    await user.click(trigger);
+    expect(screen.getByRole('menuitem', { name: showLabel })).toBeTruthy();
+  },
+);
