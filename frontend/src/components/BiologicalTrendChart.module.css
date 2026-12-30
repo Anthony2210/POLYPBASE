@@ -564,7 +564,7 @@
     max-width: min(28rem, var(--chart-tooltip-available-width, 100%));
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-1-5) var(--space-2-5);
+    padding: var(--space-1-5) var(--space-2);
     gap: var(--space-half);
     align-content: start;
     visibility: hidden;
@@ -591,7 +591,7 @@
 
   :where(.root):global(.bio-trend-tooltip)
     :global(.bio-trend-reading-primary > :not(:first-child)) {
-    margin-inline-start: var(--space-2);
+    margin-inline-start: var(--space-1-5);
   }
 
   :where(.root):global(.bio-trend-tooltip[data-reading-primary-only])

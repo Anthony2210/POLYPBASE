@@ -443,7 +443,6 @@ export function watchChartReadingLabel(
   const observer = new ResizeObserver(update);
   observer.observe(canvas);
   observer.observe(svg);
-  observer.observe(panel, { box: 'border-box' });
   const onScroll = (event: Event) => {
     if (event.target !== panel) update();
   };
