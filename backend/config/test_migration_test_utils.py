@@ -98,7 +98,7 @@ class HistoricalTargetsTests(SimpleTestCase):
             self.assertNotIn(("cultures", name), closure)
         self.assertEqual(
             self.loader.graph.leaf_nodes("cultures"),
-            [("cultures", "0038_reconstructed_movements")],
+            [("cultures", "0039_reconstructed_movement_edits")],
         )
         self.assertFalse(self.loader.detect_conflicts())
 
