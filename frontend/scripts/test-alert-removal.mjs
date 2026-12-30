@@ -72,7 +72,6 @@ const boxFunctions = {
   SuggestionList: loadComponent('SuggestionList', {
     ...presentationModules,
     react: { useEffect: noop, useRef: (initial) => ({ current: initial }) },
-    './BoxSearch.css': {},
     './BoxSearchResults.module.css': resultStyles,
     './LookupList.module.css': lookupStyles,
     '../utils/boxLookup': { getMatchedFormerCode: () => null },

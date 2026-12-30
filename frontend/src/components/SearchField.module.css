@@ -142,3 +142,30 @@
     }
   }
 }
+
+@layer pages {
+  :global(.box-search-controls) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-2);
+  }
+
+  :global(.box-search-controls > .search-field) {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  /* On phone lookup panels (Pilotage and QrSearchModal) the tray takes its own
+     full-width row under the boxed search field, at touch-target height. */
+  :global(
+    :is(.tablet-manual-search, .qr-search-manual) .box-search-controls fieldset
+  ),
+  :global(.tablet-manual-search.box-search-controls fieldset) {
+    flex: 1 1 100%;
+    --segmented-control-button-height: calc(
+      var(--touch-target) -
+      var(--space-1-5)
+    );
+  }
+}
