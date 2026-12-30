@@ -239,11 +239,6 @@ export const taxonomy = {
     en: 'These actions require a species record in this institution. This historical reference is available as read-only.',
     ja: 'これらの操作には、この機関の種の記録が必要です。この過去の参照情報は読み取り専用です。',
   },
-  speciesDetailBox: {
-    fr: 'boîte',
-    en: 'box',
-    ja: '容器',
-  },
   speciesDetailCode: {
     fr: 'Code',
     en: 'Code',
@@ -273,11 +268,6 @@ export const taxonomy = {
     fr: 'Espèce déjà utilisée par cette structure, sans fiche institutionnelle. Elle ne peut pas encore être modifiée ici.',
     en: 'Species already used by this institution, without an institutional record. It cannot be edited here yet.',
     ja: 'この種はこの機関ですでに使用されていますが、機関の記録はありません。現時点ではここで編集できません。',
-  },
-  speciesDetailIdentification: {
-    fr: 'Nom scientifique et WoRMS',
-    en: 'Scientific name and WoRMS',
-    ja: '学名と WoRMS',
   },
   speciesDetailLoadError: {
     fr: 'Impossible de charger cette espèce.',
@@ -349,15 +339,15 @@ export const taxonomy = {
     en: 'Would you like to add a strain?',
     ja: '系統を追加しますか？',
   },
-  speciesPageActiveOne: {
-    fr: 'dont {count} active',
-    en: 'of which {count} active',
-    ja: '（有効{count}件）',
+  speciesPageEditName: {
+    fr: 'Modifier le nom',
+    en: 'Edit name',
+    ja: '学名を編集',
   },
-  speciesPageActiveOther: {
-    fr: 'dont {count} actives',
-    en: 'of which {count} active',
-    ja: '（有効{count}件）',
+  speciesPageInactiveBoxes: {
+    fr: 'Boîtes inactives',
+    en: 'Inactive boxes',
+    ja: '無効な容器',
   },
   speciesPreviousNames: {
     fr: 'Anciens noms :',
