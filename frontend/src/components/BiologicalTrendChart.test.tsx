@@ -255,9 +255,13 @@ describe('BiologicalTrendChart movement legend', () => {
     const movementTooltip = tooltip();
     expect(movementTooltip).not.toBeNull();
     expect(
-      within(movementTooltip as HTMLElement).getByText('Déplacement')
-        .textContent,
-    ).toBe('Déplacement');
+      within(movementTooltip as HTMLElement).getByText(
+        'Déplacement du 10 janv. 2026',
+      ).textContent,
+    ).toBe('Déplacement du 10 janv. 2026');
+    expect(
+      within(movementTooltip as HTMLElement).getByText('Zone 7 → Zone 8'),
+    ).toBeTruthy();
 
     fireEvent.click(toggle);
 
@@ -306,17 +310,16 @@ describe('BiologicalTrendChart tooltips', () => {
       within(tooltip() as HTMLElement).getByText('* Estimation'),
     ).toBeTruthy();
   });
-  it('shows the period temperature on a record tooltip', () => {
+  it('shows the period temperature value on a record reading label and keeps period wording and range for screen readers', () => {
     renderChart();
     fireEvent.mouseEnter(secondRecord());
     const panel = tooltip();
     expect(panel).not.toBeNull();
-    expect(
-      within(panel as HTMLElement).getByText(
-        'Température depuis le relevé précédent',
-      ),
+    expect(within(panel as HTMLElement).getByText('15,5 °C')).toBeTruthy();
+    const srOnly = (panel as HTMLElement).querySelector('.sr-only');
+    expect(srOnly?.textContent).toContain(
+      'Température depuis le relevé précédent: 15,5 °C (14,9 – 17,0 °C)',
     );
-    expect(within(panel as HTMLElement).getByText('15,5 °C'));
   });
 
   it('shows no period temperature when the server reports none', () => {
@@ -335,27 +338,29 @@ describe('BiologicalTrendChart tooltips', () => {
     );
     const panel = tooltip() as HTMLElement;
     expect(
-      within(panel).queryByText('Température depuis le relevé précédent'),
+      within(panel).queryByText(/Température depuis le relevé précédent/),
     ).toBeNull();
-    expect(within(panel).getByText('5'));
+    expect(within(panel).getByText('5')).toBeTruthy();
   });
 
-  it('renders every temperature range at the smaller detail size', () => {
+  it('renders a day-without-record temperature range at the smaller detail size and keeps record range screen-reader only', () => {
     renderChart();
     fireEvent.mouseEnter(secondRecord());
-    const range = (tooltip() as HTMLElement).querySelector<HTMLElement>(
-      '.chart-temperature-range',
-    );
-    expect(range).not.toBeNull();
-    // The size comes from the token-backed class, never an inline value.
-    expect(range?.className).toBe('chart-temperature-range');
-    expect(range?.style.fontSize).toBe('');
-    expect(range?.textContent).toContain('(14,9 – 17,0 °C)');
+    expect(
+      (tooltip() as HTMLElement).querySelector('.chart-temperature-range'),
+    ).toBeNull();
+    expect(
+      (tooltip() as HTMLElement).querySelector('.sr-only')?.textContent,
+    ).toContain('(14,9 – 17,0 °C)');
 
     fireEvent.mouseEnter(temperaturePoint());
     const detailRange = (tooltip() as HTMLElement).querySelector<HTMLElement>(
       '.chart-temperature-range',
     );
+    expect(detailRange).not.toBeNull();
+    // The size comes from the token-backed class, never an inline value.
+    expect(detailRange?.className).toBe('chart-temperature-range');
+    expect(detailRange?.style.fontSize).toBe('');
     expect(detailRange?.textContent).toContain('(14,9 – 16,2 °C)');
   });
 
@@ -363,9 +368,8 @@ describe('BiologicalTrendChart tooltips', () => {
     renderChart();
     fireEvent.mouseEnter(temperaturePoint());
     const panel = tooltip() as HTMLElement;
-    expect(within(panel).getByText('12 janv. 2026'));
-    expect(within(panel).getByText('Température'));
-    expect(within(panel).getByText('15,4 °C'));
+    expect(within(panel).getByText('12 janv. 2026')).toBeTruthy();
+    expect(within(panel).getByText('15,4 °C')).toBeTruthy();
     expect(within(panel).queryByText(/Zone \d+ °C/)).toBeNull();
     expect(within(panel).queryByText('Emplacement')).toBeNull();
   });
@@ -418,22 +422,296 @@ describe('BiologicalTrendChart tooltips', () => {
     );
   });
 
-  it('pins a touch-revealed tooltip until a scroll or a tap elsewhere', () => {
+  it('hides a touch-revealed reading label on a tap elsewhere or a page scroll', () => {
     const view = renderChart();
     fireEvent.pointerDown(view.svg as Element, { pointerType: 'touch' });
-    // Mobile browsers send compatible hover events after the tap.
     fireEvent.mouseEnter(secondRecord());
-    const panel = tooltip() as HTMLElement;
-    expect(panel.className).toContain('is-pinned');
+    expect(tooltip()).not.toBeNull();
 
     fireEvent.scroll(window);
     expect(tooltip()).toBeNull();
 
     fireEvent.pointerDown(view.svg as Element, { pointerType: 'touch' });
     fireEvent.mouseEnter(secondRecord());
-    expect((tooltip() as HTMLElement).className).toContain('is-pinned');
-    fireEvent.click(view.svg as Element);
+    expect(tooltip()).not.toBeNull();
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' });
     expect(tooltip()).toBeNull();
+  });
+
+  it('reads the nearest record anywhere in the plot by mouse and on sideways touch slide without blocking vertical scroll', () => {
+    const view = renderChart();
+    const svg = view.svg as SVGSVGElement;
+    vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 860,
+      bottom: 260,
+      width: 860,
+      height: 260,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    // Mouse anywhere in open plot space near the second record (Jan 13 of Jan 1..31 -> x ~ 350).
+    fireEvent.pointerMove(svg, {
+      pointerType: 'mouse',
+      clientX: 420,
+      clientY: 40,
+    });
+    expect(tooltip()?.textContent).toContain('13 janv. 2026');
+    expect(
+      view.container.querySelector('.bio-trend-reading-guide'),
+    ).not.toBeNull();
+    expect(
+      view.container.querySelector('.bio-trend-measurement.is-selected'),
+    ).not.toBeNull();
+
+    fireEvent.pointerLeave(svg, { pointerType: 'mouse' });
+    expect(tooltip()).toBeNull();
+
+    // Sideways touch slide reads from first record to second record.
+    fireEvent.pointerDown(svg, {
+      pointerId: 7,
+      pointerType: 'touch',
+      clientX: 250,
+      clientY: 120,
+    });
+    fireEvent.pointerMove(svg, {
+      pointerId: 7,
+      pointerType: 'touch',
+      clientX: 270,
+      clientY: 121,
+    });
+    expect(tooltip()?.textContent).toContain('10 janv. 2026');
+    fireEvent.pointerMove(svg, {
+      pointerId: 7,
+      pointerType: 'touch',
+      clientX: 380,
+      clientY: 122,
+    });
+    expect(tooltip()?.textContent).toContain('13 janv. 2026');
+    fireEvent.pointerUp(svg, {
+      pointerId: 7,
+      pointerType: 'touch',
+      clientX: 380,
+      clientY: 122,
+    });
+    expect(tooltip()?.textContent).toContain('13 janv. 2026');
+
+    // Vertical scroll takeover (pointercancel) clears the label.
+    fireEvent.pointerDown(svg, {
+      pointerId: 8,
+      pointerType: 'touch',
+      clientX: 300,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(svg, {
+      pointerId: 8,
+      pointerType: 'touch',
+      clientX: 301,
+      clientY: 140,
+    });
+    fireEvent.pointerCancel(svg, { pointerId: 8, pointerType: 'touch' });
+    expect(tooltip()).toBeNull();
+  });
+
+  it('formats records, initial counts, salinity, long locations/observations, subcultures, lifecycle events, and compact first-line-only cards', () => {
+    const richMeasurements: TrendMeasurement[] = [
+      {
+        id: 10,
+        date: '2026-01-05',
+        polypCount: 0,
+        ephyraeCount: 0,
+        isInitial: true,
+        user_identity: {
+          first_name: 'Camille',
+          last_name: 'Martin',
+          email: 'camille.martin@example.org',
+        },
+        periodTemperature: null,
+      },
+      {
+        id: 11,
+        date: '2026-01-15',
+        polypCount: 74,
+        ephyraeCount: 11,
+        salinity: 34,
+        user_identity: {
+          first_name: 'Camille',
+          last_name: 'Martin',
+          email: 'camille.martin@example.org',
+        },
+        note: 'Polypes bien ouverts, début de strobilation sur le fond de la boîte avec une très longue observation de laboratoire.',
+        periodTemperature: {
+          mean_c: '11.70',
+          min_c: '11.20',
+          max_c: '12.10',
+          start: '2026-01-06',
+          end: '2026-01-15',
+        },
+      },
+    ];
+    const richEvents: TrendEvent[] = [
+      {
+        id: 'sub-rich',
+        kind: 'subculture',
+        date: '2026-01-18',
+        title: 'Repiquage',
+        subculture: {
+          before: 118,
+          after: 48,
+          daughters: [
+            { code: 'LAB-DEM-1.005', allocatedPolyps: 40 },
+            { code: 'LAB-DEM-1.006', allocatedPolyps: null },
+          ],
+        },
+      },
+      {
+        id: 'sub-unknown',
+        kind: 'subculture',
+        date: '2026-01-20',
+        title: 'Repiquage',
+        subculture: {
+          before: 48,
+          after: null,
+          daughters: [{ code: 'LAB-DEM-1.007', allocatedPolyps: 0 }],
+        },
+      },
+      {
+        id: 'deact-1',
+        kind: 'deactivation',
+        date: '2026-01-22',
+        title: 'Désactivation',
+        detail: 'Sortie de Armoire 2',
+      },
+      {
+        id: 'react-1',
+        kind: 'reactivation',
+        date: '2026-01-25',
+        title: 'Réactivation',
+        detail: 'Entrée en Armoire 3',
+      },
+    ];
+    const richLocations: TrendLocation[] = [
+      {
+        id: 1,
+        name: 'Armoire 2, étagère du bas, secteur nord-est très long',
+        startsAt: '2026-01-01',
+        endsAt: null,
+      },
+    ];
+    const richLabels = {
+      ...labels,
+      enteredBy: 'Saisi par',
+      initialMeasurement: 'Nombre initial de polypes',
+      initialObservedBy: 'Nombre initial de polypes observé par',
+      observation: 'Observation',
+      salinity: 'PSU',
+      subculture: 'Repiquage',
+    };
+
+    const { rerender } = render(
+      <BiologicalTrendChart
+        endDate="2026-01-31"
+        events={richEvents}
+        labels={richLabels}
+        locations={richLocations}
+        measurements={richMeasurements}
+        startDate="2026-01-01"
+      />,
+    );
+
+    // Initial count with 0 keeps initial wording and 0 value.
+    fireEvent.focus(
+      screen.getByRole('button', { name: /5 janv\. 2026, Nombre initial/ }),
+    );
+    let panel = tooltip() as HTMLElement;
+    expect(panel.textContent).toContain('Nombre initial de polypes');
+    expect(panel.textContent).toContain('0');
+
+    // Full record shows date, polyps, ephyrae, temperature, salinity, location+author, observation.
+    fireEvent.focus(
+      screen.getByRole('button', { name: /15 janv\. 2026, Polypes/ }),
+    );
+    panel = tooltip() as HTMLElement;
+    expect(panel.textContent).toContain('15 janv. 2026');
+    expect(panel.textContent).toContain('74 polypes');
+    expect(panel.textContent).toContain('11 éphyrules');
+    expect(panel.textContent).toContain('11,7 °C');
+    expect(panel.textContent).toContain('34 PSU');
+    expect(
+      panel.querySelector('.bio-trend-reading-secondary')?.textContent,
+    ).toContain(
+      'Armoire 2, étagère du bas, secteur nord-est très long, Camille MARTIN',
+    );
+    expect(
+      panel.querySelector('.bio-trend-reading-note')?.textContent,
+    ).toContain('Polypes bien ouverts');
+
+    // Subculture with before/after known + one known daughter + one unknown daughter.
+    fireEvent.focus(
+      screen.getByRole('button', { name: /Repiquage - 18 janv\. 2026/ }),
+    );
+    panel = tooltip() as HTMLElement;
+    expect(panel.textContent).toContain('Repiquage du 18 janv. 2026');
+    expect(panel.textContent).toContain('118 → 48 polypes');
+    expect(
+      panel.querySelector('.bio-trend-reading-secondary')?.textContent,
+    ).toBe('40 vers LAB-DEM-1.005, Nombre inconnu vers LAB-DEM-1.006');
+
+    // Subculture with unknown after omits before->after range and keeps 0 daughter count.
+    fireEvent.focus(
+      screen.getByRole('button', { name: /Repiquage - 20 janv\. 2026/ }),
+    );
+    panel = tooltip() as HTMLElement;
+    expect(panel.textContent).toContain('Repiquage du 20 janv. 2026');
+    expect(panel.textContent).not.toContain('→');
+    expect(
+      panel.querySelector('.bio-trend-reading-secondary')?.textContent,
+    ).toBe('0 vers LAB-DEM-1.007');
+
+    // Deactivation & reactivation two-line form.
+    fireEvent.focus(
+      screen.getByRole('button', { name: /Désactivation - 22 janv\. 2026/ }),
+    );
+    panel = tooltip() as HTMLElement;
+    expect(panel.textContent).toContain('Désactivation du 22 janv. 2026');
+    expect(
+      panel.querySelector('.bio-trend-reading-secondary')?.textContent,
+    ).toBe('Sortie de Armoire 2');
+
+    fireEvent.focus(
+      screen.getByRole('button', { name: /Réactivation - 25 janv\. 2026/ }),
+    );
+    panel = tooltip() as HTMLElement;
+    expect(panel.textContent).toContain('Réactivation du 25 janv. 2026');
+    expect(
+      panel.querySelector('.bio-trend-reading-secondary')?.textContent,
+    ).toBe('Entrée en Armoire 3');
+
+    // Compact small cards (Overview / Parenté): first line only visibly, details kept for screen readers.
+    rerender(
+      <BiologicalTrendChart
+        compact
+        endDate="2026-01-31"
+        events={richEvents}
+        labels={richLabels}
+        locations={richLocations}
+        measurements={richMeasurements}
+        startDate="2026-01-01"
+      />,
+    );
+    fireEvent.focus(
+      screen.getByRole('button', { name: /15 janv\. 2026, Polypes/ }),
+    );
+    panel = tooltip() as HTMLElement;
+    expect(panel.querySelector('.bio-trend-reading-primary')).not.toBeNull();
+    expect(panel.querySelector('.bio-trend-reading-secondary')).toBeNull();
+    expect(panel.querySelector('.bio-trend-reading-note')).toBeNull();
+    expect(panel.querySelector('.sr-only')?.textContent).toContain(
+      'Camille MARTIN',
+    );
   });
 });
 
@@ -551,7 +829,7 @@ describe('BiologicalTrendChart temperature step line', () => {
     fireEvent.mouseEnter(week);
     expect(
       within(tooltip() as HTMLElement).getByText(
-        '5 janv. 2026 - 11 janv. 2026',
+        /5 janv\. 2026 - 11 janv\. 2026/,
       ),
     ).toBeTruthy();
     expect(
@@ -811,20 +1089,24 @@ describe('BiologicalTrendChart temperature step line', () => {
 
     fireEvent.mouseEnter(markers[1]);
     let panel = tooltip() as HTMLElement;
-    expect(within(panel).getByText('Semaine 4, 2026'));
-    expect(within(panel).getByText('Température (°C)'));
-    expect(within(panel).getByText('15.0'));
-    expect(within(panel).getByText('Mesuré pour la période :'));
-    expect(within(panel).getByText('26 janv. 2026 - 1 févr. 2026'));
+    expect(within(panel).getByText('Semaine 4, 2026')).toBeTruthy();
+    expect(within(panel).getByText('15.0 °C')).toBeTruthy();
+    expect(
+      within(panel).getByText(
+        'Mesuré pour la période : 26 janv. 2026 - 1 févr. 2026',
+      ),
+    ).toBeTruthy();
 
     fireEvent.mouseLeave(markers[1]);
     fireEvent.mouseEnter(markers[0]);
     panel = tooltip() as HTMLElement;
-    expect(within(panel).getByText('Semaine 3, 2026'));
-    expect(within(panel).getByText('Température (°C)'));
-    expect(within(panel).getByText('15.2'));
-    expect(within(panel).getByText('Mesuré pour la période :'));
-    expect(within(panel).getByText('19 janv. 2026 - 25 janv. 2026'));
+    expect(within(panel).getByText('Semaine 3, 2026')).toBeTruthy();
+    expect(within(panel).getByText('15.2 °C')).toBeTruthy();
+    expect(
+      within(panel).getByText(
+        'Mesuré pour la période : 19 janv. 2026 - 25 janv. 2026',
+      ),
+    ).toBeTruthy();
   });
 
   it.each([
@@ -1165,8 +1447,7 @@ describe('BiologicalTrendChart caller-owned options', () => {
   });
 
   it('shows no detail for the selected diamond, by mouse, touch or keyboard', () => {
-    const tooltip = (root: HTMLElement) =>
-      root.querySelector('.bio-trend-tooltip');
+    const activeLabel = () => document.querySelector('.bio-trend-tooltip');
     const events = [
       subculture,
       { ...subculture, id: 'sub-2', date: '2026-01-20' },
@@ -1181,23 +1462,23 @@ describe('BiologicalTrendChart caller-owned options', () => {
     ] as SVGGElement[];
 
     fireEvent.mouseEnter(picked);
-    expect(tooltip(container)).toBeNull();
+    expect(activeLabel()).toBeNull();
     fireEvent.mouseLeave(picked);
     fireEvent.focus(picked);
-    expect(tooltip(container)).toBeNull();
+    expect(activeLabel()).toBeNull();
     fireEvent.blur(picked);
     const pick = picked.querySelector('.bio-trend-event-pick') as Element;
     fireEvent.pointerDown(pick, { pointerType: 'touch' });
     fireEvent.mouseEnter(picked);
     fireEvent.click(pick);
-    expect(tooltip(container)).toBeNull();
+    expect(activeLabel()).toBeNull();
 
     // A diamond that is not selected still explains itself.
     fireEvent.mouseEnter(other);
-    expect(tooltip(container)?.textContent).toContain('Repiquage');
+    expect(activeLabel()?.textContent).toContain('Repiquage');
     fireEvent.mouseLeave(other);
     fireEvent.focus(other);
-    expect(tooltip(container)?.textContent).toContain('Repiquage');
+    expect(activeLabel()?.textContent).toContain('Repiquage');
     fireEvent.blur(other);
 
     // Without a selection, the same diamond shows its detail again.
@@ -1215,7 +1496,7 @@ describe('BiologicalTrendChart caller-owned options', () => {
     fireEvent.mouseEnter(
       container.querySelector('.bio-trend-event.is-subculture') as Element,
     );
-    expect(tooltip(container)).not.toBeNull();
+    expect(activeLabel()).not.toBeNull();
   });
 
   it('selects on a touch tap without opening the tooltip under the finger', () => {
@@ -1228,6 +1509,6 @@ describe('BiologicalTrendChart caller-owned options', () => {
     fireEvent.click(pick);
 
     expect(onPickEvent).toHaveBeenCalledWith('sub-1');
-    expect(container.querySelector('.bio-trend-tooltip.is-pinned')).toBeNull();
+    expect(document.querySelector('.bio-trend-tooltip')).toBeNull();
   });
 });

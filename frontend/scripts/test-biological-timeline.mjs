@@ -179,6 +179,7 @@ function chartHarness() {
   const chart = load('../src/components/BiologicalTrendChart.tsx', {
     react: hooks,
     'react/jsx-runtime': jsxRuntime,
+    'react-dom': { createPortal: (node) => node },
     'd3-scale': scales,
     'd3-shape': shapes,
     '../utils/userIdentity': utility('userIdentity'),

@@ -1125,6 +1125,22 @@ export default function ExportsView({
                   translations[language].historicalTemperaturePeriod,
                 temperatureOutsideScale:
                   translations[language].temperatureOutsideScale,
+                polypsCount: translations[language].subcultureAvailablePolyps,
+                ephyraeCount: translations[language].chartEphyraeCount,
+                movementOn: translations[language].chartMovementOn,
+                subcultureOn: translations[language].chartSubcultureOn,
+                subcultureRange: translations[language].chartSubcultureRange,
+                subcultureDaughter:
+                  translations[language].chartSubcultureDaughter,
+                subcultureDaughterUnknown:
+                  translations[language].chartSubcultureDaughterUnknown,
+                subcultureFromParent:
+                  translations[language].auditInlineSubculture,
+                deactivationOn: translations[language].chartDeactivationOn,
+                reactivationOn: translations[language].chartReactivationOn,
+                historicalMovement:
+                  translations[language].historyHistoricalMovement,
+                unknownCount: translations[language].familyCountUnknown,
               }}
             />
           </div>

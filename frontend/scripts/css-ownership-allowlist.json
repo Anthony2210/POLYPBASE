@@ -24,9 +24,6 @@
       ],
       "stroke": [
         "rgb(16 25 35 / 30%)"
-      ],
-      "z-index": [
-        "3"
       ]
     },
     "src/components/BoxLifecycleModal.module.css": {

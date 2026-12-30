@@ -51,6 +51,7 @@ const environmentFormat = utility('environmentFormat');
 const chart = compile(chartSource, {
   'react/jsx-runtime': {},
   react: {},
+  'react-dom': { createPortal: (node) => node },
   'd3-scale': scales,
   'd3-shape': shapes,
   '../utils/userIdentity': utility('userIdentity'),
@@ -167,7 +168,7 @@ function mountTrendChart(overrides = {}) {
   };
   const jsx = (type, props, key) => ({ type, props, key });
   const component = compile(chartSource, {
-    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     react: {
       useState(initial) {
         const index = cursor++;
@@ -191,6 +192,7 @@ function mountTrendChart(overrides = {}) {
       useEffect: effect,
       useLayoutEffect: effect,
     },
+    'react-dom': { createPortal: (node) => node },
     'd3-scale': scales,
     'd3-shape': shapes,
     '../utils/userIdentity': utility('userIdentity'),
@@ -417,7 +419,7 @@ test('one temperature toggle hides daily and weekly evidence without changing ma
   const tooltipText = nodeText(chartTooltip(nodes));
   assert.ok(
     tooltipText.includes(
-      `Measured for the period:${utility('dateFormat').formatDisplayDate(weekly.week.start)} - ${utility('dateFormat').formatDisplayDate(weekly.week.end)}`,
+      `Measured for the period: ${utility('dateFormat').formatDisplayDate(weekly.week.start)} - ${utility('dateFormat').formatDisplayDate(weekly.week.end)}`,
     ),
   );
   assert.ok(
@@ -517,11 +519,11 @@ test('French and English rendered legends and tooltips omit the removed temperat
       nodes = view.render();
       assert.doesNotMatch(nodeText(nodes), removed);
       const popup = nodeText(chartTooltip(nodes));
-      assert.ok(popup.includes(`${catalog.temperature} (°C)${valueText}`));
+      assert.ok(popup.includes(`${valueText} °C`));
       assert.ok(popup.includes(`${catalog.historicalTemperatureWeek} 2, 2026`));
       assert.ok(
         popup.includes(
-          `${catalog.historicalTemperaturePeriod}${utility('dateFormat').formatDisplayDate('2026-01-05')} - ${utility('dateFormat').formatDisplayDate('2026-01-11')}`,
+          `${catalog.historicalTemperaturePeriod} ${utility('dateFormat').formatDisplayDate('2026-01-05')} - ${utility('dateFormat').formatDisplayDate('2026-01-11')}`,
         ),
       );
       assert.ok(
@@ -1371,7 +1373,6 @@ test('temperature hover/focus are transient; click, Enter and Space never pin de
         .length,
       0,
     );
-    assert.ok(!hasClass(point, 'is-selected'));
     assert.equal(hasClass(chartTooltip(nodes), 'is-pinned'), false);
     assert.ok(nodeText(chartTooltip(nodes)).includes('22.0 °C'));
     assert.equal(selectionGuide(nodes), undefined);
@@ -1380,6 +1381,7 @@ test('temperature hover/focus are transient; click, Enter and Space never pin de
     point.props.onKeyDown(escapeEvent);
     assert.equal(escapeEvent.prevented, true);
     nodes = harness.render();
+    assert.ok(!hasClass(temperatureControls(nodes)[1], 'is-selected'));
     assert.equal(selectionGuide(nodes), undefined);
     assert.equal(chartTooltip(nodes), undefined);
   }
@@ -1705,7 +1707,7 @@ test('rendered sparse daily observations retain zero and round only the displaye
   );
   points[0].props.onMouseEnter();
   nodes = harness.render();
-  assert.ok(nodeText(chartTooltip(nodes)).includes('Temperature0.0 °C'));
+  assert.ok(nodeText(chartTooltip(nodes)).includes('0.0 °C'));
   assert.equal(JSON.stringify(temperatures), original);
 });
 
@@ -1767,9 +1769,7 @@ test('outlier -2/43 temperatures use one continuous line and exact details on th
     assert.ok(point.props['aria-label'].includes(note));
     point.props.onMouseEnter();
     nodes = harness.render();
-    assert.ok(
-      nodeText(chartTooltip(nodes)).includes(`Temperature${displayedValue}`),
-    );
+    assert.ok(nodeText(chartTooltip(nodes)).includes(displayedValue));
     assert.ok(nodeText(chartTooltip(nodes)).includes(note));
     assert.equal(
       'aria-pressed' in temperatureControls(nodes)[index].props,
@@ -1890,16 +1890,10 @@ test('capture coincidence shares one tooltip value and real sources without any 
           1,
         );
         assert.ok(
-          text.includes(
-            `${catalog.temperature}${value}${language === 'fr' ? ',' : '.'}0 °C`,
-          ),
+          text.includes(`${value}${language === 'fr' ? ',' : '.'}0 °C`),
         );
-        assert.ok(
-          text.includes(
-            catalog.temperatureMultipleSources +
-              catalog.temperatureCombinedSources,
-          ),
-        );
+        assert.ok(text.includes(catalog.temperatureMultipleSources));
+        assert.ok(text.includes(catalog.temperatureCombinedSources));
         assert.ok(
           text.includes(`${catalog.historicalTemperatureWeek} 39, 2026`),
         );
@@ -2152,7 +2146,7 @@ test('different values, distinct days, unknown sources, nulls and single sources
       values
         .map((point) =>
           point.week || point.source_kind
-            ? String(point.average_temperature_c)
+            ? `${point.average_temperature_c} °C`
             : `${point.average_temperature_c.toFixed(1).replace('.', ',')} °C`,
         )
         .sort(),
@@ -2235,15 +2229,12 @@ test('daily temperature and sorted complete bounds share one localized tooltip a
       const valueRow = chartNodes(tooltip).find(
         (node) => node.type === 'span' && hasClass(node, 'is-temperature'),
       );
-      assert.equal(
-        nodeText(valueRow),
-        `${label}${isDaily ? '' : ' (°C)'}${value}`,
-      );
+      assert.equal(nodeText(valueRow), accessibleValue);
       assert.deepEqual(
         chartNodes(valueRow)
           .filter((node) => node.type === 'strong')
           .map(nodeText),
-        [value],
+        [accessibleValue.replace(/ \(.*\)$/, '')],
       );
     }
   }
@@ -2386,7 +2377,7 @@ test('location changes use the shared movement translation in every chart entry 
     );
     const jsx = (type, props) => ({ type, props });
     const renderedChart = compile(chartSource, {
-      'react/jsx-runtime': { jsx, jsxs: jsx },
+      'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
       react: {
         useState: (initial) => [initial, () => {}],
         useMemo: (callback) => callback(),
@@ -2395,6 +2386,7 @@ test('location changes use the shared movement translation in every chart entry 
         useEffect() {},
         useLayoutEffect() {},
       },
+      'react-dom': { createPortal: (node) => node },
       'd3-scale': scales,
       'd3-shape': shapes,
       '../utils/userIdentity': utility('userIdentity'),
@@ -2533,10 +2525,10 @@ test('location changes use the shared movement translation in every chart entry 
       [...markerLabels.map((label) => label.props.children)],
       [expected.toLocaleUpperCase('fr-FR')],
     );
-    assert.match(chartSource, /title: eventTitle,/);
+    assert.match(chartSource, /fillReadingTemplate\(readingCopy\.movementOn/);
     assert.match(
       chartSource,
-      /accessibleTitle: `\$\{eventTitle\} - \$\{formatEventDate\(event\)\}`/,
+      /accessibleTitle = `\$\{eventTitle\} - \$\{formatEventDate\(event\)\}`/,
     );
   }
 });
@@ -2846,7 +2838,7 @@ test('same-day events stay separate chart controls with exact details and no bad
     const states = [];
     const jsx = (type, props) => ({ type, props });
     const component = compile(chartSource, {
-      'react/jsx-runtime': { jsx, jsxs: jsx },
+      'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
       react: {
         useState(initial) {
           const index = stateIndex++;
@@ -2865,6 +2857,7 @@ test('same-day events stay separate chart controls with exact details and no bad
         useEffect() {},
         useLayoutEffect() {},
       },
+      'react-dom': { createPortal: (node) => node },
       'd3-scale': scales,
       'd3-shape': shapes,
       '../utils/userIdentity': utility('userIdentity'),
@@ -3088,7 +3081,11 @@ test('coincident events keep independent controls; hover and focus reveal each w
         marker.props['aria-label'],
         'hover reveals this event, not the topmost sibling',
       );
-      assert.ok(nodeText(chartTooltip(nodes)).includes(event.detail));
+      assert.ok(
+        nodeText(chartTooltip(nodes)).includes(
+          event.detail.replace(/ -> /g, ' → '),
+        ),
+      );
       marker.props.onMouseLeave();
       assert.equal(chartTooltip(view.render()), undefined);
       markers.find((item) => item.key === activeId)?.props.onBlur();
