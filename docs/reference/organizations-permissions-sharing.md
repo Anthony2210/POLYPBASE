@@ -228,21 +228,43 @@ metadata on deletion and prune stale metadata in batches.
 
 The optional photo is a personal preference, not part of institution identity.
 `GET /api/profile/photo/` returns the signed-in account's versioned image URL
-or `null` in `url`, without fetching the image bytes. `PUT` on that route
-replaces the photo with a raw `image/jpeg` body and returns the new URL;
-`DELETE` removes it and is idempotent. Both writes require a session and CSRF.
-The versioned URL serves only the owner's current photo and requires browser
-caches to revalidate. No profile, team, or Administration response contains
-photo data or presence. As for other personal preferences, there is no audit
-entry for a change.
+or `null` in `url` together with `visible_to_colleagues`, without fetching the
+image bytes. `PUT` on that route replaces the photo with a raw `image/jpeg`
+body, marks it visible to colleagues (the upload screen informs the user before
+saving), and returns the new URL and visibility; `PATCH` toggles
+`visible_to_colleagues` (`true` or `false`) for the signed-in owner only;
+`DELETE` removes the photo and is idempotent. All writes require a session and
+CSRF. Only the owner can add, replace, show, hide, or remove their photo.
+
+The versioned URL serves the current JPEG to its owner, or to a signed-in user
+who shares an active membership in an active institution where the owner's
+membership is active and not hidden from the team list, when
+`visible_to_colleagues` is true. Every other signed-in request returns the same
+`404`, and signed-out requests return `403`. Responses keep
+`Cache-Control: private, no-cache` (200) or `private, no-store` (errors),
+`Vary: Cookie`, `X-Content-Type-Options: nosniff`, and
+`Cross-Origin-Resource-Policy: same-origin`, so a hidden, replaced, or removed
+photo stops being served immediately.
+
+Team (`GET /api/accounts/members/`) and Administration journal
+(`GET /api/accounts/audit-journal/`) responses include `photo_url` only when
+the photo is shown, the person is an active visible member of the active
+institution, and the viewer is an active member there; otherwise `null`.
+`/api/profile/`, exports, charts, prints, labels, and external sharing never
+contain photo data or URLs. As for other personal preferences, there is no
+audit entry for a change.
 
 The browser re-encodes the crop and removes all APP and COM headers. The server
 accepts up to 100,000 bytes and checks the structure of a metadata-free,
 single-scan baseline JPEG with a 256 × 256 frame; it does not decode pixels.
-The additive `accounts.0016_userprofilephoto` migration adds a separate table.
-Photos are included in database backups, cascade on account deletion, and are
-removed when anonymizing a local copy. Reversing the migration drops the photo
-table and its contents without changing accounts or their other preferences.
+The additive `accounts.0016_userprofilephoto` migration adds the separate table,
+and `accounts.0017_userprofilephoto_visible_to_colleagues` adds
+`visible_to_colleagues` with database default `False` so pre-existing photos
+stay private until their owner opts to show them. Photos are included in
+database backups, cascade on account deletion, and are removed when anonymizing
+a local copy. Reversing `0017` drops only the visibility column without losing
+photos; reversing `0016` drops the photo table without changing accounts or
+their other preferences.
 
 ## Expected tests
 

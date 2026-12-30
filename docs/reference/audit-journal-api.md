@@ -147,8 +147,17 @@ current page cannot shift older rows into a repeated or skipped row. Counts
 are evaluated independently on each request and may change as rows arrive;
 cursor pages continue strictly after the previous key.
 
-`people` is included only by Administration History. In that endpoint only, an
-eligible row can also include `editable_measurement`: the existing record-entry
+`people` is included only by Administration History. In that endpoint only,
+`person` also includes `photo_url` (`null` unless the author has a shown photo,
+is an active non-hidden member of the active institution, and the viewer is an
+active member there) and, for an active non-hidden member of the active
+institution, `member` (`role`, `role_label`, `is_responsable`,
+`organization_name`) for the compact person card. Former members, members
+hidden from the team list, unknown authors, and legacy imports omit `member`
+and have `photo_url: null`. These fields are resolved in batched read queries
+per page and are never stored in the append-only projection. Also in
+Administration History only, an
+eligible row can include `editable_measurement`: the existing record-entry
 or record-update row must contain an explicit integer `measurement_id` that
 resolves to a currently existing measurement in the selected institution and
 is currently editable by the administrator. The handle contains only `id`,

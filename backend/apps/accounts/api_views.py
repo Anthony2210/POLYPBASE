@@ -83,6 +83,7 @@ from .models import (
     UserPreference,
 )
 from .password_emails import queue_password_reset_email, send_password_email
+from .profile_photo_api import visible_photo_urls_for_members
 from .serializers import (
     UserPreferenceSerializer,
     UserProfileSerializer,
@@ -576,7 +577,32 @@ def _changed_values(before, after):
     }
 
 
-def _member_data(membership, *, current_user):
+def _active_member_photo_urls(viewer, organization, memberships):
+    """Batch shown photo URLs for active, visible members of one institution."""
+    if not organization.is_active:
+        return {}
+    eligible_user_ids = [
+        membership.user_id
+        for membership in memberships
+        if membership.is_active
+        and not membership.is_hidden_from_team
+        and membership.user.is_active
+    ]
+    if not eligible_user_ids:
+        return {}
+    viewer_is_active_member = OrganizationMembership.objects.filter(
+        user_id=viewer.pk,
+        organization_id=organization.id,
+        is_active=True,
+        organization__is_active=True,
+    ).exists()
+    return visible_photo_urls_for_members(
+        viewer_is_active_member=viewer_is_active_member,
+        user_ids=eligible_user_ids,
+    )
+
+
+def _member_data(membership, *, current_user, photo_url=None):
     """Serialize one membership into the account-management payload."""
     user = membership.user
     full_name = " ".join(
@@ -599,6 +625,7 @@ def _member_data(membership, *, current_user):
         "is_active": membership.is_active,
         "last_login": user.last_login.isoformat() if user.last_login else None,
         "is_self": user.id == current_user.id,
+        "photo_url": photo_url,
     }
 
 
@@ -869,7 +896,7 @@ class OrganizationMemberListCreateAPIView(APIView):
             organization_id__in=organization_ids,
             is_hidden_from_team=False,
         )
-        memberships = (
+        memberships = list(
             visible_memberships.exclude(unaccepted_invitation_q())
             .select_related("organization", "user")
             .order_by(
@@ -885,11 +912,18 @@ class OrganizationMemberListCreateAPIView(APIView):
             .order_by("name")
         )
         active_organization = organizations.get(pk=organization_ids[0])
+        photo_urls = _active_member_photo_urls(
+            request.user, active_organization, memberships
+        )
 
         return Response(
             {
                 "members": [
-                    _member_data(membership, current_user=request.user)
+                    _member_data(
+                        membership,
+                        current_user=request.user,
+                        photo_url=photo_urls.get(membership.user_id),
+                    )
                     for membership in memberships
                 ],
                 "manageable_organizations": [
@@ -1140,7 +1174,16 @@ class OrganizationMembershipDetailAPIView(APIView):
                 },
             )
 
-        return Response(_member_data(membership, current_user=actor))
+        photo_urls = _active_member_photo_urls(
+            actor, membership.organization, [membership]
+        )
+        return Response(
+            _member_data(
+                membership,
+                current_user=actor,
+                photo_url=photo_urls.get(membership.user_id),
+            )
+        )
 
     def _get_fresh_actor_membership(self, actor, organization):
         if not organization.is_active:
@@ -1284,9 +1327,14 @@ class InstitutionResponsableRelinquishAPIView(APIView):
                 "organization",
                 "user",
             ).get(pk=membership.pk)
+            photo_urls = _active_member_photo_urls(actor, organization, [membership])
             return Response(
                 {
-                    "member": _member_data(membership, current_user=actor),
+                    "member": _member_data(
+                        membership,
+                        current_user=actor,
+                        photo_url=photo_urls.get(membership.user_id),
+                    ),
                     **_account_management_capabilities(actor, organization),
                 }
             )

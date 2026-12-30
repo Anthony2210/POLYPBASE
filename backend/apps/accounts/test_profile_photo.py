@@ -531,53 +531,155 @@ class ProfilePhotoTests(TestCase):
                 self.assert_rejected_upload(jpeg, "photo_metadata_not_allowed")
         self.assertFalse(UserProfilePhoto.objects.exists())
 
-    def test_photo_is_not_exposed_in_profile_team_or_django_admin(self):
+    def test_photo_is_not_exposed_in_profile_or_django_admin(self):
         organization_headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
-        org_admin = Client()
-        org_admin.force_login(self.org_admin)
         profile_url = reverse("api_profile")
-        members_url = reverse("api_account_members")
         # Populate preferences and session tracking before measuring steady-state reads.
         self.assertEqual(
             self.client.get(profile_url, **organization_headers).status_code, 200
         )
-        self.assertEqual(
-            org_admin.get(members_url, **organization_headers).status_code, 200
-        )
-        # Snapshot each capture before the next request resets Django's query log.
         with CaptureQueriesContext(connection) as profile_capture:
             profile_before = self.client.get(profile_url, **organization_headers)
         profile_queries = profile_capture.captured_queries
-        with CaptureQueriesContext(connection) as member_capture:
-            members_before = org_admin.get(members_url, **organization_headers)
-        member_queries = member_capture.captured_queries
         self.assertEqual(profile_before.status_code, 200)
-        self.assertEqual(members_before.status_code, 200)
-        members = members_before.json()["members"]
-        self.assertIn(
-            self.owner_membership.pk, [row["membership_id"] for row in members]
-        )
         photo_fields = {"photo", "photo_url", "avatar", "avatar_url", "jpeg"}
-        for payload in (profile_before.json(), *members):
-            self.assertFalse(photo_fields.intersection(payload))
+        self.assertFalse(photo_fields.intersection(profile_before.json()))
 
         url = self.upload()
         photo_table = UserProfilePhoto._meta.db_table.casefold()
-        for client, endpoint, before, queries_before in (
-            (self.client, profile_url, profile_before, profile_queries),
-            (org_admin, members_url, members_before, member_queries),
-        ):
-            with self.subTest(path=endpoint):
-                with CaptureQueriesContext(connection) as after_capture:
-                    after = client.get(endpoint, **organization_headers)
-                queries_after = after_capture.captured_queries
-                self.assertEqual(len(queries_after), len(queries_before))
-                self.assertEqual(after.status_code, 200)
-                self.assertEqual(after.json(), before.json())
-                self.assertNotContains(after, url)
-                for query in (*queries_before, *queries_after):
-                    self.assertNotIn(photo_table, query["sql"].casefold())
+        with CaptureQueriesContext(connection) as after_capture:
+            after = self.client.get(profile_url, **organization_headers)
+        queries_after = after_capture.captured_queries
+        self.assertEqual(len(queries_after), len(profile_queries))
+        self.assertEqual(after.status_code, 200)
+        self.assertEqual(after.json(), profile_before.json())
+        self.assertNotContains(after, url)
+        for query in (*profile_queries, *queries_after):
+            self.assertNotIn(photo_table, query["sql"].casefold())
         self.assertFalse(admin.site.is_registered(UserProfilePhoto))
+
+    def test_team_api_exposes_scoped_photo_urls_with_fixed_query_count(self):
+        org_headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
+        second_org = Organization.objects.create(name="Second team lab")
+        second_headers = {"HTTP_X_ORGANIZATION_ID": str(second_org.pk)}
+        OrganizationMembership.objects.create(
+            user=self.org_admin,
+            organization=second_org,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        OrganizationMembership.objects.create(
+            user=self.owner,
+            organization=second_org,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        hidden_user = get_user_model().objects.create_user(
+            "photo-hidden-member", "photo-hidden@example.test"
+        )
+        OrganizationMembership.objects.create(
+            user=hidden_user,
+            organization=self.organization,
+            role=OrganizationMembership.Role.VIEWER,
+            is_hidden_from_team=True,
+        )
+        UserProfilePhoto.objects.create(
+            user=hidden_user, jpeg=self.jpeg, visible_to_colleagues=True
+        )
+        org_admin = Client()
+        org_admin.force_login(self.org_admin)
+        members_url = reverse("api_account_members")
+
+        def members_by_id(client, headers):
+            response = client.get(members_url, **headers)
+            self.assertEqual(response.status_code, 200, response.content)
+            return {row["membership_id"]: row for row in response.json()["members"]}
+
+        # Before upload: photo_url is null, hidden member absent.
+        rows = members_by_id(org_admin, org_headers)
+        self.assertIsNone(rows[self.owner_membership.pk]["photo_url"])
+        self.assertNotIn(hidden_user.pk, {r["user_id"] for r in rows.values()})
+
+        # Shown photo appears in both active institutions; hidden photo becomes null.
+        url = self.upload()
+        self.assertEqual(
+            members_by_id(org_admin, org_headers)[self.owner_membership.pk][
+                "photo_url"
+            ],
+            url,
+        )
+        second_rows = members_by_id(org_admin, second_headers)
+        second_owner_row = next(
+            r for r in second_rows.values() if r["user_id"] == self.owner.pk
+        )
+        self.assertEqual(second_owner_row["photo_url"], url)
+
+        self.assertEqual(self.set_visibility(False).status_code, 200)
+        self.assertIsNone(
+            members_by_id(org_admin, org_headers)[self.owner_membership.pk]["photo_url"]
+        )
+        self.assertEqual(self.set_visibility(True).status_code, 200)
+
+        # Deactivating membership via PATCH clears photo_url in org 1 while org 2 keeps it.
+        detail_url = reverse(
+            "api_account_member_detail", kwargs={"pk": self.owner_membership.pk}
+        )
+        deactivated = org_admin.patch(
+            detail_url,
+            {"is_active": False},
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(deactivated.status_code, 200)
+        self.assertIsNone(deactivated.json()["photo_url"])
+        self.assertIsNone(
+            members_by_id(org_admin, org_headers)[self.owner_membership.pk]["photo_url"]
+        )
+        second_rows = members_by_id(org_admin, second_headers)
+        second_owner_row = next(
+            r for r in second_rows.values() if r["user_id"] == self.owner.pk
+        )
+        self.assertEqual(second_owner_row["photo_url"], url)
+
+        # Reactivating restores photo_url.
+        reactivated = org_admin.patch(
+            detail_url,
+            {"is_active": True},
+            content_type="application/json",
+            **org_headers,
+        )
+        self.assertEqual(reactivated.status_code, 200)
+        self.assertEqual(reactivated.json()["photo_url"], url)
+
+        # Break-glass superuser without membership gets null photo_url.
+        superuser_client = Client()
+        superuser_client.force_login(self.superuser)
+        self.assertIsNone(
+            members_by_id(superuser_client, org_headers)[self.owner_membership.pk][
+                "photo_url"
+            ]
+        )
+
+        # Query count stays fixed regardless of member count.
+        org_admin.get(members_url, **org_headers)
+        with CaptureQueriesContext(connection) as small_capture:
+            self.assertEqual(org_admin.get(members_url, **org_headers).status_code, 200)
+        small_count = len(small_capture.captured_queries)
+
+        for idx in range(5):
+            extra_user = get_user_model().objects.create_user(
+                f"photo-extra-{idx}", f"photo-extra-{idx}@example.test", password="pw"
+            )
+            OrganizationMembership.objects.create(
+                user=extra_user,
+                organization=self.organization,
+                role=OrganizationMembership.Role.VIEWER,
+            )
+            UserProfilePhoto.objects.create(
+                user=extra_user, jpeg=self.jpeg, visible_to_colleagues=True
+            )
+        with CaptureQueriesContext(connection) as large_capture:
+            large_response = org_admin.get(members_url, **org_headers)
+        self.assertEqual(large_response.status_code, 200)
+        self.assertEqual(len(large_capture.captured_queries), small_count)
 
 
 @skipUnless(
