@@ -446,7 +446,7 @@ class RecordPeriodTemperatureTests(TestCase):
                 if size > 2:
                     for number in range(4, size + 2):
                         add_local_reading(add_box(number, thermal_zone=self.zone))
-                with self.assertNumQueries(20):
+                with self.assertNumQueries(21):
                     response = get_overview()
                 self.assertEqual(response.status_code, 200)
                 payload = response.json()

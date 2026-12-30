@@ -32,7 +32,7 @@ The HTTP methods shown come from handlers declared by the view. The inventory
 omits implicit `HEAD` (derived from `GET`) and `OPTIONS` supplied by Django or
 DRF. It does not describe permissions, request bodies, or response codes.
 For the historical movement read contracts and the operator-only import, see
-[Historical movements](annexes/historical-movements.md#api-compatibility-and-planned-cutover).
+[Historical movements](annexes/historical-movements.md#shared-reader-and-institution-cutover).
 
 Run from the repository root with the backend dependencies installed:
 

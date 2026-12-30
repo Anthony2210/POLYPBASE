@@ -194,13 +194,38 @@ it locks both tables without waiting and holds the locks through the rollback.
 Retain `0038` after any import unless a separate preservation procedure has
 been reviewed.
 
-### API compatibility and planned cutover
+### Shared reader and institution cutover
 
-There is no import API. The box-history `historical_transitions` payload,
-Overview and box chart markers, location history and totals still use their
-existing readers. No API payload switches on the receipt in this PR. The
-operator audit receipt is not exposed by either version of the journals.
-PR 2 will cut readers over for an entire institution on receipt presence;
+There is no import API, and the operator audit receipt is not exposed by either
+version of the journals. Every reader of historical temperature transitions
+routes through one shared read-only module
+(`reconstructed_movement_reader.py`): box history (`box_history.py`), zone
+movement history and summary (`api_views.py` / `zone_history_rows`), box and
+Overview temperature setpoints (`temperature_setpoints.py`), Overview active
+boxes and chart batches (`api_views.py`), family charts (`family_charts.py`),
+and effective history / temperature previews (`effective_history_sources.py`).
+No consumer chooses the source itself.
+
+The presence of `ReconstructedMovementImport` for an institution is the sole
+cutover switch, per institution, and both sources are never mixed in one answer:
+
+- **With a receipt**: readers read only from `ReconstructedBoxMovement`,
+  strictly scoped to the active institution (including unmerged boxes and
+  local-institution thermal zones only, so donated and merged boxes never leak
+  foreign or retired rows). Stored rows are authoritative after import: later
+  edits to source readings, evidence, or zone setpoints do not add, remove, or
+  alter a movement. Live box code, box status, and scoped zone names keep
+  display labels current without changing transition facts. Query counts are
+  fixed regardless of box count (two queries for the shared reader: one receipt
+  lookup and one batch read).
+- **Without a receipt**: readers fall back to `project_historical_transitions`
+  with unchanged behavior and output.
+
+The live projection in `historical_location_transitions.py` remains in place
+for the import plan/apply command and for `check_data_health`'s read-only
+`reconstructed_movement_source_drift` warning, which compares stored rows
+against a fresh live projection without repairing them.
+
 PR 3 will add audited Admin corrections, removal and undo on editable,
 revisioned rows. There is no effective-period layer or append-only revision
 model for the new rows.

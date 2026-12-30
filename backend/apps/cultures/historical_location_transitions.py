@@ -813,8 +813,8 @@ def _zone_candidate_box_ids(zone, zones_by_temperature=None):
     )
 
 
-def zone_history_rows(*, zone, direction=None):
-    """Return each location's side of the changes that add to its history."""
+def project_zone_history_rows(*, zone, direction=None):
+    """Project each location's side of the changes that add to its history."""
     if not rule_applies(zone.organization_id):
         return []
     zones_by_temperature = _zones_by_temperature(zone.organization_id)
@@ -830,6 +830,13 @@ def zone_history_rows(*, zone, direction=None):
         zone,
         direction,
     )
+
+
+def zone_history_rows(*, zone, direction=None):
+    """Return each location's side via the shared reader (stored or projected)."""
+    from .reconstructed_movement_reader import read_zone_history_rows
+
+    return read_zone_history_rows(zone=zone, direction=direction)
 
 
 def zone_sides_from_transitions(transitions, zone, direction=None):
