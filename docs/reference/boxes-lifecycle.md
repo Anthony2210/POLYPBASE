@@ -332,20 +332,20 @@ Refusals return `code` and `detail`, plus the blocking fact and its date:
 Only an Admin on desktop sees it. In Details, the "⋮" menu of a recorded
 `ordinary` or `unclassified` movement row offers "Supprimer le déplacement";
 no other row gets it, and the inactive-status repair stays on lifecycle rows.
-The dialog reads the preview first and shows two `StatusTimeline` bars,
-"Avant" and "Après", limited to the locations around the removed movements:
-each bar names its location, removed dates are struck out and announced as
-removed, and a name cut short, also after a resize, opens a tooltip above the
-dialog on hover or keyboard focus. Every location and date under "Après", and
-the date in the title once a preview is loaded, comes from the preview. One sentence gives the
-result: where the box stays until the next movement, the location it is in
-again after the last movement, the return removed together with it
-(`removed_together`), or the kept deactivation end. The reason is optional;
-Cancel has the initial focus and the confirm button names one or two
-movements. Every refusal code has its own sentence with the blocking date, the
-kind of a blocking movement and the transition of a blocking event when the API
-gives them, and leaves only Close; a missing right says to contact an
-administrator. A stale apply asks to reload the preview; the dialog never
+The dialog is a compact box dialog (`--dialog-width-movement`) with the box
+code under its title, "Supprimer ce déplacement ?" or "Supprimer ces {count}
+déplacements ?" when the server removes a return together with it
+(`removed_together`). It reads the preview first and shows two compact
+`StatusTimeline` bars, "Avant" and "Après", limited to the locations around
+the removed movements: each bar names its location, removed dates are struck
+out and announced as removed, and a name cut short, also after a resize, opens
+a tooltip above the dialog on hover or keyboard focus. Every location and date
+under "Après", and the count in the title once a preview is loaded, comes from
+the preview. Then come the optional one-line reason and one note: the records do
+not change. Cancel has the initial focus; the buttons are "Annuler" and
+"Supprimer". A refusal is titled "Suppression impossible": every refusal code
+has one short sentence with the blocking date, location or kind when the API
+gives them, and leaves only Close. A stale apply asks to reload the preview; the dialog never
 forces. An apply without a readable answer from Django (no response, timeout,
 `5xx`, or an answer that is not the receipt) has an unknown result, never a
 failure: the dialog reads the box again and finishes as a success when the
@@ -357,7 +357,7 @@ that answer arrives after the dialog is gone. The box sheet, not the dialog, com
 reopening the dialog, sends the same fingerprint and reason, which the server replays
 without writing twice. Until Django settles that request, the dialog is in
 retry mode: it shows the plan the request was built from, offers Retry and
-reads no fresh preview; a stale answer forgets the request and asks to reload
+reads no fresh preview, and says only that the result is unknown; a stale answer forgets the request and asks to reload
 the preview. After success, the box detail, locations, Details,
 chart and Journal tab are refreshed and focus moves to the Details tab; the
 box detail is published even when the locations read fails, which then
@@ -369,7 +369,7 @@ This product decision applies only to institution 1 and observations strictly be
 
 ## History display and inline correction
 
-The chart distinguishes `movement` (persisted `BoxMovement`) from `location_change` (a boundary inferred from `BoxLocation`). Location history shows period entries and exits without claiming that each one was a physical move. On the box sheet, Details lists canonical records, movement history, and subcultures together. Search and filters run on the already-loaded box detail and history responses; the interface renders 24 events at a time. Observations remain searchable when closed and open from the row's observation button. The movement row action opens the existing inline editor only when both the history event and the box sheet allow correction. The box sheet offers correction for the latest eligible persisted movement. An Admin on desktop is also offered every ordinary movement whose date the API could correct (`has_origin_link` and `has_destination_link`); an older movement keeps its destination read only. For that Admin the editor splits the date into a day and a time, kept as two values: a day in the same Paris ISO week keeps the in-week `moved_at` correction with its time, and a day in another week hides the time field in place and sends `date` alone. An empty or impossible day, or a missing time in the same week, shows a plain message and leaves Save unavailable. Once the day changes, "Avant" and "Après" `StatusTimeline` bars illustrate the entered day and the destination that Save sends, with one sentence; there is no server preview, so the save still validates and its refusal, with the blocking date when the API gives one, stays in the editor. Technicians, tablets and phones keep the single in-week date and time field of the latest movement. Offering, opening and saving share one rule: every movement but the latest one overall, whatever its kind, needs an Admin on desktop, and a draft of the latest movement is reviewed again once a newer movement exists. If an open draft of an older movement, or of a day in another week, loses that right (tablet width, role or institution), its fields and text stay, Save waits with a note, and Cancel stays available. A redacted endpoint does not hide the recorded event or its timestamp. The save action is hidden if the normalized values have not changed, and cancellation is available. A revision conflict requires an explicit reload and review. The backend remains authoritative: not all period links are exposed to the UI.
+The chart distinguishes `movement` (persisted `BoxMovement`) from `location_change` (a boundary inferred from `BoxLocation`). Location history shows period entries and exits without claiming that each one was a physical move. On the box sheet, Details lists canonical records, movement history, and subcultures together. Search and filters run on the already-loaded box detail and history responses; the interface renders 24 events at a time. Observations remain searchable when closed and open from the row's observation button. The movement row action opens the correction dialog only when both the history event and the box sheet allow correction; closing it returns the focus to the row's menu button. The box sheet offers correction for the latest eligible persisted movement. An Admin on desktop is also offered every ordinary movement whose date the API could correct (`has_origin_link` and `has_destination_link`); an older movement offers no destination field. The dialog, the same compact box dialog as the removal, always shows compact "Avant" and "Après" `StatusTimeline` bars: "Après" follows the entered day and the destination that Save sends, and the recorded day is struck out only once the day changes; an empty, impossible or refused day never reaches them. There is no server preview, so the save still validates and its refusal, with the blocking date when the API gives one, stays in the dialog. Below come a destination select when the destination can be corrected, then "Date" and "Heure" side by side, kept as two values, then a two-line note; when only the note can be corrected, the recorded date is plain text. The labels add "(Paris)" only on a device in another time zone, because values are always entered in Paris time. For an Admin on desktop, a day in the same Paris ISO week keeps the in-week `moved_at` correction with its time, and a day in another week hides the time field in place and sends `date` alone. Technicians, tablets and phones stay within the recorded week of the latest movement. A field error is one red sentence under its field; a refusal, a conflict or a lost right is one sentence above the buttons. Offering, opening and saving share one rule: every movement but the latest one overall, whatever its kind, needs an Admin on desktop, and a draft of the latest movement is reviewed again once a newer movement exists. If an open draft of an older movement, or of a day in another week, loses that right (tablet width, role or institution), its fields and text stay, Save waits with one sentence, and Cancel stays available. A redacted endpoint does not hide the recorded event or its timestamp. "Enregistrer" is disabled while the normalized values have not changed, and "Annuler" stays available; tablets and phones keep the hold-to-save control. A revision conflict requires an explicit reload and review. The backend remains authoritative: not all period links are exposed to the UI.
 
 The editor uses Paris time and rejects a changed time that is ambiguous or nonexistent during a DST transition. An unchanged value retains the original instant. UTC chart details and filters based on browser-local days follow a separate contract; there is no decision to unify all time zones. The historical UTC/Paris marker issue was put on hold. It does not lead to any reclassification or historical correction.
 
