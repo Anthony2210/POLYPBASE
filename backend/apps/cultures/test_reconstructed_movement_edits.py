@@ -1147,18 +1147,35 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             res_m2.json()["code"], "reconstructed_movement_period_unproven"
         )
 
-        lc_audit = AuditLog.objects.create(
+        # Real deactivation audit at Mon(W8) noon (between target Mon(W8) 00:00 and boundary Mon(W9) 00:00)
+        BoxLocation.objects.filter(box=box_lc).delete()
+        p1_lc = BoxLocation.objects.create(
+            box=box_lc,
+            thermal_zone=self.zone15,
+            starts_at=week_instant(6),
+        )
+        Box.objects.filter(pk=box_lc.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone15
+        )
+        box_lc.refresh_from_db()
+        with patch("django.utils.timezone.now", return_value=noon(week_monday(8))):
+            deactivate_box(box=box_lc, user=self.admin, reason="Synthetic stop")
+        lc_audit = AuditLog.objects.filter(
             organization=self.org,
-            user=self.admin,
-            action=AuditLog.Action.UPDATE,
             object_type="box",
-            object_id=box_lc.global_code,
-            description="Synthetic lifecycle event",
-            metadata={
-                "box_id": box_lc.pk,
-                "transition": "pending_review->active",
-                "changed_at": noon(week_monday(8)).isoformat(),
-            },
+            metadata__box_id=box_lc.pk,
+            metadata__transition="active->inactive",
+        ).get()
+        # Restore the proven period pair while keeping the real deactivation audit at Mon(W8) noon.
+        BoxLocation.objects.filter(pk=p1_lc.pk).update(ends_at=week_instant(9))
+        p2_lc = BoxLocation.objects.create(
+            box=box_lc, thermal_zone=self.zone10, starts_at=week_instant(9)
+        )
+        ReconstructedBoxMovement.objects.filter(box=box_lc).update(
+            origin_location_id=p1_lc.pk, destination_location_id=p2_lc.pk
+        )
+        Box.objects.filter(pk=box_lc.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone10
         )
         r_lc = self._row(box_lc)
         res_lc = self._correct_preview(
@@ -1192,17 +1209,25 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self.assertEqual(res_h.status_code, 409)
         self.assertEqual(res_h.json()["code"], "movement_historical_evidence")
 
-        AuditLog.objects.create(
-            organization=self.org,
-            user=self.admin,
-            action=AuditLog.Action.UPDATE,
-            object_type="box",
-            object_id=box_a.global_code,
-            description="Synthetic closure reference",
-            metadata={
-                "box_id": box_a.pk,
-                "closed_location_ids": [p1_a.pk],
-            },
+        # Real deactivation audit closing p1_a outside [Mon(W8), Mon(W9)] triggers
+        # the audit-reference guard rather than the lifecycle-barrier check.
+        BoxLocation.objects.filter(box=box_a).exclude(pk=p1_a.pk).delete()
+        BoxLocation.objects.filter(pk=p1_a.pk).update(ends_at=None)
+        Box.objects.filter(pk=box_a.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone15
+        )
+        box_a.refresh_from_db()
+        with patch("django.utils.timezone.now", return_value=noon(week_monday(11))):
+            deactivate_box(box=box_a, user=self.admin, reason="Later stop")
+        BoxLocation.objects.filter(pk=p1_a.pk).update(ends_at=week_instant(9))
+        p2_a = BoxLocation.objects.create(
+            box=box_a, thermal_zone=self.zone10, starts_at=week_instant(9)
+        )
+        ReconstructedBoxMovement.objects.filter(box=box_a).update(
+            origin_location_id=p1_a.pk, destination_location_id=p2_a.pk
+        )
+        Box.objects.filter(pk=box_a.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone10
         )
         r_a = self._row(box_a)
         res_a = self._correct_preview(
