@@ -282,6 +282,14 @@
     --series-color: var(--color-data-polyps);
   }
 
+  :where(.root) :global(.bio-trend-subculture-bridge) {
+    stroke: var(--color-data-polyps);
+    stroke-width: 1.25;
+    stroke-dasharray: 3 3;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+
   :where(.root) :global(.bio-trend-line.is-ephyrae),
   :where(.root) :global(.bio-trend-dot.is-ephyrae) {
     --series-color: var(--color-data-ephyrae);
@@ -399,10 +407,15 @@
     stroke-dasharray: 4 5;
   }
 
-  :where(.root) :global(.bio-trend-event-hit-area) {
+  :where(.root) :global(line.bio-trend-event-hit-area) {
     stroke: transparent;
     stroke-width: 14;
     pointer-events: stroke;
+  }
+
+  :where(.root) :global(rect.bio-trend-event-hit-area) {
+    fill: transparent;
+    pointer-events: all;
   }
 
   :where(.root) :global(.bio-trend-event path) {
@@ -412,7 +425,7 @@
   }
 
   :where(.root) :global(.bio-trend-event.is-subculture path) {
-    stroke: var(--color-primary);
+    stroke: var(--color-data-polyps);
   }
 
   /* Present only when the caller lets a diamond be picked. */
@@ -422,34 +435,24 @@
   }
 
   :where(.root) :global(.bio-trend-event.is-subculture.is-picked path) {
-    fill: var(--color-primary);
-  }
-
-  :where(.root) :global(.bio-trend-event.is-picked .bio-trend-event-line) {
-    stroke: var(--color-primary);
-    stroke-width: 1.5;
-  }
-
-  :where(.root) :global(.bio-trend-dot.is-subculture) {
-    fill: var(--series-color);
-    stroke: var(--color-surface);
-    stroke-width: 1.5;
-  }
-
-  :where(.root)
-    :global(
-      .bio-trend-measurement.is-subculture:is(:hover, :focus, .is-selected)
-        .bio-trend-dot
-    ) {
-    stroke: var(--color-ink);
-    stroke-width: 2;
+    fill: var(--color-data-polyps);
   }
 
   :where(.root) :global(.bio-trend-legend .is-subculture::before) {
-    width: 8px;
-    height: 8px;
-    background: var(--color-primary);
-    border-radius: 0;
+    content: none;
+  }
+
+  :where(.root) :global(.bio-trend-legend .bio-trend-legend-diamond) {
+    width: var(--space-2-5);
+    height: var(--space-2-5);
+    min-height: 0;
+    flex: 0 0 auto;
+  }
+
+  :where(.root) :global(.bio-trend-legend .bio-trend-legend-diamond path) {
+    fill: var(--color-surface);
+    stroke: var(--color-data-polyps);
+    stroke-width: 1.8;
   }
 
   :where(.root) :global(.bio-trend-event.is-movement .bio-trend-event-line),

@@ -1398,7 +1398,7 @@ describe('BiologicalTrendChart caller-owned options', () => {
     expect(container.querySelector('.bio-trend-legend--footer')).toBeNull();
   });
 
-  it('picks a subculture from its diamond or the keyboard, never from its line', async () => {
+  it('picks a subculture from its diamond or the keyboard, with no vertical line down to the axis', async () => {
     const onPickEvent = vi.fn();
     const { container } = chart({ onPickEvent, pickedEventId: 'sub-1' });
     const marker = container.querySelector(
@@ -1407,15 +1407,14 @@ describe('BiologicalTrendChart caller-owned options', () => {
 
     expect(marker.getAttribute('aria-pressed')).toBe('true');
     expect(marker.classList.contains('is-picked')).toBe(true);
-    fireEvent.click(marker.querySelector('.bio-trend-event-line') as Element);
-    expect(onPickEvent).not.toHaveBeenCalled();
+    expect(marker.querySelector('.bio-trend-event-line')).toBeNull();
     fireEvent.click(marker.querySelector('.bio-trend-event-pick') as Element);
     fireEvent.keyDown(marker, { key: 'Enter' });
     fireEvent.keyDown(marker, { key: ' ' });
     expect(onPickEvent.mock.calls).toEqual([['sub-1'], ['sub-1'], ['sub-1']]);
   });
 
-  it('gives close diamonds separate rows and targets', () => {
+  it('gives close diamonds separate rows and targets above the plot', () => {
     const onPickEvent = vi.fn();
     const { container } = chart({
       onPickEvent,
@@ -1434,13 +1433,11 @@ describe('BiologicalTrendChart caller-owned options', () => {
     expect(
       Number(upper.getAttribute('y')) + Number(upper.getAttribute('height')),
     ).toBeLessThanOrEqual(Number(lower.getAttribute('y')));
-    // Neither line hit area reaches the diamond rows.
-    for (const line of container.querySelectorAll(
-      '.bio-trend-event.is-subculture .bio-trend-event-hit-area',
-    ))
-      expect(Number(line.getAttribute('y1'))).toBeGreaterThanOrEqual(
-        Number(lower.getAttribute('y')) + Number(lower.getAttribute('height')),
-      );
+    expect(
+      container.querySelectorAll(
+        '.bio-trend-event.is-subculture .bio-trend-event-line',
+      ),
+    ).toHaveLength(0);
     fireEvent.click(first);
     fireEvent.click(second);
     expect(onPickEvent.mock.calls).toEqual([['sub-1'], ['sub-2']]);
@@ -1510,5 +1507,217 @@ describe('BiologicalTrendChart caller-owned options', () => {
 
     expect(onPickEvent).toHaveBeenCalledWith('sub-1');
     expect(document.querySelector('.bio-trend-tooltip')).toBeNull();
+  });
+});
+
+describe('BiologicalTrendChart subculture drawing', () => {
+  const baseLabels = { ...labels, subculture: 'Repiquage' };
+
+  it('adds a diamond lane above the plot only when a subculture is present and keeps max-value points below it', () => {
+    const plain = render(
+      <BiologicalTrendChart
+        endDate="2026-01-31"
+        labels={baseLabels}
+        measurements={[
+          { id: 1, date: '2026-01-10', polypCount: 120, ephyraeCount: 0 },
+        ]}
+        startDate="2026-01-01"
+      />,
+    );
+    const plainYAxisTop = Number(
+      plain.container
+        .querySelectorAll('line.bio-trend-axis')[2]
+        ?.getAttribute('y1'),
+    );
+    expect(
+      plain.container.querySelector('.bio-trend-legend-diamond'),
+    ).toBeNull();
+    plain.unmount();
+
+    const withSub = render(
+      <BiologicalTrendChart
+        endDate="2026-01-31"
+        events={[
+          {
+            id: 'sub-max',
+            kind: 'subculture',
+            date: '2026-01-15',
+            title: 'Repiquage',
+            subculture: {
+              before: 120,
+              after: 48,
+              daughters: [{ code: 'LAB-1.005', allocatedPolyps: 40 }],
+            },
+          },
+        ]}
+        labels={baseLabels}
+        measurements={[
+          {
+            id: 1,
+            date: '2026-01-15',
+            timelineOrder: 1,
+            polypCount: 120,
+            ephyraeCount: 0,
+          },
+          {
+            id: 2,
+            date: '2026-01-22',
+            timelineOrder: 3,
+            polypCount: 60,
+            ephyraeCount: 0,
+          },
+        ]}
+        polypStates={[
+          {
+            id: 'sub-max',
+            kind: 'subculture',
+            date: '2026-01-15',
+            timelineOrder: 2,
+            polypCount: 48,
+            polypCountBefore: 120,
+            title: 'Repiquage',
+          },
+        ]}
+        startDate="2026-01-01"
+      />,
+    );
+
+    const subYAxisTop = Number(
+      withSub.container
+        .querySelectorAll('line.bio-trend-axis')[2]
+        ?.getAttribute('y1'),
+    );
+    expect(subYAxisTop).toBeGreaterThan(plainYAxisTop);
+
+    // Diamond sits strictly above the max-value polyp circle.
+    const diamondGroup = withSub.container.querySelector(
+      '.bio-trend-event.is-subculture',
+    );
+    const diamondY = Number(
+      diamondGroup
+        ?.getAttribute('transform')
+        ?.match(/translate\([^ ]+ ([^)]+)\)/)?.[1],
+    );
+    const maxCircleCy = Number(
+      withSub.container
+        .querySelector('circle.bio-trend-dot.is-polyps')
+        ?.getAttribute('cy'),
+    );
+    expect(diamondY + 12).toBeLessThan(maxCircleCy);
+
+    // Solid polyp curve splits at the subculture; a single thin dashed bridge joins before and after.
+    expect(
+      withSub.container.querySelectorAll('path.bio-trend-line.is-polyps'),
+    ).toHaveLength(2);
+    const bridges = withSub.container.querySelectorAll(
+      'line.bio-trend-subculture-bridge',
+    );
+    expect(bridges).toHaveLength(1);
+    expect(Number(bridges[0].getAttribute('y1'))).toBeLessThan(
+      Number(bridges[0].getAttribute('y2')),
+    );
+
+    // Ordinary polyp circles only: no square rect and no extra vertical event line.
+    expect(
+      withSub.container.querySelectorAll('rect.bio-trend-dot'),
+    ).toHaveLength(0);
+    expect(
+      withSub.container.querySelectorAll('circle.bio-trend-dot.is-polyps'),
+    ).toHaveLength(3);
+    expect(
+      withSub.container.querySelector(
+        '.bio-trend-event.is-subculture .bio-trend-event-line',
+      ),
+    ).toBeNull();
+
+    // Legend uses a small diamond for Repiquage.
+    const legendDiamond = withSub.container.querySelector(
+      '.bio-trend-legend .is-subculture .bio-trend-legend-diamond',
+    );
+    expect(legendDiamond).not.toBeNull();
+  });
+
+  it('draws no dashed bridge when either count is unknown and uses an ordinary circle for a daughter first count', () => {
+    const unknownBefore = render(
+      <BiologicalTrendChart
+        endDate="2026-01-31"
+        events={[
+          {
+            id: 'sub-unknown-before',
+            kind: 'subculture',
+            date: '2026-01-15',
+            title: 'Repiquage',
+            subculture: { before: null, after: 48, daughters: [] },
+          },
+        ]}
+        labels={baseLabels}
+        measurements={[
+          {
+            id: 1,
+            date: '2026-01-10',
+            timelineOrder: 1,
+            polypCount: 100,
+            ephyraeCount: 0,
+          },
+        ]}
+        polypStates={[
+          {
+            id: 'sub-unknown-before',
+            kind: 'subculture',
+            date: '2026-01-15',
+            timelineOrder: 2,
+            polypCount: 48,
+            polypCountBefore: null,
+            title: 'Repiquage',
+          },
+        ]}
+        startDate="2026-01-01"
+      />,
+    );
+    expect(
+      unknownBefore.container.querySelectorAll(
+        'line.bio-trend-subculture-bridge',
+      ),
+    ).toHaveLength(0);
+    unknownBefore.unmount();
+
+    const daughter = render(
+      <BiologicalTrendChart
+        endDate="2026-01-31"
+        labels={baseLabels}
+        measurements={[
+          {
+            id: 2,
+            date: '2026-01-22',
+            timelineOrder: 2,
+            polypCount: 55,
+            ephyraeCount: 0,
+          },
+        ]}
+        polypStates={[
+          {
+            id: 'init-1',
+            kind: 'subculture_initialization',
+            date: '2026-01-15',
+            timelineOrder: 1,
+            polypCount: 40,
+            title: 'Repiquage',
+          },
+        ]}
+        startDate="2026-01-01"
+      />,
+    );
+    expect(
+      daughter.container.querySelectorAll('rect.bio-trend-dot'),
+    ).toHaveLength(0);
+    expect(
+      daughter.container.querySelectorAll('circle.bio-trend-dot.is-polyps'),
+    ).toHaveLength(2);
+    expect(
+      daughter.container.querySelectorAll('path.bio-trend-line.is-polyps'),
+    ).toHaveLength(1);
+    expect(
+      daughter.container.querySelectorAll('line.bio-trend-subculture-bridge'),
+    ).toHaveLength(0);
   });
 });

@@ -979,11 +979,13 @@ for (const [language, catalog] of [
       node.props?.className?.includes('bio-trend-dot'),
     );
     assert.equal(markers.length, 1);
-    assert.equal(markers[0].type, 'rect');
+    assert.equal(markers[0].type, 'circle');
     point.props.onFocus();
     let markup = renderToStaticMarkup(harness.render(props));
-    assert.match(markup, /100 → 0/);
-    assert.match(markup, /SF\.002: 40, SF\.003: 60/);
+    assert.match(markup, /100/);
+    assert.match(markup, /→/);
+    assert.match(markup, /40 vers SF\.002|40 to SF\.002/);
+    assert.match(markup, /60 vers SF\.003|60 to SF\.003/);
     assert.doesNotMatch(
       markup,
       /undefined|NaN|measurement.*edit|Scientist.*salinity/,
@@ -1545,9 +1547,19 @@ test('timeline points stay connected across long active gaps and respect chart w
   assert.ok(result.maxCount >= 1200);
   assert.ok(result.yCount(1200) < result.yCount(1000));
   assert.equal(
-    chart.splitTrendPointsOnGaps([state, { ...state, date: '2026-09-26' }])
-      .length,
+    chart.splitTrendPointsOnGaps([
+      state,
+      { id: 2, date: '2026-09-26', polypCount: 1100, ephyraeCount: 0 },
+    ]).length,
     1,
+  );
+  // A second parent subculture splits the solid curve so the drop uses a dashed bridge.
+  assert.equal(
+    chart.splitTrendPointsOnGaps([
+      state,
+      { ...state, id: 2, date: '2026-09-26' },
+    ]).length,
+    2,
   );
   assert.equal(
     chart.buildGeometry(

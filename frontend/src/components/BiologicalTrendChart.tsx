@@ -299,6 +299,8 @@ const DAY_MS = 86_400_000;
 // two diamonds are closer than one target.
 const PICK_TARGET_WIDTH = 22;
 const PICK_LANE_OFFSET = 18;
+// Dedicated lane above the plot, added only when the chart plots a subculture diamond.
+const SUBCULTURE_LANE_HEIGHT = 20;
 export const TEMPERATURE_CLIP_BLEED = 4;
 const TEMPERATURE_MARKER_RADIUS = 3;
 export const BIOLOGICAL_TEMPERATURE_DOMAIN = [0, 40] as const;
@@ -679,6 +681,7 @@ export default function BiologicalTrendChart({
         temperatures,
         temperatureEnabled,
         countMaximum,
+        onPickEvent != null,
       ),
     [
       countMaximum,
@@ -687,6 +690,7 @@ export default function BiologicalTrendChart({
       events,
       locations,
       measurements,
+      onPickEvent,
       polypStates,
       temperatures,
       temperatureEnabled,
@@ -782,12 +786,14 @@ export default function BiologicalTrendChart({
     countHeight,
     countLine,
     countTicks,
-    chartAreaHeight,
     end,
     eventPoints,
+    hasSecondPickLane,
     maxCount,
     measurementSegments,
+    pickLanes,
     polypSegments,
+    subcultureBridges,
     padding,
     plotHeight,
     plotTop,
@@ -1133,29 +1139,6 @@ export default function BiologicalTrendChart({
   useEffect(() => {
     onActiveEventChange?.(activeEventId);
   }, [activeEventId]);
-  // A touch-revealed tooltip must accept pointer events so its content can be
-  // read and scrolled; a mouse hover stays a non-interactive overlay.
-  // Pickable diamonds closer than one touch target alternate between two rows.
-  const pickLanes = new Map<string, number>();
-  if (onPickEvent) {
-    const laneEnds = [-Infinity, -Infinity];
-    for (const { event, x } of eventDetails
-      .filter(({ event }) => event.kind === 'subculture')
-      .sort((left, right) => left.x - right.x)) {
-      const lane =
-        x - laneEnds[0] >= PICK_TARGET_WIDTH
-          ? 0
-          : x - laneEnds[1] >= PICK_TARGET_WIDTH
-            ? 1
-            : laneEnds[0] <= laneEnds[1]
-              ? 0
-              : 1;
-      laneEnds[lane] = x;
-      pickLanes.set(String(event.id), lane);
-    }
-  }
-  const hasSecondPickLane = [...pickLanes.values()].includes(1);
-  const pickRowsBottom = hasSecondPickLane ? PICK_LANE_OFFSET * 2 - 4 : 20;
   const hasTemperatureOverflow = temperatureDetails.some(
     ({ outsideScale }) => outsideScale,
   );
@@ -1567,6 +1550,17 @@ export default function BiologicalTrendChart({
                 d={countLine((point) => point.polypCount)(segment) ?? ''}
               />
             ))}
+          {visibleSeries.polyps &&
+            subcultureBridges.map((bridge) => (
+              <line
+                key={`subculture-bridge-${bridge.id}`}
+                className="bio-trend-subculture-bridge"
+                x1={xPosition(bridge.from.date)}
+                y1={yCount(bridge.from.polypCount)}
+                x2={xPosition(bridge.to.date)}
+                y2={yCount(bridge.to.polypCount)}
+              />
+            ))}
           {visibleSeries.ephyrae &&
             measurementSegments.map((segment) => (
               <path
@@ -1687,17 +1681,9 @@ export default function BiologicalTrendChart({
                     handleMeasurementKey(keyEvent, measurementIndex)
                   }
                 >
-                  {visibleSeries.polyps && 'kind' in measurement ? (
-                    <rect
-                      className="bio-trend-dot is-polyps is-subculture"
-                      x={x - 4}
-                      y={yCount(measurement.polypCount) - 4}
-                      width={8}
-                      height={8}
-                    />
-                  ) : visibleSeries.polyps ? (
+                  {visibleSeries.polyps ? (
                     <circle
-                      className={`bio-trend-dot is-polyps${visibleSeries.ephyrae && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`}
+                      className={`bio-trend-dot is-polyps${visibleSeries.ephyrae && measurement.ephyraeCount != null && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`}
                       cx={x}
                       cy={yCount(measurement.polypCount)}
                       r={
@@ -1766,7 +1752,7 @@ export default function BiologicalTrendChart({
                 aria-pressed={
                   isPickable ? pickedEventId === String(event.id) : undefined
                 }
-                transform={`translate(${x} ${padding.top})`}
+                transform={`translate(${x} ${isSubculture ? padding.top : plotTop})`}
                 onPointerDown={(pointerEvent) => {
                   pickTouchRef.current =
                     isPickable &&
@@ -1803,20 +1789,15 @@ export default function BiologicalTrendChart({
                 onFocus={() => setFocusedDetail(detail)}
                 onBlur={() => setFocusedDetail(null)}
               >
-                <line
-                  className="bio-trend-event-hit-area"
-                  x1={0}
-                  // Below the diamond rows, so a neighbour's line never covers a target.
-                  y1={
-                    isPickable
-                      ? pickRowsBottom
-                      : isSubculture
-                        ? plotTop - padding.top
-                        : 0
-                  }
-                  x2={0}
-                  y2={chartAreaHeight}
-                />
+                {!isSubculture ? (
+                  <line
+                    className="bio-trend-event-hit-area"
+                    x1={0}
+                    y1={0}
+                    x2={0}
+                    y2={plotHeight}
+                  />
+                ) : null}
                 {event.intervalEnd ? (
                   <rect
                     className="bio-trend-event-interval"
@@ -1843,16 +1824,18 @@ export default function BiologicalTrendChart({
                             : (event.intervalStart ?? event.date),
                         ),
                     )}
-                    height={chartAreaHeight}
+                    height={plotHeight}
                   />
                 ) : null}
-                <line
-                  className="bio-trend-event-line"
-                  x1={0}
-                  y1={isSubculture ? plotTop - padding.top : 0}
-                  x2={0}
-                  y2={chartAreaHeight}
-                />
+                {!isSubculture ? (
+                  <line
+                    className="bio-trend-event-line"
+                    x1={0}
+                    y1={0}
+                    x2={0}
+                    y2={plotHeight}
+                  />
+                ) : null}
                 {isSubculture ? (
                   <path
                     d="M0 0 L6 6 L0 12 L-6 6 Z"
@@ -1861,21 +1844,25 @@ export default function BiologicalTrendChart({
                     }
                   />
                 ) : null}
-                {isPickable ? (
-                  // A touch-sized target around the diamond only, never its
-                  // line; two rows never overlap.
+                {isSubculture ? (
+                  // Touch-sized target around the diamond in the lane above the plot;
+                  // two rows never overlap in Parente.
                   <rect
-                    className="bio-trend-event-pick"
+                    className={
+                      isPickable
+                        ? 'bio-trend-event-pick'
+                        : 'bio-trend-event-hit-area'
+                    }
                     x={-PICK_TARGET_WIDTH / 2}
-                    y={pickOffset ? pickOffset - 6 : -8}
+                    y={pickOffset ? pickOffset - 3 : -4}
                     width={PICK_TARGET_WIDTH}
-                    height={hasSecondPickLane ? PICK_LANE_OFFSET + 2 : 28}
+                    height={hasSecondPickLane ? PICK_LANE_OFFSET : 20}
                   />
                 ) : null}
                 {!isSubculture && labelledEventIds.has(detail.id) ? (
                   <text
                     className="bio-trend-event-label"
-                    x={-chartAreaHeight / 2}
+                    x={-plotHeight / 2}
                     y={-8}
                     textAnchor="middle"
                     transform="rotate(-90)"
@@ -2043,8 +2030,19 @@ export default function BiologicalTrendChart({
               </button>
             ) : null}
 
-            {polypStates.length > 0 && labels.subculture ? (
-              <span className="is-subculture">{labels.subculture}</span>
+            {(polypStates.length > 0 ||
+              loadedEvents.some((event) => event.kind === 'subculture')) &&
+            labels.subculture ? (
+              <span className="is-subculture">
+                <svg
+                  className="bio-trend-legend-diamond"
+                  viewBox="0 0 12 12"
+                  aria-hidden="true"
+                >
+                  <path d="M6 1L11 6L6 11L1 6Z" />
+                </svg>
+                {labels.subculture}
+              </span>
             ) : null}
             {temperatureEnabled ? (
               <div className="bio-trend-series-feedback">
@@ -2670,27 +2668,61 @@ export function buildDiamondPath(x: number, y: number, radius: number) {
   return `M${x} ${y - radius} L${x + radius} ${y} L${x} ${y + radius} L${x - radius} ${y} Z`;
 }
 
-export function splitTrendPointsOnGaps(
+export type SubcultureBridge = {
+  id: string;
+  from: TrendPoint;
+  to: TrendPolypState;
+};
+
+/**
+ * Split the solid polyp curve at lifecycle gaps and right before each parent
+ * subculture after-point. Only when both counts around a subculture are known
+ * (0 is a value) does a thin dashed bridge join the count before and after.
+ */
+export function buildPolypCurveGeometry(
   points: TrendPoint[],
   lifecycleGaps: readonly LifecycleGap[] = [],
-): TrendPoint[][] {
+): { segments: TrendPoint[][]; bridges: SubcultureBridge[] } {
   const segments: TrendPoint[][] = [];
+  const bridges: SubcultureBridge[] = [];
   const instant = (date: string) =>
     new Date(`${date.slice(0, 10)}T00:00:00`).getTime();
   points.forEach((point, index) => {
     const previous = points[index - 1];
-    if (
-      !previous ||
+    const hasLifecycleGap =
+      previous != null &&
       lifecycleGaps.some(
         (gap) =>
           gap.start < instant(point.date) && gap.end > instant(previous.date),
-      )
-    ) {
+      );
+    const isParentSubculture = 'kind' in point && point.kind === 'subculture';
+    if (!previous || hasLifecycleGap || isParentSubculture) {
       segments.push([]);
+    }
+    if (isParentSubculture && previous && !hasLifecycleGap) {
+      const before = point.polypCountBefore ?? point.subculture?.before ?? null;
+      if (
+        before != null &&
+        Number.isFinite(before) &&
+        Number.isFinite(point.polypCount)
+      ) {
+        bridges.push({
+          id: getTrendPointId(point),
+          from: previous,
+          to: point,
+        });
+      }
     }
     segments[segments.length - 1].push(point);
   });
-  return segments;
+  return { segments, bridges };
+}
+
+export function splitTrendPointsOnGaps(
+  points: TrendPoint[],
+  lifecycleGaps: readonly LifecycleGap[] = [],
+): TrendPoint[][] {
+  return buildPolypCurveGeometry(points, lifecycleGaps).segments;
 }
 
 export function buildMeasurementHitAreas(
@@ -2752,6 +2784,7 @@ export function buildGeometry(
   temperatures: TrendTemperature[] = [],
   temperatureEnabled = true,
   countMaximum?: number,
+  pickableSubcultures = false,
 ) {
   const { width, countHeight } = layout;
   const visibleTemperatures = temperatures.filter(
@@ -2829,9 +2862,39 @@ export function buildGeometry(
     latestMeasurementDate,
     xPosition,
   );
+  const subcultureDiamonds = plottedEvents.filter(
+    (event) => event.kind === 'subculture',
+  );
+  // Pickable diamonds closer than one touch target alternate between two rows.
+  const pickLanes = new Map<string, number>();
+  if (pickableSubcultures) {
+    const laneEnds = [-Infinity, -Infinity];
+    for (const event of [...subcultureDiamonds].sort(
+      (left, right) =>
+        xPosition(markerPosition(left)) - xPosition(markerPosition(right)),
+    )) {
+      const x = xPosition(markerPosition(event));
+      const lane =
+        x - laneEnds[0] >= PICK_TARGET_WIDTH
+          ? 0
+          : x - laneEnds[1] >= PICK_TARGET_WIDTH
+            ? 1
+            : laneEnds[0] <= laneEnds[1]
+              ? 0
+              : 1;
+      laneEnds[lane] = x;
+      pickLanes.set(String(event.id), lane);
+    }
+  }
+  const hasSecondPickLane = [...pickLanes.values()].includes(1);
+  // Add a small lane above the plot only when the chart has a subculture diamond.
+  const subcultureLaneHeight = subcultureDiamonds.length
+    ? SUBCULTURE_LANE_HEIGHT + (hasSecondPickLane ? PICK_LANE_OFFSET : 0)
+    : 0;
   const zoneBandHeight = 0;
   const zoneBandGap = 0;
-  const plotTop = padding.top + zoneBandHeight + zoneBandGap;
+  const plotTop =
+    padding.top + subcultureLaneHeight + zoneBandHeight + zoneBandGap;
   const plotHeight = countHeight - padding.bottom - plotTop;
   const chartAreaHeight = countHeight - padding.bottom - padding.top;
   const maxCount = countAxisMaximum(
@@ -2944,6 +3007,8 @@ export function buildGeometry(
     );
 
   const lifecycleGaps = resolveLifecycleGaps(locations, events);
+  const { segments: polypSegments, bridges: subcultureBridges } =
+    buildPolypCurveGeometry(plottedMeasurements, lifecycleGaps);
   return {
     countHeight,
     countLine,
@@ -2956,6 +3021,7 @@ export function buildGeometry(
         Number(right.event.kind === 'location_change') -
           Number(left.event.kind === 'location_change'),
     ),
+    hasSecondPickLane,
     locationBands,
     hitAreas: buildMeasurementHitAreas(
       plottedMeasurements.map((point) => xPosition(point.date)),
@@ -2970,7 +3036,10 @@ export function buildGeometry(
       ),
       lifecycleGaps,
     ),
-    polypSegments: splitTrendPointsOnGaps(plottedMeasurements, lifecycleGaps),
+    pickLanes,
+    polypSegments,
+    subcultureBridges,
+    subcultureLaneHeight,
     padding,
     plotHeight,
     plotTop,
