@@ -495,6 +495,8 @@ function MovementCorrectionState({
   const inParis = deviceUsesParisTime();
   const dateLabel = t(inParis ? 'auditMetaDate' : 'movementDay');
   const reviewing = reviewRequired || draftChanged;
+  const saveBlocked =
+    !hasChanges || locked || Boolean(inputError) || accessLost;
   return (
     <ModalPortal>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is a presentation layer that closes the dialog on pointer down. */}
@@ -596,8 +598,9 @@ function MovementCorrectionState({
                 ) : null}
                 {hasDate ? (
                   <div className={styles.dateTime}>
-                    <label htmlFor={`${id}-date`}>
-                      {dateLabel}
+                    {/* Each error sits outside its label, so it never joins the field's name. */}
+                    <div className={styles.field}>
+                      <label htmlFor={`${id}-date`}>{dateLabel}</label>
                       <input
                         id={`${id}-date`}
                         type="date"
@@ -619,18 +622,23 @@ function MovementCorrectionState({
                         }
                       />
                       {dayError ? (
-                        <span id={`${id}-date-error`} className="inline-error">
+                        <p id={`${id}-date-error`} className="inline-error">
                           {t(dayError)}
-                        </span>
+                        </p>
                       ) : null}
-                    </label>
+                    </div>
                     {/* Hidden, not removed, so the note never moves. */}
-                    <label
-                      htmlFor={`${id}-time`}
-                      className={anotherWeek ? styles.hidden : undefined}
+                    <div
+                      className={
+                        anotherWeek
+                          ? `${styles.field} ${styles.hidden}`
+                          : styles.field
+                      }
                       aria-hidden={anotherWeek || undefined}
                     >
-                      {t(inParis ? 'movementClock' : 'movementTime')}
+                      <label htmlFor={`${id}-time`}>
+                        {t(inParis ? 'movementClock' : 'movementTime')}
+                      </label>
                       <input
                         id={`${id}-time`}
                         type="time"
@@ -653,11 +661,11 @@ function MovementCorrectionState({
                         }
                       />
                       {timeError ? (
-                        <span id={`${id}-time-error`} className="inline-error">
+                        <p id={`${id}-time-error`} className="inline-error">
                           {t(timeError)}
-                        </span>
+                        </p>
                       ) : null}
-                    </label>
+                    </div>
                   </div>
                 ) : (
                   <p className={styles.recorded}>
@@ -690,19 +698,30 @@ function MovementCorrectionState({
                 >
                   {t(reviewing ? 'close' : 'cancel')}
                 </button>
-                <MeasurementSaveButton
-                  isDesktop={isDesktop}
-                  isDisabled={
-                    !hasChanges || locked || Boolean(inputError) || accessLost
-                  }
-                  isSaving={pending}
-                  labels={{
-                    hold: t('holdToUpdate'),
-                    save: t('commonSave'),
-                    saving: t(saved ? 'loading' : 'saving'),
-                  }}
-                  onSave={saveCorrection}
-                />
+                {/* A desktop saves like every box dialog; tablets and phones keep hold-to-save. */}
+                {isDesktop ? (
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={saveBlocked || pending}
+                  >
+                    {pending
+                      ? t(saved ? 'loading' : 'saving')
+                      : t('commonSave')}
+                  </button>
+                ) : (
+                  <MeasurementSaveButton
+                    isDesktop={false}
+                    isDisabled={saveBlocked}
+                    isSaving={pending}
+                    labels={{
+                      hold: t('holdToUpdate'),
+                      save: t('commonSave'),
+                      saving: t(saved ? 'loading' : 'saving'),
+                    }}
+                    onSave={saveCorrection}
+                  />
+                )}
               </div>
             </footer>
           </form>

@@ -507,10 +507,14 @@
   gap: var(--space-2);
 }
 
-.measurement-save-button {
-  position: relative;
+/* Full width in the measurement form; a dialog footer sizes it as a button. */
+.measurement-actions-row > .measurement-save-button {
   width: 100%;
   min-height: 52px;
+}
+
+.measurement-save-button {
+  position: relative;
   overflow: hidden;
   color: var(--color-danger-hover);
   font-weight: var(--font-weight-heavy);
@@ -642,7 +646,7 @@
   .notes-field textarea {
     min-height: 80px;
   }
-  .measurement-save-button {
+  .measurement-actions-row > .measurement-save-button {
     min-height: 58px;
     border-radius: var(--radius-md);
   }

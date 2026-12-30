@@ -282,8 +282,13 @@ function editorHarness(overrides = {}) {
       return nodes.find((node) => node.props.role === 'dialog');
     },
     get save() {
+      // A submit button on desktop, the shared hold-to-save elsewhere.
       return nodes.find(
-        (node) => node.props.className === 'measurement-save-button',
+        (node) =>
+          node.type === 'button' &&
+          ['primary-button', 'measurement-save-button'].includes(
+            node.props.className,
+          ),
       );
     },
     get figures() {
@@ -439,6 +444,9 @@ for (const language of ['fr', 'en']) {
     assert.equal(h.field('date').props.max, '2026-07-12');
     assert.equal(h.save.props.disabled, true, 'nothing to save yet');
     assert.equal(text(h.save), h.t('commonSave'));
+    // On desktop it is the box dialogs' primary submit.
+    assert.equal(h.save.props.className, 'primary-button');
+    assert.equal(h.save.props.type, 'submit');
     h.click('cancel');
     assert.equal(h.tree, null);
     h.setProps({
@@ -1493,6 +1501,13 @@ test('movements without a safe date or destination correction expose no editor, 
   assert.equal(readOnly.tree, null);
 });
 
+/** The time label, input and error, hidden together for another week. */
+const timeBlock = (h) =>
+  h.find(
+    (node) =>
+      node.type === 'div' &&
+      [node.props.children].flat().includes(h.label('time')),
+  );
 const adminDesktop = () => editorHarness({ allowAnotherWeek: true });
 const feedbackText = (h) =>
   h.nodes
@@ -1509,10 +1524,8 @@ test('an Admin on desktop edits the day and time apart; the same week keeps the 
   assert.equal(h.field('time').props.value, '12:12:13');
   assert.equal(h.focused.props.id, h.field('date').props.id);
   h.change('date', '2026-07-08');
-  const timeLabel = h.find(
-    (node) => node.type === 'label' && node.props.htmlFor?.endsWith('-time'),
-  );
-  assert.equal(timeLabel.props.className, undefined);
+  const timeLabel = timeBlock(h);
+  assert.equal(timeLabel.props.className, 'field');
   assert.equal(h.field('time').props.disabled, false);
   h.submit();
   await h.settle();
@@ -1526,11 +1539,9 @@ test('a day in another week hides the time in place and sends the day alone', as
   const h = adminDesktop();
   h.openMovement();
   h.change('date', '2026-06-22');
-  const timeLabel = h.find(
-    (node) => node.type === 'label' && node.props.htmlFor?.endsWith('-time'),
-  );
+  const timeLabel = timeBlock(h);
   // Hidden, not removed: the label keeps its place and leaves the tab order.
-  assert.equal(timeLabel.props.className, 'hidden');
+  assert.equal(timeLabel.props.className, 'field hidden');
   assert.equal(timeLabel.props['aria-hidden'], true);
   assert.equal(h.field('time').props.disabled, true);
   const [before, after] = h.nodes.filter((node) => node.type === 'figure');
@@ -1733,6 +1744,12 @@ for (const [label, day] of [
     assert.doesNotMatch(nodeTexts(h), /day:/);
     assert.match(nodeTexts(h), new RegExp(h.t('speciesStrainEditInvalidDate')));
     assert.equal(h.field('date').props['aria-invalid'], true);
+    // One red sentence under the date, outside its label and linked to it.
+    const error = h.find((node) => node.props.id?.endsWith('-date-error'));
+    assert.equal(text(error), h.t('speciesStrainEditInvalidDate'));
+    assert.equal(error.props.className, 'inline-error');
+    assert.equal(h.field('date').props['aria-describedby'], error.props.id);
+    assert.equal(text(h.label('date')), h.t('auditMetaDate'));
     assert.equal(h.save.props.disabled, true);
     h.submit();
     await h.settle();
@@ -1775,10 +1792,8 @@ test('going back to the original day restores the time field and unstrikes the b
   h.change('date', '2026-06-22');
   assert.equal(h.figures[0].changes[0].removed, true);
   h.change('date', '2026-07-06');
-  const timeLabel = h.find(
-    (node) => node.type === 'label' && node.props.htmlFor?.endsWith('-time'),
-  );
-  assert.equal(timeLabel.props.className, undefined);
+  const timeLabel = timeBlock(h);
+  assert.equal(timeLabel.props.className, 'field');
   assert.equal(h.field('time').props.value, '08:30:00');
   assert.deepEqual(
     h.figures.map((figure) => figure.changes),
@@ -1842,7 +1857,7 @@ for (const [label, lost] of [
     assert.equal(h.save.props.disabled, true);
     assert.equal(h.button('cancel').props.disabled, false);
     h.submit();
-    await h.save.props.onClick();
+    await h.save.props.onClick?.();
     await h.settle();
     assert.equal(h.calls.length, 0);
     // Access back: the same draft saves.
