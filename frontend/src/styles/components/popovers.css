@@ -49,6 +49,8 @@
 
 .row-action-menu-items {
   display: grid;
+  /* Keep menu items immediately focusable under prefers-reduced-motion: reduce. */
+  transition-property: none;
 }
 
 .row-action-menu button {
