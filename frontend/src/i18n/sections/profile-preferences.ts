@@ -141,6 +141,11 @@ export const profilePreferences = {
     en: 'Crop profile photo',
     ja: 'プロフィール写真の切り抜き',
   },
+  profilePhotoHideFromMembers: {
+    fr: 'Masquer aux membres',
+    en: 'Hide from members',
+    ja: 'メンバーから隠す',
+  },
   profilePhotoLoadError: {
     fr: 'Impossible de charger la photo de profil.',
     en: 'Could not load the profile photo.',
@@ -176,6 +181,11 @@ export const profilePreferences = {
     en: 'Could not save the photo. Try again.',
     ja: '写真を保存できませんでした。もう一度お試しください。',
   },
+  profilePhotoShowToMembers: {
+    fr: 'Afficher aux membres',
+    en: 'Show to members',
+    ja: 'メンバーに表示',
+  },
   profilePhotoTooLargeError: {
     fr: 'Cette image est trop grande. Choisissez une image plus petite.',
     en: 'This image is too large. Choose a smaller image.',
@@ -185,6 +195,16 @@ export const profilePreferences = {
     fr: 'Impossible de lire cette image. Choisissez un autre fichier.',
     en: 'Could not read this image. Choose a different file.',
     ja: 'この画像を読み込めませんでした。別のファイルを選んでください。',
+  },
+  profilePhotoVisibilityError: {
+    fr: 'Impossible de modifier la visibilité de la photo. Réessayez.',
+    en: 'Could not update photo visibility. Try again.',
+    ja: '写真の公開設定を変更できませんでした。もう一度お試しください。',
+  },
+  profilePhotoVisibilityNotice: {
+    fr: 'Visible par les membres de vos structures.',
+    en: 'Visible to members of your institutions.',
+    ja: '所属する機関のメンバーに表示されます。',
   },
   profilePhotoZoom: {
     fr: 'Zoom',

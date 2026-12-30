@@ -10,8 +10,8 @@ import {
 import type { ProfilePhotoResource } from '../hooks/useProfilePhoto';
 import type { Translator } from '../i18n';
 import ProfilePhotoCropDialog from './ProfilePhotoCropDialog';
-import { loadProfilePhoto, ProfilePhotoImageError } from './profilePhotoImage';
 import styles from './ProfilePhotoControls.module.css';
+import { loadProfilePhoto, ProfilePhotoImageError } from './profilePhotoImage';
 import { RowActionMenu } from './RowActionMenu';
 import UserBadge from './UserBadge';
 
@@ -19,8 +19,10 @@ type PhotoError =
   | 'profilePhotoLoadError'
   | 'profilePhotoTooLargeError'
   | 'profilePhotoUnreadableError'
-  | 'profilePhotoRemoveError';
-type PhotoStatus = 'profilePhotoLoading' | 'profilePhotoRemoving';
+  | 'profilePhotoRemoveError'
+  | 'profilePhotoVisibilityError';
+type PhotoStatus = 'profilePhotoLoading' | 'profilePhotoRemoving' | 'saving';
+type PhotoMenuAction = 'pick' | 'toggle-visibility' | 'remove';
 
 function PhotoFeedback({
   error,
@@ -73,13 +75,16 @@ export default function ProfilePhotoControls({
   const pendingDecode = useRef<AbortController | null>(null);
   const [image, setImage] = useState<ImageBitmap | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [updatingVisibility, setUpdatingVisibility] = useState(false);
   const [decoding, setDecoding] = useState(false);
   const [error, setError] = useState<PhotoError | null>(null);
-  const status = removing
+  const status: PhotoStatus | null = removing
     ? 'profilePhotoRemoving'
-    : photo.status === 'loading' || decoding
-      ? 'profilePhotoLoading'
-      : null;
+    : updatingVisibility
+      ? 'saving'
+      : photo.status === 'loading' || decoding
+        ? 'profilePhotoLoading'
+        : null;
   const disabled =
     photo.status !== 'ready' || status !== null || image !== null;
 
@@ -127,12 +132,25 @@ export default function ProfilePhotoControls({
     }
   }
 
+  async function toggleVisibility() {
+    if (disabled || !photo.url) return;
+    setUpdatingVisibility(true);
+    setError(null);
+    try {
+      await photo.changeVisibility(!photo.visibleToColleagues);
+    } catch {
+      setError('profilePhotoVisibilityError');
+    } finally {
+      setUpdatingVisibility(false);
+    }
+  }
+
   return (
     <div
       className={styles.identity}
       data-phone-layout={isPhoneLayout ? '' : undefined}
     >
-      <RowActionMenu<'pick' | 'remove'>
+      <RowActionMenu<PhotoMenuAction>
         align="start"
         ariaLabel={t('profilePhotoMenuLabel')}
         disabled={disabled}
@@ -155,6 +173,14 @@ export default function ProfilePhotoControls({
             ? [
                 { action: 'pick', label: t('profilePhotoChange') },
                 {
+                  action: 'toggle-visibility',
+                  label: t(
+                    photo.visibleToColleagues
+                      ? 'profilePhotoHideFromMembers'
+                      : 'profilePhotoShowToMembers',
+                  ),
+                },
+                {
                   action: 'remove',
                   label: t('profilePhotoRemove'),
                   danger: true,
@@ -162,8 +188,16 @@ export default function ProfilePhotoControls({
               ]
             : [{ action: 'pick', label: t('profilePhotoAdd') }]
         }
+        footer={
+          photo.url ? undefined : (
+            <p className={styles.visibilityNotice}>
+              {t('profilePhotoVisibilityNotice')}
+            </p>
+          )
+        }
         onAction={(action) => {
           if (action === 'pick') fileInput.current?.click();
+          else if (action === 'toggle-visibility') void toggleVisibility();
           else void remove();
         }}
       />

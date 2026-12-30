@@ -6,8 +6,8 @@
       "fr": "photo de profil",
       "en": "profile photo",
       "ja": "プロフィール写真",
-      "context": "An optional private picture shown only to the signed-in account holder.",
-      "usage": "Use for the personal image in Profile and navigation, not a team directory or public avatar.",
+      "context": "An optional picture shown to its owner and, when opted in, to active members of the same institution.",
+      "usage": "Use for the personal image in Profile, navigation, Team, and Administration journal, not a public avatar.",
       "forbidden": [],
       "review": {
         "fr": {

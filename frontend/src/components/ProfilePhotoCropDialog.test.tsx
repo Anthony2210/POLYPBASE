@@ -100,6 +100,7 @@ async function openCrop(
 
 it('moves the crop with arrows, zooms independently, and saves the visible crop', async () => {
   const { user, opener, preview, zoom, save, onSave } = await openCrop();
+  expect(screen.getByText(t('profilePhotoVisibilityNotice'))).toBeTruthy();
   expect(document.activeElement).toBe(preview);
   await user.keyboard('{ArrowRight}');
   expect(draw).toHaveBeenLastCalledWith(expect.any(HTMLCanvasElement), image, {
