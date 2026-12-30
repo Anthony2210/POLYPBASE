@@ -49,7 +49,10 @@ export default function FamilyTimeline({
 
   const hidden = entries.length - shown.length;
   return (
-    <div className={`${styles.root} ${overviewStyles.root}`}>
+    <div
+      className={`${styles.root} ${overviewStyles.root}`}
+      data-chart-reading-scope
+    >
       {graph.truncated ? (
         <p className={styles.notice} role="status">
           {fillTemplate(t('familyTruncated'), {

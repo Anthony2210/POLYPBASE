@@ -108,6 +108,26 @@ export function prepareBiologicalChartData(
       const allocations = [...(entry.allocations ?? [])].sort(
         (left, right) => left.position - right.position,
       );
+      const daughters = allocations.length
+        ? allocations
+            .filter((allocation) => allocation.child_global_code?.trim())
+            .map((allocation) => ({
+              code: allocation.child_global_code.trim(),
+              allocatedPolyps: allocation.allocated_polyps ?? null,
+            }))
+        : (entry.children ?? [])
+            .filter((child) => child.global_code?.trim())
+            .map((child) => ({
+              code: child.global_code.trim(),
+              allocatedPolyps: null,
+            }));
+      const subcultureInfo = {
+        before: entry.polyp_count_before ?? null,
+        after: entry.polyp_count_after ?? null,
+        daughters,
+        parentCode: entry.parent?.global_code ?? null,
+        allocatedPolyps: entry.allocated_polyps ?? null,
+      };
       const children = allocations.length
         ? allocations
             .filter((allocation) => allocation.child_global_code?.trim())
@@ -138,6 +158,7 @@ export function prepareBiologicalChartData(
           kind: 'subculture',
           title: labels.subcultureEvent,
           detailLines,
+          subculture: subcultureInfo,
         });
       // Unknown legacy balances remain lifecycle events, never zero-valued points.
       if (entry.polyp_count_after == null) return;
@@ -147,10 +168,12 @@ export function prepareBiologicalChartData(
         date: entry.effective_date,
         timelineOrder,
         polypCount: entry.polyp_count_after,
+        polypCountBefore: entry.polyp_count_before ?? null,
         title: labels.subcultureEvent,
         user_identity: entry.user_identity,
         note: entry.notes,
         detailLines,
+        subculture: subcultureInfo,
       });
     });
   return { measurements: [...readings.values()], polypStates, events };

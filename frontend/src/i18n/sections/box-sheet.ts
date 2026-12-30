@@ -274,6 +274,11 @@ export const boxSheet = {
     en: 'Box details',
     ja: '容器情報',
   },
+  chartDeactivationOn: {
+    fr: 'Désactivation du {date}',
+    en: 'Deactivation on {date}',
+    ja: '{date}の無効化',
+  },
   chartEmpty: {
     fr: 'Aucun relevé sur cette période.',
     en: 'No records in this period.',
@@ -283,6 +288,11 @@ export const boxSheet = {
     fr: 'Fin de la période affichée',
     en: 'End of displayed period',
     ja: '表示期間の終了日',
+  },
+  chartEphyraeCount: {
+    fr: '{count} éphyrules',
+    en: '{count} ephyrae',
+    ja: 'エフィラ{count}個',
   },
   chartMissingReading: {
     fr: 'Période sans relevé',
@@ -294,15 +304,45 @@ export const boxSheet = {
     en: 'Move displayed period',
     ja: '表示期間を移動',
   },
+  chartMovementOn: {
+    fr: 'Déplacement du {date}',
+    en: 'Move on {date}',
+    ja: '{date}の移動',
+  },
   chartPeriodTo: {
     fr: 'au',
     en: 'to',
     ja: '～',
   },
+  chartReactivationOn: {
+    fr: 'Réactivation du {date}',
+    en: 'Reactivation on {date}',
+    ja: '{date}の再有効化',
+  },
   chartStartPeriod: {
     fr: 'Début de la période affichée',
     en: 'Start of displayed period',
     ja: '表示期間の開始日',
+  },
+  chartSubcultureDaughter: {
+    fr: '{count} vers {code}',
+    en: '{count} to {code}',
+    ja: '{code}へ{count}個',
+  },
+  chartSubcultureDaughterUnknown: {
+    fr: 'Nombre inconnu vers {code}',
+    en: 'Unknown count to {code}',
+    ja: '{code}へ数不明',
+  },
+  chartSubcultureOn: {
+    fr: 'Repiquage du {date}',
+    en: 'Transplant on {date}',
+    ja: '{date}の移植',
+  },
+  chartSubcultureRange: {
+    fr: '{before} → {after} polypes',
+    en: '{before} → {after} polyps',
+    ja: 'ポリプ{before} → {after}個',
   },
   chartTotalPeriod: {
     fr: 'Période totale',

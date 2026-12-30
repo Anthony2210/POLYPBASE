@@ -20,6 +20,7 @@ import BiologicalTrendChart, {
   type TrendEvent,
   type TrendLocation,
   type TrendPolypState,
+  type TrendSubcultureInfo,
 } from './BiologicalTrendChart';
 import {
   getBiologicalTimelineLabels,
@@ -63,6 +64,7 @@ type LifecycleEvent = {
   detail: string;
   instant?: string;
   subcultureEventId?: number;
+  subculture?: TrendSubcultureInfo;
 };
 
 export default function BoxTrackingChart({
@@ -299,7 +301,10 @@ export default function BoxTrackingChart({
   );
 
   return (
-    <div className={`measurement-chart ${styles.root}`}>
+    <div
+      className={`measurement-chart ${styles.root}`}
+      data-chart-reading-scope
+    >
       <ChartWindowControls
         compact={compact}
         endDate={endDate}
@@ -405,6 +410,30 @@ export default function BoxTrackingChart({
               ),
               subculture:
                 labels.subcultureEvent ?? timelineLabels.subcultureEvent,
+              polypsCount: createTranslator(language)(
+                'subcultureAvailablePolyps',
+              ),
+              ephyraeCount: createTranslator(language)('chartEphyraeCount'),
+              movementOn: createTranslator(language)('chartMovementOn'),
+              subcultureOn: createTranslator(language)('chartSubcultureOn'),
+              subcultureRange: createTranslator(language)(
+                'chartSubcultureRange',
+              ),
+              subcultureDaughter: createTranslator(language)(
+                'chartSubcultureDaughter',
+              ),
+              subcultureDaughterUnknown: createTranslator(language)(
+                'chartSubcultureDaughterUnknown',
+              ),
+              subcultureFromParent: createTranslator(language)(
+                'auditInlineSubculture',
+              ),
+              deactivationOn: createTranslator(language)('chartDeactivationOn'),
+              reactivationOn: createTranslator(language)('chartReactivationOn'),
+              historicalMovement: createTranslator(language)(
+                'historyHistoricalMovement',
+              ),
+              unknownCount: createTranslator(language)('familyCountUnknown'),
             }}
           />
         </div>
@@ -510,6 +539,12 @@ export function buildLifecycleEvents(
       type: 'subculture',
       title: labels.subcultureEvent,
       detail: relation.box.global_code,
+      subculture: {
+        before: null,
+        after: null,
+        daughters: [],
+        parentCode: relation.box.global_code,
+      },
     });
   });
 
@@ -517,6 +552,10 @@ export function buildLifecycleEvents(
     if (!relation.event) return;
     const eventKey = `subculture-child-${relation.event.id}`;
     const previous = events.get(eventKey);
+    const daughters = [
+      ...(previous?.subculture?.daughters ?? []),
+      { code: relation.box.global_code, allocatedPolyps: null },
+    ];
     events.set(eventKey, {
       id: eventKey,
       subcultureEventId: relation.event.id,
@@ -526,6 +565,11 @@ export function buildLifecycleEvents(
       detail: previous
         ? `${previous.detail}, ${relation.box.global_code}`
         : relation.box.global_code,
+      subculture: {
+        before: null,
+        after: null,
+        daughters,
+      },
     });
   });
 

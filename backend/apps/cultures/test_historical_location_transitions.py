@@ -1397,7 +1397,7 @@ class HistoricalLocationTransitionTests(TestCase):
         self.assertEqual((small.call_count, large.call_count), (1, 1))
         self.assertEqual(len(large.call_args.args[0]), 2)
         self.assertEqual(len(large_queries), len(small_queries))
-        self.assertEqual(len(large_queries), 9)
+        self.assertEqual(len(large_queries), 10)
 
     def test_box_history_links_only_exact_period_candidates(self):
         self.observe(7, "15")

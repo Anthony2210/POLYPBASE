@@ -7,8 +7,10 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { scaleLinear, scaleTime } from 'd3-scale';
 import { line } from 'd3-shape';
 
@@ -20,11 +22,13 @@ import {
 } from '../utils/userIdentity';
 import {
   chartBiologicalValues,
+  findNearestChartItem,
   formatPeriodTemperature,
   resolveChartDetail,
-  watchChartTooltip,
+  watchChartReadingLabel,
   splitMeasurementsOnGaps,
   toggleChartSeries,
+  type ChartHitCandidate,
   type FormattedPeriodTemperature,
 } from '../utils/chartBiology';
 import type {
@@ -64,17 +68,32 @@ export type TrendMeasurement = {
   isInitial?: boolean;
 };
 
+export type TrendSubcultureDaughter = {
+  code: string;
+  allocatedPolyps: number | null;
+};
+
+export type TrendSubcultureInfo = {
+  before: number | null;
+  after: number | null;
+  daughters: TrendSubcultureDaughter[];
+  parentCode?: string | null;
+  allocatedPolyps?: number | null;
+};
+
 export type TrendPolypState = {
   id: number | string;
   kind: 'subculture' | 'subculture_initialization';
   date: string;
   timelineOrder?: number;
   polypCount: number;
+  polypCountBefore?: number | null;
   polypCountEstimated?: boolean | null;
   ephyraeCount?: null;
   ephyraeCountEstimated?: boolean | null;
   title: string;
   detailLines?: Array<{ label: string; value: string }>;
+  subculture?: TrendSubcultureInfo;
   enteredBy?: string | null;
   user_identity?: ReadableUserIdentity | null;
   note?: string | null;
@@ -144,6 +163,8 @@ export type TrendEvent = {
   displayDateOnly?: boolean;
   // Full timestamp, used for exact coincidence checks and event identification.
   instant?: string;
+  // Structured subculture data for the reading label and curve bridge.
+  subculture?: TrendSubcultureInfo;
 };
 
 function isMovementMarker(event: TrendEvent) {
@@ -190,17 +211,50 @@ export type TrendLabels = {
   historicalWeek?: string;
   historicalPeriod?: string;
   subculture?: string;
+  polypsCount?: string;
+  ephyraeCount?: string;
+  movementOn?: string;
+  subcultureOn?: string;
+  subcultureRange?: string;
+  subcultureDaughter?: string;
+  subcultureDaughterUnknown?: string;
+  subcultureFromParent?: string;
+  deactivationOn?: string;
+  reactivationOn?: string;
+  historicalMovement?: string;
+  unknownCount?: string;
 };
+
+type ReadingMetric =
+  | {
+      kind: 'polyps' | 'ephyrae' | 'salinity' | 'temperature';
+      value: string;
+      template?: string;
+      prefix?: string;
+      unit?: string;
+      range?: string | null;
+    }
+  | {
+      kind: 'subculture-range';
+      before: string;
+      after: string;
+      template: string;
+    };
 
 type ActiveDetail = {
   date?: string;
   id: string;
+  x: number;
   left: number;
 
   top: number;
   title: string;
   // Screen readers still get the exact event time; it is not shown in the visible tooltip.
   accessibleTitle?: string;
+  metrics?: ReadingMetric[];
+  secondary?: string;
+  note?: string;
+  screenReaderNotes?: string[];
   lines: DetailLine[];
   hasEstimate?: boolean;
 };
@@ -244,7 +298,8 @@ const DAY_MS = 86_400_000;
 // Touch target of a pickable subculture diamond, and the row offset used when
 // two diamonds are closer than one target.
 const PICK_TARGET_WIDTH = 22;
-const PICK_LANE_OFFSET = 18;
+const PICK_LANE_OFFSET = 20;
+const SUBCULTURE_LANE_HEIGHT = 24;
 export const TEMPERATURE_CLIP_BLEED = 4;
 const TEMPERATURE_MARKER_RADIUS = 3;
 export const BIOLOGICAL_TEMPERATURE_DOMAIN = [0, 40] as const;
@@ -550,6 +605,13 @@ export default function BiologicalTrendChart({
   // A touch on a pickable diamond selects it: its emulated hover must not
   // open a tooltip under the finger, which would receive the click instead.
   const pickTouchRef = useRef(false);
+  const touchGestureRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    sliding: boolean;
+  } | null>(null);
+
   const [ownSeries, setVisibleSeries] = useState({
     polyps: true,
     ephyrae: true,
@@ -618,6 +680,7 @@ export default function BiologicalTrendChart({
         temperatures,
         temperatureEnabled,
         countMaximum,
+        onPickEvent != null,
       ),
     [
       countMaximum,
@@ -626,6 +689,7 @@ export default function BiologicalTrendChart({
       events,
       locations,
       measurements,
+      onPickEvent,
       polypStates,
       temperatures,
       temperatureEnabled,
@@ -650,23 +714,57 @@ export default function BiologicalTrendChart({
     setFocusedDetail(null);
   }, [startDate, endDate]);
 
-  // A touch-shown tooltip hides on any scroll outside its own panel; a mouse
-  // hover keeps following its point. Compat mouse events already hide it on a
-  // tap elsewhere, and the plot background click below closes the remaining case.
+  // A completed tap dismisses a touch reading; the pointer down that starts a
+  // page scroll must leave it available for repositioning.
   useEffect(() => {
     if (!pointerIsTouch) return undefined;
-    const canvas = canvasRef.current;
-    const view = canvas?.ownerDocument?.defaultView;
-    if (!view) return undefined;
-    const hideOnScroll = (event: Event) => {
-      if (event.target === tooltipRef.current) return;
+    const doc = canvasRef.current?.ownerDocument;
+    if (!doc) return undefined;
+    let outsidePress: { id: number; x: number; y: number } | null = null;
+    function isOutside(target: EventTarget | null) {
+      return (
+        target instanceof Node &&
+        !svgRef.current?.contains(target) &&
+        !tooltipRef.current?.contains(target)
+      );
+    }
+    function dismiss() {
       setHoveredDetail(null);
+      setFocusedDetail(null);
+      setPointerIsTouch(false);
+    }
+    function startOutsidePress(event: PointerEvent) {
+      outsidePress =
+        event.button === 0 && isOutside(event.target)
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+          : null;
+    }
+    function endOutsidePress(event: PointerEvent) {
+      if (outsidePress?.id !== event.pointerId) return;
+      const { x, y } = outsidePress;
+      outsidePress = null;
+      if (
+        isOutside(event.target) &&
+        Math.hypot(event.clientX - x, event.clientY - y) < 6
+      )
+        dismiss();
+    }
+    function cancelOutsidePress() {
+      outsidePress = null;
+    }
+    function hideOnOutsideClick(event: Event) {
+      if (isOutside(event.target)) dismiss();
+    }
+    doc.addEventListener('pointerdown', startOutsidePress, true);
+    doc.addEventListener('pointerup', endOutsidePress, true);
+    doc.addEventListener('pointercancel', cancelOutsidePress, true);
+    doc.addEventListener('click', hideOnOutsideClick, true);
+    return () => {
+      doc.removeEventListener('pointerdown', startOutsidePress, true);
+      doc.removeEventListener('pointerup', endOutsidePress, true);
+      doc.removeEventListener('pointercancel', cancelOutsidePress, true);
+      doc.removeEventListener('click', hideOnOutsideClick, true);
     };
-    view.addEventListener('scroll', hideOnScroll, {
-      capture: true,
-      passive: true,
-    });
-    return () => view.removeEventListener('scroll', hideOnScroll, true);
   }, [pointerIsTouch]);
 
   function clearDetailTransients() {
@@ -703,12 +801,15 @@ export default function BiologicalTrendChart({
     countHeight,
     countLine,
     countTicks,
-    chartAreaHeight,
     end,
     eventPoints,
+    hasSecondPickLane,
     maxCount,
     measurementSegments,
+    pickLanes,
     polypSegments,
+    subcultureBridges,
+    subcultureLaneHeight,
     padding,
     plotHeight,
     plotTop,
@@ -724,6 +825,7 @@ export default function BiologicalTrendChart({
     temperatureTicks,
     yTemperature,
   } = geometry;
+  const readingCopy = useMemo(() => resolveReadingCopy(labels), [labels]);
   const eventDetails = eventPoints
     .filter(
       ({ event }) =>
@@ -735,28 +837,15 @@ export default function BiologicalTrendChart({
       const eventTitle = isDerived
         ? labels.locationChange
         : event.title || labels.movement;
-      // The movement tooltip stays light: title and location only, no exact time or boundary note.
-      const detail: ActiveDetail = {
-        id: `event-${event.id}`,
-        left: (x / width) * 100,
-        top: plotTop + 6,
-        title: eventTitle,
-        accessibleTitle: `${eventTitle} - ${formatEventDate(event)}`,
-        lines:
-          event.detailLines?.map((item) => ({
-            ...item,
-            kind: 'allocation' as const,
-          })) ??
-          (event.detail
-            ? [
-                {
-                  kind: 'location' as const,
-                  label: labels.location,
-                  value: event.detail,
-                },
-              ]
-            : []),
-      };
+      const detail = buildEventReadingDetail(
+        event,
+        x,
+        width,
+        plotTop,
+        eventTitle,
+        labels,
+        readingCopy,
+      );
       return { event, x, detail, isDerived, eventTitle };
     });
   // Every marker stays its own SVG control; only the first label at a shared position is drawn.
@@ -786,32 +875,15 @@ export default function BiologicalTrendChart({
         ? yCount(measurement.ephyraeCount)
         : Infinity,
     );
-    const detail: ActiveDetail = {
-      id: getTrendPointId(measurement),
-      date: measurement.date,
-      left: (x / width) * 100,
-      top: Number.isFinite(topY) ? topY : yCount(measurement.polypCount),
-      title:
-        'kind' in measurement
-          ? `${measurement.title} - ${formatDisplayDate(measurement.date)}`
-          : formatDisplayDate(measurement.date),
-      hasEstimate:
-        measurement.polypCountEstimated === true ||
-        (!('kind' in measurement) &&
-          measurement.ephyraeCountEstimated === true),
-      lines: buildMeasurementDetailLines(
-        measurement,
-        labels,
-        locations,
-        undefined,
-        'kind' in measurement
-          ? undefined
-          : formatPeriodTemperature(
-              measurement.periodTemperature,
-              labels.temperatureLocale,
-            ),
-      ),
-    };
+    const detail = buildMeasurementReadingDetail(
+      measurement,
+      x,
+      width,
+      Number.isFinite(topY) ? topY : yCount(measurement.polypCount),
+      labels,
+      locations,
+      readingCopy,
+    );
     return { detail, measurement, x };
   });
   const dailyTemperatureFormat = useMemo(
@@ -845,14 +917,35 @@ export default function BiologicalTrendChart({
     const temperatureValue = daily
       ? `${dailyTemperatureFormat.format(point.average_temperature_c)} °C`
       : (point.week?.valueText ?? String(point.average_temperature_c));
+    const weekPeriodText = point.week
+      ? `${labels.historicalPeriod ? `${labels.historicalPeriod} ` : ''}${formatDisplayDate(point.week.start)} - ${formatDisplayDate(point.week.end)}`
+      : undefined;
     const detail: ActiveDetail = {
       id: temperaturePointId(point),
       date: point.date,
+      x,
       left: (x / width) * 100,
       top: y,
       title: point.week
         ? `${labels.historicalWeek ?? ''} ${point.week.number}, ${point.week.year}`.trim()
         : formatDisplayDate(point.date),
+      metrics: [
+        {
+          kind: 'temperature',
+          value: daily ? temperatureValue : `${temperatureValue} °C`,
+          range: temperatureRange,
+        },
+      ],
+      secondary:
+        [
+          weekPeriodText,
+          outsideScale ? labels.temperatureOutsideScale : undefined,
+        ]
+          .filter(Boolean)
+          .join(', ') || undefined,
+      screenReaderNotes: [
+        daily ? temperatureLabel : `${temperatureLabel} (°C)`,
+      ].filter((value): value is string => Boolean(value)),
       lines: [
         {
           kind: 'temperature',
@@ -942,29 +1035,43 @@ export default function BiologicalTrendChart({
     .map((item) => {
       const historical = sharedHistoricalDetails.get(item.detail.id);
       if (!historical) return { ...item, observations: [item] };
+      const extraLines = [
+        {
+          kind: 'note' as const,
+          label: labels.temperatureMultipleSources ?? '',
+          value: labels.temperatureCombinedSources ?? '',
+        },
+        {
+          kind: 'note' as const,
+          label: labels.temperatureHistoricalSource ?? '',
+          value: historical.detail.title,
+        },
+        ...historical.detail.lines.filter(
+          (line) =>
+            line.kind === 'note' &&
+            line.label === (labels.historicalPeriod ?? ''),
+        ),
+      ];
       return {
         ...item,
         observations: [item, historical],
         detail: {
           ...item.detail,
-          lines: [
-            ...item.detail.lines,
-            {
-              kind: 'note' as const,
-              label: labels.temperatureMultipleSources ?? '',
-              value: labels.temperatureCombinedSources ?? '',
-            },
-            {
-              kind: 'note' as const,
-              label: labels.temperatureHistoricalSource ?? '',
-              value: historical.detail.title,
-            },
-            ...historical.detail.lines.filter(
-              (line) =>
-                line.kind === 'note' &&
-                line.label === (labels.historicalPeriod ?? ''),
+          secondary: [
+            item.detail.secondary,
+            ...extraLines.map((line) =>
+              line.label ? `${line.label} ${line.value}` : line.value,
+            ),
+          ]
+            .filter(Boolean)
+            .join(', '),
+          screenReaderNotes: [
+            ...(item.detail.screenReaderNotes ?? []),
+            ...extraLines.map((line) =>
+              line.label ? `${line.label}: ${line.value}` : line.value,
             ),
           ],
+          lines: [...item.detail.lines, ...extraLines],
         },
       };
     });
@@ -1036,10 +1143,23 @@ export default function BiologicalTrendChart({
       : null;
   const unlessPicked = (detail: ActiveDetail | null) =>
     detail != null && detail.id === pickedDetailId ? null : detail;
-  const visibleDetail = resolveChartDetail(
-    unlessPicked(liveDetail(focusedDetail)),
-    unlessPicked(liveDetail(hoveredDetail)),
-  );
+  const focusReading = unlessPicked(liveDetail(focusedDetail));
+  const pointerReading = unlessPicked(liveDetail(hoveredDetail));
+  const visibleDetail = pointerIsTouch
+    ? resolveChartDetail(pointerReading, focusReading)
+    : resolveChartDetail(focusReading, pointerReading);
+  const hasVisibleDetail = visibleDetail != null;
+  useEffect(() => {
+    if (!hasVisibleDetail) return;
+    const view = canvasRef.current?.ownerDocument.defaultView;
+    function dismiss(event: globalThis.KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setHoveredDetail(null);
+      setFocusedDetail(null);
+    }
+    view?.addEventListener('keydown', dismiss);
+    return () => view?.removeEventListener('keydown', dismiss);
+  }, [hasVisibleDetail]);
   const activeEventId =
     visibleDetail?.id.startsWith('event-') === true
       ? visibleDetail.id.slice('event-'.length)
@@ -1048,36 +1168,194 @@ export default function BiologicalTrendChart({
   useEffect(() => {
     onActiveEventChange?.(activeEventId);
   }, [activeEventId]);
-  // A touch-revealed tooltip must accept pointer events so its content can be
-  // read and scrolled; a mouse hover stays a non-interactive overlay.
-  // Pickable diamonds closer than one touch target alternate between two rows.
-  const pickLanes = new Map<string, number>();
-  if (onPickEvent) {
-    const laneEnds = [-Infinity, -Infinity];
-    for (const { event, x } of eventDetails
-      .filter(({ event }) => event.kind === 'subculture')
-      .sort((left, right) => left.x - right.x)) {
-      const lane =
-        x - laneEnds[0] >= PICK_TARGET_WIDTH
-          ? 0
-          : x - laneEnds[1] >= PICK_TARGET_WIDTH
-            ? 1
-            : laneEnds[0] <= laneEnds[1]
-              ? 0
-              : 1;
-      laneEnds[lane] = x;
-      pickLanes.set(String(event.id), lane);
-    }
-  }
-  const hasSecondPickLane = [...pickLanes.values()].includes(1);
-  const pickRowsBottom = hasSecondPickLane ? PICK_LANE_OFFSET * 2 - 4 : 20;
-  const tooltipInteractive =
-    pointerIsTouch &&
-    visibleDetail != null &&
-    visibleDetail.id === hoveredDetail?.id;
   const hasTemperatureOverflow = temperatureDetails.some(
     ({ outsideScale }) => outsideScale,
   );
+  const hitCandidates: ChartHitCandidate<ActiveDetail>[] = [
+    ...plottedReadingDetails.map(({ detail, measurement, x }) => {
+      const ys: number[] = [];
+      if (visibleSeries.polyps) ys.push(yCount(measurement.polypCount));
+      if (visibleSeries.ephyrae && measurement.ephyraeCount != null)
+        ys.push(yCount(measurement.ephyraeCount));
+      return { item: detail, x, ys, kind: 'record' as const };
+    }),
+    ...eventDetails.map(({ event, x, detail }) => ({
+      item: detail,
+      x,
+      ys:
+        event.kind === 'subculture'
+          ? [
+              padding.top +
+                (pickLanes.get(String(event.id)) ?? 0) * PICK_LANE_OFFSET +
+                6,
+            ]
+          : [],
+      kind:
+        event.kind === 'subculture' ? ('diamond' as const) : ('event' as const),
+    })),
+    ...(temperatureEnabled
+      ? temperatureDetails.map(({ detail, x, y }) => ({
+          item: detail,
+          x,
+          ys: [y],
+          kind: 'temperature' as const,
+        }))
+      : []),
+  ];
+
+  function pointerToSvg(
+    svg: SVGSVGElement,
+    clientX: number,
+    clientY: number,
+  ): { x: number; y: number } | null {
+    const matrix = svg.getScreenCTM();
+    if (matrix) {
+      try {
+        const point = svg.createSVGPoint();
+        point.x = clientX;
+        point.y = clientY;
+        const local = point.matrixTransform(matrix.inverse());
+        return { x: local.x, y: local.y };
+      } catch {
+        // Fallback when CTM cannot be inverted.
+      }
+    }
+    const bounds = svg.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return null;
+    return {
+      x: ((clientX - bounds.left) / bounds.width) * width,
+      y: ((clientY - bounds.top) / bounds.height) * countHeight,
+    };
+  }
+
+  function resolvePointerDetail(
+    svg: SVGSVGElement,
+    clientX: number,
+    clientY: number,
+    target: EventTarget | null,
+  ): ActiveDetail | null {
+    if (target instanceof Element) {
+      const eventNode = target.closest<SVGGElement>('.bio-trend-event');
+      const eventDetailId = eventNode?.dataset.detailId;
+      if (eventDetailId) {
+        return (
+          eventDetails.find(({ detail }) => detail.id === eventDetailId)
+            ?.detail ?? null
+        );
+      }
+    }
+    const coords = pointerToSvg(svg, clientX, clientY);
+    if (!coords) return null;
+    if (
+      coords.x < padding.left - 8 ||
+      coords.x > width - padding.right + 8 ||
+      coords.y < 0 ||
+      coords.y > countHeight - padding.bottom + 8
+    ) {
+      return null;
+    }
+    return findNearestChartItem(coords, hitCandidates, { plotTop });
+  }
+
+  function handleSvgPointerDown(event: ReactPointerEvent<SVGSVGElement>) {
+    const isTouch =
+      event.pointerType === 'touch' || event.pointerType === 'pen';
+    setPointerIsTouch(isTouch);
+    if (!isTouch) return;
+    setFocusedDetail(null);
+    if (!pointerIsTouch) setHoveredDetail(null);
+    if (
+      event.target instanceof Element &&
+      event.target.closest('.bio-trend-event-pick') != null
+    ) {
+      setHoveredDetail(null);
+      pickTouchRef.current = true;
+      touchGestureRef.current = null;
+      return;
+    }
+    touchGestureRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      sliding: false,
+    };
+  }
+
+  function handleSvgPointerMove(event: ReactPointerEvent<SVGSVGElement>) {
+    if (event.pointerType === 'mouse') {
+      setPointerIsTouch(false);
+      const next = resolvePointerDetail(
+        event.currentTarget,
+        event.clientX,
+        event.clientY,
+        event.target instanceof Element &&
+          event.target.closest('.bio-trend-event.is-subculture')
+          ? event.target
+          : null,
+      );
+      setHoveredDetail((current) =>
+        current?.id === next?.id ? current : next,
+      );
+      return;
+    }
+    const gesture = touchGestureRef.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    const dx = Math.abs(event.clientX - gesture.startX);
+    const dy = Math.abs(event.clientY - gesture.startY);
+    if (!gesture.sliding) {
+      if (dy > dx && dy >= 6) return;
+      if (dx >= 6 && dx >= dy) gesture.sliding = true;
+    }
+    if (gesture.sliding) {
+      const next = resolvePointerDetail(
+        event.currentTarget,
+        event.clientX,
+        event.clientY,
+        null,
+      );
+      if (next)
+        setHoveredDetail((current) =>
+          current?.id === next.id ? current : next,
+        );
+    }
+  }
+
+  function handleSvgPointerUp(event: ReactPointerEvent<SVGSVGElement>) {
+    const gesture = touchGestureRef.current;
+    touchGestureRef.current = null;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    if (gesture.sliding) return;
+    const next = resolvePointerDetail(
+      event.currentTarget,
+      event.clientX,
+      event.clientY,
+      event.target,
+    );
+    if (next) {
+      setHoveredDetail(next);
+    } else {
+      setHoveredDetail(null);
+      setPointerIsTouch(false);
+    }
+  }
+
+  function handleSvgPointerCancel(event: ReactPointerEvent<SVGSVGElement>) {
+    if (touchGestureRef.current?.pointerId === event.pointerId) {
+      touchGestureRef.current = null;
+    }
+  }
+
+  function handleControlMouseLeave(event?: MouseEvent<SVGGElement>) {
+    if (pointerIsTouch) return;
+    const related = event?.relatedTarget;
+    if (
+      typeof Node !== 'undefined' &&
+      related instanceof Node &&
+      svgRef.current?.contains(related)
+    )
+      return;
+    setHoveredDetail(null);
+  }
   function handleMeasurementKey(
     event: KeyboardEvent<SVGGElement>,
     measurementIndex: number,
@@ -1118,11 +1396,67 @@ export default function BiologicalTrendChart({
     const panel = tooltipRef.current;
     if (!visibleDetail || !canvas || !svg || !panel) return;
 
-    return watchChartTooltip(canvas, svg, panel, {
-      x: (visibleDetail.left / 100) * width,
-      y: visibleDetail.top,
+    return watchChartReadingLabel(canvas, svg, panel, {
+      x: visibleDetail.x,
+      plotTop: plotTop - subcultureLaneHeight,
+      axisBottom: countHeight,
     });
   });
+
+  const readingLabelNode = visibleDetail ? (
+    // biome-ignore lint/a11y/useSemanticElements: This named group contains reading details, not a set of form fields.
+    <div
+      id={`${chartId}-event-detail`}
+      ref={tooltipRef}
+      className={`bio-trend-tooltip ${styles.root}${compact ? ' is-compact' : ''}`}
+      role="group"
+      aria-label={visibleDetail.accessibleTitle ?? visibleDetail.title}
+    >
+      <div className="bio-trend-reading-primary">
+        <strong className="bio-trend-reading-title">
+          {visibleDetail.title}
+        </strong>
+        {visibleDetail.metrics?.map((metric, index) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: Metrics are ordered display slots for a single reading.
+            key={`${metric.kind}-${index}`}
+            className={`bio-trend-reading-metric is-${metric.kind === 'subculture-range' ? 'polyps' : metric.kind}`}
+          >
+            {renderReadingMetric(metric)}
+          </span>
+        ))}
+        {visibleDetail.hasEstimate && labels.estimated ? (
+          <small className="bio-trend-reading-estimate">
+            * {labels.estimated}
+          </small>
+        ) : null}
+      </div>
+      {!compact && visibleDetail.secondary ? (
+        <div className="bio-trend-reading-secondary">
+          {visibleDetail.secondary}
+        </div>
+      ) : null}
+      {!compact && visibleDetail.note ? (
+        <div className="bio-trend-reading-note">{visibleDetail.note}</div>
+      ) : null}
+      {compact && (visibleDetail.secondary || visibleDetail.note) ? (
+        <span className="sr-only">
+          {[visibleDetail.secondary, visibleDetail.note]
+            .filter(Boolean)
+            .join('. ')}
+        </span>
+      ) : null}
+      {visibleDetail.screenReaderNotes?.length ? (
+        <span className="sr-only">
+          {visibleDetail.screenReaderNotes.join('. ')}
+        </span>
+      ) : null}
+    </div>
+  ) : null;
+  const portalTarget =
+    typeof document !== 'undefined' && document.body
+      ? (canvasRef.current?.closest('[aria-modal="true"]') ?? document.body)
+      : null;
 
   return (
     <div
@@ -1132,21 +1466,21 @@ export default function BiologicalTrendChart({
         {/* biome-ignore lint/a11y/useSemanticElements: The SVG groups the named plot controls; a fieldset cannot replace the SVG root. */}
         <svg
           ref={svgRef}
-          className="bio-trend-svg"
+          className={`bio-trend-svg${subcultureLaneHeight ? ' has-subculture-lane' : ''}`}
           viewBox={`0 0 ${width} ${countHeight}`}
           role="group"
           aria-label={labels.chartTitle}
           aria-hidden={placeholder ? true : undefined}
-          onPointerDown={(pointerEvent) => {
-            // Touch tooltips stay interactive and are dismissed by a scroll or a tap elsewhere.
-            setPointerIsTouch(
-              pointerEvent.pointerType === 'touch' ||
-                pointerEvent.pointerType === 'pen',
-            );
+          onPointerDown={handleSvgPointerDown}
+          onPointerMove={handleSvgPointerMove}
+          onPointerUp={handleSvgPointerUp}
+          onPointerCancel={handleSvgPointerCancel}
+          onPointerLeave={(pointerEvent) => {
+            if (pointerEvent.pointerType === 'mouse' && !pointerIsTouch)
+              setHoveredDetail(null);
           }}
           onClick={() => {
-            setHoveredDetail(null);
-            setPointerIsTouch(false);
+            if (!pointerIsTouch) setHoveredDetail(null);
           }}
         >
           <defs>
@@ -1231,12 +1565,33 @@ export default function BiologicalTrendChart({
             y2={countHeight - padding.bottom}
           />
 
+          {visibleDetail ? (
+            <line
+              className="bio-trend-reading-guide"
+              x1={visibleDetail.x}
+              x2={visibleDetail.x}
+              y1={plotTop}
+              y2={countHeight - padding.bottom}
+            />
+          ) : null}
+
           {visibleSeries.polyps &&
             polypSegments.map((segment) => (
               <path
                 key={`polyps-${getTrendPointId(segment[0])}`}
                 className="bio-trend-line is-polyps"
                 d={countLine((point) => point.polypCount)(segment) ?? ''}
+              />
+            ))}
+          {visibleSeries.polyps &&
+            subcultureBridges.map((bridge) => (
+              <line
+                key={`subculture-bridge-${bridge.id}`}
+                className="bio-trend-subculture-bridge"
+                x1={xPosition(bridge.from.date)}
+                y1={yCount(bridge.from.polypCount)}
+                x2={xPosition(bridge.to.date)}
+                y2={yCount(bridge.to.polypCount)}
               />
             ))}
           {visibleSeries.ephyrae &&
@@ -1325,11 +1680,12 @@ export default function BiologicalTrendChart({
 
           {plottedReadingDetails.map(
             ({ detail, measurement, x }, measurementIndex) => {
+              const isSelected = visibleDetail?.id === detail.id;
               return (
                 // biome-ignore lint/a11y/useSemanticElements: HTML buttons cannot wrap these keyboard-operable SVG plot marks.
                 <g
                   key={getTrendPointId(measurement)}
-                  className={`bio-trend-measurement${'kind' in measurement ? ' is-subculture' : ''}`}
+                  className={`bio-trend-measurement${'kind' in measurement ? ' is-subculture' : ''}${isSelected ? ' is-selected' : ''}`}
                   data-measurement-index={measurementIndex}
                   role="button"
                   tabIndex={0}
@@ -1341,24 +1697,16 @@ export default function BiologicalTrendChart({
                     .join(', ')}`}
                   onClick={(clickEvent) => stopBackgroundDismiss(clickEvent)}
                   onMouseEnter={() => setHoveredDetail(detail)}
-                  onMouseLeave={() => setHoveredDetail(null)}
+                  onMouseLeave={handleControlMouseLeave}
                   onFocus={() => setFocusedDetail(detail)}
                   onBlur={() => setFocusedDetail(null)}
                   onKeyDown={(keyEvent) =>
                     handleMeasurementKey(keyEvent, measurementIndex)
                   }
                 >
-                  {visibleSeries.polyps && 'kind' in measurement ? (
-                    <rect
-                      className="bio-trend-dot is-polyps is-subculture"
-                      x={x - 4}
-                      y={yCount(measurement.polypCount) - 4}
-                      width={8}
-                      height={8}
-                    />
-                  ) : visibleSeries.polyps ? (
+                  {visibleSeries.polyps ? (
                     <circle
-                      className={`bio-trend-dot is-polyps${visibleSeries.ephyrae && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`}
+                      className={`bio-trend-dot is-polyps${visibleSeries.ephyrae && measurement.ephyraeCount != null && measurement.polypCount === measurement.ephyraeCount ? ' is-overlapping' : ''}`}
                       cx={x}
                       cy={yCount(measurement.polypCount)}
                       r={
@@ -1376,9 +1724,11 @@ export default function BiologicalTrendChart({
                       d={buildDiamondPath(
                         x,
                         yCount(measurement.ephyraeCount),
-                        measurement.ephyraeCount === 0
-                          ? layout.zeroRadius
-                          : layout.pointRadius,
+                        isSelected
+                          ? 4.6
+                          : measurement.ephyraeCount === 0
+                            ? layout.zeroRadius
+                            : layout.pointRadius,
                       )}
                     />
                   ) : visibleSeries.ephyrae &&
@@ -1406,6 +1756,14 @@ export default function BiologicalTrendChart({
           {eventDetails.map(({ event, x, detail, isDerived, eventTitle }) => {
             const isSubculture = event.kind === 'subculture';
             const isPickable = isSubculture && onPickEvent != null;
+            const isSelected = visibleDetail?.id === detail.id;
+            const description = detail.lines.length
+              ? detail.lines
+                  .map(({ label, value }) =>
+                    label ? `${label}: ${value}` : value,
+                  )
+                  .join('. ')
+              : detail.secondary;
             const pickOffset =
               (pickLanes.get(String(event.id)) ?? 0) * PICK_LANE_OFFSET;
             return (
@@ -1416,14 +1774,20 @@ export default function BiologicalTrendChart({
                   if (marker) eventMarkerRefs.current.set(detail.id, marker);
                   else eventMarkerRefs.current.delete(detail.id);
                 }}
-                className={`bio-trend-event is-${isDerived ? 'location-change' : (event.kind ?? 'movement')}${isPickable && pickedEventId === String(event.id) ? ' is-picked' : ''}`}
+                data-detail-id={detail.id}
+                className={`bio-trend-event is-${isDerived ? 'location-change' : (event.kind ?? 'movement')}${isPickable && pickedEventId === String(event.id) ? ' is-picked' : ''}${isSelected ? ' is-selected' : ''}`}
                 role="button"
                 tabIndex={0}
                 aria-label={detail.accessibleTitle ?? detail.title}
+                aria-describedby={
+                  description
+                    ? `${chartId}-${detail.id}-description`
+                    : undefined
+                }
                 aria-pressed={
                   isPickable ? pickedEventId === String(event.id) : undefined
                 }
-                transform={`translate(${x} ${padding.top})`}
+                transform={`translate(${x} ${isSubculture ? padding.top : plotTop})`}
                 onPointerDown={(pointerEvent) => {
                   pickTouchRef.current =
                     isPickable &&
@@ -1456,24 +1820,24 @@ export default function BiologicalTrendChart({
                 onMouseEnter={() => {
                   if (!pickTouchRef.current) setHoveredDetail(detail);
                 }}
-                onMouseLeave={() => setHoveredDetail(null)}
+                onMouseLeave={handleControlMouseLeave}
                 onFocus={() => setFocusedDetail(detail)}
                 onBlur={() => setFocusedDetail(null)}
               >
-                <line
-                  className="bio-trend-event-hit-area"
-                  x1={0}
-                  // Below the diamond rows, so a neighbour's line never covers a target.
-                  y1={
-                    isPickable
-                      ? pickRowsBottom
-                      : isSubculture
-                        ? plotTop - padding.top
-                        : 0
-                  }
-                  x2={0}
-                  y2={chartAreaHeight}
-                />
+                {description ? (
+                  <desc id={`${chartId}-${detail.id}-description`}>
+                    {description}
+                  </desc>
+                ) : null}
+                {!isSubculture ? (
+                  <line
+                    className="bio-trend-event-hit-area"
+                    x1={0}
+                    y1={0}
+                    x2={0}
+                    y2={plotHeight}
+                  />
+                ) : null}
                 {event.intervalEnd ? (
                   <rect
                     className="bio-trend-event-interval"
@@ -1500,16 +1864,18 @@ export default function BiologicalTrendChart({
                             : (event.intervalStart ?? event.date),
                         ),
                     )}
-                    height={chartAreaHeight}
+                    height={plotHeight}
                   />
                 ) : null}
-                <line
-                  className="bio-trend-event-line"
-                  x1={0}
-                  y1={isSubculture ? plotTop - padding.top : 0}
-                  x2={0}
-                  y2={chartAreaHeight}
-                />
+                {!isSubculture ? (
+                  <line
+                    className="bio-trend-event-line"
+                    x1={0}
+                    y1={0}
+                    x2={0}
+                    y2={plotHeight}
+                  />
+                ) : null}
                 {isSubculture ? (
                   <path
                     d="M0 0 L6 6 L0 12 L-6 6 Z"
@@ -1518,21 +1884,25 @@ export default function BiologicalTrendChart({
                     }
                   />
                 ) : null}
-                {isPickable ? (
-                  // A touch-sized target around the diamond only, never its
-                  // line; two rows never overlap.
+                {isSubculture ? (
+                  // Touch-sized target around the diamond in the lane above the plot;
+                  // two rows never overlap in Parente.
                   <rect
-                    className="bio-trend-event-pick"
+                    className={
+                      isPickable
+                        ? 'bio-trend-event-pick'
+                        : 'bio-trend-event-hit-area'
+                    }
                     x={-PICK_TARGET_WIDTH / 2}
-                    y={pickOffset ? pickOffset - 6 : -8}
+                    y={hasSecondPickLane ? pickOffset - 4 : -6}
                     width={PICK_TARGET_WIDTH}
-                    height={hasSecondPickLane ? PICK_LANE_OFFSET + 2 : 28}
+                    height={hasSecondPickLane ? PICK_LANE_OFFSET : 28}
                   />
                 ) : null}
                 {!isSubculture && labelledEventIds.has(detail.id) ? (
                   <text
                     className="bio-trend-event-label"
-                    x={-chartAreaHeight / 2}
+                    x={-plotHeight / 2}
                     y={-8}
                     textAnchor="middle"
                     transform="rotate(-90)"
@@ -1550,7 +1920,7 @@ export default function BiologicalTrendChart({
                 // biome-ignore lint/a11y/useSemanticElements: This SVG control keeps the reading, hit area, and keyboard focus together.
                 <g
                   key={detail.id}
-                  className="bio-trend-temperature-point"
+                  className={`bio-trend-temperature-point${visibleDetail?.id === detail.id ? ' is-selected' : ''}`}
                   role="button"
                   tabIndex={0}
                   data-temperature-index={index}
@@ -1561,7 +1931,7 @@ export default function BiologicalTrendChart({
                   }
                   aria-label={accessibleLabel}
                   onMouseEnter={() => setHoveredDetail(detail)}
-                  onMouseLeave={() => setHoveredDetail(null)}
+                  onMouseLeave={handleControlMouseLeave}
                   onFocus={() => setFocusedDetail(detail)}
                   onBlur={() => setFocusedDetail(null)}
                   onClick={(event) => stopBackgroundDismiss(event)}
@@ -1634,138 +2004,11 @@ export default function BiologicalTrendChart({
         {placeholder}
       </div>
 
-      {visibleDetail ? (
-        // biome-ignore lint/a11y/useSemanticElements: This named group contains reading details, not a set of form fields.
-        <div
-          id={`${chartId}-event-detail`}
-          ref={tooltipRef}
-          className={`bio-trend-tooltip${tooltipInteractive ? ' is-pinned' : ''}`}
-          role="group"
-          aria-label={visibleDetail.accessibleTitle ?? visibleDetail.title}
-        >
-          <div className="bio-trend-tooltip-heading">
-            <strong>{visibleDetail.title}</strong>
-            {visibleDetail.hasEstimate && labels.estimated ? (
-              <small className="bio-trend-tooltip-estimate">
-                * {labels.estimated}
-              </small>
-            ) : null}
-          </div>
-          {visibleDetail.id.startsWith('measurement-') ||
-          visibleDetail.id.startsWith('biological-') ? (
-            <>
-              <div className="bio-trend-tooltip-values">
-                {visibleDetail.lines
-                  .filter(
-                    (item) =>
-                      item.kind === 'polyps' ||
-                      item.kind === 'ephyrae' ||
-                      item.kind === 'salinity' ||
-                      item.kind === 'temperature',
-                  )
-                  .map((item) => (
-                    <span key={item.kind} className={`is-${item.kind}`}>
-                      <small>{item.label}</small>
-                      <strong>
-                        {item.value}
-                        {item.range ? (
-                          <small className="chart-temperature-range">
-                            {' '}
-                            {item.range}
-                          </small>
-                        ) : null}
-                      </strong>
-                    </span>
-                  ))}
-              </div>
-              {visibleDetail.lines.some(
-                (item) => item.kind === 'location' || item.kind === 'user',
-              ) ? (
-                <div className="bio-trend-tooltip-metadata">
-                  {visibleDetail.lines
-                    .filter(
-                      (item) =>
-                        item.kind === 'location' || item.kind === 'user',
-                    )
-                    .map((item) => (
-                      <span
-                        className="bio-trend-tooltip-context"
-                        key={item.kind}
-                      >
-                        <small>{item.label}</small>
-                        <strong>{item.value}</strong>
-                      </span>
-                    ))}
-                </div>
-              ) : null}
-              {visibleDetail.lines
-                .filter((item) => item.kind === 'allocation')
-                .map((item, index) => (
-                  <span
-                    className="bio-trend-tooltip-context"
-                    // biome-ignore lint/suspicious/noArrayIndexKey: Display-only detail lines are ordered and can repeat labels and values.
-                    key={`allocation-${index}`}
-                  >
-                    <small>{item.label}</small>
-                    <strong>{item.value}</strong>
-                  </span>
-                ))}
-              {visibleDetail.lines
-                .filter((item) => item.kind === 'note')
-                .map((item) => (
-                  <span className="bio-trend-tooltip-note" key={item.kind}>
-                    <small>{item.label}</small>
-                    <strong>{item.value}</strong>
-                  </span>
-                ))}
-            </>
-          ) : visibleDetail.id.startsWith('temperature-') ? (
-            <>
-              <div className="bio-trend-tooltip-values">
-                {visibleDetail.lines
-                  .filter((item) => item.kind === 'temperature')
-                  .map((item) => (
-                    <span key={item.kind} className="is-temperature">
-                      <small>{item.label}</small>
-                      <strong>
-                        {item.value}
-                        {item.range ? (
-                          <small className="chart-temperature-range">
-                            {' '}
-                            {item.range}
-                          </small>
-                        ) : null}
-                      </strong>
-                    </span>
-                  ))}
-              </div>
-              {visibleDetail.lines
-                .filter((item) => item.kind !== 'temperature')
-                .map((item, index) => (
-                  <span
-                    className="bio-trend-tooltip-context"
-                    // biome-ignore lint/suspicious/noArrayIndexKey: Display-only temperature notes can share the same kind and label.
-                    key={`${item.kind}-${index}`}
-                  >
-                    <small>{item.label}</small>
-                    <strong>{item.value}</strong>
-                  </span>
-                ))}
-            </>
-          ) : (
-            visibleDetail.lines.map((item, index) => (
-              <span
-                className="bio-trend-tooltip-context"
-                // biome-ignore lint/suspicious/noArrayIndexKey: Display-only event details have no IDs and can repeat.
-                key={`${item.kind}-${index}`}
-              >
-                <small>{item.label}</small>
-                <strong>{item.value}</strong>
-              </span>
-            ))
-          )}
-        </div>
-      ) : null}
+      {readingLabelNode
+        ? portalTarget
+          ? createPortal(readingLabelNode, portalTarget)
+          : readingLabelNode
+        : null}
 
       {series == null ? (
         <>
@@ -1827,8 +2070,19 @@ export default function BiologicalTrendChart({
               </button>
             ) : null}
 
-            {polypStates.length > 0 && labels.subculture ? (
-              <span className="is-subculture">{labels.subculture}</span>
+            {(polypStates.length > 0 ||
+              loadedEvents.some((event) => event.kind === 'subculture')) &&
+            labels.subculture ? (
+              <span className="is-subculture">
+                <svg
+                  className="bio-trend-legend-diamond"
+                  viewBox="0 0 12 12"
+                  aria-hidden="true"
+                >
+                  <path d="M6 1L11 6L6 11L1 6Z" />
+                </svg>
+                {labels.subculture}
+              </span>
             ) : null}
             {temperatureEnabled ? (
               <div className="bio-trend-series-feedback">
@@ -1903,6 +2157,447 @@ export default function BiologicalTrendChart({
       ) : null}
     </div>
   );
+}
+
+function fillReadingTemplate(template: string, values: Record<string, string>) {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
+}
+
+function resolveReadingCopy(labels: TrendLabels) {
+  const isFr =
+    labels.temperatureLocale?.startsWith('fr') ||
+    labels.polyps.toLowerCase() === 'polypes';
+  const polypsWord = labels.polyps.toLocaleLowerCase(
+    labels.temperatureLocale || undefined,
+  );
+  const ephyraeWord = labels.ephyrae.toLocaleLowerCase(
+    labels.temperatureLocale || undefined,
+  );
+  return {
+    polypsCount: labels.polypsCount ?? `{count} ${polypsWord}`,
+    ephyraeCount: labels.ephyraeCount ?? `{count} ${ephyraeWord}`,
+    movementOn:
+      labels.movementOn ??
+      (isFr
+        ? 'Déplacement du {date}'
+        : `${labels.movement || 'Move'} on {date}`),
+    subcultureOn:
+      labels.subcultureOn ??
+      (isFr
+        ? 'Repiquage du {date}'
+        : `${labels.subculture || 'Transplant'} on {date}`),
+    subcultureRange:
+      labels.subcultureRange ?? `{before} → {after} ${polypsWord}`,
+    subcultureDaughter:
+      labels.subcultureDaughter ??
+      (isFr ? '{count} vers {code}' : '{count} to {code}'),
+    subcultureDaughterUnknown:
+      labels.subcultureDaughterUnknown ??
+      (isFr ? 'Nombre inconnu vers {code}' : 'Unknown count to {code}'),
+    subcultureFromParent:
+      labels.subcultureFromParent ??
+      (isFr ? 'Repiquage depuis {box}' : 'Transplant from {box}'),
+    deactivationOn:
+      labels.deactivationOn ??
+      (isFr ? 'Désactivation du {date}' : 'Deactivation on {date}'),
+    reactivationOn:
+      labels.reactivationOn ??
+      (isFr ? 'Réactivation du {date}' : 'Reactivation on {date}'),
+    historicalMovement: labels.historicalMovement,
+  };
+}
+
+function renderReadingTemplate(
+  template: string,
+  token: string,
+  valueNode: ReactNode,
+) {
+  const index = template.indexOf(token);
+  if (index === -1) return valueNode;
+  const before = template.slice(0, index);
+  const after = template.slice(index + token.length);
+  return (
+    <>
+      {before ? <span className="bio-trend-reading-unit">{before}</span> : null}
+      {valueNode}
+      {after ? <span className="bio-trend-reading-unit">{after}</span> : null}
+    </>
+  );
+}
+
+function renderReadingMetric(metric: ReadingMetric) {
+  if (metric.kind === 'subculture-range') {
+    const beforeIndex = metric.template.indexOf('{before}');
+    const afterIndex = metric.template.indexOf('{after}');
+    if (beforeIndex !== -1 && afterIndex !== -1 && beforeIndex < afterIndex) {
+      const start = metric.template.slice(0, beforeIndex);
+      const middle = metric.template.slice(
+        beforeIndex + '{before}'.length,
+        afterIndex,
+      );
+      const end = metric.template.slice(afterIndex + '{after}'.length);
+      return (
+        <>
+          {start ? (
+            <span className="bio-trend-reading-unit">{start}</span>
+          ) : null}
+          <strong className="bio-trend-reading-value">{metric.before}</strong>
+          {middle ? (
+            <span className="bio-trend-reading-unit">{middle}</span>
+          ) : null}
+          <strong className="bio-trend-reading-value">{metric.after}</strong>
+          {end ? <span className="bio-trend-reading-unit">{end}</span> : null}
+        </>
+      );
+    }
+    return (
+      <>
+        <strong className="bio-trend-reading-value">{metric.before}</strong>
+        <span className="bio-trend-reading-unit"> → </span>
+        <strong className="bio-trend-reading-value">{metric.after}</strong>
+      </>
+    );
+  }
+  const valueNode = (
+    <strong className="bio-trend-reading-value">{metric.value}</strong>
+  );
+  if (metric.template) {
+    return renderReadingTemplate(metric.template, '{count}', valueNode);
+  }
+  return (
+    <>
+      {metric.prefix ? (
+        <span className="bio-trend-reading-unit">{metric.prefix} </span>
+      ) : null}
+      {valueNode}
+      {metric.unit ? (
+        <span className="bio-trend-reading-unit"> {metric.unit}</span>
+      ) : null}
+      {metric.range ? (
+        <small className="chart-temperature-range"> {metric.range}</small>
+      ) : null}
+    </>
+  );
+}
+
+function formatSubcultureSecondary(
+  subculture: TrendSubcultureInfo | undefined,
+  readingCopy: ReturnType<typeof resolveReadingCopy>,
+  fallbackDetail?: string,
+  fallbackLines?: ReadonlyArray<{ label: string; value: string }>,
+) {
+  if (subculture?.daughters.length) {
+    return subculture.daughters
+      .map((daughter) =>
+        daughter.allocatedPolyps != null
+          ? fillReadingTemplate(readingCopy.subcultureDaughter, {
+              count: String(daughter.allocatedPolyps),
+              code: daughter.code,
+            })
+          : fillReadingTemplate(readingCopy.subcultureDaughterUnknown, {
+              code: daughter.code,
+            }),
+      )
+      .join(', ');
+  }
+  if (subculture?.parentCode) {
+    return fillReadingTemplate(readingCopy.subcultureFromParent, {
+      box: subculture.parentCode,
+    });
+  }
+  if (fallbackDetail) return fallbackDetail;
+  if (fallbackLines?.length) {
+    return fallbackLines
+      .map((item) => (item.label ? `${item.label}: ${item.value}` : item.value))
+      .join(', ');
+  }
+  return undefined;
+}
+
+function buildEventReadingDetail(
+  event: TrendEvent,
+  x: number,
+  width: number,
+  plotTop: number,
+  eventTitle: string,
+  labels: TrendLabels,
+  readingCopy: ReturnType<typeof resolveReadingCopy>,
+): ActiveDetail {
+  const dateText = formatDisplayDate(event.date);
+  const route = event.detail?.replace(/ -> /g, ' → ');
+  const lines: DetailLine[] =
+    event.detailLines?.map((item) => ({
+      ...item,
+      kind: 'allocation' as const,
+    })) ??
+    (route
+      ? [
+          {
+            kind: 'location' as const,
+            label: labels.location,
+            value: route,
+          },
+        ]
+      : []);
+  const accessibleTitle = `${eventTitle} - ${formatEventDate(event)}`;
+
+  if (event.kind === 'subculture') {
+    const metrics: ReadingMetric[] = [];
+    if (event.subculture?.before != null && event.subculture?.after != null) {
+      metrics.push({
+        kind: 'subculture-range',
+        before: String(event.subculture.before),
+        after: String(event.subculture.after),
+        template: readingCopy.subcultureRange,
+      });
+    } else if (
+      event.subculture?.parentCode &&
+      event.subculture.allocatedPolyps != null
+    ) {
+      metrics.push({
+        kind: 'polyps',
+        value: String(event.subculture.allocatedPolyps),
+        template: readingCopy.polypsCount,
+      });
+    }
+    const secondary = formatSubcultureSecondary(
+      event.subculture,
+      readingCopy,
+      route,
+      event.detailLines,
+    );
+    return {
+      id: `event-${event.id}`,
+      date: event.date,
+      x,
+      left: (x / width) * 100,
+      top: plotTop + 6,
+      title: fillReadingTemplate(readingCopy.subcultureOn, { date: dateText }),
+      accessibleTitle,
+      metrics,
+      secondary,
+      lines,
+    };
+  }
+
+  if (event.kind === 'deactivation') {
+    return {
+      id: `event-${event.id}`,
+      date: event.date,
+      x,
+      left: (x / width) * 100,
+      top: plotTop + 6,
+      title: fillReadingTemplate(readingCopy.deactivationOn, {
+        date: dateText,
+      }),
+      accessibleTitle,
+      secondary: route,
+      lines,
+    };
+  }
+
+  if (event.kind === 'reactivation') {
+    return {
+      id: `event-${event.id}`,
+      date: event.date,
+      x,
+      left: (x / width) * 100,
+      top: plotTop + 6,
+      title: fillReadingTemplate(readingCopy.reactivationOn, {
+        date: dateText,
+      }),
+      accessibleTitle,
+      secondary: route,
+      lines,
+    };
+  }
+
+  if (event.kind === 'historical_reconstruction') {
+    return {
+      id: `event-${event.id}`,
+      date: event.date,
+      x,
+      left: (x / width) * 100,
+      top: plotTop + 6,
+      title: event.temporalLabel
+        ? `${eventTitle}, ${event.temporalLabel}`
+        : eventTitle,
+      accessibleTitle,
+      secondary: route,
+      screenReaderNotes: event.detailLines?.map((item) =>
+        item.label ? `${item.label}: ${item.value}` : item.value,
+      ),
+      lines,
+    };
+  }
+
+  if (event.kind === 'historical_movement') {
+    return {
+      id: `event-${event.id}`,
+      date: event.date,
+      x,
+      left: (x / width) * 100,
+      top: plotTop + 6,
+      title: `${readingCopy.historicalMovement ?? eventTitle}, ${event.temporalLabel ?? dateText}`,
+      accessibleTitle,
+      secondary: route,
+      screenReaderNotes: event.temporalLabel
+        ? [event.temporalLabel]
+        : undefined,
+      lines,
+    };
+  }
+
+  return {
+    id: `event-${event.id}`,
+    date: event.date,
+    x,
+    left: (x / width) * 100,
+    top: plotTop + 6,
+    title: fillReadingTemplate(readingCopy.movementOn, { date: dateText }),
+    accessibleTitle,
+    secondary: route,
+    lines,
+  };
+}
+
+function buildMeasurementReadingDetail(
+  measurement: TrendPoint,
+  x: number,
+  width: number,
+  topY: number,
+  labels: TrendLabels,
+  locations: TrendLocation[],
+  readingCopy: ReturnType<typeof resolveReadingCopy>,
+): ActiveDetail {
+  const periodTemperature =
+    'kind' in measurement
+      ? undefined
+      : formatPeriodTemperature(
+          measurement.periodTemperature,
+          labels.temperatureLocale,
+        );
+  const lines = buildMeasurementDetailLines(
+    measurement,
+    labels,
+    locations,
+    undefined,
+    periodTemperature,
+  );
+  const dateText = formatDisplayDate(measurement.date);
+  const hasEstimate =
+    measurement.polypCountEstimated === true ||
+    (!('kind' in measurement) && measurement.ephyraeCountEstimated === true);
+
+  if ('kind' in measurement) {
+    const metrics: ReadingMetric[] = [];
+    if (
+      measurement.subculture?.before != null &&
+      measurement.subculture?.after != null
+    ) {
+      metrics.push({
+        kind: 'subculture-range',
+        before: String(measurement.subculture.before),
+        after: String(measurement.subculture.after),
+        template: readingCopy.subcultureRange,
+      });
+    } else if (measurement.kind === 'subculture_initialization') {
+      metrics.push({
+        kind: 'polyps',
+        value: `${measurement.polypCount}${measurement.polypCountEstimated === true ? '*' : ''}`,
+        template: readingCopy.polypsCount,
+      });
+    }
+    const secondary = formatSubcultureSecondary(
+      measurement.subculture,
+      readingCopy,
+      undefined,
+      measurement.detailLines,
+    );
+    return {
+      id: getTrendPointId(measurement),
+      date: measurement.date,
+      x,
+      left: (x / width) * 100,
+      top: topY,
+      title: fillReadingTemplate(readingCopy.subcultureOn, { date: dateText }),
+      accessibleTitle: `${measurement.title} - ${dateText}`,
+      metrics,
+      secondary,
+      note: measurement.note?.trim() || undefined,
+      lines,
+      hasEstimate,
+    };
+  }
+
+  const metrics: ReadingMetric[] = [];
+  const polypText = `${measurement.polypCount}${measurement.polypCountEstimated === true ? '*' : ''}`;
+  if (measurement.isInitial && labels.initialMeasurement) {
+    metrics.push({
+      kind: 'polyps',
+      prefix: labels.initialMeasurement,
+      value: polypText,
+    });
+  } else {
+    metrics.push({
+      kind: 'polyps',
+      value: polypText,
+      template: readingCopy.polypsCount,
+    });
+  }
+  if (measurement.ephyraeCount != null) {
+    const ephyraeText = `${measurement.ephyraeCount}${measurement.ephyraeCountEstimated === true ? '*' : ''}`;
+    metrics.push({
+      kind: 'ephyrae',
+      value: ephyraeText,
+      template: readingCopy.ephyraeCount,
+    });
+  }
+  const screenReaderNotes: string[] = [];
+  if (periodTemperature) {
+    metrics.push({
+      kind: 'temperature',
+      value: periodTemperature.value,
+    });
+    if (labels.temperatureSincePreviousRecord) {
+      screenReaderNotes.push(
+        `${labels.temperatureSincePreviousRecord}: ${periodTemperature.value}${periodTemperature.range ? ` ${periodTemperature.range}` : ''}`,
+      );
+    } else if (periodTemperature.range) {
+      screenReaderNotes.push(periodTemperature.range);
+    }
+  }
+  const salinityLine = lines.find((item) => item.kind === 'salinity');
+  if (salinityLine) {
+    metrics.push({
+      kind: 'salinity',
+      value: salinityLine.value,
+      unit: 'PSU',
+    });
+  }
+  const locationLine = lines.find((item) => item.kind === 'location');
+  const userLine = lines.find((item) => item.kind === 'user');
+  if (measurement.isInitial && labels.initialObservedBy && userLine) {
+    screenReaderNotes.push(`${labels.initialObservedBy}: ${userLine.value}`);
+  }
+  const secondary = [locationLine?.value, userLine?.value]
+    .filter(Boolean)
+    .join(', ');
+
+  return {
+    id: getTrendPointId(measurement),
+    date: measurement.date,
+    x,
+    left: (x / width) * 100,
+    top: topY,
+    title: dateText,
+    metrics,
+    secondary: secondary || undefined,
+    note: measurement.note?.trim() || undefined,
+    screenReaderNotes: screenReaderNotes.length ? screenReaderNotes : undefined,
+    lines,
+    hasEstimate,
+  };
 }
 
 function buildMeasurementDetailLines(
@@ -2013,27 +2708,66 @@ export function buildDiamondPath(x: number, y: number, radius: number) {
   return `M${x} ${y - radius} L${x + radius} ${y} L${x} ${y + radius} L${x - radius} ${y} Z`;
 }
 
-export function splitTrendPointsOnGaps(
+export type SubcultureBridge = {
+  id: string;
+  from: TrendPoint;
+  to: TrendPolypState;
+};
+
+/**
+ * Split the solid polyp curve at lifecycle gaps and right before each parent
+ * subculture after-point. Only when both counts around a subculture are known
+ * (0 is a value) does a thin dashed bridge join the count before and after.
+ */
+export function buildPolypCurveGeometry(
   points: TrendPoint[],
   lifecycleGaps: readonly LifecycleGap[] = [],
-): TrendPoint[][] {
+): { segments: TrendPoint[][]; bridges: SubcultureBridge[] } {
   const segments: TrendPoint[][] = [];
+  const bridges: SubcultureBridge[] = [];
   const instant = (date: string) =>
     new Date(`${date.slice(0, 10)}T00:00:00`).getTime();
   points.forEach((point, index) => {
     const previous = points[index - 1];
-    if (
-      !previous ||
+    const hasLifecycleGap =
+      previous != null &&
       lifecycleGaps.some(
         (gap) =>
           gap.start < instant(point.date) && gap.end > instant(previous.date),
-      )
-    ) {
+      );
+    const isParentSubculture = 'kind' in point && point.kind === 'subculture';
+    if (isParentSubculture) {
+      const before = point.polypCountBefore ?? point.subculture?.before;
+      if (
+        before != null &&
+        Number.isFinite(before) &&
+        Number.isFinite(point.polypCount)
+      ) {
+        const snapshot = { ...point, polypCount: before };
+        // The before snapshot is a curve endpoint, not an extra record control.
+        if (
+          previous &&
+          !hasLifecycleGap &&
+          (previous.date !== snapshot.date || previous.polypCount !== before)
+        ) {
+          segments[segments.length - 1].push(snapshot);
+        }
+        bridges.push({ id: getTrendPointId(point), from: snapshot, to: point });
+      }
+    }
+    if (!previous || hasLifecycleGap || isParentSubculture) {
       segments.push([]);
     }
     segments[segments.length - 1].push(point);
   });
-  return segments;
+  return { segments, bridges };
+}
+
+export function splitTrendPointsOnGaps(
+  points: TrendPoint[],
+  lifecycleGaps: readonly LifecycleGap[] = [],
+): TrendPoint[][] {
+  return buildPolypCurveGeometry(points, lifecycleGaps).segments;
 }
 
 export function buildMeasurementHitAreas(
@@ -2095,8 +2829,9 @@ export function buildGeometry(
   temperatures: TrendTemperature[] = [],
   temperatureEnabled = true,
   countMaximum?: number,
+  pickableSubcultures = false,
 ) {
-  const { width, countHeight } = layout;
+  const { width } = layout;
   const visibleTemperatures = temperatures.filter(
     (point) =>
       isTemperatureInRange(point, startDate, endDate) &&
@@ -2172,17 +2907,54 @@ export function buildGeometry(
     latestMeasurementDate,
     xPosition,
   );
+  const subcultureDiamonds = plottedEvents.filter(
+    (event) => event.kind === 'subculture',
+  );
+  // Pickable diamonds closer than one touch target alternate between two rows.
+  const pickLanes = new Map<string, number>();
+  if (pickableSubcultures) {
+    const laneEnds = [-Infinity, -Infinity];
+    for (const event of [...subcultureDiamonds].sort(
+      (left, right) =>
+        xPosition(markerPosition(left)) - xPosition(markerPosition(right)),
+    )) {
+      const x = xPosition(markerPosition(event));
+      const lane =
+        x - laneEnds[0] >= PICK_TARGET_WIDTH
+          ? 0
+          : x - laneEnds[1] >= PICK_TARGET_WIDTH
+            ? 1
+            : laneEnds[0] <= laneEnds[1]
+              ? 0
+              : 1;
+      laneEnds[lane] = x;
+      pickLanes.set(String(event.id), lane);
+    }
+  }
+  const hasSecondPickLane = [...pickLanes.values()].includes(1);
+  // Add a small lane above the plot only when the chart has a subculture diamond.
+  const subcultureLaneHeight = subcultureDiamonds.length
+    ? SUBCULTURE_LANE_HEIGHT + (hasSecondPickLane ? PICK_LANE_OFFSET : 0)
+    : 0;
   const zoneBandHeight = 0;
   const zoneBandGap = 0;
-  const plotTop = padding.top + zoneBandHeight + zoneBandGap;
+  const plotTop =
+    padding.top + subcultureLaneHeight + zoneBandHeight + zoneBandGap;
+  const countHeight = layout.countHeight + subcultureLaneHeight;
   const plotHeight = countHeight - padding.bottom - plotTop;
   const chartAreaHeight = countHeight - padding.bottom - padding.top;
+  const lifecycleGaps = resolveLifecycleGaps(locations, events);
+  const { segments: polypSegments, bridges: subcultureBridges } =
+    buildPolypCurveGeometry(plottedMeasurements, lifecycleGaps);
   const maxCount = countAxisMaximum(
     countMaximum == null
-      ? plottedMeasurements.flatMap((point) => [
-          point.polypCount,
-          point.ephyraeCount,
-        ])
+      ? [
+          ...plottedMeasurements.flatMap((point) => [
+            point.polypCount,
+            point.ephyraeCount,
+          ]),
+          ...subcultureBridges.map(({ from }) => from.polypCount),
+        ]
       : [countMaximum],
   );
   const yCount = scaleLinear()
@@ -2286,7 +3058,6 @@ export function buildGeometry(
       }),
     );
 
-  const lifecycleGaps = resolveLifecycleGaps(locations, events);
   return {
     countHeight,
     countLine,
@@ -2299,6 +3070,7 @@ export function buildGeometry(
         Number(right.event.kind === 'location_change') -
           Number(left.event.kind === 'location_change'),
     ),
+    hasSecondPickLane,
     locationBands,
     hitAreas: buildMeasurementHitAreas(
       plottedMeasurements.map((point) => xPosition(point.date)),
@@ -2313,7 +3085,10 @@ export function buildGeometry(
       ),
       lifecycleGaps,
     ),
-    polypSegments: splitTrendPointsOnGaps(plottedMeasurements, lifecycleGaps),
+    pickLanes,
+    polypSegments,
+    subcultureBridges,
+    subcultureLaneHeight,
     padding,
     plotHeight,
     plotTop,

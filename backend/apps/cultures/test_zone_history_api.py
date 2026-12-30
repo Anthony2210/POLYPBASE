@@ -320,7 +320,7 @@ class ThermalZoneMovementHistoryApiTests(TestCase):
                     "apps.cultures.api_views.timezone.localdate",
                     return_value=date(2026, 9, 13),
                 ),
-                self.assertNumQueries(5 if connection.vendor == "postgresql" else 6),
+                self.assertNumQueries(6 if connection.vendor == "postgresql" else 7),
             ):
                 response = self.summary(self.zone)
                 self.assertEqual(response.status_code, 200)

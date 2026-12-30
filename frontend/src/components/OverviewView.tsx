@@ -869,7 +869,7 @@ function OverviewMiniChart({
   }));
 
   return (
-    <div className={styles.miniChart}>
+    <div className={styles.miniChart} data-chart-reading-scope>
       <ChartWindowControls
         compact
         notifyUnchanged
