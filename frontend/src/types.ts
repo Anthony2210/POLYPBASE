@@ -661,6 +661,8 @@ export type LineageGraph = {
 export type FamilyChartBox = OverviewChartBatchBox & {
   // Mean of measured daily averages during the box's stays; null when none.
   average_temperature_c: number | null;
+  // Current setpoint of the box's location, display only; '0.0' is real.
+  location_setpoint_c: string | null;
 };
 
 export type FamilyChartsResponse = {

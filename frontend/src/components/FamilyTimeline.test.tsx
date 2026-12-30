@@ -154,6 +154,7 @@ function chartBox(
     historical_temperatures: [],
     temperature_setpoints: [],
     average_temperature_c: null,
+    location_setpoint_c: null,
     ...extra,
   };
 }
@@ -525,6 +526,68 @@ describe('FamilyTimeline', () => {
         .getByRole('button', { name: 'Température' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  it('falls back to the setpoint in the curves and the table, never in the mean', async () => {
+    const user = userEvent.setup();
+    const week = (start: string, end: string, value: string) => ({
+      id: `setpoint-${start}`,
+      source_kind: 'zone_setpoint' as const,
+      temperature_c: value,
+      iso_year: 2026,
+      iso_week: 1,
+      interval_start: start,
+      interval_end: end,
+      zone_id: 7,
+      zone_name: 'Armoire 2, bas',
+    });
+    await renderFamily(family, [
+      // Measured: the mean stays, the setpoint is not shown.
+      chartBox(
+        4,
+        [
+          ['2025-12-01', 40, 0],
+          ['2025-12-15', 50, 0],
+        ],
+        {
+          average_temperature_c: 13.24,
+          location_setpoint_c: '12.0',
+          temperature_setpoints: [week('2025-12-01', '2025-12-15', '12.0')],
+        },
+      ),
+      // Inactive, never measured: its last location's setpoint, 0 °C kept.
+      chartBox(2, [['2025-06-02', 20, 0]], { location_setpoint_c: '0.0' }),
+      // Nothing known.
+      chartBox(3, [['2025-12-01', 40, 0]]),
+      chartBox(5, [['2026-05-18', 25, 0]], { location_setpoint_c: '15.0' }),
+    ]);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Courbes superposées' }),
+    );
+    const row = (code: string) =>
+      screen.getByRole('article', {
+        name: new RegExp(`^${code.replace('.', '\\.')}`),
+      });
+    expect(within(row('LAB-DEM-1.004')).getByText('13,2 °C')).toBeTruthy();
+    expect(within(row('LAB-DEM-1.004')).queryByText(/Consigne/)).toBeNull();
+    expect(row('LAB-DEM-1.002').textContent).toContain('Consigne 0,0 °C');
+    expect(row('LAB-DEM-1.005').textContent).toContain('Consigne 15,0 °C');
+    expect(within(row('LAB-DEM-1.003')).getByText('Inconnue')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    const svg = screen.getByRole('img', {
+      name: 'Courbes de la famille depuis le premier relevé de chaque boîte',
+    });
+    // The selected box draws its setpoint days as one continuous curve.
+    const groups = svg.querySelectorAll(':scope > g:not(.bio-trend-time-tick)');
+    const selectedGroup = groups[groups.length - 1];
+    expect(selectedGroup.querySelectorAll('path.bio-trend-line')).toHaveLength(
+      1,
+    );
+    // 15 setpoint days, from the first record on.
+    const line = selectedGroup.querySelector('path.bio-trend-line');
+    expect(line?.getAttribute('d')?.match(/[ML]/g)).toHaveLength(15);
   });
 
   it('gives phones shortcuts and short view labels', async () => {

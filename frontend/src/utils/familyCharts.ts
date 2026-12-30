@@ -42,6 +42,47 @@ function chartTemperatures(
   ];
 }
 
+export type FamilyTemperaturePoint = { date: string; value: number };
+
+function daysOf(start: string, end: string): string[] {
+  const days: string[] = [];
+  for (
+    let time = Date.parse(`${start}T00:00:00Z`);
+    time <= Date.parse(`${end}T00:00:00Z`);
+    time += 86_400_000
+  )
+    days.push(new Date(time).toISOString().slice(0, 10));
+  return days;
+}
+
+/**
+ * One value per day and zone, from the points the card draws: a daily
+ * aggregate first, then a week-precision historical reading, then the
+ * setpoint fill. A day none of them covers stays a gap, so a probe outage and
+ * an inactive period break the curve. 0 °C is a value.
+ */
+export function familyTemperatureSeries(
+  chart: FamilyChart,
+): FamilyTemperaturePoint[] {
+  const points: FamilyTemperaturePoint[] = chart.dailyTemperatures.map(
+    (point) => ({ date: point.date, value: point.average_temperature_c }),
+  );
+  const covered = new Set(points.map((point) => point.date));
+  for (const kind of ['historical_weekly', 'zone_setpoint'] as const) {
+    const added = new Set<string>();
+    for (const point of chart.temperatures) {
+      if (!('week' in point) || point.source_kind !== kind) continue;
+      for (const day of daysOf(point.week.start, point.week.end)) {
+        if (covered.has(day)) continue;
+        added.add(day);
+        points.push({ date: day, value: point.average_temperature_c });
+      }
+    }
+    for (const day of added) covered.add(day);
+  }
+  return points.sort((left, right) => left.date.localeCompare(right.date));
+}
+
 /** The subculture diamonds a mother's card draws, one per date. */
 export function subcultureEvents(
   subcultures: readonly FamilySubculture[],

@@ -8,7 +8,10 @@ import { useElementSize } from '../hooks/useElementSize';
 import { formatDisplayDate } from '../utils/dateFormat';
 import { followEntityLink } from '../utils/entityLink';
 import { createOneDecimalFormatter } from '../utils/environmentFormat';
-import { buildFamilyChart } from '../utils/familyCharts';
+import {
+  buildFamilyChart,
+  familyTemperatureSeries,
+} from '../utils/familyCharts';
 import type { FamilyEntry } from '../utils/familyTimeline';
 import { fillTemplate } from '../utils/template';
 import {
@@ -122,11 +125,11 @@ export default function FamilyCurves({
     const origin = dayIndex(chart.measurements[0].date);
     const points: CurvePoint[] =
       measure === 'temperature'
-        ? chart.dailyTemperatures
+        ? familyTemperatureSeries(chart)
             .filter((point) => dayIndex(point.date) >= origin)
             .map((point) => ({
               day: dayIndex(point.date) - origin,
-              value: point.average_temperature_c,
+              value: point.value,
               date: point.date,
             }))
         : chart.measurements.flatMap((point) => {
@@ -453,7 +456,17 @@ export default function FamilyCurves({
                 data-label={t('familyAverageTemperature')}
               >
                 {box == null ? null : box.average_temperature_c == null ? (
-                  <span>{t('familyTemperatureUnknown')}</span>
+                  // The setpoint shows only without a measured day, never mixed in.
+                  box.location_setpoint_c == null ? (
+                    <span>{t('familyTemperatureUnknown')}</span>
+                  ) : (
+                    <span className={styles.setpoint}>
+                      {t('targetTemperature')}{' '}
+                      <strong>
+                        {decimal.format(Number(box.location_setpoint_c))} °C
+                      </strong>
+                    </span>
+                  )
                 ) : (
                   <strong>
                     {decimal.format(box.average_temperature_c)} °C
