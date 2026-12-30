@@ -54,11 +54,10 @@ import ReadingComment from './ReadingComment';
 import SubcultureModal from './SubcultureModal';
 import { useBoxModifications } from '../hooks/useBoxModifications';
 import { useInactiveStatusRepairs } from '../hooks/useInactiveStatusRepairs';
-import {
-  parisDay,
-  type InactiveStatusRepairApplyPayload,
-  type InactiveStatusRepairEvent,
-  type InactiveStatusRepairReceipt,
+import type {
+  InactiveStatusRepairApplyPayload,
+  InactiveStatusRepairEvent,
+  InactiveStatusRepairReceipt,
 } from '../utils/inactiveStatusRepair';
 import {
   isRemovalReceipt,
@@ -380,7 +379,6 @@ export default function BoxPage({
     boxId: number;
     organizationId: number;
     movementId: number;
-    date: string | null;
   } | null>(null);
   const [removalSaved, setRemovalSaved] = useState<number | null>(null);
   // Removal requests sent without a known result, per institution, box and
@@ -1685,14 +1683,10 @@ export default function BoxPage({
                   canRemoveMovement
                     ? (movementId) => {
                         setRemovalSaved(null);
-                        const movement = getBoxMovements(box).find(
-                          (entry) => entry.id === movementId,
-                        );
                         setRemovalRequest({
                           boxId: box.id,
                           organizationId: box.organization.id,
                           movementId,
-                          date: parisDay(movement?.moved_at),
                         });
                       }
                     : undefined
@@ -1765,7 +1759,6 @@ export default function BoxPage({
             boxId={removalRequest.boxId}
             boxCode={box.local_code}
             movementId={removalRequest.movementId}
-            date={removalRequest.date}
             t={t}
             onApply={(payload) => {
               const request = removalRequest;

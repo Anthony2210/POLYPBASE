@@ -1,4 +1,4 @@
-import { ShieldCheck, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   type FormEvent,
   useCallback,
@@ -12,7 +12,6 @@ import {
 import useMutationDialog from '../hooks/useMutationDialog';
 import type { Translator } from '../i18n';
 import type { BoxDetail } from '../types';
-import { formatDisplayDate } from '../utils/dateFormat';
 import {
   parseRepairRefusal,
   type InactiveStatusRepairRefusal,
@@ -23,7 +22,6 @@ import {
   isUnknownRemovalResult,
   MOVEMENT_REMOVAL_REASON_MAX_LENGTH,
   movementIsGone,
-  removalOutcome,
   removalRefusalMessage,
   removalTimelines,
   type MovementRemovalAttempt,
@@ -45,8 +43,6 @@ export type MovementRemovalDialogProps = {
   boxId: number;
   boxCode: string;
   movementId: number;
-  /** The movement's Paris day from the history row, until a preview dates it. */
-  date: string | null;
   t: Translator;
   onApply: (payload: MovementRemovalPayload) => Promise<MovementRemovalReceipt>;
   /** The removal is done: confirmed by its receipt or by a fresh read of the box. */
@@ -69,7 +65,7 @@ export type MovementRemovalDialogProps = {
  *
  * What is removed, and where the box is afterwards, come from the preview of
  * this exact movement; Apply sends that preview's fingerprint. A refusal shows
- * its reason with only a Close button, and a changed history asks to reload
+ * one sentence and a way out, and a changed history asks to reload
  * the preview. Nothing here is ever forced. The parent unmounts the dialog
  * when the box, institution or role changes, so a late answer is dropped.
  *
@@ -84,7 +80,6 @@ export default function MovementRemovalDialog({
   boxId,
   boxCode,
   movementId,
-  date,
   t,
   onApply,
   onApplied,
@@ -113,9 +108,9 @@ export default function MovementRemovalDialog({
   const [stale, setStale] = useState(false);
   const [reason, setReason] = useState('');
   const [attempt, setAttempt] = useState(0);
-  // The last preview read dates the title, also while a reload is pending.
-  const [previewDate, setPreviewDate] = useState<string | null>(
-    pendingRequest?.preview.removed_movements[0].date ?? null,
+  // The last preview read counts the title, also while a reload is pending.
+  const [planned, setPlanned] = useState(
+    pendingRequest?.preview.removed_movements.length ?? 1,
   );
   // INVARIANT: Once sent without a known result, the request is never rebuilt:
   // the same fingerprint and reason go again, or nothing does.
@@ -165,7 +160,7 @@ export default function MovementRemovalDialog({
       .then((preview) => {
         if (!mounted.current || controller.signal.aborted) return;
         setEntry({ state: 'ready', preview });
-        setPreviewDate(preview.removed_movements[0].date);
+        setPlanned(preview.removed_movements.length);
       })
       .catch((error: unknown) => {
         if (!mounted.current || controller.signal.aborted) return;
@@ -245,20 +240,15 @@ export default function MovementRemovalDialog({
   // INVARIANT: In retry mode the dialog shows only the plan of the request it
   // resends; a fresh preview appears once Django has settled that request.
   const shown = sent ? sent.preview : preview;
-  const count = shown?.removed_movements.length ?? 1;
-  const submitLabel = sent
-    ? t('commonRetry')
-    : count > 1
-      ? t('movementRemovalSubmitMany').replace('{count}', String(count))
-      : t('movementRemovalAction');
-  // Every label keeps its place so the preview never resizes the buttons.
+  const count = shown?.removed_movements.length ?? planned;
+  const title =
+    count > 1
+      ? t('movementRemovalTitleMany').replace('{count}', String(count))
+      : t('movementRemovalTitle');
+  const submitLabel = sent ? t('commonRetry') : t('adminLabDeleteLocation');
+  // Both labels keep their place so a retry never resizes the button.
   const submitLabels = [
-    ...new Set([
-      t('movementRemovalAction'),
-      t('movementRemovalSubmitMany').replace('{count}', '2'),
-      t('commonRetry'),
-      submitLabel,
-    ]),
+    ...new Set([t('adminLabDeleteLocation'), t('commonRetry')]),
   ];
   const message =
     result === 'checking'
@@ -279,9 +269,10 @@ export default function MovementRemovalDialog({
     result === 'idle' &&
     (stale || applyFailed || entry.state === 'failed');
   const timelines = shown ? removalTimelines(shown) : null;
-  const outcome = shown ? removalOutcome(shown, t) : null;
-  const titleDate = previewDate ?? date;
-  const dateLabel = titleDate ? formatDisplayDate(titleDate) : '—';
+  const placeholder = {
+    segments: [{ status: 'unknown' as const }],
+    changes: [],
+  };
 
   return (
     <ModalPortal>
@@ -305,24 +296,20 @@ export default function MovementRemovalDialog({
           <header className="box-dialog-heading">
             <div>
               <h2 id={titleId}>
-                {refusal
-                  ? t('movementRemovalRefusedTitle')
-                  : t('movementRemovalTitle').replace('{date}', dateLabel)}
+                {refusal ? t('movementRemovalRefusedTitle') : title}
               </h2>
               <p className={styles.code}>{boxCode}</p>
             </div>
-            {refusal ? null : (
-              <button
-                className="icon-button box-dialog-close"
-                type="button"
-                aria-label={t('close')}
-                title={t('close')}
-                disabled={isBusy}
-                onClick={close}
-              >
-                <X aria-hidden="true" size={19} />
-              </button>
-            )}
+            <button
+              className="icon-button box-dialog-close"
+              type="button"
+              aria-label={t('close')}
+              title={t('close')}
+              disabled={isBusy}
+              onClick={close}
+            >
+              <X aria-hidden="true" size={19} />
+            </button>
           </header>
 
           {refusal ? (
@@ -346,50 +333,39 @@ export default function MovementRemovalDialog({
           ) : (
             <form className="box-dialog-form" onSubmit={handleSubmit}>
               <div className="box-dialog-body">
-                <StatusTimeline
-                  caption={t('auditPrevious')}
-                  timeline={
-                    timelines?.before ?? {
-                      segments: [{ status: 'unknown' }],
-                      changes: [],
-                    }
-                  }
-                  labels="location"
-                  pendingLabel={null}
-                  t={t}
-                />
-                <StatusTimeline
-                  caption={t('auditNew')}
-                  timeline={
-                    timelines?.after ?? {
-                      segments: [{ status: 'unknown' }],
-                      changes: [],
-                    }
-                  }
-                  labels="location"
-                  pendingLabel={null}
-                  t={t}
-                />
-                {/* Reserved while the preview loads, so the text never jumps. */}
-                <p className={styles.outcome}>{outcome}</p>
-                <p className={styles.kept}>
-                  <ShieldCheck aria-hidden="true" size={20} />
-                  <span>{t('movementRemovalKeptNote')}</span>
-                </p>
-                <label className="box-lifecycle-field">
+                <div className={styles.timelines}>
+                  <StatusTimeline
+                    caption={t('auditPrevious')}
+                    timeline={timelines?.before ?? placeholder}
+                    labels="location"
+                    pendingLabel={null}
+                    variant="compact"
+                    t={t}
+                  />
+                  <StatusTimeline
+                    caption={t('auditNew')}
+                    timeline={timelines?.after ?? placeholder}
+                    labels="location"
+                    pendingLabel={null}
+                    variant="compact"
+                    t={t}
+                  />
+                </div>
+                <label className={styles.field}>
                   <span>{t('movementRemovalReason')}</span>
-                  <textarea
-                    rows={2}
+                  <input
+                    type="text"
                     value={sent ? sent.payload.reason : reason}
                     maxLength={MOVEMENT_REMOVAL_REASON_MAX_LENGTH}
                     disabled={isBusy || sent != null}
                     onChange={(event) => setReason(event.target.value)}
                   />
                 </label>
+                <p className={styles.kept}>{t('movementRemovalKeptNote')}</p>
               </div>
 
               <footer className={`box-dialog-actions ${styles.footer}`}>
-                {/* Reserved beside the buttons: a status or refusal never moves them. */}
+                {/* Beside the buttons: a status or refusal never moves them. */}
                 <div className={styles.message} id={messageId}>
                   {message ? (
                     <p

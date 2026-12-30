@@ -8,9 +8,9 @@ import type { InactiveStatusRepairRefusal } from './inactiveStatusRepair';
 
 /**
  * Client for the Admin movement removal routes. Django plans every removal:
- * this module reads its preview and turns it into two timelines and one
- * sentence. It never decides whether a movement can be removed, which
- * movements go together or where the box is afterwards.
+ * this module reads its preview and turns it into two timelines. It never
+ * decides whether a movement can be removed, which movements go together or
+ * where the box is afterwards.
  */
 
 export type RemovalLocation = { id: number; name: string } | null;
@@ -240,35 +240,6 @@ export function removalTimelines(preview: MovementRemovalPreview): {
     }
   }
   return { before, after };
-}
-
-/** One sentence that says where the box is after the removal. */
-export function removalOutcome(
-  preview: MovementRemovalPreview,
-  t: Translator,
-): string | null {
-  const missing = '—';
-  if (preview.removed_together && preview.removed_movements[1])
-    return t('movementRemovalPairSummary').replace(
-      '{date}',
-      formatDisplayDate(preview.removed_movements[1].date),
-    );
-  if (preview.current_location.changed)
-    return t('movementRemovalLastSummary').replace(
-      '{location}',
-      name(preview.current_location.after) ?? missing,
-    );
-  const kept = name(keptLocation(preview)) ?? missing;
-  if (preview.next_movement)
-    return t('movementRemovalMiddleSummary')
-      .replace('{location}', kept)
-      .replace('{date}', formatDisplayDate(preview.next_movement.date))
-      .replace('{next}', name(preview.next_movement.to_location) ?? missing);
-  if (preview.deactivation_kept)
-    return t('movementRemovalStopSummary')
-      .replace('{location}', kept)
-      .replace('{date}', formatDisplayDate(preview.deactivation_kept.date));
-  return null;
 }
 
 function day(value: unknown) {

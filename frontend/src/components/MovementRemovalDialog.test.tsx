@@ -8,7 +8,6 @@ import { createTranslator } from '../i18n';
 import type { BoxDetail } from '../types';
 import { formatDisplayDate } from '../utils/dateFormat';
 import {
-  removalOutcome,
   removalRefusalMessage,
   type MovementRemovalPreview,
   type MovementRemovalReceipt,
@@ -141,7 +140,6 @@ function renderDialog(
       boxId={17}
       boxCode="AAU-1.001"
       movementId={30}
-      date="2026-03-02"
       t={t}
       onApply={onApply}
       onApplied={onApplied}
@@ -179,7 +177,7 @@ const kindKeys: Record<string, Parameters<typeof t>[0]> = {
   unclassified: 'movementKindUnclassified',
 };
 
-const submit = (name = t('movementRemovalAction')) =>
+const submit = (name = t('adminLabDeleteLocation')) =>
   screen.getByRole('button', { name });
 
 async function ready() {
@@ -187,13 +185,17 @@ async function ready() {
 }
 
 describe('MovementRemovalDialog', () => {
-  it('previews a middle movement and says where the box stays', async () => {
+  it('previews a middle movement with compact bars and one note', async () => {
     renderDialog();
     const dialog = screen.getByRole('dialog', {
-      name: t('movementRemovalTitle').replace('{date}', day('2026-03-02')),
+      name: t('movementRemovalTitle'),
     });
+    expect(t('movementRemovalTitle')).toBe('Supprimer ce déplacement ?');
     expect(within(dialog).getByText('AAU-1.001')).toBeTruthy();
-    // Cancel is the default focus, the confirm button names the action.
+    // Cancel is the default focus; the confirm button says Supprimer.
+    expect(submit().querySelector('[data-shown]')?.textContent).toBe(
+      'Supprimer',
+    );
     expect(document.activeElement).toBe(
       within(dialog).getByRole('button', { name: t('cancel') }),
     );
@@ -215,15 +217,17 @@ describe('MovementRemovalDialog', () => {
       'Bassin 12',
     ]);
     expect(dialog.querySelector('s')?.textContent).toBe(day('2026-03-02'));
+    for (const figure of dialog.querySelectorAll('figure'))
+      expect((figure as HTMLElement).dataset.variant).toBe('compact');
+    // One note only: no outcome sentence, no icon, no temperature sentence.
     expect(
-      within(dialog).getByText(
-        t('movementRemovalMiddleSummary')
-          .replace('{location}', 'Armoire 4')
-          .replace('{date}', day('2026-04-06'))
-          .replace('{next}', 'Bassin 12'),
-      ),
+      within(dialog).getByText('Les relevés ne changent pas.'),
     ).toBeTruthy();
-    expect(within(dialog).getByText(t('movementRemovalKeptNote'))).toBeTruthy();
+    expect(dialog.querySelector('svg:not(.box-dialog-close svg)')).toBeNull();
+    expect(dialog.querySelectorAll('.box-dialog-body p')).toHaveLength(1);
+    const reason = within(dialog).getByLabelText(t('movementRemovalReason'));
+    expect(reason.tagName).toBe('INPUT');
+    expect(reason).toHaveProperty('maxLength', 240);
   });
 
   it('names the previous location again after the last movement', async () => {
@@ -231,23 +235,52 @@ describe('MovementRemovalDialog', () => {
     renderDialog();
     await ready();
     expect(spoken(t('auditNew'))).toEqual(['Armoire 4']);
-    expect(
-      screen.getByText(
-        t('movementRemovalLastSummary').replace('{location}', 'Armoire 4'),
-      ),
-    ).toBeTruthy();
+    expect(spoken(t('auditPrevious'))).toEqual([
+      'Armoire 4',
+      t('movementTimelineChangeRemoved').replace('{date}', day('2026-03-02')),
+      'Étuve B',
+    ]);
   });
 
-  it('explains a return that the server removes together', async () => {
+  it('shows a kept tracking end in both bars', async () => {
+    route = {
+      status: 200,
+      body: preview({
+        next_movement: null,
+        deactivation_kept: {
+          audit_id: 9,
+          transition: 'active->inactive',
+          date: '2026-05-04',
+        },
+      }),
+    };
+    renderDialog();
+    await ready();
+    const stop = t('boxLifecycleRepairChangeOn').replace(
+      '{date}',
+      day('2026-05-04'),
+    );
+    expect(spoken(t('auditPrevious'))).toEqual([
+      'Armoire 4',
+      t('movementTimelineChangeRemoved').replace('{date}', day('2026-03-02')),
+      'Étuve B',
+      stop,
+      t('boxLifecycleRepairStopped'),
+    ]);
+    expect(spoken(t('auditNew'))).toEqual([
+      'Armoire 4',
+      stop,
+      t('boxLifecycleRepairStopped'),
+    ]);
+  });
+
+  it('counts a return that the server removes together in the title', async () => {
     route = { status: 200, body: pairPreview };
     renderDialog();
-    const many = t('movementRemovalSubmitMany').replace('{count}', '2');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: many })).toHaveProperty(
-        'disabled',
-        false,
-      ),
-    );
+    await ready();
+    expect(
+      screen.getByRole('dialog', { name: 'Supprimer ces 2 déplacements ?' }),
+    ).toBeTruthy();
     expect(spoken(t('auditPrevious'))).toEqual([
       'Armoire 4',
       t('movementTimelineChangeRemoved').replace('{date}', day('2026-03-02')),
@@ -262,11 +295,6 @@ describe('MovementRemovalDialog', () => {
       t('boxLifecycleRepairChangeOn').replace('{date}', day('2026-04-06')),
       'Bassin 12',
     ]);
-    expect(
-      screen.getByText(
-        t('movementRemovalPairSummary').replace('{date}', day('2026-03-16')),
-      ),
-    ).toBeTruthy();
   });
 
   it('applies the preview fingerprint with the trimmed reason, once', async () => {
@@ -416,7 +444,7 @@ describe('MovementRemovalDialog', () => {
       'movementRemovalDestinationInactiveError',
     ],
   ] as const)(
-    'refuses %s with one sentence and Close only',
+    'refuses %s with one sentence and Close',
     async (code, facts, key) => {
       route = {
         status: code === 'movement_removal_forbidden' ? 403 : 409,
@@ -441,11 +469,19 @@ describe('MovementRemovalDialog', () => {
       );
       expect(message).not.toContain('{');
       expect(message).not.toContain('server detail');
+      // The heading's close button and Fermer: no other way forward.
       const buttons = within(dialog).getAllByRole('button');
-      expect(buttons.map((button) => button.textContent)).toEqual([t('close')]);
-      expect(document.activeElement).toBe(buttons[0]);
-      expect(dialog.querySelectorAll('figure')).toHaveLength(0);
-      await userEvent.click(buttons[0]);
+      expect(
+        buttons.map(
+          (button) => button.getAttribute('aria-label') ?? button.textContent,
+        ),
+      ).toEqual([t('close'), t('close')]);
+      expect(document.activeElement).toBe(buttons[1]);
+      expect(dialog.querySelectorAll('figure, input')).toHaveLength(0);
+      expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+        'Suppression impossible',
+      );
+      await userEvent.click(buttons[1]);
       expect(onClose).toHaveBeenCalled();
     },
   );
@@ -478,21 +514,17 @@ describe('MovementRemovalDialog', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('titles the dialog with the date of the loaded preview', async () => {
-    const title = (date: string) =>
-      t('movementRemovalTitle').replace('{date}', day(date));
-    // The row was read earlier; the server now dates the movement a week later.
-    route = { status: 200, body: preview() };
+  it('counts the title from the loaded preview, also while it reloads', async () => {
+    const many = 'Supprimer ces 2 déplacements ?';
+    route = { status: 200, body: pairPreview };
     const onApply = vi
       .fn()
       .mockRejectedValueOnce(
         new ApiError(409, 'stale', { code: 'movement_removal_stale' }),
       );
-    renderDialog({ onApply, date: '2026-02-23' });
+    renderDialog({ onApply });
     await ready();
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
-      title('2026-03-02'),
-    );
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(many);
     await userEvent.click(submit());
     let answer: (value: Route) => void = () => {};
     route = () =>
@@ -502,22 +534,14 @@ describe('MovementRemovalDialog', () => {
     await userEvent.click(
       screen.getByRole('button', { name: t('reloadAction') }),
     );
-    // While the new preview loads, the title keeps the last date it read.
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
-      title('2026-03-02'),
-    );
+    // While the new preview loads, the title keeps the last count it read.
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(many);
     await act(async () =>
-      answer({
-        status: 200,
-        body: preview({
-          fingerprint: fp('b'),
-          removed_movements: [moved(30, '2026-03-09', armoire, etuve)],
-        }),
-      }),
+      answer({ status: 200, body: preview({ fingerprint: fp('b') }) }),
     );
     await ready();
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
-      title('2026-03-09'),
+      'Supprimer ce déplacement ?',
     );
   });
 
@@ -662,10 +686,11 @@ describe('MovementRemovalDialog', () => {
     const retry = submit(t('commonRetry'));
     expect(retry).toHaveProperty('disabled', false);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.getByText(removalOutcome(preview(), t) ?? '')).toBeTruthy();
-    expect(
-      screen.queryByText(removalOutcome(pairPreview, t) ?? '-'),
-    ).toBeNull();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'Supprimer ce déplacement ?',
+    );
+    expect(spoken(t('auditPrevious'))).toHaveLength(5);
+    expect(screen.getByText('Résultat inconnu.')).toBeTruthy();
     await userEvent.click(retry);
     expect(onApply).toHaveBeenCalledWith(stored.payload);
     // Django answers stale: the request is settled and the plan is reloaded.
@@ -678,10 +703,13 @@ describe('MovementRemovalDialog', () => {
     await userEvent.click(
       screen.getByRole('button', { name: t('reloadAction') }),
     );
-    const many = t('movementRemovalSubmitMany').replace('{count}', '2');
-    await waitFor(() => expect(submit(many)).toHaveProperty('disabled', false));
+    await ready();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'Supprimer ces 2 déplacements ?',
+    );
+    expect(spoken(t('auditPrevious'))).toHaveLength(7);
     expect(screen.getByRole('textbox')).toHaveProperty('disabled', false);
-    await userEvent.click(submit(many));
+    await userEvent.click(submit());
     expect(onApply).toHaveBeenLastCalledWith({
       expected_fingerprint: fp('b'),
       reason: '',
@@ -790,17 +818,9 @@ describe('MovementRemovalDialog', () => {
     const labels = Array.from(button.querySelectorAll('span > span')).map(
       (label) => label.textContent,
     );
-    expect(labels).toEqual([
-      t('movementRemovalAction'),
-      t('movementRemovalSubmitMany').replace('{count}', '2'),
-      t('commonRetry'),
-    ]);
+    expect(labels).toEqual(['Supprimer', 'Réessayer']);
     await act(async () => answer({ status: 200, body: pairPreview }));
-    expect(
-      screen.getByRole('button', {
-        name: t('movementRemovalSubmitMany').replace('{count}', '2'),
-      }),
-    ).toBe(button);
+    expect(submit()).toBe(button);
   });
 });
 
@@ -925,6 +945,30 @@ describe('removalRefusalMessage', () => {
     blocking_movement: { id: 33, kind, date },
   });
   const barrier = 'movement_lifecycle_barrier';
+  // Every refusal sentence this dialog adds.
+  const refusalKeys = [
+    'movementRemovalDestinationInactiveError',
+    'movementRemovalDestinationInactiveUnnamedError',
+    'movementRemovalForbidden',
+    'movementRemovalHistoricalError',
+    'movementRemovalHistoricalUndatedError',
+    'movementRemovalInvalidError',
+    'movementRemovalKindDatedError',
+    'movementRemovalKindError',
+    'movementRemovalLifecycleBarrierError',
+    'movementRemovalLifecycleBarrierUndatedError',
+    'movementRemovalLifecycleUnprovenError',
+    'movementRemovalLocationHiddenError',
+    'movementRemovalMovementBarrierError',
+    'movementRemovalMovementKindBarrierError',
+    'movementRemovalPairKindError',
+    'movementRemovalReactivationBarrierError',
+    'movementRemovalReferenceDatedError',
+    'movementRemovalReferenceError',
+    'movementRemovalStopBarrierError',
+    'movementRemovalUnprovenDatedError',
+    'movementRemovalUnprovenError',
+  ] as const;
 
   it.each([
     [
@@ -992,26 +1036,43 @@ describe('removalRefusalMessage', () => {
         refusal(barrier, movement(kind)),
         t,
       );
-      expect(sentence).toMatch(/^Le déplacement du /);
+      expect(sentence).toMatch(/^Le déplacement /);
       expect(sentence).not.toMatch(/arrêt|fin du suivi/i);
     }
   });
 
   it.each([
-    ['fr', /Merci de contacter un administrateur\.$/],
-    ['en', /Please contact your administrator\.$/],
-    ['ja', /管理者にお問い合わせください。$/],
+    ['fr', 'Seul un administrateur peut supprimer un déplacement.'],
+    ['en', 'Only an administrator can delete a move.'],
+    ['ja', '移動を削除できるのは管理者のみです。'],
   ] as const)(
-    'asks to contact an administrator for a missing right (%s)',
-    (language, contact) => {
+    'says a missing right in one plain sentence (%s)',
+    (language, sentence) => {
       expect(
         removalRefusalMessage(
           refusal('movement_removal_forbidden', {}, 403),
           createTranslator(language),
         ),
-      ).toMatch(contact);
+      ).toBe(sentence);
     },
   );
+
+  it('keeps every refusal of this dialog to one short fact', () => {
+    expect(
+      removalRefusalMessage(
+        refusal('movement_period_unproven', movement('ordinary')),
+        t,
+      ),
+    ).toBe(`Les emplacements autour du ${day('2026-03-10')} sont incertains.`);
+    for (const language of ['fr', 'en', 'ja'] as const) {
+      const tr = createTranslator(language);
+      for (const key of refusalKeys) {
+        const sentence = tr(key);
+        expect(sentence.length, key).toBeLessThanOrEqual(70);
+        expect(sentence.match(/[.。:：;；]/g) ?? [], key).toHaveLength(1);
+      }
+    }
+  });
 
   it('falls back to a plain sentence for an unknown answer', () => {
     expect(removalRefusalMessage(null, t)).toBe(t('commonRequestFailed'));

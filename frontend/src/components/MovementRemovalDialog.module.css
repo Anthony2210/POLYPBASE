@@ -1,65 +1,49 @@
 @layer components {
   /* The shared box dialog shell keeps the heading and footer fixed and
-     scrolls only the body. */
+     scrolls only the body; its heading, close button and text sizes stay. */
   .dialog {
-    --box-dialog-width: 620px;
+    --box-dialog-width: var(--dialog-width-movement);
 
-    container: movement-removal / inline-size;
-  }
-
-  .dialog:global(.box-dialog) :global(.box-dialog-heading) h2 {
-    font-size: var(--font-size-ui-150);
-  }
-
-  .dialog:global(.box-dialog) :global(.box-dialog-close) {
-    border-radius: var(--radius-circle);
+    container: movement-dialog / inline-size;
   }
 
   .code {
-    margin: var(--space-1) 0 0;
-    color: var(--color-ink-soft);
-    font-size: var(--font-size-ui-100);
-    font-weight: var(--font-weight-semibold);
+    margin: var(--space-half) 0 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-090);
   }
 
-  /* Keeps two lines while the preview loads, so nothing below moves. */
-  .outcome {
-    min-height: 2lh;
-    margin: 0;
-    color: var(--color-ink);
-    font-size: var(--font-size-ui-115);
+  .timelines {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
     font-weight: var(--font-weight-semibold);
   }
 
   .kept {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
     margin: 0;
-    color: var(--color-ink);
-    font-size: var(--font-size-ui-100);
-  }
-
-  .kept svg {
-    flex: none;
-    color: var(--color-feedback-success);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-090);
   }
 
   .refusal {
     margin: 0;
     color: var(--color-ink);
-    font-size: var(--font-size-ui-115);
   }
 
-  /* The message sits beside the buttons in a reserved area of the fixed
-     footer, so a status or refusal never moves the buttons. */
+  /* A message sits beside the buttons in the fixed footer, so a status or a
+     reload never moves them. */
   .dialog:global(.box-dialog) .footer {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-3);
-    min-height: calc(3lh + 2 * var(--space-3));
-    font-size: var(--font-size-ui-100);
   }
 
   .dialog:global(.box-dialog) .footer > :only-child {
@@ -72,6 +56,7 @@
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
+    font-size: var(--font-size-ui-090);
   }
 
   .message p {
@@ -84,18 +69,9 @@
     gap: var(--space-2);
   }
 
-  /* A narrow dialog stacks the close button above the title and the buttons
-     below the message, so every word wraps whole instead of being cut. */
-  @container movement-removal (width < 30rem) {
-    .dialog:global(.box-dialog) :global(.box-dialog-heading) {
-      flex-direction: column-reverse;
-      align-items: stretch;
-    }
-
-    .dialog:global(.box-dialog) :global(.box-dialog-close) {
-      align-self: flex-end;
-    }
-
+  /* A narrow dialog puts the message above the buttons, so every word
+     wraps whole instead of being cut. */
+  @container movement-dialog (width < 24rem) {
     .dialog:global(.box-dialog) :global(.box-dialog-heading) h2,
     .dialog:global(.box-dialog) .footer button {
       overflow-wrap: normal;
@@ -107,10 +83,11 @@
 
     .dialog:global(.box-dialog) .footer > :only-child {
       grid-column: 1;
+      justify-self: end;
     }
 
     .buttons {
-      flex-direction: column;
+      justify-content: flex-end;
     }
   }
 

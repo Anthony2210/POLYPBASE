@@ -25,10 +25,7 @@ import type {
 } from '../types';
 import type { HistoryEvent } from '../utils/boxHistory';
 import type { MovementRemovalReceipt } from '../utils/movementRemoval';
-import {
-  formatDisplayCalendarDate,
-  formatDisplayDate,
-} from '../utils/dateFormat';
+import { formatDisplayCalendarDate } from '../utils/dateFormat';
 import BoxPage from './BoxPage';
 import ReadingComment from './ReadingComment';
 
@@ -2653,14 +2650,8 @@ describe('BoxPage movement removal', () => {
       await userEvent.click(
         screen.getByRole('menuitem', { name: t('movementRemovalAction') }),
       );
-      // The title dates the movement on its Paris day, not its UTC day.
       expect(
-        screen.getByRole('dialog', {
-          name: t('movementRemovalTitle').replace(
-            '{date}',
-            formatDisplayDate('2026-03-03'),
-          ),
-        }),
+        screen.getByRole('dialog', { name: t('movementRemovalTitle') }),
       ).toBeTruthy();
     } finally {
       restore();
@@ -2767,7 +2758,7 @@ describe('BoxPage movement removal', () => {
       await waitFor(() =>
         expect(
           within(dialog).getByRole('button', {
-            name: t('movementRemovalAction'),
+            name: t('adminLabDeleteLocation'),
           }),
         ).toHaveProperty('disabled', false),
       );
@@ -2777,7 +2768,7 @@ describe('BoxPage movement removal', () => {
       );
       await userEvent.click(
         within(dialog).getByRole('button', {
-          name: t('movementRemovalAction'),
+          name: t('adminLabDeleteLocation'),
         }),
       );
       expect(
@@ -2908,7 +2899,7 @@ describe('BoxPage movement removal', () => {
       );
       const dialog = await screen.findByRole('dialog');
       const submit = within(dialog).getByRole('button', {
-        name: t('movementRemovalAction'),
+        name: t('adminLabDeleteLocation'),
       });
       await waitFor(() => expect(submit).toHaveProperty('disabled', false));
       await userEvent.click(submit);
@@ -3015,7 +3006,7 @@ describe('BoxPage movement removal', () => {
       switchLayout('desktop');
       const dialog = await screen.findByRole('dialog');
       const submit = within(dialog).getByRole('button', {
-        name: t('movementRemovalAction'),
+        name: t('adminLabDeleteLocation'),
       });
       await waitFor(() => expect(submit).toHaveProperty('disabled', false));
       expect(
