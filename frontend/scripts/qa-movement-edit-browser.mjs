@@ -140,7 +140,18 @@ async function capture(name) {
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
       ),
   );
-  await page.screenshot({ path: join(captures, `${name}.png`) });
+  const box = (await dialog().count()) ? await dialog().boundingBox() : null;
+  const viewport = page.viewportSize();
+  const margin = 24;
+  const clip = box
+    ? {
+        x: Math.max(0, box.x - margin),
+        y: Math.max(0, box.y - margin),
+        width: Math.min(viewport.width, box.width + 2 * margin),
+        height: Math.min(viewport.height, box.height + 2 * margin),
+      }
+    : undefined;
+  await page.screenshot({ path: join(captures, `${name}.png`), clip });
 }
 
 async function openDetails(code) {
@@ -194,7 +205,7 @@ const dialogRows = () =>
       buttons: [...node.querySelectorAll('footer button')].map(top),
     };
   });
-const removeButton = (name = 'Supprimer le déplacement') =>
+const removeButton = (name = 'Supprimer') =>
   dialog().getByRole('button', { name, exact: true });
 
 before(async () => {
@@ -213,7 +224,6 @@ before(async () => {
     viewport: { width: 1440, height: 1000 },
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
-    // The editor's opening animation would move fields while they are measured.
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
   });
@@ -273,14 +283,24 @@ test('previews the last movement: the box is back in its previous location', asy
   await assert.doesNotReject(
     removeButton().and(page.locator(':enabled')).waitFor(),
   );
-  assert.match(
-    await dialog().textContent(),
-    /La boîte est de nouveau dans Cabinet 15 C aujourd’hui\./,
+  await dialog()
+    .getByRole('heading', { name: 'Supprimer ce déplacement ?' })
+    .waitFor();
+  const text = await dialog().textContent();
+  assert.match(text, new RegExp(boxCode));
+  assert.match(text, /Les relevés ne changent pas\./);
+  assert.doesNotMatch(text, /La boîte|courbe de température/);
+  assert.deepEqual(
+    await dialog().locator('figure figcaption').allTextContents(),
+    ['Avant', 'Après'],
   );
   assert.equal(
     await page.evaluate(() => document.activeElement?.textContent),
     'Annuler',
   );
+  // The compact dialog of the approved design: about 460 px wide.
+  const width = (await dialog().boundingBox()).width;
+  assert.ok(width > 440 && width <= 460, `dialog width ${width}`);
   // At its normal width the close button sits beside the title and the
   // buttons share one row.
   const rows = await dialogRows();
@@ -301,13 +321,10 @@ test('previews a return that the server removes together', async () => {
   await page
     .getByRole('menuitem', { name: 'Supprimer le déplacement' })
     .click();
-  await removeButton('Supprimer les 2 déplacements')
-    .and(page.locator(':enabled'))
+  await removeButton().and(page.locator(':enabled')).waitFor();
+  await dialog()
+    .getByRole('heading', { name: 'Supprimer ces 2 déplacements ?' })
     .waitFor();
-  assert.match(
-    await dialog().textContent(),
-    /le retour du 16 nov\. 2026 n’a plus de sens\. Les deux sont supprimés ensemble\./,
-  );
   await capture('removal-pair');
   await page.keyboard.press('Escape');
   assert.equal(await dialog().count(), 0);
@@ -326,11 +343,8 @@ test('a location cut short by a resize opens a tooltip above the dialog', async 
     node.style.width = '240px';
   });
   await triggers.first().waitFor();
-  // Narrow, the title and the buttons stack and every word stays whole.
+  // Narrow, every word of the title and the buttons stays whole.
   assert.deepEqual(await brokenWords(), []);
-  const narrow = await dialogRows();
-  assert.ok(narrow.close < narrow.title, 'the close button goes above');
-  assert.equal(new Set(narrow.buttons).size, narrow.buttons.length);
   // Reached from the keyboard, inside the dialog's focus loop.
   for (let step = 0; step < 8; step += 1) {
     if (
@@ -382,27 +396,16 @@ test('removes a middle movement and keeps it in the journal', async () => {
     .getByRole('menuitem', { name: 'Supprimer le déplacement' })
     .click();
   await removeButton().and(page.locator(':enabled')).waitFor();
-  const text = await dialog().textContent();
-  assert.match(text, /Supprimer le déplacement du 7 sept\. 2026 \?/);
-  assert.match(
-    text,
-    /La boîte reste dans Cabinet 10 C jusqu’au 5 oct\. 2026, puis va dans Cabinet 20 C\./,
-  );
-  assert.match(
-    text,
-    /Vos relevés sont conservés\. La courbe de température sera recalculée\./,
-  );
+  await dialog()
+    .getByRole('heading', { name: 'Supprimer ce déplacement ?' })
+    .waitFor();
   await dialog().getByLabel('Motif (facultatif)').fill('Saisie en double');
   await capture('removal-middle');
 
   const apply = `**/movements/${target.id}/removal/apply/`;
   const sent = [];
   const unknown = () =>
-    dialog()
-      .getByText(
-        'Le résultat de la suppression n’est pas encore connu. Réessayez : la même demande sera renvoyée.',
-      )
-      .waitFor();
+    dialog().getByText('Résultat inconnu.', { exact: true }).waitFor();
   // The request never reaches Django: the box still holds the movement.
   await page.route(
     apply,
@@ -475,16 +478,29 @@ test('refuses an unproven movement with its date and Close only', async () => {
     .getByRole('menuitem', { name: 'Supprimer le déplacement' })
     .click();
   await dialog()
-    .getByRole('heading', { name: 'Ce déplacement ne peut pas être supprimé' })
+    .getByRole('heading', { name: 'Suppression impossible' })
     .waitFor();
-  assert.match(
+  assert.equal(
     await dialog().getByRole('alert').textContent(),
-    /autour du déplacement du 18 avr\. 2026/,
+    'Les emplacements autour du 18 avr. 2026 sont incertains.',
   );
-  const buttons = await dialog().getByRole('button').allTextContents();
-  assert.deepEqual(buttons, ['Fermer']);
+  // The close button of the heading and Close.
+  assert.deepEqual(
+    await dialog()
+      .getByRole('button')
+      .evaluateAll((nodes) =>
+        nodes.map(
+          (node) => node.getAttribute('aria-label') ?? node.textContent,
+        ),
+      ),
+    ['Fermer', 'Fermer'],
+  );
+  assert.equal(await dialog().locator('figure, input').count(), 0);
   await capture('removal-refusal');
-  await dialog().getByRole('button', { name: 'Fermer' }).click();
+  await dialog()
+    .locator('footer')
+    .getByRole('button', { name: 'Fermer' })
+    .click();
 });
 
 test('moves a movement to another week as a day without time', async () => {
@@ -497,9 +513,21 @@ test('moves a movement to another week as a day without time', async () => {
   // An older movement: offered to an Admin on desktop for its date only.
   await openRowMenu(/Cabinet 10 C → Cabinet 20 C/);
   await page.getByRole('menuitem', { name: 'Corriger le déplacement' }).click();
-  const editor = page.locator('.movement-correction-editor');
-  const day = editor.getByLabel('Date (Paris)');
-  const time = editor.getByLabel('Heure (Paris)');
+  const editor = dialog();
+  await editor
+    .getByRole('heading', { name: 'Corriger le déplacement' })
+    .waitFor();
+  // The device is in Paris: the labels do not repeat it.
+  const day = editor.getByLabel('Date', { exact: true });
+  const time = editor.getByLabel('Heure', { exact: true });
+  // An older movement: no destination field, and nothing read only.
+  assert.equal(await editor.locator('select, [readonly]').count(), 0);
+  assert.deepEqual(
+    await editor.locator('figure figcaption').allTextContents(),
+    ['Avant', 'Après'],
+  );
+  const width = (await editor.boundingBox()).width;
+  assert.ok(width > 440 && width <= 460, `dialog width ${width}`);
   assert.equal(await day.inputValue(), '2026-10-05');
   assert.equal(await time.inputValue(), '12:00:00');
   // Positions inside the editor, so page scrolling does not count.
@@ -515,43 +543,35 @@ test('moves a movement to another week as a day without time', async () => {
     });
   const fields = await layout();
   // An empty day stays in its own field: the time keeps its value.
-  const save = editor.getByRole('button', {
-    name: 'Enregistrer la correction',
-  });
+  const save = editor.getByRole('button', { name: 'Enregistrer' });
+  assert.equal(await save.isDisabled(), true, 'nothing changed yet');
   await day.fill('');
   await editor.getByText('Indiquez une date valide.').waitFor();
   assert.equal(await time.inputValue(), '12:00:00');
   assert.equal(await save.isDisabled(), true);
-  assert.equal(await editor.locator('figure').count(), 0);
-  await editor.scrollIntoViewIfNeeded();
-  await capture('other-week-invalid-day');
+  // The bars keep the recorded day, never the empty one.
+  assert.equal(await editor.locator('figure s, figure del').count(), 0);
+  await capture('correction-invalid-day');
   await day.fill('2026-10-12');
   // The time steps aside without moving the other fields.
   await time.waitFor({ state: 'hidden' });
   assert.deepEqual(await layout(), fields);
-  assert.match(
-    await editor.textContent(),
-    /La boîte arrive dans Cabinet 20 C le 12 oct\. 2026\. La suite ne change pas\./,
-  );
-  await editor.scrollIntoViewIfNeeded();
-  await capture('other-week');
+  assert.match(await editor.textContent(), /12 oct\. 2026/);
+  assert.equal(await save.isDisabled(), false);
+  await capture('correction');
   // Narrowed to tablet width, the draft waits with what was typed.
   await page.setViewportSize({ width: 1000, height: 1000 });
-  const note =
-    'Seul un administrateur sur ordinateur peut enregistrer cette correction.';
+  const note = 'Seul un administrateur sur ordinateur peut enregistrer.';
   await editor.getByText(note, { exact: false }).waitFor();
   assert.equal(await day.inputValue(), '2026-10-12');
   assert.equal(
     await editor.getByRole('button', { name: 'Annuler' }).isDisabled(),
     false,
   );
-  await editor.scrollIntoViewIfNeeded();
-  await capture('other-week-access-lost');
+  await capture('correction-access-lost');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await editor.getByText(note, { exact: false }).waitFor({ state: 'detached' });
-  await editor
-    .getByRole('button', { name: 'Enregistrer la correction' })
-    .click();
+  await save.click();
   await editor.waitFor({ state: 'detached' });
 
   const corrected = (await boxByCode(boxCode)).movements.find(
@@ -572,11 +592,9 @@ test('moves a movement to another week as a day without time', async () => {
 test('refuses a day past the next movement with its date', async () => {
   await openRowMenu(/Cabinet 10 C → Cabinet 20 C/);
   await page.getByRole('menuitem', { name: 'Corriger le déplacement' }).click();
-  const editor = page.locator('.movement-correction-editor');
-  await editor.getByLabel('Date (Paris)').fill('2026-11-02');
-  await editor
-    .getByRole('button', { name: 'Enregistrer la correction' })
-    .click();
+  const editor = dialog();
+  await editor.getByLabel('Date', { exact: true }).fill('2026-11-02');
+  await editor.getByRole('button', { name: 'Enregistrer' }).click();
   assert.match(
     await editor.getByRole('alert').textContent(),
     /dépasse le déplacement du 26 oct\. 2026/,
@@ -638,11 +656,7 @@ test('keeps a removal sent before the dialog closed and retries it exactly', asy
     times: 1,
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await dialog()
-    .getByText(
-      'Le résultat de la suppression n’est pas encore connu. Réessayez : la même demande sera renvoyée.',
-    )
-    .waitFor();
+  await dialog().getByText('Résultat inconnu.', { exact: true }).waitFor();
   const reason = dialog().getByLabel('Motif (facultatif)');
   assert.equal(await reason.inputValue(), 'Doublon');
   assert.equal(await reason.isDisabled(), true);
@@ -751,3 +765,101 @@ test('completes a removal answered while the dialog was closed', async () => {
     false,
   );
 });
+
+test('a phone corrects the latest movement in the same dialog, with hold-to-save', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await openDetails(boxCode);
+    const trigger = page
+      .getByRole('row')
+      .getByRole('button', { name: 'Plus d’actions' })
+      .first();
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click();
+    await page
+      .getByRole('menuitem', { name: 'Corriger le déplacement' })
+      .click();
+    const editor = dialog();
+    await editor
+      .getByRole('heading', { name: 'Corriger le déplacement' })
+      .waitFor();
+    const box = await editor.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, 'inside the screen');
+    // The latest movement: its destination can be corrected.
+    assert.equal(await editor.locator('select').count(), 1);
+    const day = editor.getByLabel('Date', { exact: true });
+    const time = editor.getByLabel('Heure', { exact: true });
+    const [dayBox, timeBox] = [
+      await day.boundingBox(),
+      await time.boundingBox(),
+    ];
+    assert.equal(Math.round(dayBox.y), Math.round(timeBox.y), 'side by side');
+    // Saving is held, never a plain submit.
+    const save = editor.getByRole('button', {
+      name: 'Maintenir pour modifier',
+    });
+    assert.equal(await save.isDisabled(), true);
+    await editor.getByLabel('Note').fill('Note corrigée');
+    assert.equal(await save.isDisabled(), false);
+    // The buttons share the row and every word stays whole.
+    assert.deepEqual(await brokenWords(), []);
+    const rows = await dialogRows();
+    assert.equal(new Set(rows.buttons).size, 1);
+    await capture('correction-phone');
+    await editor.getByRole('button', { name: 'Annuler' }).click();
+    await editor.waitFor({ state: 'detached' });
+    assert.equal(
+      await trigger.evaluate((node) => node === document.activeElement),
+      true,
+      'focus is back on the menu button',
+    );
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  }
+});
+
+for (const [label, width, height, save] of [
+  ['a 1024 px desktop', 1024, 768, 'Enregistrer'],
+  ['a portrait tablet', 820, 1180, 'Maintenir pour modifier'],
+]) {
+  test(`${label} shows the same compact correction dialog`, async () => {
+    await page.setViewportSize({ width, height });
+    try {
+      await openDetails(boxCode);
+      const trigger = page
+        .getByRole('row')
+        .getByRole('button', { name: 'Plus d’actions' })
+        .first();
+      await trigger.scrollIntoViewIfNeeded();
+      await trigger.click();
+      await page
+        .getByRole('menuitem', { name: 'Corriger le déplacement' })
+        .click();
+      const editor = dialog();
+      await editor
+        .getByRole('heading', { name: 'Corriger le déplacement' })
+        .waitFor();
+      const box = await editor.boundingBox();
+      assert.ok(
+        box.width > 440 && box.width <= 460,
+        `dialog width ${box.width}`,
+      );
+      assert.ok(box.y >= 0 && box.y + box.height <= height, 'fits the screen');
+      assert.equal(
+        await editor.getByRole('button', { name: save }).isDisabled(),
+        true,
+      );
+      assert.deepEqual(await brokenWords(), []);
+      await capture(`correction-${width}`);
+      await page.keyboard.press('Escape');
+      await editor.waitFor({ state: 'detached' });
+      assert.equal(
+        await trigger.evaluate((node) => node === document.activeElement),
+        true,
+        'Escape returns the focus to the menu button',
+      );
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 1000 });
+    }
+  });
+}
