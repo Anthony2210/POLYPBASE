@@ -376,12 +376,28 @@ def _plan(box, actor, movements, periods, *, stop_audit_id, operation, end_on, z
         _proof(len(closed) == 1 and closed[0].starts_at < start)
         prior = closed[0]
         named = stop.metadata.get("closed_location_ids")
+        undone_ids = {
+            row.metadata.get("undone_receipt_id")
+            for row in audits
+            if row.metadata.get("event") == "reconstructed_movement_edit_undone"
+            and type(row.metadata.get("undone_receipt_id")) is int
+        }
         _proof(
             named == [prior.pk]
             or any(
-                row.metadata.get("event") == "box_movement_inserted"
+                row.pk not in undone_ids
                 and row.metadata.get("deactivation_audit_id") == stop.pk
-                and row.metadata.get("destination_location_id") == prior.pk
+                and (
+                    (
+                        row.metadata.get("event") == "box_movement_inserted"
+                        and row.metadata.get("destination_location_id") == prior.pk
+                    )
+                    or (
+                        row.metadata.get("event")
+                        in ("box_movement_removed", "reconstructed_movement_removed")
+                        and row.metadata.get("retained_location_id") == prior.pk
+                    )
+                )
                 for row in audits
             )
         )
