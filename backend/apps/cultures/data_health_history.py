@@ -33,6 +33,7 @@ from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement, ProbeLocationAssignment
 
 from .data_health import ERROR, WARNING, _FAR_FUTURE, _boxes, _finish, _ids
+from .historical_location_transitions import project_historical_transitions
 from .inactive_status_receipts import (
     EVENT as STATUS_REPAIR_EVENT,
     effective_status_audits,
@@ -381,6 +382,120 @@ def check_reconstructed_movement_period_snapshot(*, organization_id, example_lim
         rows = rows.filter(organization_id=organization_id)
     return _ids(
         "reconstructed_movement_period_snapshot", rows, example_limit, severity=WARNING
+    )
+
+
+def _reconstructed_drift_snapshot(transition):
+    """Comparable transition facts, excluding mutable display labels and source text."""
+    return {
+        "id": transition["id"],
+        "policy": transition["policy"],
+        "provenance": transition["provenance"],
+        "status": transition["status"],
+        "box_id": transition["box_id"],
+        "from_environment_c": transition["from_environment_c"],
+        "to_environment_c": transition["to_environment_c"],
+        "from_thermal_zone_id": (
+            transition["from_thermal_zone"]["id"]
+            if transition["from_thermal_zone"] is not None
+            else None
+        ),
+        "to_thermal_zone_id": (
+            transition["to_thermal_zone"]["id"]
+            if transition["to_thermal_zone"] is not None
+            else None
+        ),
+        "origin_observation": {
+            key: value
+            for key, value in transition["origin_observation"].items()
+            if key != "sources"
+        },
+        "destination_observation": {
+            key: value
+            for key, value in transition["destination_observation"].items()
+            if key != "sources"
+        },
+        "interval": transition["interval"],
+        "physical_occurrence_known": transition["physical_occurrence_known"],
+        "representation": transition["representation"],
+        "blockers": transition["blockers"],
+        "adds_location_history": transition["adds_location_history"],
+    }
+
+
+def check_reconstructed_movement_source_drift(*, organization_id, example_limit):
+    """Warn when stored transitions differ from a fresh live projection after import.
+
+    Stored rows remain authoritative for readers; this check only reports
+    differences (changed, stored_only, projected_only) using IDs and fixed labels.
+    """
+    receipts = ReconstructedMovementImport.objects.order_by("organization_id")
+    if organization_id is not None:
+        receipts = receipts.filter(organization_id=organization_id)
+    imported_orgs = list(receipts.values_list("organization_id", flat=True))
+    if not imported_orgs:
+        return _finish("reconstructed_movement_source_drift", 0, (), severity=WARNING)
+    stored_by_org = {}
+    for row in ReconstructedBoxMovement.objects.filter(
+        organization_id__in=imported_orgs
+    ).order_by("organization_id", "box_id", "pk"):
+        stored_by_org.setdefault(row.organization_id, {})[row.source_key] = row
+    differences = []
+    for org_id in imported_orgs:
+        stored = stored_by_org.get(org_id, {})
+        projected = {
+            row["id"]: row
+            for row in project_historical_transitions(organization_id=org_id)
+        }
+        for key in sorted(set(stored) | set(projected)):
+            stored_row = stored.get(key)
+            projected_row = projected.get(key)
+            if stored_row is None:
+                differences.append(
+                    (
+                        projected_row["box_id"],
+                        0,
+                        "projected_only",
+                        {
+                            "box_id": projected_row["box_id"],
+                            "difference": "projected_only",
+                        },
+                    )
+                )
+            elif projected_row is None:
+                differences.append(
+                    (
+                        stored_row.box_id,
+                        stored_row.pk,
+                        "stored_only",
+                        {
+                            "id": stored_row.pk,
+                            "box_id": stored_row.box_id,
+                            "difference": "stored_only",
+                        },
+                    )
+                )
+            elif _reconstructed_drift_snapshot(
+                stored_row.to_projection()
+            ) != _reconstructed_drift_snapshot(projected_row):
+                differences.append(
+                    (
+                        stored_row.box_id,
+                        stored_row.pk,
+                        "changed",
+                        {
+                            "id": stored_row.pk,
+                            "box_id": stored_row.box_id,
+                            "difference": "changed",
+                        },
+                    )
+                )
+    differences.sort(key=lambda item: (item[0], item[1], item[2]))
+    return _finish(
+        "reconstructed_movement_source_drift",
+        len(differences),
+        [item[3] for item in differences[:example_limit]],
+        severity=WARNING,
     )
 
 
@@ -837,6 +952,7 @@ HISTORY_CHECKS = (
     check_foreign_zone_reference,
     check_reconstructed_movement_references,
     check_reconstructed_movement_period_snapshot,
+    check_reconstructed_movement_source_drift,
     check_foreign_strain_reference,
     check_measurement_foreign_reference,
     check_movement_without_audit,
