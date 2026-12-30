@@ -828,7 +828,9 @@ describe('Box modifications tab integration', () => {
       target: { value: 'Déplacement corrigé' },
     });
     await user.click(
-      screen.getByRole('button', { name: 'Enregistrer la correction' }),
+      within(
+        screen.getByRole('dialog', { name: 'Corriger le déplacement' }),
+      ).getByRole('button', { name: 'Enregistrer' }),
     );
     await waitFor(() => {
       expect(onCorrectMovement).toHaveBeenCalledTimes(1);
