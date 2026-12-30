@@ -28,6 +28,7 @@ MOVEMENT_LABELS = (
     "apps.cultures.test_historical_movements_postgres_ci",
     "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementImportPostgresTests",
     "apps.cultures.test_reconstructed_movement_import_db.ReconstructedMovementMigrationTests",
+    "apps.cultures.test_reconstructed_movement_reader",
     "apps.cultures.test_history_audit_lookup",
     "apps.cultures.test_overview_deactivation_markers",
     "apps.cultures.test_overview_history.OverviewHistoryTests."
@@ -79,6 +80,15 @@ MOVEMENT_INSERTION_REQUIRED = (
             "test_only_new_tables_are_added_and_reversed",
             "test_rollback_refuses_with_only_a_stored_movement",
             "test_rollback_refuses_with_only_an_empty_import_receipt",
+        )
+    }
+    | {
+        "apps.cultures.test_reconstructed_movement_reader.ReconstructedMovementReaderTests."
+        + method
+        for method in (
+            "test_every_reader_matches_projection_before_and_after_import",
+            "test_post_import_source_reading_changes_do_not_change_any_reader",
+            "test_reader_query_budgets_drop_after_import_and_stay_fixed_at_scale",
         )
     }
     | {
