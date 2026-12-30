@@ -79,6 +79,7 @@ def _stored_queryset(*, organization_id):
             organization_id=organization_id,
             box__organization_id=organization_id,
             box__merged_into__isnull=True,
+            is_removed=False,
         )
         .filter(
             Q(from_thermal_zone__isnull=True)
@@ -138,6 +139,7 @@ def read_reconstructed_movements_by_box(*, organization_ids, boxes):
                     box_id__in=imported_box_ids,
                     box__organization_id=F("organization_id"),
                     box__merged_into__isnull=True,
+                    is_removed=False,
                 )
                 .filter(
                     Q(from_thermal_zone__isnull=True)

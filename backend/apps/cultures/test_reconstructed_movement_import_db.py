@@ -142,39 +142,49 @@ class ReconstructedMovementMigrationTests(
     current = ("cultures", "0038_reconstructed_movements")
 
     def assert_populated_rollback_refused(self):
-        movements = list(ReconstructedBoxMovement.objects.values())
-        receipts = list(ReconstructedMovementImport.objects.values())
         executor = MigrationExecutor(connection)
-        plan = executor.migration_plan([self.previous])
-        self.assertEqual(
-            [
-                (migration.app_label, migration.name, backwards)
-                for migration, backwards in plan
-            ],
-            [(*self.current, True)],
-        )
-        self.assertEqual(
-            [guard for _, guard in guarded_migrations(plan)],
-            ["refuse_reconstructed_movement_loss"],
-        )
-        for reverse in (
-            lambda: executor.migrate([self.previous]),
-            lambda: call_command(
-                "migrate", *self.previous, verbosity=0, interactive=False
-            ),
-        ):
-            with self.assertRaisesMessage(
-                IrreversibleError,
-                "Rollback would drop stored reconstructed movements or import receipts.",
-            ):
-                reverse()
-            self.assertIn(
-                self.current, MigrationExecutor(connection).loader.applied_migrations
+        leaf_nodes = executor.loader.graph.leaf_nodes()
+        try:
+            executor.migrate([self.current])
+            executor = MigrationExecutor(connection)
+            historical = executor.loader.project_state([self.current]).apps
+            movement_model = historical.get_model("cultures", "ReconstructedBoxMovement")
+            receipt_model = historical.get_model(
+                "cultures", "ReconstructedMovementImport"
             )
-            self.assertEqual(list(ReconstructedBoxMovement.objects.values()), movements)
+            movements = list(movement_model.objects.values())
+            receipts = list(receipt_model.objects.values())
+            plan = executor.migration_plan([self.previous])
             self.assertEqual(
-                list(ReconstructedMovementImport.objects.values()), receipts
+                [
+                    (migration.app_label, migration.name, backwards)
+                    for migration, backwards in plan
+                ],
+                [(*self.current, True)],
             )
+            self.assertEqual(
+                [guard for _, guard in guarded_migrations(plan)],
+                ["refuse_reconstructed_movement_loss"],
+            )
+            for reverse in (
+                lambda: executor.migrate([self.previous]),
+                lambda: call_command(
+                    "migrate", *self.previous, verbosity=0, interactive=False
+                ),
+            ):
+                with self.assertRaisesMessage(
+                    IrreversibleError,
+                    "Rollback would drop stored reconstructed movements or import receipts.",
+                ):
+                    reverse()
+                self.assertIn(
+                    self.current,
+                    MigrationExecutor(connection).loader.applied_migrations,
+                )
+                self.assertEqual(list(movement_model.objects.values()), movements)
+                self.assertEqual(list(receipt_model.objects.values()), receipts)
+        finally:
+            MigrationExecutor(connection).migrate(leaf_nodes)
 
     def test_rollback_refuses_with_only_a_stored_movement(self):
         self.observe_pair(self.box)

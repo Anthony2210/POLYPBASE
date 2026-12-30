@@ -620,6 +620,11 @@ def _add_transitions(builder, box, by_period, organization_id):
             "destination_observation": destination,
             "representation": transition["representation"],
         }
+        interval_start = date.fromisoformat(transition["interval"]["starts_on"])
+        interval_end = date.fromisoformat(transition["interval"]["ends_before"])
+        last_week = interval_end - timedelta(days=7)
+        from_iso = interval_start.isocalendar()
+        to_iso = last_week.isocalendar()
         builder.add(
             transition["id"],
             # The key is a hash of today's evidence: valid for this read only.
@@ -636,16 +641,10 @@ def _add_transitions(builder, box, by_period, organization_id):
             kind=EventKind.RECONSTRUCTED_MOVEMENT,
             origin=EventOrigin.HISTORICAL_TRANSITION,
             temporal=TemporalPosition.observation_interval(
-                _local_midnight(
-                    date.fromisoformat(transition["interval"]["starts_on"])
-                ),
-                _local_midnight(
-                    date.fromisoformat(transition["interval"]["ends_before"])
-                ),
+                _local_midnight(interval_start),
+                _local_midnight(interval_end),
                 # Existing position convention of the location history; never a date.
-                ordering_anchor=_local_midnight(
-                    date.fromisoformat(destination["week_start"])
-                ),
+                ordering_anchor=_local_midnight(last_week),
             ),
             origin_zone_id=origin_zone,
             destination_zone_id=destination_zone,
@@ -669,8 +668,8 @@ def _add_transitions(builder, box, by_period, organization_id):
                 "policy": transition["policy"],
                 "from_environment_c": transition["from_environment_c"],
                 "to_environment_c": transition["to_environment_c"],
-                "from_iso_week": [origin["iso_year"], origin["iso_week"]],
-                "to_iso_week": [destination["iso_year"], destination["iso_week"]],
+                "from_iso_week": [from_iso.year, from_iso.week],
+                "to_iso_week": [to_iso.year, to_iso.week],
             },
         )
         if representation.get("kind") == "location_periods":

@@ -1,6 +1,6 @@
 """Stored snapshots of the historical temperature movement projection."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.db import models
@@ -71,6 +71,24 @@ class ReconstructedBoxMovement(models.Model):
     blockers = models.JSONField(default=list, blank=True)
     evidence = models.JSONField()
     revision = models.PositiveIntegerField(default=1)
+    # Admin removal marks the row without deleting it; undo clears these fields.
+    is_removed = models.BooleanField(default=False, db_default=False)
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    removal_reason = models.CharField(
+        max_length=240, default="", db_default="", blank=True
+    )
+    # Preserves the imported origin zone ID if an Admin removal relinks this
+    # row's origin, so data health compares the original import against source.
+    imported_from_thermal_zone_id = models.PositiveBigIntegerField(
+        null=True, blank=True
+    )
 
     class Meta:
         constraints = [
@@ -122,6 +140,20 @@ class ReconstructedBoxMovement(models.Model):
             models.CheckConstraint(
                 condition=Q(revision__gte=1), name="recon_move_revision_valid"
             ),
+            models.CheckConstraint(
+                condition=Q(
+                    is_removed=False,
+                    removed_at__isnull=True,
+                    removed_by__isnull=True,
+                    removal_reason="",
+                )
+                | Q(
+                    is_removed=True,
+                    removed_at__isnull=False,
+                    removed_by__isnull=False,
+                ),
+                name="recon_move_removed_state_valid",
+            ),
         ]
 
     @classmethod
@@ -165,8 +197,64 @@ class ReconstructedBoxMovement(models.Model):
         }
         return row
 
+    def imported_bounds(self):
+        """Return (starts_on, ends_before) from the immutable source readings."""
+        origin_week = date.fromisoformat(
+            self.evidence["origin_observation"]["week_start"]
+        )
+        destination_week = date.fromisoformat(
+            self.evidence["destination_observation"]["week_start"]
+        )
+        return origin_week, destination_week + timedelta(days=7)
+
+    def imported_from_zone_id(self):
+        """Return the origin zone ID captured at import time."""
+        if self.imported_from_thermal_zone_id is not None:
+            return self.imported_from_thermal_zone_id
+        return self.from_thermal_zone_id
+
+    def imported_period_pair(self):
+        """Return the (origin_location_id, destination_location_id) captured at import."""
+        pair = self.evidence.get("representation") or {}
+        if pair.get("kind") != "location_periods":
+            return None, None
+        return pair.get("origin_location_id"), pair.get("destination_location_id")
+
+    def has_active_admin_edit(self):
+        """True when current stored fields differ from the imported snapshot."""
+        return (
+            self.is_removed
+            or (self.starts_on, self.ends_before) != self.imported_bounds()
+            or self.from_thermal_zone_id != self.imported_from_zone_id()
+            or (self.origin_location_id, self.destination_location_id)
+            != self.imported_period_pair()
+        )
+
+    def _effective_representation(self):
+        representation = self.evidence.get("representation")
+        if (
+            isinstance(representation, dict)
+            and representation.get("kind") == "location_periods"
+            and self.origin_location_id is not None
+            and self.destination_location_id is not None
+        ):
+            return {
+                **representation,
+                "origin_location_id": self.origin_location_id,
+                "destination_location_id": self.destination_location_id,
+            }
+        return representation
+
     def to_projection(self):
-        """Return the preserved projection fields, with no live source reads."""
+        """Return the current effective projection fields, with no live source reads."""
+        gap_weeks = (self.ends_before - self.starts_on).days // 7 - 1
+        interval = {
+            **self.evidence["interval"],
+            "starts_on": self.starts_on.isoformat(),
+            "ends_before": self.ends_before.isoformat(),
+        }
+        if "observation_week_gap" in interval:
+            interval["observation_week_gap"] = gap_weeks
         return {
             **self.evidence,
             "id": self.source_key,
@@ -175,11 +263,8 @@ class ReconstructedBoxMovement(models.Model):
             "blockers": self.blockers,
             "from_environment_c": self.from_environment_c,
             "to_environment_c": self.to_environment_c,
-            "interval": {
-                **self.evidence["interval"],
-                "starts_on": self.starts_on.isoformat(),
-                "ends_before": self.ends_before.isoformat(),
-            },
+            "representation": self._effective_representation(),
+            "interval": interval,
             "origin_observation": {
                 **self.evidence["origin_observation"],
                 "reading_id": self.origin_reading_id,
@@ -193,6 +278,45 @@ class ReconstructedBoxMovement(models.Model):
             "from_thermal_zone": (
                 {**self.evidence["from_thermal_zone"], "id": self.from_thermal_zone_id}
                 if self.from_thermal_zone_id is not None
+                else None
+            ),
+            "to_thermal_zone": (
+                {**self.evidence["to_thermal_zone"], "id": self.to_thermal_zone_id}
+                if self.to_thermal_zone_id is not None
+                else None
+            ),
+        }
+
+    def imported_projection(self):
+        """Return the unmodified import baseline for source-drift comparison."""
+        imported_start, imported_end = self.imported_bounds()
+        imported_from_id = self.imported_from_zone_id()
+        return {
+            **self.evidence,
+            "id": self.source_key,
+            "box_id": self.box_id,
+            "status": self.status,
+            "blockers": self.blockers,
+            "from_environment_c": self.from_environment_c,
+            "to_environment_c": self.to_environment_c,
+            "interval": {
+                **self.evidence["interval"],
+                "starts_on": imported_start.isoformat(),
+                "ends_before": imported_end.isoformat(),
+            },
+            "origin_observation": {
+                **self.evidence["origin_observation"],
+                "reading_id": self.origin_reading_id,
+                "environment_temperature_c": self.from_environment_c,
+            },
+            "destination_observation": {
+                **self.evidence["destination_observation"],
+                "reading_id": self.destination_reading_id,
+                "environment_temperature_c": self.to_environment_c,
+            },
+            "from_thermal_zone": (
+                {**self.evidence["from_thermal_zone"], "id": imported_from_id}
+                if imported_from_id is not None
                 else None
             ),
             "to_thermal_zone": (

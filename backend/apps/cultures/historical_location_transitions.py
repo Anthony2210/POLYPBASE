@@ -848,6 +848,11 @@ def zone_sides_from_transitions(transitions, zone, direction=None):
             transition["from_thermal_zone"],
             transition["to_thermal_zone"],
         )
+        interval = transition["interval"]
+        first_week = date.fromisoformat(interval["starts_on"])
+        last_week = date.fromisoformat(interval["ends_before"]) - timedelta(days=7)
+        from_iso = first_week.isocalendar()
+        to_iso = last_week.isocalendar()
         sides = [("departure", origin, destination), ("arrival", destination, origin)]
         for event_type, own, related in sides:
             if own["id"] != zone.pk or direction not in (None, event_type):
@@ -865,14 +870,10 @@ def zone_sides_from_transitions(transitions, zone, direction=None):
                     "temporal_precision": "observation_interval",
                     "transition_id": transition["id"],
                     "historical_interval": {
-                        "from_iso_year": transition["origin_observation"]["iso_year"],
-                        "from_iso_week": transition["origin_observation"]["iso_week"],
-                        "to_iso_year": transition["destination_observation"][
-                            "iso_year"
-                        ],
-                        "to_iso_week": transition["destination_observation"][
-                            "iso_week"
-                        ],
+                        "from_iso_year": from_iso.year,
+                        "from_iso_week": from_iso.week,
+                        "to_iso_year": to_iso.year,
+                        "to_iso_week": to_iso.week,
                     },
                     "provenance": {
                         "policy": transition["policy"],
@@ -883,7 +884,7 @@ def zone_sides_from_transitions(transitions, zone, direction=None):
                             "destination_observation"
                         ],
                     },
-                    "_sort_week": transition["destination_observation"]["week_start"],
+                    "_sort_week": last_week.isoformat(),
                 }
             )
     return rows
