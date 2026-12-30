@@ -1,4 +1,4 @@
-import './BoxPage.module.css';
+import styles from './BoxPage.module.css';
 import { Pencil } from 'lucide-react';
 import {
   lazy,
@@ -654,7 +654,7 @@ export default function BoxPage({
 
   if (isLoading) {
     return (
-      <section className="box-page">
+      <section className={`box-page ${styles.root}`}>
         {back}
         <PageLoader variant="box" label={t('boxSheet')} />
       </section>
@@ -663,7 +663,7 @@ export default function BoxPage({
 
   if (!box) {
     return (
-      <section className="box-page empty-box-state">
+      <section className={`box-page empty-box-state ${styles.root}`}>
         {back}
         <h2>{t('boxNotFound')}</h2>
         <p>{t('boxNotFoundText')}</p>
@@ -1058,7 +1058,9 @@ export default function BoxPage({
   }
 
   return (
-    <section className={canWriteLabData ? 'box-page' : 'box-page is-read-only'}>
+    <section
+      className={`box-page ${styles.root}${canWriteLabData ? '' : ' is-read-only'}`}
+    >
       {back}
 
       <BoxHeader

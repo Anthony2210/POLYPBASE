@@ -78,7 +78,7 @@ function pointerEvent(log = []) {
   };
 }
 function pressed(props) {
-  return props.className === 'count-stepper-button is-pressed';
+  return props.className.split(' ').includes('is-pressed');
 }
 
 test('StepperButton markup preserves type, accessible label and children without a duplicate click handler', () => {
@@ -89,7 +89,7 @@ test('StepperButton markup preserves type, accessible label and children without
   assert.equal(props.type, 'button');
   assert.equal(props['aria-label'], 'Polyps +1');
   assert.equal(props.children, child);
-  assert.equal(props.className, 'count-stepper-button');
+  assert.equal(props.className, 'count-stepper-button stepper');
   assert.equal(props.onClick, undefined);
 });
 

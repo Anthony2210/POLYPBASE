@@ -4,16 +4,16 @@
     border-color: var(--color-primary);
   }
 
-  :global(.quick-counts) {
+  :where(.root):global(.quick-counts) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-1);
   }
 
-  :global(.quick-counts button) {
+  :where(.root):global(.quick-counts button) {
     min-height: 38px;
   }
-  :global(.quick-counts button.is-pressed) {
+  :where(.root):global(.quick-counts button.is-pressed) {
     transform: scale(0.97);
   }
 }

@@ -737,7 +737,7 @@ test('a pressed stepper is the only control marked active', () => {
   );
   assert.match(
     buttonSource,
-    /className=\{\s*isPressed \? 'count-stepper-button is-pressed' : 'count-stepper-button'\s*\}/,
+    /className=\{`count-stepper-button \$\{styles\.root\}\$\{isPressed \? ' is-pressed' : ''\}`\}/,
   );
 
   // Release clears that same state, for that same button only.

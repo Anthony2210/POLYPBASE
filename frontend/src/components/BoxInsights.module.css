@@ -1,10 +1,10 @@
 @layer pages {
-  :global(.box-insights) {
+  :where(.root):global(.box-insights) {
     --series-color: var(--color-data-polyps);
     min-width: 0;
   }
 
-  :global(.insight-panel) {
+  :where(.root) :global(.insight-panel) {
     display: grid;
     min-width: 0;
     min-height: 390px;
@@ -12,27 +12,27 @@
     gap: var(--space-3);
   }
 
-  :global(.insight-heading h2) {
+  :where(.root) :global(.insight-heading h2) {
     margin: 0;
     font-size: var(--font-size-ui-105);
     font-style: italic;
   }
 
-  :global(.lineage-preview) {
+  :where(.root) :global(.lineage-preview) {
     display: grid;
     max-width: 380px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
   }
 
-  :global(.lineage-preview p) {
+  :where(.root) :global(.lineage-preview p) {
     grid-column: 1 / -1;
     margin: var(--space-1) 0 0;
     color: var(--color-muted);
   }
 
   @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-    :global(.insight-panel) {
+    :where(.root) :global(.insight-panel) {
       min-height: 340px;
     }
   }

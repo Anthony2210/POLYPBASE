@@ -1,34 +1,34 @@
 /* Keep the original pages-layer precedence, including device rules. */
 @layer pages {
-  :global(.box-page) {
+  :where(.root):global(.box-page) {
     container: box-detail / inline-size;
     display: grid;
     gap: var(--space-4);
   }
 
   /* The latest record is a full-width banner above the form on every device. */
-  :global(.box-page-grid) {
+  :where(.root) :global(.box-page-grid) {
     display: grid;
     grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
     gap: var(--space-4);
   }
 
-  :global(.box-page.is-read-only .box-page-grid) {
+  :where(.root):global(.box-page.is-read-only .box-page-grid) {
     grid-template: "last" auto "insights" auto / minmax(0, 1fr);
   }
 
-  :global(.box-page-grid.is-inactive) {
+  :where(.root) :global(.box-page-grid.is-inactive) {
     grid-template: "form" auto "insights" auto / minmax(0, 1fr);
   }
 
-  :global(.box-page-grid.has-measurement-module) {
+  :where(.root) :global(.box-page-grid.has-measurement-module) {
     grid-template: "last" auto "insights" auto / minmax(0, 1fr);
   }
 
   /* The card is its own size container: the reading, the counts, the comment
      and the edit action share one row when there is room, wrap the comment
      below when space is short, and stack on the phone. */
-  :global(.last-reading-card) {
+  :where(.root) :global(.last-reading-card) {
     --last-reading-padding: var(--space-5);
     --last-reading-padding-block: var(--last-reading-padding);
     --last-reading-padding-inline: var(--last-reading-padding);
@@ -43,13 +43,13 @@
     border-radius: var(--radius-md);
   }
 
-  :global(.last-reading-card h2) {
+  :where(.root) :global(.last-reading-card h2) {
     margin-bottom: var(--space-1);
     font-size: var(--font-size-ui-100);
     font-style: italic;
   }
 
-  :global(.last-reading-layout) {
+  :where(.root) :global(.last-reading-layout) {
     --last-reading-row-gap: var(--space-3);
     --last-reading-column-gap: var(--space-4);
 
@@ -64,7 +64,7 @@
     gap: var(--last-reading-row-gap) var(--last-reading-column-gap);
   }
 
-  :global(.last-reading-layout.is-without-comment) {
+  :where(.root) :global(.last-reading-layout.is-without-comment) {
     grid-template-areas:
       "reading reading action"
       "polyps ephyrae .";
@@ -74,7 +74,7 @@
      card edges, and fades to the surface where the comment starts, so the
      comment and the edit action always sit on the surface. As the first grid
      item, it paints below the others. */
-  :global(.last-reading-layout::before) {
+  :where(.root) :global(.last-reading-layout::before) {
     grid-row: reading-start / ephyrae-end;
     grid-column: reading-start / ephyrae-end;
     align-self: stretch;
@@ -92,19 +92,19 @@
     pointer-events: none;
   }
 
-  :global(.last-reading-layout.is-without-comment::before) {
+  :where(.root) :global(.last-reading-layout.is-without-comment::before) {
     margin-bottom: calc(-1 * var(--last-reading-padding-block));
   }
 
   @container last-reading (width >= 480px) {
-    :global(.last-reading-layout) {
+    :where(.root) :global(.last-reading-layout) {
       grid-template-columns: minmax(0, 1fr) auto auto auto;
       grid-template-areas:
         "reading polyps ephyrae action"
         "comment comment comment comment";
     }
 
-    :global(.last-reading-layout.is-without-comment) {
+    :where(.root) :global(.last-reading-layout.is-without-comment) {
       grid-template-areas: "reading polyps ephyrae action";
     }
   }
@@ -112,7 +112,7 @@
   /* Wide cards read from the left with one regular gap; the comment keeps a
      comfortable measure and the edit action stays at the far right. */
   @container last-reading (width >= 760px) {
-    :global(.last-reading-layout) {
+    :where(.root) :global(.last-reading-layout) {
       --last-reading-column-gap: var(--space-6);
 
       grid-template-columns: auto auto auto minmax(0, 1fr) auto;
@@ -120,13 +120,13 @@
       align-items: center;
     }
 
-    :global(.last-reading-layout.is-without-comment) {
+    :where(.root) :global(.last-reading-layout.is-without-comment) {
       grid-template-columns: auto auto auto minmax(0, 1fr) auto;
       grid-template-areas: "reading polyps ephyrae . action";
     }
 
-    :global(.last-reading-layout::before),
-    :global(.last-reading-layout.is-without-comment::before) {
+    :where(.root) :global(.last-reading-layout::before),
+    :where(.root) :global(.last-reading-layout.is-without-comment::before) {
       margin: calc(-1 * var(--last-reading-padding-block))
         calc(-1 * var(--last-reading-column-gap))
         calc(-1 * var(--last-reading-padding-block))
@@ -139,7 +139,8 @@
     }
   }
 
-  :global(.last-reading-card[data-layout="phone"] .last-reading-layout) {
+  :where(.root)
+    :global(.last-reading-card[data-layout="phone"] .last-reading-layout) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
     grid-template-areas:
       "reading reading action"
@@ -147,10 +148,11 @@
       "comment comment comment";
   }
 
-  :global(
-    .last-reading-card[data-layout="phone"]
-      .last-reading-layout.is-without-comment
-  ) {
+  :where(.root)
+    :global(
+      .last-reading-card[data-layout="phone"]
+        .last-reading-layout.is-without-comment
+    ) {
     grid-template-areas:
       "reading reading action"
       "polyps ephyrae .";
@@ -160,14 +162,16 @@
      comment keeps an empty row of the comment's height, so the form below
      never moves. Tablet and phone drop that row. */
   @container last-reading (width < 760px) {
-    :global(
+    :where(.root)
+      :global(
         .last-reading-card[data-layout="desktop"]
           .last-reading-layout.is-without-comment::before
       ) {
       margin-bottom: calc(-1 * var(--last-reading-row-gap));
     }
 
-    :global(
+    :where(.root)
+      :global(
         .last-reading-card[data-layout="desktop"]
           .last-reading-layout.is-without-comment::after
       ) {
@@ -185,19 +189,19 @@
   }
 
   @media (forced-colors: active) {
-    :global(.last-reading-layout::before) {
+    :where(.root) :global(.last-reading-layout::before) {
       display: none;
     }
   }
 
-  :global(.last-reading-heading) {
+  :where(.root) :global(.last-reading-heading) {
     min-width: 0;
     grid-area: reading;
   }
 
   /* Counts read like the search suggestions: no tile, larger colored numbers,
      neutral labels. A missing value keeps its dash in a neutral color. */
-  :global(.last-reading-card .metric) {
+  :where(.root) :global(.last-reading-card .metric) {
     min-width: 0;
     min-height: 0;
     padding: 0;
@@ -206,47 +210,47 @@
     border-radius: 0;
   }
 
-  :global(.last-reading-card .metric small) {
+  :where(.root) :global(.last-reading-card .metric small) {
     color: var(--color-ink-soft);
   }
 
-  :global(.last-reading-card .metric strong) {
+  :where(.root) :global(.last-reading-card .metric strong) {
     font-size: var(--font-size-ui-175);
     line-height: var(--line-height-compact);
   }
 
-  :global(.last-reading-count.is-polyps) {
+  :where(.root) :global(.last-reading-count.is-polyps) {
     grid-area: polyps;
   }
 
-  :global(.last-reading-count.is-ephyrae) {
+  :where(.root) :global(.last-reading-count.is-ephyrae) {
     grid-area: ephyrae;
   }
 
-  :global(.last-reading-count.is-polyps strong) {
+  :where(.root) :global(.last-reading-count.is-polyps strong) {
     color: var(--color-data-polyps);
   }
 
-  :global(.last-reading-count.is-ephyrae strong) {
+  :where(.root) :global(.last-reading-count.is-ephyrae strong) {
     color: var(--color-data-ephyrae-text);
   }
 
-  :global(.last-reading-count.is-missing strong) {
+  :where(.root) :global(.last-reading-count.is-missing strong) {
     color: var(--color-ink-soft);
   }
 
-  :global(.last-reading-comment) {
+  :where(.root) :global(.last-reading-comment) {
     min-width: 0;
     max-inline-size: 100ch;
     grid-area: comment;
   }
 
-  :global(.measurement-summary-edit-button) {
+  :where(.root) :global(.measurement-summary-edit-button) {
     grid-area: action;
     justify-self: end;
   }
 
-  :global(.measurement-summary-edit-button.icon-button) {
+  :where(.root) :global(.measurement-summary-edit-button.icon-button) {
     width: var(--control-height-base);
     min-width: var(--control-height-base);
     height: var(--control-height-base);
@@ -254,7 +258,7 @@
   }
 
   /* The labelled desktop action matches the header's Déplacer and Repiquer. */
-  :global(.measurement-summary-edit-button.secondary-button) {
+  :where(.root) :global(.measurement-summary-edit-button.secondary-button) {
     --control-height: var(--control-height-base);
 
     display: inline-flex;
@@ -266,11 +270,12 @@
   /* Desktop lines the card up with the box header above: same padding, so
      the reading starts under the header content and the edit button ends
      under its last action, with a wider regular gap between the columns. */
-  :global(.last-reading-card[data-layout="desktop"]) {
+  :where(.root) :global(.last-reading-card[data-layout="desktop"]) {
     --last-reading-padding-inline: var(--space-6);
   }
 
-  :global(.last-reading-card[data-layout="desktop"] .last-reading-layout) {
+  :where(.root)
+    :global(.last-reading-card[data-layout="desktop"] .last-reading-layout) {
     --last-reading-column-gap: var(--space-8);
   }
 
@@ -278,7 +283,8 @@
      share a baseline. The row keeps the comment's height with or without a
      comment, so the card never changes height. */
   @container last-reading (width >= 760px) {
-    :global(.last-reading-card[data-layout="desktop"] .last-reading-layout) {
+    :where(.root)
+      :global(.last-reading-card[data-layout="desktop"] .last-reading-layout) {
       --reading-comment-align: start;
       --reading-comment-items: first baseline;
 
@@ -297,7 +303,8 @@
       align-items: first baseline;
     }
 
-    :global(
+    :where(.root)
+      :global(
         .last-reading-card[data-layout="desktop"]
           .measurement-summary-edit-button
       ) {
@@ -305,36 +312,36 @@
     }
   }
 
-  :global(.measurement-form-section),
-  :global(.box-insights-section) {
+  :where(.root) :global(.measurement-form-section),
+  :where(.root) :global(.box-insights-section) {
     padding: var(--space-5);
   }
 
-  :global(.box-page-grid > .measurement-form-section) {
+  :where(.root) :global(.box-page-grid > .measurement-form-section) {
     grid-area: form;
   }
 
-  :global(.box-page-grid > .last-reading-card) {
+  :where(.root) :global(.box-page-grid > .last-reading-card) {
     grid-area: last;
   }
 
-  :global(.box-page-grid > .box-history-stack) {
+  :where(.root) :global(.box-page-grid > .box-history-stack) {
     display: grid;
     grid-area: insights;
     min-width: 0;
     gap: inherit;
   }
 
-  :global(.box-page-grid > .measurement-module) {
+  :where(.root) :global(.box-page-grid > .measurement-module) {
     grid-area: last;
   }
 
-  :global(.measurement-form-section .fake-form) {
+  :where(.root) :global(.measurement-form-section .fake-form) {
     display: grid;
     gap: var(--space-4);
   }
 
-  :global(.measurement-editor-fields) {
+  :where(.root) :global(.measurement-editor-fields) {
     display: contents;
     min-width: 0;
     margin: 0;
@@ -342,22 +349,24 @@
     border: 0;
   }
 
-  :global(.measurement-form-section.is-locked) {
+  :where(.root) :global(.measurement-form-section.is-locked) {
     background: var(--color-surface-subtle);
   }
 
-  :global(.measurement-form-section.is-locked :is(input, textarea, button)) {
+  :where(.root)
+    :global(.measurement-form-section.is-locked :is(input, textarea, button)) {
     cursor: not-allowed;
   }
 
-  :global(
-    .measurement-form-section.is-locked
-      :is(input, textarea, .count-stepper, .quick-counts)
-  ) {
+  :where(.root)
+    :global(
+      .measurement-form-section.is-locked
+        :is(input, textarea, .count-stepper, .quick-counts)
+    ) {
     opacity: 0.7;
   }
 
-  :global(.measurement-lock-note) {
+  :where(.root) :global(.measurement-lock-note) {
     max-width: 62ch;
     margin: var(--space-1) 0 0;
     color: var(--color-muted);
@@ -367,12 +376,12 @@
 
   /* The card's faint tint leaves the muted token under AA for small text. A
      shorter measure keeps the reading column from pushing the comment away. */
-  :global(.last-reading-card .measurement-lock-note) {
+  :where(.root) :global(.last-reading-card .measurement-lock-note) {
     max-width: 32ch;
     color: var(--color-ink-soft);
   }
 
-  :global(.measurement-entry-grid) {
+  :where(.root) :global(.measurement-entry-grid) {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     /* Keep numeric rows and their quick actions aligned across all three fields. */
@@ -380,24 +389,25 @@
     gap: var(--space-3);
   }
 
-  :global(.measurement-date-field) {
+  :where(.root) :global(.measurement-date-field) {
     grid-column: 1 / -1;
   }
 
-  :global(
-    :where(
-      .measurement-entry-grid > label,
-      .measurement-count-field,
-      .measurement-salinity-field,
-      .notes-field
-    )
-  ) {
+  :where(.root)
+    :global(
+      :where(
+        .measurement-entry-grid > label,
+        .measurement-count-field,
+        .measurement-salinity-field,
+        .notes-field
+      )
+    ) {
     display: grid;
     min-width: 0;
     gap: var(--space-2);
   }
 
-  :global(.measurement-field-label) {
+  :where(.root) :global(.measurement-field-label) {
     color: var(--color-ink-soft);
     font-size: var(--font-size-ui-082);
     font-weight: var(--font-weight-bold);
@@ -406,7 +416,7 @@
   /* Step buttons are square and share the numeric input's height, so each row
      reads as one coherent [-] [value] [+] group. Touch layouts raise both values
      together (52px tablets, 56px phones), which keeps them square there too. */
-  :global(.count-stepper) {
+  :where(.root) :global(.count-stepper) {
     display: grid;
     grid-template-columns: var(--control-height) minmax(0, 1fr) var(
         --control-height
@@ -414,7 +424,7 @@
     gap: var(--space-1);
   }
 
-  :global(:where(.count-stepper button, .quick-counts button)) {
+  :where(.root) :global(:where(.count-stepper button, .quick-counts button)) {
     color: var(--color-primary-hover);
     font-weight: var(--font-weight-heavy);
     background: var(--color-primary-faint);
@@ -425,7 +435,7 @@
     user-select: none;
   }
 
-  :global(.count-stepper input) {
+  :where(.root) :global(.count-stepper input) {
     text-align: center;
     font-size: var(--font-size-ui-105);
     font-weight: var(--font-weight-bold-strong);
@@ -434,25 +444,27 @@
 
   /* Desktop favors direct numeric entry. Touch layouts keep their large step controls. */
   @media (min-width: 1181px) {
-    :global(.measurement-form-section .count-stepper) {
+    :where(.root) :global(.measurement-form-section .count-stepper) {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    :global(.measurement-form-section .count-stepper > button),
-    :global(.measurement-form-section .quick-counts) {
+    :where(.root) :global(.measurement-form-section .count-stepper > button),
+    :where(.root) :global(.measurement-form-section .quick-counts) {
       display: none;
     }
 
-    :global(.measurement-form-section input[type="number"]) {
+    :where(.root) :global(.measurement-form-section input[type="number"]) {
       appearance: textfield;
       -moz-appearance: textfield;
     }
 
-    :global(
+    :where(.root)
+      :global(
         .measurement-form-section
           input[type="number"]::-webkit-inner-spin-button
       ),
-    :global(
+    :where(.root)
+      :global(
         .measurement-form-section
           input[type="number"]::-webkit-outer-spin-button
       ) {
@@ -461,27 +473,27 @@
     }
   }
 
-  :global(.notes-field textarea) {
+  :where(.root) :global(.notes-field textarea) {
     min-height: 74px;
   }
 
-  :global(.measurement-actions-row) {
+  :where(.root) :global(.measurement-actions-row) {
     display: grid;
     gap: var(--space-2);
   }
 
   /* Full width in the measurement form; a dialog footer sizes it as a button. */
-  :global(.measurement-actions-row > .measurement-save-button) {
+  :where(.root) :global(.measurement-actions-row > .measurement-save-button) {
     width: 100%;
     min-height: 52px;
   }
 
-  :global(.measurement-cancel-button) {
+  :where(.root) :global(.measurement-cancel-button) {
     width: 100%;
     min-height: var(--control-height-base);
   }
 
-  :global(.measurement-module.is-expanded .fake-form) {
+  :where(.root) :global(.measurement-module.is-expanded .fake-form) {
     animation: measurement-editor-open 240ms ease-out;
   }
 
@@ -498,58 +510,58 @@
 
   @media (min-width: 760px) and (max-width: 1023px),
     (min-width: 760px) and (max-width: 1180px) and (pointer: coarse) {
-    :global(.measurement-date-field) {
+    :where(.root) :global(.measurement-date-field) {
       display: none;
     }
-    :global(.count-stepper) {
+    :where(.root) :global(.count-stepper) {
       grid-template-columns: 52px minmax(0, 1fr) 52px;
     }
-    :global(:where(.count-stepper button, .quick-counts button)) {
+    :where(.root) :global(:where(.count-stepper button, .quick-counts button)) {
       min-height: 52px;
     }
   }
 
   @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
-    :global(.box-page) {
+    :where(.root):global(.box-page) {
       gap: var(--space-3);
     }
-    :global(.box-page-grid) {
+    :where(.root) :global(.box-page-grid) {
       grid-template: "last" auto "form" auto "insights" auto / minmax(0, 1fr);
       gap: var(--space-3);
     }
-    :global(.last-reading-card) {
+    :where(.root) :global(.last-reading-card) {
       --last-reading-padding: var(--space-4);
     }
-    :global(.measurement-form-section),
-    :global(.box-insights-section) {
+    :where(.root) :global(.measurement-form-section),
+    :where(.root) :global(.box-insights-section) {
       padding: var(--space-4);
     }
-    :global(.measurement-entry-grid) {
+    :where(.root) :global(.measurement-entry-grid) {
       grid-template-columns: minmax(0, 1fr);
     }
-    :global(.measurement-date-field) {
+    :where(.root) :global(.measurement-date-field) {
       display: none;
     }
-    :global(.measurement-count-field) {
+    :where(.root) :global(.measurement-count-field) {
       padding: var(--space-3);
       background: var(--color-surface-subtle);
       border-radius: var(--radius-md);
     }
-    :global(.count-stepper) {
+    :where(.root) :global(.count-stepper) {
       grid-template-columns: 56px minmax(0, 1fr) 56px;
     }
-    :global(:where(.count-stepper button, .quick-counts button)) {
+    :where(.root) :global(:where(.count-stepper button, .quick-counts button)) {
       min-height: 56px;
       font-size: var(--font-size-ui-100);
     }
-    :global(.count-stepper input) {
+    :where(.root) :global(.count-stepper input) {
       min-height: 56px;
       font-size: var(--font-size-ui-135);
     }
-    :global(.notes-field textarea) {
+    :where(.root) :global(.notes-field textarea) {
       min-height: 80px;
     }
-    :global(.measurement-actions-row > .measurement-save-button) {
+    :where(.root) :global(.measurement-actions-row > .measurement-save-button) {
       min-height: 58px;
       border-radius: var(--radius-md);
     }

@@ -1,5 +1,5 @@
 @layer pages {
-  :global(.lineage-inline-status) {
+  .status {
     display: grid;
     min-height: 180px;
     padding: var(--space-5);
@@ -10,16 +10,16 @@
     border-radius: var(--radius-md);
   }
 
-  :global(.lineage-inline-status.is-error) {
+  .status:global(.is-error) {
     color: var(--color-danger-hover);
     background: var(--color-danger-soft);
     border-color: var(--color-danger);
   }
-  :global(.lineage-inline-status p) {
+  .status p {
     margin: 0;
   }
 
-  :global(.lineage-inline-status button) {
+  .status button {
     min-height: 38px;
     padding-inline: var(--space-3);
     color: inherit;

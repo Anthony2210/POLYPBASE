@@ -3675,7 +3675,7 @@ const tracking = compile(
     '../hooks/useBoxHistory': {},
     '../utils/boxHistory': utility('boxHistory'),
     './BoxHistoryStatus': {},
-    './BoxTrackingChart.module.css': {},
+    './BoxTrackingChart.module.css': { default: { root: 'tracking' } },
   },
 );
 

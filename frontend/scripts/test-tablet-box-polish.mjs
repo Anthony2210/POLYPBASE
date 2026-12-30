@@ -137,6 +137,7 @@ test('quick buttons expose the salinity accessible label and never submit the fo
     useRef: () => ({ current: null }),
     useEffect() {},
     triggerHaptic() {},
+    styles: { root: 'quick-counts-root' },
     window: {
       setTimeout() {
         return 1;

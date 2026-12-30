@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 const ANCHOR = /^(?::where\(\.root\) ?)?:global\(/;
 
 function unwrapSelector(selector) {
-  const flat = selector.replace(/\s+/g, ' ').trim();
+  const flat = selector
+    .replace(/\s+/g, ' ')
+    .replace(/(?<=\S):where\(\.root\)/g, '')
+    .trim();
   const anchor = flat.match(ANCHOR);
   if (!anchor) return flat;
   let depth = 1;
