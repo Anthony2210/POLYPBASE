@@ -594,6 +594,16 @@
     margin-inline-start: var(--space-1-5);
   }
 
+  :where(.root):global(.bio-trend-tooltip[data-reading-dense])
+    :global(.bio-trend-reading-primary) {
+    font-size: var(--font-size-ui-074);
+  }
+
+  :where(.root):global(.bio-trend-tooltip[data-reading-dense])
+    :global(.bio-trend-reading-primary > :not(:first-child)) {
+    margin-inline-start: var(--space-1);
+  }
+
   :where(.root):global(.bio-trend-tooltip[data-reading-primary-only])
     :global(:is(.bio-trend-reading-secondary, .bio-trend-reading-note)) {
     display: none;

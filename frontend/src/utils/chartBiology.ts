@@ -409,6 +409,11 @@ export function watchChartReadingLabel(
       '--chart-tooltip-available-width',
       `${availableWidth}px`,
     );
+    panel.removeAttribute('data-reading-dense');
+    const primary = panel.querySelector('.bio-trend-reading-primary');
+    if (primary && primary.scrollWidth > primary.clientWidth) {
+      panel.setAttribute('data-reading-dense', '');
+    }
     const bounds = {
       chartLeft,
       chartRight,

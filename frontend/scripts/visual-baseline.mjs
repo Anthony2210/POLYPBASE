@@ -362,6 +362,16 @@ async function captureDevice(browser, device, save, options) {
       });
       const tooltip = page.locator('.bio-trend-tooltip');
       await tooltip.locator(detail).waitFor();
+      const primary = tooltip.locator('.bio-trend-reading-primary');
+      if (
+        screen === 'record-tooltip' &&
+        (await primary.count()) > 0 &&
+        (await primary.evaluate((line) => line.scrollWidth > line.clientWidth))
+      ) {
+        throw new Error(
+          `Record reading does not fit on one line at ${width}px`,
+        );
+      }
       if (
         !(await point.evaluate((element) => element === document.activeElement))
       ) {
