@@ -259,8 +259,9 @@ function MovementCorrectionState({
     focusOnOpen.current = false;
     // A filled date never takes the first focus: the browser would select
     // its day as if it were wrong.
-    const input =
-      draft.capabilities.date && !draft.day
+    const input = !draft.capabilities.date
+      ? notesInputRef
+      : !draft.day
         ? dateInputRef
         : draft.capabilities.destination
           ? destinationInputRef
