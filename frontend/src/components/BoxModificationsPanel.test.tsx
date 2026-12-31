@@ -858,10 +858,10 @@ describe('Box modifications tab integration', () => {
     expect(screen.getByText('Déplacement corrigé')).toBeTruthy();
     expect(screen.queryByText('Note de déplacement corrigée')).toBeNull();
     await user.click(
-      screen.getByRole('button', { name: 'Note : Déplacement corrigé' }),
+      screen.getByRole('button', { name: 'Note : Déplacement corrigé. Texte modifié' }),
     );
     const note = await screen.findByRole('dialog', {
-      name: 'Note : Déplacement corrigé',
+      name: 'Note : Déplacement corrigé. Texte modifié',
     });
     expect(note.textContent).toBe(
       'NoteAvantDéplacement initialAprèsNote de déplacement corrigée',
@@ -1052,7 +1052,7 @@ describe('BoxModificationsPanel rendering and states', () => {
     expect(rows[0].textContent).not.toContain(longNote);
     fireEvent.click(
       within(rows[0]).getByRole('button', {
-        name: 'Note : Informations modifiées',
+        name: 'Note : Informations modifiées. Texte modifié',
       }),
     );
     expect(screen.getByRole('dialog').textContent).toBe(
@@ -1067,7 +1067,7 @@ describe('BoxModificationsPanel rendering and states', () => {
     );
     fireEvent.click(
       within(rows[1]).getByRole('button', {
-        name: 'Note : Informations modifiées',
+        name: 'Note : Informations modifiées. Texte modifié',
       }),
     );
     expect(screen.getByRole('dialog').textContent).toBe(
@@ -1096,7 +1096,7 @@ describe('BoxModificationsPanel rendering and states', () => {
     // 6. box_movement_removed
     expect(rows[5].textContent).toContain('Déplacement supprimé');
     expect(rows[5].textContent).toContain(
-      'Armoire A → Armoire B, le 2026-12-11 / Motif : Erreur de saisie',
+      'Armoire A → Armoire B, le 11 déc. 2026 / Motif : Erreur de saisie',
     );
 
     // 7. box_identity_corrected unavailable comparison
@@ -1168,7 +1168,7 @@ describe('BoxModificationsPanel rendering and states', () => {
       expect(row.textContent).not.toContain('Sample lab note');
       const button = within(row).getByRole('button');
       expect(button.getAttribute('aria-label')).toBe(
-        t('auditJournalNoteOpen')
+        t('auditJournalNoteOpenChanged')
           .replace('{label}', t('auditMetaNote'))
           .replace('{action}', sentence),
       );

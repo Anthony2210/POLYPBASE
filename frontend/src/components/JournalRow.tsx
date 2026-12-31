@@ -99,6 +99,59 @@ function collectDetailEntries(
   return entries;
 }
 
+/**
+ * Corrections whose line keeps only what changed. Other records (entered,
+ * initial, CSV, reassigned) keep all their values.
+ */
+const CHANGES_ONLY_ACTION_CODES: ReadonlySet<string> = new Set([
+  'biological_measurement_corrected',
+  'box_movement_corrected',
+]);
+
+/**
+ * Whether a detail is a known change: a pair whose sides differ (`0` and
+ * empty are different values), or a count whose estimate flag changed.
+ */
+function isChangedDetail(
+  entry: JournalEntry,
+  field: string,
+  value: JournalDetailValue,
+  includeComparison: boolean,
+): boolean {
+  if (isJournalChangePair(value) && value.before !== value.after) return true;
+  return (
+    detailEstimate(entry, field, 'before', includeComparison) !==
+    detailEstimate(entry, field, 'after', includeComparison)
+  );
+}
+
+/**
+ * The details shown in the line. A correction with a known change shows only
+ * its changes; without one (older rows), it keeps every value, so the line
+ * never claims that nothing changed.
+ */
+function visibleLineEntries(
+  entry: JournalEntry,
+  lineEntries: Array<[string, JournalDetailValue]>,
+  noteChanged: boolean,
+  includeComparison: boolean,
+): Array<[string, JournalDetailValue]> {
+  if (!CHANGES_ONLY_ACTION_CODES.has(entry.action_code)) return lineEntries;
+  const changed = lineEntries.filter(([field, value]) =>
+    isChangedDetail(entry, field, value, includeComparison),
+  );
+  return changed.length > 0 || noteChanged ? changed : lineEntries;
+}
+
+function noteButtonLabelKey(changed: boolean, matches: boolean) {
+  if (changed) {
+    return matches
+      ? 'auditJournalNoteOpenChangedMatch'
+      : 'auditJournalNoteOpenChanged';
+  }
+  return matches ? 'auditJournalNoteOpenMatch' : 'auditJournalNoteOpen';
+}
+
 export function ChangePair({
   field,
   before,
@@ -265,10 +318,19 @@ function JournalNoteButton({
     ? t('observation')
     : t('auditMetaNote');
   const matches = journalNoteMatchesSearch(note, search);
-  const label = fillTemplate(
-    t(matches ? 'auditJournalNoteOpenMatch' : 'auditJournalNoteOpen'),
-    { label: title, action: journalActionText(entry, t, hideBox) },
-  );
+  // Added, removed, and edited texts are all changes; a first text is not.
+  const changed = note.kind === 'change';
+  const label = fillTemplate(t(noteButtonLabelKey(changed, matches)), {
+    label: title,
+    action: journalActionText(entry, t, hideBox),
+  });
+  const buttonClassName = [
+    styles.noteButton,
+    changed ? styles.noteChanged : '',
+    matches ? styles.noteMatch : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const side = (text: string | null, key: 'auditPrevious' | 'auditNew') =>
     ({
       label: t(key),
@@ -291,9 +353,7 @@ function JournalNoteButton({
       closeLabel={t('close')}
       header={<strong>{title}</strong>}
       icon={<MessageSquareText size={16} aria-hidden="true" />}
-      buttonClassName={
-        matches ? `${styles.noteButton} ${styles.noteMatch}` : styles.noteButton
-      }
+      buttonClassName={buttonClassName}
       {...(isLongJournalNote(note)
         ? { variant: 'reading' as const, panelClassName: styles.readingPanel }
         : {})}
@@ -336,8 +396,12 @@ export default function JournalRow({
   const detailEntries = collectDetailEntries(entry, showComparisonDetails);
   // Notes open from their bubble; the line keeps the other facts.
   const note = getJournalNote(entry, showComparisonDetails);
-  const lineEntries = detailEntries.filter(
-    ([field]) => !JOURNAL_NOTE_FIELDS.has(field),
+  const noteChanged = note?.kind === 'change';
+  const lineEntries = visibleLineEntries(
+    entry,
+    detailEntries.filter(([field]) => !JOURNAL_NOTE_FIELDS.has(field)),
+    noteChanged,
+    showComparisonDetails,
   );
   const removedMovement = entry.movement_removed;
   const comparisonUnavailableKey =
@@ -374,13 +438,17 @@ export default function JournalRow({
       field,
       value,
     })),
-    // A line never stays empty when only the note changed.
-    ...(note?.kind === 'change' && lineEntries.length === 0
+    // The text opens from its bubble; the line says that it changed.
+    ...(noteChanged
       ? [
           {
             key: '__note_changed__',
             kind: 'unavailable' as const,
-            text: t('auditJournalNoteChanged'),
+            text: t(
+              isJournalObservation(entry)
+                ? 'auditJournalObservationChanged'
+                : 'auditJournalNoteChanged',
+            ),
           },
         ]
       : []),
@@ -480,12 +548,25 @@ export default function JournalRow({
 
           {removedMovement ? (
             <p className={styles.inlineSummary}>
-              {fillTemplate(t('auditActionBoxMovementRemovedDetailText'), {
-                origin: removedMovement.origin,
-                destination: removedMovement.destination,
-                movedDate: removedMovement.moved_date,
-                reason: removedMovement.reason,
-              })}
+              {fillTemplate(
+                t(
+                  removedMovement.reason.trim() === ''
+                    ? 'auditActionBoxMovementRemovedDetailNoReasonText'
+                    : 'auditActionBoxMovementRemovedDetailText',
+                ),
+                {
+                  origin: removedMovement.origin,
+                  destination: removedMovement.destination,
+                  movedDate: formatJournalScalar(
+                    'date',
+                    removedMovement.moved_date,
+                    locale,
+                    t,
+                    timeZone,
+                  ),
+                  reason: removedMovement.reason,
+                },
+              )}
             </p>
           ) : null}
 
