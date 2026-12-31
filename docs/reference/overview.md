@@ -408,4 +408,7 @@ and lifecycle activity (deactivation, reactivation, inactive intervals) reuse
 `has_bonus_record`, `can_fill`, and `cannot_fill_reason` (`role_read_only`,
 `inactive`, `before_creation`, `too_old_for_technician`, `already_recorded`, or
 `null`) using the catch-up and date-bound rules of `apps.measurements.services`
-in a fixed number of queries.
+in a fixed number of queries. `admin_only` is `true` for a week older than
+the previous ISO week, which only an Admin may fill (`week_needs_admin`, the
+same bound as `too_old_for_technician`); the current week is always `false`.
+The box page offers such a week to an Admin on desktop only.

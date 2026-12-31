@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
@@ -40,6 +40,34 @@ export default function SuggestionList({
 }) {
   const hasMore = boxes.length < totalCount && Boolean(onLoadMore);
   const pendingFocusIndexRef = useRef<number | null>(null);
+  const [pressed, setPressed] = useState<{
+    pointerId: number;
+    query: string;
+    boxes: BoxItem[];
+  } | null>(null);
+  const rows = pressed?.query === query ? pressed.boxes : boxes;
+
+  useEffect(() => {
+    if (!pressed) return;
+    let releaseFrame: number | undefined;
+    function release(event: PointerEvent) {
+      if (event.pointerId === pressed?.pointerId)
+        // Pointerup precedes click; keep its target stable through both events.
+        releaseFrame = requestAnimationFrame(() => setPressed(null));
+    }
+    function releaseOnBlur() {
+      setPressed(null);
+    }
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', releaseOnBlur);
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('blur', releaseOnBlur);
+      if (releaseFrame != null) cancelAnimationFrame(releaseFrame);
+    };
+  }, [pressed]);
 
   useEffect(() => {
     const focusIndex = pendingFocusIndexRef.current;
@@ -71,10 +99,10 @@ export default function SuggestionList({
         <span aria-live="polite">{totalCount}</span>
       </div>
 
-      {boxes.length > 0 ? (
+      {rows.length > 0 ? (
         <>
           <div className="suggestion-list" id={listId} role="listbox">
-            {boxes.map((box) => {
+            {rows.map((box) => {
               const matchedFormerCode = query
                 ? getMatchedFormerCode(box, query)
                 : null;
@@ -91,6 +119,14 @@ export default function SuggestionList({
                   data-box-status={box.status}
                   role="option"
                   aria-selected={selectedBoxId === box.id}
+                  onPointerDown={(event) => {
+                    if (event.isPrimary && event.button === 0)
+                      setPressed({
+                        pointerId: event.pointerId,
+                        query,
+                        boxes: rows,
+                      });
+                  }}
                   onClick={() => onSelectBox(box.id)}
                 >
                   {isPhoneLayout ? (

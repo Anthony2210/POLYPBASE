@@ -14,6 +14,7 @@ export default function SearchField({
   controls,
   expanded,
   clearLabel,
+  progressLabel,
   onChange,
   onFocus,
   onKeyDown,
@@ -26,6 +27,7 @@ export default function SearchField({
   controls?: string;
   expanded?: boolean;
   clearLabel?: string;
+  progressLabel?: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
@@ -64,7 +66,13 @@ export default function SearchField({
           onFocus={onFocus}
           onKeyDown={onKeyDown}
         />
-        <PolypbaseIcon name="search" size={17} />
+        {progressLabel ? (
+          <span className="search-field-progress" aria-hidden="true">
+            …
+          </span>
+        ) : (
+          <PolypbaseIcon name="search" size={17} />
+        )}
         {variant === 'control-deck' && value && clearLabel ? (
           <button
             className="search-field-clear"
@@ -80,6 +88,11 @@ export default function SearchField({
           </button>
         ) : null}
       </label>
+      {progressLabel ? (
+        <span className="sr-only" role="status">
+          {progressLabel}
+        </span>
+      ) : null}
     </form>
   );
 }

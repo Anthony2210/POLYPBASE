@@ -19,6 +19,51 @@ export const movements = {
     en: 'Location period boundary derived from history. No move recorded at this instant.',
     ja: '履歴から推定された設置期間の切り替わりです。この時点の移動記録はありません。',
   },
+  missedMovementAdvanceAction: {
+    fr: 'Avancer',
+    en: 'Move earlier',
+    ja: '日付を早める',
+  },
+  missedMovementAdvanceNote: {
+    fr: 'Le déplacement du {date} va déjà vers {location}.',
+    en: 'The movement of {date} already goes to {location}.',
+    ja: '{date}の移動記録の移動先はすでに{location}です。',
+  },
+  missedMovementAdvanceTitle: {
+    fr: 'Avancer le déplacement ?',
+    en: 'Move the movement earlier?',
+    ja: '移動記録の日付を早めますか？',
+  },
+  missedMovementAdvanced: {
+    fr: 'Date du déplacement avancée.',
+    en: 'Movement date moved earlier.',
+    ja: '移動記録の日付を早めました。',
+  },
+  missedMovementForbidden: {
+    fr: 'Seul un administrateur peut ajouter un déplacement passé.',
+    en: 'Only an admin can add a past movement.',
+    ja: '過去の移動記録を追加できるのは管理者のみです。',
+  },
+  missedMovementHistoryChanged: {
+    fr: 'Les déplacements ont changé. Vérifiez puis enregistrez de nouveau.',
+    en: 'The movements changed. Check them, then save again.',
+    ja: '移動記録が変更されました。確認してから、もう一度保存してください。',
+  },
+  missedMovementNowIn: {
+    fr: 'La boîte sera maintenant dans {location}.',
+    en: 'The box will now be in {location}.',
+    ja: '容器の設置場所は{location}になります。',
+  },
+  missedMovementSaved: {
+    fr: 'Déplacement ajouté.',
+    en: 'Movement added.',
+    ja: '移動記録を追加しました。',
+  },
+  missedMovementTitle: {
+    fr: 'Ajouter un déplacement',
+    en: 'Add a movement',
+    ja: '移動記録を追加',
+  },
   moveDialogCurrent: {
     fr: 'actuel',
     en: 'current',

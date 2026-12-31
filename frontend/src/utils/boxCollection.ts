@@ -1,4 +1,60 @@
-import type { BoxItem, Dashboard } from '../types';
+import type { BoxItem, Dashboard, PaginatedResponse } from '../types';
+
+const BOX_COLLECTION_CONCURRENCY = 3;
+
+/** The box endpoint uses a fixed limit/offset and returns the total on page one. */
+export async function readBoxCollection(
+  read: (offset: number) => Promise<PaginatedResponse<BoxItem>>,
+  limit: number,
+  signal: AbortSignal,
+  publishPage: (boxes: BoxItem[]) => void,
+) {
+  const pages = new Map<number, BoxItem[]>();
+  async function load(offset: number) {
+    signal.throwIfAborted();
+    const page = await read(offset);
+    signal.throwIfAborted();
+    if (page.results.some((item) => !Number.isSafeInteger(item.id)))
+      throw new Error('Invalid box collection item ID.');
+    pages.set(offset, page.results);
+    publishPage(page.results);
+    return page;
+  }
+  const first = await load(0);
+  if (!Number.isSafeInteger(first.count) || first.count < 0)
+    throw new Error('Invalid box collection count.');
+
+  let next = limit;
+  let pageFailed = false;
+  async function loadRemainingPages() {
+    try {
+      while (!pageFailed && next < first.count) {
+        const offset = next;
+        next += limit;
+        await load(offset);
+      }
+    } catch (error) {
+      pageFailed = true;
+      throw error;
+    }
+  }
+  await Promise.all(
+    Array.from(
+      {
+        length: Math.min(
+          BOX_COLLECTION_CONCURRENCY,
+          Math.ceil(first.count / limit) - 1,
+        ),
+      },
+      loadRemainingPages,
+    ),
+  );
+  const boxes = new Map<number, BoxItem>();
+  for (const [, page] of [...pages].sort(([left], [right]) => left - right)) {
+    for (const box of page) if (!boxes.has(box.id)) boxes.set(box.id, box);
+  }
+  return [...boxes.values()];
+}
 
 export function upsertBoxes(currentBoxes: BoxItem[], incomingBoxes: BoxItem[]) {
   const boxesById = new Map(currentBoxes.map((box) => [box.id, box]));
@@ -21,6 +77,7 @@ export type BoxCollectionStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type BoxCollectionState = {
   status: BoxCollectionStatus;
   loadedAt: number | null;
+  partialBoxes?: BoxItem[];
 };
 
 export const IDLE_BOX_COLLECTION: BoxCollectionState = {
@@ -65,7 +122,7 @@ export function mergeLoadedBoxes(
 type BoxCollectionNeed = {
   activeTab: string;
   isBoxRoute: boolean;
-  hasSearch: boolean;
+  isSpeciesRoute?: boolean;
   zoneBoxes?: boolean;
   adminSection?: string;
   isAdminSpeciesDetail?: boolean;
@@ -74,7 +131,8 @@ type BoxCollectionNeed = {
 
 /** Routes and interactions that genuinely need every box of the organization. */
 export function needsFullBoxCollection(need: BoxCollectionNeed) {
-  if (need.activeTab === 'pilotage') return !need.isBoxRoute && need.hasSearch;
+  if (need.activeTab === 'pilotage')
+    return !need.isBoxRoute && !need.isSpeciesRoute;
   if (need.activeTab === 'zones') return need.zoneBoxes === true;
   // Only the catalogue needs institutional totals; a species detail is scoped.
   if (need.activeTab === 'admin') {

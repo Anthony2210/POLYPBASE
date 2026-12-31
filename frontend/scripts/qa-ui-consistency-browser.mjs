@@ -223,9 +223,27 @@ after(async () => {
 async function openApp(
   t,
   path,
-  { width, height, touch = false, forcedColors } = {},
+  {
+    width,
+    height,
+    touch = false,
+    forcedColors,
+    boxPage,
+    viewer = false,
+    banner = true,
+    dashboardGate,
+  } = {},
 ) {
   const fixtures = buildFixtures();
+  fixtures['/api/auth/session/'] = { demo_mode: banner };
+  if (viewer) {
+    const profile = fixtures['/api/profile/'];
+    profile.memberships = profile.memberships.map((member) => ({
+      ...member,
+      role: 'viewer',
+    }));
+    profile.admin_organization_ids = [];
+  }
   const context = await browser.newContext({
     viewport: { width, height },
     locale: 'fr-FR',
@@ -250,14 +268,19 @@ async function openApp(
       return route.close();
     }
   });
-  await context.route('**/*', (route) => {
+  await context.route('**/*', async (route) => {
     const request = route.request();
     const { origin: target, pathname } = new URL(request.url());
     if (target === origin) {
       if (!apiPath.test(pathname)) return route.continue();
       const photo = emptyProfilePhotoResponse(route, pathname);
       if (photo) return photo;
+      if (boxPage && pathname === '/api/boxes/') {
+        return boxPage(route, fixtures[pathname].results);
+      }
       if (Object.hasOwn(fixtures, pathname)) {
+        if (pathname === '/api/dashboard/' && dashboardGate)
+          await dashboardGate;
         return route.fulfill({ json: fixtures[pathname] });
       }
       if (
@@ -289,6 +312,69 @@ async function openApp(
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
+
+test('a later search page cannot move the row under a held pointer', async (t) => {
+  const { promise: releasePage, resolve } = Promise.withResolvers();
+  t.after(resolve);
+  const offsets = [];
+  const page = await openApp(t, '/', {
+    width: 1440,
+    height: 900,
+    async boxPage(route, boxes) {
+      const offset = new URL(route.request().url()).searchParams.get('offset');
+      offsets.push(offset);
+      if (offset) await releasePage;
+      return route.fulfill({
+        json: {
+          count: 101,
+          results: offset
+            ? [{ ...boxes[1], global_code: 'SYN-AAU' }]
+            : [boxes[0]],
+        },
+      });
+    },
+  });
+  const field = page.locator('.pilotage-flow input[type=search]');
+  await field.waitFor();
+  await page.waitForFunction(() => document.querySelector('.pilotage-flow'));
+  // The second request starts even before the field is focused.
+  await expectOffsets();
+  await field.fill('SYN-AAU');
+  const rows = page.getByRole('option');
+  await rows.first().waitFor();
+  assert.match(await rows.first().textContent(), /SYN-AAU-001/);
+  const { x, y, width, height } = await rows.first().boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  const second = page.waitForResponse((response) =>
+    response.url().includes('offset=100'),
+  );
+  resolve();
+  await second;
+  // The total has updated, but the result under the pointer is still the first one.
+  await page
+    .locator('.suggestion-panel .section-title span')
+    .getByText('2', { exact: true })
+    .waitFor();
+  assert.match(await rows.first().textContent(), /SYN-AAU-001/);
+  assert.equal((await rows.first().boundingBox()).y, y);
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  await page
+    .locator('.suggestion-row')
+    .first()
+    .getByText('SYN-AAU', { exact: true })
+    .waitFor();
+  assert.deepEqual(offsets, [null, '100']);
+
+  async function expectOffsets() {
+    const deadline = Date.now() + 5000;
+    while (offsets.length < 2 && Date.now() < deadline) {
+      await new Promise((done) => setTimeout(done, 20));
+    }
+    assert.deepEqual(offsets, [null, '100']);
+  }
+});
 
 test('Overview heading matches the shared page-heading size across phone, tablet and desktop', async (t) => {
   const cases = [
@@ -370,6 +456,88 @@ test('Overview heading matches the shared page-heading size across phone, tablet
     }
   }
 });
+
+test('Lab Tracking shares title geometry with other pages, even with its action or loading banner', async (t) => {
+  const cases = [
+    { width: 1024, height: 768, touch: true, button: 44 },
+    { width: 768, height: 1024, touch: true, button: 0 },
+    { width: 390, height: 844, touch: true, button: 0 },
+    { width: 844, height: 390, touch: true, button: 44 },
+    { width: 1440, height: 900, touch: false, button: 40 },
+  ];
+  for (const { button, ...scenario } of cases) {
+    for (const banner of [false, true]) {
+      const options = { ...scenario, banner };
+      const labels = await openApp(t, '/labels', options);
+      if (banner) await labels.locator('.demo-mode-banner').waitFor();
+      const reference = await measureHeading(labels);
+      await labels.context().close();
+
+      for (const viewer of [false, true]) {
+        const { promise: dashboardGate, resolve } = Promise.withResolvers();
+        t.after(resolve);
+        const page = await openApp(t, '/', {
+          ...options,
+          viewer,
+          dashboardGate,
+        });
+        if (banner) await page.locator('.demo-mode-banner').waitFor();
+        const action = page.locator('.pilotage-create-action');
+        try {
+          await page
+            .locator('.page-loader-pilotage')
+            .waitFor({ state: 'attached' });
+          if (!viewer && button) await action.waitFor();
+          assert.deepEqual(
+            await measureHeading(page),
+            reference,
+            `loading ${scenario.width}x${scenario.height}, viewer=${viewer}, banner=${banner}`,
+          );
+        } finally {
+          resolve();
+        }
+        await page.locator('.pilotage-flow').waitFor();
+        assert.deepEqual(
+          await measureHeading(page),
+          reference,
+          `ready ${scenario.width}x${scenario.height}, viewer=${viewer}, banner=${banner}`,
+        );
+        if (viewer || !button) {
+          assert.equal(await action.count(), 0);
+        } else {
+          const box = await action.boundingBox();
+          assert.equal(box.height, button);
+          if (scenario.touch) {
+            assert.equal(box.y, reference.titleY);
+          } else {
+            const alignment = await page
+              .locator('.pilotage-page-heading')
+              .evaluate((heading) => getComputedStyle(heading).alignItems);
+            // Baseline alignment depends on the platform's font metrics.
+            assert.equal(alignment, 'baseline');
+          }
+        }
+        await page.context().close();
+      }
+    }
+  }
+});
+
+function measureHeading(page) {
+  return page.evaluate(() => {
+    const title = document
+      .querySelector('.page-heading h1')
+      .getBoundingClientRect();
+    const content = document
+      .querySelector('.workspace-page')
+      .getBoundingClientRect();
+    return {
+      titleY: title.y,
+      titleHeight: title.height,
+      gap: content.top - title.bottom,
+    };
+  });
+}
 
 async function measureGroupRects(group) {
   return group.evaluate((fieldset) => {

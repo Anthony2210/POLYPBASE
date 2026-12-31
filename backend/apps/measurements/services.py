@@ -287,7 +287,8 @@ def create_biological_measurement(*, box_id, organization_ids, user, data):
                 or not interval[0] <= values["measured_on"] < interval[1]
             ):
                 raise MeasurementWriteInvalid(
-                    "An inactive box cannot receive a new measurement."
+                    "An inactive box cannot receive a new measurement.",
+                    error_code="measurement_box_inactive",
                 )
         _validate_measurement_create_date(
             box=box,

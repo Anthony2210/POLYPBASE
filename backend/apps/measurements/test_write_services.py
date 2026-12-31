@@ -678,7 +678,10 @@ class MeasurementWriteServiceTests(TestCase):
         self.assertEqual(inactive_occupied.status_code, 400)
         self.assertEqual(
             inactive_occupied.json(),
-            ["An inactive box cannot receive a new measurement."],
+            {
+                "detail": "An inactive box cannot receive a new measurement.",
+                "code": "measurement_box_inactive",
+            },
         )
         inactive = self.client.post(
             url,
@@ -688,7 +691,11 @@ class MeasurementWriteServiceTests(TestCase):
         )
         self.assertEqual(inactive.status_code, 400)
         self.assertEqual(
-            inactive.json(), ["An inactive box cannot receive a new measurement."]
+            inactive.json(),
+            {
+                "detail": "An inactive box cannot receive a new measurement.",
+                "code": "measurement_box_inactive",
+            },
         )
         self.box.status = Box.Status.ACTIVE
         self.box.save(update_fields=["status"])
@@ -1072,7 +1079,10 @@ class MeasurementCatchUpRulesTests(TestCase):
                 self.assertEqual(resp.status_code, 400)
                 self.assertEqual(
                     resp.json(),
-                    ["An inactive box cannot receive a new measurement."],
+                    {
+                        "detail": "An inactive box cannot receive a new measurement.",
+                        "code": "measurement_box_inactive",
+                    },
                 )
         self.assertEqual(self._snapshot(), before)
 

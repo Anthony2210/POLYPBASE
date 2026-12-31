@@ -4,7 +4,7 @@
 
 The frontend is a React/TypeScript application built with Vite. `frontend/src/App.tsx` orchestrates global state, internal routing, and shared data loading for the institutional workspace. Specialized views and components live in `frontend/src/components/`, reusable calls in `frontend/src/api/`, and shared types in `frontend/src/types.ts`. Styles are brought together in `frontend/src/styles/index.css`.
 
-Startup loads only the profile, zones, and dashboard. It does not load the full box list: `data.boxes` contains only known boxes (opened details, recent access) and is complete only when `boxCollection.status` is `ready`. The Locations index reads a route-local thermal summary and block list, and location details use `/api/boxes/?view=occupancy` for their total box count. Only the location box directory needs the full box collection. Labels fetches its route-local paginated collection from `/api/boxes/?view=labels`. These routes display their own loading or error state. `needsFullBoxCollection` in `utils/boxCollection.ts` lists routes using `data.boxes`. Never display results, counts, or suggestions calculated from a partial list. Ordinary creation no longer loads this collection to predict a number: the server allocates the code in the creation transaction.
+Bootstrap loads only the profile, zones, and dashboard. `data.boxes` contains known boxes (opened details, recent access) until `boxCollection.status` is `ready`. The Locations index reads a route-local thermal summary and block list, and location details use `/api/boxes/?view=occupancy` for their total box count. Only the location box directory needs the full collection. Labels reads its own `/api/boxes/?view=labels` projection. These routes display their own loading or error state. `needsFullBoxCollection` in `utils/boxCollection.ts` lists routes using `data.boxes`; totals and non-search consumers still wait for the full list. The server allocates box codes in the creation transaction.
 
 The M8/M9 extractions are integrated: `PilotageView`, `CreateBoxPanel`, their leaf components, `QrSearchModal` (eager import), and `BoxPage` are in `components/`. `BoxPage` owns local detail state and interactions, and `MovementCorrectionEditor` owns the editor opened from movement history; `App` retains mutations, caches, navigation, institution context, and recovery. The detail page's mount key combines institution and box. Source/AST tests must follow the actual owner after extraction without weakening assertions. The current architectural recommendation is not to split modules further solely because of line count; it is not a permanent ban on extraction.
 
@@ -13,6 +13,12 @@ There is no React Router. The browser path is mapped to route state and managed 
 Box pages with a Global ID settle on `/boxes/global/<uuid>` so copying the address yields the same page link in every holder's institution. Direct links use the scoped Global ID resolver, then fetch `/api/boxes/<id>/` without loading the inventory. Older `/boxes/<code>` links still use the exact by-code lookup, with a numeric detail fallback for old `/boxes/<numeric id>` links. A legacy Box without a Global ID keeps its Local ID page address.
 
 New QR codes point to `/bac/<uuid>/`; existing `/bac/<numeric id>/` labels still work. Browser scans preserve the target through login and institution selection, then call the scoped scan endpoint before opening the detail. The in-app camera resolves UUIDs with the scoped read endpoint, without requiring the box in the loaded collection. Unknown or invisible Global IDs do not expose another institution's records. Labels and both print formats still fetch the protected Box QR SVG by local row ID; the server chooses its encoded target.
+
+### Box collection and typed search
+
+Lab Tracking warms the scoped box collection after the route is displayed; opening phone search also requests it. Field focus joins the same request as a fallback. The first 100-row page provides the count, then up to three requests fetch the remaining offsets concurrently. This uses the existing `/api/boxes/` endpoint and query budget. Pages may return out of order; completed results keep the existing search ranking, filters, former-code matching, and pagination.
+
+Only typed search can use partial pages. While loading, show known matches or an inline indicator, never a no-results panel. Explicit keyboard selection follows box identity; a pressed row stays in place until the press ends. Enter without a selected row during loading opens only an exact match, when known. A page failure cancels outstanding pages and offers a retry; a background refresh keeps the last complete list. Institution changes, sign-out, and expired sessions discard the request and its partial results.
 
 ## Labels
 
@@ -44,7 +50,9 @@ These boundaries are client-side tokens, **not a server commit order** or a glob
 
 The tablet layout uses a permanent 88px side rail, not top navigation: it applies from 760 to 1023px, extending to 1180px with `pointer: coarse`, except where the phone layout applies (under 760px, or portrait up to 900px). The `useIsTabletLayout` / `useIsPhoneLayout` hooks and `styles/responsive/tablet.css` implement this contract.
 
-Administration is desktop-only. `frontend/src/hooks/useIsDesktopApp.ts` centralizes detection: a minimum width of 1024px **and** `hover: hover` **and** `pointer: fine`; width alone is not enough. On tablets and phones, the Administration entry is absent, and any `/administration...` URL is replaced with `/` before Administration mounts. There is no intermediate screen or message. Do not make Administration responsive without a new product decision. The device guard does not replace backend permissions.
+Administration is desktop-only. `frontend/src/hooks/useIsDesktopApp.ts` centralizes detection: a minimum width of 1024px **and** `hover: hover` **and** `pointer: fine`; width alone is not enough. On tablets and phones, the Administration entry is absent, and any `/administration...` URL is replaced with `/` before Administration mounts. There is no intermediate screen or message. The device guard does not replace backend permissions.
+
+In the tablet rail layout, including landscape phones that use it, Lab Tracking aligns its title and 44 px creation action to the top of the shared page heading. The title sets the gap below the heading, even when the action is unavailable or the page is loading. Phone portrait and desktop keep their existing heading layouts.
 
 ## Internationalization
 
@@ -155,6 +163,50 @@ The "Dernier relevé" card above the record form follows the approved one-row de
 - **Edit action.** Only for the current week's editable record: "Modifier" with a pencil on desktop, the pencil alone on tablet and phone; every device keeps "Modifier le relevé" as the accessible name. A read-only record shows its read-only or expired-window message in the action's place.
 - **Layout.** The card is its own size container. Wide (desktop and wide tablet): title and date, the two counts, a vertical separator and the comment, then the action at the far right, on one row about 70 px high. Narrower: the comment moves under the counts after a horizontal separator. Phone: title, date and pencil, then the counts, then the comment. Counts never wrap inside; parts never overlap.
 
+## Box page: missed records and movements
+
+The Details tab places the server's missing weeks among the rows, and the tab
+line offers "Ajouter" while it is shown (December 31, 2026; rules in
+[adding a missed record or movement](boxes-lifecycle.md#adding-a-missed-record-or-movement)).
+
+- **Data.** `useMissingMeasurementWeeks` reads
+  `/api/boxes/<id>/missing-measurement-weeks/` for a box of the active
+  institution, only on the Details tab and for a user who may write lab data,
+  again whenever the box's records or movements change. `fillableWeeks`
+  (`utils/missedEntries.ts`) keeps `can_fill` weeks and drops `admin_only`
+  ones off desktop; nothing else is decided in the browser. "Déplacement"
+  needs `can_insert_movement` and desktop.
+- **Rows.** `placeMissedWeeks` merges consecutive weeks into one `gap` row
+  (`data-kind="gap"`) placed by date among the records and events; grey text
+  on the table's background, the range in the date column, the label across the
+  middle columns and the "Ajouter" text button at the right, whose accessible
+  name gives the full dates. `formatDayRange` drops the repeated month and
+  year of the first date in French and English, and of the second in Japanese.
+- **Reconstructed movements.** `buildBoxDetailsRows` gives a
+  `historical_transition` row a `dateRange` (`historyWeekInterval` of both
+  observations) and `estimatedDate`; the row shows `DayRange` with the
+  `historyBetweenRecords` sentence in `sr-only`, and "date estimée"
+  (`historyEstimatedDate`) after "Déplacement" on every layout. `DayRange`
+  (`.range`, `contain: inline-size`) keeps every day range, gaps included,
+  out of the Date column's intrinsic width and wraps only between its dates.
+- **Button.** `BoxInsights` renders it after the tablist, in the same tab
+  line (`.tabBar` size container, `.tabLine`), as a `secondary-button` at
+  `--control-height-base` with the `plus` icon and "Ajouter". One choice opens
+  its dialog and takes the dialog title as accessible name; two use
+  `RowActionMenu` ("Ajouter un oubli"), "Relevé oublié" then "Déplacement
+  oublié". Under 32rem of tab line it moves just under the tabs, at the right.
+- **Dialogs.** `MissedRecordDialog` and `MissedMovementDialog` reuse the box
+  dialog classes with `MissedEntryDialog.module.css` and
+  `--dialog-width-missed-entry` (520 px); under 22rem the fields stack. The
+  record dialog saves with the tablet hold-to-save button off desktop. Focus
+  starts on the first field left to fill: Polyps when the record date is
+  prefilled, Destination when a movement date is, the date when it is empty.
+  A refused date takes the focus, and "Annuler" from "Avancer" goes back to
+  Destination. Focus returns to the button that opened the dialog on cancel,
+  and to the selected tab after a save, with a polite "Relevé ajouté.",
+  "Déplacement ajouté." or "Date du déplacement avancée." status. The open request keeps the server's day, so the
+  refetch after a save does not unmount the dialog.
+
 ## Administration navigation
 
 Administration has its own entry in the desktop primary navigation, visible only to users who can administer the active institution. The desktop menu waits for `/api/profile/` to identify the institution's permissions, not for dashboard or zone data. Institution switches use the same profile to update access immediately. A desktop Administration URL without access is replaced with `/` without mounting the Administration view. Profile no longer has an Administration shortcut; the rest of Profile is unchanged.
@@ -189,7 +241,7 @@ A species already used by the institution offers the same actions with or withou
 ## Visual patterns to reuse
 
 - Entity page: back navigation, a type label, a clear title, and actions at the same level. On Espèces, Boîte, or Emplacement detail pages, do not repeat the section header in the detail view.
-- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Open movement correction and removal from the movement history, in compact box dialogs (`--dialog-width-movement`) with compact `StatusTimeline` bars.
+- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. A prefilled date never takes the initial focus, because the browser selects its day as if it were wrong: focus the first field left to fill, or the date when it is empty; a refused date takes the focus. Open movement correction and removal from the movement history, in compact box dialogs (`--dialog-width-movement`) with compact `StatusTimeline` bars. Missed records and movements use the same shell at `--dialog-width-missed-entry`.
 - Operational table: align values and dates, keep rows compact, and keep the action menu stable. A `BoxTrackingPreview` fetches data only when opened and remains accessible by keyboard focus.
 - Charts: make zero visible, distinguish missing data from breaks, and never present interpolation as an observation. Hover, focus, and touch must provide the same information.
 - Start from the [components and CSS organization](../../frontend/src/styles/README.md), tokens, and existing screens. Do not add a variant simply because a screen is isolated. Check large and small layouts, translated labels, keyboard navigation, and visible focus.

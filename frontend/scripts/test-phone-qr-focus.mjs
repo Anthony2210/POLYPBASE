@@ -127,6 +127,25 @@ function harness() {
       throw new Error(`Unexpected import: ${name}`);
     },
   });
+  const resultsExports = {};
+  vm.runInNewContext(
+    compile(
+      readFileSync(
+        new URL('../src/hooks/useBoxSearchResults.ts', import.meta.url),
+        'utf8',
+      ),
+    ),
+    {
+      document,
+      exports: resultsExports,
+      require(name) {
+        if (name === 'react') return hooks;
+        if (name === '../utils/boxLookup') return lookupExports;
+        throw new Error(`Unexpected import: ${name}`);
+      },
+    },
+  );
+  document.getElementById = () => null;
   const Modal = loadComponent(
     'QrSearchModal',
     {
@@ -137,6 +156,7 @@ function harness() {
       './TabletQrScanner': { default: 'scanner' },
       './QrSearchModal.module.css': { default: { root: 'qr-search-root' } },
       './SearchField': searchExports,
+      '../hooks/useBoxSearchResults': resultsExports,
       './BoxSearchFilterControl': {
         default: loadComponent('BoxSearchFilterControl', {
           'react/jsx-runtime': runtime,
@@ -449,6 +469,7 @@ test('phone QR search retains input focus through fresh parent callbacks and col
   h.render();
   assert.equal(h.document.activeElement, h.close);
   h.input.focus();
+  h.input.props.onFocus();
   h.type('BOX');
   assert.equal(h.input.props.value, 'BOX');
   assert.equal(h.requests, 1);
