@@ -174,6 +174,13 @@ line offers "Ajouter" while it is shown (December 31, 2026; rules in
   middle columns and the "Ajouter" text button at the right, whose accessible
   name gives the full dates. `formatDayRange` drops the repeated month and
   year of the first date in French and English, and of the second in Japanese.
+- **Reconstructed movements.** `buildBoxDetailsRows` gives a
+  `historical_transition` row a `dateRange` (`historyWeekInterval` of both
+  observations) and `estimatedDate`; the row shows `DayRange` with the
+  `historyBetweenRecords` sentence in `sr-only`, and "date estimée"
+  (`historyEstimatedDate`) after "Déplacement" on every layout. `DayRange`
+  (`.range`, `contain: inline-size`) keeps every day range, gaps included,
+  out of the Date column's intrinsic width and wraps only between its dates.
 - **Button.** `BoxInsights` renders it after the tablist, in the same tab
   line (`.tabBar` size container, `.tabLine`), as a `secondary-button` at
   `--control-height-base` with the `plus` icon and "Ajouter". One choice opens

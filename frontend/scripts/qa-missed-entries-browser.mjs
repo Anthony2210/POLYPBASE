@@ -322,6 +322,9 @@ test('an Admin on desktop sees one row per run of missed weeks', async () => {
   await page.getByRole('tab', { name: 'Graphique' }).click();
   assert.equal(await addMissed().count(), 0);
   await page.getByRole('tab', { name: 'Détails' }).click();
+  await page
+    .getByRole('tab', { name: 'Détails' })
+    .evaluate((node) => node.scrollIntoView({ block: 'start' }));
   await addMissed().click();
   assert.deepEqual(await page.getByRole('menuitem').allTextContents(), [
     'Relevé oublié',
@@ -554,3 +557,106 @@ test('a viewer sees no missed week and no button', async () => {
   assert.equal(box.can_insert_movement, false);
   await signed.page.context().close();
 });
+
+/** A synthetic reconstructed movement added to the box history answer. */
+const reconstructed = (from, to) => {
+  const observation = ([year, week, start]) => ({
+    reading_id: 990000 + week,
+    biological_measurement_id: 990000 + week,
+    iso_year: year,
+    iso_week: week,
+    week_start: start,
+    environment_temperature_c: '15',
+    association_status: 'confirmed',
+    sources: [],
+  });
+  return {
+    id: `historical-transition:qa-${from[1]}`,
+    box_id: 0,
+    status: 'established',
+    from_environment_c: '15',
+    to_environment_c: '10',
+    from_thermal_zone: { id: 990001, name: 'Étuve 15 °C' },
+    to_thermal_zone: { id: 990002, name: 'Étuve 10 °C' },
+    origin_observation: observation(from),
+    destination_observation: observation(to),
+    representation: { kind: 'location_periods' },
+    blockers: [],
+    planner_candidate_ids: [],
+    adds_location_history: true,
+  };
+};
+
+async function injectReconstructed(target, transitions) {
+  await target.route(/\/api\/boxes\/\d+\/history\/(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.historical_transitions = [
+      ...(json.historical_transitions ?? []),
+      ...transitions,
+    ];
+    await route.fulfill({ response, json });
+  });
+}
+
+/** Width of the Date column, and whether any date cell overflows it. */
+const dateColumn = (target) =>
+  target.evaluate(() => {
+    const table = document.querySelector('[role="table"]');
+    const cells = [...table.querySelectorAll('[role="row"] > :first-child')];
+    return {
+      width: Math.round(cells[0].getBoundingClientRect().width),
+      overflow: cells.some((cell) => cell.scrollWidth > cell.clientWidth + 1),
+      tableOverflow: table.scrollWidth > table.clientWidth + 1,
+    };
+  });
+
+for (const [name, device] of [
+  ['desktop', desktop],
+  ['tablet', tablet],
+  ['phone', phone],
+]) {
+  test(`on ${name}, a long reconstructed range keeps the Date column`, async () => {
+    // A reader: no missed weeks, whose ranges would already widen the column.
+    const signed = await signIn(users.viewer, device);
+    const records = signed.page.locator('[role="row"][data-kind="record"]');
+    await openDetails(signed.page);
+    await records.first().waitFor();
+    const before = await dateColumn(signed.page);
+
+    await injectReconstructed(signed.page, [
+      reconstructed([2026, 53, '2026-12-28'], [2027, 1, '2027-01-04']),
+      reconstructed([2026, 33, '2026-08-10'], [2026, 34, '2026-08-17']),
+    ]);
+    await openDetails(signed.page);
+    const moves = signed.page.locator('[role="row"][data-kind="move"]', {
+      hasText: 'date estimée',
+    });
+    await moves.first().waitFor();
+    assert.equal(await moves.count(), 2);
+    assert.match(
+      await moves.first().textContent(),
+      /^28 déc\. 2026 au 10 janv\. 2027/,
+    );
+    assert.equal(
+      await signed.page.getByText('Déplacement historique reconstruit').count(),
+      0,
+    );
+    // The sentence stays for screen readers.
+    await signed.page
+      .getByText('Réalisé entre les relevés des semaines 33 et 34 de 2026.')
+      .waitFor({ state: 'attached' });
+    const after = await dateColumn(signed.page);
+    if (name !== 'phone') assert.equal(after.width, before.width);
+    assert.equal(after.overflow, false);
+    assert.equal(after.tableOverflow, false);
+    await assertNoOverflow(signed.page);
+    if (name === 'desktop') {
+      await moves
+        .nth(1)
+        .evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      await capture('details-reconstructed', signed.page);
+    }
+    await signed.page.context().close();
+  });
+}

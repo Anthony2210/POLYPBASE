@@ -264,6 +264,17 @@ week is left to the weekly record form. The rows follow the date order, take
 pagination slots, are not counted as shown records, and disappear while a
 search or any filter (event, author, year) is active.
 
+A reconstructed historical movement, known only between the records of two
+weeks, shows in the Details date column the range from the Monday of the first
+week to the Sunday of the last ("10 au 23 août 2026", across months and years
+too); no single day is invented. "Déplacement" carries a small grey "date
+estimée" with the route below it, in place of "Déplacement historique
+reconstruit". Screen readers still read the full "Réalisé entre les relevés
+des semaines …" sentence. Row order, the year filter and search are unchanged
+(search never read the date or that label). Day ranges, these and the
+missing weeks' alike, never widen the Date column: past its width they wrap
+between their two dates. The chart, exports and Emplacements are unchanged.
+
 "Ajouter" with a plus sits on the box page's tab line, at the right and outside
 the tablist, only while the Details tab is shown. Its menu offers "Relevé
 oublié" when a week can be filled and "Déplacement oublié" when

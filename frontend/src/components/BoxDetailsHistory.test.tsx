@@ -944,3 +944,101 @@ describe('box details history', () => {
     expect(screen.queryByText('Technical period boundary')).toBeNull();
   });
 });
+
+describe('reconstructed movements in Details', () => {
+  const observation = (year: number, week: number, start: string) => ({
+    reading_id: week,
+    biological_measurement_id: week,
+    iso_year: year,
+    iso_week: week,
+    week_start: start,
+    environment_temperature_c: '15',
+    association_status: 'confirmed',
+    sources: [],
+  });
+  const transition = (
+    from: [number, number, string],
+    to: [number, number, string],
+  ) => ({
+    id: `historical-transition:${from[1]}`,
+    box_id: 7,
+    status: 'established' as const,
+    from_environment_c: '15',
+    to_environment_c: '10',
+    from_thermal_zone: { id: 1, name: 'Étuve 15 °C' },
+    to_thermal_zone: { id: 2, name: 'Étuve 10 °C' },
+    origin_observation: observation(...from),
+    destination_observation: observation(...to),
+    representation: { kind: 'location_periods' },
+    blockers: [],
+    planner_candidate_ids: [],
+    adds_location_history: true,
+  });
+  const renderTransitions = (transitions: ReturnType<typeof transition>[]) =>
+    renderHistory({
+      history: {
+        events: [],
+        historicalTransitions: transitions,
+        loading: false,
+        failed: false,
+        retry: vi.fn(),
+      },
+      measurements: [],
+      timeline: [],
+    });
+  const moveRow = () =>
+    displayedRows().find(
+      (row) => row.getAttribute('data-kind') === 'move',
+    ) as HTMLElement;
+
+  it('shows the two weeks as a day range with a small "date estimée"', async () => {
+    renderTransitions([
+      transition([2026, 33, '2026-08-10'], [2026, 34, '2026-08-17']),
+    ]);
+    const row = moveRow();
+    const [date] = within(row).getAllByRole('cell');
+    // Monday of the first week to Sunday of the last.
+    expect(date.firstChild?.textContent).toBe('10 au 23 août 2026');
+    // The full sentence stays for screen readers only.
+    const sentence = within(date).getByText(
+      'Réalisé entre les relevés des semaines 33 et 34 de 2026.',
+    );
+    expect(sentence.className).toBe('sr-only');
+    expect(within(row).getAllByText('date estimée').length).toBeGreaterThan(0);
+    expect(row.textContent).not.toContain('historique reconstruit');
+    expect(row.textContent).toContain('Étuve 15 °C → Étuve 10 °C');
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .some((cell) =>
+          cell
+            .getAttribute('aria-label')
+            ?.startsWith('Déplacement date estimée'),
+        ),
+    ).toBe(true);
+    // Search and the year filter answer as before.
+    await userEvent.type(screen.getByRole('searchbox'), 'Étuve 10');
+    expect(displayedRows()).toHaveLength(1);
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.type(screen.getByRole('searchbox'), 'reconstruit');
+    expect(displayedRows().filter((r) => r.dataset.kind === 'move')).toEqual(
+      [],
+    );
+  });
+
+  it('writes the range across months and across years', () => {
+    renderTransitions([
+      transition([2026, 44, '2026-10-26'], [2026, 45, '2026-11-02']),
+      transition([2026, 53, '2026-12-28'], [2027, 1, '2027-01-04']),
+    ]);
+    const dates = displayedRows()
+      .filter((row) => row.dataset.kind === 'move')
+      .map(
+        (row) => within(row).getAllByRole('cell')[0].firstChild?.textContent,
+      );
+    expect(dates).toEqual([
+      '28 déc. 2026 au 10 janv. 2027',
+      '26 oct. au 8 nov. 2026',
+    ]);
+  });
+});

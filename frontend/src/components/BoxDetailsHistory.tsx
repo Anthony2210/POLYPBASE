@@ -398,7 +398,6 @@ function MissedWeeksRow({
   t: Translator;
   onAdd: AddMissedRecord;
 }) {
-  const range = formatDayRange(gap.start, gap.end);
   const label =
     gap.weeks.length === 1
       ? t('missedWeekNone')
@@ -408,9 +407,7 @@ function MissedWeeksRow({
     // biome-ignore-start lint/a11y/useFocusableInteractive: Only the button inside the static row enters the tab order.
     <div role="row" className={styles.row} data-kind="gap">
       <div role="cell" className={styles.date}>
-        {t('missedWeeksRange')
-          .replace('{start}', range.start)
-          .replace('{end}', range.end)}
+        <DayRange start={gap.start} end={gap.end} t={t} />
       </div>
       <div role="cell" aria-colspan={4} className={styles.gapLabel}>
         {label}
@@ -435,6 +432,38 @@ function MissedWeeksRow({
     </div>
     // biome-ignore-end lint/a11y/useFocusableInteractive: See the missing weeks row above.
     // biome-ignore-end lint/a11y/useSemanticElements: See the missing weeks row above.
+  );
+}
+
+/**
+ * "10 au 23 août 2026": the shared month and year written once. The range
+ * never widens the Date column: past its width it wraps between the dates.
+ */
+function DayRange({
+  start,
+  end,
+  t,
+}: {
+  start: string;
+  end: string;
+  t: Translator;
+}) {
+  const range = formatDayRange(start, end);
+  return (
+    <span className={styles.range}>
+      {t('missedWeeksRange')
+        .split(/(\{start\}|\{end\})/)
+        .map((part, index) =>
+          part === '{start}' || part === '{end}' ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: The template parts never reorder.
+            <span key={index} className={styles.rangeDay}>
+              {part === '{start}' ? range.start : range.end}
+            </span>
+          ) : (
+            part
+          ),
+        )}
+    </span>
   );
 }
 
@@ -497,6 +526,17 @@ function HistoryRow({
               ? formatDisplayDateTime(row.dateTime)
               : formatDisplayDate(row.dateTime)}
           </time>
+        ) : row.dateRange ? (
+          <>
+            <DayRange
+              start={row.dateRange.start}
+              end={row.dateRange.end}
+              t={t}
+            />
+            {row.dateLabel ? (
+              <span className="sr-only"> {row.dateLabel}</span>
+            ) : null}
+          </>
         ) : (
           row.dateLabel
         )}
@@ -512,6 +552,11 @@ function HistoryRow({
                 ? t('subcultureEvent')
                 : null}
           </span>
+          {row.kind === 'move' && row.estimatedDate ? (
+            <small className={styles.estimate}>
+              {t('historyEstimatedDate')}
+            </small>
+          ) : null}
         </span>
       ) : null}
       {record ? (
@@ -623,7 +668,11 @@ function movementAccessibleLabel(
   const lifecycle = isLifecycleTitle(row);
   const title = lifecycle ? row.eventLabel : eventWord;
   const specific =
-    !lifecycle && row.eventLabel !== eventWord ? `${row.eventLabel} ` : '';
+    !lifecycle && row.eventLabel !== eventWord
+      ? `${row.eventLabel} `
+      : row.estimatedDate
+        ? `${t('historyEstimatedDate')} `
+        : '';
   let summary: string;
 
   if (row.observationAnchor) {
@@ -721,7 +770,12 @@ function MovementSummary({
 
   return (
     <>
-      <strong className={styles.summaryEvent}>{title}</strong>
+      <strong className={styles.summaryEvent}>
+        {title}
+        {row.estimatedDate ? (
+          <small className={styles.estimate}>{t('historyEstimatedDate')}</small>
+        ) : null}
+      </strong>
       <span className={styles.summaryDetails}>
         {specificLabel ? `${specificLabel} ` : null}
         {details}

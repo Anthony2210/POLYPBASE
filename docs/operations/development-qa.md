@@ -328,8 +328,11 @@ of 6 January 2027. It passes `frontend/scripts/qa-missed-entries-fixture.py` as 
 optional fifth argument of `visual-baseline-server.py`, which runs it after
 the seed: the fixture plans the synthetic volume box on Mondays and removes
 four of its records to leave a gap. It covers an Admin at 1440 and 1024 px, an
-Admin on tablet and phone, a technician on tablet, and a viewer. Set
-`MISSED_QA_CAPTURES` to a directory outside the repository to save four
+Admin on tablet and phone, a technician on tablet, and a viewer, the
+"Ajouter" button on the tab line at the header buttons' size, and, by adding a
+synthetic reconstructed movement to the history answer, that a long day range
+keeps the Date column on desktop, tablet and phone. Set
+`MISSED_QA_CAPTURES` to a directory outside the repository to save five
 captures; never commit them.
 
 ### Pixel baseline with synthetic data
