@@ -50,7 +50,7 @@ rule applies to all of them at once.
   the end), reusing `Get-PrCheckContexts` and `Get-PrCheckState` so a cancelled
   run followed by a newer run is not shown as a failure. Red CI lines name the
   failed jobs, and any `Do not merge before #N` note in a PR description is
-  surfaced. Local worktrees are listed only when they have uncommitted files,
+  surfaced. Local worktrees are listed only when they have dirty files,
   unpushed commits, a branch without an open PR, a detached `HEAD`, or an
   unreadable checkout, showing counts and branch names only. Pass `-Copy` to
   put the same plain-text summary in the clipboard without colors or local
