@@ -196,7 +196,9 @@ reassigned) and box details edits; the box Journal tab also shows the note of
 a movement correction from its comparison. The projection sends no note for
 other movements or for salinity rows in `details`, so they have no bubble.
 `0` is a note; an empty text is not. The reason of a removed movement and proof
-links stay in the line.
+links stay in the line. A removed movement shows its date in the interface
+format (`formatJournalScalar`) and leaves out an empty reason
+(`auditActionBoxMovementRemovedDetailNoReasonText`); a reason `0` is kept.
 
 - The popover title is "Observation" (`observation`) for the `measurements`
   group and manual salinity or temperature actions, and "Note"
@@ -204,15 +206,21 @@ links stay in the line.
   title and the row's action (`auditJournalNoteOpen`).
 - A changed note shows "Avant" and "Après" (`auditPrevious`, `auditNew`). An
   empty side says `auditValueNotSpecified` in secondary italic text. A
-  before/after pair with the same text shows that text alone. When the note is
-  the only changed detail, the line says "Note modifiée"
-  (`auditJournalNoteChanged`).
+  before/after pair with the same text shows that text alone.
+- A changed note (added, removed, or edited) ends the line with "Observation
+  modifiée" (`auditJournalObservationChanged`) under the Observation title and
+  "Note modifiée" (`auditJournalNoteChanged`) otherwise, alone or after the
+  other changes. Its icon is tinted green (`--color-feedback-success` on
+  `--color-success-soft`) and its name ends with `auditJournalNoteOpenChanged`.
+  An unchanged or first note keeps the neutral icon.
 - From 120 characters, or with a line break, the bubble uses the reading
   variant at `--popover-width-reading`; shorter notes use the compact bubble.
   Long words wrap. Focus, Escape, outside click, and focus return are the
   shared popover rules.
-- When a search term occurs in the note, the icon is highlighted and its name
-  ends with `auditJournalNoteOpenMatch`. The server does not say which field
+- When a search term occurs in the note, the icon keeps a `--color-primary`
+  border, also on a green icon, and its name ends with
+  `auditJournalNoteOpenMatch` (`auditJournalNoteOpenChangedMatch` for a
+  changed note). The server does not say which field
   matched, so the browser compares the search behind the rows shown with the
   same rules as `icontains`: terms split on whitespace, case ignored, accents
   kept.
@@ -220,6 +228,24 @@ links stay in the line.
 The projection is unchanged: a stored note longer than 500 characters, or with
 a control character such as a line break, an `@`, or `://`, is omitted from the
 journal rather than cut, so no journal note is shown as cut.
+
+### Corrected records show only what changed
+
+A correction row carries each changed value as a `{before, after}` pair (from
+`modifications`) and each unchanged value as a plain scalar (from `valeurs`);
+the box Journal tab adds the `comparison` pairs. For
+`biological_measurement_corrected` and `box_movement_corrected`, `JournalRow`
+keeps only the known changes in the line, on all three screens:
+
+- a pair whose sides differ (strict comparison, so `3 → 0` and `0 → empty`
+  stay distinct), or a count whose `_estime` flag changed, even when both
+  counts are equal or the count has no pair;
+- the changed note, as "Observation modifiée" or "Note modifiée".
+
+Equal comparison pairs and scalars are left out. A correction with no known
+change (older rows) keeps every value, so the line is never empty and never
+claims that nothing changed. Entered, initial, CSV, and reassigned records keep
+all their values. The location stays at the start of the line.
 
 ## Legacy adapter and migration
 
