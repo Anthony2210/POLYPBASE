@@ -83,6 +83,11 @@ export const probes = {
     en: 'The probes are no longer sending data.',
     ja: 'センサーからのデータ送信が止まっています。',
   },
+  probeOmittedSeries: {
+    fr: 'Séries non affichées : {count}',
+    en: 'Series not shown: {count}',
+    ja: '非表示の系列：{count}',
+  },
   probePeriodCustom: {
     fr: 'Dates précises',
     en: 'Exact dates',
