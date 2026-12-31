@@ -41,7 +41,9 @@ function hasBuiltRule(layer, selector, property, value) {
       rule.selectors.some(
         (candidate) =>
           /^:where\(\._root_[\w-]+\)/.test(candidate) &&
-          candidate.replace(/^:where\(\._root_[\w-]+\) ?/, '') === selector,
+          candidate
+            .replace(/^:where\(\._root_[\w-]+\) ?/, '')
+            .replace(/,\s*/g, ',') === selector,
       ) &&
       rule.declarations[property] === value,
   );
@@ -57,9 +59,9 @@ for (const [label, layer, selector, property, value] of [
     'var(--color-danger)',
   ],
   [
-    'tooltip stacking',
+    'shared reading label stacking',
     'components',
-    '.bio-trend-tooltip',
+    ':is(.bio-trend-tooltip,.probe-series-reading-label)',
     'z-index',
     'var(--z-popover)',
   ],
@@ -92,11 +94,11 @@ for (const [label, layer, selector, property, value] of [
     'pan-y',
   ],
   [
-    'probe tooltip stacking',
+    'shared reading label placement',
     'components',
-    '.probe-series-tooltip',
-    'z-index',
-    '2',
+    ':is(.bio-trend-tooltip,.probe-series-reading-label)',
+    'position',
+    'fixed',
   ],
   [
     'zero-specificity probe state',

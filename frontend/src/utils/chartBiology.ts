@@ -385,6 +385,7 @@ export function watchChartReadingLabel(
   svg: SVGSVGElement,
   panel: HTMLElement,
   anchor: { x: number; plotTop: number; axisBottom: number },
+  { keepFullWhenSameHeight = false, observePanel = false } = {},
 ) {
   const inset = 4;
   const screenInset = 8;
@@ -463,6 +464,7 @@ export function watchChartReadingLabel(
         ? lastMode
         : undefined;
     delete panel.dataset.readingPlacement;
+    delete panel.dataset.readingFullFallback;
     const fullSize = panel.getBoundingClientRect();
     const options = { inset, screenInset, previous } as const;
     let placement = placeChartReadingLabel(
@@ -473,9 +475,13 @@ export function watchChartReadingLabel(
     );
     if (placement.mode === 'compact') {
       panel.dataset.readingPlacement = 'compact';
+      const compactSize = panel.getBoundingClientRect();
+      const keepFull =
+        keepFullWhenSameHeight && fullSize.height <= compactSize.height;
+      if (keepFull) panel.dataset.readingFullFallback = '';
       placement = placeChartReadingLabel(projected.x, bounds, fullSize, {
         ...options,
-        compactPanel: panel.getBoundingClientRect(),
+        compactPanel: keepFull ? fullSize : compactSize,
       });
     }
     panel.dataset.readingPlacement = placement.mode;
@@ -489,6 +495,17 @@ export function watchChartReadingLabel(
   const observer = new ResizeObserver(update);
   observer.observe(canvas);
   observer.observe(svg);
+  // Wrapping and font changes can resize the label without resizing the chart.
+  // Defer this observation because compact placement can resize the label again.
+  let panelFrame: number | undefined;
+  const panelObserver =
+    observePanel && view
+      ? new ResizeObserver(() => {
+          if (panelFrame !== undefined) view.cancelAnimationFrame(panelFrame);
+          panelFrame = view.requestAnimationFrame(update);
+        })
+      : undefined;
+  panelObserver?.observe(panel);
   const onScroll = (event: Event) => {
     if (event.target !== panel) update();
   };
@@ -499,6 +516,8 @@ export function watchChartReadingLabel(
   return () => {
     delete canvas.dataset.readingPlacement;
     observer.disconnect();
+    panelObserver?.disconnect();
+    if (panelFrame !== undefined) view?.cancelAnimationFrame(panelFrame);
     view?.removeEventListener('scroll', onScroll, true);
     view?.removeEventListener('resize', update);
     viewport?.removeEventListener('scroll', update);

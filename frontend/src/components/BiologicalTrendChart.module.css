@@ -12,6 +12,10 @@
 }
 
 @layer components {
+  .root {
+    composes: root from "./ChartReadingLabel.module.css";
+  }
+
   :where(.root):global(.bio-trend) {
     position: relative;
     display: grid;
@@ -555,32 +559,6 @@
     text-anchor: middle;
   }
 
-  :where(.root):global(.bio-trend-tooltip) {
-    position: fixed;
-    z-index: var(--z-popover);
-    display: grid;
-    box-sizing: border-box;
-    width: max-content;
-    max-width: min(28rem, var(--chart-tooltip-available-width, 100%));
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-1-5) var(--space-2);
-    gap: var(--space-half);
-    align-content: start;
-    visibility: hidden;
-    color: var(--color-ink);
-    font-family: var(--font-body);
-    font-size: var(--font-size-ui-078);
-    line-height: var(--line-height-compact-relaxed);
-    overflow-wrap: anywhere;
-    font-variant-numeric: tabular-nums;
-    background: var(--color-surface);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-card-hover);
-    pointer-events: none;
-  }
-
   :where(.root):global(.bio-trend-tooltip) :global(.bio-trend-reading-primary),
   :where(.root):global(.bio-trend-tooltip)
     :global(.bio-trend-reading-secondary) {
@@ -609,18 +587,8 @@
     display: none;
   }
 
-  :where(.root):global(.bio-trend-tooltip) :global(.bio-trend-reading-title) {
-    color: var(--color-ink);
-    font-weight: var(--font-weight-bold);
-    white-space: nowrap;
-  }
-
   :where(.root):global(.bio-trend-tooltip) :global(.bio-trend-reading-metric) {
     white-space: nowrap;
-  }
-
-  :where(.root):global(.bio-trend-tooltip) :global(.bio-trend-reading-value) {
-    font-weight: var(--font-weight-bold);
   }
 
   :where(.root):global(.bio-trend-tooltip) :global(.bio-trend-reading-unit) {
@@ -646,11 +614,6 @@
   :where(.root):global(.bio-trend-tooltip)
     :global(.bio-trend-reading-metric.is-salinity .bio-trend-reading-value) {
     color: var(--color-ink);
-  }
-
-  :where(.root):global(.bio-trend-tooltip) :global(.chart-temperature-range) {
-    color: var(--color-muted);
-    font-weight: var(--font-weight-regular);
   }
 
   :where(.root):global(.bio-trend-tooltip)
