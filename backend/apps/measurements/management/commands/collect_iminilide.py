@@ -2,7 +2,10 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.measurements.iminilide import IminilideConfigurationError
-from apps.measurements.probe_collection import collect_iminilide, condense_probe_readings
+from apps.measurements.probe_collection import (
+    collect_iminilide,
+    condense_probe_readings,
+)
 
 
 class Command(BaseCommand):
@@ -12,7 +15,9 @@ class Command(BaseCommand):
     )
 
     def add_arguments(self, parser):
-        parser.add_argument("--serial", help="Only collect the probes of this logger serial number.")
+        parser.add_argument(
+            "--serial", help="Only collect the probes of this logger serial number."
+        )
         parser.add_argument(
             "--skip-condense",
             action="store_true",
@@ -22,8 +27,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if settings.DEMO_MODE:
             raise CommandError("Probe collection is disabled in demo mode.")
+        serial = options.get("serial")
         try:
-            result = collect_iminilide(serial=options.get("serial"))
+            result = collect_iminilide(serial=serial)
         except IminilideConfigurationError as error:
             raise CommandError(str(error)) from None
 
@@ -31,7 +37,10 @@ class Command(BaseCommand):
             if probe.error:
                 self.stderr.write(f"{probe.probe_code}: FAILED - {probe.error}")
                 continue
-            details = [f"{probe.created} new", f"{probe.skipped_existing} already stored"]
+            details = [
+                f"{probe.created} new",
+                f"{probe.skipped_existing} already stored",
+            ]
             if probe.missing_values:
                 details.append(f"{probe.missing_values} without value")
             if probe.out_of_range_values:
@@ -46,7 +55,9 @@ class Command(BaseCommand):
         )
 
         if not options["skip_condense"]:
-            condensed = condense_probe_readings()
+            condensed = condense_probe_readings(
+                probe_ids=result.collected_probe_ids if serial is not None else None
+            )
             if condensed.readings_condensed:
                 self.stdout.write(
                     f"Condensed {condensed.readings_condensed} old readings into "
