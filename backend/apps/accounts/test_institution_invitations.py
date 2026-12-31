@@ -901,6 +901,66 @@ class InstitutionInvitationAPITests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["code"], "superuser_cannot_be_responsable")
 
+    def test_new_account_requires_each_name_before_acceptance_writes(self):
+        created = self._create()
+        invitation = InstitutionInvitation.objects.get(
+            pk=created.json()["invitation"]["id"]
+        )
+        audits = AuditLog.objects.filter(organization_id=invitation.organization_id)
+        audit_count = audits.count()
+        payload = {
+            "token": self._extract_token(),
+            "first_name": "Given",
+            "last_name": "Family",
+            "password": VALID_PASSWORD,
+            "city": "Brest",
+        }
+        with at(ISSUED_AT + timedelta(minutes=1)):
+            for field in ("first_name", "last_name"):
+                for invalid in ({}, {field: None}, {field: ""}, {field: " \t\u3000"}):
+                    with self.subTest(field=field, value=invalid):
+                        data = payload.copy()
+                        del data[field]
+                        response = self._client().post(
+                            self.accept_url, data | invalid, format="json"
+                        )
+                        self.assertEqual(response.status_code, 400, response.content)
+                        self.assertEqual(response.json()["code"], "invalid_request")
+                        self.assertEqual(response.json()["errors"], {field: "required"})
+
+        invitation.refresh_from_db()
+        self.assertIsNone(invitation.accepted_at)
+        self.assertEqual(invitation.organization.city, "Tokyo")
+        self.assertFalse(
+            get_user_model().objects.filter(email=invitation.invited_email).exists()
+        )
+        self.assertFalse(
+            OrganizationMembership.objects.filter(
+                organization=invitation.organization
+            ).exists()
+        )
+        self.assertEqual(audits.count(), audit_count)
+
+    def test_existing_account_with_blank_names_accepts_without_changing_them(self):
+        get_user_model().objects.filter(pk=self.org_tech.pk).update(
+            first_name="", last_name=""
+        )
+        self._create(email=self.org_tech.email)
+        with at(ISSUED_AT + timedelta(minutes=1)):
+            response = self._client(self.org_tech).post(
+                self.accept_url,
+                {
+                    "token": self._extract_token(),
+                    "first_name": "Ignored",
+                    "last_name": "Also ignored",
+                },
+                format="json",
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(response.json()["account_created"])
+        self.org_tech.refresh_from_db()
+        self.assertEqual((self.org_tech.first_name, self.org_tech.last_name), ("", ""))
+
     def test_invitee_can_correct_fields_and_time_zone_locks_after_acceptance(self):
         created = self._create(
             name="Initial Lab Name",
@@ -919,6 +979,8 @@ class InstitutionInvitationAPITests(TestCase):
                 {
                     "token": token,
                     "name": self.existing_org.name,
+                    "first_name": "Given",
+                    "last_name": "Family",
                     "password": VALID_PASSWORD,
                 },
                 format="json",
@@ -931,6 +993,8 @@ class InstitutionInvitationAPITests(TestCase):
                 {
                     "token": token,
                     "time_zone": "Mars/Olympus",
+                    "first_name": "Given",
+                    "last_name": "Family",
                     "password": VALID_PASSWORD,
                 },
                 format="json",

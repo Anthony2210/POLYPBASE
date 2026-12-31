@@ -161,9 +161,14 @@ def _format_last_name(value):
     return " ".join(str(value or "").strip().split()).upper()
 
 
-def _validate_optional_person_name(raw, *, field, max_length):
-    if raw is None:
-        return ""
+def _validate_required_person_name(raw, *, field, max_length):
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        raise InstitutionInvitationError(
+            "invalid_request",
+            400,
+            "The request is not valid.",
+            errors={field: "required"},
+        )
     if not isinstance(raw, str):
         raise InstitutionInvitationError(
             "invalid_request",
@@ -824,10 +829,10 @@ def accept_institution_invitation(*, user, data):
         last_name = ""
         password = None
     else:
-        first_name = _validate_optional_person_name(
+        first_name = _validate_required_person_name(
             data.get("first_name"), field="first_name", max_length=first_name_max
         )
-        last_name = _validate_optional_person_name(
+        last_name = _validate_required_person_name(
             data.get("last_name"), field="last_name", max_length=last_name_max
         )
         raw_password = data.get("password")
