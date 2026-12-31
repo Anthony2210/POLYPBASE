@@ -99,7 +99,7 @@ class InstitutionInvitationPostgresConcurrencyTests(TransactionTestCase):
         response.render()
         return response
 
-    def _create_invitation(self, *, name, email):
+    def _create_response(self, *, name, email):
         request = APIRequestFactory().post(
             "/api/institution-invitations/",
             {
@@ -114,9 +114,10 @@ class InstitutionInvitationPostgresConcurrencyTests(TransactionTestCase):
         )
         force_authenticate(request, user=self.holder)
         with patch("apps.accounts.invitations.invitation_now", return_value=ISSUED_AT):
-            response = self._call(
-                InstitutionInvitationListCreateAPIView.as_view(), request
-            )
+            return self._call(InstitutionInvitationListCreateAPIView.as_view(), request)
+
+    def _create_invitation(self, *, name, email):
+        response = self._create_response(name=name, email=email)
         self.assertEqual(response.status_code, 201, response.content)
         token = LINK_PATTERN.search(mail.outbox[-1].body).group(1)
         return (
@@ -190,6 +191,33 @@ class InstitutionInvitationPostgresConcurrencyTests(TransactionTestCase):
             self.assertFalse(second_future.done(), "second request did not block")
             release.set()
             return first_future.result(timeout=30), second_future.result(timeout=30)
+
+    def test_create_rechecks_privilege_when_concurrent_revocation_wins(self):
+        def revoke():
+            call_command(
+                "set_institution_creator_privilege",
+                "--user-id",
+                str(self.holder.pk),
+                "--actor-user-id",
+                str(self.superuser.pk),
+                "--revoke",
+                "--apply",
+                stdout=StringIO(),
+            )
+
+        name = "Revoked During Creation Lab"
+        _, response = self._overlap(
+            revoke,
+            lambda: self._create_response(name=name, email="revoked@example.invalid"),
+            table=get_user_model()._meta.db_table.upper(),
+        )
+        self.assertEqual(response.status_code, 403, response.content)
+        self.assertEqual(
+            response.data["code"], "institution_creator_privilege_required"
+        )
+        self.assertFalse(Organization.objects.filter(name=name).exists())
+        self.assertFalse(InstitutionInvitation.objects.exists())
+        self.assertEqual(mail.outbox, [])
 
     def test_concurrent_accepts_commit_once(self):
         inv_id, org_id, token = self._create_invitation(

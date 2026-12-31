@@ -167,6 +167,7 @@ ACCOUNTS_REQUIRED = {
         "apps.accounts.test_institution_invitation_postgres."
         "InstitutionInvitationPostgresConcurrencyTests." + method
         for method in (
+            "test_create_rechecks_privilege_when_concurrent_revocation_wins",
             "test_concurrent_accepts_commit_once",
             "test_concurrent_accept_then_cancel_keeps_accepted_institution",
             "test_concurrent_cancel_then_accept_deletes_institution_and_refuses_accept",
