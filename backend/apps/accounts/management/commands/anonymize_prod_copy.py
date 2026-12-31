@@ -30,6 +30,11 @@ data and the trigger state back together. SQLite has no per-table trigger
 switch, so on that vendor the groups are only counted as left intact. The
 full field inventory (model.field and the action applied) lives in the same
 guide.
+
+Every stored text, JSON and binary column of every model is classified in
+``apps.accounts.prodcopy_inventory``; a guard test fails on any column that
+is neither anonymized and verified here, deleted with its table, nor kept
+with a written reason.
 """
 
 from itertools import batched
@@ -766,8 +771,9 @@ class Command(BaseCommand):
 
         ``expected`` maps a row (``pk``, the field and its dependencies) to
         the exact value this command generates for that field and row, or is
-        None when the column is cleared. INVARIANT: this list mirrors the
-        inventory in docs/operations/local-prod-copy.md. Columns that
+        None when the column is cleared. INVARIANT: this list mirrors
+        ANONYMIZED_FIELDS in apps.accounts.prodcopy_inventory (a guard test
+        enforces it) and the inventory in docs/operations/local-prod-copy.md. Columns that
         legitimately keep scientific identifiers (for example
         AuditLog.object_id on non-account rows) are deliberately not listed,
         because they are not rewritten. On PostgreSQL the trigger-protected
