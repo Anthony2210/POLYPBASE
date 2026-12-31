@@ -7,7 +7,8 @@ import logging
 import re
 from unittest.mock import patch
 
-from django.contrib.auth import get_user_model
+from django.conf import settings
+from django.contrib.auth import SESSION_KEY, get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -949,6 +950,38 @@ class InstitutionInvitationAPITests(TestCase):
             ).exists()
         )
         self.assertEqual(audits.count(), audit_count)
+
+    def test_new_account_automatic_sign_in_replaces_anonymous_session_key(self):
+        email = "session-recipient@example.invalid"
+        self._create(email=email)
+        client = APIClient(enforce_csrf_checks=True)
+        anonymous_session = client.session
+        old_key = anonymous_session.session_key
+        self.assertTrue(old_key)
+        self.assertNotIn(SESSION_KEY, anonymous_session)
+        self.assertEqual(client.get(self.accept_url).status_code, 200)
+        csrf_token = client.cookies[settings.CSRF_COOKIE_NAME].value
+
+        with at(ISSUED_AT + timedelta(minutes=1)):
+            accepted = client.post(
+                self.accept_url,
+                {
+                    "token": self._extract_token(),
+                    "first_name": "Given",
+                    "last_name": "Family",
+                    "password": VALID_PASSWORD,
+                },
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf_token,
+            )
+        self.assertEqual(accepted.status_code, 200, accepted.content)
+        self.assertTrue(accepted.json()["account_created"])
+        new_key = client.cookies[settings.SESSION_COOKIE_NAME].value
+        self.assertTrue(new_key)
+        self.assertNotEqual(new_key, old_key)
+        self.assertFalse(anonymous_session.exists(old_key))
+        user = get_user_model().objects.get(email=email)
+        self.assertEqual(client.session[SESSION_KEY], str(user.pk))
 
     def test_existing_account_with_blank_names_accepts_without_changing_them(self):
         get_user_model().objects.filter(pk=self.org_tech.pk).update(
