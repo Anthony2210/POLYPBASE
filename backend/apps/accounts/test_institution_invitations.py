@@ -901,6 +901,52 @@ class InstitutionInvitationAPITests(TestCase):
         self.assertTrue(new_membership.is_responsable)
         self.assertTrue(new_membership.is_active)
 
+    def test_recipient_email_matches_case_and_equivalent_unicode_domains(self):
+        canonical = "recipient@xn--caf-dma.example"
+        account = get_user_model().objects.create_user(
+            username="canonical-recipient", email=canonical
+        )
+        client = self._client(account)
+        variants = (
+            "RECIPIENT@XN--CAF-DMA.EXAMPLE",
+            "Recipient@Café.example",
+            "Recipient@Cafe\u0301.example",
+        )
+        for index, address in enumerate(variants):
+            with self.subTest(address=address):
+                created = self._create(
+                    name=f"Canonical Address Lab {index}", email=address
+                )
+                self.assertEqual(created.status_code, 201, created.content)
+                self.assertEqual(
+                    created.json()["invitation"]["invited_email"], canonical
+                )
+                self.assertEqual(mail.outbox[-1].to, [canonical])
+                payload = {"token": self._extract_token()}
+
+                with at(ISSUED_AT + timedelta(minutes=1)):
+                    inspected = client.post(self.inspect_url, payload, format="json")
+                    accepted = client.post(self.accept_url, payload, format="json")
+                self.assertEqual(inspected.status_code, 200, inspected.content)
+                self.assertEqual(
+                    inspected.json()["invitation"]["viewer_state"], "matching_account"
+                )
+                self.assertEqual(accepted.status_code, 200, accepted.content)
+                self.assertFalse(accepted.json()["account_created"])
+                self.assertTrue(
+                    OrganizationMembership.objects.filter(
+                        pk=accepted.json()["membership"]["id"],
+                        user=account,
+                        is_responsable=True,
+                    ).exists()
+                )
+
+        rejected = self._create(
+            name="Unsupported Address Lab", email="récipient@café.example"
+        )
+        self.assertEqual(rejected.status_code, 400, rejected.content)
+        self.assertEqual(rejected.json()["errors"], {"email": "invalid"})
+
     def test_superuser_cannot_accept_responsable_invitation(self):
         self._create(name="Super Block Lab", email=self.superuser.email)
         token = self._extract_token()
