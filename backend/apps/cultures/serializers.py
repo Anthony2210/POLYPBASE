@@ -58,6 +58,7 @@ from apps.organizations.models import Organization
 from apps.organizations.serializers import OrganizationSummarySerializer
 from apps.taxonomy.models import Species, Strain
 from apps.taxonomy.scoping import eligible_strains
+from .observer_photos import observer_photo_urls
 from .polyp_state import (
     current_state_prefetches,
     current_polyp_total,
@@ -193,6 +194,22 @@ class BoxMovementSerializer(serializers.ModelSerializer):
         return serialize_user_identity(obj.user)
 
 
+OBSERVER_PHOTO_URLS_CONTEXT = "observer_photo_urls"
+
+
+def with_observer_photo_urls(context, *, organization, measurements):
+    """Return ``context`` with the box page's batched observer photo URLs."""
+    request = context.get("request")
+    return {
+        **context,
+        OBSERVER_PHOTO_URLS_CONTEXT: observer_photo_urls(
+            viewer=request.user if request else None,
+            organization=organization,
+            measurements=measurements,
+        ),
+    }
+
+
 class BiologicalMeasurementSerializer(serializers.ModelSerializer):
     week_start = serializers.DateField(read_only=True)
     user = serializers.SerializerMethodField()
@@ -206,6 +223,25 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
     edit_restriction = serializers.SerializerMethodField()
     environment_locations = serializers.SerializerMethodField()
     period_temperature = serializers.SerializerMethodField()
+    # Box page only: the field exists only when the serving view puts the
+    # batched ``observer_photo_urls`` map in the context. Exports, sharing,
+    # labels and every other reader of this serializer never contain it.
+    original_observer_photo_url = serializers.SerializerMethodField()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if OBSERVER_PHOTO_URLS_CONTEXT not in self.context:
+            data.pop("original_observer_photo_url", None)
+        return data
+
+    def get_original_observer_photo_url(self, obj):
+        urls = self.context.get(OBSERVER_PHOTO_URLS_CONTEXT)
+        if (
+            not urls
+            or obj.observer_status != BiologicalMeasurement.ObserverStatus.KNOWN
+        ):
+            return None
+        return urls.get(obj.original_observer_id)
 
     def get_period_temperature(self, obj):
         # Serving views attach the computation to the records they serialize;
@@ -237,6 +273,7 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
             "observer_status",
             "original_observer_identity",
             "original_observer_display",
+            "original_observer_photo_url",
             "origin",
             "import_format",
             "imported_by_identity",
@@ -855,6 +892,17 @@ class BoxDetailSerializer(BoxListSerializer):
             obj._period_temperature_readings = readings
         return readings
 
+    def to_representation(self, instance):
+        # The box page reads every detail answer: batch the photo URLs of the
+        # canonical records' observers once per box, for the latest record,
+        # the history and the timeline. Duplicates stay without the field.
+        self.context[OBSERVER_PHOTO_URLS_CONTEXT] = observer_photo_urls(
+            viewer=getattr(self.context.get("request"), "user", None),
+            organization=instance.organization,
+            measurements=self._measurements_with_period_temperatures(instance),
+        )
+        return super().to_representation(instance)
+
     def get_biological_measurements(self, obj):
         readings = self._measurements_with_period_temperatures(obj)
         return BiologicalMeasurementSerializer(
@@ -877,8 +925,13 @@ class BoxDetailSerializer(BoxListSerializer):
         # Duplicates are evidence, never chain records: no period to report.
         for reading in readings:
             reading.period_temperature = None
+        context = {
+            key: value
+            for key, value in self.context.items()
+            if key != OBSERVER_PHOTO_URLS_CONTEXT
+        }
         return BiologicalMeasurementSerializer(
-            readings, many=True, context=self.context
+            readings, many=True, context=context
         ).data
 
     def get_identity_history(self, obj):

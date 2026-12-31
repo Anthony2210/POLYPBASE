@@ -37,6 +37,42 @@
     white-space: pre-wrap;
   }
 
+  /* Reading variant. Public custom properties on the panel:
+     --text-popover-text-indent (wide panels only) and
+     --text-popover-text-max-block-size. */
+  .panel.reading {
+    container: text-popover / inline-size;
+    max-inline-size: min(
+      var(--popover-width-reading),
+      calc(100vw - 2 * var(--space-3))
+    );
+    padding: var(--space-4);
+    font-size: inherit;
+  }
+
+  .panel.reading .heading {
+    align-items: flex-start;
+  }
+
+  .readingText {
+    max-block-size: var(
+      --text-popover-text-max-block-size,
+      var(--popover-text-max-block-size)
+    );
+    margin: var(--space-3) 0 0;
+    overflow-y: auto;
+    line-height: var(--line-height-body);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    overscroll-behavior: contain;
+  }
+
+  @container text-popover (width >= 30rem) {
+    .readingText {
+      padding-inline-start: var(--text-popover-text-indent, 0);
+    }
+  }
+
   .meta {
     margin: var(--space-2) 0 0;
     color: var(--color-ink-soft);

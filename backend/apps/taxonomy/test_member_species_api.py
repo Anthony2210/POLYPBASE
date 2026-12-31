@@ -266,7 +266,8 @@ class MemberSpeciesQueryTests(MemberSpeciesApiBase):
                 "initial_polyp_count": 0,
             }
             with self.subTest(size=size):
-                with self.assertNumQueries(81):
+                # Includes the box detail's two batched observer photo queries.
+                with self.assertNumQueries(83):
                     response = self.client.post(
                         path,
                         payload,

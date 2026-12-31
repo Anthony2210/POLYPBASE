@@ -115,7 +115,12 @@ test('bounding rectangles never overlap across viewport sizes, edges and chart g
 });
 
 // Execute the real hook with controlled DOM measurements and explicit observer delivery.
-function hookHarness({ top = 500, height = 220, align = 'start' } = {}) {
+function hookHarness({
+  top = 500,
+  height = 220,
+  align = 'start',
+  cover = null,
+} = {}) {
   // Node's EventTarget needs object options to remove captured listeners reliably.
   class BrowserEvents extends EventTarget {
     addEventListener(type, listener, options) {
@@ -162,7 +167,13 @@ function hookHarness({ top = 500, height = 220, align = 'start' } = {}) {
   const renderedHeight = () =>
     Math.min(contentHeight, position.maxHeight ?? 776);
   const panel = {
-    getBoundingClientRect: () => ({ width: 720, height: renderedHeight() }),
+    style: {},
+    getBoundingClientRect: () => ({
+      width: cover
+        ? Math.min(Number.parseFloat(panel.style.width), cover.maxWidth)
+        : 720,
+      height: renderedHeight(),
+    }),
     get scrollHeight() {
       return contentHeight - 2;
     },
@@ -174,7 +185,12 @@ function hookHarness({ top = 500, height = 220, align = 'start' } = {}) {
     },
     contains: (target) => target === insidePanel,
   };
-  const refs = [{ current: anchor }, { current: panel }];
+  // useAnchoredPopover's refs in call order: anchor, panel, cover option.
+  const refs = [
+    { current: anchor },
+    { current: panel },
+    { current: undefined },
+  ];
   let refIndex = 0;
   const hooks = {
     useId: () => 'test-popover',
@@ -209,9 +225,24 @@ function hookHarness({ top = 500, height = 220, align = 'start' } = {}) {
       react: hooks,
       '../utils/anchoredPopoverPlacement': placementModule,
     },
-    { document, window, Node, CustomEvent, ResizeObserver },
+    {
+      document,
+      window,
+      Node,
+      CustomEvent,
+      ResizeObserver,
+      getComputedStyle: (element) =>
+        element === panel ? (cover?.panelStyle ?? {}) : cover.targetStyle,
+    },
   );
-  useAnchoredPopover(true, (restoreFocus) => closed.push(restoreFocus), align);
+  // biome-ignore lint/correctness/useHookAtTopLevel: The harness stands in for React and calls the hook directly.
+  useAnchoredPopover(
+    true,
+    (restoreFocus) => closed.push(restoreFocus),
+    align,
+    false,
+    cover ? { cover: () => cover.target } : undefined,
+  );
   cleanup = setup();
   return {
     document,
@@ -340,4 +371,94 @@ test('outside click, Escape focus request, other-popover dismissal and cleanup a
   h.dispatch('polypbase:popover-open', { detail: 'another-popover' });
   assert.equal(h.position, position);
   assert.deepEqual(h.closed, [undefined, true, undefined]);
+});
+
+const cover = (targetTop, maxWidth = 720) => ({
+  maxWidth,
+  target: {
+    getBoundingClientRect: () => ({
+      top: targetTop,
+      bottom: targetTop + 60,
+      left: 600,
+      right: 1200,
+    }),
+  },
+  // A comment block after a 32 px gap and its 1 px separator.
+  targetStyle: {
+    paddingLeft: '32px',
+    borderLeftWidth: '1px',
+    paddingRight: '0px',
+    borderRightWidth: '0px',
+    paddingTop: '0px',
+    borderTopWidth: '0px',
+  },
+  panelStyle: {
+    paddingLeft: '16px',
+    borderLeftWidth: '1px',
+    paddingRight: '16px',
+    borderRightWidth: '1px',
+    paddingTop: '16px',
+    borderTopWidth: '1px',
+  },
+});
+
+test('cover placement opens over the element, takes its width and stays inside the window', () => {
+  const h = hookHarness({ top: 100, height: 200, cover: cover(100) });
+  // Content box 633..1200 (567 px) plus the panel's 17 px insets each side.
+  assert.equal(h.position.width, 601);
+  assert.equal(h.position.left, 616);
+  assert.equal(h.position.top, 83);
+  assert.equal(h.position.visibility, 'visible');
+  h.cleanup();
+
+  const capped = hookHarness({ top: 100, height: 200, cover: cover(100, 400) });
+  assert.equal(capped.position.width, 601, 'the CSS max-width clamps it');
+  assert.equal(capped.position.left, 616);
+  capped.cleanup();
+
+  // Near the bottom of a short window the whole panel moves up into view.
+  const low = hookHarness({ top: 700, height: 300, cover: cover(700) });
+  assert.equal(low.position.top, 800 - 12 - 300);
+  assert.ok(low.position.top + 300 <= 800 - 12);
+  low.cleanup();
+
+  // A panel taller than the window keeps the top margin and scrolls.
+  const tall = hookHarness({ top: 300, height: 1200, cover: cover(300) });
+  assert.equal(tall.position.top, 12);
+  assert.equal(tall.position.maxHeight, 776);
+  tall.cleanup();
+});
+
+test('cover placement keeps the panel inside the window width', () => {
+  const place = placementModule.getCoverPopoverPlacement;
+  assert.deepEqual(
+    {
+      ...place({ left: 1000, top: 40 }, { width: 400, height: 100 }, viewport),
+    },
+    { left: 1280 - 400 - 12, top: 40, maxHeight: 776 },
+  );
+  assert.deepEqual(
+    { ...place({ left: -20, top: -5 }, { width: 400, height: 100 }, viewport) },
+    { left: 12, top: 12, maxHeight: 776 },
+  );
+});
+
+test('without the cover option the panel never gets a width', () => {
+  const h = hookHarness({ top: 500, height: 220 });
+  assert.equal(h.position.width, undefined);
+  h.cleanup();
+});
+
+test('cover placement shifts left when the element would overflow the window', () => {
+  const wide = cover(100);
+  wide.target.getBoundingClientRect = () => ({
+    top: 100,
+    bottom: 160,
+    left: 600,
+    right: 1300,
+  });
+  const h = hookHarness({ top: 100, height: 200, cover: wide });
+  assert.equal(h.position.width, 701);
+  assert.equal(h.position.left, 1280 - 701 - 12);
+  h.cleanup();
 });

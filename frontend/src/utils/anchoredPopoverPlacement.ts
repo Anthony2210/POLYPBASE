@@ -25,3 +25,29 @@ export function getAnchoredPopoverPlacement(
     maxHeight,
   };
 }
+
+/**
+ * Places a panel over an element instead of beside its trigger: the panel
+ * starts at `origin` and keeps its full height inside the viewport, moving up
+ * near the bottom edge and never above the top margin.
+ */
+export function getCoverPopoverPlacement(
+  origin: { left: number; top: number },
+  panel: { width: number; height: number },
+  viewport: { width: number; height: number },
+) {
+  const margin = 12;
+  const maxHeight = Math.max(0, viewport.height - 2 * margin);
+  const height = Math.min(panel.height, maxHeight);
+  return {
+    left: Math.max(
+      margin,
+      Math.min(origin.left, viewport.width - panel.width - margin),
+    ),
+    top: Math.max(
+      margin,
+      Math.min(origin.top, viewport.height - margin - height),
+    ),
+    maxHeight,
+  };
+}

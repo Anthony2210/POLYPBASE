@@ -16,6 +16,28 @@ type TextPopoverTrigger =
   /** A visible text control, named by its own content. */
   | { icon?: never; trigger: { content: ReactNode; className: string } };
 
+export type TextPopoverOptions = {
+  /**
+   * Visible heading content beside the close button, such as an author and a
+   * date. The label then stays the dialog's accessible name only.
+   */
+  header?: ReactNode;
+  /** Opens over this element and takes its width (see useAnchoredPopover). */
+  cover?: () => HTMLElement | null;
+  /**
+   * `reading`: body-size text that scrolls inside the panel past
+   * --text-popover-text-max-block-size, with the header kept visible.
+   */
+  variant?: 'note' | 'reading';
+  /** Owner class on the portaled panel, for its documented custom properties. */
+  panelClassName?: string;
+};
+
+/**
+ * A small dialog with a text, anchored to its trigger. Without options it is
+ * the compact note bubble; `TextPopoverOptions` add a custom header, cover
+ * placement and a scrolling reading text.
+ */
 export function TextPopover({
   label,
   closeLabel,
@@ -23,27 +45,60 @@ export function TextPopover({
   meta,
   icon,
   trigger: textTrigger,
+  header,
+  cover,
+  variant = 'note',
+  panelClassName,
 }: {
   label: string;
   closeLabel: string;
   text: string;
   /** A secondary line below the text, such as its author and date. */
   meta?: string;
-} & TextPopoverTrigger) {
+} & TextPopoverTrigger &
+  TextPopoverOptions) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isTextScrollable, setIsTextScrollable] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const textRef = useRef<HTMLParagraphElement | null>(null);
   const close = useCallback((restoreFocus = false) => {
     setIsOpen(false);
     if (restoreFocus) trigger.current?.focus({ preventScroll: true });
   }, []);
   const { anchorRef, panelRef, position, id } =
-    useAnchoredPopover<HTMLButtonElement>(isOpen, close, 'end');
+    useAnchoredPopover<HTMLButtonElement>(isOpen, close, 'end', false, {
+      cover,
+    });
   const descriptionId = `${id}-text`;
+  const isReading = variant === 'reading';
 
   useLayoutEffect(() => {
     if (isOpen && position.visibility === 'visible')
       panelRef.current?.focus({ preventScroll: true });
   }, [isOpen, panelRef, position.visibility]);
+
+  // A scrolling text is a keyboard stop, so it can scroll without a pointer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A new text must be measured again.
+  useLayoutEffect(() => {
+    const node = textRef.current;
+    if (!isOpen || !isReading || !node) return;
+    const measure = () =>
+      setIsTextScrollable(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isOpen, isReading, text]);
+
+  const panelClass = [
+    'anchored-popover',
+    styles.panel,
+    isReading ? styles.reading : null,
+    panelClassName,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <>
@@ -67,7 +122,7 @@ export function TextPopover({
         ? createPortal(
             <div
               id={id}
-              className={`anchored-popover ${styles.panel}`}
+              className={panelClass}
               ref={panelRef}
               style={position}
               role="dialog"
@@ -83,7 +138,7 @@ export function TextPopover({
               }}
             >
               <div className={styles.heading}>
-                <strong>{label}</strong>
+                {header ?? <strong>{label}</strong>}
                 <button
                   type="button"
                   className={styles.iconButton}
@@ -93,7 +148,12 @@ export function TextPopover({
                   <X size={16} aria-hidden="true" />
                 </button>
               </div>
-              <p id={descriptionId} className={styles.text}>
+              <p
+                id={descriptionId}
+                ref={textRef}
+                className={isReading ? styles.readingText : styles.text}
+                tabIndex={isReading && isTextScrollable ? 0 : undefined}
+              >
                 {text}
               </p>
               {meta ? <p className={styles.meta}>{meta}</p> : null}

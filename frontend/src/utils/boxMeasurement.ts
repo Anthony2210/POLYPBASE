@@ -1,6 +1,6 @@
 import type { BiologicalMeasurement } from '../types';
 import { parseIsoCalendarDate } from './dateFormat';
-import { formatReadableUserIdentity } from './userIdentity';
+import { formatReadableUserIdentity, getUserInitials } from './userIdentity';
 
 export type MeasurementEditorMode = 'create' | 'edit' | 'locked' | 'read_only';
 
@@ -137,4 +137,48 @@ export function getMeasurementAuthor(
       ? measurement.original_observer_identity
       : null;
   return formatReadableUserIdentity(identity) || null;
+}
+
+/**
+ * Whether a comment needs to be seen before this week's record: the box has
+ * no record for the reference week yet, and the comment belongs to a record
+ * of the week just before. Weeks are the ISO weeks of the page's calendar
+ * date, whatever the planned weekday. Every other case returns false.
+ */
+export function isCommentFromPreviousWeek(input: {
+  referenceDate: string | null | undefined;
+  weeklyMeasurement: BiologicalMeasurement | null;
+  commentRecord: BiologicalMeasurement | null | undefined;
+}): boolean {
+  const { referenceDate, weeklyMeasurement, commentRecord } = input;
+  if (weeklyMeasurement || !commentRecord) return false;
+  const weekStart = parseIsoCalendarDate(getIsoWeekStart(referenceDate));
+  if (!weekStart) return false;
+  weekStart.setUTCDate(weekStart.getUTCDate() - 7);
+  return (
+    getIsoWeekStart(commentRecord.measured_on) ===
+    weekStart.toISOString().slice(0, 10)
+  );
+}
+
+export type MeasurementAuthorBadge = {
+  /** Readable name, as getMeasurementAuthor gives it. */
+  name: string;
+  initials: string;
+  /** Photo the server allows for this observer; null shows the initials. */
+  photoUrl: string | null;
+};
+
+/** The record's author with what its badge needs; null when unknown. */
+export function getMeasurementAuthorBadge(
+  measurement: BiologicalMeasurement | null | undefined,
+): MeasurementAuthorBadge | null {
+  if (!measurement) return null;
+  const name = getMeasurementAuthor(measurement);
+  if (!name) return null;
+  return {
+    name,
+    initials: getUserInitials(measurement.original_observer_identity),
+    photoUrl: measurement.original_observer_photo_url ?? null,
+  };
 }

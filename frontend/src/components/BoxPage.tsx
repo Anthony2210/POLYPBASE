@@ -101,9 +101,10 @@ import {
   findMeasurementForWeek,
   formatMeasurementCount,
   getMeasurementEditorMode,
-  getMeasurementAuthor,
+  getMeasurementAuthorBadge,
   getMeasurementErrorCode,
   getMeasurementFormValues,
+  isCommentFromPreviousWeek,
   isMeasurementEditWindowExpired,
   isMeasurementPayloadUnchanged,
   isMeasurementWeekConflict,
@@ -681,7 +682,25 @@ export default function BoxPage({
   // Without a comment, the card says nothing once the whole history is
   // known; a partial history keeps the no-comment text, which is not certain.
   const isHistoryComplete = 'biological_measurements' in box;
-  const showsComment = Boolean(lastComment) || !isHistoryComplete;
+  // The card always says who made the record. Without a comment, its known
+  // author stands alone after the separator; a partial history keeps the
+  // no-comment text and names the author after the date.
+  const summaryAuthor = getMeasurementAuthorBadge(summaryRecord);
+  const showsComment =
+    Boolean(lastComment) || !isHistoryComplete || Boolean(summaryAuthor);
+  const headingAuthor =
+    lastComment?.isFromSummaryRecord || (!lastComment && isHistoryComplete)
+      ? null
+      : summaryAuthor;
+  // A comment of the week just before must be seen before this week's
+  // record: once the record of the week exists, the card is unchanged.
+  const isRecentComment =
+    isHistoryComplete &&
+    isCommentFromPreviousWeek({
+      referenceDate: measurementReferenceDate,
+      weeklyMeasurement,
+      commentRecord: lastComment?.record,
+    });
   const qr =
     !['inactive', 'transferred'].includes(box.status) && 'qr_image_url' in box
       ? { imageUrl: getBoxQrImageUrl(box), scanUrl: getBoxScanUrl(box) }
@@ -1157,7 +1176,7 @@ export default function BoxPage({
       >
         {showWeeklyMeasurementSummary || (!weeklyMeasurement && isBoxActive) ? (
           <section
-            className={`last-reading-card${showWeeklyMeasurementSummary ? ' measurement-summary measurement-module' : ''}${showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? ' has-edit-capability' : ''}`}
+            className={`last-reading-card${showWeeklyMeasurementSummary ? ' measurement-summary measurement-module' : ''}${showWeeklyMeasurementSummary && weeklyMeasurement?.can_edit ? ' has-edit-capability' : ''}${isRecentComment ? ' is-recent-comment' : ''}`}
             data-layout={
               isDesktopApp ? 'desktop' : isPhoneLayout ? 'phone' : undefined
             }
@@ -1167,10 +1186,14 @@ export default function BoxPage({
             >
               <div className="last-reading-heading">
                 <h2>{t('lastMeasurement')}</h2>
-                <span>
-                  {formatDisplayCalendarDate(summaryRecord?.measured_on) ??
-                    t('noDate')}
-                </span>
+                <LastReadingDate
+                  date={
+                    formatDisplayCalendarDate(summaryRecord?.measured_on) ??
+                    t('noDate')
+                  }
+                  author={headingAuthor?.name ?? null}
+                  template={t('familyHeaderPair')}
+                />
               </div>
               <div className="last-reading-counts">
                 <LastReadingCount
@@ -1202,9 +1225,15 @@ export default function BoxPage({
                             formatDisplayCalendarDate(
                               lastComment.record.measured_on,
                             ) ?? t('noDate'),
-                          author: getMeasurementAuthor(lastComment.record),
+                          author: getMeasurementAuthorBadge(lastComment.record),
                         }
                       : null
+                  }
+                  recordAuthor={isHistoryComplete ? summaryAuthor : null}
+                  screenReaderNote={
+                    isRecentComment
+                      ? t('boxLastReadingPreviousComment')
+                      : undefined
                   }
                   t={t}
                 />
@@ -1997,6 +2026,38 @@ function LastReadingCount({
       <strong>{formatMeasurementCount(value)}</strong>
       {after ? <span>{after}</span> : null}
     </p>
+  );
+}
+
+/**
+ * The shown record's date, then its author when the comment block does not
+ * name them: "24 nov. 2026, Camille MARTIN", through the shared pair copy
+ * (date first, then name). Only the name shortens.
+ */
+function LastReadingDate({
+  date,
+  author,
+  template,
+}: {
+  date: string;
+  author: string | null;
+  template: string;
+}) {
+  if (!author) return <span>{date}</span>;
+  return (
+    <span className="last-reading-date">
+      {template.split(/(\{first\}|\{second\})/).map((part, index) => {
+        const key = `${index}-${part}`;
+        if (part === '{second}')
+          return (
+            <span key={key} className="last-reading-author" title={author}>
+              {author}
+            </span>
+          );
+        if (part === '{first}') return <span key={key}>{date}</span>;
+        return part ? <span key={key}>{part}</span> : null;
+      })}
+    </span>
   );
 }
 

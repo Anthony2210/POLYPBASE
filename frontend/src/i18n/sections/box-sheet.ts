@@ -234,6 +234,11 @@ export const boxSheet = {
     en: '{count} polyp',
     ja: 'ポリプ{count}個',
   },
+  boxLastReadingPreviousComment: {
+    fr: 'Observation du relevé précédent',
+    en: 'Observation from the previous record',
+    ja: '前回の測定記録の観察記録',
+  },
   boxModificationsEmpty: {
     fr: 'Aucune modification pour cette boîte.',
     en: 'No changes for this box.',

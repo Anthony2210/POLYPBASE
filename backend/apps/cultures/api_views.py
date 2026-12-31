@@ -140,6 +140,7 @@ from .serializers import (
     SubcultureCodePreviewQuerySerializer,
     SubcultureCreateSerializer,
     SubcultureEventSerializer,
+    with_observer_photo_urls,
     THERMAL_ZONE_DUPLICATE_NAME_MESSAGE,
     LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE,
     LocationBlockLocationsSerializer,
@@ -2624,7 +2625,11 @@ class BoxMeasurementListCreateAPIView(generics.GenericAPIView):
         return Response(
             BiologicalMeasurementSerializer(
                 measurement,
-                context={"request": request},
+                context=with_observer_photo_urls(
+                    {"request": request},
+                    organization=measurement.box.organization,
+                    measurements=[measurement],
+                ),
             ).data,
             status=status.HTTP_201_CREATED,
         )
@@ -2663,7 +2668,11 @@ class BoxMeasurementDetailAPIView(generics.GenericAPIView):
         return Response(
             BiologicalMeasurementSerializer(
                 measurement,
-                context={"request": request},
+                context=with_observer_photo_urls(
+                    {"request": request},
+                    organization=measurement.box.organization,
+                    measurements=[measurement],
+                ),
             ).data
         )
 
