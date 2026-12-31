@@ -1,5 +1,6 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -246,6 +247,36 @@ describe('MissedRecordDialog', () => {
     expect(date.value).toBe('2026-12-08');
     expect(date.min).toBe('2026-12-07');
     expect(date.max).toBe('2026-12-13');
+    // A filled date never takes the first focus: Polyps is left to fill.
+    expect(document.activeElement).toBe(count('Polypes'));
+  });
+
+  it('focuses an empty date first', () => {
+    renderDialog({ weeks: [] });
+    const date = field('Date') as HTMLInputElement;
+    expect(date.value).toBe('');
+    expect(document.activeElement).toBe(date);
+  });
+
+  it('gives the focus to a refused date, in the browser and from the server', async () => {
+    const onCreate = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(400, '', { measured_on: ['Synthetic refusal.'] }),
+      );
+    renderDialog({ onCreate });
+    const date = field('Date') as HTMLInputElement;
+    await userEvent.type(count('Polypes'), '3');
+    await userEvent.type(count('Éphyrules'), '1');
+    // Outside the gap: refused before sending.
+    fireEvent.change(date, { target: { value: '2026-12-20' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(date);
+    fireEvent.change(date, { target: { value: '2026-12-09' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(date.getAttribute('aria-invalid')).toBe('true'));
     expect(document.activeElement).toBe(date);
   });
 
@@ -476,6 +507,23 @@ describe('MissedMovementDialog', () => {
     if (note) await userEvent.type(screen.getByLabelText('Note'), note);
   }
 
+  it('focuses the empty date first, and a refused date again', async () => {
+    const onInsert = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(400, '', { code: 'movement_before_creation' }),
+      );
+    renderDialog({ onInsert });
+    const date = screen.getByLabelText('Date') as HTMLInputElement;
+    expect(date.value).toBe('');
+    expect(document.activeElement).toBe(date);
+    await fill('2026-11-03', fifteen.name);
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(onInsert).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(document.activeElement).toBe(date));
+    expect(date.getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('sends the day only with the box revision', async () => {
     const props = renderDialog();
     await fill('2026-11-03', fifteen.name, 'Oubli de novembre');
@@ -521,6 +569,10 @@ describe('MissedMovementDialog', () => {
     expect(
       screen.getByRole('dialog', { name: 'Ajouter un déplacement' }),
     ).toBeTruthy();
+    // Back on the form, the filled date stays unfocused.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('Destination')),
+    );
     expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe(
       '2026-11-03',
     );

@@ -184,7 +184,10 @@ line offers "Ajouter" while it is shown (December 31, 2026; rules in
   dialog classes with `MissedEntryDialog.module.css` and
   `--dialog-width-missed-entry` (520 px); under 22rem the fields stack. The
   record dialog saves with the tablet hold-to-save button off desktop. Focus
-  starts on the date, returns to the button that opened the dialog on cancel,
+  starts on the first field left to fill: Polyps when the record date is
+  prefilled, Destination when a movement date is, the date when it is empty.
+  A refused date takes the focus, and "Annuler" from "Avancer" goes back to
+  Destination. Focus returns to the button that opened the dialog on cancel,
   and to the selected tab after a save, with a polite "Relevé ajouté.",
   "Déplacement ajouté." or "Date du déplacement avancée." status. The open request keeps the server's day, so the
   refetch after a save does not unmount the dialog.
@@ -223,7 +226,7 @@ A species already used by the institution offers the same actions with or withou
 ## Visual patterns to reuse
 
 - Entity page: back navigation, a type label, a clear title, and actions at the same level. On Espèces, Boîte, or Emplacement detail pages, do not repeat the section header in the detail view.
-- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Open movement correction and removal from the movement history, in compact box dialogs (`--dialog-width-movement`) with compact `StatusTimeline` bars. Missed records and movements use the same shell at `--dialog-width-missed-entry`.
+- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. A prefilled date never takes the initial focus, because the browser selects its day as if it were wrong: focus the first field left to fill, or the date when it is empty; a refused date takes the focus. Open movement correction and removal from the movement history, in compact box dialogs (`--dialog-width-movement`) with compact `StatusTimeline` bars. Missed records and movements use the same shell at `--dialog-width-missed-entry`.
 - Operational table: align values and dates, keep rows compact, and keep the action menu stable. A `BoxTrackingPreview` fetches data only when opened and remains accessible by keyboard focus.
 - Charts: make zero visible, distinguish missing data from breaks, and never present interpolation as an observation. Hover, focus, and touch must provide the same information.
 - Start from the [components and CSS organization](../../frontend/src/styles/README.md), tokens, and existing screens. Do not add a variant simply because a screen is isolated. Check large and small layouts, translated labels, keyboard navigation, and visible focus.

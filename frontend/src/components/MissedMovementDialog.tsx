@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import type { TranslationKey, Translator } from '../i18n';
 import type {
@@ -96,11 +96,33 @@ export default function MissedMovementDialog({
   const busy = useRef(false);
   const mounted = useRef(false);
   const dateRef = useRef<HTMLInputElement>(null);
+  const destinationRef = useRef<HTMLSelectElement>(null);
+  // A filled date never takes the first focus: the browser would select its
+  // day as if it were wrong. Destination is the first field left to fill.
+  const [initialFocusRef] = useState(() => (day ? destinationRef : dateRef));
   const { dialogRef } = useDialogFocusTrap<HTMLElement>({
     isOpen: true,
     onClose: () => (advance ? backToForm() : close()),
-    initialFocusRef: dateRef,
+    initialFocusRef,
   });
+  // A refused date takes the focus, once the form is enabled again.
+  const [dateRefusals, setDateRefusals] = useState(0);
+  useEffect(() => {
+    if (dateRefusals) dateRef.current?.focus();
+  }, [dateRefusals]);
+  function refuse(found: Notice | null) {
+    setNotice(found);
+    if (found?.field === 'date') setDateRefusals((count) => count + 1);
+  }
+  // Back on the form, whose date is filled: the destination takes the focus
+  // once the form is shown again.
+  const [formReturns, setFormReturns] = useState(0);
+  useEffect(() => {
+    if (formReturns) destinationRef.current?.focus();
+  }, [formReturns]);
+  function focusForm() {
+    setFormReturns((count) => count + 1);
+  }
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -150,9 +172,7 @@ export default function MissedMovementDialog({
     if (busy.current) return;
     setAdvance(null);
     setNotice(null);
-    requestAnimationFrame(() => {
-      if (mounted.current) dateRef.current?.focus();
-    });
+    focusForm();
   }
 
   function validate(): BoxMovementInsertionPayload | null {
@@ -171,7 +191,7 @@ export default function MissedMovementDialog({
         : box.movement_history_revision == null
           ? { field: 'form', key: 'commonRequestFailed' }
           : null;
-    setNotice(found);
+    refuse(found);
     if (found || !destination || box.movement_history_revision == null)
       return null;
     return {
@@ -285,7 +305,7 @@ export default function MissedMovementDialog({
         });
         return finish(false);
       }
-      setNotice(movementRefusal(failure));
+      refuse(movementRefusal(failure));
       return finish(false);
     }
     if (!current()) return false;
@@ -337,6 +357,7 @@ export default function MissedMovementDialog({
         const detail = await reread();
         if (!current()) return false;
         setAdvance(null);
+        focusForm();
         setNotice({
           field: 'form',
           key: detail
@@ -608,6 +629,7 @@ export default function MissedMovementDialog({
                       </label>
                       <select
                         id={`${id}-destination`}
+                        ref={destinationRef}
                         required
                         value={destination?.id ?? ''}
                         aria-invalid={

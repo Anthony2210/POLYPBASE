@@ -965,6 +965,19 @@ describe('BoxPage header actions by layout', () => {
             screen.getByRole('menuitem', { name: 'Corriger le déplacement' }),
           );
           expect(screen.getByDisplayValue('Movement 2')).toBeDefined();
+          // The filled date never takes the first focus.
+          const dialog = screen.getByRole('dialog', {
+            name: 'Corriger le déplacement',
+          });
+          const date = dialog.querySelector('input[type="date"]');
+          expect((date as HTMLInputElement | null)?.value).toBeTruthy();
+          await waitFor(() =>
+            expect(document.activeElement).toBe(
+              within(dialog).queryByRole('combobox', {
+                name: 'Destination',
+              }) ?? within(dialog).getByRole('textbox'),
+            ),
+          );
         }
       } finally {
         history.mockRestore();

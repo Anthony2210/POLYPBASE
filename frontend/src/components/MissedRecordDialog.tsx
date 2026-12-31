@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap';
 import type { TranslationKey, Translator } from '../i18n';
 import type { BiologicalMeasurement, BoxDetail } from '../types';
@@ -89,11 +89,24 @@ export default function MissedRecordDialog({
   const busy = useRef(false);
   const mounted = useRef(false);
   const dateRef = useRef<HTMLInputElement>(null);
+  const polypsRef = useRef<HTMLInputElement>(null);
+  // A filled date never takes the first focus: the browser would select its
+  // day as if it were wrong. Polyps is the first field left to fill.
+  const [initialFocusRef] = useState(() => (day ? polypsRef : dateRef));
   const { dialogRef } = useDialogFocusTrap<HTMLElement>({
     isOpen: true,
     onClose: () => close(),
-    initialFocusRef: dateRef,
+    initialFocusRef,
   });
+  // A refused date takes the focus, once the form is enabled again.
+  const [dateRefusals, setDateRefusals] = useState(0);
+  useEffect(() => {
+    if (dateRefusals) dateRef.current?.focus();
+  }, [dateRefusals]);
+  function refuse(found: Errors) {
+    setErrors(found);
+    if (found.date) setDateRefusals((count) => count + 1);
+  }
 
   useLayoutEffect(() => {
     mounted.current = true;
@@ -142,7 +155,7 @@ export default function MissedRecordDialog({
       (!Number.isFinite(Number(salinityText)) || Number(salinityText) < 0)
     )
       found.salinity = 'missedRecordSalinityInvalid';
-    setErrors(found);
+    refuse(found);
     if (Object.keys(found).length || polypCount == null || ephyraeCount == null)
       return null;
     return {
@@ -211,7 +224,7 @@ export default function MissedRecordDialog({
         saved = settle(found);
       } else {
         const refusal = recordRefusal(failure);
-        setErrors({ [refusal.field]: refusal.key });
+        refuse({ [refusal.field]: refusal.key });
       }
     }
     if (!current()) return false;
@@ -342,6 +355,7 @@ export default function MissedRecordDialog({
                   />
                   <input
                     id={`${id}-polyps`}
+                    ref={polypsRef}
                     type="number"
                     inputMode="numeric"
                     min="0"
