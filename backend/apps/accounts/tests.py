@@ -654,6 +654,8 @@ class AccountMemberManagementTests(TestCase):
             self.list_url,
             data={
                 "email": "ordered-invitation@example.test",
+                "first_name": "A",
+                "last_name": "Test",
                 "organization_id": self.paris.id,
                 "role": "viewer",
             },
@@ -688,6 +690,8 @@ class AccountMemberManagementTests(TestCase):
                 self.list_url,
                 data={
                     "email": email,
+                    "first_name": "A",
+                    "last_name": "Test",
                     "organization_id": self.paris.id,
                     "role": "viewer",
                 },
@@ -789,6 +793,8 @@ class AccountMemberManagementTests(TestCase):
             self.list_url,
             data={
                 "email": "no-smtp@example.test",
+                "first_name": "A",
+                "last_name": "Test",
                 "organization_id": self.paris.id,
                 "role": "viewer",
             },
@@ -817,6 +823,8 @@ class AccountMemberManagementTests(TestCase):
             self.list_url,
             data={
                 "email": "smtp-failure@example.test",
+                "first_name": "A",
+                "last_name": "Test",
                 "organization_id": self.paris.id,
                 "role": "viewer",
             },
@@ -879,6 +887,8 @@ class AccountMemberManagementTests(TestCase):
                     self.list_url,
                     data={
                         "email": email,
+                        "first_name": "A",
+                        "last_name": "Test",
                         "organization_id": self.paris.id,
                         "role": "viewer",
                     },
@@ -920,6 +930,8 @@ class AccountMemberManagementTests(TestCase):
             self.list_url,
             data={
                 "email": "existing@example.test",
+                "first_name": "A",
+                "last_name": "Test",
                 "organization_id": self.paris.id,
                 "role": "viewer",
             },
@@ -949,6 +961,8 @@ class AccountMemberManagementTests(TestCase):
             self.list_url,
             data={
                 "email": "existing@example.test",
+                "first_name": "A",
+                "last_name": "Test",
                 "organization_id": self.paris.id,
                 "role": "viewer",
             },
@@ -977,6 +991,8 @@ class AccountMemberManagementTests(TestCase):
             self.list_url,
             data={
                 "email": self.viewer.email.upper(),
+                "first_name": "A",
+                "last_name": "Test",
                 "organization_id": self.paris.id,
                 "role": "viewer",
             },

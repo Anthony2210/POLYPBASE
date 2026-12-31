@@ -343,6 +343,34 @@ uv run python manage.py anonymize_prod_copy
 Remove-Item Env:POSTGRES_DB
 ```
 
+### Refresh a copy made with an older command
+
+Copies anonymized before the classification guard can still hold author
+names, facts and search text in `AuditJournalProjection`, free text in
+species, strain, translation and origin records, the uploaded file in
+`BoxTransferImport.source_data`, strain creation intents, history revision
+reasons and justifications, and `AccountSession` rows. Do not browse or
+share such a copy until it is refreshed. Either restore a fresh dump with the
+current script (section 2), or re-anonymize the existing copy in place:
+
+1. update the checkout to the current `main`;
+2. from `backend/`, in a fresh PowerShell, run the migrations and the
+   command against the copy (both re-run the guards, the command the whole
+   server proof):
+
+   ```powershell
+   $env:POSTGRES_DB = 'polypbase_prodcopy'
+   uv run --frozen python manage.py migrate
+   uv run --frozen python manage.py anonymize_prod_copy
+   ```
+
+3. re-provision the local role accounts with `prodcopy_local_accounts` in
+   the same shell (the command disables every password again), then close
+   the shell.
+
+The journals rebuild their projections from the anonymized audit rows the
+next time they are opened.
+
 ### Anonymization inventory
 
 Fake values are stable and derived from primary keys, so audit rows keep their
@@ -358,9 +386,11 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `Session` (all rows) | Deleted |
 | `LogEntry` (all rows) | Deleted (`object_repr` can hold names) |
 | `AccountInvitation` (all rows) | Deleted (invalidates invitation tokens) |
+| `AccountSession` (all rows) | Deleted (device, browser and OS of each sign-in, orphans included) |
 | `AuthenticationThrottle` (all rows) | Deleted (hashes of IP or email identifiers) |
 | `AutomaticBoxCreationRequest` (all rows) | Deleted (resume token digests, free-text intent) |
-| `UserProfilePhoto` (all rows) | Deleted (profile JPEGs, version identifiers, and visibility preferences) |
+| `InstitutionStrainCreationRequest` (all rows) | Deleted (idempotency receipts whose intent holds a strain name, donor institution and collection place) |
+| `UserProfilePhoto` (all rows) | Deleted (profile JPEGs and version identifiers) |
 | `OrganizationMembership`, `UserPreference` | Kept (roles, flags, language) |
 | `Organization.contact_email` | Replaced with `org-<pk>@example.invalid` |
 | `Organization.notes` | Cleared |
@@ -370,6 +400,9 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `SharingAgreement.notes` | Cleared |
 | `BoxReaderShare.recipient_email` | Replaced with `reader-<pk>@example.invalid` |
 | `BoxReaderShare.invitation_token_hash` | Set to `NULL` |
+| `Species.notes`, `Strain.notes` | Cleared |
+| `SpeciesTranslation.description`, `StrainTranslation.description` | Cleared |
+| `Origin.description`, `Origin.technicians` | Cleared |
 | `ThermalZone.notes` | Cleared |
 | `Box.notes`, `Box.stop_reason` | Cleared |
 | `BoxLocation.notes` | Cleared |
@@ -377,9 +410,11 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `SubcultureEvent.reason`, `.notes`, `.author_name` (all rows; the quantitative rows are rewritten with their user triggers suspended) | Cleared / replaced with `user-<user_id>` |
 | `BoxLineage.notes` | Cleared |
 | `BoxTransfer.notes` | Cleared |
+| `BoxTransferImport.source_data` | Cleared (the uploaded transfer file); format, source ids, codes and institution name kept |
 | `HistoricalBoxMovement.notes` | Cleared |
 | `ReconstructedBoxMovement.evidence` | Copied source box labels and spreadsheet payloads cleared; structured transition facts, source references and temperatures kept |
 | `BoxHistoryRevision.author_label` | Replaced with `user-<author_identifier>` (user triggers suspended) |
+| `BoxHistoryRevision.reason`, `.justifications` | Each free-text reason replaced with the fixed placeholder `Anonymized`, which the nonblank constraints require; operation indexes kept (user triggers suspended) |
 | `BoxDnaValidation.evidence_url` | Replaced with `https://example.invalid/dna-evidence` |
 | `BiologicalMeasurement.notes` | Cleared |
 | `Observation.notes` | Cleared |
@@ -393,17 +428,58 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `ExcelImport.notes` | Cleared |
 | `ExcelImportRow.raw_data`, `.errors` | Cleared |
 | `DataExport.file_name` | Cleared |
+| `AuditJournalProjection` (all rows) | Deleted (author names, facts, comparisons and search text derived from `AuditLog`); the journals rebuild missing rows lazily from the anonymized audit rows and accounts |
 | `Alert.message` | Cleared |
 | `AuditLog.description`, `.metadata`, `.original_values` | Cleared |
 | `AuditLog.object_id` (`account` rows) | Remapped to the fake username of the user whose username it held, cleared otherwise (including fake-shaped values that matched no username) |
+
+The table above lists the rewritten columns. The authoritative
+classification of **every** stored text, JSON, binary, email, URL and file
+column of every model, Django's included, is
+`backend/apps/accounts/prodcopy_inventory.py`: each column is anonymized
+(and verified by the command), deleted with its table, or kept with a
+written reason. The guard test `test_prodcopy_inventory` fails CI when a
+column is unclassified, classified twice or stale, or when the anonymized
+and deleted entries drift from what the command rewrites and verifies. When
+it fails on a new field, classify the field there, anonymize and verify it in
+the command if it can hold a name, an email address or free text, and update
+this guide. `test_anonymize_prod_copy_scan` seeds a synthetic name, email
+address and note into every anonymized column and deleted table, runs the
+command, and searches every cell of every table of the database, on SQLite
+and in the backend PostgreSQL job, including a second run, a failure in the
+middle of the run and an empty database.
 
 ### Kept intact, and why
 
 Scientific data is kept with all ids: boxes, records, temperatures,
 locations, species, strains, lineage, history, organization names and codes,
 probe readings, and the filters of recorded exports. History revisions keep
-their reason, sequence, fingerprints and author ids; import receipts keep
-their ids, fingerprints and timestamps.
+their sequence, operations, review snapshots, fingerprints and author ids;
+import receipts keep their ids, fingerprints and timestamps. Each user stays
+one stable fake person in every table: username `user-<pk>`, name
+`Prod Copy-<pk>`, email `user-<pk>@example.invalid`, and the author
+snapshots `user-<pk>`.
+
+Notable columns kept with their reason (the full list, with every reason, is
+in `prodcopy_inventory.py`):
+
+- institution names and places (`Organization`, `PartnerInstitution`,
+  transfer and donation snapshots, `Origin.origin_institution_name`): not
+  people;
+- `Origin.technique`: a collection or reproduction method label;
+- `HistoricalTemperatureEvidence`: on PostgreSQL its validity trigger pins
+  the box label to the box code pattern and every value to the reading or
+  measurement it proves, and file names come from the fixed workbook
+  registry;
+- `HistoricalBoxMovement.evidence`, `SubcultureEvent.parent_state_snapshot`,
+  `BoxHistoryEventIdentity` locators and snapshots, `TransferItem`
+  lineage snapshots, `SpeciesCodeChangeRequest` intents and results,
+  `DataExport.filters`: ids, codes, counts, dates and choices written by the
+  server;
+- `BoxReaderShareCapture.content`: the scientific snapshot contract, which
+  never reads accounts or notes;
+- `TemperatureMeasurement.raw_data`: the raw instrument payload, kept as
+  scientific temperature data.
 
 ### The trigger-protected groups
 
@@ -412,7 +488,8 @@ Three groups are additionally protected by database integrity triggers
 
 - `SubcultureEvent` rows with `occurred_at` set (quantitative history):
   `reason`, `notes`, `author_name`;
-- `BoxHistoryRevision.author_label`, a stored author name;
+- `BoxHistoryRevision.author_label`, `.reason` and `.justifications`, a
+  stored author name and the free-text reasons of each revision;
 - the payloads of `MeasurementImportReceipt` and
   `HistoricalTemperatureImportReceipt`: imported files and plans can contain
   free-text observer names.
@@ -428,8 +505,9 @@ transaction, with the product decision taken for this copy:
    (`ALTER TABLE ... DISABLE TRIGGER USER`, which the local restore owner
    can do), never any other trigger or table;
 3. it clears the free-text fields, replaces author names and labels with the
-   stable `user-<id>` fakes, and blanks the receipt payloads, which cannot
-   be parsed safely enough to only replace names;
+   stable `user-<id>` fakes, replaces revision reasons and justification
+   reasons with the `Anonymized` placeholder, and blanks the receipt
+   payloads, which cannot be parsed safely enough to only replace names;
 4. it re-enables the triggers and refuses to commit until it has verified
    they fire again; any failure rolls the data and the trigger state back
    together, and the command never touches triggers when a guard fails.

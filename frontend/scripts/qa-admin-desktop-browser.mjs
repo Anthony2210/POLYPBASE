@@ -1,5 +1,5 @@
 // From frontend/: node --test scripts/qa-admin-desktop-browser.mjs
-// Set POLYPBASE_ADMIN_SCREENSHOTS=1 to keep synthetic settings screenshots.
+// Set POLYPBASE_ADMIN_SCREENSHOTS=1 to keep synthetic Administration screenshots.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
@@ -205,6 +205,44 @@ test('Profile photo menu focuses its first action with reduced motion', async (t
   await page.keyboard.press('Escape');
   await menu.waitFor({ state: 'hidden' });
   await trigger.and(page.locator(':focus')).waitFor();
+});
+
+test('Team invitation shows both required errors and focuses the first invalid name', async (t) => {
+  const page = await openPage(t, 1440, 0);
+  await page.goto(`${origin}/administration/team`);
+  await page.getByRole('button', { name: 'Nouvel accès', ...exact }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nouvel accès', ...exact });
+  const first = dialog.getByRole('textbox', { name: 'Prénom', ...exact });
+  const last = dialog.getByRole('textbox', { name: 'Nom', ...exact });
+  const submit = dialog.getByRole('button', {
+    name: 'Ajouter l’accès',
+    ...exact,
+  });
+  await submit.press('Enter');
+  await first.and(page.locator(':focus')).waitFor();
+  for (const field of [first, last]) {
+    const errorId = await field.getAttribute('aria-describedby');
+    const error = dialog.locator(`[id="${errorId}"]`);
+    assert.equal(await error.textContent(), 'Saisir une valeur.');
+    const [inputBounds, errorBounds] = await Promise.all([
+      field.boundingBox(),
+      error.boundingBox(),
+    ]);
+    assert.ok(
+      inputBounds &&
+        errorBounds &&
+        errorBounds.y >= inputBounds.y + inputBounds.height,
+    );
+  }
+  if (evidenceDir) {
+    await dialog.screenshot({
+      path: join(evidenceDir, 'team-invitation-required-errors.png'),
+    });
+  }
+  await first.fill('É-X');
+  await submit.press('Enter');
+  await last.and(page.locator(':focus')).waitFor();
+  assert.equal(await first.getAttribute('aria-invalid'), 'false');
 });
 
 async function assertSameLine(first, second, message) {
@@ -659,6 +697,20 @@ for (const [device, width] of [
     assert.equal(await adminNav(page).count(), 0);
     assert.equal(await page.locator(`#${settings.id}`).count(), 0);
     assert.deepEqual(settingsRequests, []);
+  });
+
+  test(`Team redirects on a ${device}`, async (t) => {
+    const page = await openPage(t, width, 0, { hasTouch: true });
+    const membersRequests = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/accounts/members/')
+        membersRequests.push(request.url());
+    });
+    await page.goto(`${origin}/administration/team`);
+    await page.waitForURL(`${origin}/`);
+    assert.equal(await adminNav(page).count(), 0);
+    assert.equal(await page.locator('#admin-accounts').count(), 0);
+    assert.deepEqual(membersRequests, []);
   });
 }
 

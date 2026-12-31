@@ -40,7 +40,9 @@ class OrganizationMembershipConcurrencyTests(TransactionTestCase):
             username="membership-admin-two",
             email="membership-admin-two@example.test",
         )
-        self.organization = Organization.objects.create(name="Membership concurrency QA")
+        self.organization = Organization.objects.create(
+            name="Membership concurrency QA"
+        )
         self.first_membership = OrganizationMembership.objects.create(
             user=self.first_admin,
             organization=self.organization,
@@ -174,9 +176,7 @@ class OrganizationMembershipConcurrencyTests(TransactionTestCase):
                 # authorization refresh, and the target membership refresh.
                 holder_organization_lock_acquired.set()
                 if not release_lock_holder.wait(timeout=10):
-                    raise TimeoutError(
-                        "Timed out while holding the organization lock."
-                    )
+                    raise TimeoutError("Timed out while holding the organization lock.")
             return result
 
         with patch.object(
@@ -205,9 +205,7 @@ class OrganizationMembershipConcurrencyTests(TransactionTestCase):
                         organization_lock_attempted=(
                             waiter_organization_lock_attempted
                         ),
-                        organization_lock_acquired=(
-                            waiter_organization_lock_acquired
-                        ),
+                        organization_lock_acquired=(waiter_organization_lock_acquired),
                     )
                     if not waiter_organization_lock_attempted.wait(timeout=10):
                         raise TimeoutError(
@@ -366,9 +364,7 @@ class OrganizationMembershipConcurrencyTests(TransactionTestCase):
             if kwargs["membership"].pk == self.second_membership.pk:
                 holder_lock_acquired.set()
                 if not release_holder.wait(timeout=10):
-                    raise TimeoutError(
-                        "Timed out while holding the organization lock."
-                    )
+                    raise TimeoutError("Timed out while holding the organization lock.")
             return result
 
         with patch.object(
@@ -395,6 +391,8 @@ class OrganizationMembershipConcurrencyTests(TransactionTestCase):
                             "organization_id": self.organization.id,
                             "role": OrganizationMembership.Role.VIEWER,
                             "email": "waiting-invitation@example.test",
+                            "first_name": "A",
+                            "last_name": "Test",
                         },
                         organization_lock_attempted=waiter_lock_attempted,
                         organization_lock_acquired=waiter_lock_acquired,
@@ -414,9 +412,9 @@ class OrganizationMembershipConcurrencyTests(TransactionTestCase):
         self.assertEqual(demotion_response.status_code, 200)
         self.assertEqual(invitation_response.status_code, 403)
         self.assertFalse(
-            get_user_model().objects.filter(
-                email="waiting-invitation@example.test"
-            ).exists()
+            get_user_model()
+            .objects.filter(email="waiting-invitation@example.test")
+            .exists()
         )
         self.assertFalse(
             AuditLog.objects.filter(
@@ -515,9 +513,7 @@ class InstitutionResponsableConcurrencyTests(TransactionTestCase):
             if membership.pk == self.first_membership.pk:
                 holder_lock_acquired.set()
                 if not release_holder.wait(timeout=10):
-                    raise TimeoutError(
-                        "Timed out while holding the organization lock."
-                    )
+                    raise TimeoutError("Timed out while holding the organization lock.")
             return result
 
         with patch.object(

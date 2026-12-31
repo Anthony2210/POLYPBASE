@@ -128,9 +128,13 @@ function getMemberDisplayName(
   return formatReadableUserIdentity(member);
 }
 
-type MemberFieldErrors = Partial<Record<'email' | 'email_language', string>>;
+const MEMBER_NAME_MAX_LENGTH = 150;
+const memberNameFields = ['first_name', 'last_name'] as const;
+const memberFields = [...memberNameFields, 'email', 'email_language'] as const;
+type MemberField = (typeof memberFields)[number];
+type MemberFieldErrors = Partial<Record<MemberField, string>>;
 
-function getMemberFieldError(error: unknown, field: keyof MemberFieldErrors) {
+function getMemberFieldError(error: unknown, field: MemberField) {
   if (
     !(error instanceof ApiError) ||
     !error.data ||
@@ -169,6 +173,8 @@ function AccountManagementSection({
   const [isAdding, setIsAdding] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formFieldErrors, setFormFieldErrors] = useState<MemberFieldErrors>({});
+  const memberFormRef = useRef<HTMLFormElement>(null);
+  const invalidFieldRef = useRef<MemberField | undefined>(undefined);
   const [feedback, setFeedback] = useState<{
     membershipId: number;
     message: string;
@@ -274,19 +280,49 @@ function AccountManagementSection({
     });
   }
 
+  useEffect(() => {
+    const fieldName = invalidFieldRef.current;
+    if (isAdding || !fieldName) return;
+    invalidFieldRef.current = undefined;
+    if (!formFieldErrors[fieldName]) return;
+    const field = memberFormRef.current?.elements.namedItem(fieldName);
+    if (field instanceof HTMLElement) field.focus();
+  }, [formFieldErrors, isAdding]);
+
+  function showMemberFieldErrors(errors: MemberFieldErrors) {
+    invalidFieldRef.current = memberFields.find((field) => errors[field]);
+    setFormFieldErrors(errors);
+    return invalidFieldRef.current !== undefined;
+  }
+
   async function handleAddMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isAdding || organizationId == null || data == null) return;
 
-    setIsAdding(true);
     setFormError(null);
-    setFormFieldErrors({});
+    const names = {
+      first_name: formatFirstName(form.first_name),
+      last_name: formatLastName(form.last_name),
+    };
+    const nameErrors: MemberFieldErrors = {};
+    for (const field of memberNameFields) {
+      if (!names[field]) {
+        nameErrors[field] = t('institutionSettingsErrorRequired');
+      } else if (Array.from(names[field]).length > MEMBER_NAME_MAX_LENGTH) {
+        nameErrors[field] = t('manageErrorNameTooLong');
+      }
+    }
+    if (
+      showMemberFieldErrors(nameErrors) ||
+      !event.currentTarget.reportValidity()
+    )
+      return;
+    setIsAdding(true);
 
     const payload: NewMemberPayload = {
       ...form,
       email: form.email.trim(),
-      first_name: formatFirstName(form.first_name),
-      last_name: formatLastName(form.last_name),
+      ...names,
       organization_id: organizationId,
       role,
       email_language: emailLanguage,
@@ -319,17 +355,26 @@ function AccountManagementSection({
       setIsMemberFormOpen(false);
       showMemberFeedback(member.membership_id, 'created');
     } catch (requestError) {
-      const fieldErrors: MemberFieldErrors = {
-        email: getMemberFieldError(requestError, 'email') ?? undefined,
-        email_language:
-          getMemberFieldError(requestError, 'email_language') ?? undefined,
-      };
-      setFormFieldErrors(fieldErrors);
-      setFormError(
-        fieldErrors.email || fieldErrors.email_language
-          ? null
-          : getAccountErrorMessage(requestError, t),
-      );
+      if (!isMountedRef.current) return;
+      const fieldErrors: MemberFieldErrors = {};
+      for (const field of memberFields) {
+        const message = getMemberFieldError(requestError, field);
+        if (!message) continue;
+        if (field === 'first_name' || field === 'last_name') {
+          if (message === 'max_length') {
+            fieldErrors[field] = t('manageErrorNameTooLong');
+          } else if (message === 'required') {
+            fieldErrors[field] = t('institutionSettingsErrorRequired');
+          } else {
+            fieldErrors[field] = t('manageErrorNameInvalid');
+          }
+        } else {
+          fieldErrors[field] = message;
+        }
+      }
+      if (!showMemberFieldErrors(fieldErrors)) {
+        setFormError(getAccountErrorMessage(requestError, t));
+      }
     } finally {
       setIsAdding(false);
     }
@@ -598,6 +643,8 @@ function AccountManagementSection({
         >
           <form
             className={`member-add-form ${styles.root}`}
+            noValidate
+            ref={memberFormRef}
             onSubmit={handleAddMember}
           >
             <div className="member-password-flow">
@@ -620,47 +667,67 @@ function AccountManagementSection({
               ) : null}
             </div>
             <div className="member-add-grid">
-              <label>
-                {t('manageFieldFirstName')}
-                <input
-                  disabled={isAdding || organizationId == null}
-                  value={form.first_name}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      first_name: event.target.value,
-                    }))
-                  }
-                  onBlur={() =>
-                    setForm((current) => ({
-                      ...current,
-                      first_name: formatFirstName(current.first_name),
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                {t('manageFieldLastName')}
-                <input
-                  disabled={isAdding || organizationId == null}
-                  value={form.last_name}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      last_name: event.target.value.toLocaleUpperCase('fr-FR'),
-                    }))
-                  }
-                  onBlur={() =>
-                    setForm((current) => ({
-                      ...current,
-                      last_name: formatLastName(current.last_name),
-                    }))
-                  }
-                />
-              </label>
+              {memberNameFields.map((field) => {
+                const isFirstName = field === 'first_name';
+                const error = formFieldErrors[field];
+                const labelId = `member-add-${field}-label`;
+                const errorId = `member-add-${field}-error`;
+                return (
+                  <label key={field}>
+                    <span id={labelId}>
+                      {t(
+                        isFirstName
+                          ? 'manageFieldFirstName'
+                          : 'manageFieldLastName',
+                      )}
+                    </span>
+                    <input
+                      name={field}
+                      required
+                      autoComplete={isFirstName ? 'given-name' : 'family-name'}
+                      disabled={isAdding || organizationId == null}
+                      aria-labelledby={labelId}
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? errorId : undefined}
+                      value={form[field]}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setForm((current) => ({
+                          ...current,
+                          [field]: isFirstName
+                            ? value
+                            : value.toLocaleUpperCase('fr-FR'),
+                        }));
+                        setFormFieldErrors((current) => ({
+                          ...current,
+                          [field]: undefined,
+                        }));
+                      }}
+                      onBlur={() => {
+                        const format = isFirstName
+                          ? formatFirstName
+                          : formatLastName;
+                        setForm((current) => ({
+                          ...current,
+                          [field]: format(current[field]),
+                        }));
+                      }}
+                    />
+                    {error ? (
+                      <small
+                        id={errorId}
+                        className={`member-field-error ${adminFormStyles.root}`}
+                      >
+                        {error}
+                      </small>
+                    ) : null}
+                  </label>
+                );
+              })}
               <label>
                 {t('profileEmail')}
                 <input
+                  name="email"
                   required
                   type="email"
                   autoComplete="email"
@@ -689,6 +756,7 @@ function AccountManagementSection({
               <label>
                 {t('manageInvitationEmailLanguage')}
                 <select
+                  name="email_language"
                   value={emailLanguage}
                   disabled={isAdding || organizationId == null}
                   aria-invalid={Boolean(formFieldErrors.email_language)}

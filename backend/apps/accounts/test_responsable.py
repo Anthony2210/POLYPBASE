@@ -87,9 +87,7 @@ class OrganizationMembershipResponsableModelTests(TestCase):
         self.assertFalse(
             user_is_active_institution_responsable(superuser, self.organization)
         )
-        self.assertTrue(
-            user_can_manage_admin_memberships(superuser, self.organization)
-        )
+        self.assertTrue(user_can_manage_admin_memberships(superuser, self.organization))
 
     def test_django_admin_surfaces_but_cannot_edit_responsable_status(self):
         membership_admin = admin.site._registry[OrganizationMembership]
@@ -171,11 +169,7 @@ class InstitutionResponsableApiTests(TestCase):
         )
 
     def _organization_header(self, organization=None):
-        return {
-            "HTTP_X_ORGANIZATION_ID": str(
-                (organization or self.organization).id
-            )
-        }
+        return {"HTTP_X_ORGANIZATION_ID": str((organization or self.organization).id)}
 
     def _patch(self, actor, membership, payload):
         self.client.force_login(actor)
@@ -202,12 +196,9 @@ class InstitutionResponsableApiTests(TestCase):
         self.assertTrue(profile.json()["memberships"][0]["is_responsable"])
         self.assertEqual(members.status_code, 200)
         by_id = {
-            member["membership_id"]: member
-            for member in members.json()["members"]
+            member["membership_id"]: member for member in members.json()["members"]
         }
-        self.assertTrue(
-            by_id[self.responsable_membership.id]["is_responsable"]
-        )
+        self.assertTrue(by_id[self.responsable_membership.id]["is_responsable"])
         self.assertFalse(by_id[self.viewer_membership.id]["is_responsable"])
 
     def test_member_list_capabilities_are_actor_specific(self):
@@ -225,12 +216,8 @@ class InstitutionResponsableApiTests(TestCase):
                 OrganizationMembership.Role.VIEWER,
             ],
         )
-        self.assertFalse(
-            regular_response.json()["can_manage_admin_memberships"]
-        )
-        self.assertFalse(
-            regular_response.json()["can_relinquish_responsable"]
-        )
+        self.assertFalse(regular_response.json()["can_manage_admin_memberships"])
+        self.assertFalse(regular_response.json()["can_relinquish_responsable"])
 
         self.client.force_login(self.responsable)
         responsable_response = self.client.get(
@@ -241,12 +228,8 @@ class InstitutionResponsableApiTests(TestCase):
             self._role_values(responsable_response),
             [value for value, _label in OrganizationMembership.Role.choices],
         )
-        self.assertTrue(
-            responsable_response.json()["can_manage_admin_memberships"]
-        )
-        self.assertTrue(
-            responsable_response.json()["can_relinquish_responsable"]
-        )
+        self.assertTrue(responsable_response.json()["can_manage_admin_memberships"])
+        self.assertTrue(responsable_response.json()["can_relinquish_responsable"])
 
     def test_superuser_capabilities_are_separate_from_responsable(self):
         superuser = get_user_model().objects.create_superuser(
@@ -291,12 +274,14 @@ class InstitutionResponsableApiTests(TestCase):
         self.assertEqual(admin_response.status_code, 403)
         self.assertEqual(responsable_response.status_code, 400)
         self.assertFalse(
-            get_user_model().objects.filter(
+            get_user_model()
+            .objects.filter(
                 email__in=[
                     "forbidden-admin@example.test",
                     "forbidden-responsable@example.test",
                 ]
-            ).exists()
+            )
+            .exists()
         )
 
     def test_responsable_can_invite_admin_but_not_responsable(self):
@@ -308,6 +293,8 @@ class InstitutionResponsableApiTests(TestCase):
                 "organization_id": self.organization.id,
                 "role": OrganizationMembership.Role.ADMIN,
                 "email": "invited-admin@example.test",
+                "first_name": "A",
+                "last_name": "Test",
             },
             content_type="application/json",
             **self._organization_header(),
@@ -337,6 +324,8 @@ class InstitutionResponsableApiTests(TestCase):
                 "organization_id": self.organization.id,
                 "role": OrganizationMembership.Role.VIEWER,
                 "email": "stale-admin@example.test",
+                "first_name": "A",
+                "last_name": "Test",
             },
             content_type="application/json",
             **self._organization_header(),
@@ -348,7 +337,9 @@ class InstitutionResponsableApiTests(TestCase):
         self.assertFalse(
             get_user_model().objects.filter(email="stale-admin@example.test").exists()
         )
-        self.assertFalse(AuditLog.objects.filter(description="Member access created").exists())
+        self.assertFalse(
+            AuditLog.objects.filter(description="Member access created").exists()
+        )
 
     @patch("apps.accounts.api_views.user_can_manage_admin_memberships")
     def test_admin_invitation_rechecks_responsable_authority_under_lock(
@@ -364,6 +355,8 @@ class InstitutionResponsableApiTests(TestCase):
                 "organization_id": self.organization.id,
                 "role": OrganizationMembership.Role.ADMIN,
                 "email": "stale-responsable@example.test",
+                "first_name": "A",
+                "last_name": "Test",
             },
             content_type="application/json",
             **self._organization_header(),
@@ -373,11 +366,13 @@ class InstitutionResponsableApiTests(TestCase):
         self.assertEqual(response.json()["code"], "responsable_required")
         self.assertEqual(can_manage_admin_memberships.call_count, 2)
         self.assertFalse(
-            get_user_model().objects.filter(
-                email="stale-responsable@example.test"
-            ).exists()
+            get_user_model()
+            .objects.filter(email="stale-responsable@example.test")
+            .exists()
         )
-        self.assertFalse(AuditLog.objects.filter(description="Member access created").exists())
+        self.assertFalse(
+            AuditLog.objects.filter(description="Member access created").exists()
+        )
 
     def test_superuser_can_invite_an_ordinary_admin(self):
         superuser = get_user_model().objects.create_superuser(
@@ -393,6 +388,8 @@ class InstitutionResponsableApiTests(TestCase):
                 "organization_id": self.organization.id,
                 "role": OrganizationMembership.Role.ADMIN,
                 "email": "platform-invited-admin@example.test",
+                "first_name": "A",
+                "last_name": "Test",
             },
             content_type="application/json",
             **self._organization_header(),
@@ -479,7 +476,12 @@ class InstitutionResponsableApiTests(TestCase):
         )
 
         self.assertEqual(
-            [promote.status_code, demote.status_code, deactivate.status_code, reactivate.status_code],
+            [
+                promote.status_code,
+                demote.status_code,
+                deactivate.status_code,
+                reactivate.status_code,
+            ],
             [200, 200, 200, 200],
         )
         self.viewer_membership.refresh_from_db()
@@ -671,7 +673,9 @@ class InstitutionResponsableApiTests(TestCase):
     def test_relinquish_counts_membership_state_not_dates_or_user_activity(self):
         self.second_responsable.is_active = False
         self.second_responsable.save(update_fields=["is_active"])
-        self.second_responsable_membership.starts_on = timezone.localdate() + timedelta(days=10)
+        self.second_responsable_membership.starts_on = timezone.localdate() + timedelta(
+            days=10
+        )
         self.second_responsable_membership.ends_on = date(2000, 1, 1)
         self.second_responsable_membership.save(update_fields=["starts_on", "ends_on"])
         self.client.force_login(self.responsable)

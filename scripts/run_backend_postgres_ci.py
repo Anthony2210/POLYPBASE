@@ -412,7 +412,10 @@ BOX_DETAILS_REQUIRED = {
     f"{BOX_DETAILS_LABELS[0]}.BoxDetailsMovementRaceTests."
     "test_entry_date_edit_and_past_movement_never_contradict_each_other",
 }
-PRODCOPY_LABELS = ("apps.accounts.test_anonymize_prod_copy_postgres",)
+PRODCOPY_LABELS = (
+    "apps.accounts.test_anonymize_prod_copy_postgres",
+    "apps.accounts.test_anonymize_prod_copy_scan",
+)
 PRODCOPY_REQUIRED = (
     {
         f"{PRODCOPY_LABELS[0]}.AnonymizeProdCopyPostgresTests.{method}"
@@ -441,6 +444,15 @@ PRODCOPY_REQUIRED = (
             "test_init_marks_a_proven_local_server_and_check_then_passes",
             "test_init_deletes_the_marker_file_on_any_failure_after_creating_it",
             "test_init_deletes_the_marker_file_when_interrupted",
+        )
+    }
+    | {
+        f"{PRODCOPY_LABELS[1]}.AnonymizeProdCopyScanTests.{method}"
+        for method in (
+            "test_seeded_values_are_found_nowhere_after_the_command",
+            "test_a_second_run_changes_nothing_and_finds_nothing",
+            "test_a_failure_in_the_middle_rolls_everything_back",
+            "test_an_empty_database_is_anonymized_without_error",
         )
     }
 )

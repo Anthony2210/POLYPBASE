@@ -19,17 +19,22 @@ action applied) lives in docs/operations/local-prod-copy.md.
 
 Three groups are additionally protected by database integrity triggers:
 quantitative subculture events (``occurred_at`` set), history revisions
-(including ``author_label``) and accepted import receipts (raw source bytes
-and plans). On PostgreSQL the command anonymizes them too: inside the same
+(``author_label``, ``reason`` and ``justifications``) and accepted import
+receipts (raw source bytes and plans). On PostgreSQL the command anonymizes them too: inside the same
 transaction it runs the pending deferred foreign-key checks first (Django
 builds them deferrable, and ALTER TABLE refuses to change trigger state while
 events are pending), disables only the user triggers of exactly those
-tables, fakes or blanks the personal fields, re-enables the triggers and
+tables, fakes, replaces or blanks the personal fields, re-enables the triggers and
 refuses to commit before verifying they fire again; any failure rolls the
 data and the trigger state back together. SQLite has no per-table trigger
 switch, so on that vendor the groups are only counted as left intact. The
 full field inventory (model.field and the action applied) lives in the same
 guide.
+
+Every stored text, JSON and binary column of every model is classified in
+``apps.accounts.prodcopy_inventory``; a guard test fails on any column that
+is neither anonymized and verified here, deleted with its table, nor kept
+with a written reason.
 """
 
 from itertools import batched
@@ -45,11 +50,12 @@ from django.db.models.functions import Cast, Concat
 
 from apps.accounts.models import (
     AccountInvitation,
+    AccountSession,
     AuthenticationThrottle,
     UserProfilePhoto,
 )
 from apps.accounts.prodcopy_server import LOCAL_HOSTS, require_local_prodcopy_server
-from apps.audit.models import Alert, AuditLog
+from apps.audit.models import Alert, AuditJournalProjection, AuditLog
 from apps.cultures.history_revision_models import BoxHistoryRevision
 from apps.cultures.models import (
     AutomaticBoxCreationRequest,
@@ -59,6 +65,7 @@ from apps.cultures.models import (
     BoxLocation,
     BoxMovement,
     BoxTransfer,
+    BoxTransferImport,
     HistoricalBoxMovement,
     ReconstructedBoxMovement,
     SubcultureEvent,
@@ -76,12 +83,23 @@ from apps.measurements.models import (
 )
 from apps.organizations.models import Organization, PartnerInstitution, SharingAgreement
 from apps.sharing.models import BoxReaderShare
+from apps.taxonomy.models import (
+    InstitutionStrainCreationRequest,
+    Origin,
+    Species,
+    SpeciesTranslation,
+    Strain,
+    StrainTranslation,
+)
 
 FAKE_DOMAIN = "example.invalid"
 NAME_SUFFIX = "_prodcopy"
 TEMPORARY_PREFIX = "prodcopy-anonymizing-"
 DNA_EVIDENCE_URL = f"https://{FAKE_DOMAIN}/dna-evidence"
 AUDIT_ACCOUNT_TYPE = "account"
+# History revisions require a nonblank reason, so free-text reasons are
+# replaced with this fixed placeholder instead of being cleared.
+ANONYMIZED_REASON = "Anonymized"
 # Exactly the tables whose user triggers protect the trigger-protected groups;
 # nothing else is ever suspended, and only while the guards have passed.
 PROTECTED_TABLES = (
@@ -89,6 +107,23 @@ PROTECTED_TABLES = (
     BoxHistoryRevision._meta.db_table,
     MeasurementImportReceipt._meta.db_table,
     HistoricalTemperatureImportReceipt._meta.db_table,
+)
+# Columns of the protected tables that SQLite leaves intact, because it has no
+# per-table trigger switch. Quantitative subculture events are filtered by row
+# instead (legacy rows are still anonymized there).
+TRIGGER_PROTECTED_COLUMNS = frozenset(
+    {
+        (BoxHistoryRevision, "author_label"),
+        (BoxHistoryRevision, "reason"),
+        (BoxHistoryRevision, "justifications"),
+        (MeasurementImportReceipt, "source_bytes"),
+        (MeasurementImportReceipt, "preparation"),
+        (MeasurementImportReceipt, "accepted_plan"),
+        (MeasurementImportReceipt, "result"),
+        (HistoricalTemperatureImportReceipt, "source_archive"),
+        (HistoricalTemperatureImportReceipt, "accepted_plan"),
+        (HistoricalTemperatureImportReceipt, "results"),
+    }
 )
 
 
@@ -120,10 +155,11 @@ class Command(BaseCommand):
     help = (
         "Anonymize a restored production copy in one transaction: fake user"
         " identities and contact emails, delete photos, sessions, invitations,"
-        " throttles and tokens, clear free-text fields that may hold names, and keep all"
+        " throttles, tokens, idempotency intents and journal projections, clear"
+        " free-text fields and raw payloads that may hold names, and keep all"
         " scientific data and ids. The trigger-protected groups (quantitative"
-        " subculture events, history revision author labels, import receipt"
-        " payloads) are anonymized too, by suspending only their user triggers"
+        " subculture events, history revision authors and reasons, import"
+        " receipt payloads) are anonymized too, by suspending only their user triggers"
         " inside the transaction on PostgreSQL. Afterwards the command proves"
         " that no inventoried personal value remains and refuses to commit"
         " otherwise. Refuses to run unless the database name ends with"
@@ -153,6 +189,7 @@ class Command(BaseCommand):
         counts.extend(self._anonymize_accounts())
         counts.extend(self._anonymize_organizations())
         counts.extend(self._anonymize_sharing())
+        counts.extend(self._anonymize_taxonomy())
         counts.extend(self._anonymize_cultures())
         counts.extend(self._anonymize_protected_groups())
         counts.extend(self._anonymize_measurements())
@@ -163,6 +200,9 @@ class Command(BaseCommand):
     def _anonymize_accounts(self):
         counts = [
             ("profile photos deleted", UserProfilePhoto.objects.all().delete()[0]),
+            # Before the sessions, whose deletion would cascade to most of
+            # them: orphaned rows (device, browser, OS) go as well.
+            ("account sessions deleted", AccountSession.objects.all().delete()[0]),
             ("sessions deleted", Session.objects.all().delete()[0]),
             ("admin log entries deleted", LogEntry.objects.all().delete()[0]),
             (
@@ -328,6 +368,34 @@ class Command(BaseCommand):
             ),
         ]
 
+    def _anonymize_taxonomy(self):
+        return [
+            ("species notes cleared", self._clear_text(Species.objects, "notes")),
+            ("strain notes cleared", self._clear_text(Strain.objects, "notes")),
+            (
+                "species translation descriptions cleared",
+                self._clear_text(SpeciesTranslation.objects, "description"),
+            ),
+            (
+                "strain translation descriptions cleared",
+                self._clear_text(StrainTranslation.objects, "description"),
+            ),
+            (
+                "origin descriptions cleared",
+                self._clear_text(Origin.objects, "description"),
+            ),
+            (
+                "origin technicians cleared",
+                self._clear_text(Origin.objects, "technicians"),
+            ),
+            (
+                # Idempotency receipts only; their intent holds free text
+                # (strain name, donor institution, collection location).
+                "strain creation requests deleted",
+                InstitutionStrainCreationRequest.objects.all().delete()[0],
+            ),
+        ]
+
     def _anonymize_cultures(self):
         return [
             (
@@ -351,6 +419,14 @@ class Command(BaseCommand):
             (
                 "box transfer notes cleared",
                 self._clear_text(BoxTransfer.objects, "notes"),
+            ),
+            (
+                # The uploaded transfer file; the import row keeps its
+                # format, source ids, codes and institution name.
+                "box transfer import payloads cleared",
+                BoxTransferImport.objects.exclude(source_data={}).update(
+                    source_data={}
+                ),
             ),
             (
                 "subculture legacy reasons cleared",
@@ -499,18 +575,58 @@ class Command(BaseCommand):
         ]
 
     def _fake_history_revision_labels(self):
-        """Fake revision author labels, keeping author ids and history."""
+        """Fake author labels and free-text reasons, keeping ids and history."""
+        revisions = BoxHistoryRevision._base_manager
         return [
             (
                 "history revision author labels faked",
-                BoxHistoryRevision._base_manager.update(
+                revisions.update(
                     author_label=Concat(
                         Value("user-"),
                         Cast("author_identifier", output_field=CharField()),
                     )
                 ),
-            )
+            ),
+            (
+                "history revision reasons replaced",
+                revisions.exclude(reason=ANONYMIZED_REASON).update(
+                    reason=ANONYMIZED_REASON
+                ),
+            ),
+            (
+                "history revision justifications replaced",
+                self._replace_revision_justifications(),
+            ),
         ]
+
+    @staticmethod
+    def _anonymized_justifications(justifications):
+        """Keep each justified operation index, replace its free-text reason."""
+        return [
+            {
+                "operation_index": item.get("operation_index"),
+                "reason": ANONYMIZED_REASON,
+            }
+            for item in justifications
+        ]
+
+    def _replace_revision_justifications(self):
+        revisions = BoxHistoryRevision._base_manager
+        rows = (
+            revisions.exclude(justifications=[])
+            .only("justifications")
+            .iterator(chunk_size=500)
+        )
+        changed = 0
+        for batch in batched(rows, 500):
+            updates = []
+            for row in batch:
+                justifications = self._anonymized_justifications(row.justifications)
+                if row.justifications != justifications:
+                    row.justifications = justifications
+                    updates.append(row)
+            changed += revisions.bulk_update(updates, ["justifications"])
+        return changed
 
     def _blank_receipt_payloads(self):
         """Blank raw import payloads; embedded names cannot be located safely.
@@ -628,6 +744,13 @@ class Command(BaseCommand):
 
     def _anonymize_audit(self):
         return [
+            (
+                # A derived, append-only cache of AuditLog with author names,
+                # facts and search text. The journals rebuild missing rows
+                # lazily from the anonymized audit rows and accounts.
+                "audit journal projections deleted",
+                AuditJournalProjection._base_manager.all().delete()[0],
+            ),
             ("alert messages cleared", self._clear_text(Alert.objects, "message")),
             (
                 "audit descriptions cleared",
@@ -648,8 +771,9 @@ class Command(BaseCommand):
 
         ``expected`` maps a row (``pk``, the field and its dependencies) to
         the exact value this command generates for that field and row, or is
-        None when the column is cleared. INVARIANT: this list mirrors the
-        inventory in docs/operations/local-prod-copy.md. Columns that
+        None when the column is cleared. INVARIANT: this list mirrors
+        ANONYMIZED_FIELDS in apps.accounts.prodcopy_inventory (a guard test
+        enforces it) and the inventory in docs/operations/local-prod-copy.md. Columns that
         legitimately keep scientific identifiers (for example
         AuditLog.object_id on non-account rows) are deliberately not listed,
         because they are not rewritten. On PostgreSQL the trigger-protected
@@ -657,23 +781,18 @@ class Command(BaseCommand):
         intact, so their fields are excluded and subculture free text is only
         verified on legacy rows.
         """
-        user_model = get_user_model()
         on_postgres = connection.vendor == "postgresql"
         subculture_filter = None if on_postgres else {"occurred_at__isnull": True}
-        protected_on_sqlite = (
-            set()
-            if on_postgres
-            else {
-                (BoxHistoryRevision, "author_label"),
-                (MeasurementImportReceipt, "source_bytes"),
-                (MeasurementImportReceipt, "preparation"),
-                (MeasurementImportReceipt, "accepted_plan"),
-                (MeasurementImportReceipt, "result"),
-                (HistoricalTemperatureImportReceipt, "source_archive"),
-                (HistoricalTemperatureImportReceipt, "accepted_plan"),
-                (HistoricalTemperatureImportReceipt, "results"),
-            }
-        )
+        protected_on_sqlite = set() if on_postgres else TRIGGER_PROTECTED_COLUMNS
+        return [
+            entry
+            for entry in self._inventory_entries(subculture_filter)
+            if (entry[0], entry[1]) not in protected_on_sqlite
+        ]
+
+    def _inventory_entries(self, subculture_filter=None):
+        """Every verified column, whatever the vendor; see the caller."""
+        user_model = get_user_model()
         passwords = self._generated_passwords
         account_references = self._expected_account_references
 
@@ -732,7 +851,26 @@ class Command(BaseCommand):
                 None,
                 lambda row: f"user-{row['author_identifier']}",
             ),
+            (
+                BoxHistoryRevision,
+                "reason",
+                None,
+                lambda row: ANONYMIZED_REASON,
+            ),
+            (
+                BoxHistoryRevision,
+                "justifications",
+                None,
+                lambda row: self._anonymized_justifications(row["justifications"]),
+            ),
+            (BoxTransferImport, "source_data", None, None),
             (BoxDnaValidation, "evidence_url", None, lambda row: DNA_EVIDENCE_URL),
+            (Species, "notes", None, None),
+            (Strain, "notes", None, None),
+            (SpeciesTranslation, "description", None, None),
+            (StrainTranslation, "description", None, None),
+            (Origin, "description", None, None),
+            (Origin, "technicians", None, None),
             (SubcultureEvent, "reason", subculture_filter, None),
             (SubcultureEvent, "notes", subculture_filter, None),
             (SubcultureEvent, "author_name", subculture_filter, author_name),
@@ -767,11 +905,7 @@ class Command(BaseCommand):
                 account_reference,
             ),
         ]
-        return [
-            entry
-            for entry in entries
-            if (entry[0], entry[1]) not in protected_on_sqlite
-        ]
+        return entries
 
     # Row values an expected-value function reads besides pk and the field.
     EXPECTED_DEPENDENCIES = {
@@ -782,11 +916,14 @@ class Command(BaseCommand):
     # Tables whose rows are deleted entirely; verified empty after the run.
     DELETED_MODELS = (
         UserProfilePhoto,
+        AccountSession,
         Session,
         LogEntry,
         AccountInvitation,
         AuthenticationThrottle,
         AutomaticBoxCreationRequest,
+        InstitutionStrainCreationRequest,
+        AuditJournalProjection,
     )
 
     @staticmethod
@@ -814,7 +951,9 @@ class Command(BaseCommand):
             if row_filter:
                 rows = rows.filter(**row_filter)
             dependencies = self.EXPECTED_DEPENDENCIES.get((model, field), ())
-            for row in rows.values("pk", field, *dependencies):
+            for row in rows.values("pk", field, *dependencies).iterator(
+                chunk_size=2000
+            ):
                 value = row[field]
                 if self._is_cleared(value):
                     continue

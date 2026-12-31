@@ -47,7 +47,13 @@ class _CapturedLogs(logging.Handler):
 class InvitationEmailLanguageTestCase(InvitationTestCase):
     def invite_with(self, email, payload_extra, organization=None, moment=ISSUED_AT):
         organization = organization or self.paris
-        payload = {"email": email, "role": "viewer", "organization_id": organization.pk}
+        payload = {
+            "email": email,
+            "first_name": "A",
+            "last_name": "Test",
+            "role": "viewer",
+            "organization_id": organization.pk,
+        }
         payload.update(payload_extra)
         with at(moment):
             return self.client.post(

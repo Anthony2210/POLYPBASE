@@ -1,3 +1,6 @@
+import re
+
+from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from apps.organizations.serializers import OrganizationSummarySerializer
@@ -11,6 +14,62 @@ def available_interface_languages():
         {"code": code, "label": str(label)}
         for code, label in UserPreference.InterfaceLanguage.choices
     ]
+
+
+def _format_first_name(value):
+    name = " ".join(value.split()).lower()
+    return re.sub(
+        r"(^|[\s'-])([^\W\d_])",
+        lambda match: f"{match.group(1)}{match.group(2).upper()}",
+        name,
+        flags=re.UNICODE,
+    )
+
+
+def _format_last_name(value):
+    return " ".join(value.split()).upper()
+
+
+class InvitationNameField(serializers.CharField):
+    def __init__(self, *, format_name, **kwargs):
+        super().__init__(**kwargs)
+        self.format_name = format_name
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        # Validators (including max_length) run on the formatted value. Case
+        # conversion can expand Unicode characters, and whitespace can collapse.
+        return self.format_name(data)
+
+
+class MemberInvitationNamesSerializer(serializers.Serializer):
+    first_name = InvitationNameField(
+        format_name=_format_first_name,
+        max_length=get_user_model()._meta.get_field("first_name").max_length,
+    )
+    last_name = InvitationNameField(
+        format_name=_format_last_name,
+        max_length=get_user_model()._meta.get_field("last_name").max_length,
+    )
+
+
+def validated_member_invitation_names(data):
+    serializer = MemberInvitationNamesSerializer(data=data)
+    if not serializer.is_valid():
+        codes = {
+            "blank": "required",
+            "null": "required",
+            "required": "required",
+            "max_length": "max_length",
+        }
+        raise serializers.ValidationError(
+            {
+                field: [codes.get(error.code, "invalid") for error in errors]
+                for field, errors in serializer.errors.items()
+            }
+        )
+    return serializer.validated_data
 
 
 class InvitationEmailLanguageSerializer(serializers.Serializer):
