@@ -3,6 +3,7 @@
 import io
 import mimetypes
 import os
+import runpy
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -34,7 +35,8 @@ def deny_outbound(event, args):
 
 
 def main():
-    build, port, instant, backend = sys.argv[1:]
+    # An optional fifth argument names a QA fixture run after the seed.
+    build, port, instant, backend, *fixture = sys.argv[1:]
     build = Path(build).resolve(strict=True)
     port = int(port)
     now = datetime.fromisoformat(instant)
@@ -143,6 +145,8 @@ def main():
             box=new_record_box,
             week_start=now.date() - timedelta(days=now.date().weekday()),
         ).delete()
+        if fixture:
+            runpy.run_path(fixture[0], run_name="visual_qa_fixture")
         print("visual QA ready", flush=True)
         server.serve_forever()
 

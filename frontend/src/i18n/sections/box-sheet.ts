@@ -634,6 +634,76 @@ export const boxSheet = {
     en: 'You can only add a record for the current week or the previous week. Please contact your administrator.',
     ja: '測定記録の追加は今週または先週分のみ可能です。管理者にお問い合わせください。',
   },
+  missedEntryAdd: {
+    fr: 'Ajouter un oubli',
+    en: 'Add a missed entry',
+    ja: '記録漏れを追加',
+  },
+  missedEntryLostAnswer: {
+    fr: 'Pas de réponse du serveur. Rien n’a été enregistré : réessayez.',
+    en: 'No answer from the server. Nothing was saved: try again.',
+    ja: 'サーバーから応答がありません。保存されていないため、もう一度お試しください。',
+  },
+  missedEntryMove: {
+    fr: 'Déplacement oublié',
+    en: 'Missed movement',
+    ja: '記録漏れの移動記録',
+  },
+  missedEntryReadFailed: {
+    fr: 'Pas de réponse du serveur. Rechargez la fiche avant de réessayer.',
+    en: 'No answer from the server. Reload the box before trying again.',
+    ja: 'サーバーから応答がありません。再読み込みしてからもう一度お試しください。',
+  },
+  missedEntryRecord: {
+    fr: 'Relevé oublié',
+    en: 'Missed record',
+    ja: '記録漏れの測定記録',
+  },
+  missedRecordSalinityInvalid: {
+    fr: 'La salinité doit être un nombre positif ou nul.',
+    en: 'Salinity must be zero or a positive number.',
+    ja: '塩分は0以上の数値で入力してください。',
+  },
+  missedRecordSaved: {
+    fr: 'Relevé ajouté.',
+    en: 'Record added.',
+    ja: '測定記録を追加しました。',
+  },
+  missedRecordTitle: {
+    fr: 'Ajouter un relevé',
+    en: 'Add a record',
+    ja: '測定記録を追加',
+  },
+  missedRecordWeekUnavailable: {
+    fr: 'Choisissez une semaine sans relevé parmi celles proposées.',
+    en: 'Choose one of the weeks without a record.',
+    ja: '測定記録のない週から選んでください。',
+  },
+  missedWeekAdd: {
+    fr: 'Ajouter',
+    en: 'Add',
+    ja: '追加',
+  },
+  missedWeekAddLabel: {
+    fr: 'Ajouter un relevé entre le {start} et le {end}',
+    en: 'Add a record between {start} and {end}',
+    ja: '{start}から{end}までの測定記録を追加',
+  },
+  missedWeekNone: {
+    fr: 'Pas de relevé',
+    en: 'No record',
+    ja: '測定記録なし',
+  },
+  missedWeeksCount: {
+    fr: '{count} semaines sans relevé',
+    en: '{count} weeks without a record',
+    ja: '測定記録のない週：{count}週',
+  },
+  missedWeeksRange: {
+    fr: '{start} au {end}',
+    en: '{start} to {end}',
+    ja: '{start}から{end}まで',
+  },
   modifyWeeklyMeasurement: {
     fr: 'Modifier le relevé',
     en: 'Edit record',

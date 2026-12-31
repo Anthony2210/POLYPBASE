@@ -67,6 +67,132 @@
       "reviewer": "japanese-reviewer"
     }
   },
+  "missedMovementAdvanceAction": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "df8c4dcb1b80d73cb37dc35f968da1a0a865f4dcebc0fdb432dcf5a87256ca10"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "df8c4dcb1b80d73cb37dc35f968da1a0a865f4dcebc0fdb432dcf5a87256ca10"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "736612d4d0a9ef66748be927986c2cb385e0562aeff5c91a2cabb8ce3f88d74b"
+    }
+  },
+  "missedMovementAdvanceNote": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "178a89722a6e9891091062643047fc7047b1455a21eeb7a837f3a13c59b281d3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "178a89722a6e9891091062643047fc7047b1455a21eeb7a837f3a13c59b281d3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "2da6332cecd7b50fd331c42f72b79abe3eed7dbea41bcd745ed50881eaeb2874"
+    }
+  },
+  "missedMovementAdvanceTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a7f9b05d14430b2e440d01f12990a934695bb56c07ca6fffa6f8bbd26e46d95a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a7f9b05d14430b2e440d01f12990a934695bb56c07ca6fffa6f8bbd26e46d95a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "b56b860987397588767e815285bf2ffe250b247190657c89300f5f1b7b3f84fb"
+    }
+  },
+  "missedMovementAdvanced": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "561841cb5010b0c779fa3ae84758d77294b55e0efd28267240ff10c7a914de15"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "561841cb5010b0c779fa3ae84758d77294b55e0efd28267240ff10c7a914de15"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "022a5ca19f08b72c279998ee45f0cd8e146f410cafe48f1b1478281e1d993087"
+    }
+  },
+  "missedMovementForbidden": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "482f2d31e333f43c2512dbe76d2cc45428c01a9a19df2bac48e2690c7fc55ea3"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "482f2d31e333f43c2512dbe76d2cc45428c01a9a19df2bac48e2690c7fc55ea3"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5654731c9e14aca623147914d6b828abad600288ff1a2790f2d9e0ae6f4873b7"
+    }
+  },
+  "missedMovementHistoryChanged": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "73f083040de1d492e32f4551308b16760c60aaa800b05c398505edbc737a88e0"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "73f083040de1d492e32f4551308b16760c60aaa800b05c398505edbc737a88e0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d9cbf59eaa0e1ed13bfa6f2cdafa205f0fd40f7504b9a431106f94185ddf1551"
+    }
+  },
+  "missedMovementNowIn": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "87f993e5259e3fac006f179ee4738dbc410c477596e7c6e0474aa03dfb801df7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "87f993e5259e3fac006f179ee4738dbc410c477596e7c6e0474aa03dfb801df7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "7b9b76f71444d7ace65a49b2756a2a1315560c74a1b169fe3cf90e3a900817ae"
+    }
+  },
+  "missedMovementSaved": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "ab6242bbf8177fefb64aaf5be17b598e85ee131a804fdae466e67f7df3abfc28"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "ab6242bbf8177fefb64aaf5be17b598e85ee131a804fdae466e67f7df3abfc28"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "afb6ec961dcda70a6fa2129790ba1768aa0477f5492b377b2d88969a544de63a"
+    }
+  },
+  "missedMovementTitle": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "5f3d16df558aec90c8c1a5060fbaba36bf63765aca9fc675333b25cb3762ce37"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "5f3d16df558aec90c8c1a5060fbaba36bf63765aca9fc675333b25cb3762ce37"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "4a1630d993fd1a06aed846596950476427e657581c402430952361c505d4aabb"
+    }
+  },
   "moveDialogCurrent": {
     "fr": {
       "status": "validated",

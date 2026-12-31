@@ -435,10 +435,11 @@ for (const language of ['fr', 'en']) {
       );
     }
     assert.equal(h.field('notes').props.rows, 2);
+    // A filled date never takes the first focus: Destination does.
     assert.equal(
       h.focused?.props.id,
-      h.field('date').props.id,
-      'date field receives focus on open',
+      h.field('destination').props.id,
+      'destination field receives focus on open',
     );
     // A technician stays within the recorded week.
     assert.equal(h.field('date').props.min, '2026-07-06');
@@ -1523,7 +1524,7 @@ test('an Admin on desktop edits the day and time apart; the same week keeps the 
   assert.equal(h.field('date').props.value, '2026-07-06');
   assert.equal(h.field('time').props.type, 'time');
   assert.equal(h.field('time').props.value, '12:12:13');
-  assert.equal(h.focused.props.id, h.field('date').props.id);
+  assert.equal(h.focused.props.id, h.field('destination').props.id);
   h.change('date', '2026-07-08');
   const timeLabel = timeBlock(h);
   assert.equal(timeLabel.props.className, 'field');

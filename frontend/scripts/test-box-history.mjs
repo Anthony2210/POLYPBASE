@@ -2465,3 +2465,64 @@ test('tracking and export preview consume the same projection and do not map all
     assert.doesNotMatch(source, /events=\{.*movements\.map/);
   }
 });
+
+test('a reconstructed movement in Details spans its two weeks, within a year and across two', () => {
+  const rowsFor = (from, to) =>
+    details
+      .buildBoxDetailsRows({
+        measurements: [],
+        history: {
+          events: [],
+          candidates: [],
+          assessments: [],
+          historicalTransitions: [
+            sourceTransition('established', {
+              origin_observation: sourceObservation(...from),
+              destination_observation: sourceObservation(...to),
+              representation: { kind: 'location_periods' },
+            }),
+          ],
+          startingLocation: null,
+        },
+        locations: [originPeriod, location],
+        language: 'en',
+        t,
+      })
+      .filter((row) => row.kind === 'move');
+
+  const [within] = rowsFor([2026, 33, '2026-08-10'], [2026, 34, '2026-08-17']);
+  // Monday of the first week to Sunday of the last; no single day invented.
+  assert.deepEqual(
+    { ...within.dateRange },
+    {
+      start: '2026-08-10',
+      end: '2026-08-23',
+    },
+  );
+  assert.equal(within.dateTime, undefined);
+  assert.equal(within.estimatedDate, true);
+  assert.equal(within.eventLabel, en.movementEvent);
+  // The full sentence stays for screen readers; order, years and search
+  // fields are those of before.
+  assert.equal(
+    within.dateLabel,
+    'Carried out between the records from weeks 33 and 34 of 2026.',
+  );
+  assert.equal(within.orderDate, '2026-08-17');
+  assert.deepEqual([...within.years], ['2026', '2026']);
+  assert.deepEqual([...within.searchable], ['Origin', 'Destination']);
+
+  const [across] = rowsFor([2026, 53, '2026-12-28'], [2027, 1, '2027-01-04']);
+  assert.deepEqual(
+    { ...across.dateRange },
+    {
+      start: '2026-12-28',
+      end: '2027-01-10',
+    },
+  );
+  assert.deepEqual([...across.years], ['2026', '2027']);
+  assert.equal(
+    across.dateLabel,
+    'Carried out between the record from week 53 of 2026 and the record from week 1 of 2027.',
+  );
+});

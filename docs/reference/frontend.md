@@ -155,6 +155,50 @@ The "Dernier relevé" card above the record form follows the approved one-row de
 - **Edit action.** Only for the current week's editable record: "Modifier" with a pencil on desktop, the pencil alone on tablet and phone; every device keeps "Modifier le relevé" as the accessible name. A read-only record shows its read-only or expired-window message in the action's place.
 - **Layout.** The card is its own size container. Wide (desktop and wide tablet): title and date, the two counts, a vertical separator and the comment, then the action at the far right, on one row about 70 px high. Narrower: the comment moves under the counts after a horizontal separator. Phone: title, date and pencil, then the counts, then the comment. Counts never wrap inside; parts never overlap.
 
+## Box page: missed records and movements
+
+The Details tab places the server's missing weeks among the rows, and the tab
+line offers "Ajouter" while it is shown (December 31, 2026; rules in
+[adding a missed record or movement](boxes-lifecycle.md#adding-a-missed-record-or-movement)).
+
+- **Data.** `useMissingMeasurementWeeks` reads
+  `/api/boxes/<id>/missing-measurement-weeks/` for a box of the active
+  institution, only on the Details tab and for a user who may write lab data,
+  again whenever the box's records or movements change. `fillableWeeks`
+  (`utils/missedEntries.ts`) keeps `can_fill` weeks and drops `admin_only`
+  ones off desktop; nothing else is decided in the browser. "Déplacement"
+  needs `can_insert_movement` and desktop.
+- **Rows.** `placeMissedWeeks` merges consecutive weeks into one `gap` row
+  (`data-kind="gap"`) placed by date among the records and events; grey text
+  on the table's background, the range in the date column, the label across the
+  middle columns and the "Ajouter" text button at the right, whose accessible
+  name gives the full dates. `formatDayRange` drops the repeated month and
+  year of the first date in French and English, and of the second in Japanese.
+- **Reconstructed movements.** `buildBoxDetailsRows` gives a
+  `historical_transition` row a `dateRange` (`historyWeekInterval` of both
+  observations) and `estimatedDate`; the row shows `DayRange` with the
+  `historyBetweenRecords` sentence in `sr-only`, and "date estimée"
+  (`historyEstimatedDate`) after "Déplacement" on every layout. `DayRange`
+  (`.range`, `contain: inline-size`) keeps every day range, gaps included,
+  out of the Date column's intrinsic width and wraps only between its dates.
+- **Button.** `BoxInsights` renders it after the tablist, in the same tab
+  line (`.tabBar` size container, `.tabLine`), as a `secondary-button` at
+  `--control-height-base` with the `plus` icon and "Ajouter". One choice opens
+  its dialog and takes the dialog title as accessible name; two use
+  `RowActionMenu` ("Ajouter un oubli"), "Relevé oublié" then "Déplacement
+  oublié". Under 32rem of tab line it moves just under the tabs, at the right.
+- **Dialogs.** `MissedRecordDialog` and `MissedMovementDialog` reuse the box
+  dialog classes with `MissedEntryDialog.module.css` and
+  `--dialog-width-missed-entry` (520 px); under 22rem the fields stack. The
+  record dialog saves with the tablet hold-to-save button off desktop. Focus
+  starts on the first field left to fill: Polyps when the record date is
+  prefilled, Destination when a movement date is, the date when it is empty.
+  A refused date takes the focus, and "Annuler" from "Avancer" goes back to
+  Destination. Focus returns to the button that opened the dialog on cancel,
+  and to the selected tab after a save, with a polite "Relevé ajouté.",
+  "Déplacement ajouté." or "Date du déplacement avancée." status. The open request keeps the server's day, so the
+  refetch after a save does not unmount the dialog.
+
 ## Administration navigation
 
 Administration has its own entry in the desktop primary navigation, visible only to users who can administer the active institution. The desktop menu waits for `/api/profile/` to identify the institution's permissions, not for dashboard or zone data. Institution switches use the same profile to update access immediately. A desktop Administration URL without access is replaced with `/` without mounting the Administration view. Profile no longer has an Administration shortcut; the rest of Profile is unchanged.
@@ -189,7 +233,7 @@ A species already used by the institution offers the same actions with or withou
 ## Visual patterns to reuse
 
 - Entity page: back navigation, a type label, a clear title, and actions at the same level. On Espèces, Boîte, or Emplacement detail pages, do not repeat the section header in the detail view.
-- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. Open movement correction and removal from the movement history, in compact box dialogs (`--dialog-width-movement`) with compact `StatusTimeline` bars.
+- Short forms: reuse box dialogs and their validation states; keep cancellation, initial focus, and focus restoration explicit. A prefilled date never takes the initial focus, because the browser selects its day as if it were wrong: focus the first field left to fill, or the date when it is empty; a refused date takes the focus. Open movement correction and removal from the movement history, in compact box dialogs (`--dialog-width-movement`) with compact `StatusTimeline` bars. Missed records and movements use the same shell at `--dialog-width-missed-entry`.
 - Operational table: align values and dates, keep rows compact, and keep the action menu stable. A `BoxTrackingPreview` fetches data only when opened and remains accessible by keyboard focus.
 - Charts: make zero visible, distinguish missing data from breaks, and never present interpolation as an observation. Hover, focus, and touch must provide the same information.
 - Start from the [components and CSS organization](../../frontend/src/styles/README.md), tokens, and existing screens. Do not add a variant simply because a screen is isolated. Check large and small layouts, translated labels, keyboard navigation, and visible focus.

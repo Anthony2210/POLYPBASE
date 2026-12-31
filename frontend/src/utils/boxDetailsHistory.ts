@@ -34,6 +34,11 @@ type Row = {
   years: string[];
   dateTime?: string;
   dateLabel?: string;
+  /**
+   * Monday of the first week to Sunday of the last, shown instead of
+   * dateLabel, which screen readers still read in full.
+   */
+  dateRange?: { start: string; end: string };
   author: string;
   note: string;
   searchable: string[];
@@ -55,6 +60,8 @@ export type BoxDetailsRow = Row &
         repairAuditId?: number;
         context?: string;
         observationAnchor?: boolean;
+        /** A reconstructed movement: its day is only known within dateRange. */
+        estimatedDate?: boolean;
       }
     | {
         kind: 'subculture';
@@ -92,6 +99,16 @@ function movementDate(event: HistoryEvent, t: Translator) {
         String(transition.destination_observation.iso_year),
       ],
       dateLabel: historicalTransitionInterval(transition, t),
+      dateRange: {
+        start: historyWeekInterval(
+          transition.origin_observation.iso_year,
+          transition.origin_observation.iso_week,
+        ).start,
+        end: historyWeekInterval(
+          transition.destination_observation.iso_year,
+          transition.destination_observation.iso_week,
+        ).end,
+      },
     };
   }
   if (
@@ -199,8 +216,11 @@ function moveRows(
               ? t('historyWeekOnly')
               : undefined;
       const date = movementDate(event, t);
-      if (potential && potentialTransitionOriginWeek(event, locations))
+      if (potential && potentialTransitionOriginWeek(event, locations)) {
         date.dateLabel = undefined;
+        date.dateRange = undefined;
+      }
+      const estimatedDate = !potential && date.dateRange != null;
       return {
         ...date,
         id: `move:${event.id}`,
@@ -208,7 +228,7 @@ function moveRows(
         eventKind: event.kind,
         eventLabel: potential
           ? t('historyPotentialMovement')
-          : ['ordinary', 'unclassified'].includes(event.kind)
+          : estimatedDate || ['ordinary', 'unclassified'].includes(event.kind)
             ? t('movementEvent')
             : historyKindLabel(event, t),
         from,
@@ -221,6 +241,7 @@ function moveRows(
         repairAuditId:
           event.kind === 'deactivation' ? repair?.audit_id : undefined,
         context,
+        estimatedDate: estimatedDate || undefined,
       };
     });
   if (initial) {

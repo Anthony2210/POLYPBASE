@@ -97,6 +97,7 @@ import type {
   BoxItem,
   BoxMovePayload,
   BoxMovementCorrectionPayload,
+  BoxMovementInsertionPayload,
   BoxQualifyPayload,
   Dashboard,
   CurrentPolypState,
@@ -2988,6 +2989,34 @@ export default function App() {
     }));
   }
 
+  /** Records a past movement; the server rejects a stale revision token. */
+  async function insertMovement(
+    boxId: number,
+    payload: BoxMovementInsertionPayload,
+  ) {
+    const { apiPost, assertCurrent } =
+      getOperationRequests(operationGeneration);
+    const commit = beginBoxMutation(true);
+    const detail = await apiPost<BoxDetail>(
+      `/api/boxes/${boxId}/movements/`,
+      payload,
+    );
+    assertCurrent();
+    const publication = commit(boxId);
+    publication.setData((current) => ({
+      ...mergeBoxDetail(current, detail),
+      overview: null,
+      exportOptions: null,
+    }));
+    await publication.reconcile(async () => {
+      assertCurrent();
+      await refreshZones();
+      assertCurrent();
+    });
+    assertCurrent();
+    return detail;
+  }
+
   async function refreshMovementState(boxId: number) {
     const { apiGet, setData, assertCurrent } =
       getOperationRequests(operationGeneration);
@@ -4179,6 +4208,7 @@ export default function App() {
                     onRefreshMeasurementState={refreshBoxAfterMeasurement}
                     onCorrectMovement={correctMovement}
                     onRefreshMovementState={refreshMovementState}
+                    onInsertMovement={insertMovement}
                     onReadRemovalBox={readBoxAfterRemoval}
                     onMutateDnaValidation={mutateDnaValidation}
                     onRefreshDnaValidation={refreshDnaValidation}
