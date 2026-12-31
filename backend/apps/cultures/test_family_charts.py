@@ -2,15 +2,14 @@ from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.db import connection
 from django.test import TestCase
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.measurements.models import DailyTemperature
 
+from .biological_timeline import biological_timeline
 from .family_charts import FAMILY_CHART_BATCH_SIZE, build_family_charts
-from .models import Box, BoxLocation, BoxMovement
+from .models import Box, BoxLineage, BoxLocation, BoxMovement, SubcultureEvent
 from .test_lineage_graph import LineageFixture
 
 NOW = datetime(2026, 3, 20, 12, tzinfo=dt_timezone.utc)
@@ -84,6 +83,70 @@ class FamilyChartsApiTests(LineageFixture, TestCase):
         self.assertEqual(boxes[daughter.id]["measurements"], [])
         self.assertIsNone(boxes[daughter.id]["earliest_biological_measurement_on"])
 
+    def test_parent_snapshots_match_box_timeline_with_same_day_events(self):
+        mother = self.box(1, status=Box.Status.INACTIVE)
+        daughter = self.box(2, status=Box.Status.TRANSFERRED)
+        sister = self.box(3)
+        youngest = self.box(4)
+        on = date(2026, 3, 2)
+        first = self.link(mother, daughter, on=on, allocated=5).subculture_event
+        BoxLineage.objects.create(
+            parent_box=mother, child_box=sister, subculture_event=first
+        )
+        last = SubcultureEvent.objects.create(
+            parent_box=mother,
+            event_date=on,
+            occurred_at=datetime(2026, 3, 2, 11, tzinfo=dt_timezone.utc),
+            parent_state_sequence=2,
+            parent_polyp_count_before=5,
+            allocated_polyp_count=5,
+            parent_polyp_count_after=0,
+            parent_state_snapshot={},
+        )
+        BoxLineage.objects.create(
+            parent_box=mother, child_box=youngest, subculture_event=last
+        )
+        legacy = self.link(mother, self.box(5)).subculture_event
+        partial = SubcultureEvent.objects.create(
+            parent_box=mother,
+            event_date=on,
+            occurred_at=datetime(2026, 3, 2, 12, tzinfo=dt_timezone.utc),
+            parent_state_sequence=3,
+            parent_polyp_count_before=0,
+            parent_state_snapshot={},
+        )
+        self.record(mother, on, 0)
+
+        response = self.get_charts(daughter, [mother.id, daughter.id])
+
+        self.assertEqual(response.status_code, 200, response.content)
+        boxes = self.by_id(response.json())
+        snapshots = boxes[mother.id]["subcultures"]
+        self.assertEqual(boxes[daughter.id]["subcultures"], [])
+        self.assertEqual(boxes[mother.id]["measurements"][0]["state_sequence"], 1)
+        self.assertEqual(
+            {
+                row["id"]: (row["polyp_count_before"], row["polyp_count_after"])
+                for row in snapshots
+            },
+            {
+                first.id: (10, 5),
+                last.id: (5, 0),
+                partial.id: (0, None),
+                legacy.id: (None, None),
+            },
+        )
+        self.assertEqual(len(snapshots), 4)
+        timeline = {
+            entry["id"]: entry
+            for entry in biological_timeline(mother, context={})
+            if entry["kind"] == "subculture"
+        }
+        for row in snapshots:
+            self.assertEqual(row, {key: timeline[row["id"]][key] for key in row})
+        [mother_only] = self.get_charts(daughter, [mother.id]).json()["results"]
+        self.assertEqual(mother_only["subcultures"], snapshots)
+
     def test_average_uses_measured_days_of_the_stays_and_keeps_zero(self):
         mother = self.box(1, zone=self.zone)
         daughter = self.box(2, zone=self.warm_zone)
@@ -151,8 +214,16 @@ class FamilyChartsApiTests(LineageFixture, TestCase):
         foreign_daughter = self.box(4, organization=self.other_organization)
         self.link(mother, daughter)
         self.link(mother, foreign_daughter)
+        foreign_mother_event = self.link(foreign_daughter, self.box(5), allocated=8)
 
-        self.assertEqual(self.get_charts(mother, [daughter.id]).status_code, 200)
+        response = self.get_charts(mother, [mother.id, daughter.id])
+        self.assertEqual(response.status_code, 200)
+        visible_event_ids = {
+            event["id"]
+            for box in response.json()["results"]
+            for event in box["subcultures"]
+        }
+        self.assertNotIn(foreign_mother_event.subculture_event_id, visible_event_ids)
         for box_ids in ([stranger.id], [daughter.id, foreign_daughter.id]):
             response = self.get_charts(mother, box_ids)
             self.assertEqual(response.status_code, 400)
@@ -245,23 +316,27 @@ class FamilyChartsApiTests(LineageFixture, TestCase):
                     to_thermal_zone=self.warm_zone,
                     moved_at=datetime(2026, 1, 1, 9, tzinfo=dt_timezone.utc),
                 )
-                self.link(root, child, allocated=3)
+                self.link(boxes[-1], child, allocated=3)
                 boxes.append(child)
             self.record(root, date(2026, 1, 5), 9)
             return root, boxes
 
         self.daily(self.zone, date(2026, 1, 5), "4.00")
         self.daily(self.warm_zone, date(2026, 1, 5), "18.00")
-        counts = []
-        for root, boxes in (family(1, 2), family(100, 12)):
-            with patch("django.utils.timezone.now", return_value=NOW):
-                with CaptureQueriesContext(connection) as context:
-                    payload = build_family_charts(
-                        root_box=root,
-                        organization_ids=[self.organization.id],
-                        box_ids=[box.id for box in boxes],
-                        reference_date=date(2026, 3, 20),
-                    )
+        for root, boxes in (family(1, 2), family(100, FAMILY_CHART_BATCH_SIZE)):
+            with (
+                self.subTest(batch_size=len(boxes)),
+                patch("django.utils.timezone.now", return_value=NOW),
+                self.assertNumQueries(15),
+            ):
+                payload = build_family_charts(
+                    root_box=root,
+                    organization_ids=[self.organization.id],
+                    box_ids=[box.id for box in boxes],
+                    reference_date=date(2026, 3, 20),
+                )
             self.assertEqual(len(payload["results"]), len(boxes))
-            counts.append(len(context.captured_queries))
-        self.assertEqual(counts[0], counts[1])
+            self.assertEqual(
+                sum(len(box["subcultures"]) for box in payload["results"]),
+                len(boxes) - 1,
+            )
