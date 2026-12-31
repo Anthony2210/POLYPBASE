@@ -1,5 +1,6 @@
 """Source Admin management of Box reader shares: authority, scope, audit."""
 
+from contextlib import contextmanager
 from datetime import timedelta
 import json
 import smtplib
@@ -13,6 +14,7 @@ from apps.accounts.models import AccountSession, OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.cultures.models import Box
 from apps.measurements.models import BiologicalMeasurement
+from apps.measurements.scientific_snapshot import VERSION
 
 from . import services
 from .models import BoxReaderShare, BoxReaderShareCapture
@@ -203,6 +205,124 @@ class SourceAdminAuthorityTests(TestCase):
         stored = BoxReaderShare.objects.get()
         self.assertIsNone(stored.revoked_at)
         self.assertEqual(stored.invitation_generation, 1)
+
+    @override_settings(
+        EMAIL_DELIVERY_ENABLED=False, BOX_SHARING_SQLITE_FROZEN_CAPTURE=False
+    )
+    def test_update_denial_does_not_depend_on_the_share_or_payload(self):
+        w = self.w
+        now = timezone.now()
+        shares = [
+            BoxReaderShare.objects.create(
+                organization=w.source,
+                box=box,
+                recipient_email=w.recipient.email,
+                mode=mode,
+                schema_version=VERSION,
+                selectors=BASE_SELECTORS,
+                invitation_issued_at=now,
+                invitation_expires_at=now + timedelta(days=1),
+                access_expires_at=now + timedelta(days=2),
+            )
+            for box, mode in ((w.box, "live"), (w.sibling, "frozen"))
+        ]
+        share_ids = [share.pk for share in shares]
+        share_ids.append(max(share_ids) + 1)
+        no_authority = {
+            "detail": "Only an active Admin of the source institution can manage its shares.",
+            "code": "sharing_admin_required",
+        }
+        before_shares = list(BoxReaderShare.objects.order_by("pk").values())
+        before_audits = AuditLog.objects.count()
+        before_captures = BoxReaderShareCapture.objects.count()
+
+        # An Admin elsewhere is still only a viewer in the source institution.
+        OrganizationMembership.objects.create(
+            user=w.third_admin,
+            organization=w.source,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        for user in (w.viewer, w.technician, w.third_admin, w.superuser):
+            client = client_for(user, w.source)
+            for share_id in share_ids:
+                for payload in (
+                    {},
+                    {"expected_policy_revision": 1},
+                    {"expected_policy_revision": 1, "selectors": BASE_SELECTORS},
+                    {"expected_policy_revision": 1, "selectors": ["not.a.selector"]},
+                    {"expected_policy_revision": 1, "selectors": "not a list"},
+                ):
+                    with self.subTest(
+                        user=user.username, share_id=share_id, payload=payload
+                    ):
+                        response = client.patch(
+                            f"{URL}{share_id}/", payload, format="json"
+                        )
+                        self.assertEqual(
+                            (response.status_code, response.json()), (403, no_authority)
+                        )
+                        self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+        for share_id in share_ids:
+            with self.subTest(share_id=share_id):
+                response = client_for(w.third_admin, w.third).patch(
+                    f"{URL}{share_id}/",
+                    {"expected_policy_revision": 1, "selectors": ["not.a.selector"]},
+                    format="json",
+                )
+                self.assertEqual(
+                    (response.status_code, response.json()),
+                    (
+                        404,
+                        {
+                            "detail": "This share does not exist.",
+                            "code": "share_not_found",
+                        },
+                    ),
+                )
+        self.assertEqual(
+            list(BoxReaderShare.objects.order_by("pk").values()), before_shares
+        )
+        self.assertEqual(AuditLog.objects.count(), before_audits)
+        self.assertEqual(BoxReaderShareCapture.objects.count(), before_captures)
+        self.assertEqual(mail.outbox, [])
+
+    def test_update_service_checks_membership_before_selector_validation(self):
+        w = self.w
+        share, _token = create_share(w, mode=BoxReaderShare.Mode.FROZEN)
+        mutation = services._mutation
+
+        @contextmanager
+        def demote_before_lock(*, consistent_capture):
+            # The mode lookup succeeded while the actor still had authority.
+            self.assertTrue(consistent_capture)
+            OrganizationMembership.objects.filter(
+                user=w.admin, organization=w.source
+            ).update(role=OrganizationMembership.Role.LAB_TECHNICIAN)
+            with mutation(consistent_capture=consistent_capture):
+                yield
+
+        with (
+            patch.object(services, "_mutation", demote_before_lock),
+            self.assertRaises(services.SharingError) as raised,
+        ):
+            services.update_share(
+                actor=w.admin,
+                organization=w.source,
+                share_id=share["id"],
+                expected_policy_revision=1,
+                selectors=["not.a.selector"],
+            )
+        error = raised.exception
+        self.assertEqual(
+            (error.status, error.code, error.detail, error.extra),
+            (
+                403,
+                "sharing_admin_required",
+                "Only an active Admin of the source institution can manage its shares.",
+                {},
+            ),
+        )
 
     def test_any_source_admin_manages_a_share_created_by_another(self):
         w = self.w
