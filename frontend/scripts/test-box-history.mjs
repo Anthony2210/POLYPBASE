@@ -2492,10 +2492,13 @@ test('a reconstructed movement in Details spans its two weeks, within a year and
 
   const [within] = rowsFor([2026, 33, '2026-08-10'], [2026, 34, '2026-08-17']);
   // Monday of the first week to Sunday of the last; no single day invented.
-  assert.deepEqual({ ...within.dateRange }, {
-    start: '2026-08-10',
-    end: '2026-08-23',
-  });
+  assert.deepEqual(
+    { ...within.dateRange },
+    {
+      start: '2026-08-10',
+      end: '2026-08-23',
+    },
+  );
   assert.equal(within.dateTime, undefined);
   assert.equal(within.estimatedDate, true);
   assert.equal(within.eventLabel, en.movementEvent);
@@ -2510,10 +2513,13 @@ test('a reconstructed movement in Details spans its two weeks, within a year and
   assert.deepEqual([...within.searchable], ['Origin', 'Destination']);
 
   const [across] = rowsFor([2026, 53, '2026-12-28'], [2027, 1, '2027-01-04']);
-  assert.deepEqual({ ...across.dateRange }, {
-    start: '2026-12-28',
-    end: '2027-01-10',
-  });
+  assert.deepEqual(
+    { ...across.dateRange },
+    {
+      start: '2026-12-28',
+      end: '2027-01-10',
+    },
+  );
   assert.deepEqual([...across.years], ['2026', '2027']);
   assert.equal(
     across.dateLabel,
