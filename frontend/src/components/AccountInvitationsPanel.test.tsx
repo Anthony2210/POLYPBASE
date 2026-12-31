@@ -390,7 +390,7 @@ describe('Invitations in Administration', () => {
     },
   );
 
-  it('sends the inviter chosen email language instead of interface language and resets on reopen', async () => {
+  it('sends the chosen language and role, refreshes the invitations, and resets the form', async () => {
     const user = userEvent.setup();
     window.localStorage.setItem('polypbase.interfaceLanguage', 'fr');
     mockTeamApi();
@@ -430,8 +430,14 @@ describe('Invitations in Administration', () => {
     const select = within(dialog).getByLabelText(
       'Langue de l’e-mail',
     ) as HTMLSelectElement;
+    const t = createTranslator('fr');
+    const roleLabel = t('commonMembershipRole');
     expect(select.value).toBe('fr');
 
+    await user.selectOptions(
+      within(dialog).getByLabelText(roleLabel, { exact: false }),
+      'lab_technician',
+    );
     await user.selectOptions(select, 'ja');
     expect(select.value).toBe('ja');
     await fillInvitationNames(user, dialog);
@@ -449,6 +455,8 @@ describe('Invitations in Administration', () => {
         expect.objectContaining({
           email: 'haruto.tanaka@example.test',
           email_language: 'ja',
+          organization_id: ORG.id,
+          role: 'lab_technician',
         }),
       ),
     );
@@ -458,7 +466,12 @@ describe('Invitations in Administration', () => {
     );
     expect(apiPatch).not.toHaveBeenCalled();
 
-    // Reopening preselects the inviter's current interface language again.
+    await waitFor(() => expect(dialog.isConnected).toBe(false));
+    expect(
+      apiGet.mock.calls.filter(
+        ([path]) => path === '/api/accounts/invitations/',
+      ),
+    ).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Nouvel accès' }));
     const reopened = screen.getByRole('dialog', { name: 'Nouvel accès' });
     expect(
@@ -468,6 +481,20 @@ describe('Invitations in Administration', () => {
         ) as HTMLSelectElement
       ).value,
     ).toBe('fr');
+    expect(
+      (
+        within(reopened).getByLabelText(roleLabel, {
+          exact: false,
+        }) as HTMLSelectElement
+      ).value,
+    ).toBe('viewer');
+    expect(
+      (
+        within(reopened).getByLabelText(
+          t('manageFieldFirstName'),
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('');
   });
 
   it('preselects the stored language on resend and lets the inviter change it', async () => {
@@ -698,6 +725,13 @@ describe('Invitations in Administration', () => {
     expect(screen.getByText('Français', { selector: 'span' })).toBeTruthy();
   });
 
+  it('does not open the invitation form before the member list loads', () => {
+    apiGet.mockReturnValue(new Promise<never>(() => undefined));
+    renderTeam('fr');
+    expect(screen.queryByRole('button', { name: 'Nouvel accès' })).toBeNull();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
   it('disables invite controls while submitting and when no institution is manageable', async () => {
     const user = userEvent.setup();
     let resolvePost: (value: unknown) => void = () => {};
@@ -729,6 +763,9 @@ describe('Invitations in Administration', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Ajout...' }));
+    expect(apiPost).toHaveBeenCalledTimes(1);
 
     resolvePost({
       membership_id: 303,
@@ -784,6 +821,10 @@ describe('Invitations in Administration', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+    await user.click(
+      within(disabledDialog).getByRole('button', { name: 'Ajouter l’accès' }),
+    );
+    expect(apiPost).toHaveBeenCalledTimes(1);
   });
 
   it('disables only the busy row language selector and resend button while resending', async () => {
