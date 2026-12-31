@@ -142,7 +142,10 @@ INSTITUTION_TIME_ZONE_REQUIRED = {
         "test_two_concurrent_creations_with_distinct_names_both_commit",
     )
 }
-ACCOUNTS_LABELS = ("apps.accounts.test_postgres_concurrency",)
+ACCOUNTS_LABELS = (
+    "apps.accounts.test_postgres_concurrency",
+    "apps.accounts.test_institution_invitation_postgres",
+)
 ACCOUNTS_REQUIRED = {
     "apps.accounts.test_postgres_concurrency.ThrottleAdmissionConcurrencyTests."
     "test_concurrent_failed_logins_admit_only_up_to_the_limit",
@@ -160,6 +163,19 @@ ACCOUNTS_REQUIRED = {
     "test_blocked_ip_concurrent_distinct_identifiers_create_no_rows",
     "apps.accounts.test_postgres_concurrency.IntermediateMigrationCompatibilityTests."
     "test_old_code_inserts_succeed_after_0009_and_at_head",
+    *(
+        "apps.accounts.test_institution_invitation_postgres."
+        "InstitutionInvitationPostgresConcurrencyTests." + method
+        for method in (
+            "test_concurrent_accepts_commit_once",
+            "test_concurrent_accept_then_cancel_keeps_accepted_institution",
+            "test_concurrent_cancel_then_accept_deletes_institution_and_refuses_accept",
+            "test_concurrent_resend_invalidates_waiting_accept_with_old_token",
+            "test_email_is_sent_after_commit_with_no_lock_held",
+        )
+    ),
+    "apps.accounts.test_institution_invitation_postgres."
+    "InstitutionInvitationMigrationPostgresTests.test_guarded_rollback_on_postgresql",
 }
 BOX_TEMPERATURE_LABELS = (
     "apps.cultures.test_record_period_temperature",
