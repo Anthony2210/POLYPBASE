@@ -172,6 +172,7 @@ ACCOUNTS_REQUIRED = {
             "test_concurrent_accept_then_cancel_keeps_accepted_institution",
             "test_concurrent_cancel_then_accept_deletes_institution_and_refuses_accept",
             "test_concurrent_resend_invalidates_waiting_accept_with_old_token",
+            "test_resend_during_email_delivery_preserves_new_generation_outcome",
             "test_email_is_sent_after_commit_with_no_lock_held",
         )
     ),

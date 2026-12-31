@@ -308,6 +308,46 @@ class InstitutionInvitationPostgresConcurrencyTests(TransactionTestCase):
         )
         self.assertEqual(InstitutionInvitation.objects.get(pk=inv_id).generation, 2)
 
+    def test_resend_during_email_delivery_preserves_new_generation_outcome(self):
+        observed = {}
+
+        def resend_from_other_connection(invitation_id):
+            try:
+                return self._resend(invitation_id)
+            finally:
+                connections.close_all()
+
+        def send(invitation, *, institution_name, link):
+            if invitation.generation == 1:
+                # Commit the resend and its successful delivery before the old send fails.
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    observed["resend"] = pool.submit(
+                        resend_from_other_connection, invitation.pk
+                    ).result(timeout=10)
+                return 0
+            return 1
+
+        with patch(
+            "apps.accounts.institution_invitations.send_institution_invitation_email",
+            side_effect=send,
+        ) as send_email:
+            created = self._create_response(
+                name="Overlapping Email Delivery Lab", email="overlap@example.invalid"
+            )
+
+        self.assertIn("resend", observed, "resend did not finish during the first send")
+        resent = observed["resend"]
+        self.assertEqual(resent.status_code, 200, resent.content)
+        self.assertEqual(created.status_code, 201, created.content)
+        self.assertEqual(
+            [call.args[0].generation for call in send_email.call_args_list], [1, 2]
+        )
+        latest = resent.data["invitation"]
+        self.assertEqual(latest["generation"], 2)
+        self.assertEqual(latest["delivery"]["status"], "sent")
+        self.assertIsNone(latest["delivery"]["error_code"])
+        self.assertEqual(created.data["invitation"], latest)
+
     def test_email_is_sent_after_commit_with_no_lock_held(self):
         observed = {}
 
