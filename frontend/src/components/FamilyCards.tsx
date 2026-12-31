@@ -5,11 +5,7 @@ import type { FamilyChartsState } from '../hooks/useFamilyCharts';
 import { addChartMonths, toChartDateString } from '../utils/chartWindow';
 import { formatDisplayDate } from '../utils/dateFormat';
 import { followEntityLink } from '../utils/entityLink';
-import {
-  buildFamilyChart,
-  subcultureEvents,
-  type FamilyChart,
-} from '../utils/familyCharts';
+import { buildFamilyCardChart } from '../utils/familyCharts';
 import type {
   FamilyEntry,
   FamilyKin,
@@ -136,16 +132,17 @@ export default function FamilyCards({
   const end = range?.end ?? extentEnd;
 
   const built = useMemo(() => {
-    const result = new Map<number, FamilyChart>();
+    const result = new Map<number, ReturnType<typeof buildFamilyCardChart>>();
     for (const entry of shown) {
       const box = charts.boxes.get(entry.node.id);
       if (!box) continue;
       result.set(
         entry.node.id,
-        buildFamilyChart(
+        buildFamilyCardChart(
           box,
           charts.temperaturesByZone,
-          subcultureEvents(entry.subcultures, codes, t),
+          entry.subcultures,
+          codes,
           t,
         ),
       );
@@ -160,6 +157,14 @@ export default function FamilyCards({
       for (const point of chart.measurements) {
         if (point.date < start || point.date > end) continue;
         maximum = Math.max(maximum, point.polypCount, point.ephyraeCount ?? 0);
+      }
+      for (const point of chart.polypStates) {
+        if (point.date < start || point.date > end) continue;
+        maximum = Math.max(
+          maximum,
+          point.polypCount,
+          point.polypCountBefore ?? 0,
+        );
       }
     }
     return maximum;
@@ -425,6 +430,7 @@ export default function FamilyCards({
                       startDate={start}
                       endDate={end}
                       measurements={chart?.measurements ?? []}
+                      polypStates={chart?.polypStates}
                       locations={chart?.locations ?? []}
                       events={chart?.events ?? []}
                       temperatures={chart?.temperatures ?? []}

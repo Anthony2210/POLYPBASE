@@ -268,6 +268,8 @@ const chartLabels = {
   minimum: 'Min',
   maximum: 'Max',
   unit: '°C',
+  noReading: 'No reading',
+  omittedSeries: 'Series not shown: {count}',
   keyboardDescription: 'Keys',
   average: 'Probe average',
   averageContributors: '{count} contributing probes',
@@ -292,6 +294,7 @@ function renderChart(data, overrides = {}) {
     '../src/components/ProbeSeriesChart.tsx',
     props,
     {
+      'react-dom': { createPortal: (node) => node },
       'd3-scale': d3Scale,
       'd3-shape': d3Shape,
       '../utils/chartBiology': load('../src/utils/chartBiology.ts', {
@@ -322,11 +325,11 @@ function renderChart(data, overrides = {}) {
       pointerType: 'mouse',
       clientX: x,
       clientY: 40,
-      currentTarget: { getBoundingClientRect: () => ({ left: 0 }) },
+      currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
     });
     view.render();
-    return view.find(
-      (node) => node.props.className === 'probe-series-tooltip',
+    return view.find((node) =>
+      (node.props.className ?? '').startsWith('probe-series-reading-label'),
     )[0];
   };
   view.groups = () =>
@@ -427,17 +430,19 @@ test('asynchronous cadences keep their own instants and are never aligned', () =
   );
   const view = renderChart(data);
   const tooltip = view.hover(60_000);
-  const rows = view.find((node) => node.type === 'span', tooltip);
-  assert.equal(rows.length, 2);
-  assert.match(view.text(rows[0]), /^P122\.1°C/);
-  assert.match(view.text(rows[1]), /^P223\.0°C/);
+  assert.match(view.text(tooltip), /P122\.1°C/);
+  assert.match(view.text(tooltip), /P223\.0°C/);
   assert.doesNotMatch(
     view.text(tooltip),
     /\(\+/,
     'The tooltip stays light: no gap to target per row',
   );
+  const secondRow = view.find(
+    (node) => node.props.className?.endsWith(' probe-series-2'),
+    tooltip,
+  )[0];
   assert.equal(
-    view.text(rows[1]),
+    view.text(secondRow),
     'P223.0°C',
     'No per-probe time next to the value',
   );
@@ -495,8 +500,8 @@ test('a tooltip never invents a value inside a gap', () => {
   const built = series.buildProbeSeries(data);
   assert.equal(
     series.snapCursorTime(built, 5 * MINUTE - 1),
-    0,
-    'The pointer snaps to a real instant',
+    5 * MINUTE - 1,
+    'The pointer stays in a real gap',
   );
 });
 
@@ -567,10 +572,9 @@ test('coincident readings keep both probes in the tooltip', () => {
       ),
     ]),
   );
-  assert.equal(
-    view.find((node) => node.type === 'span', view.hover(MINUTE)).length,
-    2,
-  );
+  const text = view.text(view.hover(MINUTE));
+  assert.match(text, /P1[\d.]+°C/);
+  assert.match(text, /P222\.1°C/);
 });
 
 test('condensed series use intervals, keep extrema and are not drawn as instant readings', () => {
@@ -635,10 +639,15 @@ test('condensed tooltips state the interval, its mean and its range compactly, w
     minute: '2-digit',
   });
   assert.equal(
-    hover.text(hover.find((node) => node.type === 'small', tooltip)[0]),
+    hover.text(
+      hover.find(
+        (node) => node.props.className === 'probe-series-reading-title',
+        tooltip,
+      )[0],
+    ),
     short.formatRange(0, 15 * MINUTE),
   );
-  assert.match(text, /P122\.0°C21\.0 – 24\.0°C/);
+  assert.match(text, /P122\.0°C\(21\.0 – 24\.0°C\)/);
   assert.doesNotMatch(
     text,
     /Mean|Min |Max /,
@@ -778,7 +787,10 @@ test('tooltip shows the actual timestamp and value; the target stays named above
     minute: '2-digit',
   }).format(2 * MINUTE);
   assert.equal(
-    view.find((node) => node.type === 'small', tooltip)[0].props.children,
+    view.find(
+      (node) => node.props.className === 'probe-series-reading-title',
+      tooltip,
+    )[0].props.children,
     expected,
   );
   assert.match(view.text(tooltip), /P122\.6°C/);
@@ -793,63 +805,39 @@ test('tooltip shows the actual timestamp and value; the target stays named above
   );
 });
 
-test('touch taps reveal a dismissible detail without changing mouse hover or drag zoom', () => {
+test('mouse drag still selects a zoom period', () => {
   const zooms = [];
-  const data = readings([probe(1, [raw(0, 0), raw(3 * MINUTE, 22)])]);
-  for (const onZoom of [undefined, (...args) => zooms.push(args)]) {
-    const view = renderChart(data, { onZoom });
-    const tooltips = () =>
-      view.find((node) =>
-        (node.props.className ?? '').startsWith('probe-series-tooltip'),
-      );
-    const currentTarget = { getBoundingClientRect: () => ({ left: 0 }) };
-    const touch = { pointerType: 'touch', clientX: 44, currentTarget };
-    assert.ok(view.hover(0));
-    assert.equal(
-      view.find((node) => node.type === 'button').length,
-      0,
-      'No pin or close control exists',
-    );
-
-    view.svg().props.onPointerDown(touch);
-    view.render();
-    view.svg().props.onPointerUp(touch);
-    view.render();
-    const [detail] = tooltips();
-    assert.ok(detail);
-    assert.match(detail.props.className, /is-pinned/);
-    assert.match(view.text(detail), /0\.0°C/);
-    assert.equal(
-      view.find((node) => node.props.role === 'group')[0].props['aria-hidden'],
-      undefined,
-    );
-    // A completed touch tap has no pointer-leave: Escape closes the detail.
-    view.svg().props.onKeyDown({ key: 'Escape' });
-    view.render();
-    assert.equal(tooltips().length, 0);
-
-    view.svg().props.onPointerDown(touch);
-    view.render();
-    view.svg().props.onPointerCancel(touch);
-    view.render();
-    assert.equal(tooltips().length, 0);
-
-    if (onZoom) {
-      view.svg().props.onPointerDown(touch);
-      view.render();
-      view.svg().props.onPointerUp({ ...touch, clientX: 144 });
-      view.render();
-      assert.equal(tooltips().length, 0);
-    }
-  }
+  const view = renderChart(readings([steady(1)]), {
+    onZoom: (...args) => zooms.push(args),
+  });
+  const start = {
+    pointerType: 'mouse',
+    button: 0,
+    clientX: 44,
+    clientY: 40,
+    currentTarget: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+  };
+  const end = { ...start, clientX: 144 };
+  view.svg().props.onPointerDown(start);
+  view.render();
+  view.svg().props.onPointerMove(end);
+  view.render();
+  assert.equal(
+    view.find((node) => node.props.className === 'probe-series-selection')
+      .length,
+    1,
+  );
+  view.svg().props.onPointerUp(end);
+  view.render();
   assert.equal(zooms.length, 1);
+  assert.ok(zooms[0][1] > zooms[0][0]);
 });
 
 test('keyboard details follow focus, and Escape or blur hides them without a close button', () => {
   const view = renderChart(readings([probe(1, [raw(0, 0)])]));
   const tooltips = () =>
     view.find((node) =>
-      (node.props.className ?? '').startsWith('probe-series-tooltip'),
+      (node.props.className ?? '').startsWith('probe-series-reading-label'),
     );
   const openDetail = () => {
     view.svg().props.onKeyDown({ key: 'ArrowRight', preventDefault() {} });
@@ -863,9 +851,8 @@ test('keyboard details follow focus, and Escape or blur hides them without a clo
   );
   const detail = openDetail();
   assert.ok(detail);
-  assert.match(detail.props.className, /is-pinned/);
   assert.match(view.text(detail), /P10\.0°C/);
-  assert.equal(detail.props['aria-hidden'], undefined);
+  assert.equal(detail.props['aria-hidden'], true);
   view.svg().props.onKeyDown({ key: 'Escape' });
   view.render();
   assert.equal(tooltips().length, 0);
@@ -894,14 +881,19 @@ test('the tooltip keeps full continuous and Japanese probe labels at both chart 
     [last, '22.0°C'],
   ]) {
     const tooltip = view.hover(time);
-    const names = view.find((node) => node.type === 'b', tooltip);
+    const names = view.find(
+      (node) => node.type === 'span' && codes.includes(node.props.children),
+      tooltip,
+    );
     assert.deepEqual(names.map(view.text), codes);
     assert.ok(view.text(tooltip).includes(expectedValue));
   }
   view.svg().props.onPointerLeave({ pointerType: 'mouse' });
   view.render();
   assert.equal(
-    view.find((node) => node.props.className === 'probe-series-tooltip').length,
+    view.find((node) =>
+      (node.props.className ?? '').startsWith('probe-series-reading-label'),
+    ).length,
     0,
   );
 });
@@ -911,8 +903,9 @@ test('hiding a probe removes its curve and tooltip row but keeps one Y axis', ()
   const view = renderChart(data, { hiddenIds: new Set([2]) });
   assert.equal(view.groups().length, 1);
   assert.equal(
-    view.find((node) => node.type === 'span', view.hover(MINUTE)).length,
-    1,
+    view.find((node) => node.props.children === 'P2', view.hover(MINUTE))
+      .length,
+    0,
   );
 });
 
@@ -1056,7 +1049,8 @@ for (const resolution of [1, 15, 60]) {
     );
     const averageRow = view.find(
       (node) =>
-        node.type === 'span' && node.props.className === 'probe-series-average',
+        node.type === 'span' &&
+        node.props.className?.endsWith(' probe-series-average'),
       tooltip,
     )[0];
     assert.equal(
@@ -1099,13 +1093,13 @@ test('average does not appear from individual readings or across an absent minut
   };
   const view = renderChart(data);
   assert.equal(
-    view.hover(MINUTE),
-    undefined,
-    'No nearest-value fallback for a missing average period',
+    view.text(view.hover(MINUTE)).includes('Probe averageNo reading'),
+    true,
+    'A missing average period is disclosed, not filled by the nearest value',
   );
   const withProbe = renderChart({ ...data, probes: [probe(1, [raw(0, 22)])] });
   assert.ok(
-    !withProbe.text(withProbe.hover(MINUTE)).includes('Probe average'),
+    withProbe.text(withProbe.hover(MINUTE)).includes('Probe averageNo reading'),
     'Snapping to an older individual reading must not fill a missing average period',
   );
   view.svg().props.onKeyDown({ key: 'Escape', preventDefault() {} });

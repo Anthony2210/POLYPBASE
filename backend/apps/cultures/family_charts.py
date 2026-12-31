@@ -1,7 +1,7 @@
 """Chart inputs of the family boxes shown on the box sheet "Parenté" tab.
 
-Each box gets the Overview chart batch projection, over its whole history and
-whatever its status, so the cards draw exactly what the Overview draws.
+Each box gets the Overview chart batch projection and its stored mother
+snapshots, over its whole history and whatever its status.
 """
 
 from collections import defaultdict
@@ -11,11 +11,12 @@ from django.db.models import Prefetch
 
 from apps.measurements.models import BiologicalMeasurement
 
+from .biological_timeline import subculture_snapshot
 from .box_history import box_chart_lifecycle_events
-from .reconstructed_movement_reader import read_reconstructed_movements_by_box
 from .lineage_graph import LINEAGE_GRAPH_MAX_NODES, family_traversal
-from .models import Box, BoxMovement
+from .models import Box, BoxMovement, SubcultureEvent
 from .overview_temperature import overview_chart_temperatures
+from .reconstructed_movement_reader import read_reconstructed_movements_by_box
 from .record_period_temperature import page_record_period_payloads
 from .serializers import BoxLocationSerializer, BoxMovementSerializer
 from .temperature_history import overview_temperature_stays
@@ -29,7 +30,7 @@ class FamilyChartBoxesError(ValueError):
 
 
 def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
-    """Return the Overview chart batch payload for ``box_ids`` of the family.
+    """Return the chart batch and mother snapshots for ``box_ids`` of the family.
 
     The caller must have authorized ``root_box`` within ``organization_ids``.
     Every requested id must belong to the family the lineage read returns for
@@ -74,12 +75,26 @@ def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
         boxes=boxes,
     )
     lifecycle_by_box = box_chart_lifecycle_events(boxes=boxes)
+    box_ids = [box.id for box in boxes]
+    subcultures_by_box = defaultdict(list)
+    for event in (
+        SubcultureEvent.objects.filter(parent_box_id__in=box_ids)
+        .only(
+            "parent_box_id",
+            "event_date",
+            "parent_state_sequence",
+            "parent_polyp_count_before",
+            "parent_polyp_count_after",
+        )
+        .order_by("parent_box_id", "event_date", "parent_state_sequence", "pk")
+    ):
+        subcultures_by_box[event.parent_box_id].append(subculture_snapshot(event))
 
     measurements_by_box = defaultdict(list)
     chain_days_by_box = defaultdict(list)
     rows = (
         BiologicalMeasurement.objects.canonical()
-        .filter(box_id__in=[box.id for box in boxes])
+        .filter(box_id__in=box_ids)
         .order_by("box_id", "measured_on", "created_at")
         .values_list(
             "box_id",
@@ -89,6 +104,7 @@ def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
             "ephyrae_count",
             "ephyrae_count_estimated",
             "salinity_psu",
+            "polyp_state_sequence",
         )
     )
     for (
@@ -99,11 +115,13 @@ def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
         ephyrae_count,
         ephyrae_count_estimated,
         salinity_psu,
+        state_sequence,
     ) in rows:
         chain_days_by_box[box_id].append(measured_on)
         measurements_by_box[box_id].append(
             {
                 "date": measured_on.isoformat(),
+                "state_sequence": state_sequence,
                 # INVARIANT: 0 is a reading; a missing count stays None.
                 "polyp_count": polyp_count,
                 "polyp_count_estimated": polyp_count_estimated,
@@ -176,6 +194,7 @@ def build_family_charts(*, root_box, organization_ids, box_ids, reference_date):
                     box.family_movements, many=True
                 ).data,
                 "measurements": measurements_by_box.get(box.id, []),
+                "subcultures": subcultures_by_box.get(box.id, []),
                 "historical_transitions": transitions_by_box.get(box.id, []),
                 "lifecycle_events": lifecycle_by_box.get(box.id, []),
                 **temperatures,

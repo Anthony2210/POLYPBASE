@@ -68,6 +68,17 @@ def incoming_subcultures(box):
     return rows
 
 
+def subculture_snapshot(event):
+    """Project a stored mother snapshot for a caller-authorized event."""
+    return {
+        "id": event.pk,
+        "effective_date": event.event_date.isoformat(),
+        "state_sequence": event.parent_state_sequence,
+        "polyp_count_before": event.parent_polyp_count_before,
+        "polyp_count_after": event.parent_polyp_count_after,
+    }
+
+
 def biological_timeline(box, *, context, measurements=None):
     from .serializers import BiologicalMeasurementSerializer
 
@@ -124,17 +135,13 @@ def biological_timeline(box, *, context, measurements=None):
         entries.append(
             {
                 "kind": "subculture",
-                "id": event.pk,
+                **subculture_snapshot(event),
                 "identity": f"subculture:{event.pk}",
                 "author": _author(event.user, event.author_name),
                 "user_identity": serialize_user_identity(event.user),
                 "timestamp": event.occurred_at.isoformat()
                 if event.occurred_at
                 else None,
-                "effective_date": event.event_date.isoformat(),
-                "state_sequence": event.parent_state_sequence,
-                "polyp_count_before": event.parent_polyp_count_before,
-                "polyp_count_after": event.parent_polyp_count_after,
                 "allocated_polyps": event.allocated_polyp_count,
                 "parent_state_snapshot": event.parent_state_snapshot,
                 "allocations": allocations,

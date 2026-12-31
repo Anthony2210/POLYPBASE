@@ -526,12 +526,14 @@ jobs:
       - name: Parse local PR helpers
         shell: pwsh
         run: |
-          $tokens = $null
-          $parseErrors = $null
-          $null = [System.Management.Automation.Language.Parser]::ParseFile(
-              (Join-Path $PWD 'scripts/pr_tools.ps1'), [ref]$tokens, [ref]$parseErrors
-          )
-          if ($parseErrors) { throw ($parseErrors -join "`n") }
+          foreach ($helper in @('scripts/pr_tools.ps1', 'scripts/work_day.ps1', 'scripts/test_work_day.ps1')) {
+            $tokens = $null
+            $parseErrors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile(
+                (Join-Path $PWD $helper), [ref]$tokens, [ref]$parseErrors
+            )
+            if ($parseErrors) { throw ("${helper}:`n" + ($parseErrors -join "`n")) }
+          }
 
       - name: Parse the local prod-copy restore script
         shell: pwsh
@@ -547,6 +549,9 @@ jobs:
         shell: pwsh
         run: |
           & (Join-Path $PWD 'scripts/test_pr_tools.ps1')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $PWD 'scripts/test_work_day.ps1')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test dev.ps1 and the pre-push hook end to end
         run: uv run --frozen python -B -m unittest discover -s scripts -p test_dev_ps1.py

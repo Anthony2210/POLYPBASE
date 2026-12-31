@@ -68,14 +68,6 @@
         "1"
       ]
     },
-    "src/components/ProbeSeriesChart.module.css": {
-      "border-radius": [
-        "2px"
-      ],
-      "z-index": [
-        "2"
-      ]
-    },
     "src/components/ProbeSeriesPalette.module.css": {
       "--series-color": [
         "#008300",

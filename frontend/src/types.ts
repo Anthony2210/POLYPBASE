@@ -661,8 +661,20 @@ export type LineageGraph = {
 };
 
 // GET /api/boxes/<id>/lineage/charts/: the Overview chart batch projection of
-// displayed family boxes, over their whole history.
+// displayed family boxes, with their own stored mother snapshots.
+export type FamilySubcultureSnapshot = {
+  id: number;
+  effective_date: string;
+  state_sequence: number | null;
+  polyp_count_before: number | null;
+  polyp_count_after: number | null;
+};
+
 export type FamilyChartBox = OverviewChartBatchBox & {
+  subcultures: FamilySubcultureSnapshot[];
+  measurements: (OverviewChartBatchBox['measurements'][number] & {
+    state_sequence?: number | null;
+  })[];
   // Mean of measured daily averages during the box's stays; null when none.
   average_temperature_c: number | null;
   // Current setpoint of the box's location, display only; '0.0' is real.
