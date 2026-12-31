@@ -805,6 +805,68 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             if e["recorded_movement_id"] == recorded.pk
         ]
         self.assertTrue(rec_events2[0]["evidence"]["recorded_via_polypbase"])
+        # The first edit is now the latest active edit and can also be undone.
+        self._do_undo(box, app1["receipt_id"])
+        r2.refresh_from_db()
+        self.assertEqual(r2.origin_location_id, p2.pk)
+        self.assertTrue(BoxLocation.objects.filter(pk=p2.pk).exists())
+        self._assert_clean_health()
+
+    def test_undo_two_relinks_of_the_same_recorded_departure(self):
+        box = self.make_box(70)
+        for week, temp in ((7, "15"), (8, "10"), (9, "20")):
+            self.observe(box, week, temp)
+        periods = [
+            BoxLocation.objects.create(
+                box=box,
+                thermal_zone=zone,
+                starts_at=week_instant(start),
+                ends_at=week_instant(end) if end else None,
+            )
+            for zone, start, end in (
+                (self.zone15, 6, 8),
+                (self.zone10, 8, 9),
+                (self.zone20, 9, None),
+            )
+        ]
+        Box.objects.filter(pk=box.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone20
+        )
+        box.refresh_from_db()
+        recorded = move_box_to_thermal_zone(
+            box=box,
+            thermal_zone=self.zone0,
+            moved_at=noon(week_monday(10)),
+            user=self.admin,
+            notes="",
+        )
+        original_period_ids = set(
+            BoxLocation.objects.filter(box=box).values_list("pk", flat=True)
+        )
+        self._import_org()
+        first, second = self._row(box), self._row(box, 1)
+        _, later_removal = self._do_remove(box, second)
+        _, earlier_removal = self._do_remove(box, first)
+        self.assertEqual(
+            self._undo_preview(box, later_removal["receipt_id"]).status_code, 409
+        )
+        self._do_undo(box, earlier_removal["receipt_id"])
+        self._do_undo(box, later_removal["receipt_id"])
+        recorded.refresh_from_db()
+        self.assertEqual(recorded.revision, 4)
+        self.assertEqual(recorded.origin_location_id, periods[2].pk)
+        self.assertEqual(recorded.from_thermal_zone_id, self.zone20.pk)
+        self.assertEqual(
+            set(BoxLocation.objects.filter(box=box).values_list("pk", flat=True)),
+            original_period_ids,
+        )
+        history = self.api.get(
+            reverse("api_box_history", args=[box.pk]), **self._headers()
+        ).json()
+        event = next(
+            e for e in history["events"] if e["recorded_movement_id"] == recorded.pk
+        )
+        self.assertTrue(event["evidence"]["recorded_via_polypbase"])
 
     def test_pair_removal_with_proven_periods_and_relinked_recorded_closer(self):
         # P1(15) --R1--> P2(10) --R2--> P3(15) --M_rec--> P4(20)
@@ -989,6 +1051,60 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
             (row.starts_on, row.ends_before), (week_monday(8), week_monday(10))
         )
         self._assert_clean_health()
+
+    def test_undo_successive_edits_in_reverse_order(self):
+        boxes = {
+            case: self.make_box(i)
+            for i, case in enumerate(
+                (
+                    "correct_correct",
+                    "correct_remove",
+                    "remove_correct_neighbour",
+                    "three",
+                ),
+                65,
+            )
+        }
+        for case, box in boxes.items():
+            self.observe(box, 7, "15")
+            self.observe(box, 11, "10")
+            if case == "remove_correct_neighbour":
+                self.observe(box, 15, "20")
+        self._import_org()
+
+        def correct(box, row, start, end):
+            return self._do_correct(
+                box, row, week_monday(start).isoformat(), week_monday(end).isoformat()
+            )[1]["receipt_id"]
+
+        for case, box in boxes.items():
+            with self.subTest(case=case):
+                row = self._row(box)
+                if case == "remove_correct_neighbour":
+                    neighbour = self._row(box, 1)
+                    steps = [
+                        self._do_remove(box, row)[1]["receipt_id"],
+                        correct(box, neighbour, 12, 15),
+                    ]
+                else:
+                    steps = [correct(box, row, 8, 12)]
+                    if case == "correct_remove":
+                        steps.append(self._do_remove(box, row)[1]["receipt_id"])
+                    else:
+                        steps.append(correct(box, row, 9, 12))
+                        if case == "three":
+                            steps.append(correct(box, row, 10, 12))
+                blocked = self._undo_preview(box, steps[0])
+                self.assertEqual(blocked.status_code, 409, blocked.content)
+                for receipt_id in reversed(steps):
+                    self._do_undo(box, receipt_id)
+                current = self._row(box)
+                self.assertFalse(current.is_removed)
+                self.assertEqual(
+                    (current.starts_on, current.ends_before),
+                    (row.starts_on, row.ends_before),
+                )
+                self.assertGreater(current.revision, row.revision)
 
     def test_unproven_or_changed_periods_are_refused(self):
         box = self.make_box(20)

@@ -248,7 +248,7 @@ under the shared lock order (`lock_local_id_registry`, `Box`, `BoxMovement`,
 
 | Status | Proven period IDs | Remove | Correct interval | `BoxLocation` periods |
 | --- | --- | --- | --- | --- |
-| `established` | No | Marks removed (`is_removed=True`), pairs return to same location, updates next unpaired stored movement origin | ISO-week Mondays within `[origin_week, dest_week + 7d]`, single week allowed | None |
+| `established` | No | Marks removed (`is_removed=True`), pairs returns to the same location, relinks an editable next stored departure; refuses a next stored or recorded departure from the destination when it cannot prove the relink | ISO-week Mondays within `[origin_week, dest_week + 7d]`, single week allowed | None |
 | `established` | Yes | Reproves periods, merges destination into origin (or pair), updates current zone if open, keeps final deactivation end, relinks next stored or recorded `BoxMovement` origin/link (refuses recorded return to same location) | Same ISO-week bounds; leaves periods untouched if boundary remains inside `[starts_on, ends_before)`, otherwise shifts both periods to destination-week Paris Monday midnight inside the interval (refuses on any conflicting movement, lifecycle event, or audit) | Remove merges; Correct shifts only when boundary falls outside |
 | `environment_only` | Never | Marks removed, pairs return to same temperature | Same ISO-week bounds | None |
 | `already_represented` | Never | Refused (`reconstructed_movement_status_not_editable`) | Refused (`reconstructed_movement_status_not_editable`) | None |
@@ -268,16 +268,20 @@ advances `Box.movement_history_revision`, and writes one complete catalogued
 audit receipt (`reconstructed_movement_removed`,
 `reconstructed_movement_corrected`, or `reconstructed_movement_edit_undone`)
 projected into the Admin journal, Personal journal, and box Journal tab. The
-same Admin repeating an applied fingerprint receives `200` with `replayed: true`
-and no second write; another caller or a changed history receives
-`409 reconstructed_movement_edit_stale`. Undo restores rows, deleted/shifted
-periods (with original IDs), current location, and relinked recorded movement
-origin/link (advancing its revision monotonically so history replay stays exact)
-while nothing depending on the receipt has changed since; otherwise it refuses
-with `409 reconstructed_movement_undo_dependency_changed` or
-`409 reconstructed_movement_undo_already_undone`. Every reader of #296 skips
-rows with `is_removed=True` and reads the current corrected `starts_on` /
-`ends_before` interval.
+same Admin repeating a still-active edit fingerprint receives `200` with
+`replayed: true` and no second write. An undone edit fingerprint is stale.
+Undo restores rows, deleted/shifted periods (with original IDs), current
+location, and the origin and links of the relinked recorded movement. Later
+edits that depend on the receipt must be undone first. Once they are undone,
+the restored state can be undone again without moving any revision backwards.
+Unaccounted-for history changes still cause
+`409 reconstructed_movement_undo_dependency_changed`, and a second undo preview
+for the same receipt returns `409 reconstructed_movement_undo_already_undone`.
+Every reader of #296 skips rows with `is_removed=True` and reads the current
+corrected `starts_on` / `ends_before` interval. The chart marker and setpoint
+switch use that same interval, including single-week corrections. Relinking an
+origin changes the movement, not the source reading: the original reading
+proves occupancy in neither the old nor the new origin zone after relinking.
 
 ## Authorized GET and frontend contract
 

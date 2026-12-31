@@ -1730,6 +1730,62 @@ def _parse_iso_dt(value):
     return parse_datetime(value) if isinstance(value, str) else None
 
 
+def _receipt_revisions(metadata):
+    yield (
+        ("box", metadata["box_id"]),
+        metadata["movement_history_revision_before"],
+        metadata["movement_history_revision_after"],
+    )
+    for change in metadata.get("row_changes", ()):
+        yield (
+            ("stored", change["id"]),
+            change["before"]["revision"],
+            change["after"]["revision"],
+        )
+    if departure := metadata.get("next_departure_change"):
+        yield (
+            ("recorded", departure["movement_id"]),
+            departure["before"]["revision"],
+            departure["after"]["revision"],
+        )
+
+
+def _undone_revision_equivalences(box, receipt_id):
+    """Collapse only complete edit/undo pairs, independently for each entity."""
+    receipts = (
+        AuditLog.objects.filter(
+            pk__gt=receipt_id,
+            organization_id=box.organization_id,
+            object_type="box",
+            metadata__box_id=box.pk,
+            metadata__event__in=(REMOVAL_EVENT, CORRECTION_EVENT, UNDO_EVENT),
+        )
+        .order_by("pk")
+        .values_list("pk", "metadata")
+    )
+    edits = {}
+    equivalent = {}
+    for pk, metadata in receipts:
+        if metadata["event"] != UNDO_EVENT:
+            edits[pk] = {
+                key: (before, after)
+                for key, before, after in _receipt_revisions(metadata)
+            }
+            continue
+        original = edits.pop(metadata["undone_receipt_id"], {})
+        for key, before, after in _receipt_revisions(metadata):
+            if key not in original:
+                continue
+            original_before, original_after = original[key]
+            # A gap is an intervening write not accounted for by a completed
+            # undo, even if it happened to restore the same field values.
+            if equivalent.get((key, before), before) == original_after:
+                equivalent[key, after] = equivalent.get(
+                    (key, original_before), original_before
+                )
+    return equivalent
+
+
 def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
     receipt = _find_edit_receipt(box, receipt_id)
     existing_undo = _existing_undo_for(box, receipt.pk)
@@ -1744,11 +1800,25 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
     period_changes = meta.get("period_changes") or []
     departure = meta.get("next_departure_change")
     current_change = meta.get("current_thermal_zone_change")
+    equivalent = _undone_revision_equivalences(box, receipt.pk)
+
+    def same_revision(key, actual, expected):
+        return equivalent.get((key, actual), actual) == equivalent.get(
+            (key, expected), expected
+        )
+
+    def same_state(key, actual, expected):
+        return (
+            same_revision(key, actual["revision"], expected["revision"])
+            and {**actual, "revision": expected["revision"]} == expected
+        )
 
     stored_by_id = {row.pk: row for row in stored_rows}
     for change in row_changes:
         row = stored_by_id.get(change["id"])
-        if row is None or _row_state(row) != change["after"]:
+        if row is None or not same_state(
+            ("stored", row.pk), _row_state(row), change["after"]
+        ):
             raise _undo_dependency_changed(
                 "row_revision_changed",
                 "A stored movement changed after this receipt.",
@@ -1759,7 +1829,7 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
         row = stored_by_id.get(adjacent["id"])
         if (
             row is None
-            or row.revision != adjacent["revision"]
+            or not same_revision(("stored", row.pk), row.revision, adjacent["revision"])
             or row.is_removed != adjacent["is_removed"]
         ):
             raise _undo_dependency_changed(
@@ -1776,7 +1846,11 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
     zones_needed = set()
 
     if touched_location_history:
-        if box.movement_history_revision != meta.get("movement_history_revision_after"):
+        if not same_revision(
+            ("box", box.pk),
+            box.movement_history_revision,
+            meta.get("movement_history_revision_after"),
+        ):
             raise _undo_dependency_changed(
                 "history_revision_changed",
                 "The box location history changed after this receipt.",
@@ -1838,7 +1912,11 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
     undo_departure = None
     if departure is not None:
         recorded_closer = by_movement.get(departure["movement_id"])
-        if recorded_closer is None or _departure(recorded_closer) != departure["after"]:
+        if recorded_closer is None or not same_state(
+            ("recorded", recorded_closer.pk),
+            _departure(recorded_closer),
+            departure["after"],
+        ):
             raise _undo_dependency_changed(
                 "recorded_movement_changed",
                 "The relinked recorded movement changed after this receipt.",
@@ -1852,7 +1930,7 @@ def _plan_undo(*, box, actor, movements, periods, stored_rows, receipt_id):
         zones_needed.add(recorded_closer.to_thermal_zone_id)
         undo_departure = {
             "movement_id": recorded_closer.pk,
-            "before": departure["after"],
+            "before": _departure(recorded_closer),
             "after": {
                 "from_thermal_zone_id": departure["before"]["from_thermal_zone_id"],
                 "origin_location_id": departure["before"]["origin_location_id"],
