@@ -108,6 +108,194 @@ class AccountInvitation(models.Model):
         return f"Invitation for membership {self.membership_id}"
 
 
+class InstitutionCreatorPrivilege(models.Model):
+    """Invisible platform privilege allowing an account to create institutions.
+
+    Granted and revoked only through the controlled management command. Confers
+    no membership, superuser right, or access to any institution.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="institution_creator_privilege",
+    )
+    is_active = models.BooleanField(default=True, db_default=True)
+    granted_at = models.DateTimeField()
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(is_active=True, revoked_at__isnull=True)
+                    | models.Q(is_active=False, revoked_at__isnull=False)
+                ),
+                name="institution_creator_privilege_state_consistent",
+            ),
+        ]
+
+    def __str__(self):
+        state = "active" if self.is_active else "revoked"
+        return f"Institution creator privilege ({state}) for user {self.user_id}"
+
+
+class InstitutionInvitation(models.Model):
+    """Invitation for the first Admin and Responsable of a newly created institution.
+
+    No secret is stored: the one-time token is derived from the persisted state
+    and generation. Resending increments `generation`, invalidating every earlier
+    link. At most one open (unaccepted, uncancelled) invitation may exist per
+    pending institution. While an open invitation exists, the institution is
+    pending acceptance (excluded from donation destinations and eligible for
+    empty-institution cancellation and invitee metadata/time-zone correction).
+    """
+
+    class DeliveryStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Failed"
+
+    organization = models.ForeignKey(
+        "organizations.Organization",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="institution_invitations",
+    )
+    # Canonical invited mailbox; never changed after creation.
+    invited_email = models.CharField(max_length=254)
+    email_language = models.CharField(
+        max_length=5,
+        choices=InterfaceLanguage.choices,
+        default=INVITATION_DEFAULT_EMAIL_LANGUAGE,
+        db_default=INVITATION_DEFAULT_EMAIL_LANGUAGE,
+    )
+    generation = models.PositiveIntegerField(default=1)
+    issued_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    delivery_status = models.CharField(
+        max_length=16,
+        choices=DeliveryStatus.choices,
+        default=DeliveryStatus.PENDING,
+        db_default=DeliveryStatus.PENDING,
+    )
+    delivery_error_code = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    delivery_updated_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_institution_invitations",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accepted_institution_invitations",
+    )
+    membership = models.ForeignKey(
+        OrganizationMembership,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization"],
+                condition=models.Q(
+                    organization__isnull=False,
+                    accepted_at__isnull=True,
+                    cancelled_at__isnull=True,
+                ),
+                name="unique_open_institution_invitation_per_org",
+            ),
+            models.CheckConstraint(
+                condition=~(
+                    models.Q(accepted_at__isnull=False)
+                    & models.Q(cancelled_at__isnull=False)
+                ),
+                name="institution_invitation_accepted_or_cancelled_not_both",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(organization__isnull=False)
+                    | models.Q(accepted_at__isnull=False)
+                    | models.Q(cancelled_at__isnull=False)
+                ),
+                name="institution_invitation_open_requires_organization",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(generation__gte=1),
+                name="institution_invitation_generation_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(expires_at__gt=models.F("issued_at")),
+                name="institution_invitation_expires_after_issued",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(accepted_by__isnull=True)
+                    | models.Q(accepted_at__isnull=False)
+                ),
+                name="institution_invitation_accepted_by_requires_accepted_at",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(membership__isnull=True)
+                    | models.Q(accepted_at__isnull=False)
+                ),
+                name="institution_invitation_membership_requires_accepted_at",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["created_by", "created_at"],
+                name="inst_inv_creator_created_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Institution invitation {self.pk}"
+
+
 class UserProfilePhoto(models.Model):
     """Optional profile photo, visible to eligible institutional colleagues."""
 

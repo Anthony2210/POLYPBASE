@@ -2,7 +2,7 @@
 
 from rest_framework.exceptions import PermissionDenied
 
-from .models import OrganizationMembership
+from .models import InstitutionCreatorPrivilege, OrganizationMembership
 from apps.organizations.models import Organization
 
 
@@ -39,7 +39,9 @@ def get_active_organization_from_request(request):
     try:
         return organizations.get(id=organization_id)
     except Organization.DoesNotExist as error:
-        raise PermissionDenied("This account cannot access this organization.") from error
+        raise PermissionDenied(
+            "This account cannot access this organization."
+        ) from error
 
 
 def get_required_active_organization_from_request(request):
@@ -84,7 +86,6 @@ def get_admin_organizations(user):
     ).distinct()
 
 
-
 def user_can_administer_organization(user, organization):
     """Return whether the user actively administers this organization."""
     if not organization.is_active:
@@ -104,10 +105,14 @@ def get_active_admin_organization_ids(request):
     organization = get_active_organization_from_request(request)
     if organization is None:
         return []
-    return [organization.id] if user_can_administer_organization(
-        request.user,
-        organization,
-    ) else []
+    return (
+        [organization.id]
+        if user_can_administer_organization(
+            request.user,
+            organization,
+        )
+        else []
+    )
 
 
 def user_is_org_admin(user):
@@ -150,9 +155,32 @@ def user_can_relinquish_responsable(user, organization):
     if not user_is_active_institution_responsable(user, organization):
         return False
 
-    return OrganizationMembership.objects.filter(
-        organization=organization,
+    return (
+        OrganizationMembership.objects.filter(
+            organization=organization,
+            is_active=True,
+            role=OrganizationMembership.Role.ADMIN,
+            is_responsable=True,
+        )
+        .exclude(user=user)
+        .exists()
+    )
+
+
+def user_can_create_institutions(user):
+    """Return whether the account holds the invisible platform institution-creation privilege.
+
+    No Django superuser bypass applies: only an active account with an active
+    ``InstitutionCreatorPrivilege`` row holds this privilege, and it confers no
+    other right.
+    """
+    if (
+        user is None
+        or not getattr(user, "is_authenticated", False)
+        or not getattr(user, "is_active", False)
+    ):
+        return False
+    return InstitutionCreatorPrivilege.objects.filter(
+        user_id=user.pk,
         is_active=True,
-        role=OrganizationMembership.Role.ADMIN,
-        is_responsable=True,
-    ).exclude(user=user).exists()
+    ).exists()

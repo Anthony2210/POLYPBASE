@@ -270,20 +270,6 @@
       "source_sha256": "b3cf6c4f79835d27cce5ccc505dc82642069a1968faf9577212e1e25eb81f9ce"
     }
   },
-  "auditActionBoxInactiveStatusRepairedText": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "6ca6237dd457df9184f13d6aa9d181c7b5590724d4fd7b711e061c76d1275d72"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "6ca6237dd457df9184f13d6aa9d181c7b5590724d4fd7b711e061c76d1275d72"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "3231f87d9de253e448d12955a26e525d7f3eb8081efe6ac638edc203b053dc93"
-    }
-  },
   "auditActionBoxDetailsUpdatedText": {
     "fr": {
       "status": "ai",
@@ -562,6 +548,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "0f87fb382051e911ee34fe382c9eca4b2da0df36ab91d5f5523eb4f998f3be2c"
+    }
+  },
+  "auditActionBoxInactiveStatusRepairedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "6ca6237dd457df9184f13d6aa9d181c7b5590724d4fd7b711e061c76d1275d72"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "6ca6237dd457df9184f13d6aa9d181c7b5590724d4fd7b711e061c76d1275d72"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3231f87d9de253e448d12955a26e525d7f3eb8081efe6ac638edc203b053dc93"
     }
   },
   "auditActionBoxInventoryInitializedText": {
@@ -1120,20 +1120,6 @@
       "source_sha256": "6f5d46afef632ad85efd97c0a1d38796250bf7d1258e1c5bd71e92a6ba4da61f"
     }
   },
-  "auditActionReconstructedMovementsImportedText": {
-    "fr": {
-      "status": "ai",
-      "source_sha256": "0c6a2f7b6c8aea5650107b71eb142e102fa18660103e1e4ccc1260df167a468f"
-    },
-    "en": {
-      "status": "ai",
-      "source_sha256": "0c6a2f7b6c8aea5650107b71eb142e102fa18660103e1e4ccc1260df167a468f"
-    },
-    "ja": {
-      "status": "ai",
-      "source_sha256": "cf9e9bb44a5ea335fecdac56e96d79bc643e898d29fd07179b133e045a8455b7"
-    }
-  },
   "auditActionHistoricalDataRestoredText": {
     "fr": {
       "status": "ai",
@@ -1247,6 +1233,104 @@
     "ja": {
       "status": "ai",
       "source_sha256": "abc47c112eb46f56290f791653c336303391ed012fdddd72fc2fff6253809718"
+    }
+  },
+  "auditActionInstitutionCreatorPrivilegeGrantedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e05489deb945a92ee0bb0783ea4a9ce3e62eb65b79ea55551c487fa46cfce392"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e05489deb945a92ee0bb0783ea4a9ce3e62eb65b79ea55551c487fa46cfce392"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "18b16cd440d49b19083efcf23c30473ead5ab049f36e00cbbe3be7d47679ee6d"
+    }
+  },
+  "auditActionInstitutionCreatorPrivilegeRevokedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "24b905d3de1cdb6c1f0326fa23885ebcd8edc0fc1136be911858113526afb7e4"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "24b905d3de1cdb6c1f0326fa23885ebcd8edc0fc1136be911858113526afb7e4"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0948d39c8dd917a8d63d3c9577c3683045a2b5c268738a85fe84d7bf6f48e782"
+    }
+  },
+  "auditActionInstitutionInvitationAcceptedFallbackText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "d1ac7122624a102f9653cfcd15c1f3625699cf78a6b2a1c128f5eb6ec5eb34e7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "d1ac7122624a102f9653cfcd15c1f3625699cf78a6b2a1c128f5eb6ec5eb34e7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e21314831aef51529834b2bb2246d047966670fc053dde65f7a0bf38840c0244"
+    }
+  },
+  "auditActionInstitutionInvitationAcceptedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "be527379682f7f2ee0353da380b667e738b2d4c7506c01360e12b8c05ee0189f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "be527379682f7f2ee0353da380b667e738b2d4c7506c01360e12b8c05ee0189f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "d6fca169dd1f4521e78997e19aa6e5d927a8d9a7f156bb5c3f11f9d2c0cf20c0"
+    }
+  },
+  "auditActionInstitutionInvitationCancelledText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "deea33fa6343fd42630a97bda2ab059b82f608b37bd8a28eb7b4bfd188a7ab90"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "deea33fa6343fd42630a97bda2ab059b82f608b37bd8a28eb7b4bfd188a7ab90"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "8595311a3495d14bf32ec7c6996aaa3aa6dc8eb9479fc60629ced9e359c94a38"
+    }
+  },
+  "auditActionInstitutionInvitationCreatedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "600295e294ca26a4db8b4b463d6036282e5a3317049aad8060c5b2714d73555e"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "600295e294ca26a4db8b4b463d6036282e5a3317049aad8060c5b2714d73555e"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "18fd816dbc3fafcba85931e0938c6bcc4ee07301c2037ce935c31b96764dde55"
+    }
+  },
+  "auditActionInstitutionInvitationResentText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cb4a8bc0b81f9c68fe83eca2258d6b14c20018862577e72d3d9511e3581abb7c"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cb4a8bc0b81f9c68fe83eca2258d6b14c20018862577e72d3d9511e3581abb7c"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "3d77e4d76d9de6316263b02438ffdc6b512e153fea3140d02124d069a93199a8"
     }
   },
   "auditActionInstitutionSpeciesCodeChangedFallbackText": {
@@ -2062,6 +2146,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "7d0db69f18586603af0bc3449c2a55d7dc6224399a92aa183aba95b63f1e31e5"
+    }
+  },
+  "auditActionReconstructedMovementsImportedText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "0c6a2f7b6c8aea5650107b71eb142e102fa18660103e1e4ccc1260df167a468f"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "0c6a2f7b6c8aea5650107b71eb142e102fa18660103e1e4ccc1260df167a468f"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "cf9e9bb44a5ea335fecdac56e96d79bc643e898d29fd07179b133e045a8455b7"
     }
   },
   "auditActionReplacementProbeLinkedFallbackText": {

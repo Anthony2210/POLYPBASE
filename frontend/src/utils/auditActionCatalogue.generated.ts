@@ -1542,6 +1542,99 @@ export const auditActionCatalogue = {
       "hide_in_all_except_recorded_measurements": false
     },
     {
+      "code": "institution_creator_privilege_granted",
+      "group": "accounts",
+      "order": 13,
+      "sentence_key": "auditActionInstitutionCreatorPrivilegeGrantedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "none"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "institution_creator_privilege_revoked",
+      "group": "accounts",
+      "order": 14,
+      "sentence_key": "auditActionInstitutionCreatorPrivilegeRevokedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "none"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "institution_invitation_created",
+      "group": "accounts",
+      "order": 15,
+      "sentence_key": "auditActionInstitutionInvitationCreatedText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "institution_invitation_resent",
+      "group": "accounts",
+      "order": 16,
+      "sentence_key": "auditActionInstitutionInvitationResentText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "institution_invitation_cancelled",
+      "group": "accounts",
+      "order": 17,
+      "sentence_key": "auditActionInstitutionInvitationCancelledText",
+      "fact_schema_version": 1,
+      "facts": {},
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "none"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
+      "code": "institution_invitation_accepted",
+      "group": "accounts",
+      "order": 18,
+      "sentence_key": "auditActionInstitutionInvitationAcceptedText",
+      "fact_schema_version": 1,
+      "facts": {
+        "person": {
+          "type": "person",
+          "required": false
+        }
+      },
+      "fallback_sentence_key": "auditActionInstitutionInvitationAcceptedFallbackText",
+      "correction": false,
+      "comparison_kind": "none",
+      "journals": [
+        "admin",
+        "personal"
+      ],
+      "hide_in_all_except_recorded_measurements": false
+    },
+    {
       "code": "species_reference_created",
       "group": "references",
       "order": 1,

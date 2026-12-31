@@ -1106,7 +1106,11 @@ def _resolver_maps(logs, organization_id):
     for log in logs:
         if log.user_id:
             author_user_ids.add(log.user_id)
-            if _classification(log) == "institution_created":
+            if _classification(log) in {
+                "institution_created",
+                "institution_invitation_created",
+                "institution_invitation_resent",
+            }:
                 institution_creator_ids.add(log.user_id)
         if log.object_type == "box":
             code = _safe_box_code(log.object_id)
