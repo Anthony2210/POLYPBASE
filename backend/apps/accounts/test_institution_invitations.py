@@ -1272,6 +1272,34 @@ class InstitutionInvitationAPITests(TestCase):
             [row["institution_id"] for row in after_list],
         )
 
+    def test_public_posts_require_csrf_even_for_anonymous_requests(self):
+        created = self._create()
+        token = self._extract_token()
+        client = APIClient(enforce_csrf_checks=True)
+        with at(ISSUED_AT + timedelta(minutes=1)):
+            for url, payload in (
+                (self.inspect_url, {"token": token}),
+                (
+                    self.accept_url,
+                    {
+                        "token": token,
+                        "first_name": "Given",
+                        "last_name": "Family",
+                        "password": VALID_PASSWORD,
+                    },
+                ),
+            ):
+                with self.subTest(url=url):
+                    self.assertEqual(client.get(url).status_code, 200)
+                    self.assertIn("csrftoken", client.cookies)
+                    response = client.post(url, payload, format="json")
+                    self.assertEqual(response.status_code, 403, response.content)
+
+        invitation = InstitutionInvitation.objects.get(
+            pk=created.json()["invitation"]["id"]
+        )
+        self.assertIsNone(invitation.accepted_at)
+
     @override_settings(
         AUTH_INSTITUTION_INVITATION_IP_MAX_REQUESTS=3,
         AUTH_INSTITUTION_INVITATION_IP_WINDOW_SECONDS=900,
