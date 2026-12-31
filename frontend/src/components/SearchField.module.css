@@ -13,7 +13,9 @@
     display: block;
   }
 
-  :where(.root):global(.search-field label > .polypbase-icon) {
+  :where(.root):global(
+    .search-field label > :is(.polypbase-icon, .search-field-progress)
+  ) {
     position: absolute;
     right: var(--space-3);
     bottom: 12px;
@@ -67,7 +69,11 @@
     gap: 0;
   }
 
-  :where(.root):global(.search-field.is-control-deck label > .polypbase-icon) {
+  :where(.root):global(
+    .search-field.is-control-deck
+      label
+      > :is(.polypbase-icon, .search-field-progress)
+  ) {
     top: 50%;
     right: auto;
     bottom: auto;

@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useMemo, useState } from 'react';
 
+import { useBoxSearchResults } from '../hooks/useBoxSearchResults';
 import type { Translator } from '../i18n';
 import type {
   BoxCreationIntent,
@@ -17,7 +18,6 @@ import {
   DEFAULT_BOX_SEARCH_FILTER,
   filterBoxSearchResults,
   hasBoxSearchSuggestionsQuery,
-  isExactBoxMatch,
 } from '../utils/boxLookup';
 import { userCanCreateBoxes } from '../utils/profilePermissions';
 import resultStyles from './BoxSearchResults.module.css';
@@ -106,41 +106,19 @@ export default function PilotageView({
 }) {
   const hasSearch = Boolean(search.trim());
   const hasSuggestionQuery = hasBoxSearchSuggestionsQuery(search);
-  const isBoxCollectionReady = boxCollectionStatus === 'ready';
+
   const [manualStatusFilter, setManualStatusFilter] =
     useState<BoxSearchFilter | null>(restoredSearchFilter ?? null);
   const statusFilter = manualStatusFilter ?? defaultSearchFilter;
-  // A partial collection cannot answer typed search or validate its status filter.
   const filteredResults = useMemo(
     () =>
-      hasSearch && isBoxCollectionReady
-        ? filterBoxSearchResults(searchResults, statusFilter)
-        : [],
-    [hasSearch, isBoxCollectionReady, searchResults, statusFilter],
+      hasSearch ? filterBoxSearchResults(searchResults, statusFilter) : [],
+    [hasSearch, searchResults, statusFilter],
   );
-  const [pagination, setPagination] = useState({
-    key: `${search}\0${statusFilter}`,
-    pages: 1,
-  });
-  const paginationKey = `${search}\0${statusFilter}`;
-  const visiblePages = pagination.key === paginationKey ? pagination.pages : 1;
-  const resultLimit =
-    visiblePages * (isPhoneLayout ? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT);
-  const visibleSuggestions = hasSuggestionQuery
-    ? filteredResults.slice(0, resultLimit)
-    : [];
-  const handleLoadMore =
-    hasSuggestionQuery && filteredResults.length > visibleSuggestions.length
-      ? () => {
-          setHighlightedSuggestionIndex(visibleSuggestions.length);
-          setPagination({ key: paginationKey, pages: visiblePages + 1 });
-        }
-      : undefined;
   const [tabletLookupMode, setTabletLookupMode] = useState<'qr' | 'search'>(
     restoredSearchFilter ? 'search' : 'qr',
   );
-  const [highlightedSuggestionIndex, setHighlightedSuggestionIndex] =
-    useState(0);
+
   const [isPersonalJournalOpen, setIsPersonalJournalOpen] = useState(false);
   const canCreateBox = userCanCreateBoxes(profile);
   const activeOrganizationName =
@@ -159,78 +137,65 @@ export default function PilotageView({
     onSelectSearchResult(id, { query: search, filter: statusFilter });
   }
 
-  function selectFirstSuggestion() {
-    if (visibleSuggestions.length > 0) {
-      const selectedSuggestion =
-        visibleSuggestions[highlightedSuggestionIndex] ?? visibleSuggestions[0];
-      if (selectedSuggestion) selectSearchResult(selectedSuggestion.id);
-      return;
-    }
-    if (!hasSearch || !isBoxCollectionReady) return;
-    const exactMatch = filteredResults.find((box) =>
-      isExactBoxMatch(box, search),
-    );
-    if (exactMatch) selectSearchResult(exactMatch.id);
-  }
-
-  function handleStatusChange(value: BoxSearchFilter) {
-    setManualStatusFilter(value);
-    setHighlightedSuggestionIndex(0);
-  }
-
-  function handleSearchChange(value: string) {
-    setHighlightedSuggestionIndex(0);
-    onSearch(value);
-  }
-
-  function highlightSuggestion(index: number) {
-    setHighlightedSuggestionIndex(index);
-    const prefix = isPhoneLayout ? 'box-suggestion' : 'box-search-result';
-    document
-      .getElementById(`${prefix}-${visibleSuggestions[index].id}`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
+  const resultIdPrefix = isPhoneLayout ? 'box-suggestion' : 'box-search-result';
+  const resultListId = isPhoneLayout ? 'box-suggestions' : 'box-search-results';
+  const results = useBoxSearchResults({
+    search: { query: search, filter: statusFilter },
+    matches: filteredResults,
+    status: boxCollectionStatus,
+    pageSize: isPhoneLayout ? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT,
+    resultIdPrefix,
+    onSelect: selectSearchResult,
+  });
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Escape') {
       event.preventDefault();
-      handleSearchChange('');
-      return;
-    }
-    if (!visibleSuggestions.length) return;
-
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      highlightSuggestion(
-        (highlightedSuggestionIndex + 1) % visibleSuggestions.length,
-      );
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      highlightSuggestion(
-        (highlightedSuggestionIndex - 1 + visibleSuggestions.length) %
-          visibleSuggestions.length,
-      );
-    }
+      onSearch('');
+    } else results.onKeyDown(event);
   }
 
-  const resultIdPrefix = isPhoneLayout ? 'box-suggestion' : 'box-search-result';
-  const resultListId = isPhoneLayout ? 'box-suggestions' : 'box-search-results';
   const searchFieldProps = {
-    activeDescendant: visibleSuggestions[highlightedSuggestionIndex]
-      ? `${resultIdPrefix}-${visibleSuggestions[highlightedSuggestionIndex].id}`
-      : undefined,
-    controls: isPhoneLayout || hasSuggestionQuery ? resultListId : undefined,
-    expanded: hasSuggestionQuery,
+    activeDescendant:
+      results.selectedId == null
+        ? undefined
+        : `${resultIdPrefix}-${results.selectedId}`,
+    controls: results.showResults ? resultListId : undefined,
+    expanded: results.showResults,
+    progressLabel: results.showProgress ? t('loading') : undefined,
     labels: {
       label: t('searchOrScan'),
       placeholder: t('searchPlaceholder'),
     },
     value: search,
-    onChange: handleSearchChange,
+    onChange: onSearch,
     onFocus: onRequestBoxCollection,
     onKeyDown: handleSearchKeyDown,
-    onSubmit: selectFirstSuggestion,
+    onSubmit: results.submit,
   };
+  const searchSuggestions = results.showError ? (
+    <BoxSearchStatus
+      status={boxCollectionStatus}
+      onRetry={onRetryBoxCollection}
+      t={t}
+    />
+  ) : results.showResults ? (
+    <SuggestionList
+      boxes={results.visible}
+      query={search}
+      listId={resultListId}
+      resultIdPrefix={resultIdPrefix}
+      selectedBoxId={results.selectedId}
+      totalCount={filteredResults.length}
+      emptyMessage={emptyMessage}
+      heading={t(isPhoneLayout ? 'suggestions' : 'searchResults')}
+      isPhoneLayout={isPhoneLayout}
+      onClear={() => onSearch('')}
+      onLoadMore={results.loadMore}
+      onSelectBox={selectSearchResult}
+      t={t}
+    />
+  ) : null;
 
   if (isLoading) {
     return <PageLoader variant="pilotage" label={t('pilotageTitle')} />;
@@ -253,35 +218,11 @@ export default function PilotageView({
               />
               <BoxSearchFilterControl
                 value={statusFilter}
-                onChange={handleStatusChange}
+                onChange={setManualStatusFilter}
                 t={t}
               />
             </div>
-            {hasSuggestionQuery && !isBoxCollectionReady ? (
-              <BoxSearchStatus
-                status={boxCollectionStatus}
-                onRetry={onRetryBoxCollection}
-                t={t}
-              />
-            ) : hasSuggestionQuery ? (
-              <SuggestionList
-                boxes={visibleSuggestions}
-                query={search}
-                listId={resultListId}
-                resultIdPrefix={resultIdPrefix}
-                selectedBoxId={
-                  visibleSuggestions[highlightedSuggestionIndex]?.id ?? null
-                }
-                totalCount={filteredResults.length}
-                emptyMessage={emptyMessage}
-                heading={t('searchResults')}
-                isPhoneLayout={false}
-                onClear={() => handleSearchChange('')}
-                onLoadMore={handleLoadMore}
-                onSelectBox={selectSearchResult}
-                t={t}
-              />
-            ) : null}
+            {searchSuggestions}
           </div>
         ) : (
           <>
@@ -335,7 +276,7 @@ export default function PilotageView({
                   <SearchField {...searchFieldProps} />
                   <BoxSearchFilterControl
                     value={statusFilter}
-                    onChange={handleStatusChange}
+                    onChange={setManualStatusFilter}
                     t={t}
                   />
                 </div>
@@ -343,33 +284,7 @@ export default function PilotageView({
             </section>
 
             <div className={`mobile-suggestion-slot ${resultStyles.root}`}>
-              {tabletLookupMode === 'search' &&
-              hasSuggestionQuery &&
-              !isBoxCollectionReady ? (
-                <BoxSearchStatus
-                  status={boxCollectionStatus}
-                  onRetry={onRetryBoxCollection}
-                  t={t}
-                />
-              ) : tabletLookupMode === 'search' && hasSuggestionQuery ? (
-                <SuggestionList
-                  boxes={visibleSuggestions}
-                  query={search}
-                  listId={resultListId}
-                  resultIdPrefix={resultIdPrefix}
-                  selectedBoxId={
-                    visibleSuggestions[highlightedSuggestionIndex]?.id ?? null
-                  }
-                  totalCount={filteredResults.length}
-                  emptyMessage={emptyMessage}
-                  heading={t('suggestions')}
-                  isPhoneLayout
-                  onClear={() => handleSearchChange('')}
-                  onLoadMore={handleLoadMore}
-                  onSelectBox={selectSearchResult}
-                  t={t}
-                />
-              ) : null}
+              {tabletLookupMode === 'search' ? searchSuggestions : null}
             </div>
           </>
         )}

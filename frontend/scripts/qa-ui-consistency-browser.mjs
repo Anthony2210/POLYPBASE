@@ -223,7 +223,7 @@ after(async () => {
 async function openApp(
   t,
   path,
-  { width, height, touch = false, forcedColors } = {},
+  { width, height, touch = false, forcedColors, boxPage } = {},
 ) {
   const fixtures = buildFixtures();
   const context = await browser.newContext({
@@ -257,6 +257,9 @@ async function openApp(
       if (!apiPath.test(pathname)) return route.continue();
       const photo = emptyProfilePhotoResponse(route, pathname);
       if (photo) return photo;
+      if (boxPage && pathname === '/api/boxes/') {
+        return boxPage(route, fixtures[pathname].results);
+      }
       if (Object.hasOwn(fixtures, pathname)) {
         return route.fulfill({ json: fixtures[pathname] });
       }
@@ -289,6 +292,69 @@ async function openApp(
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
+
+test('a later search page cannot move the row under a held pointer', async (t) => {
+  const { promise: releasePage, resolve } = Promise.withResolvers();
+  t.after(resolve);
+  const offsets = [];
+  const page = await openApp(t, '/', {
+    width: 1440,
+    height: 900,
+    async boxPage(route, boxes) {
+      const offset = new URL(route.request().url()).searchParams.get('offset');
+      offsets.push(offset);
+      if (offset) await releasePage;
+      return route.fulfill({
+        json: {
+          count: 101,
+          results: offset
+            ? [{ ...boxes[1], global_code: 'SYN-AAU' }]
+            : [boxes[0]],
+        },
+      });
+    },
+  });
+  const field = page.locator('.pilotage-flow input[type=search]');
+  await field.waitFor();
+  await page.waitForFunction(() => document.querySelector('.pilotage-flow'));
+  // The second request starts even before the field is focused.
+  await expectOffsets();
+  await field.fill('SYN-AAU');
+  const rows = page.getByRole('option');
+  await rows.first().waitFor();
+  assert.match(await rows.first().textContent(), /SYN-AAU-001/);
+  const { x, y, width, height } = await rows.first().boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  const second = page.waitForResponse((response) =>
+    response.url().includes('offset=100'),
+  );
+  resolve();
+  await second;
+  // The total has updated, but the result under the pointer is still the first one.
+  await page
+    .locator('.suggestion-panel .section-title span')
+    .getByText('2', { exact: true })
+    .waitFor();
+  assert.match(await rows.first().textContent(), /SYN-AAU-001/);
+  assert.equal((await rows.first().boundingBox()).y, y);
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  await page
+    .locator('.suggestion-row')
+    .first()
+    .getByText('SYN-AAU', { exact: true })
+    .waitFor();
+  assert.deepEqual(offsets, [null, '100']);
+
+  async function expectOffsets() {
+    const deadline = Date.now() + 5000;
+    while (offsets.length < 2 && Date.now() < deadline) {
+      await new Promise((done) => setTimeout(done, 20));
+    }
+    assert.deepEqual(offsets, [null, '100']);
+  }
+});
 
 test('Overview heading matches the shared page-heading size across phone, tablet and desktop', async (t) => {
   const cases = [

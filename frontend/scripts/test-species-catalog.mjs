@@ -3896,10 +3896,6 @@ test('App refresh forces the complete Box collection for Species even when alrea
     collection,
     /if \(options\.force \|\| current\.status !== 'ready'\)\s*writeBoxCollection\(\{\s*status: 'loading',\s*loadedAt: null,?\s*\}\);/,
   );
-  assert.match(
-    collection,
-    /fetchAllPages<BoxItem>\(\s*`\/api\/boxes\/\?limit=\$\{BOX_LIST_LIMIT\}`,\s*undefined,\s*options\.force,?\s*\)/,
-  );
 });
 
 test('forced App collection refresh bypasses a ready cache and supersedes an older pending read', async () => {
@@ -3909,15 +3905,18 @@ test('forced App collection refresh bypasses a ready cache and supersedes an old
   const initial = box(1, 'OLD-BRE-1.001', 10);
   const state = { boxes: [initial] };
   const requests = [];
+  const collectionUtils = createBoxEnvironment().load(
+    '../src/utils/boxCollection.ts',
+  );
   const context = {
     Date,
+    AbortController,
     BOX_LIST_LIMIT: 100,
     data: state,
     organizationRequestGenerationRef: { current: 1 },
     boxCollectionRequestRef: { current: null },
     boxCollectionRevisionRef: { current: 0 },
     boxCollectionRef: { current: { status: 'ready', loadedAt: Date.now() } },
-    shouldLoadBoxCollection: () => false,
     getOperationRequests: () => ({
       setData(update) {
         state.boxes = update(state).boxes;
@@ -3926,11 +3925,10 @@ test('forced App collection refresh bypasses a ready cache and supersedes an old
     writeBoxCollection(next) {
       context.boxCollectionRef.current = next;
     },
-    mergeLoadedBoxes: createBoxEnvironment().load(
-      '../src/utils/boxCollection.ts',
-    ).mergeLoadedBoxes,
-    fetchAllPages(path, until, force) {
-      const request = { ...deferred(), path, until, force };
+    ...collectionUtils,
+    shouldLoadBoxCollection: () => false,
+    apiGet(path, options) {
+      const request = { ...deferred(), path, options };
       requests.push(request);
       return request.promise;
     },
@@ -3954,11 +3952,13 @@ test('forced App collection refresh bypasses a ready cache and supersedes an old
   assert.ok(
     requests.every(
       (request) =>
-        request.path === '/api/boxes/?limit=100' && request.force === true,
+        request.path === '/api/boxes/?limit=100' &&
+        request.options.cache === 'no-store',
     ),
   );
   assert.equal(context.boxCollectionRef.current.status, 'loading');
-  requests[0].resolve([box(2, 'STALE-BRE-1.002', 10)]);
+  assert.equal(requests[0].options.signal.aborted, true);
+  requests[0].resolve({ count: 1, results: [box(2, 'STALE-BRE-1.002', 10)] });
   await earlier;
   assert.deepEqual(state.boxes, [initial]);
   assert.equal(context.boxCollectionRef.current.status, 'loading');
@@ -3967,10 +3967,10 @@ test('forced App collection refresh bypasses a ready cache and supersedes an old
     latest,
     'old completion cannot clear the current request',
   );
-  requests[1].resolve([
-    box(3, 'NEW-BRE-1.003', 10),
-    box(4, 'NEW-BRE-1.004', 10),
-  ]);
+  requests[1].resolve({
+    count: 2,
+    results: [box(3, 'NEW-BRE-1.003', 10), box(4, 'NEW-BRE-1.004', 10)],
+  });
   await latest;
   assert.deepEqual(
     Array.from(state.boxes, (item) => item.id),
