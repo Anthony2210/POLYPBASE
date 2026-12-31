@@ -3,10 +3,12 @@ import type {
   TrendEvent,
   TrendLocation,
   TrendMeasurement,
+  TrendPolypState,
 } from '../components/BiologicalTrendChart';
 import type {
   FamilyChartBox,
   FamilyChartsResponse,
+  FamilySubcultureSnapshot,
   OverviewTemperaturePoint,
 } from '../types';
 import {
@@ -84,19 +86,26 @@ export function familyTemperatureSeries(
 }
 
 /** The subculture diamonds a mother's card draws, one per date. */
-export function subcultureEvents(
+function subcultureEvents(
   subcultures: readonly FamilySubculture[],
+  snapshots: readonly FamilySubcultureSnapshot[],
   codes: ReadonlyMap<number, string>,
   t: Translator,
 ): TrendEvent[] {
+  const singleByDate = new Map<string, FamilySubcultureSnapshot | null>();
+  for (const snapshot of snapshots) {
+    const date = snapshot.effective_date;
+    singleByDate.set(date, singleByDate.has(date) ? null : snapshot);
+  }
+  // The pick target represents the day, not a combination of its operations.
   return subcultures.map((subculture) => ({
     id: subculture.id,
     kind: 'subculture',
     date: subculture.date,
     title: t('subcultureEvent'),
     subculture: {
-      before: null,
-      after: null,
+      before: singleByDate.get(subculture.date)?.polyp_count_before ?? null,
+      after: singleByDate.get(subculture.date)?.polyp_count_after ?? null,
       daughters: subculture.daughters
         .map(({ id, allocatedPolyps }) => ({
           code: codes.get(id) ?? '',
@@ -165,5 +174,46 @@ export function buildFamilyChart(
     ],
     dailyTemperatures: daily,
     temperatures: chartTemperatures(box, daily),
+  };
+}
+
+/** Individual cards add mother states without changing the overlaid series. */
+export function buildFamilyCardChart(
+  box: FamilyChartBox,
+  temperaturesByZone: FamilyChartsResponse['temperatures_by_zone'],
+  subcultures: readonly FamilySubculture[],
+  codes: ReadonlyMap<number, string>,
+  t: Translator,
+): FamilyChart & { polypStates: TrendPolypState[] } {
+  const snapshots = box.subcultures ?? [];
+  const chart = buildFamilyChart(
+    box,
+    temperaturesByZone,
+    subcultureEvents(subcultures, snapshots, codes, t),
+    t,
+  );
+  return {
+    ...chart,
+    measurements: chart.measurements.map((point, index) => ({
+      ...point,
+      timelineOrder: box.measurements[index].state_sequence ?? 0,
+    })),
+    polypStates: snapshots.flatMap((snapshot): TrendPolypState[] => {
+      const before = snapshot.polyp_count_before;
+      const after = snapshot.polyp_count_after;
+      if (after == null) return [];
+      return [
+        {
+          id: `subculture:${snapshot.id}`,
+          date: snapshot.effective_date,
+          kind: 'subculture',
+          timelineOrder: snapshot.state_sequence ?? 0,
+          polypCount: after,
+          polypCountBefore: before,
+          title: t('subcultureEvent'),
+          subculture: { before, after, daughters: [] },
+        },
+      ];
+    }),
   };
 }
