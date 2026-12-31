@@ -7,6 +7,7 @@ from functools import cached_property
 
 
 from django.db.models import BigIntegerField, Max, Min, Prefetch
+from django.forms import ModelChoiceField
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -1138,19 +1139,30 @@ class BoxBulkPlannedWeekdaySerializer(BoxPlannedWeekdaySerializer):
 
 
 class BoxActivateSerializer(serializers.Serializer):
-    thermal_zone_id = serializers.PrimaryKeyRelatedField(
-        queryset=ThermalZone.objects.filter(is_active=True),
-        source="thermal_zone",
+    thermal_zone_id = _BoxDestinationField(
+        source="thermal_zone", box_context_key="parent_box"
+class _BoxDestinationField(serializers.PrimaryKeyRelatedField):
+    default_error_messages = {
+        # Reuse Django's translated choice error; DRF's default echoes the ID.
+        "does_not_exist": ModelChoiceField.default_error_messages["invalid_choice"],
+    }
+
+    def __init__(self, *, box_context_key="box", **kwargs):
+        self.box_context_key = box_context_key
+        super().__init__(queryset=ThermalZone.objects.none(), **kwargs)
+
+    def get_queryset(self):
+        box = self.context.get(self.box_context_key)
+        organization_id = getattr(box, "organization_id", None)
+        if organization_id is None:
+            return super().get_queryset()
+        return ThermalZone.objects.filter(
+            organization_id=organization_id, is_active=True
+        )
+
+
     )
     notes = serializers.CharField(required=False, allow_blank=True, default="")
-
-    def validate_thermal_zone_id(self, thermal_zone):
-        box = self.context["box"]
-        if thermal_zone.organization_id != box.organization_id:
-            raise serializers.ValidationError(
-                "The thermal zone must belong to the box organization."
-            )
-        return thermal_zone
 
 
 class BoxQualifySerializer(serializers.Serializer):
@@ -1167,22 +1179,11 @@ class BoxQualifySerializer(serializers.Serializer):
     reason_missing_from_history = serializers.BooleanField(
         required=False, default=False
     )
-    thermal_zone_id = serializers.PrimaryKeyRelatedField(
-        queryset=ThermalZone.objects.filter(is_active=True),
+    thermal_zone_id = _BoxDestinationField(
         source="thermal_zone",
         required=False,
         allow_null=True,
     )
-
-    def validate_thermal_zone_id(self, thermal_zone):
-        if thermal_zone is None:
-            return None
-        box = self.context["box"]
-        if thermal_zone.organization_id != box.organization_id:
-            raise serializers.ValidationError(
-                "The thermal zone must belong to the box organization."
-            )
-        return thermal_zone
 
     def validate(self, attrs):
         target_status = attrs["target_status"]
@@ -1261,19 +1262,8 @@ class BoxBatchQualifySerializer(serializers.Serializer):
 
 
 class BoxInitialLocationSerializer(serializers.Serializer):
-    thermal_zone_id = serializers.PrimaryKeyRelatedField(
-        queryset=ThermalZone.objects.filter(is_active=True),
-        source="thermal_zone",
-    )
+    thermal_zone_id = _BoxDestinationField(source="thermal_zone")
     notes = serializers.CharField(required=False, allow_blank=True, default="")
-
-    def validate_thermal_zone_id(self, thermal_zone):
-        box = self.context["box"]
-        if thermal_zone.organization_id != box.organization_id:
-            raise serializers.ValidationError(
-                "The thermal zone must belong to the box organization."
-            )
-        return thermal_zone
 
 
 class BoxMoveCreateSerializer(serializers.Serializer):
@@ -1282,20 +1272,9 @@ class BoxMoveCreateSerializer(serializers.Serializer):
         allow_null=True,
         min_value=1,
     )
-    thermal_zone_id = serializers.PrimaryKeyRelatedField(
-        queryset=ThermalZone.objects.filter(is_active=True),
-        source="thermal_zone",
-    )
+    thermal_zone_id = _BoxDestinationField(source="thermal_zone")
     moved_at = serializers.DateTimeField(required=False, default=timezone.now)
     notes = serializers.CharField(required=False, allow_blank=True, default="")
-
-    def validate_thermal_zone_id(self, thermal_zone):
-        box = self.context["box"]
-        if thermal_zone.organization_id != box.organization_id:
-            raise serializers.ValidationError(
-                "The thermal zone must belong to the box organization."
-            )
-        return thermal_zone
 
 
 class BoxMovementInsertionSerializer(serializers.Serializer):
@@ -1356,10 +1335,7 @@ class BoxMovementCorrectionSerializer(serializers.Serializer):
 
 class SubcultureChildCreateSerializer(serializers.Serializer):
     local_code = serializers.CharField(max_length=100, required=False, allow_blank=True)
-    thermal_zone_id = serializers.PrimaryKeyRelatedField(
-        queryset=ThermalZone.objects.filter(is_active=True),
-        source="thermal_zone",
-    )
+    thermal_zone_id = _BoxDestinationField(source="thermal_zone")
     copy_origin = serializers.BooleanField(default=True)
     copy_volume_liters = serializers.BooleanField(default=True, required=False)
     copy_planned_weekday = serializers.BooleanField(default=True, required=False)
@@ -1387,14 +1363,6 @@ class SubcultureChildCreateSerializer(serializers.Serializer):
                 {"allocated_polyps": _("A nonnegative integer is required.")}
             )
         return super().to_internal_value(data)
-
-    def validate_thermal_zone_id(self, thermal_zone):
-        parent_box = self.context["parent_box"]
-        if thermal_zone.organization_id != parent_box.organization_id:
-            raise serializers.ValidationError(
-                "The thermal zone must belong to the parent box organization."
-            )
-        return thermal_zone
 
 
 class SubcultureCodePreviewQuerySerializer(serializers.Serializer):

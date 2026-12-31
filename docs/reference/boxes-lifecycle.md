@@ -171,6 +171,15 @@ movement or changing `moved_at`. A nullable destination in the response does not
 make the stored destination optional or change write validation. See
 [box history](history-revisions.md#reading-the-history) for the disclosure rules.
 
+Reactivation, individual qualification, first-location assignment, moves, and
+subculture resolve a supplied destination ID only among active locations in the
+box's institution (the parent box's institution for subculture), as scoped by
+the active request context. A nonexistent, inactive, or foreign destination
+returns the same localized `400` body under `thermal_zone_id`, nested under the
+child index for subculture, without echoing the ID. This also applies to Admins
+with access to both institutions and Django superusers. Qualification still
+accepts an omitted or `null` destination when its existing rules allow it.
+
 ## Concurrent moves
 
 Moving a box is transactional. The service locks the box and its open periods, then updates the current pointer, period, movement, and audit consistently.
