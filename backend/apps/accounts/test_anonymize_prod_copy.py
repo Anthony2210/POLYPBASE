@@ -27,11 +27,12 @@ from django.utils import timezone
 from apps.accounts.management.commands.anonymize_prod_copy import Command
 from apps.accounts.models import (
     AccountInvitation,
+    AccountSession,
     AuthenticationThrottle,
     OrganizationMembership,
     UserProfilePhoto,
 )
-from apps.audit.models import Alert, AuditLog
+from apps.audit.models import Alert, AuditJournalProjection, AuditLog
 from apps.cultures.history_revision_models import BoxHistoryRevision, BoxHistoryStream
 from apps.cultures.models import (
     AutomaticBoxCreationRequest,
@@ -41,6 +42,7 @@ from apps.cultures.models import (
     BoxLocation,
     BoxMovement,
     BoxTransfer,
+    BoxTransferImport,
     HistoricalBoxMovement,
     SubcultureEvent,
     ThermalZone,
@@ -58,7 +60,14 @@ from apps.measurements.models import (
 )
 from apps.organizations.models import Organization, PartnerInstitution, SharingAgreement
 from apps.sharing.models import BoxReaderShare
-from apps.taxonomy.models import Species, Strain
+from apps.taxonomy.models import (
+    InstitutionStrainCreationRequest,
+    Origin,
+    Species,
+    SpeciesTranslation,
+    Strain,
+    StrainTranslation,
+)
 
 from .test_profile_photo import flat_jpeg
 
@@ -158,9 +167,41 @@ class AnonymizeProdCopyTests(TestCase):
             cancelled=True,
         )
 
-        self.species = Species.objects.create(scientific_name="Aurelia aurita")
+        self.species = Species.objects.create(
+            scientific_name="Aurelia aurita", notes="Identified by Marine Labbé"
+        )
+        self.origin = Origin.objects.create(
+            source_type="field_collection",
+            description="Collected by Marine during the dive",
+            origin_institution_name="Station Marine de Wimereux",
+            technicians="Marine Labbé, Étienne Dupont",
+            technique="Scuba collection",
+        )
         self.strain = Strain.objects.create(
-            species=self.species, organization=self.organization, code="AUR-1"
+            species=self.species,
+            organization=self.organization,
+            code="AUR-1",
+            origin=self.origin,
+            notes="Strain looked after by Marine",
+        )
+        self.species_translation = SpeciesTranslation.objects.create(
+            species=self.species,
+            language_code="fr",
+            name="Méduse lune",
+            description="Fiche rédigée par Marine",
+        )
+        self.strain_translation = StrainTranslation.objects.create(
+            strain=self.strain,
+            language_code="fr",
+            name="Souche Atlantique",
+            description="Souche suivie par Marine",
+        )
+        InstitutionStrainCreationRequest.objects.create(
+            organization=self.organization,
+            actor=self.user,
+            request_id=uuid4(),
+            intent={"name": "Souche de Marine", "donor_institution": "Marine"},
+            strain=self.strain,
         )
         self.zone = ThermalZone.objects.create(
             organization=self.organization,
@@ -382,6 +423,46 @@ class AnonymizeProdCopyTests(TestCase):
             description="Box created by Marine",
         )
 
+        self.journal_projection = AuditJournalProjection.objects.create(
+            audit=self.box_audit,
+            action_code="box_created",
+            group_code="boxes",
+            author_name="Marine Labbé",
+            facts={"author": "Marine Labbé"},
+            detail_facts={"email": "marine@example.org"},
+            comparison={"before": "Marine"},
+            search_text="Marine Labbé marine@example.org",
+            box=self.box,
+            location_name="Armoire froide 1",
+        )
+        self.transfer_import = BoxTransferImport.objects.create(
+            format_version="polypbase-transfer-v1",
+            source_transfer_id="42",
+            source_organization_name="Aquarium de Lyon",
+            source_global_code="AUR-2025-042",
+            destination_organization=self.organization,
+            created_box=self.child_box,
+            imported_by=self.user,
+            source_data={"note": "Prepared by Marine Labbé", "polyps": 4},
+        )
+        session = Session.objects.get(session_key="s" * 32)
+        AccountSession.objects.create(
+            user=self.user,
+            session=session,
+            device="desktop",
+            browser="firefox",
+            os="linux",
+            last_activity_at=self.now,
+        )
+        # An orphan whose session row is already gone: the session link has
+        # no database constraint, so deleting the sessions cannot reach it.
+        AccountSession.objects.create(
+            user=self.other_user,
+            session_id="o" * 32,
+            device="tablet",
+            last_activity_at=self.now,
+        )
+
         self.stream = BoxHistoryStream.objects.create(
             organization=self.organization,
             box=self.box,
@@ -447,6 +528,38 @@ class AnonymizeProdCopyTests(TestCase):
         self.assertTrue(
             OrganizationMembership.objects.filter(pk=self.membership.pk).exists()
         )
+
+    def test_anonymizes_taxonomy_transfer_import_and_journal_gaps(self):
+        self._anonymize()
+        self.species.refresh_from_db()
+        self.assertEqual(self.species.notes, "")
+        self.assertEqual(self.species.scientific_name, "Aurelia aurita")
+        self.strain.refresh_from_db()
+        self.assertEqual(self.strain.notes, "")
+        self.assertEqual(self.strain.code, "AUR-1")
+        self.assertEqual(self.strain.origin_id, self.origin.pk)
+        self.origin.refresh_from_db()
+        self.assertEqual(self.origin.description, "")
+        self.assertEqual(self.origin.technicians, "")
+        self.assertEqual(self.origin.technique, "Scuba collection")
+        self.assertEqual(
+            self.origin.origin_institution_name, "Station Marine de Wimereux"
+        )
+        self.species_translation.refresh_from_db()
+        self.assertEqual(self.species_translation.description, "")
+        self.assertEqual(self.species_translation.name, "Méduse lune")
+        self.strain_translation.refresh_from_db()
+        self.assertEqual(self.strain_translation.description, "")
+        self.assertEqual(self.strain_translation.name, "Souche Atlantique")
+        self.assertFalse(InstitutionStrainCreationRequest.objects.exists())
+        self.transfer_import.refresh_from_db()
+        self.assertEqual(self.transfer_import.source_data, {})
+        self.assertEqual(self.transfer_import.source_global_code, "AUR-2025-042")
+        self.assertEqual(self.transfer_import.created_box_id, self.child_box.pk)
+        self.assertEqual(self.transfer_import.imported_by_id, self.user.pk)
+        self.assertFalse(AccountSession.objects.exists())
+        self.assertFalse(AuditJournalProjection._base_manager.exists())
+        self.assertTrue(AuditLog.objects.filter(pk=self.box_audit.pk).exists())
 
     def test_deletes_every_profile_photo_without_deleting_its_owner(self):
         for user in (self.user, self.other_user, self.marker_user):
@@ -900,6 +1013,20 @@ class AnonymizeProdCopyTests(TestCase):
             "shares": list(
                 BoxReaderShare.objects.order_by("pk").values_list(
                     "pk", "recipient_email", "invitation_token_hash"
+                )
+            ),
+            "species": list(Species.objects.order_by("pk").values_list("pk", "notes")),
+            "strains": list(
+                Strain.objects.order_by("pk").values_list("pk", "code", "notes")
+            ),
+            "origins": list(
+                Origin.objects.order_by("pk").values_list(
+                    "pk", "description", "technicians", "technique"
+                )
+            ),
+            "transfer_imports": list(
+                BoxTransferImport.objects.order_by("pk").values_list(
+                    "pk", "source_global_code", "source_data"
                 )
             ),
         }

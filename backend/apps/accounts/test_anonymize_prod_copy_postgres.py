@@ -35,6 +35,7 @@ from django.utils import timezone
 
 from apps.accounts import prodcopy_server
 from apps.accounts.management.commands.anonymize_prod_copy import (
+    ANONYMIZED_REASON,
     PROTECTED_TABLES,
     Command,
 )
@@ -193,7 +194,17 @@ class AnonymizeProdCopyPostgresTests(TestCase):
             stream=self.stream,
             sequence=1,
             author=self.user,
-            reason="Historical correction",
+            reason="Marine corrected the history",
+            operations=[
+                {
+                    "type": "adjust_event_kind",
+                    "target": {"key": "movement:1"},
+                    "kind": "movement",
+                }
+            ],
+            justifications=[
+                {"operation_index": 0, "reason": "Marine remembered the move"}
+            ],
             source_fingerprint="a" * 64,
             request_fingerprint="b" * 64,
         )
@@ -250,6 +261,11 @@ class AnonymizeProdCopyPostgresTests(TestCase):
         self.assertEqual(self.subculture.author_name, f"user-{self.user.pk}")
         self.revision.refresh_from_db()
         self.assertEqual(self.revision.author_label, f"user-{self.user.pk}")
+        self.assertEqual(self.revision.reason, ANONYMIZED_REASON)
+        self.assertEqual(
+            self.revision.justifications,
+            [{"operation_index": 0, "reason": ANONYMIZED_REASON}],
+        )
         self.receipt.refresh_from_db()
         self.assertEqual(bytes(self.receipt.source_bytes), b"")
         self.assertEqual(self.receipt.preparation, {})
@@ -289,7 +305,16 @@ class AnonymizeProdCopyPostgresTests(TestCase):
         self.assertEqual(self.revision.sequence, 1)
         self.assertEqual(self.revision.author_id, self.user.pk)
         self.assertEqual(self.revision.author_identifier, self.user.pk)
-        self.assertEqual(self.revision.reason, "Historical correction")
+        self.assertEqual(
+            self.revision.operations,
+            [
+                {
+                    "type": "adjust_event_kind",
+                    "target": {"key": "movement:1"},
+                    "kind": "movement",
+                }
+            ],
+        )
         self.assertEqual(self.revision.source_fingerprint, "a" * 64)
         self.assertEqual(self.revision.request_fingerprint, "b" * 64)
         self.receipt.refresh_from_db()
@@ -454,7 +479,12 @@ class AnonymizeProdCopyPostgresTests(TestCase):
             ),
             list(
                 BoxHistoryRevision._base_manager.order_by("pk").values_list(
-                    "pk", "author_id", "author_identifier", "author_label"
+                    "pk",
+                    "author_id",
+                    "author_identifier",
+                    "author_label",
+                    "reason",
+                    "justifications",
                 )
             ),
             [

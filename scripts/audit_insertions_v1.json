@@ -40,6 +40,13 @@
         {"scope": "Command.handle", "operation": "create", "fingerprint": "43229627a200037492a5600add926a2b006058ae073f2f8e6bbd2c639c36095d", "count": 1}
       ]
     },
+    "backend/apps/accounts/prodcopy_test_fixtures.py": {
+      "reason": "Seed synthetic audit rows that the prod copy anonymizer tests rewrite and scan.",
+      "sites": [
+        {"scope": "_seed_exports_and_audit", "operation": "create", "fingerprint": "94d6888773ba1ba8a169d28e34b792a383d616b72e6aed5011ee59f785d36317", "count": 1},
+        {"scope": "_seed_exports_and_audit", "operation": "create", "fingerprint": "1aa1ec30aeef89a0ecd10a34c7893249ed1c531f9b6c16a171f9f42cc3c2ac1d", "count": 1}
+      ]
+    },
     "backend/apps/accounts/test_anonymize_prod_copy.py": {
       "reason": "Preserve existing test audit fixtures and test doubles that call the real writer.",
       "sites": [

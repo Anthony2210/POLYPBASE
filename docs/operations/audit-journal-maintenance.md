@@ -82,5 +82,6 @@ database identifier, and it never writes; on PostgreSQL it runs in one
 Use it on production, with approval for the production access, as an operator
 check before and after a catalogue change. A local production copy is not a
 useful source for this report: `anonymize_prod_copy` clears every
-`AuditLog.description` and `metadata`, so almost every row looks unknown (see
-[local production copy](local-prod-copy.md)).
+`AuditLog.description` and `metadata`, so almost every row looks unknown, and
+deletes every `AuditJournalProjection`, which the journals then rebuild lazily
+from those anonymized rows (see [local production copy](local-prod-copy.md)).
