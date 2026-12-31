@@ -306,6 +306,8 @@ export default function AuditJournalView({
   );
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [entries, setEntries] = useState<JournalEntry[]>([]);
+  // The search behind the shown rows, so a refresh never highlights early.
+  const [entriesSearch, setEntriesSearch] = useState('');
   const [totalCount, setTotalCount] = useState(0);
   const [typeOptions, setTypeOptions] = useState<JournalTypeOption[]>([]);
   const [peopleOptions, setPeopleOptions] = useState<JournalPersonOption[]>([]);
@@ -435,6 +437,7 @@ export default function AuditJournalView({
           return;
         }
         setEntries(response.results);
+        setEntriesSearch(new URLSearchParams(requestQuery).get('search') ?? '');
         setTotalCount(response.total_count ?? response.results.length);
         setTypeOptions(response.types ?? []);
         setShortcuts(
@@ -575,6 +578,7 @@ export default function AuditJournalView({
         mode={mode}
         onEditMeasurement={onEditMeasurement}
         onOpenBoxByCode={onOpenBoxByCode}
+        search={entriesSearch}
         t={t}
         timeZone={responseTimeZone}
       />

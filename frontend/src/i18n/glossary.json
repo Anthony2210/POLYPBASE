@@ -1459,6 +1459,33 @@
       }
     },
     {
+      "id": "chart-series",
+      "domain": "measurements",
+      "fr": "Série",
+      "en": "Series",
+      "ja": "系列",
+      "context": "One curve in a chart, including the average when it is plotted alongside individual probes.",
+      "usage": "Use for chart curves, not for individual readings or setpoints.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "70191500542dfe7b52bd52d5d068d224b2c0b903b35f67bb4096a84d3d65c29f",
+          "text_sha256": "70191500542dfe7b52bd52d5d068d224b2c0b903b35f67bb4096a84d3d65c29f"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "70191500542dfe7b52bd52d5d068d224b2c0b903b35f67bb4096a84d3d65c29f",
+          "text_sha256": "a8295e08ff7a961c8983c52226d29cb036dbdb21e110a5988f6a461db5bdf366"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "a8295e08ff7a961c8983c52226d29cb036dbdb21e110a5988f6a461db5bdf366",
+          "text_sha256": "232527192f3462a34c01b26719847bde0f5753325a6df3311ac44ec096dbcbc5"
+        }
+      }
+    },
+    {
       "id": "temperature-mean-four-hours",
       "domain": "measurements",
       "fr": "Temp. moy. 4 h",

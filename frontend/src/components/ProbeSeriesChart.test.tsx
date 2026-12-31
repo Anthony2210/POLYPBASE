@@ -50,6 +50,8 @@ const labels = {
   minimum: 'Min',
   maximum: 'Max',
   unit: '°C',
+  noReading: 'Sans mesure',
+  omittedSeries: 'Séries non affichées : {count}',
   keyboardDescription: 'Touches',
   average: 'Moyenne sondes',
   averageContributors: '{count} sondes contributrices',
@@ -57,16 +59,20 @@ const labels = {
 
 const chartWindow = { start: 0, end: 10 * MINUTE };
 
-function renderChart() {
+function renderChart(
+  data = readings,
+  onZoom?: (start: number, end: number) => void,
+) {
   const view = render(
     <ProbeSeriesChart
       ariaLabel="Relevés des sondes"
-      average={buildProbeAverage(readings)}
+      average={buildProbeAverage(data)}
       domain={[20, 26]}
       height={320}
       labels={labels}
       locale="fr-FR"
-      series={buildProbeSeries(readings)}
+      onZoom={onZoom}
+      series={buildProbeSeries(data)}
       target={22}
       window={chartWindow}
     />,
@@ -77,14 +83,20 @@ function renderChart() {
   };
 }
 
-function tooltip() {
-  return document.querySelector('.probe-series-tooltip');
+function readingLabel() {
+  return document.querySelector<HTMLElement>('.probe-series-reading-label');
 }
 
-// jsdom has no layout, so the pointer x maps through zero-sized bounds.
-const pointerX = 60;
+const pointer = { clientX: 44, clientY: 210 };
+const touch = {
+  ...pointer,
+  pointerType: 'touch',
+  pointerId: 1,
+  isPrimary: true,
+};
 
 beforeAll(() => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -128,14 +140,14 @@ describe('ProbeSeriesChart axes', () => {
   });
 });
 
-describe('ProbeSeriesChart tooltips', () => {
+describe('ProbeSeriesChart reading label', () => {
   it('shows the probe code and value, with no location line', () => {
     const view = renderChart();
     fireEvent.pointerMove(view.svg, {
       pointerType: 'mouse',
-      clientX: pointerX,
+      ...pointer,
     });
-    const panel = tooltip() as HTMLElement;
+    const panel = readingLabel() as HTMLElement;
     expect(panel).not.toBeNull();
     within(panel).getByText('P1');
     expect(panel.textContent).toMatch(/2[23]\.[16]/);
@@ -147,63 +159,99 @@ describe('ProbeSeriesChart tooltips', () => {
     expect(screen.queryAllByRole('button')).toEqual([]);
     fireEvent.pointerMove(view.svg, {
       pointerType: 'mouse',
-      clientX: pointerX,
+      ...pointer,
     });
-    const panel = tooltip() as HTMLElement;
+    const panel = readingLabel() as HTMLElement;
     expect(within(panel).queryAllByRole('button')).toEqual([]);
   });
 
-  it('shows and hides the tooltip with the mouse pointer', () => {
+  it('shows and hides the label with the mouse pointer', () => {
     const view = renderChart();
     fireEvent.pointerMove(view.svg, {
       pointerType: 'mouse',
-      clientX: pointerX,
+      ...pointer,
     });
-    expect(tooltip()).not.toBeNull();
+    expect(readingLabel()).not.toBeNull();
     fireEvent.pointerLeave(view.svg, { pointerType: 'mouse' });
-    expect(tooltip()).toBeNull();
+    expect(readingLabel()).toBeNull();
   });
 
-  it('shows the tooltip on keyboard focus and hides it on blur', () => {
+  it('shows the label on keyboard focus and hides it on blur', () => {
     const view = renderChart();
     view.svg.focus();
     fireEvent.keyDown(view.svg, { key: 'ArrowRight' });
-    expect(tooltip()).not.toBeNull();
+    expect(readingLabel()).not.toBeNull();
     fireEvent.keyDown(view.svg, { key: 'Escape' });
-    expect(tooltip()).toBeNull();
+    expect(readingLabel()).toBeNull();
 
     fireEvent.keyDown(view.svg, { key: 'ArrowRight' });
-    expect(tooltip()).not.toBeNull();
+    expect(readingLabel()).not.toBeNull();
     fireEvent.blur(view.svg);
-    expect(tooltip()).toBeNull();
+    expect(readingLabel()).toBeNull();
   });
 
-  it('keeps a touch-tapped tooltip open until Escape or a scroll', () => {
-    const view = renderChart();
-    fireEvent.pointerDown(view.svg, {
-      pointerType: 'touch',
-      clientX: pointerX,
-    });
-    fireEvent.pointerUp(view.svg, {
-      pointerType: 'touch',
-      clientX: pointerX,
-    });
-    const panel = tooltip() as HTMLElement;
-    expect(panel.className).toContain('is-pinned');
-
-    fireEvent.keyDown(view.svg, { key: 'Escape' });
-    expect(tooltip()).toBeNull();
-
-    fireEvent.pointerDown(view.svg, {
-      pointerType: 'touch',
-      clientX: pointerX,
-    });
-    fireEvent.pointerUp(view.svg, {
-      pointerType: 'touch',
-      clientX: pointerX,
-    });
-    expect((tooltip() as HTMLElement).className).toContain('is-pinned');
+  it('slides to read on touch without zooming, repositions on scroll, and dismisses outside', () => {
+    const onZoom = vi.fn();
+    const view = renderChart(readings, onZoom);
+    fireEvent.pointerDown(view.svg, touch);
+    expect(readingLabel()).toBeNull();
+    fireEvent.pointerMove(view.svg, { ...touch, clientX: 218 });
+    expect(readingLabel()?.textContent).toContain('23.1°C');
+    expect(readingLabel()?.parentElement).toBe(document.body);
+    fireEvent.pointerUp(view.svg, { ...touch, clientX: 218 });
+    expect(onZoom).not.toHaveBeenCalled();
     fireEvent.scroll(window);
-    expect(tooltip()).toBeNull();
+    expect(readingLabel()).not.toBeNull();
+    fireEvent.pointerDown(document.body, touch);
+    expect(readingLabel()).toBeNull();
+  });
+
+  it('does not start a reading during a vertical touch gesture', () => {
+    const view = renderChart();
+    fireEvent.pointerDown(view.svg, touch);
+    fireEvent.pointerMove(view.svg, { ...touch, clientX: 45, clientY: 235 });
+    fireEvent.pointerCancel(view.svg, touch);
+    expect(readingLabel()).toBeNull();
+  });
+
+  it('shows absence within a gap and keeps zero and a negative reading at the edges', () => {
+    const view = renderChart({
+      ...readings,
+      probes: [probe(1, [raw(0, 0), raw(10 * MINUTE, -1.2)])],
+    });
+    const hover = (clientX: number) =>
+      fireEvent.pointerMove(view.svg, {
+        ...pointer,
+        pointerType: 'mouse',
+        clientX,
+      });
+    hover(44);
+    expect(readingLabel()?.textContent).toContain('0.0°C');
+    hover(334);
+    expect(readingLabel()?.textContent).toContain('Sans mesure');
+    expect(readingLabel()?.textContent).not.toContain('°C');
+    hover(624);
+    expect(readingLabel()?.textContent).toContain('-1.2°C');
+  });
+
+  it('counts omitted series while announcing them and missing values on the keyboard', () => {
+    const view = renderChart({
+      ...readings,
+      probes: [
+        probe(1, [raw(0, 0)]),
+        probe(2, [raw(5 * MINUTE, 12)]),
+        probe(3, [raw(0, 3)]),
+        probe(4, [raw(0, 4)]),
+        probe(5, [raw(0, -5)]),
+      ],
+    });
+    view.svg.focus();
+    fireEvent.keyDown(view.svg, { key: 'ArrowRight' });
+    const label = readingLabel() as HTMLElement;
+    within(label).getByText('Séries non affichées : 1');
+    expect(label.textContent).not.toContain('P5');
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain('P2: Sans mesure');
+    expect(status.textContent).toContain('P5: -5.0°C');
   });
 });

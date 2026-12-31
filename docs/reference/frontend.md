@@ -306,40 +306,29 @@ Print `mm`/`pt` geometry stays a separate domain in both phases: the label print
 
 ## Token mapping plan
 
-The table tracks the public tokens in [`tokens.css`](../../frontend/src/styles/tokens.css), their default values, and any remaining consolidation candidates. The stylesheet is the source of truth for the private palette. The original data names `--color-ephyrae` and `--color-temperature` are retained for compatibility; new consumers use `--color-data-*`.
+The table tracks the public tokens in [`tokens.css`](../../frontend/src/styles/tokens.css), their default values, and any remaining consolidation candidates. The stylesheet is the source of truth for the private palette. The original data names `--color-ephyrae` and `--color-temperature` are retained for compatibility; new consumers use `--color-data-*`. Legacy `--font-size-ui-*` names (`060`–`135`) remain as compatibility aliases pointing to the eight-step UI type scale (`--font-size-3xs` through `--font-size-2xl`) until components migrate in a later PR, and keep their pre-scale values inside `@media print` so printed pages stay unchanged.
 
 | Token | Value today | Target level | Target name | Phase B flag |
 | --- | --- | --- | --- | --- |
 | `--font-body` | "Aptos", "Segoe UI Variable Text", "Segoe UI", sans-serif | semantic (font stack) | keep `--font-body` | keep — brand font stacks |
 | `--font-display` | "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif | semantic (font stack) | keep `--font-display` | keep — brand font stacks |
 | `--font-size-mobile-input` | 16px | semantic | keep `--font-size-mobile-input` | keep — mobile input zoom guard |
-| `--font-size-ui-062` | 0.62rem | semantic scale | keep `--font-size-ui-062` | phase B: merge onto a small type scale |
-| `--font-size-ui-066` | 0.66rem | semantic scale | keep `--font-size-ui-066` | phase B: merge onto a small type scale |
-| `--font-size-ui-068` | 0.68rem | semantic scale | keep `--font-size-ui-068` | phase B: merge onto a small type scale |
-| `--font-size-ui-070` | 0.7rem | semantic scale | keep `--font-size-ui-070` | phase B: merge onto a small type scale |
-| `--font-size-ui-072` | 0.72rem | semantic scale | keep `--font-size-ui-072` | phase B: merge onto a small type scale |
-| `--font-size-ui-074` | 0.74rem | semantic scale | keep `--font-size-ui-074` | phase B: merge onto a small type scale |
-| `--font-size-ui-075` | 0.75rem | semantic scale | keep `--font-size-ui-075` | phase B: merge onto a small type scale |
-| `--font-size-ui-076` | 0.76rem | semantic scale | keep `--font-size-ui-076` | phase B: merge onto a small type scale |
-| `--font-size-ui-078` | 0.78rem | semantic scale | keep `--font-size-ui-078` | phase B: merge onto a small type scale |
-| `--font-size-ui-080` | 0.8rem | semantic scale | keep `--font-size-ui-080` | phase B: merge onto a small type scale |
-| `--font-size-ui-082` | 0.82rem | semantic scale | keep `--font-size-ui-082` | phase B: merge onto a small type scale |
-| `--font-size-ui-084` | 0.84rem | semantic scale | keep `--font-size-ui-084` | phase B: merge onto a small type scale |
-| `--font-size-ui-086` | 0.86rem | semantic scale | keep `--font-size-ui-086` | phase B: merge onto a small type scale |
-| `--font-size-ui-088` | 0.88rem | semantic scale | keep `--font-size-ui-088` | phase B: merge onto a small type scale |
-| `--font-size-ui-090` | 0.9rem | semantic scale | keep `--font-size-ui-090` | phase B: merge onto a small type scale |
-| `--font-size-ui-092` | 0.92rem | semantic scale | keep `--font-size-ui-092` | phase B: merge onto a small type scale |
-| `--font-size-ui-095` | 0.95rem | semantic scale | keep `--font-size-ui-095` | phase B: merge onto a small type scale |
-| `--font-size-ui-100` | 1rem | semantic scale | keep `--font-size-ui-100` | phase B: merge onto a small type scale |
-| `--font-size-ui-105` | 1.05rem | semantic scale | keep `--font-size-ui-105` | phase B: merge onto a small type scale |
-| `--font-size-ui-110` | 1.1rem | semantic scale | keep `--font-size-ui-110` | phase B: merge onto a small type scale |
-| `--font-size-ui-120` | 1.2rem | semantic scale | keep `--font-size-ui-120` | phase B: merge onto a small type scale |
-| `--font-size-ui-125` | 1.25rem | semantic scale | keep `--font-size-ui-125` | phase B: merge onto a small type scale |
-| `--font-size-ui-135` | 1.35rem | semantic scale | keep `--font-size-ui-135` | phase B: merge onto a small type scale |
-| `--font-size-ui-150` | 1.5rem | semantic scale | keep `--font-size-ui-150` | phase B: merge onto a small type scale |
-| `--font-size-ui-200` | 2rem | semantic scale | keep `--font-size-ui-200` | phase B: merge onto a small type scale |
-| `--font-size-ui-220` | 2.2rem | semantic scale | keep `--font-size-ui-220` | phase B: merge onto a small type scale |
-| `--font-size-ui-250` | 2.5rem | semantic scale | keep `--font-size-ui-250` | phase B: merge onto a small type scale |
+| `--font-size-3xs` | 0.7rem | semantic scale | keep `--font-size-3xs` | done — aliases `--font-size-ui-060`..`070` |
+| `--font-size-2xs` | 0.75rem | semantic scale | keep `--font-size-2xs` | done — aliases `--font-size-ui-072`..`076` |
+| `--font-size-xs` | 0.8rem | semantic scale | keep `--font-size-xs` | done — aliases `--font-size-ui-078`..`082` |
+| `--font-size-sm` | 0.875rem | semantic scale | keep `--font-size-sm` | done — aliases `--font-size-ui-084`..`092` |
+| `--font-size-base` | 1rem | semantic scale | keep `--font-size-base` | done — aliases `--font-size-ui-095`..`100` |
+| `--font-size-lg` | 1.1rem | semantic scale | keep `--font-size-lg` | done — aliases `--font-size-ui-105`, `110` |
+| `--font-size-xl` | 1.2rem | semantic scale | keep `--font-size-xl` | done — aliases `--font-size-ui-115`..`125` |
+| `--font-size-2xl` | 1.35rem | semantic scale | keep `--font-size-2xl` | done — aliases `--font-size-ui-135` |
+| `--font-size-ui-056` | 0.56rem | semantic exception | keep until vertical row status layout changes | kept — vertical `.box-inventory-row-status` overflows 64 px row at 0.70rem |
+| `--font-size-ui-150` | 1.5rem | semantic (display title) | keep `--font-size-ui-150` | keep — larger display title |
+| `--font-size-ui-175` | 1.75rem | semantic (display title) | keep `--font-size-ui-175` | keep — larger display title |
+| `--font-size-ui-200` | 2rem | semantic (display title) | keep `--font-size-ui-200` | keep — larger display title |
+| `--font-size-ui-220` | 2.2rem | semantic (display title) | keep `--font-size-ui-220` | keep — larger display title (currently unused) |
+| `--font-size-ui-250` | 2.5rem | semantic (display title) | keep `--font-size-ui-250` | keep — larger display title |
+| `--font-size-chart-axis` | 11px | semantic (SVG axis) | keep `--font-size-chart-axis` | keep — fixed SVG axis label size |
+| `--font-size-relative-smaller` | smaller | semantic (relative) | keep `--font-size-relative-smaller` | keep — follows parent size |
 | `--font-weight-regular` | 400 | semantic (weight) | keep `--font-weight-regular` | keep — weight scale |
 | `--font-weight-medium` | 500 | semantic (weight) | keep `--font-weight-medium` | keep — weight scale |
 | `--font-weight-semibold` | 600 | semantic (weight) | keep `--font-weight-semibold` | keep — weight scale |

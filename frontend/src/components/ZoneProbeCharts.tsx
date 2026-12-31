@@ -82,6 +82,8 @@ function chartLabels(t: Translator): ProbeSeriesChartLabels {
     minimum: t('minTemperature'),
     maximum: t('maxTemperature'),
     unit: '°C',
+    noReading: t('zonesFilterNoReading'),
+    omittedSeries: t('probeOmittedSeries'),
   };
 }
 

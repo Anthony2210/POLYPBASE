@@ -514,7 +514,7 @@ describe('Box modifications tab integration', () => {
         makeResponse({
           results: [
             makeEntry({
-              details: { note: 'Correction boîte 17' },
+              location: 'Correction boîte 17',
             }),
           ],
           total_count: 1,
@@ -556,9 +556,7 @@ describe('Box modifications tab integration', () => {
     await act(async () => {
       box17Deferred.resolve(
         makeResponse({
-          results: [
-            makeEntry({ details: { note: 'Fuite ancienne structure' } }),
-          ],
+          results: [makeEntry({ location: 'Fuite ancienne structure' })],
           total_count: 1,
         }),
       );
@@ -640,7 +638,9 @@ describe('Box modifications tab integration', () => {
     const tab = await screen.findByRole('tab', { name: 'Journal' });
     expect(vi.mocked(apiGet)).toHaveBeenCalledTimes(2);
     await user.click(tab);
-    expect(await screen.findByText(/Colonie dense/)).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: /^Note : / }));
+    const note = await screen.findByRole('dialog', { name: /^Note : / });
+    expect(within(note).getByText('Colonie dense')).toBeTruthy();
   });
 
   it('refreshes tab presence and rows after measurement, movement, and DNA corrections on the page', async () => {
@@ -856,7 +856,16 @@ describe('Box modifications tab integration', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByText('Validation ADN modifiée')).toBeTruthy();
     expect(screen.getByText('Déplacement corrigé')).toBeTruthy();
-    expect(screen.getByText('Note de déplacement corrigée')).toBeTruthy();
+    expect(screen.queryByText('Note de déplacement corrigée')).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Note : Déplacement corrigé' }),
+    );
+    const note = await screen.findByRole('dialog', {
+      name: 'Note : Déplacement corrigé',
+    });
+    expect(note.textContent).toBe(
+      'NoteAvantDéplacement initialAprèsNote de déplacement corrigée',
+    );
   });
 });
 
@@ -1021,10 +1030,16 @@ describe('BoxModificationsPanel rendering and states', () => {
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(entries.length);
 
-    // Repeating box code is hidden across rows; no action buttons exist (read-only).
+    // Repeating box code is hidden across rows; only note bubbles are buttons (read-only).
     for (const row of rows) {
       expect(row.textContent).not.toContain('ATL-AAU-1.001');
-      expect(within(row).queryAllByRole('button')).toHaveLength(0);
+      expect(
+        within(row)
+          .queryAllByRole('button')
+          .filter(
+            (button) => button.getAttribute('aria-haspopup') !== 'dialog',
+          ),
+      ).toHaveLength(0);
     }
 
     // 1. box_details_updated: readable labels, formatted dates, 0.00 L distinct from empty, full long note
@@ -1034,17 +1049,31 @@ describe('BoxModificationsPanel rendering and states', () => {
     expect(rows[0].textContent).toContain('15 oct. 2026');
     expect(rows[0].textContent).toContain('Volume (L)');
     expect(rows[0].textContent).toContain('Avant: Non précisé→Après: 0,00 L');
-    expect(rows[0].textContent).toContain('Note');
-    expect(rows[0].textContent).toContain(longNote);
+    expect(rows[0].textContent).not.toContain(longNote);
+    fireEvent.click(
+      within(rows[0]).getByRole('button', {
+        name: 'Note : Informations modifiées',
+      }),
+    );
+    expect(screen.getByRole('dialog').textContent).toBe(
+      `NoteAvantNon préciséAprès${longNote}`,
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     // 2. box_details_updated reverse: 0,00 L -> Non précisé
     expect(rows[1].textContent).toContain('Avant: 0,00 L→Après: Non précisé');
     expect(rows[1].textContent).toContain(
       'Avant: 1 oct. 2026→Après: Non précisé',
     );
-    expect(rows[1].textContent).toContain(
-      'Avant: Ancienne note→Après: Non précisé',
+    fireEvent.click(
+      within(rows[1]).getByRole('button', {
+        name: 'Note : Informations modifiées',
+      }),
     );
+    expect(screen.getByRole('dialog').textContent).toBe(
+      'NoteAvantAncienne noteAprèsNon précisé',
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
 
     // 3. biological_measurement_corrected: 0 distinct from empty in both directions
     expect(rows[2].textContent).toContain('Avant: 0→Après: Non précisé');
@@ -1136,7 +1165,17 @@ describe('BoxModificationsPanel rendering and states', () => {
       expect(row.textContent).toContain(volumeLabel);
       expect(row.textContent).toContain(zeroVolume);
       expect(row.textContent).toContain(missingLabel);
-      expect(row.textContent).toContain('Sample lab note');
+      expect(row.textContent).not.toContain('Sample lab note');
+      const button = within(row).getByRole('button');
+      expect(button.getAttribute('aria-label')).toBe(
+        t('auditJournalNoteOpen')
+          .replace('{label}', t('auditMetaNote'))
+          .replace('{action}', sentence),
+      );
+      fireEvent.click(button);
+      expect(screen.getByRole('dialog').textContent).toContain(
+        'Sample lab note',
+      );
     },
   );
 
@@ -1177,7 +1216,7 @@ describe('BoxModificationsPanel rendering and states', () => {
     rerender(
       <BoxModificationsPanel
         modifications={makeState({
-          entries: [makeEntry({ details: { note: 'Données conservées' } })],
+          entries: [makeEntry({ location: 'Données conservées' })],
           totalCount: 1,
           error: 'Refresh failed',
           retry,

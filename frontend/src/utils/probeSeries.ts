@@ -318,15 +318,16 @@ export function seriesEntryAt(
   };
 }
 
-/** Snap a pointer to the closest real instant, or keep it inside condensed intervals. */
+/** Snap to the closest observation within its cadence, without pulling the pointer out of a gap. */
 export function snapCursorTime(series: readonly ProbeSeries[], time: number) {
   let best: number | null = null;
   for (const entry of series) {
     const index = nearestProbePointIndex(entry.readings, time);
     if (index < 0) continue;
     const candidate = entry.readings[index][0];
-    if (best === null || Math.abs(candidate - time) < Math.abs(best - time))
-      best = candidate;
+    const distance = Math.abs(candidate - time);
+    if (distance > entry.cadenceMs) continue;
+    if (best === null || distance < Math.abs(best - time)) best = candidate;
   }
   return best ?? time;
 }

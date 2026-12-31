@@ -177,6 +177,50 @@ raw metadata. A DNA proof
 link is present only if `project_dna_proof_link` confirms the same HTTPS URL is
 still the active proof for the institution-scoped box.
 
+## Notes in journal rows
+
+Administration History, the personal journal, and the box Journal tab render
+every row with `JournalRow`. A note never sits in the line: it opens from a
+`MessageSquareText` bubble (`TextPopover`), as in the box Détails tab. The
+bubble has its own slot at the right of the row, just before the "⋮" menu slot.
+Both slots keep a fixed width on every row, even when empty, so icons stay
+aligned and the menu does not move; personal rows have no menu slot. A row
+without a note shows no icon. The slot is 32 px; on touch screens the button is
+44 px, with negative block margins so the row keeps its height. On the phone
+layout of the box Journal tab the bubble sits on the author line.
+
+The note is read from `details.note` or `details.notes`, and in the box Journal
+tab also from the `comparison` sides (`showComparisonDetails`), as before. In
+every journal this covers records (entered, initial, CSV, corrected,
+reassigned) and box details edits; the box Journal tab also shows the note of
+a movement correction from its comparison. The projection sends no note for
+other movements or for salinity rows in `details`, so they have no bubble.
+`0` is a note; an empty text is not. The reason of a removed movement and proof
+links stay in the line.
+
+- The popover title is "Observation" (`observation`) for the `measurements`
+  group and manual salinity or temperature actions, and "Note"
+  (`auditMetaNote`) otherwise. The button and the dialog are named with the
+  title and the row's action (`auditJournalNoteOpen`).
+- A changed note shows "Avant" and "Après" (`auditPrevious`, `auditNew`). An
+  empty side says `auditValueNotSpecified` in secondary italic text. A
+  before/after pair with the same text shows that text alone. When the note is
+  the only changed detail, the line says "Note modifiée"
+  (`auditJournalNoteChanged`).
+- From 120 characters, or with a line break, the bubble uses the reading
+  variant at `--popover-width-reading`; shorter notes use the compact bubble.
+  Long words wrap. Focus, Escape, outside click, and focus return are the
+  shared popover rules.
+- When a search term occurs in the note, the icon is highlighted and its name
+  ends with `auditJournalNoteOpenMatch`. The server does not say which field
+  matched, so the browser compares the search behind the rows shown with the
+  same rules as `icontains`: terms split on whitespace, case ignored, accents
+  kept.
+
+The projection is unchanged: a stored note longer than 500 characters, or with
+a control character such as a line break, an `@`, or `://`, is omitted from the
+journal rather than cut, so no journal note is shown as cut.
+
 ## Legacy adapter and migration
 
 The adapter is frozen for this PR: it classifies rows from stable action,

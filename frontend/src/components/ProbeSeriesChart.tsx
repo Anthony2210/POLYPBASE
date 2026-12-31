@@ -9,10 +9,11 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { scaleLinear, scaleTime } from 'd3-scale';
 import { line } from 'd3-shape';
 
-import { watchChartTooltip } from '../utils/chartBiology';
+import { watchChartReadingLabel } from '../utils/chartBiology';
 import {
   createOneDecimalFormatter,
   formatSignedTemperature,
@@ -31,6 +32,7 @@ import {
   type ProbeAveragePeriod,
   type ProbeSeries,
   type RawReading,
+  type SeriesCursorEntry,
 } from '../utils/probeSeries';
 import { zoomProbeAt } from '../utils/probeGestures';
 import styles from './ProbeSeriesChart.module.css';
@@ -39,6 +41,18 @@ import palette from './ProbeSeriesPalette.module.css';
 const MARGIN = { top: 22, right: 16, bottom: 26, left: 44 };
 const MIN_TIME_TICK_SPACING_PX = 56;
 const DRAG_THRESHOLD_PX = 8;
+const TOUCH_SLIDE_THRESHOLD_PX = 6;
+const READING_SERIES_LIMIT = 4;
+
+type ReadingRow = {
+  key: number | 'average';
+  name: string;
+  className: string;
+  style?: CSSProperties;
+  value: string;
+  range?: string;
+  detail: string;
+};
 
 export type ProbeSeriesChartLabels = {
   target: string;
@@ -46,6 +60,8 @@ export type ProbeSeriesChartLabels = {
   minimum: string;
   maximum: string;
   unit: string;
+  noReading: string;
+  omittedSeries: string;
   keyboardDescription?: string;
   average?: string;
   averageContributors?: string;
@@ -99,7 +115,13 @@ export default function ProbeSeriesChart({
 }) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const tooltipRef = useRef<HTMLDivElement>(null);
+  const readingRef = useRef<HTMLDivElement>(null);
+  const touchGesture = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    sliding: boolean;
+  } | null>(null);
   const clipId = useId();
   const [width, setWidth] = useState(0);
   const [cursorTime, setCursorTime] = useState<number | null>(null);
@@ -247,12 +269,12 @@ export default function ProbeSeriesChart({
   const cursorInWindow =
     cursorTime !== null &&
     cursorTime >= window.start &&
-    cursorTime < window.end;
+    cursorTime <= window.end;
   const entries = cursorInWindow
-    ? visible.flatMap((entry) => {
-        const found = seriesEntryAt(entry, cursorTime);
-        return found ? [found] : [];
-      })
+    ? visible.map((series) => ({
+        series,
+        reading: seriesEntryAt(series, cursorTime),
+      }))
     : [];
   const averageEntry = cursorInWindow
     ? average.find(
@@ -265,18 +287,20 @@ export default function ProbeSeriesChart({
   const averageValue = averageEntry
     ? `${formatTemperature(averageEntry.mean)}, ${(labels.averageContributors ?? '').replace('{count}', String(averageEntry.contributors))}`
     : '';
-  const condensed = entries.find((entry) => entry.kind === 'condensed');
+  const condensed = entries.find(
+    ({ reading }) => reading?.kind === 'condensed',
+  )?.reading;
   const heading =
     condensed?.kind === 'condensed'
       ? `${dateTimeFormat.format(condensed.interval.start)} → ${dateTimeFormat.format(condensed.interval.end)}`
       : cursorInWindow
         ? dateTimeFormat.format(cursorTime)
         : '';
-  // Visible tooltip: one short time line, then one value per curve.
+  // Keep the existing short timestamp or condensed interval in the visual label.
   const headingPeriod =
     condensed?.kind === 'condensed'
       ? condensed.interval
-      : averageEntry && !entries.length
+      : averageEntry && !entries.some(({ reading }) => reading)
         ? averageEntry
         : null;
   const visibleHeading = headingPeriod
@@ -291,7 +315,8 @@ export default function ProbeSeriesChart({
     target >= axes.y.domain()[0] &&
     target <= axes.y.domain()[1];
 
-  function rowValue(entry: (typeof entries)[number]) {
+  function rowValue(entry: SeriesCursorEntry | null) {
+    if (!entry) return labels.noReading;
     if (entry.kind === 'condensed') {
       return `${labels.mean} ${formatTemperature(entry.interval.mean)}, ${labels.minimum} ${formatTemperature(entry.interval.minimum)}, ${labels.maximum} ${formatTemperature(entry.interval.maximum)}`;
     }
@@ -302,24 +327,44 @@ export default function ProbeSeriesChart({
     return `${formatTemperature(entry.value)}${gap}`;
   }
 
-  function pointerX(event: PointerEvent<SVGSVGElement>) {
+  function plotPointer(event: PointerEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
-    return Math.min(
-      Math.max(event.clientX - bounds.left, MARGIN.left),
-      width - MARGIN.right,
+    const px = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const x = Math.min(Math.max(px, MARGIN.left), width - MARGIN.right);
+    return {
+      x,
+      inside: x === px && y >= MARGIN.top && y <= height - MARGIN.bottom,
+    };
+  }
+
+  function moveCursor(x: number, mode: 'hover' | 'touch') {
+    setCursorMode(mode);
+    const time = axes.x.invert(x).getTime();
+    // A nearby raw reading must not select the average from a different period.
+    const nearest = average.length ? time : snapCursorTime(visible, time);
+    setCursorTime(
+      nearest < window.start || nearest > window.end ? time : nearest,
     );
   }
 
-  function moveCursor(x: number) {
-    setCursorMode('hover');
-    const time = axes.x.invert(x).getTime();
-    setCursorTime(average.length ? time : snapCursorTime(visible, time));
-  }
-
   function handlePointerDown(event: PointerEvent<SVGSVGElement>) {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    const x = pointerX(event);
-    moveCursor(x);
+    const { x, inside } = plotPointer(event);
+    if (event.pointerType !== 'mouse') {
+      if (!event.isPrimary) return;
+      touchGesture.current = inside
+        ? {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            sliding: false,
+          }
+        : null;
+      if (!inside) setCursorTime(null);
+      return;
+    }
+    if (event.button !== 0 || !inside) return;
+    moveCursor(x, 'hover');
     if (!canZoom) return;
     dragOrigin.current = x;
     setDrag({ from: x, to: x });
@@ -327,25 +372,46 @@ export default function ProbeSeriesChart({
   }
 
   function handlePointerMove(event: PointerEvent<SVGSVGElement>) {
-    const x = pointerX(event);
-    if (dragOrigin.current !== null)
-      setDrag({ from: dragOrigin.current, to: x });
-    if (event.pointerType === 'mouse' || dragOrigin.current !== null)
-      moveCursor(x);
+    const { x, inside } = plotPointer(event);
+    if (event.pointerType === 'mouse') {
+      if (dragOrigin.current !== null)
+        setDrag({ from: dragOrigin.current, to: x });
+      if (inside) moveCursor(x, 'hover');
+      else if (cursorMode === 'hover') setCursorTime(null);
+      return;
+    }
+    const gesture = touchGesture.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    if (!gesture.sliding) {
+      const dx = Math.abs(event.clientX - gesture.x);
+      const dy = Math.abs(event.clientY - gesture.y);
+      if (dy >= TOUCH_SLIDE_THRESHOLD_PX && dy > dx)
+        touchGesture.current = null;
+      if (dx < TOUCH_SLIDE_THRESHOLD_PX || dx < dy) return;
+      gesture.sliding = true;
+    }
+    moveCursor(x, 'touch');
   }
 
-  function finishDrag(event: PointerEvent<SVGSVGElement>, cancelled = false) {
+  function finishPointer(
+    event: PointerEvent<SVGSVGElement>,
+    cancelled = false,
+  ) {
+    const { x, inside } = plotPointer(event);
+    if (event.pointerType !== 'mouse') {
+      const gesture = touchGesture.current;
+      if (!gesture || gesture.id !== event.pointerId) return;
+      touchGesture.current = null;
+      if (!cancelled && !gesture.sliding && inside) moveCursor(x, 'touch');
+      return;
+    }
     const origin = dragOrigin.current;
     dragOrigin.current = null;
     setDrag(null);
     if (event.currentTarget.hasPointerCapture?.(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
-    if (cancelled) {
-      if (event.pointerType !== 'mouse') setCursorTime(null);
-      return;
-    }
-    const x = pointerX(event);
     if (
+      !cancelled &&
       origin !== null &&
       onZoom &&
       Math.abs(x - origin) >= DRAG_THRESHOLD_PX
@@ -355,33 +421,21 @@ export default function ProbeSeriesChart({
         axes.x.invert(Math.max(origin, x)).getTime(),
       );
       setCursorTime(null);
-    } else if (event.pointerType !== 'mouse') {
-      moveCursor(x);
-      setCursorMode('touch');
     }
   }
 
-  // A touch-shown tooltip has no pointer-leave: it hides on a scroll outside its
-  // own panel or on a tap anywhere outside the chart canvas.
+  // Scroll repositions a touch reading via the placement watcher, not dismissal.
   useEffect(() => {
-    if (cursorMode !== 'touch') return undefined;
+    if (cursorMode !== 'touch') return;
     const canvas = canvasRef.current;
-    const view = canvas?.ownerDocument?.defaultView;
-    if (!canvas || !view) return undefined;
-    const hide = (event: Event) => {
-      if (event.target === tooltipRef.current) return;
-      setCursorTime(null);
-    };
+    const view = canvas?.ownerDocument.defaultView;
+    if (!canvas || !view) return;
     const hideOnOutsidePointer = (event: globalThis.PointerEvent) => {
-      if (canvas.contains(event.target as Node)) return;
-      setCursorTime(null);
+      if (!canvas.contains(event.target as Node)) setCursorTime(null);
     };
-    view.addEventListener('scroll', hide, { capture: true, passive: true });
     view.addEventListener('pointerdown', hideOnOutsidePointer, true);
-    return () => {
-      view.removeEventListener('scroll', hide, true);
+    return () =>
       view.removeEventListener('pointerdown', hideOnOutsidePointer, true);
-    };
   }, [cursorMode]);
 
   function handleKeyDown(event: KeyboardEvent<SVGSVGElement>) {
@@ -426,26 +480,110 @@ export default function ProbeSeriesChart({
     }
   }
 
-  const announcement =
-    cursorMode === 'keyboard' && cursorInWindow
-      ? `${heading}. ${entries.map((entry) => `${entry.series.code}: ${rowValue(entry)}`).join('. ')}${averageEntry ? `. ${labels.average}: ${averagePeriod}, ${averageValue}` : ''}`
+  const showReading =
+    cursorX !== null &&
+    !drag &&
+    (average.length > 0 ||
+      visible.some(
+        (series) => series.readings.length || series.intervals.length,
+      ));
+  const rows = entries.map<ReadingRow>(({ series, reading }) => ({
+    key: series.id,
+    name: series.code,
+    className: seriesClassName(series.slot),
+    value: reading
+      ? formatTemperature(
+          reading.kind === 'raw' ? reading.value : reading.interval.mean,
+        )
+      : labels.noReading,
+    range:
+      reading?.kind === 'condensed'
+        ? `${reading.interval.minimum.toFixed(1)} – ${formatTemperature(reading.interval.maximum)}`
+        : undefined,
+    detail: cursorMode !== 'hover' ? rowValue(reading) : '',
+  }));
+  if (cursorInWindow && average.length && labels.average) {
+    rows.unshift({
+      key: 'average',
+      name: labels.average,
+      className: 'probe-series-average',
+      style: averageStyle,
+      value: averageEntry
+        ? formatTemperature(averageEntry.mean)
+        : labels.noReading,
+      detail: averageEntry
+        ? `${averagePeriod}, ${averageValue}`
+        : labels.noReading,
+    });
+  }
+  const details =
+    cursorMode !== 'hover'
+      ? rows.map(({ name, detail }) => `${name}: ${detail}`).join('. ')
       : '';
-  const showTooltip =
-    (entries.length > 0 || averageEntry != null) && cursorX !== null && !drag;
-  const isInteractiveDetail = cursorMode !== 'hover';
+  const omittedSeries = (count: number) =>
+    labels.omittedSeries.replace('{count}', String(count));
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const svg = svgRef.current;
-    const panel = tooltipRef.current;
-    if (!showTooltip || !canvas || !svg || !panel) return;
-    return watchChartTooltip(
+    const panel = readingRef.current;
+    if (!showReading || cursorX === null || !canvas || !svg || !panel) return;
+    return watchChartReadingLabel(
       canvas,
       svg,
       panel,
-      { x: cursorX, y: MARGIN.top },
-      'horizontal',
+      {
+        x: cursorX,
+        plotTop: MARGIN.top,
+        axisBottom: height,
+      },
+      { keepFullWhenSameHeight: true, observePanel: true },
     );
   });
+
+  const readingLabel = showReading ? (
+    // biome-ignore lint/a11y/useSemanticElements: This named group contains readings, not form fields.
+    <div
+      className={`probe-series-reading-label ${styles.root} ${palette.root}`}
+      ref={readingRef}
+      role="group"
+      aria-label={cursorMode === 'touch' ? heading : undefined}
+      aria-hidden={cursorMode !== 'touch' || undefined}
+    >
+      <div className={styles.readingLine} aria-hidden="true">
+        <strong className="probe-series-reading-title">{visibleHeading}</strong>
+        {rows
+          .slice(0, READING_SERIES_LIMIT)
+          .map(({ key, name, className, style, value, range }) => (
+            <span
+              key={key}
+              className={`${styles.readingSeries} ${className}`}
+              style={style}
+            >
+              <span className={styles.readingSwatch} />
+              <span>{name}</span>
+              <strong className="probe-series-reading-value">{value}</strong>
+              {range ? (
+                <span className="chart-temperature-range">({range})</span>
+              ) : null}
+            </span>
+          ))}
+        {rows.length > READING_SERIES_LIMIT ? (
+          <span className={styles.readingOverflow}>
+            {omittedSeries(rows.length - READING_SERIES_LIMIT)}
+          </span>
+        ) : null}
+        <span className={styles.readingFallback}>
+          {omittedSeries(rows.length)}
+        </span>
+      </div>
+      {cursorMode === 'touch' ? (
+        <span className="sr-only">{details}</span>
+      ) : null}
+    </div>
+  ) : null;
+  const canvas = canvasRef.current;
+  const portalTarget =
+    canvas?.closest('[aria-modal="true"]') ?? canvas?.ownerDocument.body;
 
   return (
     <div
@@ -467,8 +605,8 @@ export default function ProbeSeriesChart({
         onDoubleClick={onResetZoom}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={(event) => finishDrag(event)}
-        onPointerCancel={(event) => finishDrag(event, true)}
+        onPointerUp={(event) => finishPointer(event)}
+        onPointerCancel={(event) => finishPointer(event, true)}
         onPointerLeave={(event) => {
           if (
             event.pointerType === 'mouse' &&
@@ -598,8 +736,8 @@ export default function ProbeSeriesChart({
                 y1={MARGIN.top}
                 y2={height - MARGIN.bottom}
               />
-              {entries.map((entry) =>
-                entry.kind === 'raw' ? (
+              {entries.map(({ reading: entry }) =>
+                entry?.kind === 'raw' ? (
                   <circle
                     key={entry.series.id}
                     className={seriesClassName(entry.series.slot)}
@@ -622,55 +760,13 @@ export default function ProbeSeriesChart({
           ) : null}
         </g>
       </svg>
-      {showTooltip ? (
-        // biome-ignore lint/a11y/useSemanticElements: This named group contains readings, not form fields.
-        <div
-          className={`probe-series-tooltip${isInteractiveDetail ? ' is-pinned' : ''}`}
-          ref={tooltipRef}
-          role="group"
-          aria-label={isInteractiveDetail ? heading : undefined}
-          aria-hidden={isInteractiveDetail ? undefined : true}
-        >
-          <div className="probe-series-tooltip-heading">
-            <small>{visibleHeading}</small>
-          </div>
-          {averageEntry ? (
-            <span className="probe-series-average" style={averageStyle}>
-              <b>
-                <i aria-hidden="true" />
-                {labels.average}
-              </b>
-              <strong>{formatTemperature(averageEntry.mean)}</strong>
-              <small />
-            </span>
-          ) : null}
-          {entries.map((entry) => (
-            <span
-              key={entry.series.id}
-              className={seriesClassName(entry.series.slot)}
-            >
-              <b>
-                <i aria-hidden="true" />
-                {entry.series.code}
-              </b>
-              <strong>
-                {formatTemperature(
-                  entry.kind === 'condensed'
-                    ? entry.interval.mean
-                    : entry.value,
-                )}
-              </strong>
-              <small>
-                {entry.kind === 'condensed'
-                  ? `${entry.interval.minimum.toFixed(1)} – ${formatTemperature(entry.interval.maximum)}`
-                  : ''}
-              </small>
-            </span>
-          ))}
-        </div>
-      ) : null}
+      {readingLabel && portalTarget
+        ? createPortal(readingLabel, portalTarget)
+        : readingLabel}
       <span className="sr-only" role="status">
-        {announcement}
+        {cursorMode === 'keyboard' && cursorInWindow
+          ? `${heading}. ${details}`
+          : ''}
       </span>
     </div>
   );

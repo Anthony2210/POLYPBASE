@@ -1193,6 +1193,21 @@ export const auditHistory = {
     en: 'Show older actions',
     ja: '過去の操作を表示',
   },
+  auditJournalNoteChanged: {
+    fr: 'Note modifiée',
+    en: 'Note changed',
+    ja: 'メモを変更',
+  },
+  auditJournalNoteOpen: {
+    fr: '{label} : {action}',
+    en: '{label}: {action}',
+    ja: '{label}：{action}',
+  },
+  auditJournalNoteOpenMatch: {
+    fr: '{label} : {action}. Correspond à la recherche',
+    en: '{label}: {action}. Matches the search',
+    ja: '{label}：{action}。検索語を含みます',
+  },
   auditJournalPeriodAll: {
     fr: 'Tout',
     en: 'All time',
