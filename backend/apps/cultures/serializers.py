@@ -832,6 +832,29 @@ class BoxDetailSerializer(BoxListSerializer):
 
         return self.get_can_edit_details(obj) and not is_created_by_transplant(obj)
 
+    # Read-only: whether POST /api/boxes/<id>/movements/ (past insertion)
+    # would accept this actor. The service rechecks it under the box lock.
+    can_insert_movement = serializers.SerializerMethodField()
+
+    def get_can_insert_movement(self, obj):
+        from .box_details import can_edit_box_details
+
+        request = self.context.get("request")
+        if (
+            request is None
+            or not request.user.is_active
+            or obj.merged_into_id is not None
+            or obj.status == Box.Status.TRANSFERRED
+        ):
+            return False
+        # Same rule as the insertion: user_can_administer_organization, here
+        # with the membership role already read for this box.
+        return can_edit_box_details(
+            user=request.user,
+            organization=obj.organization,
+            role=self._active_role(obj),
+        )
+
     def _active_role(self, obj):
         # One membership lookup per box, shared by the role-based capabilities.
         roles = self.__dict__.setdefault("_active_roles", {})
@@ -992,6 +1015,7 @@ class BoxDetailSerializer(BoxListSerializer):
             "can_edit_dna_validation",
             "can_edit_details",
             "can_edit_entered_on",
+            "can_insert_movement",
         ]
 
     def get_can_create_measurement(self, obj):

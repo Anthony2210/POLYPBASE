@@ -45,6 +45,10 @@ def paris(year, month, day, hour=12, minute=0):
     return datetime(year, month, day, hour, minute, tzinfo=PARIS)
 
 
+# Monday of the ISO week before the tests' default "today" (2026-10-14).
+DEFAULT_PREVIOUS_WEEK = "2026-10-05"
+
+
 def week_row(
     week_start,
     iso_week,
@@ -52,6 +56,7 @@ def week_row(
     has_bonus_record=False,
     can_fill=True,
     cannot_fill_reason=None,
+    admin_only=None,
 ):
     return {
         "week_start": week_start,
@@ -59,6 +64,10 @@ def week_row(
         "has_bonus_record": has_bonus_record,
         "can_fill": can_fill,
         "cannot_fill_reason": cannot_fill_reason,
+        # Older than the technician catch-up window (current and previous week).
+        "admin_only": week_start < DEFAULT_PREVIOUS_WEEK
+        if admin_only is None
+        else admin_only,
     }
 
 
@@ -379,6 +388,12 @@ class MissingMeasurementWeeksAPITests(PlannedWeekdayTestBase):
                     ],
                     past_expected,
                 )
+                # The week's age, not the reader's role: older weeks need an Admin.
+                self.assertFalse(data["current_week"]["admin_only"])
+                self.assertEqual(
+                    [row["admin_only"] for row in data["missing_weeks"]],
+                    [False, True, True],
+                )
 
     def test_before_creation_reason_and_creation_week_boundaries(self):
         # Entered Thursday W41 (2026-10-08): Wed W41 excluded; Fri W41 included.
@@ -628,6 +643,6 @@ class MissingMeasurementWeeksAPITests(PlannedWeekdayTestBase):
         self.assertEqual(payload["reference_date"], "2025-12-29")
         self.assertEqual(payload["current_week"]["iso_week"], "2026-W01")
         self.assertEqual(
-            [row["iso_week"] for row in payload["missing_weeks"]],
-            ["2025-W52", "2025-W51"],
+            [(row["iso_week"], row["admin_only"]) for row in payload["missing_weeks"]],
+            [("2025-W52", False), ("2025-W51", True)],
         )

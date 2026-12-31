@@ -240,6 +240,23 @@ class BoxDetailsCapabilityTests(BoxDetailsTestBase):
             response = self.client.get(url, **headers)
         self.assertIs(response.json()["can_edit_entered_on"], False)
 
+    def test_past_movement_insertion_follows_the_insertion_admin_rule(self):
+        # The box page offers a past movement only where the POST accepts it.
+        self.assertIs(self.detail(self.admin)["can_insert_movement"], True)
+        self.assertIs(self.detail(self.technician)["can_insert_movement"], False)
+        self.assertIs(self.detail(self.viewer)["can_insert_movement"], False)
+        superuser = get_user_model().objects.create_superuser(
+            username="insert_root", email="insert_root@example.org"
+        )
+        self.assertIs(self.detail(superuser)["can_insert_movement"], True)
+        Box.objects.filter(pk=self.box.pk).update(
+            status=Box.Status.INACTIVE, thermal_zone=None
+        )
+        # An inactive box keeps it: the server may insert into its last period.
+        self.assertIs(self.detail(self.admin)["can_insert_movement"], True)
+        Box.objects.filter(pk=self.box.pk).update(status=Box.Status.TRANSFERRED)
+        self.assertIs(self.detail(self.admin)["can_insert_movement"], False)
+
     def test_detail_exposes_empty_and_zero_volume_distinctly(self):
         Box.objects.filter(pk=self.box.pk).update(volume_liters=None)
         self.assertIsNone(self.detail(self.admin)["volume_liters"])
