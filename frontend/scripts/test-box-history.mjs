@@ -1087,6 +1087,59 @@ test('the chart marks each reconstructed movement between its weeks and steps th
     );
 });
 
+for (const { name, observations, interval, date, label } of [
+  {
+    name: 'a narrowed interval spanning ISO years',
+    observations: {
+      origin_observation: sourceObservation(2025, 50, '2025-12-08'),
+      destination_observation: sourceObservation(2026, 4, '2026-01-19'),
+    },
+    interval: { starts_on: '2025-12-22', ends_before: '2026-01-19' },
+    date: '2026-01-05',
+    label: 'Carried out between the record from week 52 of 2025 and the record from week 3 of 2026.',
+  },
+  {
+    name: 'a single corrected week',
+    observations: {
+      origin_observation: sourceObservation(2020, 53, '2020-12-28'),
+      destination_observation: sourceObservation(2021, 1, '2021-01-04'),
+    },
+    interval: { starts_on: '2020-12-28', ends_before: '2021-01-04' },
+    date: '2020-12-31',
+    label: 'Carried out between the records from weeks 53 and 53 of 2020.',
+  },
+  {
+    name: 'an unedited interval within one ISO year',
+    interval: { starts_on: '2026-02-09', ends_before: '2026-02-23' },
+    date: '2026-02-16',
+    label: 'Carried out between the records from weeks 7 and 8 of 2026.',
+  },
+  {
+    name: 'an unedited interval spanning ISO years',
+    observations: {
+      origin_observation: sourceObservation(2020, 53, '2020-12-28'),
+      destination_observation: sourceObservation(2021, 1, '2021-01-04'),
+    },
+    interval: { starts_on: '2020-12-28', ends_before: '2021-01-11' },
+    date: '2021-01-04',
+    label: 'Carried out between the record from week 53 of 2020 and the record from week 1 of 2021.',
+  },
+]) {
+  test(`historical movement marker and label use ${name}`, () => {
+    const transition = sourceTransition('established', {
+      ...observations,
+      interval,
+    });
+    assert.deepEqual(
+      {
+        date: history.historicalMovementMarkerDate(transition),
+        label: history.historicalTransitionInterval(transition, t),
+      },
+      { date, label },
+    );
+  });
+}
+
 test('a recorded movement representing a temperature change carries its step without a second marker', () => {
   const recorded = event(
     'movement:7',

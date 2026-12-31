@@ -349,6 +349,7 @@ export type HistoricalTransition = {
   to_thermal_zone: { id: number; name: string } | null;
   origin_observation: HistoricalObservation;
   destination_observation: HistoricalObservation;
+  interval?: { starts_on: string; ends_before: string };
   representation: { kind: string; event_id?: string } | null;
   blockers: string[];
   planner_candidate_ids?: string[];
@@ -445,18 +446,30 @@ export function historicalTransitionRoute(transition: HistoricalTransition) {
     : `${transition.from_environment_c} °C → ${transition.to_environment_c} °C`;
 }
 
-// Chart position only: between the origin week and the destination week, so the
-// plotted temperature changes after the marker. Never displayed as a date.
-export function historicalMovementMarkerDate(transition: HistoricalTransition) {
+const DAY_MS = 86_400_000;
+
+function historicalMovementWeeks(transition: HistoricalTransition) {
   const day = (value: string) => Date.parse(`${value}T00:00:00Z`);
-  const originEnd =
-    day(transition.origin_observation.week_start) + 7 * 86400000;
-  const destination = day(transition.destination_observation.week_start);
-  const days = Math.max(
-    0,
-    Math.floor((destination - originEnd) / 86400000 / 2),
-  );
-  return new Date(originEnd + days * 86400000).toISOString().slice(0, 10);
+  const { interval, origin_observation, destination_observation } = transition;
+  return {
+    firstWeek: day(interval?.starts_on ?? origin_observation.week_start),
+    // The exclusive Monday follows the last included ISO week.
+    lastWeek: interval
+      ? day(interval.ends_before) - 7 * DAY_MS
+      : day(destination_observation.week_start),
+  };
+}
+
+// Chart position only: matches the backend setpoint switch, not a known date.
+export function historicalMovementMarkerDate(transition: HistoricalTransition) {
+  const { firstWeek, lastWeek } = historicalMovementWeeks(transition);
+  const firstWeekEnd = firstWeek + 7 * DAY_MS;
+  const marker =
+    firstWeek < lastWeek
+      ? firstWeekEnd +
+        Math.max(0, Math.floor((lastWeek - firstWeekEnd) / DAY_MS / 2)) * DAY_MS
+      : firstWeek + 3 * DAY_MS;
+  return new Date(marker).toISOString().slice(0, 10);
 }
 
 export type HistoricalWeekInterval = {
@@ -475,16 +488,29 @@ function fillInterval(template: string, interval: HistoricalWeekInterval) {
     .replace('{toYear}', String(interval.to_iso_year));
 }
 
-// Weeks come from the two source observations; the movement itself has no known date.
+function isoWeekOfMonday(monday: number) {
+  // The Thursday determines the ISO year even when Monday is in December.
+  const thursday = new Date(monday + 3 * DAY_MS);
+  const year = thursday.getUTCFullYear();
+  const yearStart = new Date(thursday);
+  yearStart.setUTCMonth(0, 1);
+  const week =
+    1 + Math.floor((thursday.getTime() - yearStart.getTime()) / (7 * DAY_MS));
+  return { year, week };
+}
+
 export function historicalTransitionInterval(
   transition: HistoricalTransition,
   t: Translator,
 ) {
+  const { firstWeek, lastWeek } = historicalMovementWeeks(transition);
+  const from = isoWeekOfMonday(firstWeek);
+  const to = isoWeekOfMonday(lastWeek);
   const interval = {
-    from_iso_year: transition.origin_observation.iso_year,
-    from_iso_week: transition.origin_observation.iso_week,
-    to_iso_year: transition.destination_observation.iso_year,
-    to_iso_week: transition.destination_observation.iso_week,
+    from_iso_year: from.year,
+    from_iso_week: from.week,
+    to_iso_year: to.year,
+    to_iso_week: to.week,
   };
   return fillInterval(
     t(
