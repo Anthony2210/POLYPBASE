@@ -31,6 +31,20 @@ export type TextPopoverOptions = {
   variant?: 'note' | 'reading';
   /** Owner class on the portaled panel, for its documented custom properties. */
   panelClassName?: string;
+  /** Owner class added to the icon button, such as a highlighted state. */
+  buttonClassName?: string;
+  /**
+   * Labelled texts shown in order instead of `text`, such as the before and
+   * after sides of a changed note.
+   */
+  sections?: ReadonlyArray<TextPopoverSection>;
+};
+
+export type TextPopoverSection = {
+  label: string;
+  text: string;
+  /** The text says that this side is empty; it is shown as secondary. */
+  empty?: boolean;
 };
 
 /**
@@ -49,6 +63,8 @@ export function TextPopover({
   cover,
   variant = 'note',
   panelClassName,
+  buttonClassName,
+  sections,
 }: {
   label: string;
   closeLabel: string;
@@ -60,7 +76,10 @@ export function TextPopover({
   const [isOpen, setIsOpen] = useState(false);
   const [isTextScrollable, setIsTextScrollable] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const textRef = useRef<HTMLParagraphElement | null>(null);
+  const textRef = useRef<HTMLElement | null>(null);
+  const setTextNode = useCallback((node: HTMLElement | null) => {
+    textRef.current = node;
+  }, []);
   const close = useCallback((restoreFocus = false) => {
     setIsOpen(false);
     if (restoreFocus) trigger.current?.focus({ preventScroll: true });
@@ -89,7 +108,7 @@ export function TextPopover({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [isOpen, isReading, text]);
+  }, [isOpen, isReading, text, sections]);
 
   const panelClass = [
     'anchored-popover',
@@ -104,7 +123,11 @@ export function TextPopover({
     <>
       <button
         type="button"
-        className={textTrigger ? textTrigger.className : styles.iconButton}
+        className={
+          textTrigger
+            ? textTrigger.className
+            : [styles.iconButton, buttonClassName].filter(Boolean).join(' ')
+        }
         ref={(node) => {
           trigger.current = node;
           anchorRef.current = node;
@@ -148,14 +171,38 @@ export function TextPopover({
                   <X size={16} aria-hidden="true" />
                 </button>
               </div>
-              <p
-                id={descriptionId}
-                ref={textRef}
-                className={isReading ? styles.readingText : styles.text}
-                tabIndex={isReading && isTextScrollable ? 0 : undefined}
-              >
-                {text}
-              </p>
+              {sections ? (
+                <div
+                  id={descriptionId}
+                  ref={setTextNode}
+                  className={isReading ? styles.readingText : styles.text}
+                  tabIndex={isReading && isTextScrollable ? 0 : undefined}
+                >
+                  {sections.map((section) => (
+                    <div className={styles.section} key={section.label}>
+                      <p className={styles.sectionLabel}>{section.label}</p>
+                      <p
+                        className={
+                          section.empty
+                            ? `${styles.sectionText} ${styles.sectionEmpty}`
+                            : styles.sectionText
+                        }
+                      >
+                        {section.text}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p
+                  id={descriptionId}
+                  ref={setTextNode}
+                  className={isReading ? styles.readingText : styles.text}
+                  tabIndex={isReading && isTextScrollable ? 0 : undefined}
+                >
+                  {text}
+                </p>
+              )}
               {meta ? <p className={styles.meta}>{meta}</p> : null}
             </div>,
             trigger.current?.closest('[aria-modal="true"]') ?? document.body,

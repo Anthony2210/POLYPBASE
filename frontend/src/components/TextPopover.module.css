@@ -73,6 +73,29 @@
     }
   }
 
+  /* Labelled sections, such as the before and after sides of a note. */
+  .section + .section {
+    margin-block-start: var(--space-2);
+  }
+
+  .sectionLabel {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+    font-weight: var(--font-weight-semibold);
+    white-space: normal;
+  }
+
+  .sectionText {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  .sectionEmpty {
+    color: var(--color-ink-soft);
+    font-style: italic;
+  }
+
   .meta {
     margin: var(--space-2) 0 0;
     color: var(--color-ink-soft);

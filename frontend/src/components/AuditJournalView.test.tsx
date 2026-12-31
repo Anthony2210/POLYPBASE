@@ -139,21 +139,31 @@ describe('AuditJournalView', () => {
     },
   );
 
-  it('labels measurement text as an observation and box text as a note', async () => {
+  it('opens notes from a bubble titled Observation for records and measurements, Note otherwise', async () => {
     vi.mocked(apiGet).mockResolvedValueOnce(
       makeResponse({
         results: [
-          makeEntry({ details: { note: 'Measurement observation' } }),
+          makeEntry({
+            details: { polypes: 0, note: 'Measurement observation' },
+          }),
           makeEntry({
             action_code: 'box_created',
             group: 'boxes',
             sentence_key: 'auditActionBoxCreatedText',
             details: { note: 'Box note' },
           }),
+          makeEntry({
+            action_code: 'manual_salinity_recorded',
+            group: 'environment',
+            sentence_key: 'auditActionManualSalinityRecordedText',
+            facts: { location: 'Armoire Nord' },
+            box: null,
+            details: { salinite_psu: 34, note: 'Réfractomètre A' },
+          }),
         ],
       }),
     );
-    render(
+    const { container } = render(
       <AuditJournalView
         activeOrganizationId={4}
         mode="admin"
@@ -162,9 +172,183 @@ describe('AuditJournalView', () => {
         timeZone="Europe/Paris"
       />,
     );
-    await screen.findByText('Measurement observation');
-    expect(screen.getByText('Observation', { exact: true })).toBeTruthy();
-    expect(screen.getByText('Note', { exact: true })).toBeTruthy();
+    const observation = await screen.findByRole('button', {
+      name: 'Observation : Relevé saisi pour JRN-AAA-1.001',
+    });
+    // The note left the line: only the bubble opens it.
+    expect(screen.queryByText('Measurement observation')).toBeNull();
+    const rows = container.querySelectorAll('.admin-audit-row');
+    expect(rows[0].textContent).toContain('0');
+    expect(rows[0].textContent).not.toContain('Observation');
+
+    fireEvent.click(observation);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Observation : Relevé saisi pour JRN-AAA-1.001',
+    });
+    expect(
+      within(dialog).getByText('Observation', { exact: true }),
+    ).toBeTruthy();
+    expect(within(dialog).getByText('Measurement observation')).toBeTruthy();
+    expect(observation.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(observation);
+
+    const note = screen.getByRole('button', { name: /^Note : / });
+    fireEvent.click(note);
+    const noteDialog = await screen.findByRole('dialog', { name: /^Note : / });
+    expect(within(noteDialog).getByText('Box note')).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    expect(
+      screen.getByRole('button', {
+        name: /^Observation : Salinité saisie/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('keeps an empty note slot on every row so icons and the menu stay aligned', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({ details: { polypes: 3 } }),
+          makeEntry({ details: { polypes: 3, note: '0' } }),
+          makeEntry({ details: { polypes: 3, note: '' } }),
+        ],
+      }),
+    );
+    const { container } = render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="admin"
+        onEditMeasurement={vi.fn()}
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+    await screen.findAllByRole('listitem');
+    const slots = Array.from(
+      container.querySelectorAll('.admin-audit-row-actions'),
+      (actions) => actions.children.length,
+    );
+    expect(slots).toEqual([2, 2, 2]);
+    // "0" is a note; an empty text is not.
+    const buttons = screen.getAllByRole('button', { name: /^Observation : / });
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(buttons[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('0', { exact: true })).toBeTruthy();
+  });
+
+  it('shows before and after for a changed note, says when a side is empty, and keeps the line', async () => {
+    const longWord = 'A'.repeat(140);
+    vi.mocked(apiGet).mockResolvedValueOnce(
+      makeResponse({
+        results: [
+          makeEntry({
+            action_code: 'box_details_updated',
+            group: 'boxes',
+            sentence_key: 'auditActionBoxDetailsUpdatedText',
+            location: null,
+            details: { note: { before: null, after: longWord } },
+          }),
+          makeEntry({
+            action_code: 'biological_measurement_corrected',
+            sentence_key: 'auditActionBiologicalMeasurementCorrectedText',
+            details: {
+              polypes: { before: 3, after: 0 },
+              note: { before: 'Ancienne', after: null },
+            },
+          }),
+        ],
+      }),
+    );
+    const { container } = render(
+      <AuditJournalView
+        activeOrganizationId={4}
+        mode="personal"
+        onOpenBoxByCode={vi.fn()}
+        t={tFr}
+        timeZone="Europe/Paris"
+      />,
+    );
+    await screen.findAllByRole('listitem');
+    const rows = container.querySelectorAll('.admin-audit-row');
+    // Only the note changed: the line says so instead of staying empty.
+    expect(rows[0].textContent).toContain('Note modifiée');
+    expect(rows[0].textContent).not.toContain(longWord);
+    expect(rows[1].textContent).not.toContain('Note modifiée');
+    // Personal rows have no menu slot.
+    expect(
+      container.querySelector('.admin-audit-row-actions')?.children,
+    ).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Note : / }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toBe(`NoteAvantNon préciséAprès${longWord}`);
+    expect(within(dialog).getByText('Non précisé').className).toMatch(
+      /sectionEmpty/,
+    );
+    // A long note uses the reading variant.
+    expect(dialog.className).toMatch(/reading/);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: /^Observation : / }));
+    const correction = await screen.findByRole('dialog');
+    expect(correction.className).not.toMatch(/reading/);
+    expect(within(correction).getByText('Ancienne')).toBeTruthy();
+    expect(within(correction).getByText('Non précisé')).toBeTruthy();
+  });
+
+  it('highlights the note bubble only when a search term is inside the note', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(apiGet)
+        .mockResolvedValueOnce(makeResponse())
+        .mockResolvedValueOnce(
+          makeResponse({
+            results: [
+              makeEntry({ details: { note: 'Colonie DENSE' } }),
+              makeEntry({ details: { note: 'Eau claire' } }),
+              makeEntry({ details: { note: 'Colonie dénse' } }),
+            ],
+          }),
+        );
+      render(
+        <AuditJournalView
+          activeOrganizationId={4}
+          mode="admin"
+          onOpenBoxByCode={vi.fn()}
+          t={tFr}
+          timeZone="Europe/Paris"
+        />,
+      );
+      await screen.findByRole('button', { name: /^Observation : / });
+      expect(
+        screen.queryByRole('button', { name: /Correspond à la recherche$/ }),
+      ).toBeNull();
+      fireEvent.change(screen.getByLabelText(tFr('auditJournalSearchLabel')), {
+        target: { value: 'dense' },
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      const matched = await screen.findAllByRole('button', {
+        name: /Correspond à la recherche$/,
+      });
+      // Case is ignored, accents are kept, like the server search.
+      expect(matched).toHaveLength(1);
+      expect(matched[0].className).toMatch(/noteMatch/);
+      const all = screen.getAllByRole('button', { name: /^Observation : / });
+      expect(all).toHaveLength(3);
+      expect(all.filter((b) => /noteMatch/.test(b.className))).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders admin rows with day count, author labels, box link with formerly, italic species, zero value, and DNA proof link', async () => {
@@ -453,7 +637,9 @@ describe('AuditJournalView', () => {
       />,
     );
 
-    await screen.findByText('Zéro polype observé');
+    await screen.findByRole('button', {
+      name: 'Observation : Relevé saisi pour JRN-AAA-1.001',
+    });
     expect(
       screen.queryByRole('button', { name: 'Actions pour JRN-AAA-1.001' }),
     ).toBeNull();
@@ -552,6 +738,7 @@ describe('AuditJournalView', () => {
         results: [
           makeEntry({
             action_code: 'biological_measurement_recorded',
+            details: { polypes: 0 },
             comparison: null,
           }),
           makeEntry({
@@ -569,6 +756,7 @@ describe('AuditJournalView', () => {
             created_at: '2026-12-14T08:30:00+00:00',
             action_code: 'box_movement_corrected',
             sentence_key: 'auditActionBoxMovementCorrectedText',
+            details: {},
             comparison: {
               available: false,
               label_key: 'auditComparisonUnavailable',
@@ -912,9 +1100,9 @@ describe('AuditJournalView', () => {
     const closeButton = within(dialog).getByRole('button', { name: 'Fermer' });
     expect(document.activeElement).toBe(closeButton);
 
-    // Wait for journal row box link to render inside the dialog
-    const lastFocusable = await within(dialog).findByRole('link', {
-      name: 'JRN-AAA-1.001',
+    // The row's note bubble, after its box link, is the last focusable element.
+    const lastFocusable = await within(dialog).findByRole('button', {
+      name: 'Observation : Relevé saisi pour JRN-AAA-1.001',
     });
 
     // Reverse Tab from first focusable element wraps to last focusable element
