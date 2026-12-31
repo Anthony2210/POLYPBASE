@@ -180,6 +180,16 @@ child index for subculture, without echoing the ID. This also applies to Admins
 with access to both institutions and Django superusers. Qualification still
 accepts an omitted or `null` destination when its existing rules allow it.
 
+## Location deletion
+
+The deletion preview counts only active boxes in the active institution and
+uses `occupied` for current box references in that institution. A legacy box
+reference from another institution instead blocks
+deletion with the generic `history` reason, without identifying that box or
+institution. `DELETE` repeats the safeguards under lock and independently
+refuses to delete or clear any referencing rows, even outside the active
+institution. A refusal leaves the location, references, and audit unchanged.
+
 ## Concurrent moves
 
 Moving a box is transactional. The service locks the box and its open periods, then updates the current pointer, period, movement, and audit consistently.

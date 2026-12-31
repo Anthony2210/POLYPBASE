@@ -571,9 +571,9 @@ def _dashboard_environment_locations(entries, organization_ids):
     # The serializer already accepts a cache of serialized periods. Seed even
     # empty sources so they do not fall back to one query per source box.
     periods_by_box = {
-        entry.environment_source_box_id: []
+        entry.visible_environment_source_box_id: []
         for entry in entries
-        if entry.environment_source_box_id is not None
+        if entry.visible_environment_source_box_id is not None
     }
     if not periods_by_box:
         return {}
@@ -582,7 +582,7 @@ def _dashboard_environment_locations(entries, organization_ids):
         BoxLocation.objects.filter(
             box_id__in=periods_by_box.keys(),
             box__organization_id__in=organization_ids,
-            thermal_zone__organization_id__in=organization_ids,
+            thermal_zone__organization_id=F("box__organization_id"),
         )
         .select_related("thermal_zone")
         .order_by("starts_at", "pk")
@@ -641,7 +641,18 @@ class DashboardAPIView(APIView):
         latest_entries = list(
             measurements.select_related(
                 "box", "user", "original_observer", "imported_by"
-            ).order_by("-measured_on", "-created_at", "-id")[:8]
+            )
+            .annotate(
+                visible_environment_source_box_id=Case(
+                    When(
+                        environment_source_box__organization_id=F(
+                            "box__organization_id"
+                        ),
+                        then=F("environment_source_box_id"),
+                    )
+                )
+            )
+            .order_by("-measured_on", "-created_at", "-id")[:8]
         )
         measurement_totals = measurements.aggregate(
             polyps=Sum("polyp_count"),
@@ -3633,7 +3644,9 @@ class ThermalZoneDeletionAPIView(APIView):
                 "thermal_zone_id": zone.id,
                 "deletable": not reasons,
                 "reasons": reasons,
-                "box_count": zone.boxes.filter(status=Box.Status.ACTIVE).count(),
+                "box_count": zone.boxes.filter(
+                    organization_id=zone.organization_id, status=Box.Status.ACTIVE
+                ).count(),
             }
         )
 
