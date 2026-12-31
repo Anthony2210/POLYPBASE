@@ -249,8 +249,9 @@ def _recorded_movements():
 
 
 def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
-    """Return boxes the user can access, with data needed by serializers."""
-    organization_ids = organization_ids or get_authorized_organization_ids(user)
+    """Return boxes with serializer data; only None selects the user's default scope."""
+    if organization_ids is None:
+        organization_ids = get_authorized_organization_ids(user)
     queryset = Box.objects.all()
     if not include_merged:
         queryset = queryset.filter(merged_into__isnull=True)
@@ -330,7 +331,8 @@ def box_list_queryset_for_user(user, organization_ids=None):
     Sliced prefetches select one measurement per box using a window query on
     PostgreSQL and SQLite, without a latest-ID lookup for every historical row.
     """
-    organization_ids = organization_ids or get_authorized_organization_ids(user)
+    if organization_ids is None:
+        organization_ids = get_authorized_organization_ids(user)
 
     latest_measurements = (
         BiologicalMeasurement.objects.canonical()
@@ -399,7 +401,8 @@ def box_list_queryset_for_user(user, organization_ids=None):
 
 def box_inventory_queryset_for_user(user, organization_ids=None):
     """Minimal queryset for the paginated administration inventory."""
-    organization_ids = organization_ids or get_authorized_organization_ids(user)
+    if organization_ids is None:
+        organization_ids = get_authorized_organization_ids(user)
 
     first_measurement_on = Subquery(
         BiologicalMeasurement.objects.canonical()

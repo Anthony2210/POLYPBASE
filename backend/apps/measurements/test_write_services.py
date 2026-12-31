@@ -588,9 +588,7 @@ class MeasurementWriteServiceTests(TestCase):
         self.assertEqual(self.snapshot(), before)
 
     @patch("apps.cultures.api_views.create_biological_measurement")
-    def test_http_empty_active_scope_keeps_legacy_preflight_errors_without_writing(
-        self, create_service
-    ):
+    def test_http_empty_active_scope_does_not_resolve_any_box(self, create_service):
         create_service.side_effect = AssertionError(
             "Empty-scope HTTP preflight must not invoke a write"
         )
@@ -598,30 +596,6 @@ class MeasurementWriteServiceTests(TestCase):
         self.admin.is_superuser = True
         self.admin.save(update_fields=["is_superuser"])
         self.client.force_login(self.admin)
-        url = reverse("api_box_measurements", args=[self.box.pk])
-        OrganizationMembership.objects.filter(user=self.admin).update(role="viewer")
-        forbidden = self.client.post(url, data="{", content_type="application/json")
-        self.assertEqual(forbidden.status_code, 403)
-        self.assertEqual(
-            forbidden.json(),
-            {
-                "detail": "This account cannot create biological measurements.",
-                "code": "measurement_write_forbidden",
-            },
-        )
-        OrganizationMembership.objects.filter(user=self.admin).update(role="admin")
-        invalid = self.client.post(url, data={}, content_type="application/json")
-        self.assertEqual(invalid.status_code, 400)
-        self.assertEqual(invalid.json(), {"measured_on": ["This field is required."]})
-        scoped_out = self.client.post(
-            url, data={"measured_on": self.day}, content_type="application/json"
-        )
-        self.assertEqual(scoped_out.status_code, 404)
-        self.assertEqual(
-            scoped_out.json(), {"detail": "No Box matches the given query."}
-        )
-        malformed = self.client.post(url, data="{", content_type="application/json")
-        self.assertEqual(malformed.status_code, 400)
         missing = self.client.post(
             reverse("api_box_measurements", args=[self.foreign_box.pk + 1000]),
             data="{",
@@ -629,6 +603,18 @@ class MeasurementWriteServiceTests(TestCase):
         )
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(missing.json(), {"detail": "No Box matches the given query."})
+        for box in (self.box, self.foreign_box):
+            for payload in ("{", {}, {"measured_on": self.day}):
+                with self.subTest(box=box.pk, payload=payload):
+                    response = self.client.post(
+                        reverse("api_box_measurements", args=[box.pk]),
+                        data=payload,
+                        content_type="application/json",
+                    )
+                    self.assertEqual(
+                        (response.status_code, response.content),
+                        (missing.status_code, missing.content),
+                    )
         create_service.assert_not_called()
         self.assertFalse(BiologicalMeasurement.objects.exists())
         self.assertFalse(AuditLog.objects.exists())
