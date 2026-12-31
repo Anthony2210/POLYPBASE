@@ -507,7 +507,15 @@ test('Lab Tracking shares title geometry with other pages, even with its action 
         } else {
           const box = await action.boundingBox();
           assert.equal(box.height, button);
-          assert.equal(box.y - reference.titleY, scenario.touch ? 0 : 5);
+          if (scenario.touch) {
+            assert.equal(box.y, reference.titleY);
+          } else {
+            const alignment = await page
+              .locator('.pilotage-page-heading')
+              .evaluate((heading) => getComputedStyle(heading).alignItems);
+            // Baseline alignment depends on the platform's font metrics.
+            assert.equal(alignment, 'baseline');
+          }
         }
         await page.context().close();
       }
