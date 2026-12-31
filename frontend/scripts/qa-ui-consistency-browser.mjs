@@ -223,9 +223,27 @@ after(async () => {
 async function openApp(
   t,
   path,
-  { width, height, touch = false, forcedColors, boxPage } = {},
+  {
+    width,
+    height,
+    touch = false,
+    forcedColors,
+    boxPage,
+    viewer = false,
+    banner = true,
+    dashboardGate,
+  } = {},
 ) {
   const fixtures = buildFixtures();
+  fixtures['/api/auth/session/'] = { demo_mode: banner };
+  if (viewer) {
+    const profile = fixtures['/api/profile/'];
+    profile.memberships = profile.memberships.map((member) => ({
+      ...member,
+      role: 'viewer',
+    }));
+    profile.admin_organization_ids = [];
+  }
   const context = await browser.newContext({
     viewport: { width, height },
     locale: 'fr-FR',
@@ -250,7 +268,7 @@ async function openApp(
       return route.close();
     }
   });
-  await context.route('**/*', (route) => {
+  await context.route('**/*', async (route) => {
     const request = route.request();
     const { origin: target, pathname } = new URL(request.url());
     if (target === origin) {
@@ -261,6 +279,8 @@ async function openApp(
         return boxPage(route, fixtures[pathname].results);
       }
       if (Object.hasOwn(fixtures, pathname)) {
+        if (pathname === '/api/dashboard/' && dashboardGate)
+          await dashboardGate;
         return route.fulfill({ json: fixtures[pathname] });
       }
       if (
@@ -436,6 +456,80 @@ test('Overview heading matches the shared page-heading size across phone, tablet
     }
   }
 });
+
+test('Lab Tracking shares title geometry with other pages, even with its action or loading banner', async (t) => {
+  const cases = [
+    { width: 1024, height: 768, touch: true, button: 44 },
+    { width: 768, height: 1024, touch: true, button: 0 },
+    { width: 390, height: 844, touch: true, button: 0 },
+    { width: 844, height: 390, touch: true, button: 44 },
+    { width: 1440, height: 900, touch: false, button: 40 },
+  ];
+  for (const { button, ...scenario } of cases) {
+    for (const banner of [false, true]) {
+      const options = { ...scenario, banner };
+      const labels = await openApp(t, '/labels', options);
+      if (banner) await labels.locator('.demo-mode-banner').waitFor();
+      const reference = await measureHeading(labels);
+      await labels.context().close();
+
+      for (const viewer of [false, true]) {
+        const { promise: dashboardGate, resolve } = Promise.withResolvers();
+        t.after(resolve);
+        const page = await openApp(t, '/', {
+          ...options,
+          viewer,
+          dashboardGate,
+        });
+        if (banner) await page.locator('.demo-mode-banner').waitFor();
+        const action = page.locator('.pilotage-create-action');
+        try {
+          await page
+            .locator('.page-loader-pilotage')
+            .waitFor({ state: 'attached' });
+          if (!viewer && button) await action.waitFor();
+          assert.deepEqual(
+            await measureHeading(page),
+            reference,
+            `loading ${scenario.width}x${scenario.height}, viewer=${viewer}, banner=${banner}`,
+          );
+        } finally {
+          resolve();
+        }
+        await page.locator('.pilotage-flow').waitFor();
+        assert.deepEqual(
+          await measureHeading(page),
+          reference,
+          `ready ${scenario.width}x${scenario.height}, viewer=${viewer}, banner=${banner}`,
+        );
+        if (viewer || !button) {
+          assert.equal(await action.count(), 0);
+        } else {
+          const box = await action.boundingBox();
+          assert.equal(box.height, button);
+          assert.equal(box.y - reference.titleY, scenario.touch ? 0 : 5);
+        }
+        await page.context().close();
+      }
+    }
+  }
+});
+
+function measureHeading(page) {
+  return page.evaluate(() => {
+    const title = document
+      .querySelector('.page-heading h1')
+      .getBoundingClientRect();
+    const content = document
+      .querySelector('.workspace-page')
+      .getBoundingClientRect();
+    return {
+      titleY: title.y,
+      titleHeight: title.height,
+      gap: content.top - title.bottom,
+    };
+  });
+}
 
 async function measureGroupRects(group) {
   return group.evaluate((fieldset) => {

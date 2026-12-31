@@ -134,5 +134,6 @@ Each entry records a decision and its scope. It does not prove deployment or aut
 
 | December 31, 2026 | Require both a first and a last name when a person creates a new account. Keep the existing name formatting. Do not backfill, block, or hide existing unnamed accounts, and allow resending their old invitations. | [Invitations and account creation](reference/organizations-permissions-sharing.md#invitations-and-team-display). The invited Responsable flow is handled separately in #308. |
 | December 31, 2026 | Warm the institution's box collection on Lab Tracking without blocking the page. Typed search can show known matches before all pages arrive, without treating incomplete results as empty or switching a pressed or keyboard-selected box. | [Box collection and typed search](reference/frontend.md#box-collection-and-typed-search). No API or final search order change. |
+| December 31, 2026 | Keep the Lab Tracking title at the shared heading position on the tablet rail, including landscape phones. The 44 px New Box action stays at the end of the header without adding to its height. | [Frontend devices](reference/frontend.md#devices). Desktop and phone portrait unchanged. |
 
 See [project status](STATUS.md) for open questions and the [archives](archive/README.md) for dated evidence.

@@ -50,7 +50,9 @@ These boundaries are client-side tokens, **not a server commit order** or a glob
 
 The tablet layout uses a permanent 88px side rail, not top navigation: it applies from 760 to 1023px, extending to 1180px with `pointer: coarse`, except where the phone layout applies (under 760px, or portrait up to 900px). The `useIsTabletLayout` / `useIsPhoneLayout` hooks and `styles/responsive/tablet.css` implement this contract.
 
-Administration is desktop-only. `frontend/src/hooks/useIsDesktopApp.ts` centralizes detection: a minimum width of 1024px **and** `hover: hover` **and** `pointer: fine`; width alone is not enough. On tablets and phones, the Administration entry is absent, and any `/administration...` URL is replaced with `/` before Administration mounts. There is no intermediate screen or message. Do not make Administration responsive without a new product decision. The device guard does not replace backend permissions.
+Administration is desktop-only. `frontend/src/hooks/useIsDesktopApp.ts` centralizes detection: a minimum width of 1024px **and** `hover: hover` **and** `pointer: fine`; width alone is not enough. On tablets and phones, the Administration entry is absent, and any `/administration...` URL is replaced with `/` before Administration mounts. There is no intermediate screen or message. The device guard does not replace backend permissions.
+
+In the tablet rail layout, including landscape phones that use it, Lab Tracking aligns its title and 44 px creation action to the top of the shared page heading. The title sets the gap below the heading, even when the action is unavailable or the page is loading. Phone portrait and desktop keep their existing heading layouts.
 
 ## Internationalization
 
