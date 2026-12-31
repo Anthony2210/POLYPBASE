@@ -8,13 +8,15 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
 from apps.organizations.models import Organization
 
-from .models import AccountInvitation, OrganizationMembership
+from .models import AccountInvitation, OrganizationMembership, UserPreference
 from .tokens import INVITATION_TOKEN_PREFIX, INVITATION_TOKEN_TIMEOUT
 
 ISSUED_AT = datetime(2026, 9, 9, 8, 0, tzinfo=timezone.utc)
@@ -76,7 +78,13 @@ class InvitationTestCase(TestCase):
         with at(moment):
             return self.client.post(
                 self.members_url,
-                data={"email": email, "role": role, "organization_id": organization.pk},
+                data={
+                    "email": email,
+                    "first_name": "A",
+                    "last_name": "Test",
+                    "role": role,
+                    "organization_id": organization.pk,
+                },
                 content_type="application/json",
                 **self._header(organization),
             )
@@ -144,6 +152,114 @@ class InvitationTestCase(TestCase):
         response = self.invite(email)
         self.assertEqual(response.status_code, 201)
         return OrganizationMembership.objects.get(user__email=email)
+
+
+class InvitationNameTests(InvitationTestCase):
+    def post_names(self, payload, index=0):
+        return self.client.post(
+            self.members_url,
+            data={
+                "email": f"member-{index}@example.test",
+                "role": "viewer",
+                "organization_id": self.paris.pk,
+                **payload,
+            },
+            content_type="application/json",
+            **self._header(self.paris),
+        )
+
+    def test_invalid_names_return_stable_field_codes_without_writing_or_sending(self):
+        self.login(self.admin)
+        models = (
+            self.user_model,
+            OrganizationMembership,
+            AccountInvitation,
+            UserPreference,
+            AuditLog,
+        )
+        original_counts = [model.objects.count() for model in models]
+        examples = (
+            ({}, {"first_name": ["required"], "last_name": ["required"]}),
+            (
+                {"first_name": "", "last_name": " \t\u3000"},
+                {"first_name": ["required"], "last_name": ["required"]},
+            ),
+            ({"first_name": "A"}, {"last_name": ["required"]}),
+            ({"last_name": "Z"}, {"first_name": ["required"]}),
+            ({"first_name": None, "last_name": "Z"}, {"first_name": ["required"]}),
+            (
+                {"first_name": "A" * 151, "last_name": "Z"},
+                {"first_name": ["max_length"]},
+            ),
+            ({"first_name": "A", "last_name": "ß" * 76}, {"last_name": ["max_length"]}),
+            ({"first_name": "A", "last_name": []}, {"last_name": ["invalid"]}),
+        )
+        # Disable the transport to prove validation precedes delivery checks.
+        with (
+            override_settings(EMAIL_DELIVERY_ENABLED=False),
+            patch("apps.accounts.api_views.send_password_email") as send_email,
+        ):
+            for language in ("fr", "en", "ja"):
+                for index, (payload, errors) in enumerate(examples):
+                    with (
+                        self.subTest(language=language, case=index),
+                        override_settings(LANGUAGE_CODE=language),
+                        CaptureQueriesContext(connection) as queries,
+                    ):
+                        response = self.post_names(payload, index)
+                        self.assertEqual(response.status_code, 400)
+                        self.assertEqual(response.json(), errors)
+                        self.assertEqual(response.wsgi_request.LANGUAGE_CODE, language)
+                    self.assertFalse(
+                        any(
+                            query["sql"]
+                            .lstrip()
+                            .upper()
+                            .startswith(("INSERT", "UPDATE", "DELETE"))
+                            for query in queries
+                        )
+                    )
+            send_email.assert_not_called()
+        self.assertEqual([model.objects.count() for model in models], original_counts)
+
+    def test_valid_names_keep_existing_formatting(self):
+        self.login(self.admin)
+        examples = (
+            ("  É-X  ", "  bé  -ü ", "É-X", "BÉ -Ü"),
+            ("試験", "例示", "試験", "例示"),
+            ("a", "z", "A", "Z"),
+            ("例" * 150, "例" * 150, "例" * 150, "例" * 150),
+        )
+        for index, (first, last, expected_first, expected_last) in enumerate(examples):
+            with self.subTest(case=index):
+                response = self.post_names(
+                    {"first_name": first, "last_name": last}, index
+                )
+                self.assertEqual(response.status_code, 201)
+                user = self.user_model.objects.get(email=f"member-{index}@example.test")
+                self.assertEqual(
+                    (user.first_name, user.last_name), (expected_first, expected_last)
+                )
+
+    def test_nameless_existing_accounts_remain_visible_and_legacy_invitation_resends(
+        self,
+    ):
+        self.login(self.admin)
+        legacy = self.make_legacy_invitation()
+        self.user_model.objects.filter(pk__in=[self.viewer.pk, legacy.user_id]).update(
+            first_name="", last_name=""
+        )
+
+        members = self.client.get(self.members_url, **self._header(self.paris)).json()
+        self.assertIn(
+            self.viewer.email, {member["email"] for member in members["members"]}
+        )
+        self.assertEqual(self.invitations().json()["invitations"][0]["id"], legacy.pk)
+        response = self.resend(legacy.pk)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        legacy.user.refresh_from_db()
+        self.assertEqual((legacy.user.first_name, legacy.user.last_name), ("", ""))
 
 
 class InvitationLifecycleTests(InvitationTestCase):

@@ -1,5 +1,4 @@
 import logging
-import re
 import uuid
 
 from django.conf import settings
@@ -89,6 +88,7 @@ from .serializers import (
     UserProfileSerializer,
     available_interface_languages,
     validated_invitation_email_language,
+    validated_member_invitation_names,
 )
 from .session_control import has_live_session, owns_session, revoke_other_sessions
 from .throttling import (
@@ -687,20 +687,6 @@ def _member_audit_values(membership):
     }
 
 
-def _format_first_name(value):
-    name = " ".join(str(value or "").strip().split()).lower()
-    return re.sub(
-        r"(^|[\s'-])([^\W\d_])",
-        lambda match: f"{match.group(1)}{match.group(2).upper()}",
-        name,
-        flags=re.UNICODE,
-    )
-
-
-def _format_last_name(value):
-    return " ".join(str(value or "").strip().split()).upper()
-
-
 def _deliver_invitation_email(user, invitation):
     try:
         sent_count = send_password_email(user, invitation=invitation)
@@ -978,6 +964,7 @@ class OrganizationMemberListCreateAPIView(APIView):
             )
         # None keeps the English default of a new invitation.
         email_language = validated_invitation_email_language(data)
+        names = validated_member_invitation_names(data)
         if not settings.EMAIL_DELIVERY_ENABLED:
             raise EmailDeliveryUnavailable()
 
@@ -989,7 +976,7 @@ class OrganizationMemberListCreateAPIView(APIView):
                 role=role,
             )
             self._validate_new_user_identity(user_model, email)
-            user = self._create_user(user_model, email, data)
+            user = self._create_user(user_model, email, **names)
 
             membership = OrganizationMembership.objects.create(
                 user=user,
@@ -1065,13 +1052,13 @@ class OrganizationMemberListCreateAPIView(APIView):
             )
         return role
 
-    def _create_user(self, user_model, email, data):
+    def _create_user(self, user_model, email, *, first_name, last_name):
         for _attempt in range(5):
             user = user_model(
                 username=f"internal_{uuid.uuid4().hex}",
                 email=email,
-                first_name=_format_first_name(data.get("first_name")),
-                last_name=_format_last_name(data.get("last_name")),
+                first_name=first_name,
+                last_name=last_name,
             )
             user.set_unusable_password()
             try:

@@ -329,6 +329,34 @@
       "source_sha256": "7ded3d88321588cf508491700f9e3ac33902a16a24d82b5e94e36ac676396665"
     }
   },
+  "manageErrorNameInvalid": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "4d85707b51f41ede6a1c29e1f997f06efc7c169b3713f5e44f853d741ad7b669"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "4d85707b51f41ede6a1c29e1f997f06efc7c169b3713f5e44f853d741ad7b669"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "97798923ae06893ea3914c97586ff958f508f9b4c8078b1372185ae2c1909964"
+    }
+  },
+  "manageErrorNameTooLong": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "e1cd1e155f727ce8ceff8ec98616d720cc2e816a1f3f75630a57d91e183aeb19"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "e1cd1e155f727ce8ceff8ec98616d720cc2e816a1f3f75630a57d91e183aeb19"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e65ca2dbac6e8052f74730d0aa4a4008db25ad5254ec65a2e115ca2b073befe7"
+    }
+  },
   "manageErrorResponsableProtected": {
     "fr": {
       "status": "validated",

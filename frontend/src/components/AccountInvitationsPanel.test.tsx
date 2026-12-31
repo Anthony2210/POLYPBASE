@@ -30,7 +30,7 @@ vi.mock('../api/client', () => ({
   invalidateInFlightGet,
 }));
 
-import type { Language } from '../i18n';
+import { createTranslator, type Language } from '../i18n';
 import { renderWithLocale } from '../test/renderWithLocale';
 import type {
   AccountInvitation,
@@ -196,13 +196,122 @@ function renderTeam(language: Language = 'fr') {
   ));
 }
 
-describe('Invitation email language in Administration', () => {
+async function fillInvitationNames(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+  language: Language = 'fr',
+) {
+  const t = createTranslator(language);
+  await user.type(
+    within(dialog).getByLabelText(t('manageFieldFirstName')),
+    'A',
+  );
+  await user.type(
+    within(dialog).getByLabelText(t('manageFieldLastName')),
+    'Test',
+  );
+}
+
+describe('Invitations in Administration', () => {
   beforeEach(() => {
     apiGet.mockReset();
     apiPatch.mockReset();
     apiPost.mockReset();
     invalidateInFlightGet.mockReset();
     window.localStorage.clear();
+  });
+
+  it.each([
+    ['fr', 'Saisir une valeur.'],
+    ['en', 'Enter a value.'],
+    ['ja', '値を入力してください。'],
+  ] as const)(
+    'shows both required errors and focuses the first invalid name (%s)',
+    async (language, requiredText) => {
+      const user = userEvent.setup();
+      const t = createTranslator(language);
+      mockTeamApi();
+      renderTeam(language);
+      await user.click(
+        await screen.findByRole('button', { name: t('manageAddTitle') }),
+      );
+      const dialog = within(screen.getByRole('dialog'));
+      const first = dialog.getByRole('textbox', {
+        name: t('manageFieldFirstName'),
+      });
+      const last = dialog.getByRole('textbox', {
+        name: t('manageFieldLastName'),
+      });
+      const submit = dialog.getByRole('button', { name: t('manageAddAction') });
+
+      await user.type(first, '  ');
+      await user.click(submit);
+      expect(document.activeElement).toBe(first);
+      for (const field of [first, last]) {
+        expect(field.hasAttribute('required')).toBe(true);
+        expect(field.getAttribute('aria-invalid')).toBe('true');
+        expect(
+          document.getElementById(field.getAttribute('aria-describedby') ?? '')
+            ?.textContent,
+        ).toBe(requiredText);
+      }
+
+      await user.type(first, 'a-é');
+      await user.click(submit);
+      expect(document.activeElement).toBe(last);
+      expect(first.getAttribute('aria-invalid')).toBe('false');
+      expect(last.getAttribute('aria-invalid')).toBe('true');
+      expect(apiPost).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows length and server name errors on the correct field', async () => {
+    const user = userEvent.setup();
+    const t = createTranslator('en');
+    mockTeamApi();
+    apiPost.mockRejectedValueOnce(
+      new ApiError(400, 'Bad request', {
+        last_name: ['max_length'],
+      }),
+    );
+    renderTeam('en');
+    await user.click(
+      await screen.findByRole('button', { name: t('manageAddTitle') }),
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    const first = dialog.getByRole('textbox', {
+      name: t('manageFieldFirstName'),
+    });
+    const last = dialog.getByRole('textbox', {
+      name: t('manageFieldLastName'),
+    });
+    const submit = dialog.getByRole('button', { name: t('manageAddAction') });
+    await user.type(
+      dialog.getByLabelText(t('profileEmail')),
+      'member@example.test',
+    );
+    await user.click(first);
+    await user.paste('例'.repeat(151));
+    await user.click(submit);
+    expect(document.activeElement).toBe(first);
+    expect(first.getAttribute('aria-invalid')).toBe('true');
+    expect(last.getAttribute('aria-invalid')).toBe('true');
+    expect(apiPost).not.toHaveBeenCalled();
+
+    await user.clear(first);
+    await user.type(first, 'é-x');
+    await user.type(last, '例');
+    await user.click(submit);
+    await waitFor(() => expect(document.activeElement).toBe(last));
+    expect(apiPost).toHaveBeenCalledWith(
+      '/api/accounts/members/',
+      expect.objectContaining({ first_name: 'É-X', last_name: '例' }),
+    );
+    expect(first.getAttribute('aria-invalid')).toBe('false');
+    expect(
+      document.getElementById(last.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe('Enter a shorter name.');
   });
 
   it.each([
@@ -256,6 +365,7 @@ describe('Invitation email language in Administration', () => {
         ['ja', '日本語'],
       ]);
 
+      await fillInvitationNames(user, dialog, language);
       await user.type(
         within(dialog).getByLabelText(/^(Email|メールアドレス)$/),
         'alice.martin@example.test',
@@ -280,7 +390,7 @@ describe('Invitation email language in Administration', () => {
     },
   );
 
-  it('sends the inviter chosen email language instead of interface language and resets on reopen', async () => {
+  it('sends the chosen language and role, refreshes the invitations, and resets the form', async () => {
     const user = userEvent.setup();
     window.localStorage.setItem('polypbase.interfaceLanguage', 'fr');
     mockTeamApi();
@@ -320,10 +430,17 @@ describe('Invitation email language in Administration', () => {
     const select = within(dialog).getByLabelText(
       'Langue de l’e-mail',
     ) as HTMLSelectElement;
+    const t = createTranslator('fr');
+    const roleLabel = t('commonMembershipRole');
     expect(select.value).toBe('fr');
 
+    await user.selectOptions(
+      within(dialog).getByLabelText(roleLabel, { exact: false }),
+      'lab_technician',
+    );
     await user.selectOptions(select, 'ja');
     expect(select.value).toBe('ja');
+    await fillInvitationNames(user, dialog);
     await user.type(
       within(dialog).getByLabelText('Email'),
       'haruto.tanaka@example.test',
@@ -338,6 +455,8 @@ describe('Invitation email language in Administration', () => {
         expect.objectContaining({
           email: 'haruto.tanaka@example.test',
           email_language: 'ja',
+          organization_id: ORG.id,
+          role: 'lab_technician',
         }),
       ),
     );
@@ -347,7 +466,12 @@ describe('Invitation email language in Administration', () => {
     );
     expect(apiPatch).not.toHaveBeenCalled();
 
-    // Reopening preselects the inviter's current interface language again.
+    await waitFor(() => expect(dialog.isConnected).toBe(false));
+    expect(
+      apiGet.mock.calls.filter(
+        ([path]) => path === '/api/accounts/invitations/',
+      ),
+    ).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Nouvel accès' }));
     const reopened = screen.getByRole('dialog', { name: 'Nouvel accès' });
     expect(
@@ -357,6 +481,20 @@ describe('Invitation email language in Administration', () => {
         ) as HTMLSelectElement
       ).value,
     ).toBe('fr');
+    expect(
+      (
+        within(reopened).getByLabelText(roleLabel, {
+          exact: false,
+        }) as HTMLSelectElement
+      ).value,
+    ).toBe('viewer');
+    expect(
+      (
+        within(reopened).getByLabelText(
+          t('manageFieldFirstName'),
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('');
   });
 
   it('preselects the stored language on resend and lets the inviter change it', async () => {
@@ -488,6 +626,7 @@ describe('Invitation email language in Administration', () => {
       'Langue de l’e-mail',
     ) as HTMLSelectElement;
 
+    await fillInvitationNames(user, dialog);
     await user.type(
       within(dialog).getByLabelText('Email'),
       'nouveau@example.test',
@@ -586,6 +725,13 @@ describe('Invitation email language in Administration', () => {
     expect(screen.getByText('Français', { selector: 'span' })).toBeTruthy();
   });
 
+  it('does not open the invitation form before the member list loads', () => {
+    apiGet.mockReturnValue(new Promise<never>(() => undefined));
+    renderTeam('fr');
+    expect(screen.queryByRole('button', { name: 'Nouvel accès' })).toBeNull();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
   it('disables invite controls while submitting and when no institution is manageable', async () => {
     const user = userEvent.setup();
     let resolvePost: (value: unknown) => void = () => {};
@@ -600,6 +746,7 @@ describe('Invitation email language in Administration', () => {
     const select = within(dialog).getByLabelText(
       'Langue de l’e-mail',
     ) as HTMLSelectElement;
+    await fillInvitationNames(user, dialog);
     await user.type(
       within(dialog).getByLabelText('Email'),
       'busy@example.test',
@@ -616,6 +763,9 @@ describe('Invitation email language in Administration', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Ajout...' }));
+    expect(apiPost).toHaveBeenCalledTimes(1);
 
     resolvePost({
       membership_id: 303,
@@ -671,6 +821,10 @@ describe('Invitation email language in Administration', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+    await user.click(
+      within(disabledDialog).getByRole('button', { name: 'Ajouter l’accès' }),
+    );
+    expect(apiPost).toHaveBeenCalledTimes(1);
   });
 
   it('disables only the busy row language selector and resend button while resending', async () => {

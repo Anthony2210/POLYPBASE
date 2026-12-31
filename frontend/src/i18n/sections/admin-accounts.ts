@@ -104,6 +104,16 @@ export const adminAccounts = {
     en: 'You no longer administer this institution. Reload the page. Please contact your administrator.',
     ja: 'この機関の管理者ではなくなりました。ページを再読み込みしてください。管理者にお問い合わせください。',
   },
+  manageErrorNameInvalid: {
+    fr: 'Saisir un nom valide.',
+    en: 'Enter a valid name.',
+    ja: '正しく入力してください。',
+  },
+  manageErrorNameTooLong: {
+    fr: 'Saisir un nom plus court.',
+    en: 'Enter a shorter name.',
+    ja: '短く入力してください。',
+  },
   manageErrorResponsableProtected: {
     fr: 'Le statut de responsable ne peut pas être modifié depuis cette interface.',
     en: 'The manager status cannot be changed from this interface.',
