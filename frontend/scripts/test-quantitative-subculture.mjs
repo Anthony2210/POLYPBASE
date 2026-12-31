@@ -1012,7 +1012,7 @@ test('local stylesheet stays scoped and preserves scrolling, focus and multi-row
   );
   assert.match(
     moduleCss,
-    /\.dialog textarea\s*\{[^}]*min-height: 72px;[^}]*font-size: 0\.9rem;/,
+    /\.dialog textarea\s*\{[^}]*min-height: 72px;[^}]*font-size: 0\.875rem;/,
   );
   assert.match(
     moduleCss,
