@@ -54,7 +54,7 @@ rule applies to all of them at once.
   unpushed commits, a branch without an open PR, a detached `HEAD`, or an
   unreadable checkout, showing counts and branch names only. Pass `-Copy` to
   put the same plain-text summary in the clipboard without colors or local
-  paths. If GitHub is unreachable, `gh` is signed out, or one worktree is
+  paths. If GitHub is unreachable, `gh` is signed out, or one checkout is
   unreadable, it prints a clear message, reports unknown states as `inconnu`
   (never green), and still shows the remaining sections.
 
