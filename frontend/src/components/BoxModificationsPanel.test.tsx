@@ -858,7 +858,9 @@ describe('Box modifications tab integration', () => {
     expect(screen.getByText('Déplacement corrigé')).toBeTruthy();
     expect(screen.queryByText('Note de déplacement corrigée')).toBeNull();
     await user.click(
-      screen.getByRole('button', { name: 'Note : Déplacement corrigé. Texte modifié' }),
+      screen.getByRole('button', {
+        name: 'Note : Déplacement corrigé. Texte modifié',
+      }),
     );
     const note = await screen.findByRole('dialog', {
       name: 'Note : Déplacement corrigé. Texte modifié',
