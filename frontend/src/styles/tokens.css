@@ -64,7 +64,8 @@
 
   /* Compatibility aliases for legacy --font-size-ui-* names; components migrate in a later PR. */
   --font-size-mobile-input: 16px;
-  --font-size-ui-056: var(--font-size-3xs);
+  /* Kept at 0.56rem: vertical .box-inventory-row-status labels clip/overflow the 64px row at 0.70rem. */
+  --font-size-ui-056: 0.56rem;
   --font-size-ui-060: var(--font-size-3xs);
   --font-size-ui-062: var(--font-size-3xs);
   --font-size-ui-064: var(--font-size-3xs);
@@ -272,7 +273,6 @@
 @media print {
   :root {
     /* Preserve pre-scale UI text sizes when printing browser pages. */
-    --font-size-ui-056: 0.56rem;
     --font-size-ui-060: 0.6rem;
     --font-size-ui-062: 0.62rem;
     --font-size-ui-064: 0.64rem;
