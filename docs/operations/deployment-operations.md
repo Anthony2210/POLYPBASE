@@ -297,6 +297,66 @@ migration, management command, or test imports it, so the staged
 and the runner does not link or copy it. Never commit it, copy it into a release
 directory, or quote its contents in logs, issues, or pull requests.
 
+### Release preview (`Show-NextRelease`)
+
+Before a deployment, list what `origin/main` would ship. From PowerShell
+(Windows PowerShell 5.1 or PowerShell 7), in any checkout of the repository:
+
+```powershell
+. .\scripts\release_preview.ps1
+Show-NextRelease -Since 000e4475 -Copy
+# After a successful deployment, save the deployed commit for next time:
+Set-DeployedCommit <deployed-commit>
+```
+
+The command only reads Git and GitHub: it runs `git fetch origin main`, then
+reads the local history and, with the operator's `gh` login, `ci-ok` and the
+open PRs. It never contacts the VM, production, or Neon, and it never runs a
+deployment command. Its French summary, ready to paste in a chat, contains:
+
+- the starting point: `-Since`, otherwise the commit saved by
+  `Set-DeployedCommit` in `%LOCALAPPDATA%\Polypbase\deployed-commit.txt`,
+  outside the repository. That file is a local note, never checked against the
+  VM. A commit that is unknown or not an ancestor of `origin/main` is refused;
+- the PRs merged on `main` since then (merge or squash commits), grouped from
+  their changed files against the previous `main` commit, never from the title:
+  visible in the app (`frontend/src`, `frontend/public`), not visible (backend,
+  deploy, dependencies), tools and documentation (docs, scripts, CI, tests), and
+  "to check" for CSS-only changes, backend templates or locale files, and
+  unclassified files. Dependabot PRs are counted apart. A PR reverted by another
+  PR of the same range is listed once with its revert; a revert whose target
+  cannot be found is marked "to check";
+- the migrations added since then, by app and in number order. Each is
+  "additive" only when every operation is `CreateModel`, `AddField` that is
+  nullable, many-to-many, has a `db_default` or targets a model created in the
+  same migration, or `AddIndex`/`AddConstraint` on such a new model. Anything
+  else is "to review": an `Alter*`, `Remove*`, `Delete*` or `Rename*` operation,
+  `RunPython`, `RunSQL`, a custom or unreadable operation, a changed or deleted
+  existing migration, a migration named as exceptional in `docs/` or in its PR
+  (`Migration path: exceptional`), or one with its own procedure in this guide.
+  "Additive" is a reading aid, not an approval: the broker plan and its typed
+  confirmation still decide;
+- whether a file that root installs changed since the starting point, so it
+  must be reinstalled first. Migration broker, from the
+  [one-time root installation](#one-time-root-installation):
+  `deploy/scripts/migration_broker.py`,
+  `deploy/migration-broker/migration-broker.json.example`,
+  `deploy/migration-broker/sudoers`, `deploy/migration-broker/pg_hba.conf`, and
+  `deploy/migration-broker/pg_ident.conf`. Deployment backup broker, from its
+  [installation contract](../../deploy/scripts/trusted_deployment_backup.py):
+  `deploy/scripts/trusted_deployment_backup.py`,
+  `deploy/scripts/backup_database.py`, and `backend/config/database_backup.py`;
+- the state of `ci-ok` on the exact `origin/main` commit, and the open PRs whose
+  description says `Do not merge before`;
+- the documented commands in order, as text only: the preflight, the broker
+  reinstallation when needed, `-Migration Plan` then `-Migration Apply` (or the
+  dedicated migrator when a migration is declared exceptional), the deploy, then
+  `Set-DeployedCommit`.
+
+Without network or `gh` login, the summary says so and marks the GitHub parts
+`inconnu`; the Git parts still use the local `origin/main`. The tests are in
+`scripts/test_release_preview.ps1`.
+
 ### Shared deploy lock
 
 The deploy runner (`deploy_release.sh`), the migration broker and the dedicated
