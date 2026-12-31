@@ -558,7 +558,7 @@ def _add_transitions(builder, box, by_period, organization_id):
     """Institution-specific observed changes; empty wherever the rule does not apply."""
     evidences = {}
     for transition in read_reconstructed_movements(
-        organization_id=organization_id, box_ids=[box.pk]
+        organization_id=organization_id, box_ids=[box.pk], include_relink_status=True
     ):
         if transition["status"] not in (ESTABLISHED, ALREADY_REPRESENTED):
             builder.finding(
@@ -576,10 +576,12 @@ def _add_transitions(builder, box, by_period, organization_id):
             transition["from_thermal_zone"]["id"],
             transition["to_thermal_zone"]["id"],
         )
-        for observation, zone_id in (
-            (origin, origin_zone),
-            (destination, destination_zone),
-        ):
+        occupancy_observations = []
+        # A relink changes the movement, not what the source reading can prove.
+        if not transition.get("origin_zone_relinked"):
+            occupancy_observations.append((origin, origin_zone))
+        occupancy_observations.append((destination, destination_zone))
+        for observation, zone_id in occupancy_observations:
             week = (zone_id, observation["iso_year"], observation["iso_week"])
             evidences.setdefault(
                 week,

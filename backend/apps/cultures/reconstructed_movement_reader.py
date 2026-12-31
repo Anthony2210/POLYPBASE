@@ -92,8 +92,10 @@ def _stored_queryset(*, organization_id):
     )
 
 
-def read_reconstructed_movements(*, organization_id, box_ids=None):
-    """Return transitions for one institution, from stored rows or projection."""
+def read_reconstructed_movements(
+    *, organization_id, box_ids=None, include_relink_status=False
+):
+    """Return scoped transitions, optionally flagging relinked origins for evidence."""
     scoped_ids = None
     if box_ids is not None:
         scoped_ids = list(box_ids)
@@ -104,7 +106,16 @@ def read_reconstructed_movements(*, organization_id, box_ids=None):
             rows = _stored_queryset(organization_id=organization_id)
             if scoped_ids is not None:
                 rows = rows.filter(box_id__in=scoped_ids)
-            return [_serialize_stored_row(row) for row in rows]
+            transitions = []
+            for row in rows:
+                transition = _serialize_stored_row(row)
+                if (
+                    include_relink_status
+                    and row.from_thermal_zone_id != row.imported_from_zone_id()
+                ):
+                    transition["origin_zone_relinked"] = True
+                transitions.append(transition)
+            return transitions
         return projection.project_historical_transitions(
             organization_id=organization_id,
             box_ids=scoped_ids,

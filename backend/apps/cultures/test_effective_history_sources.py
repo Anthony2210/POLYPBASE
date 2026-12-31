@@ -43,6 +43,7 @@ from .effective_history_sources import (
     HistorySourceNotFound,
     load_box_source_history,
 )
+from .historical_location_transitions import project_historical_transitions
 from .historical_movement_test_fixtures import record_reconstruction
 from .historical_movements import (
     PROVENANCE as RECONSTRUCTION_PROVENANCE,
@@ -54,6 +55,8 @@ from .models import (
     BoxLocation,
     BoxMovement,
     HistoricalBoxMovement,
+    ReconstructedBoxMovement,
+    ReconstructedMovementImport,
     ThermalZone,
 )
 from .services import (
@@ -1033,6 +1036,50 @@ class ObservedEnvironmentSourceTests(TestCase):
         )
         self.assertEqual(
             {side.event_key for side in projection.sides}, {event.identity.key}
+        )
+
+    def test_relinked_stored_origin_does_not_prove_occupancy(self):
+        self.observe(6, "0")
+        origin = self.observe(7, "15")
+        self.observe(8, "10")
+        live = self.load()
+        actor = get_user_model().objects.create_user(
+            username="history-admin", email="history-admin@example.com"
+        )
+        rows = [
+            ReconstructedBoxMovement.from_projection(self.org.pk, transition)
+            for transition in project_historical_transitions(
+                organization_id=self.org.pk, box_ids=[self.box.pk]
+            )
+        ]
+        removed, relinked = ReconstructedBoxMovement.objects.bulk_create(rows)
+        ReconstructedMovementImport.objects.create(
+            organization=self.org,
+            actor=actor,
+            policy=removed.evidence["policy"],
+            fingerprint="a" * 64,
+            counts={},
+        )
+        self.assertEqual(self.load(), live)
+        self.assertEqual(relinked.origin_reading_id, origin.pk)
+
+        removed.is_removed = True
+        removed.removed_at = timezone.now()
+        removed.removed_by = actor
+        removed.save(update_fields=["is_removed", "removed_at", "removed_by"])
+        relinked.imported_from_thermal_zone_id = relinked.from_thermal_zone_id
+        relinked.from_thermal_zone = self.zone0
+        relinked.save(
+            update_fields=["imported_from_thermal_zone_id", "from_thermal_zone"]
+        )
+
+        source = self.load()
+        (event,) = self.transitions(source)
+        self.assertEqual(event.origin_zone_id, self.zone0.pk)
+        self.assertEqual(dict(event.identity.locator)["origin_reading_id"], origin.pk)
+        self.assertEqual(
+            [(item.zone_id, item.within.iso_week) for item in source.occupancy_evidence],
+            [(self.zone10.pk, 8)],
         )
 
     def test_changed_evidence_changes_the_fingerprint_not_the_contract(self):
