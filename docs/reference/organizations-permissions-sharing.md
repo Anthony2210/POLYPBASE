@@ -26,28 +26,29 @@ Accepted limits of this design:
 - The localized `503` saturation message (like the `429` one) currently falls back to English in Japanese, because the backend JA catalog is validated-only; this stays until the backend translation policy is aligned. The EN strings are AI-written pending the English reviewer.
 - A queued reset email is lost if a worker stops abruptly between queueing and sending (no durable outbox); the user can simply request a new link.
 
-## Planned: institution creation
+## Institution creation and Responsable invitations
 
-Partially implemented. The institution-onboarding decisions of December 22, 2026 are recorded in [DECISIONS.md](../DECISIONS.md). The first step—the empty-institution creation domain service (`backend/apps/organizations/institution_creation.py`), the controlled `create_institution` operator command, and the `institution_created` audit catalogue action—is implemented. The platform privilege, Responsable invitations, invitation acceptance, cancellation, screens, and per-institution box/strain code uniqueness (#236) remain planned.
+Backend implemented; screens, inviting an existing account into an existing institution, institution settings edits, data import, and per-institution box/strain code uniqueness (#236) remain separate changes. The institution-onboarding decisions of December 22, 2026 are recorded in [DECISIONS.md](../DECISIONS.md).
 
-**Production guardrail:** `create_institution` **must not be used in production before box and strain codes become unique per institution (#236)**. Today `Box.global_code` and `Strain (species, code)` are still globally unique across institutions.
+**Production guardrail:** `create_institution` and the institution creation endpoints **must not be used in production before box and strain codes become unique per institution (#236)**. Today `Box.global_code` and `Strain (species, code)` are still globally unique across institutions.
 
-Implemented foundation:
+Implemented foundation and invitation backend:
 
 - `create_institution(*, name, city, country, time_zone, actor)` validates a unique non-empty name, a non-empty city, an ISO 3166-1 alpha-2 country code from `apps.taxonomy.countries` (reusing the provenance country list), an explicit IANA time zone via `validate_institution_time_zone` (no silent `Europe/Paris` default), and an active persisted actor. It creates the empty `Organization` row and writes the `institution_created` audit row in one atomic transaction; any audit failure rolls back the creation. Nothing is copied from another institution, no membership is created, and the actor receives no access.
 - `python manage.py create_institution --name ... --city ... --country ... --time-zone ... --actor-user-id ... [--apply]` is a dry run by default, requires an active Django superuser actor, prints the created institution ID on `--apply`, and never prints personal data.
+- **Invisible platform privilege (`InstitutionCreatorPrivilege`):** granted and revoked only through `python manage.py set_institution_creator_privilege --user-id ... --actor-user-id ... (--grant | --revoke) [--apply]` (dry run by default, active superuser actor required, no personal data printed, audited with `institution_creator_privilege_granted` / `institution_creator_privilege_revoked` at `organization=None`, excluded from institution journals). No interface can grant or revoke it, it confers no membership or access to any institution, and no Django superuser bypass applies to the institution-invitation endpoints. `GET /api/profile/` exposes the read-only `can_create_institutions` flag to the signed-in user only.
+- **Creation and pending invitations (`InstitutionInvitation`):** `POST /api/institution-invitations/` creates the empty `Organization` and one 7-day `InstitutionInvitation` atomically (reusing `create_institution` and writing `institution_created` + `institution_invitation_created`). A partial unique constraint enforces at most one open invitation per pending institution. `GET /api/institution-invitations/` lists open invitations for active privilege holders; no holder response reveals whether the invited email already has an account or exposes tokens or links.
+- **Post-commit email delivery and resend:** invitation emails are sent strictly after commit in FR, EN, or JA chosen by the sender (default EN when omitted or `null`; invalid values refused with `400` before writing). The link carries the derived `<id>-<generation>-<digest>` HMAC token in the `#token=` fragment (`InstitutionInvitationTokenGenerator`, no secret stored in DB, 7-day validity checked via `invitation_is_expired`). Delivery status (`pending`, `sent`, `failed`) and any `error_code` are recorded visibly on the invitation; `POST /api/institution-invitations/<id>/resend/` bumps `generation` (immediately invalidating every earlier link), extends validity by 7 days, optionally updates `email_language`, audits `institution_invitation_resent`, and retries delivery after commit. Member invitations (`AccountInvitation`, 24-hour validity) are unchanged.
+- **Cancellation:** `POST /api/institution-invitations/<id>/cancel/` cancels an unaccepted invitation and deletes the `Organization` only when it is still empty across every domain relation; non-empty institutions are refused with `409 institution_not_empty`, and accepted institutions are refused with `409 invitation_already_accepted` (after acceptance, deactivation is by command only). Prior `AuditLog` rows on the cancelled institution are detached (`organization=None`) before deletion so audit history is preserved, and `institution_invitation_cancelled` is written at `organization=None`.
+- **Public inspect and acceptance:** `POST /api/institution-invitations/inspect/` and `POST /api/institution-invitations/accept/` are CSRF-protected, `no-store`, and IP rate-limited via `AuthenticationThrottle` (`institution_invitation_ip` scope). Invalid, malformed, superseded, cancelled, or used links return `404 invitation_unavailable`; expired links return `410 invitation_expired`; a signed-in caller with a different email receives `403 invitation_recipient_mismatch`. Anonymous `inspect` performs zero account lookups and never reveals whether the invited email already has an account; only the person who signs in as that email sees `viewer_state="matching_account"`. An existing account must sign in as itself to accept (anonymous registration against an existing email returns `409 account_registration_unavailable` without consuming the invitation; Django superusers cannot accept as Responsable, `403 superuser_cannot_be_responsable`). While accepting, the invitee may correct `name`, `city`, `country`, and `time_zone`; acceptance creates the `admin` + `is_responsable=True` membership, locks `time_zone` permanently, and writes `institution_invitation_accepted`. Lock order across all flows is `Organization -> OrganizationMembership -> InstitutionInvitation -> User -> InstitutionCreatorPrivilege`.
+- **Donation destinations:** pending (unaccepted) institutions are excluded from `GET /api/box-donations/destinations/` and refused by donation preflight/creation until accepted.
+- **Migration path (`accounts.0017_institution_creation_invitations`):** ordinary (additive tables only, compatible with running code, PostgreSQL-locked guarded rollback refusing data loss when either table has rows).
 
-Remaining planned decisions:
+Remaining planned items:
 
-- An invisible platform privilege "can create institutions" is granted and revoked only by a controlled command. It appears in the interface only as access to the institution creation screen, and it is held at first by two people.
-- The privilege holder creates the institution (name, city, country chosen from a list, time zone chosen once and locked) and enters the email of its future Responsable. The invitee accepts with a new or existing account and becomes Admin and Responsable. The creator gets no membership or access unless invited.
-- A new institution starts empty; nothing is copied from another institution.
-- Box Local IDs and strain codes are unique within an institution only; the permanent Global ID stays unique everywhere (#236).
-- An institution creation invitation is valid 7 days and can be resent or cancelled.
-- The inviter chooses the email language (FR, EN, or JA) for every invitation.
-- A mistaken institution can be cancelled while its invitation is not accepted (the empty institution is deleted); afterwards, deactivation is by command only.
-- Admins may invite an existing account into their institution. In-institution roles are unchanged: an Admin invites Techniciens and Lecteurs, and a Responsable also invites Admins.
-- The December 21, 2026 time zone rule "the Responsable chooses it at creation" is superseded: the privilege holder chooses the time zone when creating the institution.
+- Institution creation and acceptance screens (frontend).
+- Box Local IDs and strain codes unique within an institution only (#236).
+- Inviting an existing account into an existing institution.
 
 ## Invitations and team display
 
@@ -154,13 +155,17 @@ PostgreSQL the model compares the stored value under the institution row lock
 in the same transaction as the save. If the row is absent, a save that allows
 insertion can only insert, never overwrite a concurrent insert.
 
-Only the institution creation privilege holder chooses it at creation
-(December 22, 2026 decision). The `create_institution` service and operator
-command require an explicit IANA time zone (never defaulting to `Europe/Paris`)
-and record an `institution_created` audit entry; do not run `create_institution`
-in production before box and strain codes become unique per institution (#236).
-The platform privilege, Responsable invitations, and creation screens are
-separate later changes. `import_bdd_csv` and
+Only the institution creation privilege holder sets the initial time zone at
+creation (December 22, 2026 decision); the invited Responsable may correct
+`name`, `city`, `country`, and `time_zone` while accepting the open invitation,
+after which `time_zone` is permanently locked (`Organization.save()` permits an
+update only via its internal pending-acceptance flag while an open
+`InstitutionInvitation` exists under the locked institution row). The
+`create_institution` service and operator command require an explicit IANA time
+zone (never defaulting to `Europe/Paris`) and record an `institution_created`
+audit entry; do not run `create_institution` or the institution creation API in
+production before box and strain codes become unique per institution (#236).
+Platform creation screens are a separate later change. `import_bdd_csv` and
 `seed_demo_data` keep using the validated `Europe/Paris` default on creation
 and preserve the stored value on reuse, without recording a product audit entry.
 The registered Django `OrganizationAdmin` uses the same default and records it
@@ -302,7 +307,8 @@ Backend tests must use an isolated configuration. Commands are in [`development-
 - Account models: `backend/apps/accounts/models.py`.
 - Organization resolution: `backend/apps/accounts/permissions.py`.
 - API for members, invitations, and relinquishing the Responsable privilege: `backend/apps/accounts/api_views.py`.
-- Platform-level privilege assignment: `backend/apps/accounts/management/commands/set_institution_responsable.py`.
+- Platform-level privilege assignment: `backend/apps/accounts/management/commands/set_institution_responsable.py`, `backend/apps/accounts/management/commands/set_institution_creator_privilege.py`.
+- Institution invitations service and API: `backend/apps/accounts/institution_invitations.py`, `backend/apps/accounts/institution_invitation_api.py`.
 - Institution model, creation service, and command: `backend/apps/organizations/`, `backend/apps/organizations/institution_creation.py`, and `backend/apps/organizations/management/commands/create_institution.py`.
 - Frontend API client: `frontend/src/api/client.ts`.
 - Data model traceability: [`../tracabilite_mcd.md`](data-model.md).
