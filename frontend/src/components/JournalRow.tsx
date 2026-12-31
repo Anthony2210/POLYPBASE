@@ -1,3 +1,4 @@
+import { MessageSquareText } from 'lucide-react';
 import type { Translator } from '../i18n';
 import type { MeasurementCorrectionHandle } from '../types';
 import { getAccountMemberRoleLabel } from '../utils/accountMembers';
@@ -20,11 +21,20 @@ import {
   translateSafe,
 } from '../utils/auditJournal';
 import { followEntityLink } from '../utils/entityLink';
+import {
+  getJournalNote,
+  isJournalObservation,
+  isLongJournalNote,
+  JOURNAL_NOTE_FIELDS,
+  type JournalNote,
+  journalNoteMatchesSearch,
+} from '../utils/journalNote';
 import { fillTemplate } from '../utils/template';
 import { getInitialsFromName } from '../utils/userIdentity';
 import styles from './JournalRow.module.css';
 import PersonCard from './PersonCard';
 import { RowActionMenu } from './RowActionMenu';
+import { TextPopover, type TextPopoverSection } from './TextPopover';
 
 function formatMeasurementEstimate(
   field: string,
@@ -219,6 +229,79 @@ export function JournalSentence({
   );
 }
 
+/** The row's action as plain text, for the note button's accessible name. */
+function journalActionText(
+  entry: JournalEntry,
+  t: Translator,
+  hideBox: boolean,
+): string {
+  const { tokens, hasBoxToken } = splitJournalSentence(entry, t, undefined, {
+    hideBox,
+  });
+  const text = tokens
+    .map((token) => (token.kind === 'box' ? token.code : token.text))
+    .join('');
+  const box = hideBox ? null : entry.box;
+  return (box && !hasBoxToken ? `${text} ${box.code}` : text)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The note bubble of a journal row, as in the box Détails tab. */
+function JournalNoteButton({
+  entry,
+  note,
+  hideBox,
+  search,
+  t,
+}: {
+  entry: JournalEntry;
+  note: JournalNote;
+  hideBox: boolean;
+  search: string;
+  t: Translator;
+}) {
+  const title = isJournalObservation(entry)
+    ? t('observation')
+    : t('auditMetaNote');
+  const matches = journalNoteMatchesSearch(note, search);
+  const label = fillTemplate(
+    t(matches ? 'auditJournalNoteOpenMatch' : 'auditJournalNoteOpen'),
+    { label: title, action: journalActionText(entry, t, hideBox) },
+  );
+  const side = (text: string | null, key: 'auditPrevious' | 'auditNew') =>
+    ({
+      label: t(key),
+      text: text ?? t('auditValueNotSpecified'),
+      empty: text === null,
+    }) satisfies TextPopoverSection;
+  const content =
+    note.kind === 'single'
+      ? { text: note.text }
+      : {
+          text: '',
+          sections: [
+            side(note.before, 'auditPrevious'),
+            side(note.after, 'auditNew'),
+          ],
+        };
+  return (
+    <TextPopover
+      label={label}
+      closeLabel={t('close')}
+      header={<strong>{title}</strong>}
+      icon={<MessageSquareText size={16} aria-hidden="true" />}
+      buttonClassName={
+        matches ? `${styles.noteButton} ${styles.noteMatch}` : styles.noteButton
+      }
+      {...(isLongJournalNote(note)
+        ? { variant: 'reading' as const, panelClassName: styles.readingPanel }
+        : {})}
+      {...content}
+    />
+  );
+}
+
 export default function JournalRow({
   entry,
   locale,
@@ -228,6 +311,7 @@ export default function JournalRow({
   variant = 'journal',
   onEditMeasurement,
   onOpenBoxByCode,
+  search = '',
   t,
   timeZone,
 }: {
@@ -239,6 +323,8 @@ export default function JournalRow({
   variant?: 'journal' | 'box';
   onEditMeasurement?: (measurement: MeasurementCorrectionHandle) => void;
   onOpenBoxByCode?: (code: string) => void;
+  /** The search behind these rows, to highlight a note that matches it. */
+  search?: string;
   t: Translator;
   timeZone: string;
 }) {
@@ -248,6 +334,11 @@ export default function JournalRow({
     !isBoxVariant && mode === 'admin' ? entry.editable_measurement : null;
   const author = showAuthor ? resolveJournalPerson(entry.person, t) : '';
   const detailEntries = collectDetailEntries(entry, showComparisonDetails);
+  // Notes open from their bubble; the line keeps the other facts.
+  const note = getJournalNote(entry, showComparisonDetails);
+  const lineEntries = detailEntries.filter(
+    ([field]) => !JOURNAL_NOTE_FIELDS.has(field),
+  );
   const removedMovement = entry.movement_removed;
   const comparisonUnavailableKey =
     showComparisonDetails &&
@@ -277,12 +368,22 @@ export default function JournalRow({
           },
         ]
       : []),
-    ...detailEntries.map(([field, value]) => ({
+    ...lineEntries.map(([field, value]) => ({
       key: field,
       kind: 'detail' as const,
       field,
       value,
     })),
+    // A line never stays empty when only the note changed.
+    ...(note?.kind === 'change' && lineEntries.length === 0
+      ? [
+          {
+            key: '__note_changed__',
+            kind: 'unavailable' as const,
+            text: t('auditJournalNoteChanged'),
+          },
+        ]
+      : []),
     ...(comparisonUnavailableKey
       ? [
           {
@@ -476,24 +577,43 @@ export default function JournalRow({
           ) : null}
         </div>
 
-        {!isBoxVariant ? (
-          <div className="admin-audit-row-actions">
-            {editableMeasurement && onEditMeasurement ? (
-              <RowActionMenu
-                actions={[
-                  {
-                    action: 'correct-measurement',
-                    label: t('auditCorrectMeasurement'),
-                  },
-                ]}
-                ariaLabel={fillTemplate(t('auditRowActions'), {
-                  target: editableMeasurement.box_code,
-                })}
-                onAction={() => onEditMeasurement(editableMeasurement)}
+        <div
+          className={
+            isBoxVariant
+              ? `admin-audit-row-actions ${styles.rowActions} ${styles.boxActions}`
+              : `admin-audit-row-actions ${styles.rowActions}`
+          }
+        >
+          <span className={styles.noteSlot}>
+            {note ? (
+              <JournalNoteButton
+                entry={entry}
+                hideBox={hideBox}
+                note={note}
+                search={search}
+                t={t}
               />
             ) : null}
-          </div>
-        ) : null}
+          </span>
+          {!isBoxVariant && mode === 'admin' ? (
+            <span className={styles.menuSlot}>
+              {editableMeasurement && onEditMeasurement ? (
+                <RowActionMenu
+                  actions={[
+                    {
+                      action: 'correct-measurement',
+                      label: t('auditCorrectMeasurement'),
+                    },
+                  ]}
+                  ariaLabel={fillTemplate(t('auditRowActions'), {
+                    target: editableMeasurement.box_code,
+                  })}
+                  onAction={() => onEditMeasurement(editableMeasurement)}
+                />
+              ) : null}
+            </span>
+          ) : null}
+        </div>
       </article>
     </li>
   );
@@ -508,6 +628,7 @@ export function JournalDayStream({
   variant = 'journal',
   onEditMeasurement,
   onOpenBoxByCode,
+  search,
   t,
   timeZone,
 }: {
@@ -519,6 +640,7 @@ export function JournalDayStream({
   variant?: 'journal' | 'box';
   onEditMeasurement?: (measurement: MeasurementCorrectionHandle) => void;
   onOpenBoxByCode?: (code: string) => void;
+  search?: string;
   t: Translator;
   timeZone: string;
 }) {
@@ -549,6 +671,7 @@ export function JournalDayStream({
                 mode={mode}
                 onEditMeasurement={onEditMeasurement}
                 onOpenBoxByCode={onOpenBoxByCode}
+                search={search}
                 showComparisonDetails={showComparisonDetails}
                 t={t}
                 timeZone={timeZone}
