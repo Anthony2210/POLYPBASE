@@ -469,16 +469,25 @@ export default function BoxPage({
     isDesktopApp &&
     onInsertMovement != null &&
     activeOrganizationId === box.organization.id;
-  const missedEntryKinds: MissedEntryKind[] = [
-    ...(missedWeeks.length ? (['record'] as const) : []),
-    ...(canInsertMovement ? (['move'] as const) : []),
-  ];
+  // Shown once the weeks answer arrives, so the button does not turn from a
+  // direct movement into a menu under the pointer.
+  const missedEntryKinds: MissedEntryKind[] = missingWeeks
+    ? [
+        ...(missedWeeks.length ? (['record'] as const) : []),
+        ...(canInsertMovement ? (['move'] as const) : []),
+      ]
+    : [];
   const [missedEntry, setMissedEntry] = useState<{
     kind: MissedEntryKind;
     boxId: number;
     organizationId: number;
     /** The Mondays offered; every fillable week when opened from the button. */
     weeks: readonly string[];
+    /**
+     * The server's day when the dialog opened. Kept here so the refetch that
+     * follows a save, or another change, does not unmount the open dialog.
+     */
+    referenceDate: string | null;
     returnFocus: HTMLButtonElement;
   } | null>(null);
   const [missedEntrySaved, setMissedEntrySaved] = useState<{
@@ -497,6 +506,7 @@ export default function BoxPage({
       boxId: box.id,
       organizationId: box.organization.id,
       weeks,
+      referenceDate: missingWeeks?.reference_date ?? null,
       returnFocus,
     });
   }
@@ -1860,7 +1870,7 @@ export default function BoxPage({
         </div>
 
         {missedEntry?.kind === 'record' &&
-        missingWeeks &&
+        missedEntry.referenceDate &&
         'biological_measurements' in box &&
         missedEntry.boxId === box.id &&
         missedEntry.organizationId === box.organization.id ? (
@@ -1868,7 +1878,7 @@ export default function BoxPage({
             key={`${missedEntry.organizationId}:${missedEntry.boxId}`}
             box={box}
             weeks={missedEntry.weeks}
-            referenceDate={missingWeeks.reference_date}
+            referenceDate={missedEntry.referenceDate}
             isDesktop={isDesktopApp}
             onCreate={onCreateMeasurement}
             onRefresh={onRefreshMeasurementState}

@@ -3620,6 +3620,53 @@ describe('BoxPage missed entries', () => {
     }
   });
 
+  it('keeps the open record dialog while the missed weeks are read again', async () => {
+    let current: typeof answer | null = answer;
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    const weeks = vi
+      .spyOn(missingWeeksHook, 'useMissingMeasurementWeeks')
+      .mockImplementation((_boxId, enabled) => (enabled ? current : null));
+    try {
+      const box = detail(true);
+      const view = await renderBoxPageView({
+        box,
+        profile: withRole('admin'),
+        onInsertMovement: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: t('missedEntryAdd') }),
+      );
+      const polyps = within(
+        screen.getByRole('dialog', { name: t('missedRecordTitle') }),
+      ).getByRole('spinbutton', { name: t('polypCountLabel') });
+      await userEvent.type(polyps, '0');
+      // A save or another change reads the weeks again: null until it answers.
+      current = null;
+      view.refreshBox({ ...box } as BoxItem);
+      const dialog = screen.getByRole('dialog', {
+        name: t('missedRecordTitle'),
+      });
+      expect(
+        (
+          within(dialog).getByRole('spinbutton', {
+            name: t('polypCountLabel'),
+          }) as HTMLInputElement
+        ).value,
+      ).toBe('0');
+    } finally {
+      history.mockRestore();
+      weeks.mockRestore();
+    }
+  });
+
   it('a reader never loads or sees missed entries', async () => {
     const restore = spyHooks(answer);
     try {
