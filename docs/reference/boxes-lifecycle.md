@@ -244,6 +244,81 @@ transitions. The token is opaque and can advance more than once per transaction.
 The insertion, period split, and linked departure change are recorded in an
 immutable audit receipt; older audits are not updated.
 
+The Box detail's `can_insert_movement` says whether the signed-in user may
+insert a past movement into that box: `true` for an active institution Admin
+(or the platform superuser override), also on an inactive box, and `false` for
+other roles, an inactive account, and a merged or transferred box. It reuses
+`can_edit_box_details` with the active role already read for the detail, with
+no extra query. The service still checks the right under the box lock.
+
+### Adding a missed record or movement
+
+The box Details tab shows the weeks without a record as quiet grey rows at
+their place in time, from the server's
+[missing weeks](overview.md#missing-measurement-weeks-api) only: each run of
+consecutive weeks is one row with its date range ("{start} au {end}"), "Pas de
+relevé" for one week or "{count} semaines sans relevé", and "Ajouter" at the
+right. The browser never recomputes who may fill a week: a row appears for a
+week with `can_fill`, and an `admin_only` week only on desktop. The current
+week is left to the weekly record form. The rows follow the date order, take
+pagination slots, are not counted as shown records, and disappear while a
+search or any filter (event, author, year) is active.
+
+A reconstructed historical movement, known only between the records of two
+weeks, shows in the Details date column the range from the Monday of the first
+week to the Sunday of the last ("10 au 23 août 2026", across months and years
+too); no single day is invented. "Déplacement" carries a small grey "date
+estimée" with the route below it, in place of "Déplacement historique
+reconstruit". Screen readers still read the full "Réalisé entre les relevés
+des semaines …" sentence. Row order, the year filter and search are unchanged
+(search never read the date or that label). Day ranges, these and the
+missing weeks' alike, never widen the Date column: past its width they wrap
+between their two dates. The chart, exports and Emplacements are unchanged.
+
+"Ajouter" with a plus sits on the box page's tab line, at the right and outside
+the tablist, only while the Details tab is shown. Its menu offers "Relevé
+oublié" when a week can be filled and "Déplacement oublié" when
+`can_insert_movement` is true on desktop. With one choice it opens that dialog
+directly and its accessible name says which ("Ajouter un relevé", "Ajouter un
+déplacement"); with none it is absent. It appears with the missing weeks
+answer, so it does not change under the pointer. The filter row holds only the
+filters.
+
+Both dialogs are 520 px box dialogs (`--dialog-width-missed-entry`) with the
+box code under the title:
+
+- **Ajouter un relevé.** The row to fill sits between its newer and older
+  records, which show their date and counts in the data colours. The date is
+  limited to the chosen gap, or to every allowed week from the button, and never
+  after the server's day or before `entered_on`. Polyps and ephyrae are both
+  required: an empty count is refused and never sent as `0`, and `0` is saved
+  as `0`. Salinity stays empty unless typed (`null`). Estimates and observation
+  follow the weekly form. Server refusals show at their field: a filled week,
+  a future date, a date before creation, an inactive date and a week too old
+  at the date; a transferred box and a lost right for the whole form.
+- **Ajouter un déplacement.** Date, destination (active locations of the
+  institution, other than the box location at that date) and note. Compact
+  `StatusTimeline` bars "Avant" and "Après" follow the fields. After the last
+  movement of an active box the dialog says "La boîte sera maintenant dans
+  {location}." The save sends `expected_revision` from
+  `movement_history_revision`. When the server answers
+  `movement_same_destination_as_next`, the dialog becomes "Avancer le
+  déplacement ?": the next movement's date is struck out and "Avancer" sends
+  the existing correction (`PATCH` with the movement `revision` and the new
+  `date` only). "Annuler" returns to the form with the typed values.
+
+A lost answer rereads the box and compares it with what was sent: the dialog
+closes when the record (same day, counts, estimates, salinity, observation and,
+when known, the signed-in author), the inserted movement (day and destination)
+or the advanced date is there. Otherwise it keeps the typed values and says
+nothing was saved; a week filled by another record says the week now has one.
+It never sends a second write by itself. When that reread fails, the result
+stays unknown, even if a field is edited: Save and Avancer stay off until
+"Recharger" reads the box, which then settles the result the same way. A retry
+after a lost movement answer that wrote nothing resends the same request. A changed movement history rereads the box and asks to check the
+bars before saving again. After a save, the chart, Details, header, last record
+card and Journal tab follow the refreshed box.
+
 ## Removing a movement
 
 An institution Admin (or the platform superuser override) can remove a wrong

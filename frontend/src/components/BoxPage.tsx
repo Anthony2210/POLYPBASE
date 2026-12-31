@@ -71,6 +71,11 @@ import {
 } from '../utils/movementRemoval';
 import InactiveStatusRepairDialog from './InactiveStatusRepairDialog';
 import MovementRemovalDialog from './MovementRemovalDialog';
+import MissedMovementDialog from './MissedMovementDialog';
+import MissedRecordDialog from './MissedRecordDialog';
+import type { MissedEntryKind } from './BoxDetailsHistory';
+import { useMissingMeasurementWeeks } from '../hooks/useMissingMeasurementWeeks';
+import { fillableWeeks } from '../utils/missedEntries';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
 import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import type {
@@ -82,6 +87,7 @@ import type {
   BoxLineage,
   BoxMovement,
   BoxMovementCorrectionPayload,
+  BoxMovementInsertionPayload,
   BoxMovePayload,
   LineageGraph,
   PlannedWeekday,
@@ -159,6 +165,7 @@ export default function BoxPage({
   onRefreshMeasurementState,
   onCorrectMovement,
   onRefreshMovementState,
+  onInsertMovement,
   onReadRemovalBox,
   onMutateDnaValidation,
   onRefreshDnaValidation,
@@ -206,6 +213,11 @@ export default function BoxPage({
     payload: BoxMovementCorrectionPayload,
   ) => Promise<void>;
   onRefreshMovementState: (boxId: number) => Promise<BoxDetail>;
+  /** Records a past movement; absent where none is offered. */
+  onInsertMovement?: (
+    boxId: number,
+    payload: BoxMovementInsertionPayload,
+  ) => Promise<BoxDetail>;
   /** Reads the box after a removal of unknown result; a locations failure never holds it back. */
   onReadRemovalBox: (boxId: number) => Promise<BoxDetail>;
   onMutateDnaValidation: (
@@ -428,6 +440,100 @@ export default function BoxPage({
     activeOrganizationId === box.organization.id &&
     userHasAdminRole(profile, box.organization.id);
   const insightsSectionRef = useRef<HTMLElement>(null);
+  // Missed entries: the server says which weeks this user may fill and
+  // whether a past movement is allowed; a week older than the technician
+  // window and every past movement stay on desktop.
+  const boxRecordsKey =
+    box && 'biological_measurements' in box
+      ? box.biological_measurements
+      : null;
+  const boxMovementsKey = box && 'movements' in box ? box.movements : null;
+  const missingWeeksKey = useMemo(
+    () => ({ boxRecordsKey, boxMovementsKey }),
+    [boxRecordsKey, boxMovementsKey],
+  );
+  const missingWeeks = useMissingMeasurementWeeks(
+    box?.id,
+    box != null &&
+      'biological_measurements' in box &&
+      canWriteLabData &&
+      activeOrganizationId === box.organization.id &&
+      activeInsightTab === 'details',
+    missingWeeksKey,
+  );
+  const missedWeeks = fillableWeeks(missingWeeks, isDesktopApp);
+  const canInsertMovement =
+    box != null &&
+    'can_insert_movement' in box &&
+    box.can_insert_movement === true &&
+    isDesktopApp &&
+    onInsertMovement != null &&
+    activeOrganizationId === box.organization.id;
+  // Shown once the weeks answer arrives, so the button does not turn from a
+  // direct movement into a menu under the pointer.
+  const missedEntryKinds: MissedEntryKind[] = missingWeeks
+    ? [
+        ...(missedWeeks.length ? (['record'] as const) : []),
+        ...(canInsertMovement ? (['move'] as const) : []),
+      ]
+    : [];
+  const [missedEntry, setMissedEntry] = useState<{
+    kind: MissedEntryKind;
+    boxId: number;
+    organizationId: number;
+    /** The Mondays offered; every fillable week when opened from the button. */
+    weeks: readonly string[];
+    /**
+     * The server's day when the dialog opened. Kept here so the refetch that
+     * follows a save, or another change, does not unmount the open dialog.
+     */
+    referenceDate: string | null;
+    returnFocus: HTMLButtonElement;
+  } | null>(null);
+  const [missedEntrySaved, setMissedEntrySaved] = useState<{
+    boxId: number;
+    key: 'missedRecordSaved' | 'missedMovementSaved' | 'missedMovementAdvanced';
+  } | null>(null);
+  function openMissedEntry(
+    kind: MissedEntryKind,
+    weeks: readonly string[],
+    returnFocus: HTMLButtonElement,
+  ) {
+    if (!box) return;
+    setMissedEntrySaved(null);
+    setMissedEntry({
+      kind,
+      boxId: box.id,
+      organizationId: box.organization.id,
+      weeks,
+      referenceDate: missingWeeks?.reference_date ?? null,
+      returnFocus,
+    });
+  }
+  function closeMissedEntry(saved: boolean) {
+    const request = missedEntry;
+    setMissedEntry(null);
+    if (!request) return;
+    requestAnimationFrame(() => {
+      // A filled gap leaves the list with its button: focus the Details tab.
+      const target =
+        !saved && request.returnFocus.isConnected
+          ? request.returnFocus
+          : insightsSectionRef.current?.querySelector<HTMLElement>(
+              '[role="tab"][aria-selected="true"]',
+            );
+      target?.focus();
+    });
+  }
+  function completeMissedEntry(
+    key: 'missedRecordSaved' | 'missedMovementSaved' | 'missedMovementAdvanced',
+  ) {
+    if (!box) return;
+    setMissedEntrySaved({ boxId: box.id, key });
+    setModificationsRefreshToken((value) => value + 1);
+    setRepairRefreshToken((value) => value + 1);
+    closeMissedEntry(true);
+  }
   const canCreateMeasurement =
     box && 'can_create_measurement' in box ? box.can_create_measurement : false;
   const isBoxActive = box?.status === 'active';
@@ -1661,6 +1767,11 @@ export default function BoxPage({
             <p className="sr-only" role="status">
               {removalSaved === box.id ? t('movementRemovalDone') : ''}
             </p>
+            <p className="sr-only" role="status">
+              {missedEntrySaved?.boxId === box.id
+                ? t(missedEntrySaved.key)
+                : ''}
+            </p>
             <Suspense
               fallback={<LoadingState label={t('loading')} shape="chart" />}
             >
@@ -1728,6 +1839,26 @@ export default function BoxPage({
                       }
                     : undefined
                 }
+                missedWeeks={missedWeeks}
+                onAddMissedRecord={
+                  missedWeeks.length
+                    ? (weeks, returnFocus) =>
+                        openMissedEntry('record', weeks, returnFocus)
+                    : undefined
+                }
+                missedEntryKinds={missedEntryKinds}
+                onAddMissedEntry={
+                  missedEntryKinds.length
+                    ? (kind, returnFocus) =>
+                        openMissedEntry(
+                          kind,
+                          kind === 'record'
+                            ? missedWeeks.map((week) => week.week_start)
+                            : [],
+                          returnFocus,
+                        )
+                    : undefined
+                }
                 onLoadLineageGraph={handleLoadLineageGraph}
                 onOpenZone={onOpenZone}
                 onSelectBox={onOpenBox}
@@ -1737,6 +1868,56 @@ export default function BoxPage({
             </Suspense>
           </section>
         </div>
+
+        {missedEntry?.kind === 'record' &&
+        missedEntry.referenceDate &&
+        'biological_measurements' in box &&
+        missedEntry.boxId === box.id &&
+        missedEntry.organizationId === box.organization.id ? (
+          <MissedRecordDialog
+            key={`${missedEntry.organizationId}:${missedEntry.boxId}`}
+            box={box}
+            weeks={missedEntry.weeks}
+            referenceDate={missedEntry.referenceDate}
+            isDesktop={isDesktopApp}
+            authorEmail={profile?.email ?? null}
+            onCreate={onCreateMeasurement}
+            onRefresh={onRefreshMeasurementState}
+            isOperationCurrent={() =>
+              operationLifetimeRef.current && isOperationCurrent()
+            }
+            onSaved={() => completeMissedEntry('missedRecordSaved')}
+            onClose={() => closeMissedEntry(false)}
+            t={t}
+          />
+        ) : null}
+
+        {missedEntry?.kind === 'move' &&
+        canInsertMovement &&
+        'movements' in box &&
+        missedEntry.boxId === box.id &&
+        missedEntry.organizationId === box.organization.id ? (
+          <MissedMovementDialog
+            key={`${missedEntry.organizationId}:${missedEntry.boxId}`}
+            box={box}
+            zones={zones}
+            onInsert={onInsertMovement}
+            onCorrect={onCorrectMovement}
+            onRefresh={onRefreshMovementState}
+            isOperationCurrent={() =>
+              operationLifetimeRef.current && isOperationCurrent()
+            }
+            onSaved={(outcome) =>
+              completeMissedEntry(
+                outcome === 'advanced'
+                  ? 'missedMovementAdvanced'
+                  : 'missedMovementSaved',
+              )
+            }
+            onClose={() => closeMissedEntry(false)}
+            t={t}
+          />
+        ) : null}
 
         {repairRequest &&
         canRepairInactiveStatus &&

@@ -45,6 +45,19 @@ WRITABLE_ROLES = frozenset(
 )
 
 
+def week_needs_admin(*, week_start, today):
+    """Whether only an Admin may fill this ISO week: it is older than the
+    technician catch-up window (the current and previous ISO weeks).
+
+    The interface reads this to offer such weeks to Admins on desktop only;
+    the measurement write rules stay the authority.
+    """
+    min_technician_week = BiologicalMeasurement.week_start_for(today) - timedelta(
+        weeks=1
+    )
+    return week_start < min_technician_week
+
+
 def evaluate_week_fillability(
     *,
     box,
@@ -77,12 +90,8 @@ def evaluate_week_fillability(
         return False, "in_future"
     if box.entered_on is not None and latest_valid_day < box.entered_on:
         return False, "before_creation"
-    min_technician_week = BiologicalMeasurement.week_start_for(today) - timedelta(
-        weeks=1
-    )
-    if (
-        role == OrganizationMembership.Role.LAB_TECHNICIAN
-        and week_start < min_technician_week
+    if role == OrganizationMembership.Role.LAB_TECHNICIAN and week_needs_admin(
+        week_start=week_start, today=today
     ):
         return False, "too_old_for_technician"
     if has_measurement:
@@ -239,6 +248,7 @@ def _box_missing_measurement_weeks(*, box, user, today=None, tz=None):
         "has_bonus_record": current_week_start in bonus_weeks,
         "can_fill": current_can_fill,
         "cannot_fill_reason": current_reason,
+        "admin_only": False,
     }
 
     missing_weeks = []
@@ -284,6 +294,9 @@ def _box_missing_measurement_weeks(*, box, user, today=None, tz=None):
                             "has_bonus_record": week_start in bonus_weeks,
                             "can_fill": can_fill,
                             "cannot_fill_reason": reason,
+                            "admin_only": week_needs_admin(
+                                week_start=week_start, today=today
+                            ),
                         }
                     )
             week_start -= timedelta(weeks=1)

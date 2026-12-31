@@ -101,6 +101,7 @@ function harness({ path = '/', organizationId = 1 } = {}) {
     window: { location: browser.location, history: browser.history },
     setIsOrganizationMenuOpen() {},
     setNeedsOrganizationChoice() {},
+    setIsPhoneQrOpen() {},
     setIsCreateBoxOpen() {},
     setAdminBoxStrainId() {},
     setStoredInterfaceLanguage() {},
@@ -161,10 +162,11 @@ function harness({ path = '/', organizationId = 1 } = {}) {
         boxDetails: { ...current.boxDetails, [detail.id]: detail },
       };
     },
-    apiGet(url) {
+    apiGet(url, options) {
       const request = {
         ...deferred(),
         url,
+        signal: options?.signal,
         organizationId: state.contextId ?? context.activeOrganizationId,
       };
       requests.push(request);
@@ -224,8 +226,8 @@ function harness({ path = '/', organizationId = 1 } = {}) {
   };
 }
 
-const pages = (items, next = null) => ({
-  count: items.length,
+const pages = (items, next = null, count = items.length) => ({
+  count,
   next,
   previous: null,
   results: items,
@@ -303,19 +305,15 @@ test('only list-dependent routes and interactions ask for the complete Box list'
     h.context.needsFullBoxCollection({
       activeTab: 'pilotage',
       isBoxRoute: false,
-      hasSearch: false,
+
       isAdminAvailable: true,
       ...override,
     });
   for (const tab of ['overview', 'exports', 'profile'])
     assert.equal(need({ activeTab: tab }), false, tab);
-  assert.equal(need(), false, 'Pilotage home and recent boxes');
-  assert.equal(
-    need({ isBoxRoute: true, hasSearch: true }),
-    false,
-    'a direct Box sheet',
-  );
-  assert.equal(need({ hasSearch: true }), true, 'a Pilotage search');
+  assert.equal(need(), true, 'Pilotage home, even without a query');
+  assert.equal(need({ isBoxRoute: true }), false, 'a direct Box sheet');
+  assert.equal(need({ isSpeciesRoute: true }), false, 'a species detail');
   assert.equal(need({ activeTab: 'zones' }), false, 'zone counts');
   assert.equal(
     need({ activeTab: 'zones', zoneBoxes: true }),
@@ -616,6 +614,7 @@ test('a full list requested for one organization cannot reach the next one', asy
   assert.equal(h.requests.length, 1);
 
   const selection = h.context.chooseOrganization(2);
+  assert.equal(h.requests[0].signal.aborted, true);
   assert.equal(
     h.state.collection.status,
     'idle',
@@ -691,17 +690,22 @@ test('the next organization can load its own list after the switch', async () =>
 
 // --- 5. A route that needs the list can still load it ----------------------------------------
 
-test('the full list is read page by page, once, and merged into the known boxes', async () => {
+test('arrival preloads once, focus joins it, and pages publish under a three-request limit', async () => {
   const h = harness();
   h.state.data.boxes = [box(5, { note: 'known from a detail' })];
   h.render();
-  const first = h.context.requestBoxCollection();
-  const second = h.context.requestBoxCollection();
+  h.context.needsBoxCollection = true;
+  h.context.error = null;
+  h.run(effectCall('Leaving the routes that need the list'));
   assert.equal(
     h.requests.length,
     1,
-    'concurrent callers share one request chain',
+    'arrival without search or focus starts loading',
   );
+  const first = h.context.requestBoxCollection();
+  const second = h.context.requestBoxCollection();
+  assert.equal(first, second, 'concurrent callers share one request');
+  assert.equal(h.requests.length, 1);
   assert.equal(h.requests[0].url, '/api/boxes/?limit=100');
   assert.equal(h.state.collection.status, 'loading');
 
@@ -709,20 +713,39 @@ test('the full list is read page by page, once, and merged into the known boxes'
     pages(
       [box(1), box(2)],
       'https://polypbase.test/api/boxes/?limit=100&offset=100',
+      401,
     ),
   );
   await tick();
-  assert.equal(h.requests.length, 2);
-  h.requests[1].resolve(pages([box(3), box(5)]));
+  assert.equal(h.requests.length, 4);
+  assert.deepEqual(
+    Array.from(h.state.collection.partialBoxes, (item) => item.id),
+    [1, 2],
+  );
+  h.requests[3].resolve(pages([box(5)]));
+  await tick();
+  assert.match(h.requests[4].url, /offset=400$/);
+  assert.deepEqual(
+    Array.from(h.state.collection.partialBoxes, (item) => item.id),
+    [1, 2, 5],
+  );
+  assert.deepEqual(
+    h.state.data.boxes.map((item) => item.id),
+    [5],
+    'non-search consumers still see only known boxes',
+  );
+  h.requests[2].resolve(pages([box(3)]));
+  h.requests[4].resolve(pages([box(5)]));
+  h.requests[1].resolve(pages([box(3)]));
   await Promise.all([first, second]);
   assert.deepEqual(
     Array.from(h.state.data.boxes.map((item) => item.id)),
     [1, 2, 3, 5],
   );
   assert.equal(h.state.collection.status, 'ready');
-  assert.equal(h.requests.length, 2);
+  assert.equal(h.requests.length, 5);
   await h.context.requestBoxCollection();
-  assert.equal(h.requests.length, 2, 'a fresh list is not reloaded');
+  assert.equal(h.requests.length, 5, 'a fresh list is not reloaded');
 });
 
 test('a box changed while the list loads is not overwritten by the older snapshot', async () => {
@@ -829,11 +852,13 @@ test('a deferred collection publication is rejected after a newer refresh starts
 
 // --- 8. A failed list stays local ------------------------------------------------------------
 
-test('a failed full list leaves an error state for its routes only, and can be retried', async () => {
+test('a failed page aborts sibling pages, leaves a local error, and can be retried', async () => {
   const h = harness();
   h.render();
   const loading = h.context.requestBoxCollection();
-  h.requests[0].reject(new Error('boxes unavailable'));
+  h.requests[0].resolve(pages([box(1)], null, 300));
+  await tick();
+  h.requests[1].reject(new Error('boxes unavailable'));
   await loading;
   assert.equal(h.state.collection.status, 'error');
   assert.equal(h.state.error, null, 'no application-wide error is raised');
@@ -841,13 +866,38 @@ test('a failed full list leaves an error state for its routes only, and can be r
   assert.equal(h.errors.length, 0);
 
   await h.context.requestBoxCollection();
-  assert.equal(h.requests.length, 1, 'no automatic retry loop');
+  assert.equal(h.requests.length, 3, 'no automatic retry loop');
+  assert.equal(h.requests[2].signal.aborted, true);
+  assert.equal(h.state.collection.partialBoxes, undefined);
   const retry = h.context.requestBoxCollection({ retry: true });
-  assert.equal(h.requests.length, 2);
+  assert.equal(h.requests.length, 4);
   assert.equal(h.state.collection.status, 'loading');
-  h.requests[1].resolve(pages([box(1)]));
+  h.requests[3].resolve(pages([box(1)]));
+  h.requests[2].resolve(pages([box(5)]));
   await retry;
   assert.equal(h.state.collection.status, 'ready');
+});
+
+test('expiry aborts the collection and discards known and partial boxes', async () => {
+  const h = harness();
+  h.state.data.boxes = [box(8)];
+  h.render();
+  const loading = h.context.requestBoxCollection();
+  h.requests[0].resolve(pages([box(1)], null, 300));
+  await tick();
+  h.requests[1].reject(
+    Object.assign(new h.context.ApiError('forbidden'), { status: 403 }),
+  );
+  await tick();
+  assert.equal(h.requests[2].signal.aborted, true);
+  const applicationError = { requiresAuthentication: true };
+  h.errors[0].resolve(applicationError);
+  await loading;
+  h.requests[2].resolve(pages([box(3)]));
+  assert.equal(h.state.error, applicationError);
+  assert.equal(h.state.collection.status, 'idle');
+  assert.equal(h.state.collection.partialBoxes, undefined);
+  assert.equal(h.state.data.boxes.length, 0);
 });
 
 test('a failed background refresh keeps the list that was already loaded', async () => {
@@ -973,7 +1023,7 @@ function pilotageContext(search, boxCollectionStatus) {
   return { nodes: view.nodes, resolved, selected: view.selected };
 }
 
-test('search shows a loading or retry state, never partial results, until the list is complete', () => {
+test('an incomplete search without matches shows progress, never an empty result', () => {
   for (const status of ['idle', 'loading', 'error']) {
     const view = pilotageContext('aur', status);
     assert.equal(
@@ -981,10 +1031,17 @@ test('search shows a loading or retry state, never partial results, until the li
       false,
       status,
     );
-    assert.equal(
-      view.nodes.find((node) => node.type === 'BoxSearchStatus').props.status,
-      status,
-    );
+    if (status === 'error')
+      assert.equal(
+        view.nodes.find((node) => node.type === 'BoxSearchStatus').props.status,
+        'error',
+      );
+    else
+      assert.equal(
+        view.nodes.find((node) => node.type === 'SearchField').props
+          .progressLabel,
+        'loading',
+      );
   }
   const ready = pilotageContext('aur', 'ready');
   assert.ok(ready.nodes.some((node) => node.type === 'SuggestionList'));

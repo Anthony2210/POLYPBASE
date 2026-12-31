@@ -131,6 +131,7 @@ function MovementCorrectionState({
   const returnFocus = useRef<HTMLButtonElement>();
   const dateInputRef = useRef<HTMLInputElement>(null);
   const notesInputRef = useRef<HTMLTextAreaElement>(null);
+  const destinationInputRef = useRef<HTMLSelectElement>(null);
   const focusOnOpen = useRef(false);
   const { dialogRef } = useDialogFocusTrap<HTMLElement>({
     isOpen: Boolean(draft),
@@ -256,7 +257,15 @@ function MovementCorrectionState({
   useEffect(() => {
     if (!draft || !focusOnOpen.current) return;
     focusOnOpen.current = false;
-    const input = draft.capabilities.date ? dateInputRef : notesInputRef;
+    // A filled date never takes the first focus: the browser would select
+    // its day as if it were wrong.
+    const input = !draft.capabilities.date
+      ? notesInputRef
+      : !draft.day
+        ? dateInputRef
+        : draft.capabilities.destination
+          ? destinationInputRef
+          : notesInputRef;
     input.current?.focus();
   }, [draft]);
 
@@ -572,6 +581,7 @@ function MovementCorrectionState({
                     {t('movementDestination')}
                     <select
                       id={`${id}-destination`}
+                      ref={destinationInputRef}
                       value={draft.destination}
                       required
                       onChange={(event) =>

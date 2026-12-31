@@ -273,6 +273,7 @@ export function installAppRouting(context, evaluate, organization = 1) {
   for (const [name, value] of Object.entries(boxCollectionExports)) {
     if (!(name in context)) context[name] = value;
   }
+  context.AbortController ??= AbortController;
   context.boxCollectionRef ??= { current: context.IDLE_BOX_COLLECTION };
   context.boxCollectionRequestRef ??= { current: null };
   context.boxCollectionRevisionRef ??= { current: 0 };

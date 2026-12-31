@@ -51,7 +51,7 @@
     border-block-start: 1px solid var(--color-line-soft);
   }
 
-  .row[data-kind]:not([data-kind="record"]),
+  .row[data-kind]:not([data-kind="record"], [data-kind="gap"]),
   .heading {
     background: var(--color-surface-subtle);
   }
@@ -98,6 +98,40 @@
 
   .phoneEvent {
     display: none;
+  }
+
+  /* A day range adds nothing to the Date column's width: it takes the
+     column as it is and wraps between its two dates. */
+  .range {
+    display: block;
+    contain: inline-size;
+  }
+
+  .rangeDay {
+    white-space: nowrap;
+  }
+
+  /* "date estimée": small and grey after the event word. */
+  .estimate {
+    margin-inline-start: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-076);
+    font-weight: var(--font-weight-regular);
+  }
+
+  /* A missing week is quiet: grey text on the plain row. */
+  .row[data-kind="gap"] {
+    color: var(--color-muted);
+  }
+
+  .gapLabel {
+    grid-column: 2 / span 4;
+  }
+
+  .gapAction {
+    display: flex;
+    grid-column: 6 / span 2;
+    justify-content: end;
   }
 
   .summaryDetails {
@@ -218,6 +252,12 @@
   }
   .history[data-layout="phone"] .summary {
     grid-area: 3 / 1 / auto / -1;
+  }
+  .history[data-layout="phone"] .gapLabel {
+    grid-area: 2 / 1 / auto / 4;
+  }
+  .history[data-layout="phone"] .gapAction {
+    grid-area: 1 / 4 / span 2;
   }
 
   .history[data-layout="phone"] .summaryEvent {

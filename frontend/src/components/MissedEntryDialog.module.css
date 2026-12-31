@@ -1,0 +1,157 @@
+@layer components {
+  /* The shared box dialog shell keeps its heading, close button and text
+     sizes; the width and the content below are the missed entry dialogs'. */
+  .dialog {
+    --box-dialog-width: var(--dialog-width-missed-entry);
+
+    container: missed-entry / inline-size;
+  }
+
+  .code {
+    margin: var(--space-half) 0 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-090);
+  }
+
+  .timelines {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .fields {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .field,
+  .fields > label {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .label,
+  .fields > label {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .fields :global(.inline-error) {
+    margin: 0;
+    font-size: var(--font-size-ui-090);
+    font-weight: var(--font-weight-regular);
+  }
+
+  /* Two fields side by side, aligned on their top edge so an error under
+     one never moves the other. */
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  /* The record to fill between its two neighbours, one column per value. */
+  .entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-width: 0;
+  }
+
+  .entry > :global(.inline-error) {
+    grid-column: 1 / -1;
+  }
+
+  .neighbour {
+    display: contents;
+  }
+
+  .neighbour > span {
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .neighbourDate {
+    color: var(--color-muted);
+  }
+
+  .polyps {
+    color: var(--color-data-polyps);
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  .ephyrae {
+    color: var(--color-data-ephyrae-text);
+    font-weight: var(--font-weight-bold-strong);
+  }
+
+  .estimates {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .estimates > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-block-size: var(--control-height-base);
+  }
+
+  .estimates legend {
+    padding: 0;
+    margin-block-end: var(--space-2);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .note {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-090);
+  }
+
+  /* One full-width track: on phones the shared rule shares the row
+     between the buttons. */
+  .dialog:global(.box-dialog) .footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    font-size: var(--font-size-ui-090);
+  }
+
+  .message p {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  @container missed-entry (width < 22rem) {
+    .pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

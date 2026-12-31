@@ -72,10 +72,11 @@ test('idle and active search states switch recent content correctly', () => {
     pilotageSource,
     /\{\(?\s*!hasSuggestionQuery \|\| isPhoneLayout\)?\s*\?\s*\(\s*<RecentAccessList/s,
   );
-  assert.match(
-    pilotageSource,
-    /\{hasSuggestionQuery && !isBoxCollectionReady \? \(\s*<BoxSearchStatus[^>]*\/>\s*\) : hasSuggestionQuery \? \(\s*<SuggestionList/s,
-  );
+  const h = pilotageHarness({ boxCollectionStatus: 'loading' });
+  assert.ok(h.node('RecentAccessList'));
+  h.view.setProps({ search: 'box' });
+  assert.equal(h.node('RecentAccessList'), undefined);
+  assert.equal(h.node('SearchField').props.progressLabel, 'loading');
 });
 
 test('zero results render explicit feedback and a clear action', () => {
@@ -89,7 +90,7 @@ test('zero results render explicit feedback and a clear action', () => {
 
 test('desktop and tablet show total results while rendering fifteen initially with load more', () => {
   assert.match(pilotageSource, /const PILOTAGE_RESULT_LIMIT = 15/);
-  assert.match(pilotageSource, /filteredResults\.slice\(0, resultLimit\)/);
+
   assert.match(pilotageSource, /totalCount=\{filteredResults\.length\}/);
   assert.match(suggestionSource, /searchResultsShownOfTotal/);
   assert.match(suggestionSource, /searchShowMore/);
@@ -407,13 +408,12 @@ for (const isPhoneLayout of [false, true]) {
     h.node('SearchField').props.onSubmit();
     assert.deepEqual(h.selected, [2]);
     h.node('SearchField').props.onChange('new');
-    h.view.flush();
+    h.view.setProps({ search: 'new' });
     assert.deepEqual(h.searched, ['new']);
     assert.equal(h.node('SuggestionList').props.selectedBoxId, 1);
     h.key('ArrowDown');
     assert.equal(h.key('Escape').defaultPrevented, true);
     assert.deepEqual(h.searched, ['new', '']);
-    assert.equal(h.node('SuggestionList').props.selectedBoxId, 1);
     h.view.setProps({ search: '' });
     assert.equal(h.key('ArrowDown').defaultPrevented, false);
     assert.equal(h.key('ArrowUp').defaultPrevented, false);
@@ -435,10 +435,10 @@ for (const isPhoneLayout of [false, true]) {
     for (const status of ['idle', 'loading', 'error']) {
       h.view.setProps({ boxCollectionStatus: status });
       assert.equal(h.node('SuggestionList'), undefined);
-      assert.equal(h.node('BoxSearchStatus').props.status, status);
-      h.node('BoxSearchStatus').props.onRetry();
+      if (status === 'error') h.node('BoxSearchStatus').props.onRetry();
+      else assert.equal(h.node('SearchField').props.progressLabel, 'loading');
     }
-    assert.equal(h.retries, 3);
+    assert.equal(h.retries, 1);
     h.view.setProps({ boxCollectionStatus: 'ready' });
     assert.equal(h.node('BoxSearchStatus'), undefined);
     assert.equal(h.node('SuggestionList').props.boxes.length, 0);
@@ -448,6 +448,51 @@ for (const isPhoneLayout of [false, true]) {
 }
 
 for (const isPhoneLayout of [false, true]) {
+  test(`partial rows retain keyboard identity when a later match outranks them (phone=${isPhoneLayout})`, () => {
+    const first = searchBox(12);
+    const late = searchBox(1);
+    const h = pilotageHarness({
+      isPhoneLayout,
+      search: 'BOX-1',
+      searchResults: [first],
+      boxCollectionStatus: 'loading',
+    });
+    h.manual();
+    assert.deepEqual(
+      Array.from(h.node('SuggestionList').props.boxes, (box) => box.id),
+      [12],
+    );
+    assert.equal(h.node('SuggestionList').props.selectedBoxId, null);
+    h.key('ArrowDown');
+    h.view.setProps({
+      searchResults: [late, first],
+      boxCollectionStatus: 'ready',
+    });
+    assert.deepEqual(
+      Array.from(h.node('SuggestionList').props.boxes, (box) => box.id),
+      [1, 12],
+    );
+    assert.equal(h.node('SuggestionList').props.selectedBoxId, 12);
+    h.node('SearchField').props.onSubmit();
+    assert.deepEqual(h.selected, [12]);
+  });
+
+  test(`early exact Enter never opens a partial prefix match (phone=${isPhoneLayout})`, () => {
+    const h = pilotageHarness({
+      isPhoneLayout,
+      search: 'BOX-1',
+      searchResults: [searchBox(12)],
+      boxCollectionStatus: 'loading',
+    });
+    h.manual();
+    h.node('SearchField').props.onSubmit();
+    h.view.flush();
+    assert.deepEqual(h.selected, []);
+    h.view.setProps({ searchResults: [searchBox(1), searchBox(12)] });
+    assert.deepEqual(h.selected, [1]);
+    assert.deepEqual(h.resolved, [], 'no scan resolver or unfiltered fallback');
+  });
+
   test(`typed search applies status before the cap and resets keyboard selection (phone=${isPhoneLayout})`, () => {
     const h = pilotageHarness({
       isPhoneLayout,

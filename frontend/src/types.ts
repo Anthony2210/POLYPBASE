@@ -519,6 +519,10 @@ export type BoxDetail = BoxItem & {
   readonly can_edit_details?: boolean;
   // False for a box created by a transplant: its entry date is the transplant date.
   readonly can_edit_entered_on?: boolean;
+  // Whether POST /api/boxes/<id>/movements/ (past insertion) accepts this actor.
+  readonly can_insert_movement?: boolean;
+  // Opaque token a past insertion sends back as expected_revision.
+  readonly movement_history_revision?: number;
   created_on: string;
   volume_liters: string | null;
   stop_reason: string;
@@ -562,6 +566,14 @@ export type BoxMovementKind =
   | 'qualification'
   | 'reactivation'
   | 'unclassified';
+
+/** A past movement, date only: the server stores it at noon Europe/Paris. */
+export type BoxMovementInsertionPayload = {
+  date: string;
+  to_thermal_zone_id: number;
+  expected_revision: number;
+  notes: string;
+};
 
 export type BoxMovementCorrectionPayload = {
   expected_revision: number;

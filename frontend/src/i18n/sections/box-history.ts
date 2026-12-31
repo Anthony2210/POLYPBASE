@@ -19,6 +19,11 @@ export const boxHistory = {
     en: 'Deactivation',
     ja: '無効化',
   },
+  historyEstimatedDate: {
+    fr: 'date estimée',
+    en: 'estimated date',
+    ja: '推定日',
+  },
   historyFailed: {
     fr: 'Historique unifié indisponible. Les relevés restent visibles, mais les événements du graphique sont incomplets. Réessayez le chargement.',
     en: 'Unified history unavailable. Records remain visible, but chart events are incomplete. Retry loading.',
