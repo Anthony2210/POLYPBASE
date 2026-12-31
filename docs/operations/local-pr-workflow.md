@@ -42,6 +42,21 @@ rule applies to all of them at once.
   head: an older green run does not count while a newer run (for example one
   started by a PR description edit) is still queued or in progress, and a newer
   failure fails the wait.
+- Use `Show-PrStatus` for a single read-only view of `main` (short SHA and CI
+  state), every open PR, and local worktrees that need attention. It runs
+  `git fetch` without `--prune` and never modifies branches, files, or PRs.
+  Open PRs are listed with short French labels in priority order (red or
+  conflicting, running, unknown or none, green, then Dependabot PRs grouped at
+  the end), reusing `Get-PrCheckContexts` and `Get-PrCheckState` so a cancelled
+  run followed by a newer run is not shown as a failure. Red CI lines name the
+  failed jobs, and any `Do not merge before #N` note in a PR description is
+  surfaced. Local worktrees are listed only when they have uncommitted files,
+  unpushed commits, a branch without an open PR, a detached `HEAD`, or an
+  unreadable checkout, showing counts and branch names only. Pass `-Copy` to
+  put the same plain-text summary in the clipboard without colors or local
+  paths. If GitHub is unreachable, `gh` is signed out, or one worktree is
+  unreadable, it prints a clear message, reports unknown states as `inconnu`
+  (never green), and still shows the remaining sections.
 
 ## Merge and clean up
 
