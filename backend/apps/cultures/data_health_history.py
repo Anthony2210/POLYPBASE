@@ -12,6 +12,8 @@ legacy part of a movement check is reported as a warning; classified rows stay
 errors.
 """
 
+from datetime import datetime
+
 from django.db import connection
 from django.db.models import (
     Count,
@@ -33,7 +35,10 @@ from apps.audit.models import AuditLog
 from apps.measurements.models import BiologicalMeasurement, ProbeLocationAssignment
 
 from .data_health import ERROR, WARNING, _FAR_FUTURE, _boxes, _finish, _ids
-from .historical_location_transitions import project_historical_transitions
+from .historical_location_transitions import (
+    _zones_by_temperature,
+    project_historical_transitions,
+)
 from .inactive_status_receipts import (
     EVENT as STATUS_REPAIR_EVENT,
     effective_status_audits,
@@ -46,6 +51,11 @@ from .models import (
     ParisMovementWeekStart,
     ReconstructedBoxMovement,
     ReconstructedMovementImport,
+)
+from .movement_removal_history import (
+    RECONSTRUCTED_CORRECTION_EVENT,
+    RECONSTRUCTED_REMOVAL_EVENT,
+    RECONSTRUCTED_UNDO_EVENT,
 )
 
 WEEK_CANDIDATE_KINDS = (BoxMovement.Kind.ORDINARY, BoxMovement.Kind.UNCLASSIFIED)
@@ -430,6 +440,63 @@ def _reconstructed_drift_snapshot(transition):
     }
 
 
+def _source_period_state(snapshot):
+    if snapshot is None:
+        return None
+    return (
+        snapshot["box_id"],
+        snapshot["thermal_zone"]["id"],
+        datetime.fromisoformat(snapshot["starts_at"]),
+    )
+
+
+def _source_period_overrides(organization_id):
+    """Reverse only active receipt changes to inputs of the historical zone map."""
+    receipts = AuditLog.objects.filter(
+        organization_id=organization_id,
+        object_type="box",
+        metadata__event__in=(
+            RECONSTRUCTED_CORRECTION_EVENT,
+            RECONSTRUCTED_REMOVAL_EVENT,
+            RECONSTRUCTED_UNDO_EVENT,
+        ),
+    ).order_by("-pk")
+    undone_ids = set()
+    changes = []
+    for receipt_id, metadata in receipts.values_list("pk", "metadata"):
+        if metadata["event"] == RECONSTRUCTED_UNDO_EVENT:
+            undone_ids.add(metadata.get("undone_receipt_id"))
+        elif receipt_id not in undone_ids:
+            for change in metadata.get("period_changes", []):
+                before = _source_period_state(change["before"])
+                after = _source_period_state(change["after"])
+                if before != after:
+                    changes.append((change["period_id"], before, after))
+    if not changes:
+        return {}
+
+    box_ids = set(
+        _boxes(organization_id)
+        .filter(pk__in={before[0] for _, before, _ in changes})
+        .values_list("pk", flat=True)
+    )
+    live = {
+        period_id: (box_id, zone_id, starts_at)
+        for period_id, box_id, zone_id, starts_at in BoxLocation.objects.filter(
+            box__organization_id=organization_id,
+            pk__in={period_id for period_id, _, _ in changes},
+        ).values_list("pk", "box_id", "thermal_zone_id", "starts_at")
+    }
+    overrides = {}
+    for period_id, before, after in changes:
+        # A later source change wins unless the mapping inputs still match the
+        # receipt's after-state. Walk newest first to unwind successive edits.
+        current = overrides.get(period_id, live.get(period_id))
+        if before[0] in box_ids and current == after:
+            overrides[period_id] = before
+    return {period_id: state[1:] for period_id, state in overrides.items()}
+
+
 def check_reconstructed_movement_source_drift(*, organization_id, example_limit):
     """Warn when stored transitions differ from a fresh live projection after import.
 
@@ -455,9 +522,17 @@ def check_reconstructed_movement_source_drift(*, organization_id, example_limit)
     for org_id in imported_orgs:
         stored = stored_by_org.get(org_id, {})
         edited_boxes = edited_boxes_by_org.get(org_id, set())
+        period_overrides = _source_period_overrides(org_id)
+        zone_map = (
+            _zones_by_temperature(org_id, period_overrides=period_overrides)
+            if period_overrides
+            else None
+        )
         projected = {
             row["id"]: row
-            for row in project_historical_transitions(organization_id=org_id)
+            for row in project_historical_transitions(
+                organization_id=org_id, zones_by_temperature=zone_map
+            )
         }
         for key in sorted(set(stored) | set(projected)):
             stored_row = stored.get(key)

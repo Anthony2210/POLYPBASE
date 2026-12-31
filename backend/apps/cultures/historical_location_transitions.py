@@ -229,30 +229,37 @@ def _observation_payload(observation):
     }
 
 
-def _zones_by_temperature(organization_id, zones=None):
+def _zones_by_temperature(organization_id, zones=None, *, period_overrides=None):
     """Map setpoints to zones with pre-cutoff location periods in this institution."""
+    cutoff = _monday_instant(HISTORICAL_CUTOFF)
     historical_periods = BoxLocation.objects.filter(
-        box__organization_id=organization_id,
-        thermal_zone_id=OuterRef("pk"),
-        starts_at__lt=_monday_instant(HISTORICAL_CUTOFF),
+        box__organization_id=organization_id, starts_at__lt=cutoff
     )
+    restored_zone_ids = set()
+    if period_overrides:
+        historical_periods = historical_periods.exclude(pk__in=period_overrides)
+        restored_zone_ids = {
+            zone_id
+            for zone_id, starts_at in period_overrides.values()
+            if starts_at < cutoff
+        }
     if zones is None:
         zones = list(
             ThermalZone.objects.filter(
                 organization_id=organization_id, target_temperature_c__isnull=False
             )
-            .annotate(has_historical_period=Exists(historical_periods))
+            .annotate(
+                has_historical_period=Exists(
+                    historical_periods.filter(thermal_zone_id=OuterRef("pk"))
+                )
+            )
             .order_by("pk")
             .values("id", "name", "target_temperature_c", "has_historical_period")
         )
         historical_zone_ids = None
     else:
         historical_zone_ids = set(
-            BoxLocation.objects.filter(
-                box__organization_id=organization_id,
-                thermal_zone__organization_id=organization_id,
-                starts_at__lt=_monday_instant(HISTORICAL_CUTOFF),
-            )
+            historical_periods.filter(thermal_zone__organization_id=organization_id)
             .values("thermal_zone_id")
             .annotate(period_count=Count("pk"))
             .values_list("thermal_zone_id", flat=True)
@@ -266,7 +273,8 @@ def _zones_by_temperature(organization_id, zones=None):
             {
                 "id": zone["id"],
                 "name": zone.get("name"),
-                "historical": (
+                "historical": zone["id"] in restored_zone_ids
+                or (
                     zone["has_historical_period"]
                     if historical_zone_ids is None
                     else zone["id"] in historical_zone_ids

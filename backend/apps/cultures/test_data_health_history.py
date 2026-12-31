@@ -14,12 +14,19 @@ from django.test import TestCase, TransactionTestCase
 from apps.accounts.management.commands.anonymize_prod_copy import Command as Anonymizer
 from apps.audit.models import AuditLog
 from apps.cultures.data_health import run_data_health
+from apps.cultures.historical_location_transitions import project_historical_transitions
 from apps.cultures.models import (
     Box,
     BoxLocation,
     BoxMovement,
     ReconstructedBoxMovement,
     ThermalZone,
+)
+from apps.cultures.reconstructed_movement_edits import (
+    apply_reconstructed_movement_removal,
+    apply_reconstructed_movement_undo,
+    plan_reconstructed_movement_removal,
+    plan_reconstructed_movement_undo,
 )
 from apps.cultures.reconstructed_movement_test_fixtures import ImportFixtures
 from apps.measurements.models import (
@@ -551,6 +558,81 @@ class ReconstructedMovementDriftDataHealthTests(ImportFixtures, TestCase):
             row
             for row in report["checks"]
             if row["name"] == "reconstructed_movement_source_drift"
+        )
+
+    def test_removing_only_historical_zone_period_does_not_hide_source_changes(self):
+        edited = self.box
+        untouched = self.make_box(2)
+        self.observe_pair(edited)
+        self.observe_pair(untouched)
+        BoxLocation.objects.filter(thermal_zone=self.zone10).delete()
+        _, destination_id = self.period_pair(edited)
+        Box.objects.filter(pk=edited.pk).update(
+            status=Box.Status.ACTIVE, thermal_zone=self.zone10
+        )
+        self.apply(self.command())
+        row = ReconstructedBoxMovement.objects.get(box=edited)
+        self.assertEqual(row.destination_location_id, destination_id)
+        self.assertEqual(self._drift(organization_id=self.org.pk)["count"], 0)
+
+        scope = {
+            "organization_id": self.org.pk,
+            "box_id": edited.pk,
+            "actor": self.admin,
+        }
+        remove = {**scope, "transition_id": row.source_key}
+        preview = plan_reconstructed_movement_removal(**remove)
+        removal = apply_reconstructed_movement_removal(
+            **remove, expected_fingerprint=preview["fingerprint"]
+        )
+        self.assertFalse(BoxLocation.objects.filter(thermal_zone=self.zone10).exists())
+        drift = self._drift(organization_id=self.org.pk)
+        self.assertEqual(drift["count"], 0, drift["examples"])
+        live = project_historical_transitions(organization_id=self.org.pk)
+        self.assertEqual(
+            {row["box_id"]: row["to_thermal_zone"] for row in live},
+            {edited.pk: None, untouched.pk: None},
+        )
+
+        # A new competing historical zone must still change both boxes' mappings.
+        competing_zone = self.mapping_zone(10, number=200)
+        drift = self._drift(organization_id=self.org.pk)
+        self.assertEqual(
+            [(item["box_id"], item["difference"]) for item in drift["examples"]],
+            [(edited.pk, "changed"), (untouched.pk, "changed")],
+        )
+        BoxLocation.objects.filter(thermal_zone=competing_zone).delete()
+
+        for box in (edited, untouched):
+            with self.subTest(box_id=box.pk):
+                readings = HistoricalTemperatureReading._base_manager.filter(
+                    biological_measurement__box=box, iso_week=8
+                )
+                original_status = readings.get().association_status
+                readings.update(association_status="pending_review")
+                drift = self._drift(organization_id=self.org.pk)
+                readings.update(association_status=original_status)
+                self.assertEqual(
+                    [
+                        (item["box_id"], item["difference"])
+                        for item in drift["examples"]
+                    ],
+                    [(box.pk, "changed")],
+                )
+
+        undo = {**scope, "receipt_id": removal["receipt_id"]}
+        preview = plan_reconstructed_movement_undo(**undo)
+        apply_reconstructed_movement_undo(
+            **undo, expected_fingerprint=preview["fingerprint"]
+        )
+        self.assertEqual(self._drift(organization_id=self.org.pk)["count"], 0)
+
+        # An undone receipt must not hide an unrelated loss of that same period.
+        BoxLocation.objects.get(pk=destination_id).delete()
+        drift = self._drift(organization_id=self.org.pk)
+        self.assertEqual(
+            [(item["box_id"], item["difference"]) for item in drift["examples"]],
+            [(edited.pk, "changed"), (untouched.pk, "changed")],
         )
 
     def test_reports_changed_removed_and_added_transitions_without_repairing(self):
