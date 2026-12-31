@@ -148,6 +148,7 @@ import {
   getRecentBoxIds,
   mergeLoadedBoxes,
   needsFullBoxCollection,
+  readBoxCollection,
   shouldLoadBoxCollection,
   upsertBoxes,
   type BoxCollectionState,
@@ -418,6 +419,7 @@ export default function App() {
   const boxCollectionRef = useRef<BoxCollectionState>(IDLE_BOX_COLLECTION);
   const boxCollectionRequestRef = useRef<{
     generation: number;
+    controller: AbortController;
     promise: Promise<void>;
   } | null>(null);
   const boxCollectionRevisionRef = useRef(0);
@@ -906,6 +908,7 @@ export default function App() {
 
   // Box data belongs to one organization session: forget it on every replacement.
   function resetBoxCollection() {
+    boxCollectionRequestRef.current?.controller.abort();
     boxCollectionRequestRef.current = null;
     boxCollectionRevisionRef.current += 1;
     requestedRecentBoxIdsRef.current = new Set();
@@ -938,22 +941,35 @@ export default function App() {
 
     const baselineBoxes = data.boxes;
     const revision = ++boxCollectionRevisionRef.current;
-    const { setData } = getOperationRequests(generation);
+    const { setData: publishCollectionData } = getOperationRequests(generation);
     if (options.force || current.status !== 'ready')
       writeBoxCollection({ status: 'loading', loadedAt: null });
 
-    const request: Promise<void> = fetchAllPages<BoxItem>(
-      `/api/boxes/?limit=${BOX_LIST_LIMIT}`,
-      undefined,
-      options.force,
+    pending?.controller.abort();
+    const controller = new AbortController();
+    const isCurrent = () =>
+      generation === organizationRequestGenerationRef.current &&
+      boxCollectionRequestRef.current?.controller === controller;
+    const request = readBoxCollection(
+      (offset) =>
+        apiGet<PaginatedResponse<BoxItem>>(
+          `/api/boxes/?limit=${BOX_LIST_LIMIT}${offset ? `&offset=${offset}` : ''}`,
+          { cache: 'no-store', signal: controller.signal },
+        ),
+      BOX_LIST_LIMIT,
+      controller.signal,
+      (page) => {
+        const state = boxCollectionRef.current;
+        if (isCurrent() && state.status === 'loading')
+          writeBoxCollection({
+            ...state,
+            partialBoxes: upsertBoxes(state.partialBoxes ?? [], page),
+          });
+      },
     )
       .then((boxes) => {
-        if (
-          generation !== organizationRequestGenerationRef.current ||
-          boxCollectionRequestRef.current?.promise !== request
-        )
-          return;
-        setData((latest) =>
+        if (!isCurrent()) return;
+        publishCollectionData((latest) =>
           revision === boxCollectionRevisionRef.current
             ? {
                 ...latest,
@@ -963,12 +979,24 @@ export default function App() {
         );
         writeBoxCollection({ status: 'ready', loadedAt: Date.now() });
       })
-      .catch(() => {
+      .catch(async (requestError: unknown) => {
+        controller.abort();
+        if (!isCurrent()) return;
         if (
-          generation !== organizationRequestGenerationRef.current ||
-          boxCollectionRequestRef.current?.promise !== request
-        )
-          return;
+          requestError instanceof ApiError &&
+          [401, 403].includes(requestError.status)
+        ) {
+          const applicationError = await getApplicationError(requestError);
+          if (!isCurrent()) return;
+          if (applicationError.requiresAuthentication) {
+            organizationRequestGenerationRef.current += 1;
+            resetBoxCollection();
+            setData((latest) => ({ ...latest, boxes: [], boxDetails: {} }));
+            setIsPhoneQrOpen(false);
+            setError(applicationError);
+            return;
+          }
+        }
         // A failed background refresh keeps the list that was already loaded.
         if (boxCollectionRef.current.status === 'loading')
           writeBoxCollection({ status: 'error', loadedAt: null });
@@ -977,7 +1005,11 @@ export default function App() {
         if (boxCollectionRequestRef.current?.promise === request)
           boxCollectionRequestRef.current = null;
       });
-    boxCollectionRequestRef.current = { generation, promise: request };
+    boxCollectionRequestRef.current = {
+      generation,
+      controller,
+      promise: request,
+    };
     return request;
   }
 
@@ -1620,19 +1652,24 @@ export default function App() {
   }, [routeCollectionAttempt, routeCollectionKey, data.boxes]);
 
   const isBoxCollectionReady = boxCollection.status === 'ready';
-  const hasSearch = search.trim() !== '';
-  const needsBoxCollection = needsFullBoxCollection({
-    activeTab,
-    isBoxRoute,
-    hasSearch,
-    zoneBoxes: route.zoneBoxes,
-    adminSection: route.adminSection,
-    isAdminSpeciesDetail: route.adminSpecies != null,
-    isAdminAvailable: canUseAdmin && isDesktopApp,
-  });
+  const needsBoxCollection =
+    (isPhoneLayout && isPhoneQrOpen) ||
+    needsFullBoxCollection({
+      activeTab,
+      isBoxRoute,
+      isSpeciesRoute,
+      zoneBoxes: route.zoneBoxes,
+      adminSection: route.adminSection,
+      isAdminSpeciesDetail: route.adminSpecies != null,
+      isAdminAvailable: canUseAdmin && isDesktopApp,
+    });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The collection request is gated on readiness flags; requestBoxCollection deduplicates in-flight reads itself.
   useEffect(() => {
+    if (error?.requiresAuthentication) {
+      if (boxCollectionRef.current.status !== 'idle') resetBoxCollection();
+      return;
+    }
     if (!needsBoxCollection) {
       // Leaving the routes that need the list lets the next visit try again.
       if (boxCollectionRef.current.status === 'error')
@@ -1653,16 +1690,24 @@ export default function App() {
     boxCollection.loadedAt,
     boxCollection.status,
     data.profile,
+    error?.requiresAuthentication,
     isLoading,
     isLoginRoute,
     needsBoxCollection,
     needsOrganizationChoice,
   ]);
 
-  // A partial list must never answer a search as if it were complete.
+  // Only typed search can use incremental rows; counts still require data.boxes.
+  const searchableBoxes = useMemo(
+    () =>
+      boxCollection.partialBoxes
+        ? upsertBoxes(boxCollection.partialBoxes, data.boxes)
+        : data.boxes,
+    [data.boxes, boxCollection.partialBoxes],
+  );
   const filteredBoxes = useMemo(
-    () => (isBoxCollectionReady ? filterBoxes(data.boxes, search) : []),
-    [data.boxes, isBoxCollectionReady, search],
+    () => (search.trim() ? filterBoxes(searchableBoxes, search) : []),
+    [searchableBoxes, search],
   );
 
   const isBoxCodeResolved =
@@ -2587,6 +2632,7 @@ export default function App() {
     await apiPost<void>('/api/auth/logout/', {});
     setActiveOrganizationContext(null);
     organizationRequestGenerationRef.current += 1;
+    resetBoxCollection();
     boxDetailRevisionsRef.current.clear();
     zoneRevisionsRef.current.clear();
     openBoxRequestGenerationRef.current += 1;
@@ -4621,9 +4667,11 @@ export default function App() {
         />
       ) : null}
 
-      {isPhoneLayout && isPhoneQrOpen ? (
+      {isPhoneLayout && isPhoneQrOpen && !isLoading && !error ? (
         <QrSearchModal
+          key={activeOrganizationId}
           boxes={data.boxes}
+          searchableBoxes={searchableBoxes}
           boxCollectionStatus={boxCollection.status}
           onRequestBoxCollection={requestBoxCollection}
           onRetryBoxCollection={requestBoxCollectionRetry}

@@ -247,6 +247,7 @@ test('profile no longer renders the removed explanatory copy', () => {
 const sessionUrl = '/api/auth/session/';
 const profileUrl = '/api/profile/';
 const photoUrl = '/api/profile/photo/';
+const boxCollectionUrl = '/api/boxes/?limit=100';
 const zonesUrl = '/api/thermal-zones/?limit=80';
 const dashboardUrl = '/api/dashboard/';
 const scopedUrls = [zonesUrl, dashboardUrl];
@@ -299,6 +300,7 @@ function navigationFixture(
     [sessionUrl]: { detail: 'CSRF cookie set' },
     [profileUrl]: profile,
     [photoUrl]: { url: null },
+    [boxCollectionUrl]: { count: 0, results: [], next: null },
     [zonesUrl]: { results: [], next: null },
     [dashboardUrl]: { recent_accesses: [] },
   };
@@ -814,6 +816,7 @@ test('desktop organization navigation updates Administration immediately in both
     profileUrl,
     ...scopedUrls,
     photoUrl,
+    boxCollectionUrl,
     ...scopedUrls,
     ...scopedUrls,
   ]);

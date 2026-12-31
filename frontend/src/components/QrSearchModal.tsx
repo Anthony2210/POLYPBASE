@@ -1,12 +1,6 @@
-import {
-  type KeyboardEvent,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { useBoxSearchResults } from '../hooks/useBoxSearchResults';
 import type { Translator } from '../i18n';
 import type { BoxItem } from '../types';
 import type { BoxCollectionState } from '../utils/boxCollection';
@@ -16,8 +10,6 @@ import {
   DEFAULT_BOX_SEARCH_FILTER,
   filterBoxes,
   filterBoxSearchResults,
-  hasBoxSearchSuggestionsQuery,
-  isExactBoxMatch,
 } from '../utils/boxLookup';
 import BoxSearchFilterControl from './BoxSearchFilterControl';
 import BoxSearchStatus from './BoxSearchStatus';
@@ -32,6 +24,7 @@ const PHONE_RESULT_LIMIT = 5;
 
 export default function QrSearchModal({
   boxes,
+  searchableBoxes = boxes,
   boxCollectionStatus,
   onRequestBoxCollection,
   onRetryBoxCollection,
@@ -44,6 +37,7 @@ export default function QrSearchModal({
   onSelectSearchResult = onSelectBox,
 }: {
   boxes: BoxItem[];
+  searchableBoxes?: BoxItem[];
   boxCollectionStatus: BoxCollectionState['status'];
   onRequestBoxCollection: () => void;
   onRetryBoxCollection: () => void;
@@ -59,41 +53,28 @@ export default function QrSearchModal({
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const focusGenerationRef = useRef(0);
   const [query, setQuery] = useState(initialSearch?.query ?? '');
-  const [highlightedIndex, setHighlightedIndex] = useState(0);
+
   const [manualStatusFilter, setManualStatusFilter] =
     useState<BoxSearchFilter | null>(initialSearch?.filter ?? null);
   const statusFilter = manualStatusFilter ?? defaultSearchFilter;
-  const isBoxCollectionReady = boxCollectionStatus === 'ready';
-  const hasQuery = query.trim() !== '';
-  const hasSuggestionQuery = hasBoxSearchSuggestionsQuery(query);
-  const paginationKey = `${query}\0${statusFilter}`;
-  const [pagination, setPagination] = useState({
-    key: paginationKey,
-    pages: 1,
-  });
-  const visiblePages = pagination.key === paginationKey ? pagination.pages : 1;
   const filteredResults = useMemo(
     () =>
-      hasQuery && isBoxCollectionReady
-        ? filterBoxSearchResults(filterBoxes(boxes, query), statusFilter)
+      query.trim()
+        ? filterBoxSearchResults(
+            filterBoxes(searchableBoxes, query),
+            statusFilter,
+          )
         : [],
-    [boxes, hasQuery, isBoxCollectionReady, query, statusFilter],
+    [searchableBoxes, query, statusFilter],
   );
-  const results = hasSuggestionQuery
-    ? filteredResults.slice(0, visiblePages * PHONE_RESULT_LIMIT)
-    : [];
-  const handleLoadMore =
-    hasSuggestionQuery && filteredResults.length > results.length
-      ? () => {
-          setHighlightedIndex(results.length);
-          setPagination({ key: paginationKey, pages: visiblePages + 1 });
-        }
-      : undefined;
-
-  // Scanning needs no list; typing a search does.
-  useEffect(() => {
-    if (hasQuery) onRequestBoxCollection();
-  }, [hasQuery, onRequestBoxCollection]);
+  const results = useBoxSearchResults({
+    search: { query, filter: statusFilter },
+    matches: filteredResults,
+    status: boxCollectionStatus,
+    pageSize: PHONE_RESULT_LIMIT,
+    resultIdPrefix: 'qr-search-result',
+    onSelect: selectSearchResult,
+  });
 
   useLayoutEffect(() => {
     if (focusGenerationRef.current === 0) {
@@ -161,32 +142,6 @@ export default function QrSearchModal({
     onSelectSearchResult(boxId, { query, filter: statusFilter });
   }
 
-  function selectHighlightedResult() {
-    if (results.length > 0) {
-      const selected = results[highlightedIndex] ?? results[0];
-      if (selected) selectSearchResult(selected.id);
-      return;
-    }
-    if (!hasQuery || !isBoxCollectionReady) return;
-    const exactMatch = filteredResults.find((box) =>
-      isExactBoxMatch(box, query),
-    );
-    if (exactMatch) selectSearchResult(exactMatch.id);
-  }
-
-  function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (!results.length) return;
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setHighlightedIndex((current) => (current + 1) % results.length);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setHighlightedIndex(
-        (current) => (current - 1 + results.length) % results.length,
-      );
-    }
-  }
-
   return (
     <ModalPortal>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: The backdrop is an optional pointer shortcut; the close button and Escape provide keyboard dismissal. */}
@@ -237,50 +192,47 @@ export default function QrSearchModal({
               <div className="box-search-controls">
                 <SearchField
                   activeDescendant={
-                    results[highlightedIndex]
-                      ? `qr-search-result-${results[highlightedIndex].id}`
-                      : undefined
+                    results.selectedId == null
+                      ? undefined
+                      : `qr-search-result-${results.selectedId}`
                   }
                   controls={
-                    results.length > 0 ? 'qr-search-results' : undefined
+                    results.showResults ? 'qr-search-results' : undefined
                   }
-                  expanded={results.length > 0}
+                  expanded={results.showResults}
+                  progressLabel={
+                    results.showProgress ? t('loading') : undefined
+                  }
                   labels={{
                     label: t('searchOrScan'),
                     placeholder: t('searchPlaceholder'),
                   }}
                   value={query}
-                  onChange={(value) => {
-                    setQuery(value);
-                    setHighlightedIndex(0);
-                  }}
+                  onChange={setQuery}
                   onFocus={onRequestBoxCollection}
-                  onKeyDown={handleSearchKeyDown}
-                  onSubmit={selectHighlightedResult}
+                  onKeyDown={results.onKeyDown}
+                  onSubmit={results.submit}
                 />
                 <BoxSearchFilterControl
                   value={statusFilter}
-                  onChange={(value) => {
-                    setManualStatusFilter(value);
-                    setHighlightedIndex(0);
-                  }}
+                  onChange={setManualStatusFilter}
                   t={t}
                 />
               </div>
 
-              {hasSuggestionQuery && !isBoxCollectionReady ? (
+              {results.showError ? (
                 <BoxSearchStatus
                   status={boxCollectionStatus}
                   onRetry={onRetryBoxCollection}
                   t={t}
                 />
-              ) : hasSuggestionQuery ? (
+              ) : results.showResults ? (
                 <SuggestionList
-                  boxes={results}
+                  boxes={results.visible}
                   query={query}
                   listId="qr-search-results"
                   resultIdPrefix="qr-search-result"
-                  selectedBoxId={results[highlightedIndex]?.id ?? null}
+                  selectedBoxId={results.selectedId}
                   totalCount={filteredResults.length}
                   emptyMessage={t(
                     statusFilter === 'all'
@@ -289,7 +241,7 @@ export default function QrSearchModal({
                   )}
                   heading={t('suggestions')}
                   isPhoneLayout
-                  onLoadMore={handleLoadMore}
+                  onLoadMore={results.loadMore}
                   onSelectBox={selectSearchResult}
                   t={t}
                 />
