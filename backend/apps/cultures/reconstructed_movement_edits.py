@@ -1016,7 +1016,7 @@ def plan_reconstructed_movement_removal(
 
 
 def _find_replay_receipt(*, box, actor, event, fingerprint, **metadata_filters):
-    return (
+    receipt = (
         AuditLog.objects.filter(
             organization_id=box.organization_id,
             user=actor,
@@ -1029,6 +1029,9 @@ def _find_replay_receipt(*, box, actor, event, fingerprint, **metadata_filters):
         .order_by("pk")
         .first()
     )
+    if receipt and event != UNDO_EVENT and _existing_undo_for(box, receipt.pk):
+        raise _stale()
+    return receipt
 
 
 def _removal_apply_result(receipt, *, replayed):

@@ -1303,6 +1303,40 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
                 self.assertFalse(row.is_removed)
         self._do_remove(unrelated, self._row(unrelated))
 
+    def test_undone_edits_cannot_be_replayed(self):
+        self.observe(self.box, 7, "15")
+        self.observe(self.box, 10, "10")
+        self._import_org()
+        row = self._row(self.box)
+        start, end = week_monday(8).isoformat(), week_monday(9).isoformat()
+        for edit, apply in (
+            (
+                lambda: self._do_remove(self.box, row),
+                lambda fp: self._remove_apply(self.box, row.source_key, fp),
+            ),
+            (
+                lambda: self._do_correct(self.box, row, start, end),
+                lambda fp: self._correct_apply(
+                    self.box, row.source_key, start, end, fp
+                ),
+            ),
+        ):
+            with self.subTest(edit=edit):
+                preview, receipt = edit()
+                fingerprint = preview["fingerprint"]
+                replay = apply(fingerprint)
+                self.assertEqual(replay.status_code, 200)
+                self.assertTrue(replay.json()["replayed"])
+                self.assertEqual(replay.json()["receipt_id"], receipt["receipt_id"])
+                self._do_undo(self.box, receipt["receipt_id"])
+                count = AuditLog.objects.count()
+                stale = apply(fingerprint)
+                self.assertEqual(stale.status_code, 409, stale.content)
+                self.assertEqual(
+                    stale.json()["code"], "reconstructed_movement_edit_stale"
+                )
+                self.assertEqual(AuditLog.objects.count(), count)
+
     def test_unpaired_abc_origin_update_and_undo(self):
         # Unpaired A -> B followed by unpaired B -> C: B -> C leaves from A, undo restores both
         box_u = self.make_box(44)
