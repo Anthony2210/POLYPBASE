@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from unittest import skipUnless
 
 from django.contrib.auth import get_user_model
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase, TransactionTestCase
 
 from apps.accounts.management.commands.anonymize_prod_copy import Command as Anonymizer
@@ -604,14 +604,11 @@ class ReconstructedMovementDriftDataHealthTests(ImportFixtures, TestCase):
         BoxLocation.objects.filter(thermal_zone=competing_zone).delete()
 
         for box in (edited, untouched):
-            with self.subTest(box_id=box.pk):
-                readings = HistoricalTemperatureReading._base_manager.filter(
+            with self.subTest(box_id=box.pk), transaction.atomic():
+                HistoricalTemperatureReading._base_manager.filter(
                     biological_measurement__box=box, iso_week=8
-                )
-                original_status = readings.get().association_status
-                readings.update(association_status="pending_review")
+                ).update(association_status="pending_review")
                 drift = self._drift(organization_id=self.org.pk)
-                readings.update(association_status=original_status)
                 self.assertEqual(
                     [
                         (item["box_id"], item["difference"])
@@ -619,6 +616,8 @@ class ReconstructedMovementDriftDataHealthTests(ImportFixtures, TestCase):
                     ],
                     [(box.pk, "changed")],
                 )
+                # Invalidation is irreversible; isolate the two source changes.
+                transaction.set_rollback(True)
 
         undo = {**scope, "receipt_id": removal["receipt_id"]}
         preview = plan_reconstructed_movement_undo(**undo)
