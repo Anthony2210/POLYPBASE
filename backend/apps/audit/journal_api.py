@@ -18,8 +18,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import (
-    get_active_admin_organization_ids,
     get_required_active_organization_from_request,
+    user_can_administer_organization,
     user_is_org_admin,
 )
 from apps.accounts.profile_photo_api import photo_urls_for_members
@@ -797,14 +797,14 @@ class AdminAuditJournalAPIView(APIView):
     def get(self, request):
         if not user_is_org_admin(request.user):
             raise PermissionDenied("This account cannot view the audit journal.")
-        organization_ids = get_active_admin_organization_ids(request)
-        if not organization_ids:
+        organization = get_required_active_organization_from_request(request)
+        if not user_can_administer_organization(request.user, organization):
             raise PermissionDenied(
                 "This account cannot view the selected institution's journal."
             )
         return _journal_response(
             request,
-            organization_id=organization_ids[0],
+            organization_id=organization.pk,
             journal="admin",
         )
 
