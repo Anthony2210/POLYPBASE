@@ -46,6 +46,7 @@ from django.db.models.functions import Cast, Concat
 from apps.accounts.models import (
     AccountInvitation,
     AuthenticationThrottle,
+    InstitutionInvitation,
     UserProfilePhoto,
 )
 from apps.accounts.prodcopy_server import LOCAL_HOSTS, require_local_prodcopy_server
@@ -168,6 +169,10 @@ class Command(BaseCommand):
             (
                 "account invitations deleted",
                 AccountInvitation.objects.all().delete()[0],
+            ),
+            (
+                "institution invitations deleted",
+                InstitutionInvitation.objects.all().delete()[0],
             ),
             (
                 "authentication throttles deleted",
@@ -785,6 +790,7 @@ class Command(BaseCommand):
         Session,
         LogEntry,
         AccountInvitation,
+        InstitutionInvitation,
         AuthenticationThrottle,
         AutomaticBoxCreationRequest,
     )

@@ -235,3 +235,76 @@ def write_account_security_action(code, *, actor):
         description=description,
         metadata={"catalogue_action": envelope},
     )
+
+
+def write_institution_creator_privilege_action(*, granted, target_user, actor):
+    """Record granting or revoking the invisible platform institution-creation privilege.
+
+    Written with ``organization=None`` and excluded from all institution
+    journals. Never stores email addresses or secrets.
+    """
+    code = (
+        "institution_creator_privilege_granted"
+        if granted
+        else "institution_creator_privilege_revoked"
+    )
+    description = (
+        "Institution creation privilege granted"
+        if granted
+        else "Institution creation privilege revoked"
+    )
+    action = AuditLog.Action.UPDATE
+    envelope = prepare_audit_action(
+        code, action=action, object_type="account", facts={}
+    )
+    return AuditLog.objects.create(
+        organization=None,
+        user=actor,
+        action=action,
+        object_type="account",
+        object_id=str(target_user.pk),
+        description=description,
+        metadata={
+            "event": code,
+            "catalogue_action": envelope,
+            "target_user_id": target_user.pk,
+            "can_create_institutions": bool(granted),
+        },
+    )
+
+
+def write_institution_invitation_action(
+    code,
+    *,
+    organization,
+    actor,
+    action,
+    invitation_id,
+    description,
+    facts=None,
+    metadata=None,
+):
+    """Record one catalogue-validated institution Responsable invitation event.
+
+    Callers must never pass email addresses, links, tokens, or email languages
+    in ``facts`` or ``metadata``.
+    """
+    envelope = prepare_audit_action(
+        code,
+        action=action,
+        object_type="institution_invitation",
+        facts={} if facts is None else facts,
+    )
+    return AuditLog.objects.create(
+        organization=organization,
+        user=actor,
+        action=action,
+        object_type="institution_invitation",
+        object_id=str(invitation_id),
+        description=description,
+        metadata={
+            **(metadata or {}),
+            "event": code,
+            "catalogue_action": envelope,
+        },
+    )

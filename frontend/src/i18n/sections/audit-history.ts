@@ -432,6 +432,41 @@ export const auditHistory = {
     en: 'Initial record for {boxCode}',
     ja: '{boxCode}の初回測定記録',
   },
+  auditActionInstitutionCreatorPrivilegeGrantedText: {
+    fr: 'Privilège de création de structure attribué',
+    en: 'Institution creation privilege granted',
+    ja: '機関作成権限を付与しました',
+  },
+  auditActionInstitutionCreatorPrivilegeRevokedText: {
+    fr: 'Privilège de création de structure retiré',
+    en: 'Institution creation privilege revoked',
+    ja: '機関作成権限を取り消しました',
+  },
+  auditActionInstitutionInvitationAcceptedFallbackText: {
+    fr: 'Invitation de responsable de la structure acceptée',
+    en: 'Institution manager invitation accepted',
+    ja: '機関責任者への招待が受諾されました',
+  },
+  auditActionInstitutionInvitationAcceptedText: {
+    fr: '{person} a accepté l’invitation de responsable de la structure',
+    en: '{person} accepted the institution manager invitation',
+    ja: '{person}が機関責任者への招待を受諾しました',
+  },
+  auditActionInstitutionInvitationCancelledText: {
+    fr: 'Création de la structure annulée',
+    en: 'Pending institution creation cancelled',
+    ja: '機関の作成をキャンセルしました',
+  },
+  auditActionInstitutionInvitationCreatedText: {
+    fr: 'Invitation du responsable de la structure créée',
+    en: 'Institution manager invitation created',
+    ja: '機関責任者への招待を作成しました',
+  },
+  auditActionInstitutionInvitationResentText: {
+    fr: 'Invitation du responsable de la structure renvoyée',
+    en: 'Institution manager invitation resent',
+    ja: '機関責任者への招待を再送しました',
+  },
   auditActionInstitutionSpeciesCodeChangedFallbackText: {
     fr: 'Code d’espèce modifié dans la structure',
     en: 'Institutional species code changed',

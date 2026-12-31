@@ -18,6 +18,13 @@ from apps.accounts.api_views import (
     SessionLogoutAPIView,
     UserProfileAPIView,
 )
+from apps.accounts.institution_invitation_api import (
+    InstitutionInvitationAcceptAPIView,
+    InstitutionInvitationCancelAPIView,
+    InstitutionInvitationInspectAPIView,
+    InstitutionInvitationListCreateAPIView,
+    InstitutionInvitationResendAPIView,
+)
 from apps.accounts.profile_photo_api import ProfilePhotoAPIView, ProfilePhotoImageView
 from apps.accounts.session_api import (
     ProfileSessionCloseAPIView,
@@ -903,6 +910,31 @@ urlpatterns = [
         "accounts/invitations/<int:pk>/resend/",
         OrganizationInvitationResendAPIView.as_view(),
         name="api_account_invitation_resend",
+    ),
+    path(
+        "institution-invitations/",
+        InstitutionInvitationListCreateAPIView.as_view(),
+        name="api_institution_invitations",
+    ),
+    path(
+        "institution-invitations/inspect/",
+        InstitutionInvitationInspectAPIView.as_view(),
+        name="api_institution_invitation_inspect",
+    ),
+    path(
+        "institution-invitations/accept/",
+        InstitutionInvitationAcceptAPIView.as_view(),
+        name="api_institution_invitation_accept",
+    ),
+    path(
+        "institution-invitations/<int:pk>/resend/",
+        InstitutionInvitationResendAPIView.as_view(),
+        name="api_institution_invitation_resend",
+    ),
+    path(
+        "institution-invitations/<int:pk>/cancel/",
+        InstitutionInvitationCancelAPIView.as_view(),
+        name="api_institution_invitation_cancel",
     ),
     path(
         "accounts/responsable/relinquish/",

@@ -358,6 +358,7 @@ empty string (or empty object/list), keeping `NULL` values `NULL`.
 | `Session` (all rows) | Deleted |
 | `LogEntry` (all rows) | Deleted (`object_repr` can hold names) |
 | `AccountInvitation` (all rows) | Deleted (invalidates invitation tokens) |
+| `InstitutionInvitation` (all rows) | Deleted (removes invited email addresses and invalidates invitation tokens) |
 | `AuthenticationThrottle` (all rows) | Deleted (hashes of IP or email identifiers) |
 | `AutomaticBoxCreationRequest` (all rows) | Deleted (resume token digests, free-text intent) |
 | `UserProfilePhoto` (all rows) | Deleted (profile JPEGs, version identifiers, and visibility preferences) |

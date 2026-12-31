@@ -100,6 +100,7 @@ class UserProfileSerializer(serializers.Serializer):
     first_name = serializers.CharField(allow_blank=True)
     last_name = serializers.CharField(allow_blank=True)
     is_superuser = serializers.BooleanField()
+    can_create_institutions = serializers.BooleanField(read_only=True)
     password_reset_timeout_seconds = serializers.IntegerField(read_only=True)
     interface_language = serializers.CharField()
     overview_grouping = serializers.CharField()

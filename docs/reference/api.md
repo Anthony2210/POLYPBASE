@@ -128,6 +128,11 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/exports/measurements/preview/` | `GET` | `apps.exports.views.WeeklyMeasurementPreviewAPIView` |
 | `/api/exports/options/` | `GET` | `apps.exports.views.MeasurementExportOptionsAPIView` |
 | `/api/health/` | `GET` | `apps.cultures.api_views.HealthAPIView` |
+| `/api/institution-invitations/` | `GET`, `POST` | `apps.accounts.institution_invitation_api.InstitutionInvitationListCreateAPIView` |
+| `/api/institution-invitations/<int:pk>/cancel/` | `POST` | `apps.accounts.institution_invitation_api.InstitutionInvitationCancelAPIView` |
+| `/api/institution-invitations/<int:pk>/resend/` | `POST` | `apps.accounts.institution_invitation_api.InstitutionInvitationResendAPIView` |
+| `/api/institution-invitations/accept/` | `GET`, `POST` | `apps.accounts.institution_invitation_api.InstitutionInvitationAcceptAPIView` |
+| `/api/institution-invitations/inspect/` | `GET`, `POST` | `apps.accounts.institution_invitation_api.InstitutionInvitationInspectAPIView` |
 | `/api/institution/settings/` | `GET`, `PUT` | `apps.organizations.api_views.InstitutionSettingsAPIView` |
 | `/api/location-blocks/` | `GET`, `POST` | `apps.cultures.api_views.LocationBlockListCreateAPIView` |
 | `/api/location-blocks/<int:pk>/` | `DELETE`, `GET`, `PATCH`, `PUT` | `apps.cultures.api_views.LocationBlockDetailAPIView` |

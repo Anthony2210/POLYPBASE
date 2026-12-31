@@ -72,6 +72,22 @@ labels from the recorded pair; AphiaID-only variants distinguish linking,
 changing, and removing the reference. The paired profile association is hidden
 from journals, not removed from the audit log.
 
+Platform institution-creation privilege changes
+(`institution_creator_privilege_granted` and
+`institution_creator_privilege_revoked`) are written through
+`write_institution_creator_privilege_action` with `organization=None`, empty
+facts, and `journals: ["none"]` so the invisible platform privilege never
+appears in any institution journal. Institution Responsable invitation events
+(`institution_invitation_created`, `institution_invitation_resent`,
+`institution_invitation_cancelled`, `institution_invitation_accepted`) are
+written through `write_institution_invitation_action`: they never record email
+addresses, tokens, links, or email languages. Creation, resend, and acceptance
+project to the institution's journals once accepted (with optional `person` on
+acceptance); cancellation runs in the same transaction that deletes the empty
+pending institution, detaches earlier audit rows (`organization=None`) to
+preserve history, and records `institution_invitation_cancelled` with
+`organization=None` and `journals: ["none"]`.
+
 ## Privacy and legacy evidence
 
 Build facts from an explicit allowlist of authorized domain values. A typed

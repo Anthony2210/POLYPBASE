@@ -26,6 +26,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.identity import serialize_user_identity
+from apps.accounts.institution_invitations import exclude_pending_institutions
 from apps.accounts.models import OrganizationMembership
 from apps.audit.models import AuditLog
 from apps.audit.writer import write_box_donation_action
@@ -200,9 +201,11 @@ def _locked_admin(actor, organization):
 
 
 def _destination(source, destination_institution_id):
-    destination = Organization.objects.filter(
-        portable_id=destination_institution_id,
-        is_active=True,
+    destination = exclude_pending_institutions(
+        Organization.objects.filter(
+            portable_id=destination_institution_id,
+            is_active=True,
+        )
     ).first()
     if destination is None:
         raise DonationError(
@@ -506,7 +509,7 @@ def create_proposal(*, actor, organization, data):
 def list_destinations(*, actor, organization):
     source = require_admin(actor, organization)
     destinations = (
-        Organization.objects.filter(is_active=True)
+        exclude_pending_institutions(Organization.objects.filter(is_active=True))
         .exclude(pk=source.pk)
         .order_by("name")
         .values_list("portable_id", "name", "country")
