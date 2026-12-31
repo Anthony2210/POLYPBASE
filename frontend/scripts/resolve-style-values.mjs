@@ -7,9 +7,10 @@ const source = readFileSync(
   new URL('../src/styles/tokens.css', import.meta.url),
   'utf8',
 );
+const screenRoot = source.match(/:root\s*\{([^}]*)\}/)?.[1] ?? source;
 const rootValues = new Map(
   Array.from(
-    source.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm),
+    screenRoot.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm),
     ([, name, value]) => [name, value.trim()],
   ),
 );
@@ -25,10 +26,20 @@ export const resolveControlSizes = (text) =>
   );
 
 export function resolveStyleValues(text, accepts) {
-  return text.replace(/var\((--[\w-]+)\)/g, (original, name) => {
-    if (!accepts(name)) return original;
+  const resolveToken = (name, seen) => {
     if (!rootValues.has(name))
       throw new Error(`Unknown root style token: ${name}`);
-    return rootValues.get(name);
+    if (seen.has(name)) throw new Error(`Circular root style token: ${name}`);
+    const nextSeen = new Set(seen);
+    nextSeen.add(name);
+    return rootValues
+      .get(name)
+      .replace(/var\((--[\w-]+)\)/g, (original, nested) =>
+        accepts(nested) ? resolveToken(nested, nextSeen) : original,
+      );
+  };
+  return text.replace(/var\((--[\w-]+)\)/g, (original, name) => {
+    if (!accepts(name)) return original;
+    return resolveToken(name, new Set());
   });
 }

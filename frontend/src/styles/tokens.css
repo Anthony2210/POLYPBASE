@@ -52,39 +52,50 @@
   --font-display:
     "Aptos Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
 
-  /* Exact existing UI sizes in hundredths of a rem; not a new type scale. */
+  /* UI type scale (rem). Larger display titles (1.5rem+) keep their sizes. */
+  --font-size-3xs: 0.7rem;
+  --font-size-2xs: 0.75rem;
+  --font-size-xs: 0.8rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.1rem;
+  --font-size-xl: 1.2rem;
+  --font-size-2xl: 1.35rem;
+
+  /* Compatibility aliases for legacy --font-size-ui-* names; components migrate in a later PR. */
   --font-size-mobile-input: 16px;
+  /* Kept at 0.56rem: vertical .box-inventory-row-status labels clip/overflow the 64px row at 0.70rem. */
   --font-size-ui-056: 0.56rem;
-  --font-size-ui-060: 0.6rem;
-  --font-size-ui-062: 0.62rem;
-  --font-size-ui-064: 0.64rem;
-  --font-size-ui-066: 0.66rem;
-  --font-size-ui-067: 0.67rem;
-  --font-size-ui-068: 0.68rem;
-  --font-size-ui-070: 0.7rem;
-  --font-size-ui-072: 0.72rem;
-  --font-size-ui-074: 0.74rem;
-  --font-size-ui-075: 0.75rem;
-  --font-size-ui-076: 0.76rem;
-  --font-size-ui-078: 0.78rem;
-  --font-size-ui-080: 0.8rem;
-  --font-size-ui-082: 0.82rem;
-  --font-size-ui-084: 0.84rem;
-  --font-size-ui-086: 0.86rem;
-  --font-size-ui-087: 0.87rem;
-  --font-size-ui-088: 0.88rem;
-  --font-size-ui-090: 0.9rem;
-  --font-size-ui-092: 0.92rem;
-  --font-size-ui-095: 0.95rem;
-  --font-size-ui-096: 0.96rem;
-  --font-size-ui-100: 1rem;
-  --font-size-ui-105: 1.05rem;
-  --font-size-ui-110: 1.1rem;
-  --font-size-ui-115: 1.15rem;
-  --font-size-ui-116: 1.16rem;
-  --font-size-ui-120: 1.2rem;
-  --font-size-ui-125: 1.25rem;
-  --font-size-ui-135: 1.35rem;
+  --font-size-ui-060: var(--font-size-3xs);
+  --font-size-ui-062: var(--font-size-3xs);
+  --font-size-ui-064: var(--font-size-3xs);
+  --font-size-ui-066: var(--font-size-3xs);
+  --font-size-ui-067: var(--font-size-3xs);
+  --font-size-ui-068: var(--font-size-3xs);
+  --font-size-ui-070: var(--font-size-3xs);
+  --font-size-ui-072: var(--font-size-2xs);
+  --font-size-ui-074: var(--font-size-2xs);
+  --font-size-ui-075: var(--font-size-2xs);
+  --font-size-ui-076: var(--font-size-2xs);
+  --font-size-ui-078: var(--font-size-xs);
+  --font-size-ui-080: var(--font-size-xs);
+  --font-size-ui-082: var(--font-size-xs);
+  --font-size-ui-084: var(--font-size-sm);
+  --font-size-ui-086: var(--font-size-sm);
+  --font-size-ui-087: var(--font-size-sm);
+  --font-size-ui-088: var(--font-size-sm);
+  --font-size-ui-090: var(--font-size-sm);
+  --font-size-ui-092: var(--font-size-sm);
+  --font-size-ui-095: var(--font-size-base);
+  --font-size-ui-096: var(--font-size-base);
+  --font-size-ui-100: var(--font-size-base);
+  --font-size-ui-105: var(--font-size-lg);
+  --font-size-ui-110: var(--font-size-lg);
+  --font-size-ui-115: var(--font-size-xl);
+  --font-size-ui-116: var(--font-size-xl);
+  --font-size-ui-120: var(--font-size-xl);
+  --font-size-ui-125: var(--font-size-xl);
+  --font-size-ui-135: var(--font-size-2xl);
   --font-size-ui-150: 1.5rem;
   --font-size-ui-175: 1.75rem;
   --font-size-ui-200: 2rem;
@@ -257,4 +268,33 @@
   --transition-page: 220ms ease;
   /* Secondary detail size inside chart tooltips, such as a min–max temperature range. */
   --chart-tooltip-detail-size: 0.75rem;
+}
+
+@media print {
+  :root {
+    /* Preserve pre-scale UI text sizes when printing browser pages. */
+    --font-size-ui-060: 0.6rem;
+    --font-size-ui-062: 0.62rem;
+    --font-size-ui-064: 0.64rem;
+    --font-size-ui-066: 0.66rem;
+    --font-size-ui-067: 0.67rem;
+    --font-size-ui-068: 0.68rem;
+    --font-size-ui-072: 0.72rem;
+    --font-size-ui-074: 0.74rem;
+    --font-size-ui-076: 0.76rem;
+    --font-size-ui-078: 0.78rem;
+    --font-size-ui-082: 0.82rem;
+    --font-size-ui-084: 0.84rem;
+    --font-size-ui-086: 0.86rem;
+    --font-size-ui-087: 0.87rem;
+    --font-size-ui-088: 0.88rem;
+    --font-size-ui-090: 0.9rem;
+    --font-size-ui-092: 0.92rem;
+    --font-size-ui-095: 0.95rem;
+    --font-size-ui-096: 0.96rem;
+    --font-size-ui-105: 1.05rem;
+    --font-size-ui-115: 1.15rem;
+    --font-size-ui-116: 1.16rem;
+    --font-size-ui-125: 1.25rem;
+  }
 }
