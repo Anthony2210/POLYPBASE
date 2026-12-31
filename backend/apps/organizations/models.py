@@ -109,7 +109,13 @@ class Organization(models.Model):
         ]
 
     def save(
-        self, *, force_insert=False, force_update=False, using=None, update_fields=None
+        self,
+        *,
+        force_insert=False,
+        force_update=False,
+        using=None,
+        update_fields=None,
+        _allow_pending_time_zone_update=False,
     ):
         if update_fields is not None:
             update_fields = frozenset(update_fields)
@@ -143,7 +149,24 @@ class Organization(models.Model):
                 validate_institution_time_zone(self.time_zone)
                 save_options["force_insert"] = True
             elif self.time_zone != stored:
-                raise _time_zone_locked()
+                if not _allow_pending_time_zone_update:
+                    raise _time_zone_locked()
+                # INVARIANT: Time zone may only be corrected while an open
+                # Responsable invitation exists, under the locked institution row.
+                from apps.accounts.models import InstitutionInvitation
+
+                has_open_invitation = (
+                    InstitutionInvitation.objects.using(using)
+                    .filter(
+                        organization_id=self.pk,
+                        accepted_at__isnull=True,
+                        cancelled_at__isnull=True,
+                    )
+                    .exists()
+                )
+                if not has_open_invitation:
+                    raise _time_zone_locked()
+                validate_institution_time_zone(self.time_zone)
             return super().save(using=using, **save_options)
 
     def __str__(self):

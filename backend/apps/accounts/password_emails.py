@@ -26,7 +26,11 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from .models import INVITATION_DEFAULT_EMAIL_LANGUAGE, InterfaceLanguage
-from .tokens import INVITATION_TOKEN_PREFIX, invitation_token_generator
+from .tokens import (
+    INVITATION_TOKEN_PREFIX,
+    institution_invitation_token_generator,
+    invitation_token_generator,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +84,77 @@ def invitation_email(language, link):
         language, INVITATION_EMAILS[INVITATION_DEFAULT_EMAIL_LANGUAGE]
     )
     return subject, body.format(link=link)
+
+
+# Institution Responsable invitation email per language chosen by the sender;
+# `{institution_name}` and `{link}` are the only placeholders. Every version
+# states the same facts: invited as Administrator and Manager of the institution,
+# one-time link usable with a new or existing account, valid 7 days.
+INSTITUTION_INVITATION_EMAILS = {
+    InterfaceLanguage.FRENCH: (
+        "Invitation Polypbase",
+        "Bonjour,\n\n"
+        "Vous êtes invité(e) à devenir administrateur et responsable de la structure "
+        "« {institution_name} » sur Polypbase.\n\n"
+        "Acceptez cette invitation avec un compte existant ou en créant un compte "
+        "grâce à ce lien à usage unique :\n"
+        "{link}\n\n"
+        "Ce lien est valable 7 jours et ne peut être utilisé qu'une seule fois.\n",
+    ),
+    InterfaceLanguage.ENGLISH: (
+        "Invitation Polypbase",
+        "Hello,\n\n"
+        'You have been invited to become Administrator and Manager of "{institution_name}" '
+        "on Polypbase.\n\n"
+        "Accept this invitation with an existing account or by creating a new account "
+        "using this one-time link:\n"
+        "{link}\n\n"
+        "This link is valid for 7 days and can only be used once.\n",
+    ),
+    # Pending human review.
+    InterfaceLanguage.JAPANESE: (
+        "Polypbaseへの招待",
+        "こんにちは。\n\n"
+        "Polypbaseで機関「{institution_name}」の管理者および責任者として招待されました。\n\n"
+        "既存のアカウントまたは新規アカウントで、次の1回限りのリンクから招待を受諾してください。\n"
+        "{link}\n\n"
+        "このリンクの有効期限は7日間で、1回のみ使用できます。\n",
+    ),
+}
+
+
+def institution_invitation_email(language, *, institution_name, link):
+    """Return subject and body for an institution Responsable invitation."""
+    subject, body = INSTITUTION_INVITATION_EMAILS.get(
+        language, INSTITUTION_INVITATION_EMAILS[INVITATION_DEFAULT_EMAIL_LANGUAGE]
+    )
+    return subject, body.format(institution_name=institution_name, link=link)
+
+
+def institution_invitation_link(invitation):
+    """Build an institution invitation link with the secret in the URL fragment.
+
+    SECURITY: Keeping the token in the fragment prevents browsers from sending
+    it to servers in request paths or Referer headers.
+    """
+    token = institution_invitation_token_generator.make_token(invitation)
+    return f"{settings.PUBLIC_BASE_URL}/institution-invitation#token={token}"
+
+
+def send_institution_invitation_email(invitation, *, institution_name, link):
+    """Send one institution Responsable invitation email in its chosen language."""
+    subject, message = institution_invitation_email(
+        invitation.email_language,
+        institution_name=institution_name,
+        link=link,
+    )
+    return send_mail(
+        subject,
+        message,
+        settings.DEFAULT_FROM_EMAIL,
+        [invitation.invited_email],
+        fail_silently=False,
+    )
 
 
 def password_setup_link(user, *, invitation=None):

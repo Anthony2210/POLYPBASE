@@ -26,6 +26,7 @@ LOGIN_IP_SCOPE = "login_ip"
 LOGIN_CLIENT_ACCOUNT_SCOPE = "login_client_account"
 PASSWORD_RESET_IP_SCOPE = "password_reset_ip"
 PASSWORD_RESET_ACCOUNT_SCOPE = "password_reset_account"
+INSTITUTION_INVITATION_IP_SCOPE = "institution_invitation_ip"
 
 
 def _all_scope_policies():
@@ -36,6 +37,7 @@ def _all_scope_policies():
         (LOGIN_CLIENT_ACCOUNT_SCOPE, login_client_policy()),
         (PASSWORD_RESET_IP_SCOPE, password_reset_ip_policy()),
         (PASSWORD_RESET_ACCOUNT_SCOPE, password_reset_account_policy()),
+        (INSTITUTION_INVITATION_IP_SCOPE, institution_invitation_ip_policy()),
     )
 
 
@@ -77,6 +79,18 @@ def password_reset_account_policy():
         max_events=settings.AUTH_RESET_ACCOUNT_MAX_REQUESTS,
         window=timedelta(seconds=settings.AUTH_RESET_ACCOUNT_WINDOW_SECONDS),
         block_for=timedelta(seconds=settings.AUTH_RESET_ACCOUNT_BLOCK_SECONDS),
+    )
+
+
+def institution_invitation_ip_policy():
+    return ThrottlePolicy(
+        max_events=settings.AUTH_INSTITUTION_INVITATION_IP_MAX_REQUESTS,
+        window=timedelta(
+            seconds=settings.AUTH_INSTITUTION_INVITATION_IP_WINDOW_SECONDS
+        ),
+        block_for=timedelta(
+            seconds=settings.AUTH_INSTITUTION_INVITATION_IP_BLOCK_SECONDS
+        ),
     )
 
 

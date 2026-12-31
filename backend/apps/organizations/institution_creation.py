@@ -125,6 +125,7 @@ def validate_institution_creation(
     country,
     time_zone,
     check_duplicate=True,
+    exclude_organization_id=None,
 ):
     """Validate and normalize inputs for a new empty institution.
 
@@ -155,7 +156,10 @@ def validate_institution_creation(
         errors["time_zone"] = tz_error
 
     if check_duplicate and "name" not in errors:
-        if Organization.objects.filter(name__iexact=cleaned_name).exists():
+        duplicates = Organization.objects.filter(name__iexact=cleaned_name)
+        if exclude_organization_id is not None:
+            duplicates = duplicates.exclude(pk=exclude_organization_id)
+        if duplicates.exists():
             errors["name"] = "duplicate"
 
     if errors:
