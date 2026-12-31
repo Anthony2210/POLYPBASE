@@ -13,6 +13,13 @@
     flex-grow: 1.8;
   }
 
+  /* "Ajouter un oubli" ends the filter row, level with the fields. */
+  .missedEntry {
+    display: flex;
+    flex: 0 0 auto;
+    align-self: flex-end;
+  }
+
   .fields :is(input, select) {
     inline-size: 100%;
     min-inline-size: 0;
@@ -51,7 +58,7 @@
     border-block-start: 1px solid var(--color-line-soft);
   }
 
-  .row[data-kind]:not([data-kind="record"]),
+  .row[data-kind]:not([data-kind="record"], [data-kind="gap"]),
   .heading {
     background: var(--color-surface-subtle);
   }
@@ -98,6 +105,21 @@
 
   .phoneEvent {
     display: none;
+  }
+
+  /* A missing week is quiet: grey text on the plain row. */
+  .row[data-kind="gap"] {
+    color: var(--color-muted);
+  }
+
+  .gapLabel {
+    grid-column: 2 / span 4;
+  }
+
+  .gapAction {
+    display: flex;
+    grid-column: 6 / span 2;
+    justify-content: end;
   }
 
   .summaryDetails {
@@ -218,6 +240,16 @@
   }
   .history[data-layout="phone"] .summary {
     grid-area: 3 / 1 / auto / -1;
+  }
+  .history[data-layout="phone"] .gapLabel {
+    grid-area: 2 / 1 / auto / 4;
+  }
+  .history[data-layout="phone"] .gapAction {
+    grid-area: 1 / 4 / span 2;
+  }
+
+  .history[data-layout="phone"] .missedEntry {
+    flex-basis: 100%;
   }
 
   .history[data-layout="phone"] .summaryEvent {

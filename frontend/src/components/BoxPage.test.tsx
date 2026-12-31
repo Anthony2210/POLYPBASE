@@ -14,6 +14,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import * as boxHistory from '../hooks/useBoxHistory';
 import * as inactiveStatusRepairs from '../hooks/useInactiveStatusRepairs';
+import * as missingWeeksHook from '../hooks/useMissingMeasurementWeeks';
 import { createTranslator, type Language } from '../i18n';
 import type {
   BiologicalMeasurement,
@@ -203,6 +204,7 @@ async function renderBoxPageView({
   onRemoveMovement,
   onRefreshMovementState = vi.fn(async () => makeBoxDetail()),
   onReadRemovalBox = vi.fn(async () => makeBoxDetail()),
+  onInsertMovement,
   language = 'fr',
 }: {
   language?: Language;
@@ -230,6 +232,7 @@ async function renderBoxPageView({
     typeof BoxPage
   >['onRefreshMovementState'];
   onReadRemovalBox?: ComponentProps<typeof BoxPage>['onReadRemovalBox'];
+  onInsertMovement?: ComponentProps<typeof BoxPage>['onInsertMovement'];
 } = {}) {
   const page = (
     box: BoxItem | null,
@@ -250,6 +253,7 @@ async function renderBoxPageView({
       onCorrectMovement={vi.fn()}
       onRefreshMovementState={onRefreshMovementState}
       onReadRemovalBox={onReadRemovalBox}
+      onInsertMovement={onInsertMovement}
       onMutateDnaValidation={vi.fn()}
       onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
       onUpdatePlannedWeekday={onUpdatePlannedWeekday}
@@ -3495,6 +3499,147 @@ describe('BoxPage movement removal', () => {
     } finally {
       restore();
       layout = 'tablet';
+    }
+  });
+});
+
+describe('BoxPage missed entries', () => {
+  const t = createTranslator('fr');
+  const withRole = (role: string) =>
+    makeProfile({
+      memberships: [
+        { organization, role, role_label: role, is_responsable: false },
+      ],
+    } as Partial<UserProfile>);
+  const detail = (canInsertMovement: boolean) =>
+    ({
+      ...makeBox(),
+      biological_measurements: [],
+      biological_timeline: [],
+      movements: [],
+      locations: [],
+      movement_history_revision: 3,
+      can_insert_movement: canInsertMovement,
+    }) as unknown as BoxItem;
+  // The server answer: Admin-only weeks are older than the technician window.
+  const answer = {
+    box_id: 17,
+    reference_date: '2026-12-31',
+    missing_weeks: [
+      {
+        week_start: '2026-12-21',
+        iso_week: '2026-W52',
+        can_fill: true,
+        cannot_fill_reason: null,
+        admin_only: false,
+      },
+      {
+        week_start: '2026-11-30',
+        iso_week: '2026-W49',
+        can_fill: true,
+        cannot_fill_reason: null,
+        admin_only: true,
+      },
+    ],
+  };
+
+  function spyHooks(data: typeof answer | null) {
+    const history = vi.spyOn(boxHistory, 'useBoxHistory').mockReturnValue({
+      events: [],
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
+    const weeks = vi
+      .spyOn(missingWeeksHook, 'useMissingMeasurementWeeks')
+      .mockImplementation((_boxId, enabled) => (enabled ? data : null));
+    return () => {
+      history.mockRestore();
+      weeks.mockRestore();
+    };
+  }
+  const gapRows = () =>
+    screen
+      .getAllByRole('row')
+      .filter((row) =>
+        /Pas de relevé|semaines sans relevé/.test(row.textContent ?? ''),
+      );
+
+  it('an Admin on desktop gets every past week and both missed entries', async () => {
+    layout = 'desktop';
+    const restore = spyHooks(answer);
+    try {
+      await renderBoxPageView({
+        box: detail(true),
+        profile: withRole('admin'),
+        onInsertMovement: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(gapRows()).toHaveLength(2);
+      await userEvent.click(
+        screen.getByRole('button', { name: t('missedEntryAdd') }),
+      );
+      await userEvent.click(
+        screen.getByRole('menuitem', { name: t('movementEvent') }),
+      );
+      expect(
+        screen.getByRole('dialog', { name: t('missedMovementTitle') }),
+      ).toBeTruthy();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('on a tablet, keeps only the catch-up weeks and no past movement', async () => {
+    const restore = spyHooks(answer);
+    try {
+      await renderBoxPageView({
+        box: detail(true),
+        profile: withRole('admin'),
+        onInsertMovement: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(gapRows()).toHaveLength(1);
+      // One possible choice: the button opens it directly.
+      await userEvent.click(
+        screen.getByRole('button', { name: t('missedEntryAdd') }),
+      );
+      expect(screen.queryByRole('menu')).toBeNull();
+      const dialog = screen.getByRole('dialog', {
+        name: t('missedRecordTitle'),
+      });
+      const date = within(dialog).getByLabelText(t('commonDate'));
+      expect(date.getAttribute('min')).toBe('2026-12-21');
+    } finally {
+      restore();
+    }
+  });
+
+  it('a reader never loads or sees missed entries', async () => {
+    const restore = spyHooks(answer);
+    try {
+      await renderBoxPageView({
+        box: detail(false),
+        profile: withRole('viewer'),
+        onInsertMovement: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      const calls = vi.mocked(missingWeeksHook.useMissingMeasurementWeeks).mock
+        .calls;
+      expect(calls.every((call) => call[1] === false)).toBe(true);
+      expect(
+        screen.queryByRole('button', { name: t('missedEntryAdd') }),
+      ).toBeNull();
+      expect(gapRows()).toHaveLength(0);
+    } finally {
+      restore();
     }
   });
 });

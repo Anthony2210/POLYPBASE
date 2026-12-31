@@ -28,6 +28,12 @@ import {
 } from '../utils/boxDetailsHistory';
 import { formatDisplayDate, formatDisplayDateTime } from '../utils/dateFormat';
 import type { InactiveStatusRepairEvent } from '../utils/inactiveStatusRepair';
+import {
+  formatDayRange,
+  placeMissedWeeks,
+  type MissedWeekGap,
+  type MissingWeek,
+} from '../utils/missedEntries';
 import styles from './BoxDetailsHistory.module.css';
 import FilterBar from './FilterBar';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
@@ -57,6 +63,15 @@ type RepairStatus = (
   event: InactiveStatusRepairEvent,
   returnFocus: HTMLButtonElement,
 ) => void;
+export type MissedEntryKind = 'record' | 'move';
+type AddMissedRecord = (
+  weeks: readonly string[],
+  returnFocus: HTMLButtonElement,
+) => void;
+type AddMissedEntry = (
+  kind: MissedEntryKind,
+  returnFocus: HTMLButtonElement,
+) => void;
 
 export default function BoxDetailsHistory({
   history,
@@ -70,6 +85,10 @@ export default function BoxDetailsHistory({
   onRemoveMovement,
   repairs,
   onRepairStatus,
+  missedWeeks,
+  onAddMissedRecord,
+  missedEntryKinds,
+  onAddMissedEntry,
   onSelectBox,
 }: {
   history: BoxHistoryState;
@@ -85,6 +104,12 @@ export default function BoxDetailsHistory({
   /** Repairs the server lists now; only an Admin on desktop receives them. */
   repairs?: readonly InactiveStatusRepairEvent[];
   onRepairStatus?: RepairStatus;
+  /** Weeks without a record this user may fill here, as the server answers. */
+  missedWeeks?: readonly MissingWeek[];
+  onAddMissedRecord?: AddMissedRecord;
+  /** What "Ajouter un oubli" offers; absent or empty hides it. */
+  missedEntryKinds?: readonly MissedEntryKind[];
+  onAddMissedEntry?: AddMissedEntry;
   onSelectBox: OpenBox;
 }) {
   const t = useMemo(() => createTranslator(language), [language]);
@@ -156,8 +181,20 @@ export default function BoxDetailsHistory({
     const searchable = normalizeSearch([row.note, ...row.searchable].join(' '));
     return searchTokens.every((token) => searchable.includes(token));
   });
-  const visible = matching.slice(0, limit);
-  const remaining = Math.min(PAGE_SIZE, matching.length - visible.length);
+  // Missing weeks sit at their place in time, and only while nothing hides
+  // a record: a search or a filter would leave them without their neighbours.
+  const filtering = Boolean(searchTokens.length || eventKind || author || year);
+  const items =
+    !filtering && onAddMissedRecord && missedWeeks?.length
+      ? placeMissedWeeks(matching, missedWeeks)
+      : matching.map((row) => ({ kind: 'row' as const, row }));
+  const visibleItems = items.slice(0, limit);
+  const visible = visibleItems.flatMap((item) =>
+    item.kind === 'row' ? [item.row] : [],
+  );
+  const remaining = Math.min(PAGE_SIZE, items.length - visibleItems.length);
+  const addEntryRef = useRef<HTMLButtonElement>(null);
+  const entryKinds = onAddMissedEntry ? (missedEntryKinds ?? []) : [];
   const hasVisibleEstimate = visible.some(
     (row) =>
       row.kind === 'record' &&
@@ -240,6 +277,42 @@ export default function BoxDetailsHistory({
             ))}
           </select>
         </label>
+        {onAddMissedEntry && entryKinds.length === 1 ? (
+          <div className={styles.missedEntry}>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={(event) =>
+                onAddMissedEntry(entryKinds[0], event.currentTarget)
+              }
+            >
+              {t('missedEntryAdd')}
+            </button>
+          </div>
+        ) : onAddMissedEntry && entryKinds.length > 1 ? (
+          <div className={styles.missedEntry}>
+            <RowActionMenu
+              ariaLabel={t('missedEntryAdd')}
+              actions={entryKinds.map((kind) => ({
+                action: kind,
+                label: t(
+                  kind === 'record'
+                    ? 'auditObjectMeasurement'
+                    : 'movementEvent',
+                ),
+              }))}
+              trigger={{
+                className: 'secondary-button',
+                content: t('missedEntryAdd'),
+              }}
+              triggerRef={addEntryRef}
+              onAction={(kind) => {
+                if (addEntryRef.current)
+                  onAddMissedEntry(kind, addEntryRef.current);
+              }}
+            />
+          </div>
+        ) : null}
       </FilterBar>
       <LoadingState
         isLoading={history.loading}
@@ -285,34 +358,46 @@ export default function BoxDetailsHistory({
             <span className="sr-only">{t('boxInventoryActions')}</span>
           </span>
         </div>
-        {visible.map((row) => (
-          <HistoryRow
-            key={row.id}
-            row={row}
-            counts={counts}
-            salinityFormat={salinityFormat}
-            t={t}
-            onSelectBox={onSelectBox}
-            onCorrect={
-              row.kind === 'move' &&
-              row.correctionId != null &&
-              correctableMovementIds?.includes(row.correctionId)
-                ? onCorrectMovement
-                : undefined
-            }
-            onRemove={
-              row.kind === 'move' && row.removalId != null
-                ? onRemoveMovement
-                : undefined
-            }
-            repair={
-              row.kind === 'move' && row.repairAuditId != null
-                ? repairsByAudit.get(row.repairAuditId)
-                : undefined
-            }
-            onRepair={onRepairStatus}
-          />
-        ))}
+        {visibleItems.map((item) => {
+          if (item.kind === 'gap')
+            return onAddMissedRecord ? (
+              <MissedWeeksRow
+                key={`gap:${item.gap.start}`}
+                gap={item.gap}
+                t={t}
+                onAdd={onAddMissedRecord}
+              />
+            ) : null;
+          const { row } = item;
+          return (
+            <HistoryRow
+              key={row.id}
+              row={row}
+              counts={counts}
+              salinityFormat={salinityFormat}
+              t={t}
+              onSelectBox={onSelectBox}
+              onCorrect={
+                row.kind === 'move' &&
+                row.correctionId != null &&
+                correctableMovementIds?.includes(row.correctionId)
+                  ? onCorrectMovement
+                  : undefined
+              }
+              onRemove={
+                row.kind === 'move' && row.removalId != null
+                  ? onRemoveMovement
+                  : undefined
+              }
+              repair={
+                row.kind === 'move' && row.repairAuditId != null
+                  ? repairsByAudit.get(row.repairAuditId)
+                  : undefined
+              }
+              onRepair={onRepairStatus}
+            />
+          );
+        })}
       </div>
       {/* biome-ignore-end lint/a11y/useFocusableInteractive: See the history table above. */}
       {/* biome-ignore-end lint/a11y/useSemanticElements: See the history table above. */}
@@ -349,6 +434,56 @@ export default function BoxDetailsHistory({
 }
 
 const numberColumns = [styles.polyps, styles.ephyrae, styles.salinity];
+
+/** Consecutive weeks without a record, quiet, with the action that fills them. */
+function MissedWeeksRow({
+  gap,
+  t,
+  onAdd,
+}: {
+  gap: MissedWeekGap;
+  t: Translator;
+  onAdd: AddMissedRecord;
+}) {
+  const range = formatDayRange(gap.start, gap.end);
+  const label =
+    gap.weeks.length === 1
+      ? t('missedWeekNone')
+      : t('missedWeeksCount').replace('{count}', String(gap.weeks.length));
+  return (
+    // biome-ignore-start lint/a11y/useSemanticElements: Cells follow the surrounding responsive history grid.
+    // biome-ignore-start lint/a11y/useFocusableInteractive: Only the button inside the static row enters the tab order.
+    <div role="row" className={styles.row} data-kind="gap">
+      <div role="cell" className={styles.date}>
+        {t('missedWeeksRange')
+          .replace('{start}', range.start)
+          .replace('{end}', range.end)}
+      </div>
+      <div role="cell" aria-colspan={4} className={styles.gapLabel}>
+        {label}
+      </div>
+      <div
+        role="cell"
+        aria-colindex={6}
+        aria-colspan={2}
+        className={styles.gapAction}
+      >
+        <button
+          type="button"
+          className="text-button"
+          aria-label={t('missedWeekAddLabel')
+            .replace('{start}', formatDisplayDate(gap.start))
+            .replace('{end}', formatDisplayDate(gap.end))}
+          onClick={(event) => onAdd(gap.weeks, event.currentTarget)}
+        >
+          {t('missedWeekAdd')}
+        </button>
+      </div>
+    </div>
+    // biome-ignore-end lint/a11y/useFocusableInteractive: See the missing weeks row above.
+    // biome-ignore-end lint/a11y/useSemanticElements: See the missing weeks row above.
+  );
+}
 
 function HistoryRow({
   row,

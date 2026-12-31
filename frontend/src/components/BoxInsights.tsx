@@ -28,7 +28,8 @@ import type { getBoxInsightsLabels } from '../utils/presentationLabels';
 import { useBoxHistory } from '../hooks/useBoxHistory';
 import type { BoxModificationsState } from '../hooks/useBoxModifications';
 import navStyles from './AdminSectionNav.module.css';
-import BoxDetailsHistory from './BoxDetailsHistory';
+import BoxDetailsHistory, { type MissedEntryKind } from './BoxDetailsHistory';
+import type { MissingWeek } from '../utils/missedEntries';
 import BoxModificationsPanel from './BoxModificationsPanel';
 import BoxTrackingChart, { buildLifecycleEvents } from './BoxTrackingChart';
 
@@ -60,6 +61,10 @@ export default function BoxInsights({
   onRemoveMovement,
   inactiveStatusRepairs,
   onRepairInactiveStatus,
+  missedWeeks,
+  onAddMissedRecord,
+  missedEntryKinds,
+  onAddMissedEntry,
   onLoadLineageGraph,
   onOpenZone,
   onSelectBox,
@@ -95,6 +100,16 @@ export default function BoxInsights({
   inactiveStatusRepairs?: readonly InactiveStatusRepairEvent[];
   onRepairInactiveStatus?: (
     event: InactiveStatusRepairEvent,
+    returnFocus: HTMLButtonElement,
+  ) => void;
+  missedWeeks?: readonly MissingWeek[];
+  onAddMissedRecord?: (
+    weeks: readonly string[],
+    returnFocus: HTMLButtonElement,
+  ) => void;
+  missedEntryKinds?: readonly MissedEntryKind[];
+  onAddMissedEntry?: (
+    kind: MissedEntryKind,
     returnFocus: HTMLButtonElement,
   ) => void;
   onLoadLineageGraph: () => void;
@@ -261,6 +276,10 @@ export default function BoxInsights({
             onRemoveMovement={onRemoveMovement}
             repairs={inactiveStatusRepairs}
             onRepairStatus={onRepairInactiveStatus}
+            missedWeeks={missedWeeks}
+            onAddMissedRecord={onAddMissedRecord}
+            missedEntryKinds={missedEntryKinds}
+            onAddMissedEntry={onAddMissedEntry}
             onSelectBox={onSelectBox}
           />
         </div>

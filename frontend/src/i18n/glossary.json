@@ -3495,6 +3495,33 @@
           "text_sha256": "6af02962f17a41adfed86698dcc90cc6c53687720005e8c44738b28f0742a8ba"
         }
       }
+    },
+    {
+      "id": "missed-entry",
+      "domain": "records",
+      "fr": "oubli",
+      "en": "missed entry",
+      "ja": "記録漏れ",
+      "context": "A record or a movement added afterwards for a past date, because it was not entered at the time.",
+      "usage": "Use it for the action that adds such an entry (\"Ajouter un oubli\"); never call it a correction, which changes an entry that exists.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "ec556f930a7b85cc062b5fab56fd1aa242cb042d75ec6463d3e79f51849e770e",
+          "text_sha256": "ec556f930a7b85cc062b5fab56fd1aa242cb042d75ec6463d3e79f51849e770e"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "ec556f930a7b85cc062b5fab56fd1aa242cb042d75ec6463d3e79f51849e770e",
+          "text_sha256": "b3fd07b95f4075db712920ea0569955b735164f5fe09ee58a88679d471b97f66"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "b3fd07b95f4075db712920ea0569955b735164f5fe09ee58a88679d471b97f66",
+          "text_sha256": "bd069252ddf439c7e7a38a2f9943faf833ba5fcd5503d834e1807e4f4c9047d1"
+        }
+      }
     }
   ]
 }
