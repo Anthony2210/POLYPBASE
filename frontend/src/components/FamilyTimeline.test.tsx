@@ -150,6 +150,7 @@ function chartBox(
     })),
     historical_transitions: [],
     lifecycle_events: [],
+    subcultures: [],
     temperature_periods: [],
     historical_temperatures: [],
     temperature_setpoints: [],
@@ -360,6 +361,100 @@ describe('FamilyTimeline', () => {
     expect(topTick('LAB-DEM-1.005')).toBeGreaterThanOrEqual(98);
   });
 
+  it('reads the stored mother count even without a loaded daughter chart', async () => {
+    const date = '2026-03-02';
+    const first = edge(1, 2, date, { allocated_polyps: 70 });
+    const second = edge(1, 3, date, {
+      event: first.event,
+      allocated_polyps: 48,
+    });
+    await renderFamily(graph(2, [node(1), node(2), node(3)], [first, second]), [
+      chartBox(1, [['2026-02-02', 20, 0]], {
+        subcultures: [
+          {
+            id: 1002,
+            effective_date: date,
+            state_sequence: 4,
+            polyp_count_before: 118,
+            polyp_count_after: 0,
+          },
+        ],
+      }),
+      chartBox(2, [[date, 70, 0]]),
+    ]);
+
+    const mother = cell('LAB-DEM-1.001');
+    const bridge = mother.querySelector('.bio-trend-subculture-bridge');
+    expect(bridge).not.toBeNull();
+    expect(Number(bridge?.getAttribute('y2'))).toBeGreaterThan(
+      Number(bridge?.getAttribute('y1')),
+    );
+    expect(
+      mother.querySelectorAll('.bio-trend-event.is-subculture'),
+    ).toHaveLength(1);
+    fireEvent.focus(diamond('LAB-DEM-1.001'));
+    expect(
+      document.querySelector('.bio-trend-reading-primary')?.textContent,
+    ).toContain('118 → 0 polypes');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Courbes superposées' }),
+    );
+    expect(document.querySelector('.bio-trend-subculture-bridge')).toBeNull();
+    expect(document.querySelector('.bio-trend-reading-primary')).toBeNull();
+  });
+
+  it('plots each same-day operation without combining counts or adding diamonds', async () => {
+    const date = '2026-03-02';
+    await renderFamily(
+      graph(
+        2,
+        [node(1), node(2), node(3), node(4)],
+        [edge(1, 2, date), edge(1, 3, date), edge(1, 4, date)],
+      ),
+      [
+        chartBox(1, [['2026-02-02', 80, 0]], {
+          subcultures: [
+            {
+              id: 1002,
+              effective_date: date,
+              state_sequence: 2,
+              polyp_count_before: 118,
+              polyp_count_after: 48,
+            },
+            {
+              id: 1003,
+              effective_date: date,
+              state_sequence: 3,
+              polyp_count_before: 48,
+              polyp_count_after: 0,
+            },
+            {
+              id: 1004,
+              effective_date: date,
+              state_sequence: 4,
+              polyp_count_before: 0,
+              polyp_count_after: null,
+            },
+          ],
+        }),
+        chartBox(2, [[date, 70, 0]]),
+      ],
+    );
+
+    const mother = cell('LAB-DEM-1.001');
+    const bridges = mother.querySelectorAll('.bio-trend-subculture-bridge');
+    expect(bridges).toHaveLength(2);
+    expect(bridges[0].getAttribute('y2')).toBe(bridges[1].getAttribute('y1'));
+    expect(
+      mother.querySelectorAll('.bio-trend-event.is-subculture'),
+    ).toHaveLength(1);
+    fireEvent.focus(diamond('LAB-DEM-1.001'));
+    const reading = document.querySelector('.bio-trend-reading-primary');
+    expect(reading?.textContent).toContain('Repiquage');
+    expect(reading?.textContent).not.toContain('→');
+  });
+
   it('selects a subculture from its diamond and clears it every other way', async () => {
     const user = userEvent.setup();
     await renderFamily(family);
@@ -431,9 +526,28 @@ describe('FamilyTimeline', () => {
     );
     await renderFamily(
       large,
-      nodes.map((item) => chartBox(item.id, [['2026-02-02', 10, 0]])),
+      nodes.map((item) =>
+        chartBox(item.id, [['2026-02-02', 10, 0]], {
+          subcultures:
+            item.id === 6
+              ? [
+                  {
+                    id: 6007,
+                    effective_date: '2026-03-02',
+                    state_sequence: 2,
+                    polyp_count_before: 20,
+                    polyp_count_after: 12,
+                  },
+                ]
+              : [],
+        }),
+      ),
     );
 
+    const visibleMother = cell('LAB-DEM-1.006');
+    expect(
+      visibleMother.querySelectorAll('.bio-trend-subculture-bridge'),
+    ).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(6);
     expect(
       screen.getByRole('button', {
@@ -449,6 +563,9 @@ describe('FamilyTimeline', () => {
     await act(async () => {});
 
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(8);
+    expect(
+      visibleMother.querySelectorAll('.bio-trend-subculture-bridge'),
+    ).toHaveLength(1);
     expect(heading('LAB-DEM-1.007')).toBe('Fille');
     expect(heading('LAB-DEM-1.008')).toBe('Fille');
     expect(
