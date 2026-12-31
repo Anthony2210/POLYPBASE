@@ -431,7 +431,11 @@ class PasswordResetConfirmAPIView(APIView):
             invitation = invitations_of_user.first()
             if invitation is None:
                 return None
-        membership = OrganizationMembership.objects.get(pk=invitation.membership_id)
+        membership = OrganizationMembership.objects.select_related("organization").get(
+            pk=invitation.membership_id
+        )
+        if not membership.is_active or not membership.organization.is_active:
+            return None
         membership.user = user
         invitation.membership = membership
         if not invitation_token_generator.check_token(
