@@ -37,6 +37,7 @@ function record(
   measuredOn: string,
   polyps: number,
   ephyrae: number,
+  overrides: Partial<BiologicalMeasurement> = {},
 ): BiologicalMeasurement {
   return {
     id,
@@ -55,6 +56,7 @@ function record(
     can_edit: false,
     edit_deadline: null,
     edit_restriction: null,
+    ...overrides,
   } as BiologicalMeasurement;
 }
 
@@ -247,6 +249,7 @@ describe('MissedRecordDialog', () => {
       weeks: ['2026-12-07'],
       referenceDate: '2026-12-31',
       isDesktop: true,
+      authorEmail: author.email,
       onCreate: vi.fn().mockResolvedValue(record(6, '2026-12-08', 0, 0)),
       onRefresh: vi.fn().mockResolvedValue(box()),
       isOperationCurrent: () => true,
@@ -321,7 +324,7 @@ describe('MissedRecordDialog', () => {
     const saved = box({
       biological_measurements: [
         ...box().biological_measurements,
-        record(6, '2026-12-08', 145, 65),
+        record(6, '2026-12-08', 145, 65, { salinity_psu: null }),
       ],
     });
     const props = renderDialog({
@@ -346,6 +349,127 @@ describe('MissedRecordDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(props.onSaved).toHaveBeenCalledTimes(1));
     expect(onCreate).toHaveBeenCalledTimes(2);
+  });
+
+  // The record sent, as the box shows it once it is written.
+  const written = (overrides: Partial<BiologicalMeasurement> = {}) =>
+    box({
+      biological_measurements: [
+        ...box().biological_measurements,
+        record(6, '2026-12-08', 145, 65, { salinity_psu: null, ...overrides }),
+      ],
+    });
+
+  /** Save, lose the answer, fail the first read: the result is unknown. */
+  async function loseAnswerAndRead(
+    onRefresh: (boxId: number) => Promise<BoxDetail>,
+  ) {
+    const onCreate = vi.fn().mockRejectedValue(new TypeError('network'));
+    const props = renderDialog({ onCreate, onRefresh });
+    await userEvent.type(count('Polypes'), '145');
+    await userEvent.type(count('Éphyrules'), '65');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      t('missedEntryReadFailed'),
+    );
+    // Editing a field does not forget that the result is unknown.
+    await userEvent.type(field('Observation'), 'x');
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    return { onCreate, props };
+  }
+
+  it('Recharger that finds the record sent closes as saved', async () => {
+    const { onCreate, props } = await loseAnswerAndRead(
+      vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('network'))
+        .mockResolvedValueOnce(written()),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalledTimes(1));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('Recharger that finds nothing says nothing was saved and keeps the values', async () => {
+    const { onCreate, props } = await loseAnswerAndRead(
+      vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('network'))
+        .mockResolvedValueOnce(box()),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        t('missedEntryLostAnswer'),
+      ),
+    );
+    expect((count('Polypes') as HTMLInputElement).value).toBe('145');
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
+  it('Recharger that fails again keeps the result unknown', async () => {
+    const { onCreate, props } = await loseAnswerAndRead(
+      vi.fn().mockRejectedValue(new TypeError('network')),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() => expect(props.onRefresh).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('alert').textContent).toBe(
+      t('missedEntryReadFailed'),
+    );
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByRole('button', { name: 'Recharger' })).toBeTruthy();
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('Recharger that finds other counts in the week says the week has a record', async () => {
+    const { onCreate, props } = await loseAnswerAndRead(
+      vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('network'))
+        .mockResolvedValueOnce(written({ polyp_count: 150 })),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        t('measurementWeekConflict'),
+      ),
+    );
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('a record by someone else in the same week is not announced as saved', async () => {
+    const onCreate = vi.fn().mockRejectedValue(new TypeError('network'));
+    const props = renderDialog({
+      onCreate,
+      onRefresh: vi.fn().mockResolvedValue(
+        written({
+          user_identity: { ...author, email: 'sam@example.test' },
+        }),
+      ),
+    });
+    await userEvent.type(count('Polypes'), '145');
+    await userEvent.type(count('Éphyrules'), '65');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      t('measurementWeekConflict'),
+    );
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(onCreate).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -482,5 +606,143 @@ describe('MissedMovementDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(props.onSaved).toHaveBeenCalledTimes(1));
     expect(onInsert.mock.calls[1][1]).toBe(onInsert.mock.calls[0][1]);
+  });
+
+  const inserted = box({
+    movements: [
+      movement(10, '2026-11-03T11:00:00+00:00', ten, fifteen),
+      movement(9, '2026-11-24T11:00:00+00:00', fifteen, twenty),
+    ],
+    movement_history_revision: 13,
+  });
+  const advanced = box({
+    movements: [movement(9, '2026-11-03T11:00:00+00:00', ten, twenty)],
+    movement_history_revision: 13,
+  });
+  const lost = () => new TypeError('network');
+
+  /** Insert, lose the answer, fail the first read: the result is unknown. */
+  async function loseInsertion(
+    onRefresh: (boxId: number) => Promise<BoxDetail>,
+  ) {
+    const onInsert = vi.fn().mockRejectedValue(lost());
+    const props = renderDialog({ onInsert, onRefresh });
+    await fill('2026-11-03', fifteen.name);
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      t('missedEntryReadFailed'),
+    );
+    // Editing a field does not forget that the result is unknown.
+    await userEvent.type(screen.getByLabelText('Note'), 'x');
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    return { onInsert, props };
+  }
+
+  /** Avancer, lose the answer, fail the first read. */
+  async function loseAdvance(onRefresh: (boxId: number) => Promise<BoxDetail>) {
+    const onInsert = vi.fn().mockRejectedValue(
+      new ApiError(409, '', {
+        code: 'movement_same_destination_as_next',
+        next_movement: { id: 9, date: '2026-11-24', destination: twenty },
+      }),
+    );
+    const onCorrect = vi.fn().mockRejectedValue(lost());
+    const props = renderDialog({ onInsert, onCorrect, onRefresh });
+    await fill('2026-11-03', twenty.name);
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Avancer' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveProperty(
+      'textContent',
+      t('missedEntryReadFailed'),
+    );
+    expect(screen.getByRole('button', { name: 'Avancer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    return { onCorrect, onInsert, props };
+  }
+
+  const failThen = (detail: BoxDetail) =>
+    vi.fn().mockRejectedValueOnce(lost()).mockResolvedValueOnce(detail);
+
+  it('insertion: Recharger that finds the movement closes as saved', async () => {
+    const { onInsert, props } = await loseInsertion(failThen(inserted));
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith('inserted'));
+    expect(onInsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('insertion: Recharger that finds nothing says nothing was written', async () => {
+    const { onInsert, props } = await loseInsertion(failThen(box()));
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        t('missedEntryLostAnswer'),
+      ),
+    );
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(onInsert).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe(
+      '2026-11-03',
+    );
+  });
+
+  it('insertion: Recharger that fails again keeps the result unknown', async () => {
+    const { onInsert, props } = await loseInsertion(
+      vi.fn().mockRejectedValue(lost()),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() => expect(props.onRefresh).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('alert').textContent).toBe(
+      t('missedEntryReadFailed'),
+    );
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(onInsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('Avancer: Recharger that finds the new date closes as advanced', async () => {
+    const { onCorrect, props } = await loseAdvance(failThen(advanced));
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith('advanced'));
+    expect(onCorrect).toHaveBeenCalledTimes(1);
+  });
+
+  it('Avancer: Recharger that finds the old date says nothing was written', async () => {
+    const { onCorrect, props } = await loseAdvance(failThen(box()));
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        t('missedEntryLostAnswer'),
+      ),
+    );
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(onCorrect).toHaveBeenCalledTimes(1);
+  });
+
+  it('Avancer: Recharger that fails again keeps the result unknown', async () => {
+    const { onCorrect, props } = await loseAdvance(
+      vi.fn().mockRejectedValue(lost()),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Recharger' }));
+    await waitFor(() => expect(props.onRefresh).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('alert').textContent).toBe(
+      t('missedEntryReadFailed'),
+    );
+    expect(screen.getByRole('button', { name: 'Avancer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(props.onSaved).not.toHaveBeenCalled();
+    expect(onCorrect).toHaveBeenCalledTimes(1);
   });
 });

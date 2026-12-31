@@ -14,7 +14,7 @@ import {
   neighbourRecords,
   parseCount,
   recordRefusal,
-  weekHasRecord,
+  recordInWeek,
   type RecordField,
 } from '../utils/missedEntries';
 import Checkbox from './Checkbox';
@@ -29,6 +29,8 @@ export type MissedRecordDialogProps = {
   /** The server's institution day: no record after it. */
   referenceDate: string;
   isDesktop: boolean;
+  /** The signed-in user's e-mail: a record by someone else is not this save. */
+  authorEmail: string | null;
   onCreate: (
     boxId: number,
     payload: MeasurementPayloadValues,
@@ -60,6 +62,7 @@ export default function MissedRecordDialog({
   weeks,
   referenceDate,
   isDesktop,
+  authorEmail,
   onCreate,
   onRefresh,
   isOperationCurrent,
@@ -79,6 +82,10 @@ export default function MissedRecordDialog({
   const [errors, setErrors] = useState<Errors>({});
   const [pending, setPending] = useState(false);
   const [readFailed, setReadFailed] = useState(false);
+  // The values of a save whose answer was lost and whose result no read has
+  // settled yet. Editing the form keeps them: only a successful read clears
+  // them, and Save stays off until then.
+  const unknown = useRef<MeasurementPayloadValues | null>(null);
   const busy = useRef(false);
   const mounted = useRef(false);
   const dateRef = useRef<HTMLInputElement>(null);
@@ -149,20 +156,43 @@ export default function MissedRecordDialog({
     };
   }
 
+  /**
+   * Reads the box after a lost answer and says whether the record sent is
+   * there; null when the box could not be read, which keeps the result
+   * unknown.
+   */
   async function reread(sent: MeasurementPayloadValues) {
     try {
       const detail = await onRefresh(box.id);
-      if (!current()) return false;
+      if (!current()) return null;
+      unknown.current = null;
       setReadFailed(false);
-      return weekHasRecord(detail, sent.measured_on);
+      return recordInWeek(detail, sent, authorEmail);
     } catch {
-      if (current()) setReadFailed(true);
+      if (current()) {
+        unknown.current = sent;
+        setReadFailed(true);
+      }
       return null;
     }
   }
 
+  /** Saved when the read shows the record sent; otherwise says why not. */
+  function settle(found: 'sent' | 'other' | 'absent' | null) {
+    if (found === 'sent') return true;
+    setErrors({
+      form:
+        found === null
+          ? 'missedEntryReadFailed'
+          : found === 'other'
+            ? 'measurementWeekConflict'
+            : 'missedEntryLostAnswer',
+    });
+    return false;
+  }
+
   async function save(): Promise<boolean> {
-    if (busy.current || !isOperationCurrent()) return false;
+    if (busy.current || unknown.current || !isOperationCurrent()) return false;
     const sent = payload();
     if (!sent) return false;
     busy.current = true;
@@ -178,14 +208,7 @@ export default function MissedRecordDialog({
         // The record may have been written: the box says whether it was.
         const found = await reread(sent);
         if (!current()) return false;
-        if (found) saved = true;
-        else
-          setErrors({
-            form:
-              found === null
-                ? 'missedEntryReadFailed'
-                : 'missedEntryLostAnswer',
-          });
+        saved = settle(found);
       } else {
         const refusal = recordRefusal(failure);
         setErrors({ [refusal.field]: refusal.key });
@@ -199,20 +222,16 @@ export default function MissedRecordDialog({
   }
 
   async function retryRead() {
-    if (busy.current) return;
+    const sent = unknown.current;
+    if (busy.current || !sent) return;
     busy.current = true;
     setPending(true);
-    try {
-      await onRefresh(box.id);
-      if (!current()) return;
-      setReadFailed(false);
-      setErrors({});
-    } catch {
-      if (current()) setReadFailed(true);
-    }
+    const found = await reread(sent);
     if (!current()) return;
+    const saved = settle(found);
     busy.current = false;
     setPending(false);
+    if (saved) onSaved();
   }
 
   const error = (field: RecordField) =>

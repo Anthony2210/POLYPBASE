@@ -1880,6 +1880,7 @@ export default function BoxPage({
             weeks={missedEntry.weeks}
             referenceDate={missedEntry.referenceDate}
             isDesktop={isDesktopApp}
+            authorEmail={profile?.email ?? null}
             onCreate={onCreateMeasurement}
             onRefresh={onRefreshMeasurementState}
             isOperationCurrent={() =>

@@ -292,10 +292,15 @@ box code under the title:
   the existing correction (`PATCH` with the movement `revision` and the new
   `date` only). "Annuler" returns to the form with the typed values.
 
-A lost answer rereads the box: the dialog closes if the record or movement is
-there, otherwise it keeps the typed values and says nothing was saved; it never
-sends a second write by itself. A retry after a lost movement answer resends the
-same request. A changed movement history rereads the box and asks to check the
+A lost answer rereads the box and compares it with what was sent: the dialog
+closes when the record (same day, counts, estimates, salinity, observation and,
+when known, the signed-in author), the inserted movement (day and destination)
+or the advanced date is there. Otherwise it keeps the typed values and says
+nothing was saved; a week filled by another record says the week now has one.
+It never sends a second write by itself. When that reread fails, the result
+stays unknown, even if a field is edited: Save and Avancer stay off until
+"Recharger" reads the box, which then settles the result the same way. A retry
+after a lost movement answer that wrote nothing resends the same request. A changed movement history rereads the box and asks to check the
 bars before saving again. After a save, the chart, Details, header, last record
 card and Journal tab follow the refreshed box.
 

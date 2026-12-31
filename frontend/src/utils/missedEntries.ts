@@ -7,6 +7,7 @@ import type {
   BoxMovement,
   ThermalZoneSummary,
 } from '../types';
+import type { MeasurementPayloadValues } from './boxMeasurement';
 import { getDocumentLocale } from './dateFormat';
 import { parisMovementDay } from './boxMovementCorrection';
 
@@ -304,15 +305,40 @@ export function recordRefusal(error: unknown): {
   return { field: 'form', key: 'commonRequestFailed' };
 }
 
-/** Whether a fresh read of the box holds a record in that ISO week. */
-export function weekHasRecord(detail: BoxDetail, day: string) {
-  const week = isoWeekStart(day);
-  return detail.biological_measurements.some(
-    (record) =>
-      record.duplicate_of == null &&
-      record.origin !== 'box_creation' &&
-      isoWeekStart(record.measured_on) === week,
+/**
+ * What a fresh read of the box shows in the week of a record whose answer was
+ * lost: `sent` when the week's record holds exactly the values sent (and, when
+ * known, the signed-in author), `other` when the week was filled differently,
+ * `absent` when it is still empty.
+ */
+export function recordInWeek(
+  detail: BoxDetail,
+  sent: MeasurementPayloadValues,
+  authorEmail: string | null,
+): 'sent' | 'other' | 'absent' {
+  const week = isoWeekStart(sent.measured_on);
+  const record = detail.biological_measurements.find(
+    (entry) =>
+      entry.duplicate_of == null &&
+      entry.origin !== 'box_creation' &&
+      isoWeekStart(entry.measured_on) === week,
   );
+  if (!record) return 'absent';
+  const salinity = (value: string | null) =>
+    value == null || value.trim() === '' ? null : Number(value);
+  const author = record.user_identity?.email ?? null;
+  const same =
+    record.measured_on === sent.measured_on &&
+    record.polyp_count === sent.polyp_count &&
+    record.ephyrae_count === sent.ephyrae_count &&
+    record.polyp_count_estimated === sent.polyp_count_estimated &&
+    record.ephyrae_count_estimated === sent.ephyrae_count_estimated &&
+    salinity(record.salinity_psu) === salinity(sent.salinity_psu) &&
+    (record.notes ?? '').trim() === sent.notes &&
+    (authorEmail == null ||
+      author == null ||
+      author.toLowerCase() === authorEmail.toLowerCase());
+  return same ? 'sent' : 'other';
 }
 
 export type MovementField = 'date' | 'destination' | 'form';

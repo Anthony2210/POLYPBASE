@@ -85,6 +85,14 @@ export default function MissedMovementDialog({
   // A request whose answer did not arrive, resent as it was: its revision
   // token makes a second write impossible.
   const unanswered = useRef<BoxMovementInsertionPayload | null>(null);
+  // A write whose answer was lost and whose result no read has settled yet.
+  // Editing the form keeps it: only a successful read clears it, and Save
+  // and Avancer stay off until then.
+  const unsettled = useRef<
+    | { kind: 'insert'; sent: BoxMovementInsertionPayload }
+    | { kind: 'advance'; id: number; day: string }
+    | null
+  >(null);
   const busy = useRef(false);
   const mounted = useRef(false);
   const dateRef = useRef<HTMLInputElement>(null);
@@ -186,6 +194,30 @@ export default function MissedMovementDialog({
     }
   }
 
+  /** After a lost insertion answer: true when the box shows the movement. */
+  function settleInsert(detail: BoxDetail, sent: BoxMovementInsertionPayload) {
+    if (hasMovementOn(detail, sent.date, sent.to_thermal_zone_id)) {
+      unanswered.current = null;
+      return true;
+    }
+    if (detail.movement_history_revision === sent.expected_revision) {
+      // Nothing was written: the same request can be sent again.
+      unanswered.current = sent;
+      setNotice({ field: 'form', key: 'missedEntryLostAnswer' });
+    } else {
+      unanswered.current = null;
+      setNotice({ field: 'form', key: 'missedMovementHistoryChanged' });
+    }
+    return false;
+  }
+
+  /** After a lost Avancer answer: true when the movement has its new day. */
+  function settleAdvance(detail: BoxDetail, id: number, day: string) {
+    if (movementIsOn(detail, id, day)) return true;
+    setNotice({ field: 'form', key: 'missedEntryLostAnswer' });
+    return false;
+  }
+
   function finish(saved: boolean) {
     if (!current()) return false;
     busy.current = false;
@@ -194,7 +226,8 @@ export default function MissedMovementDialog({
   }
 
   async function save(): Promise<boolean> {
-    if (busy.current || !isOperationCurrent()) return false;
+    if (busy.current || unsettled.current || !isOperationCurrent())
+      return false;
     const fresh = validate();
     if (!fresh) return false;
     const previous = unanswered.current;
@@ -228,30 +261,15 @@ export default function MissedMovementDialog({
       if (isUnknownWriteResult(failure)) {
         const detail = await reread();
         if (!current()) return false;
-        if (
-          detail &&
-          hasMovementOn(detail, sent.date, sent.to_thermal_zone_id)
-        ) {
-          unanswered.current = null;
+        if (!detail) {
+          unsettled.current = { kind: 'insert', sent };
+          setNotice({ field: 'form', key: 'missedEntryReadFailed' });
+          return finish(false);
+        }
+        if (settleInsert(detail, sent)) {
           finish(true);
           onSaved('inserted');
           return true;
-        }
-        if (
-          detail &&
-          detail.movement_history_revision === sent.expected_revision
-        ) {
-          // Nothing was written: the same request can be sent again.
-          unanswered.current = sent;
-          setNotice({ field: 'form', key: 'missedEntryLostAnswer' });
-        } else {
-          unanswered.current = null;
-          setNotice({
-            field: 'form',
-            key: detail
-              ? 'missedMovementHistoryChanged'
-              : 'missedEntryReadFailed',
-          });
         }
         return finish(false);
       }
@@ -278,7 +296,8 @@ export default function MissedMovementDialog({
   }
 
   async function moveEarlier(): Promise<boolean> {
-    if (!advance || busy.current || !isOperationCurrent()) return false;
+    if (!advance || busy.current || unsettled.current || !isOperationCurrent())
+      return false;
     const movement = box.movements.find((entry) => entry.id === advance.id);
     if (movement?.revision == null) {
       setNotice({ field: 'form', key: 'movementErrorChanged' });
@@ -297,15 +316,20 @@ export default function MissedMovementDialog({
       if (isUnknownWriteResult(failure)) {
         const detail = await reread();
         if (!current()) return false;
-        if (detail && movementIsOn(detail, advance.id, advance.day)) {
+        if (!detail) {
+          unsettled.current = {
+            kind: 'advance',
+            id: advance.id,
+            day: advance.day,
+          };
+          setNotice({ field: 'form', key: 'missedEntryReadFailed' });
+          return finish(false);
+        }
+        if (settleAdvance(detail, advance.id, advance.day)) {
           finish(true);
           onSaved('advanced');
           return true;
         }
-        setNotice({
-          field: 'form',
-          key: detail ? 'missedEntryLostAnswer' : 'missedEntryReadFailed',
-        });
         return finish(false);
       }
       if (movementCorrectionErrorCode(failure) === 'box_movement_changed') {
@@ -344,8 +368,25 @@ export default function MissedMovementDialog({
     setPending(true);
     const detail = await reread();
     if (!current()) return;
-    if (detail) setNotice(null);
-    finish(false);
+    const write = unsettled.current;
+    if (!detail) {
+      setNotice({ field: 'form', key: 'missedEntryReadFailed' });
+      finish(false);
+      return;
+    }
+    unsettled.current = null;
+    if (!write) {
+      // Only the read had failed: nothing waits for a result.
+      setNotice(null);
+      finish(false);
+      return;
+    }
+    const saved =
+      write.kind === 'insert'
+        ? settleInsert(detail, write.sent)
+        : settleAdvance(detail, write.id, write.day);
+    finish(saved);
+    if (saved) onSaved(write.kind === 'insert' ? 'inserted' : 'advanced');
   }
 
   const sentence = (value: Notice) => {
