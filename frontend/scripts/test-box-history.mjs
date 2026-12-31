@@ -1096,7 +1096,8 @@ for (const { name, observations, interval, date, label } of [
     },
     interval: { starts_on: '2025-12-22', ends_before: '2026-01-19' },
     date: '2026-01-05',
-    label: 'Carried out between the record from week 52 of 2025 and the record from week 3 of 2026.',
+    label:
+      'Carried out between the record from week 52 of 2025 and the record from week 3 of 2026.',
   },
   {
     name: 'a single corrected week',
@@ -1122,7 +1123,8 @@ for (const { name, observations, interval, date, label } of [
     },
     interval: { starts_on: '2020-12-28', ends_before: '2021-01-11' },
     date: '2021-01-04',
-    label: 'Carried out between the record from week 53 of 2020 and the record from week 1 of 2021.',
+    label:
+      'Carried out between the record from week 53 of 2020 and the record from week 1 of 2021.',
   },
 ]) {
   test(`historical movement marker and label use ${name}`, () => {

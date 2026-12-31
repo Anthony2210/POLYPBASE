@@ -1078,7 +1078,10 @@ class ObservedEnvironmentSourceTests(TestCase):
         self.assertEqual(event.origin_zone_id, self.zone0.pk)
         self.assertEqual(dict(event.identity.locator)["origin_reading_id"], origin.pk)
         self.assertEqual(
-            [(item.zone_id, item.within.iso_week) for item in source.occupancy_evidence],
+            [
+                (item.zone_id, item.within.iso_week)
+                for item in source.occupancy_evidence
+            ],
             [(self.zone10.pk, 8)],
         )
 
