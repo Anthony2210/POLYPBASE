@@ -468,6 +468,34 @@ class InstitutionInvitationAPITests(TestCase):
                 response.json()["code"], "institution_creator_privilege_required"
             )
 
+    def test_another_privilege_holder_can_list_resend_and_cancel(self):
+        created = self._create()
+        self.assertEqual(created.status_code, 201, created.content)
+        invitation = created.json()["invitation"]
+        invitation_id = invitation["id"]
+        client = self._client(self.other_holder)
+
+        with at(ISSUED_AT + timedelta(minutes=1)):
+            listed = client.get(self.list_create_url)
+            resent = client.post(
+                reverse("api_institution_invitation_resend", args=[invitation_id]),
+                {},
+                format="json",
+            )
+            cancelled = client.post(
+                reverse("api_institution_invitation_cancel", args=[invitation_id]),
+                {},
+                format="json",
+            )
+        self.assertEqual(listed.status_code, 200, listed.content)
+        self.assertEqual(
+            [row["id"] for row in listed.json()["invitations"]], [invitation_id]
+        )
+        self.assertEqual(resent.status_code, 200, resent.content)
+        self.assertEqual(resent.json()["invitation"]["generation"], 2)
+        self.assertEqual(cancelled.status_code, 200, cancelled.content)
+        self.assertEqual(cancelled.json()["invitation"]["status"], "cancelled")
+
     def test_privilege_grants_no_membership_or_institution_access(self):
         created = self._create()
         self.assertEqual(created.status_code, 201)
