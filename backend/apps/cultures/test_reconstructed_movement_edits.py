@@ -1239,6 +1239,70 @@ class StoredMovementEditTests(ImportFixtures, TestCase):
         self.assertEqual(res_a.status_code, 409)
         self.assertEqual(res_a.json()["code"], "movement_removal_reference_unproven")
 
+    def test_unpaired_removal_checks_the_next_departure(self):
+        def unpaired(number):
+            box = self.make_box(number)
+            self.observe(box, 7, "15")
+            self.observe(box, 8, "10")
+            return box
+
+        review, represented, recorded, historical, unrelated = (
+            unpaired(number) for number in range(60, 65)
+        )
+        for box in (review, represented):
+            self.observe(box, 10, "20")
+            BoxMovement.objects.create(
+                box=box,
+                from_thermal_zone=self.zone10,
+                to_thermal_zone=self.zone20 if box == represented else self.zone0,
+                moved_at=noon(week_monday(10)),
+            )
+        for box, origin in ((recorded, self.zone10), (unrelated, self.zone0)):
+            BoxMovement.objects.create(
+                box=box,
+                from_thermal_zone=origin,
+                to_thermal_zone=self.zone20,
+                moved_at=noon(week_monday(10)),
+            )
+        origin = BoxLocation.objects.create(
+            box=historical,
+            thermal_zone=self.zone10,
+            starts_at=week_instant(9),
+            ends_at=week_instant(10),
+        )
+        destination = BoxLocation.objects.create(
+            box=historical,
+            thermal_zone=self.zone20,
+            starts_at=week_instant(10),
+        )
+        HistoricalBoxMovement.objects.create(
+            box=historical,
+            iso_year=2026,
+            iso_week=10,
+            from_thermal_zone=self.zone10,
+            to_thermal_zone=self.zone20,
+            origin_location=origin,
+            destination_location=destination,
+            candidate_key="a" * 64,
+            plan_fingerprint="b" * 64,
+        )
+        self._import_org()
+        self.assertEqual(self._row(review, 1).status, "review")
+        self.assertEqual(self._row(represented, 1).status, "already_represented")
+        for box in (review, represented, recorded, historical):
+            with self.subTest(box=box.pk):
+                row = self._row(box)
+                self.assertEqual(row.status, "established")
+                self.assertIsNone(row.origin_location_id)
+                response = self._remove_preview(box, row.source_key)
+                self.assertEqual(response.status_code, 409, response.content)
+                self.assertEqual(
+                    response.json()["code"], "reconstructed_movement_period_unproven"
+                )
+                row.refresh_from_db()
+                self.assertFalse(row.is_removed)
+        self._do_remove(unrelated, self._row(unrelated))
+
     def test_unpaired_abc_origin_update_and_undo(self):
         # Unpaired A -> B followed by unpaired B -> C: B -> C leaves from A, undo restores both
         box_u = self.make_box(44)

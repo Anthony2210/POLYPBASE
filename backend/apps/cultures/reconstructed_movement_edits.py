@@ -518,6 +518,44 @@ def _removal_lifecycle_end(box, movements, retained, end_period, has_closer):
     return deactivation_id
 
 
+def _check_unpaired_recorded_departure(box, selected, following, movements):
+    """Refuse a recorded successor from B when no period can prove a relink."""
+    lower = _monday_instant(selected.imported_bounds()[0])
+    upper = _monday_instant(following.ends_before) if following else None
+    candidates = [
+        (movement.moved_at, movement.moved_at, movement)
+        for movement in movements
+        if lower <= movement.moved_at and (upper is None or movement.moved_at < upper)
+    ]
+    for historical in HistoricalBoxMovement.objects.filter(box=box):
+        fact = _historical_fact(historical)
+        if fact["week_start"] is None:
+            if historical.from_thermal_zone_id == selected.to_thermal_zone_id:
+                raise _period_unproven(transition=selected)
+            continue
+        week = date.fromisoformat(fact["week_start"])
+        start = _monday_instant(week)
+        if lower <= start and (upper is None or start < upper):
+            candidates.append(
+                (start, _monday_instant(week + timedelta(days=7)), historical)
+            )
+    if candidates:
+        first_end = min(end for _, end, _ in candidates)
+        for start, _, movement in candidates:
+            if (
+                start <= first_end
+                and movement.from_thermal_zone_id == selected.to_thermal_zone_id
+            ):
+                if isinstance(movement, BoxMovement):
+                    raise _period_unproven(movement=movement, transition=selected)
+                raise _period_unproven(transition=selected)
+        if following and first_end < _monday_instant(following.starts_on):
+            return (
+                None  # The recorded departure is definitely first, and is not from B.
+            )
+    return following
+
+
 def _plan_removal(*, box, actor, movements, periods, stored_rows, transition_id):
     selected = next(
         (row for row in stored_rows if row.source_key == transition_id), None
@@ -686,6 +724,10 @@ def _plan_removal(*, box, actor, movements, periods, stored_rows, transition_id)
         zones = [selected.from_thermal_zone, selected.to_thermal_zone]
         _check_zone_ownership(box, zones)
         location_changes = False
+        if selected.status == ReconstructedBoxMovement.Status.ESTABLISHED:
+            next_active = _check_unpaired_recorded_departure(
+                box, selected, next_active, movements
+            )
         if next_active is not None:
             if (
                 selected.status == ReconstructedBoxMovement.Status.ESTABLISHED
@@ -705,8 +747,12 @@ def _plan_removal(*, box, actor, movements, periods, stored_rows, transition_id)
                         raise _period_unproven(transition=next_active)
                     removed_rows.append(next_active)
                     # Check if a third active stored row immediately follows the pair.
-                elif next_active.status == ReconstructedBoxMovement.Status.ESTABLISHED:
-                    if next_active.origin_location_id is not None:
+                else:
+                    if (
+                        next_active.status
+                        != ReconstructedBoxMovement.Status.ESTABLISHED
+                        or next_active.origin_location_id is not None
+                    ):
                         raise _period_unproven(transition=next_active)
                     _check_zone_ownership(
                         box,
