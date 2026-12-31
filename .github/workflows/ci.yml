@@ -526,7 +526,7 @@ jobs:
       - name: Parse local PR helpers
         shell: pwsh
         run: |
-          foreach ($helper in @('scripts/pr_tools.ps1', 'scripts/work_day.ps1', 'scripts/test_work_day.ps1')) {
+          foreach ($helper in @('scripts/pr_tools.ps1', 'scripts/work_day.ps1', 'scripts/test_work_day.ps1', 'scripts/pr_assembly.ps1', 'scripts/test_pr_assembly.ps1')) {
             $tokens = $null
             $parseErrors = $null
             $null = [System.Management.Automation.Language.Parser]::ParseFile(
@@ -551,6 +551,8 @@ jobs:
           & (Join-Path $PWD 'scripts/test_pr_tools.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $PWD 'scripts/test_work_day.ps1')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $PWD 'scripts/test_pr_assembly.ps1')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test dev.ps1 and the pre-push hook end to end
