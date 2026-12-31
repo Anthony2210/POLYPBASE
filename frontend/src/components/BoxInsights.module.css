@@ -4,6 +4,48 @@
     min-width: 0;
   }
 
+  /* The tab line carries "Ajouter" at its right, outside the tablist;
+     too narrow for both, the button moves just under the tabs. */
+  .tabBar {
+    min-inline-size: 0;
+    container-type: inline-size;
+  }
+
+  .tabLine {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .tabs {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .tabAction {
+    --control-height: var(--control-height-base);
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-line);
+  }
+
+  .addButton {
+    white-space: nowrap;
+  }
+
+  @container (width < 32rem) {
+    .tabLine {
+      flex-direction: column;
+    }
+
+    .tabAction {
+      justify-content: flex-end;
+      padding-block: var(--space-3) 0;
+      border-block-end: 0;
+    }
+  }
+
   :where(.root) :global(.insight-panel) {
     display: grid;
     min-width: 0;

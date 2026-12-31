@@ -13,13 +13,6 @@
     flex-grow: 1.8;
   }
 
-  /* "Ajouter un oubli" ends the filter row, level with the fields. */
-  .missedEntry {
-    display: flex;
-    flex: 0 0 auto;
-    align-self: flex-end;
-  }
-
   .fields :is(input, select) {
     inline-size: 100%;
     min-inline-size: 0;
@@ -246,10 +239,6 @@
   }
   .history[data-layout="phone"] .gapAction {
     grid-area: 1 / 4 / span 2;
-  }
-
-  .history[data-layout="phone"] .missedEntry {
-    flex-basis: 100%;
   }
 
   .history[data-layout="phone"] .summaryEvent {

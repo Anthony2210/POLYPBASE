@@ -157,8 +157,8 @@ The "Dernier relevé" card above the record form follows the approved one-row de
 
 ## Box page: missed records and movements
 
-The Details tab places the server's missing weeks among the rows and offers
-"Ajouter un oubli" beside the filters (December 31, 2026; rules in
+The Details tab places the server's missing weeks among the rows, and the tab
+line offers "Ajouter" while it is shown (December 31, 2026; rules in
 [adding a missed record or movement](boxes-lifecycle.md#adding-a-missed-record-or-movement)).
 
 - **Data.** `useMissingMeasurementWeeks` reads
@@ -174,8 +174,12 @@ The Details tab places the server's missing weeks among the rows and offers
   middle columns and the "Ajouter" text button at the right, whose accessible
   name gives the full dates. `formatDayRange` drops the repeated month and
   year of the first date in French and English, and of the second in Japanese.
-- **Button.** One choice opens its dialog; two use `RowActionMenu` with a
-  `secondary-button` trigger, "Relevé" then "Déplacement".
+- **Button.** `BoxInsights` renders it after the tablist, in the same tab
+  line (`.tabBar` size container, `.tabLine`), as a `secondary-button` at
+  `--control-height-base` with the `plus` icon and "Ajouter". One choice opens
+  its dialog and takes the dialog title as accessible name; two use
+  `RowActionMenu` ("Ajouter un oubli"), "Relevé oublié" then "Déplacement
+  oublié". Under 32rem of tab line it moves just under the tabs, at the right.
 - **Dialogs.** `MissedRecordDialog` and `MissedMovementDialog` reuse the box
   dialog classes with `MissedEntryDialog.module.css` and
   `--dialog-width-missed-entry` (520 px); under 22rem the fields stack. The

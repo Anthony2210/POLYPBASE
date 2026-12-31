@@ -264,10 +264,14 @@ week is left to the weekly record form. The rows follow the date order, take
 pagination slots, are not counted as shown records, and disappear while a
 search or any filter (event, author, year) is active.
 
-"Ajouter un oubli" beside the filters offers "Relevé" when a week can be filled
-and "Déplacement" when `can_insert_movement` is true on desktop. With one
-choice it opens that dialog directly; with none it is absent. It appears with
-the missing weeks answer, so it does not change under the pointer.
+"Ajouter" with a plus sits on the box page's tab line, at the right and outside
+the tablist, only while the Details tab is shown. Its menu offers "Relevé
+oublié" when a week can be filled and "Déplacement oublié" when
+`can_insert_movement` is true on desktop. With one choice it opens that dialog
+directly and its accessible name says which ("Ajouter un relevé", "Ajouter un
+déplacement"); with none it is absent. It appears with the missing weeks
+answer, so it does not change under the pointer. The filter row holds only the
+filters.
 
 Both dialogs are 520 px box dialogs (`--dialog-width-missed-entry`) with the
 box code under the title:

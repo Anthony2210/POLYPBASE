@@ -154,8 +154,6 @@ describe('Details missing weeks', () => {
         ...['2026-11-16', '2026-11-09', '2026-11-02', '2026-10-26'].map(week),
       ],
       onAddMissedRecord: vi.fn(),
-      missedEntryKinds: ['record', 'move'],
-      onAddMissedEntry: vi.fn(),
       onSelectBox: vi.fn(),
       ...overrides,
     };
@@ -201,41 +199,15 @@ describe('Details missing weeks', () => {
     expect(rows().some((text) => text?.includes('Pas de relevé'))).toBe(false);
   });
 
-  it('offers both missed entries in a menu, one directly, none at all', async () => {
-    const { props, rerender } = renderHistory();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Ajouter un oubli' }),
-    );
-    const menu = screen.getByRole('menu');
+  it('keeps the filter row to its filters and hides rows without weeks', () => {
+    const { rerender, props } = renderHistory();
+    // "Ajouter" lives on the box tab line, not among the filters.
     expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent),
-    ).toEqual(['Relevé', 'Déplacement']);
-    await userEvent.click(
-      within(menu).getByRole('menuitem', { name: 'Déplacement' }),
-    );
-    expect(props.onAddMissedEntry).toHaveBeenCalledWith(
-      'move',
-      expect.any(HTMLButtonElement),
-    );
-
-    rerender(<BoxDetailsHistory {...props} missedEntryKinds={['record']} />);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Ajouter un oubli' }),
-    );
-    expect(screen.queryByRole('menu')).toBeNull();
-    expect(props.onAddMissedEntry).toHaveBeenLastCalledWith(
-      'record',
-      expect.any(HTMLButtonElement),
-    );
-
-    rerender(
-      <BoxDetailsHistory {...props} missedWeeks={[]} missedEntryKinds={[]} />,
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Ajouter un oubli' }),
-    ).toBeNull();
+      within(
+        screen.getByRole('region', { name: 'Rechercher et filtrer' }),
+      ).queryAllByRole('button'),
+    ).toEqual([]);
+    rerender(<BoxDetailsHistory {...props} missedWeeks={[]} />);
     expect(rows().some((text) => text?.includes('Pas de relevé'))).toBe(false);
   });
 });

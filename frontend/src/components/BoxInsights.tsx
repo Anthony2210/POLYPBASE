@@ -32,6 +32,8 @@ import BoxDetailsHistory, { type MissedEntryKind } from './BoxDetailsHistory';
 import type { MissingWeek } from '../utils/missedEntries';
 import BoxModificationsPanel from './BoxModificationsPanel';
 import BoxTrackingChart, { buildLifecycleEvents } from './BoxTrackingChart';
+import PolypbaseIcon from './PolypbaseIcon';
+import { RowActionMenu } from './RowActionMenu';
 
 const FamilyTimeline = lazy(() => import('./FamilyTimeline'));
 const baseTabOrder = ['chart', 'details', 'lineage'] as const;
@@ -139,6 +141,9 @@ export default function BoxInsights({
     lineage: labels.lineageTab,
     modifications: translator('auditJournalTitle'),
   };
+  // Adding a missed entry belongs to the Details list, so it shows with it.
+  const addKinds =
+    effectiveActiveTab === 'details' ? (missedEntryKinds ?? []) : [];
   const id = useId();
   const moveFocusToChartRef = useRef(false);
   moveFocusToChartRef.current =
@@ -199,27 +204,40 @@ export default function BoxInsights({
 
   return (
     <div className={`box-insights ${navStyles.workspace} ${styles.root}`}>
-      <div
-        className={navStyles.links}
-        role="tablist"
-        aria-label={labels.chartTitle}
-      >
-        {visibleTabs.map((tab, index) => (
-          <button
-            key={tab}
-            id={`${id}-${tab}-tab`}
-            className={navStyles.link}
-            role="tab"
-            type="button"
-            aria-controls={`${id}-${tab}-panel`}
-            aria-selected={effectiveActiveTab === tab}
-            tabIndex={effectiveActiveTab === tab ? 0 : -1}
-            onClick={() => selectTab(tab)}
-            onKeyDown={(event) => navigateTabs(event, index)}
+      <div className={styles.tabBar}>
+        <div className={styles.tabLine}>
+          <div
+            className={`${navStyles.links} ${styles.tabs}`}
+            role="tablist"
+            aria-label={labels.chartTitle}
           >
-            {labelsByTab[tab]}
-          </button>
-        ))}
+            {visibleTabs.map((tab, index) => (
+              <button
+                key={tab}
+                id={`${id}-${tab}-tab`}
+                className={navStyles.link}
+                role="tab"
+                type="button"
+                aria-controls={`${id}-${tab}-panel`}
+                aria-selected={effectiveActiveTab === tab}
+                tabIndex={effectiveActiveTab === tab ? 0 : -1}
+                onClick={() => selectTab(tab)}
+                onKeyDown={(event) => navigateTabs(event, index)}
+              >
+                {labelsByTab[tab]}
+              </button>
+            ))}
+          </div>
+          {addKinds.length && onAddMissedEntry ? (
+            <div className={styles.tabAction}>
+              <MissedEntryAdd
+                kinds={addKinds}
+                onAdd={onAddMissedEntry}
+                t={translator}
+              />
+            </div>
+          ) : null}
+        </div>
       </div>
       {visibleTabs
         .filter((tab) => tab !== effectiveActiveTab)
@@ -278,8 +296,6 @@ export default function BoxInsights({
             onRepairStatus={onRepairInactiveStatus}
             missedWeeks={missedWeeks}
             onAddMissedRecord={onAddMissedRecord}
-            missedEntryKinds={missedEntryKinds}
-            onAddMissedEntry={onAddMissedEntry}
             onSelectBox={onSelectBox}
           />
         </div>
@@ -359,5 +375,57 @@ function Metric({ label, value }: { label: string; value: string }) {
       <small>{label}</small>
       <strong>{value}</strong>
     </span>
+  );
+}
+
+/**
+ * "Ajouter" on the tab line: one possible kind opens its dialog directly and
+ * names it; two open a menu. It sits outside the tablist.
+ */
+function MissedEntryAdd({
+  kinds,
+  onAdd,
+  t,
+}: {
+  kinds: readonly MissedEntryKind[];
+  onAdd: (kind: MissedEntryKind, returnFocus: HTMLButtonElement) => void;
+  t: Translator;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const content = (
+    <>
+      <PolypbaseIcon name="plus" size={16} />
+      {t('missedWeekAdd')}
+    </>
+  );
+  const className = `secondary-button button-icon-label ${styles.addButton}`;
+  if (kinds.length === 1) {
+    const [kind] = kinds;
+    return (
+      <button
+        type="button"
+        className={className}
+        aria-label={t(
+          kind === 'record' ? 'missedRecordTitle' : 'missedMovementTitle',
+        )}
+        onClick={(event) => onAdd(kind, event.currentTarget)}
+      >
+        {content}
+      </button>
+    );
+  }
+  return (
+    <RowActionMenu
+      ariaLabel={t('missedEntryAdd')}
+      actions={kinds.map((kind) => ({
+        action: kind,
+        label: t(kind === 'record' ? 'missedEntryRecord' : 'missedEntryMove'),
+      }))}
+      trigger={{ className, content }}
+      triggerRef={triggerRef}
+      onAction={(kind) => {
+        if (triggerRef.current) onAdd(kind, triggerRef.current);
+      }}
+    />
   );
 }

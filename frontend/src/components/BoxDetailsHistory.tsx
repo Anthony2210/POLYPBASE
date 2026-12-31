@@ -68,10 +68,6 @@ type AddMissedRecord = (
   weeks: readonly string[],
   returnFocus: HTMLButtonElement,
 ) => void;
-type AddMissedEntry = (
-  kind: MissedEntryKind,
-  returnFocus: HTMLButtonElement,
-) => void;
 
 export default function BoxDetailsHistory({
   history,
@@ -87,8 +83,6 @@ export default function BoxDetailsHistory({
   onRepairStatus,
   missedWeeks,
   onAddMissedRecord,
-  missedEntryKinds,
-  onAddMissedEntry,
   onSelectBox,
 }: {
   history: BoxHistoryState;
@@ -107,9 +101,6 @@ export default function BoxDetailsHistory({
   /** Weeks without a record this user may fill here, as the server answers. */
   missedWeeks?: readonly MissingWeek[];
   onAddMissedRecord?: AddMissedRecord;
-  /** What "Ajouter un oubli" offers; absent or empty hides it. */
-  missedEntryKinds?: readonly MissedEntryKind[];
-  onAddMissedEntry?: AddMissedEntry;
   onSelectBox: OpenBox;
 }) {
   const t = useMemo(() => createTranslator(language), [language]);
@@ -193,8 +184,6 @@ export default function BoxDetailsHistory({
     item.kind === 'row' ? [item.row] : [],
   );
   const remaining = Math.min(PAGE_SIZE, items.length - visibleItems.length);
-  const addEntryRef = useRef<HTMLButtonElement>(null);
-  const entryKinds = onAddMissedEntry ? (missedEntryKinds ?? []) : [];
   const hasVisibleEstimate = visible.some(
     (row) =>
       row.kind === 'record' &&
@@ -277,42 +266,6 @@ export default function BoxDetailsHistory({
             ))}
           </select>
         </label>
-        {onAddMissedEntry && entryKinds.length === 1 ? (
-          <div className={styles.missedEntry}>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={(event) =>
-                onAddMissedEntry(entryKinds[0], event.currentTarget)
-              }
-            >
-              {t('missedEntryAdd')}
-            </button>
-          </div>
-        ) : onAddMissedEntry && entryKinds.length > 1 ? (
-          <div className={styles.missedEntry}>
-            <RowActionMenu
-              ariaLabel={t('missedEntryAdd')}
-              actions={entryKinds.map((kind) => ({
-                action: kind,
-                label: t(
-                  kind === 'record'
-                    ? 'auditObjectMeasurement'
-                    : 'movementEvent',
-                ),
-              }))}
-              trigger={{
-                className: 'secondary-button',
-                content: t('missedEntryAdd'),
-              }}
-              triggerRef={addEntryRef}
-              onAction={(kind) => {
-                if (addEntryRef.current)
-                  onAddMissedEntry(kind, addEntryRef.current);
-              }}
-            />
-          </div>
-        ) : null}
       </FilterBar>
       <LoadingState
         isLoading={history.loading}

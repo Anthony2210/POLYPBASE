@@ -216,8 +216,30 @@ async function openDetails(target = page) {
 const dialog = (target = page) => target.getByRole('dialog');
 const gapRows = (target = page) =>
   target.locator('[role="row"][data-kind="gap"]');
-const addMissed = (target = page) =>
-  target.getByRole('button', { name: 'Ajouter un oubli' });
+const addMissed = (target = page, name = 'Ajouter un oubli') =>
+  target.getByRole('button', { name, exact: true });
+
+/** "Ajouter" sits on the tab line, after the tabs, never inside the tablist. */
+async function assertOnTabLine(target, button, { under = false } = {}) {
+  const [tabs, add] = await Promise.all([
+    target.getByRole('tablist').first().boundingBox(),
+    button.boundingBox(),
+  ]);
+  assert.equal(
+    await button.evaluate((node) => !!node.closest('[role="tablist"]')),
+    false,
+  );
+  if (under)
+    assert.ok(add.y >= tabs.y + tabs.height - 1, 'button under the tabs');
+  else {
+    assert.ok(
+      add.y < tabs.y + tabs.height && add.y + add.height > tabs.y,
+      'button beside the tabs',
+    );
+    assert.ok(add.x >= tabs.x + tabs.width - 1, 'button right of the tabs');
+  }
+  return add;
+}
 
 /** Nothing on the page is wider than the viewport. */
 async function assertNoOverflow(target) {
@@ -282,10 +304,28 @@ test('an Admin on desktop sees one row per run of missed weeks', async () => {
   await page
     .getByRole('tab', { name: 'Détails' })
     .evaluate((node) => node.scrollIntoView({ block: 'start' }));
+  // Beside the tabs, at the size of the header's small secondary buttons.
+  const add = await assertOnTabLine(page, addMissed());
+  const size = (locator) =>
+    locator.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return [node.getBoundingClientRect().height, style.fontSize];
+    });
+  const [height, font] = await size(addMissed());
+  const [headerHeight, headerFont] = await size(
+    page.locator('.secondary-button.move-trigger').first(),
+  );
+  assert.equal(height, headerHeight);
+  assert.equal(font, headerFont);
+  assert.ok(add.height <= 44);
+  // Only with the Details tab.
+  await page.getByRole('tab', { name: 'Graphique' }).click();
+  assert.equal(await addMissed().count(), 0);
+  await page.getByRole('tab', { name: 'Détails' }).click();
   await addMissed().click();
   assert.deepEqual(await page.getByRole('menuitem').allTextContents(), [
-    'Relevé',
-    'Déplacement',
+    'Relevé oublié',
+    'Déplacement oublié',
   ]);
   await capture('details-menu');
   await page.keyboard.press('Escape');
@@ -335,7 +375,7 @@ test('fills one week of the gap: empty is refused, zero is saved', async () => {
 test('refuses a week that is already filled at the date field', async () => {
   const trigger = addMissed();
   await trigger.click();
-  await page.getByRole('menuitem', { name: 'Relevé' }).click();
+  await page.getByRole('menuitem', { name: 'Relevé oublié' }).click();
   const form = dialog();
   const day = form.getByLabel('Date', { exact: true });
   await day.fill('2026-12-10');
@@ -364,7 +404,7 @@ test('refuses a week that is already filled at the date field', async () => {
 test('adds a past movement after the last one and names the new place', async () => {
   const before = await boxByCode(boxCode);
   await addMissed().click();
-  await page.getByRole('menuitem', { name: 'Déplacement' }).click();
+  await page.getByRole('menuitem', { name: 'Déplacement oublié' }).click();
   const form = dialog();
   await form.getByRole('heading', { name: 'Ajouter un déplacement' }).waitFor();
   assert.deepEqual(await form.locator('figure figcaption').allTextContents(), [
@@ -392,7 +432,7 @@ test('adds a past movement after the last one and names the new place', async ()
 
 test('offers to move the next movement earlier when it goes to the same place', async () => {
   await addMissed().click();
-  await page.getByRole('menuitem', { name: 'Déplacement' }).click();
+  await page.getByRole('menuitem', { name: 'Déplacement oublié' }).click();
   const form = dialog();
   const day = form.getByLabel('Date', { exact: true });
   await day.fill('2026-11-26');
@@ -445,7 +485,7 @@ test('at 1024 px the desktop menu and dialog still fit', async () => {
   await addMissed().click();
   await page.getByRole('menuitem').first().waitFor();
   assert.equal(await page.getByRole('menuitem').count(), 2);
-  await page.getByRole('menuitem', { name: 'Relevé' }).click();
+  await page.getByRole('menuitem', { name: 'Relevé oublié' }).click();
   const box = await dialog().boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= 1024);
   await page.keyboard.press('Escape');
@@ -468,7 +508,10 @@ for (const [name, device] of [
       /28 déc\. 2026.*3 janv\. 2027.*Pas de relevé/,
     );
     // One choice: the button opens the record dialog directly.
-    await addMissed(signed.page).click();
+    const add = addMissed(signed.page, 'Ajouter un relevé');
+    await assertOnTabLine(signed.page, add, { under: name === 'phone' });
+    assert.equal(await addMissed(signed.page).count(), 0);
+    await add.click();
     const form = dialog(signed.page);
     await form.getByRole('heading', { name: 'Ajouter un relevé' }).waitFor();
     const day = form.getByLabel('Date', { exact: true });
@@ -501,7 +544,12 @@ test('a viewer sees no missed week and no button', async () => {
     .first()
     .waitFor();
   assert.equal(await gapRows(signed.page).count(), 0);
-  assert.equal(await addMissed(signed.page).count(), 0);
+  for (const name of [
+    'Ajouter un oubli',
+    'Ajouter un relevé',
+    'Ajouter un déplacement',
+  ])
+    assert.equal(await addMissed(signed.page, name).count(), 0);
   const box = await boxByCode(boxCode, signed);
   assert.equal(box.can_insert_movement, false);
   await signed.page.context().close();

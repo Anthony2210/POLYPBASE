@@ -644,10 +644,20 @@ export const boxSheet = {
     en: 'No answer from the server. Nothing was saved: try again.',
     ja: 'サーバーから応答がありません。保存されていないため、もう一度お試しください。',
   },
+  missedEntryMove: {
+    fr: 'Déplacement oublié',
+    en: 'Missed movement',
+    ja: '記録漏れの移動記録',
+  },
   missedEntryReadFailed: {
     fr: 'Pas de réponse du serveur. Rechargez la fiche avant de réessayer.',
     en: 'No answer from the server. Reload the box before trying again.',
     ja: 'サーバーから応答がありません。再読み込みしてからもう一度お試しください。',
+  },
+  missedEntryRecord: {
+    fr: 'Relevé oublié',
+    en: 'Missed record',
+    ja: '記録漏れの測定記録',
   },
   missedRecordSalinityInvalid: {
     fr: 'La salinité doit être un nombre positif ou nul.',

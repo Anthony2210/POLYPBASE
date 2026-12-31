@@ -3558,6 +3558,11 @@ describe('BoxPage missed entries', () => {
       weeks.mockRestore();
     };
   }
+  const addNames = [
+    t('missedEntryAdd'),
+    t('missedRecordTitle'),
+    t('missedMovementTitle'),
+  ];
   const gapRows = () =>
     screen
       .getAllByRole('row')
@@ -3578,11 +3583,17 @@ describe('BoxPage missed entries', () => {
         await screen.findByRole('tab', { name: t('analysisTabDetails') }),
       );
       expect(gapRows()).toHaveLength(2);
+      // On the tab line, outside the tablist, with a menu of both kinds.
+      const add = screen.getByRole('button', { name: t('missedEntryAdd') });
+      expect(add.textContent).toBe(t('missedWeekAdd'));
+      expect(add.closest('[role="tablist"]')).toBeNull();
+      expect(add.closest('[role="tabpanel"]')).toBeNull();
+      await userEvent.click(add);
+      expect(
+        screen.getAllByRole('menuitem').map((item) => item.textContent),
+      ).toEqual([t('missedEntryRecord'), t('missedEntryMove')]);
       await userEvent.click(
-        screen.getByRole('button', { name: t('missedEntryAdd') }),
-      );
-      await userEvent.click(
-        screen.getByRole('menuitem', { name: t('movementEvent') }),
+        screen.getByRole('menuitem', { name: t('missedEntryMove') }),
       );
       expect(
         screen.getByRole('dialog', { name: t('missedMovementTitle') }),
@@ -3605,9 +3616,12 @@ describe('BoxPage missed entries', () => {
         await screen.findByRole('tab', { name: t('analysisTabDetails') }),
       );
       expect(gapRows()).toHaveLength(1);
-      // One possible choice: the button opens it directly.
+      // One possible choice: the button opens it directly and names it.
+      expect(
+        screen.queryByRole('button', { name: t('missedEntryAdd') }),
+      ).toBeNull();
       await userEvent.click(
-        screen.getByRole('button', { name: t('missedEntryAdd') }),
+        screen.getByRole('button', { name: t('missedRecordTitle') }),
       );
       expect(screen.queryByRole('menu')).toBeNull();
       const dialog = screen.getByRole('dialog', {
@@ -3642,7 +3656,7 @@ describe('BoxPage missed entries', () => {
         await screen.findByRole('tab', { name: t('analysisTabDetails') }),
       );
       await userEvent.click(
-        screen.getByRole('button', { name: t('missedEntryAdd') }),
+        screen.getByRole('button', { name: t('missedRecordTitle') }),
       );
       const polyps = within(
         screen.getByRole('dialog', { name: t('missedRecordTitle') }),
@@ -3667,6 +3681,97 @@ describe('BoxPage missed entries', () => {
     }
   });
 
+  it('shows the add button only while the Details tab is shown', async () => {
+    layout = 'desktop';
+    const restore = spyHooks(answer);
+    try {
+      await renderBoxPageView({
+        box: detail(true),
+        profile: withRole('admin'),
+        onInsertMovement: vi.fn(),
+      });
+      const tab = (
+        name: 'analysisTabChart' | 'analysisTabDetails' | 'analysisTabLineage',
+      ) => screen.findByRole('tab', { name: t(name) });
+      expect(
+        screen.queryByRole('button', { name: t('missedEntryAdd') }),
+      ).toBeNull();
+      await userEvent.click(await tab('analysisTabDetails'));
+      expect(
+        screen.getByRole('button', { name: t('missedEntryAdd') }),
+      ).toBeTruthy();
+      await userEvent.click(await tab('analysisTabLineage'));
+      expect(
+        screen.queryByRole('button', { name: t('missedEntryAdd') }),
+      ).toBeNull();
+      await userEvent.click(await tab('analysisTabChart'));
+      expect(
+        screen.queryByRole('button', { name: t('missedEntryAdd') }),
+      ).toBeNull();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('a technician on desktop gets the record directly, never a movement', async () => {
+    layout = 'desktop';
+    const restore = spyHooks({
+      ...answer,
+      missing_weeks: answer.missing_weeks.filter((week) => !week.admin_only),
+    });
+    try {
+      await renderBoxPageView({
+        box: detail(false),
+        profile: withRole('lab_technician'),
+        onInsertMovement: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      expect(
+        screen.queryByRole('button', { name: t('missedEntryAdd') }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: t('missedMovementTitle') }),
+      ).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: t('missedRecordTitle') }),
+      );
+      expect(
+        screen.getByRole('dialog', { name: t('missedRecordTitle') }),
+      ).toBeTruthy();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('an Admin on desktop with every week filled gets the movement directly', async () => {
+    layout = 'desktop';
+    const restore = spyHooks({ ...answer, missing_weeks: [] });
+    try {
+      await renderBoxPageView({
+        box: detail(true),
+        profile: withRole('admin'),
+        onInsertMovement: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: t('missedMovementTitle') }),
+      );
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(
+        screen.getByRole('dialog', { name: t('missedMovementTitle') }),
+      ).toBeTruthy();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
   it('a reader never loads or sees missed entries', async () => {
     const restore = spyHooks(answer);
     try {
@@ -3681,9 +3786,8 @@ describe('BoxPage missed entries', () => {
       const calls = vi.mocked(missingWeeksHook.useMissingMeasurementWeeks).mock
         .calls;
       expect(calls.every((call) => call[1] === false)).toBe(true);
-      expect(
-        screen.queryByRole('button', { name: t('missedEntryAdd') }),
-      ).toBeNull();
+      for (const name of addNames)
+        expect(screen.queryByRole('button', { name })).toBeNull();
       expect(gapRows()).toHaveLength(0);
     } finally {
       restore();

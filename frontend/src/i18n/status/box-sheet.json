@@ -1886,6 +1886,20 @@
       "source_sha256": "521df88df9b7f5a43c0d971f67beb2f8b7dd3731534308624de4ba7187855b9c"
     }
   },
+  "missedEntryMove": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "807929fa9ecfd15828c346ff89cbff50e1ad5f4f6befc04553b575d854aba9e9"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "807929fa9ecfd15828c346ff89cbff50e1ad5f4f6befc04553b575d854aba9e9"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "6b60a3559e7b323f506a601cd23c12866646aca4d52af4f06e8a2172ff137934"
+    }
+  },
   "missedEntryReadFailed": {
     "fr": {
       "status": "ai",
@@ -1898,6 +1912,20 @@
     "ja": {
       "status": "ai",
       "source_sha256": "ef149374e2b375ceb8fff9bccacb1bbcd7a7ac7c67a0d79cffe8c7282e719370"
+    }
+  },
+  "missedEntryRecord": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "87c390e9a105779a90e0b8bc86303c3ef4d35ff4795228ab710e34f80ed8dc6a"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "87c390e9a105779a90e0b8bc86303c3ef4d35ff4795228ab710e34f80ed8dc6a"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0ba4cadee30bf1ef1cdbe8fc1ccf2db23776b23d54dfb7462e4e17658a272e49"
     }
   },
   "missedRecordSalinityInvalid": {
