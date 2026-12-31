@@ -320,6 +320,18 @@ through the real past insertion API. It is not part of the CI browser job,
 which has no Django. Set `MOVEMENT_QA_CAPTURES` to a directory outside the
 repository to save its 1440 px captures; never commit them.
 
+### Missed records and movements against the real API
+
+`node --test scripts/qa-missed-entries-browser.mjs` from `frontend/` checks the
+missed-entry rows and dialogs of the box sheet the same way, at a fixed instant
+of 6 January 2027. It passes `frontend/scripts/qa-missed-entries-fixture.py` as the
+optional fifth argument of `visual-baseline-server.py`, which runs it after
+the seed: the fixture plans the synthetic volume box on Mondays and removes
+four of its records to leave a gap. It covers an Admin at 1440 and 1024 px, an
+Admin on tablet and phone, a technician on tablet, and a viewer. Set
+`MISSED_QA_CAPTURES` to a directory outside the repository to save four
+captures; never commit them.
+
 ### Pixel baseline with synthetic data
 
 Install the locked dependencies (`uv sync --frozen` from the root and `npm ci`

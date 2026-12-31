@@ -37,7 +37,7 @@ The interactive POST follows these rules:
 
 Two concurrent creations are thus serialized under the same rule as two sequential operations: one final canonical record and a conflict for the second. The conditional database constraint on `(box, week_start)` remains the final protection against two canonical records. Keeping duplicate evidence does not weaken it. `save()` computes the key from the date. There is not yet a dedicated Monday/date CHECK for bulk or SQL paths that bypass it. These paths do not guarantee permission, auditing, or scientific consistency of the key. Correct an existing record only through the designated PATCH.
 
-An inactive box rejects new records. An authorized user can correct an existing historical record. Check status under lock at write time, not just in the UI.
+An inactive box rejects new records (`400` with `code: "measurement_box_inactive"`). An authorized user can correct an existing historical record. Check status under lock at write time, not just in the UI.
 
 The `check_biological_measurement_duplicates` command runs a read-only diagnostic before a constraint is applied to an existing database. It groups regular canonical records by box and ISO week (bonus `box_creation` rows are excluded: a bonus plus a regular record in one week is valid since migration `0020`) and lists the institution, box, ISO key/week, count, and affected record IDs and dates. It never chooses which scientific data to keep.
 
