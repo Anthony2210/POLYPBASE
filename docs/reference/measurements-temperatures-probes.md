@@ -177,6 +177,13 @@ A partial transplant (at least one child allocation `null` or omitted) keeps the
 
 See [`boxes-lifecycle-locations.md`](boxes-lifecycle.md) and [`../../backend/QUANTITATIVE_SUBCULTURE.md`](annexes/quantitative-subculture.md) for transplant and resolver details. The proposed order of remaining stages (explicit contract, guard, consumers, schema, planner, then services that apply plans) and review evidence are tracked in [`../../POLYPBASE_CURRENT_STATE.md`](../archive/etat-historique-2026-10-14_2026-11-16.md), without enabling any undecided business rule.
 
+## Manual location salinity
+
+`POST /api/thermal-zones/<id>/salinity/` creates a reading, and
+`PATCH /api/thermal-zones/<id>/salinity/<measurement_id>/` corrects one.
+`PATCH` on the create route and `POST` on the detail route return `405`,
+regardless of the identifiers. Salinity history and write permissions are unchanged.
+
 ## Temperatures
 
 `TemperatureMeasurement` stores an individual timestamped measurement from a `Probe`. It is unique by probe and timestamp. `DailyTemperature` stores a daily aggregate for a zone and is unique by `(thermal_zone, date)`.

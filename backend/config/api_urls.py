@@ -612,7 +612,7 @@ urlpatterns = [
     ),
     path(
         "thermal-zones/<int:pk>/salinity/",
-        ThermalZoneManualSalinityAPIView.as_view(),
+        ThermalZoneManualSalinityAPIView.as_view(http_method_names=["post", "options"]),
         name="api_thermal_zone_manual_salinity",
     ),
     path(
@@ -622,7 +622,9 @@ urlpatterns = [
     ),
     path(
         "thermal-zones/<int:pk>/salinity/<int:measurement_id>/",
-        ThermalZoneManualSalinityAPIView.as_view(),
+        ThermalZoneManualSalinityAPIView.as_view(
+            http_method_names=["patch", "options"]
+        ),
         name="api_thermal_zone_salinity_detail",
     ),
     path("probes/", ProbeCreateAPIView.as_view(), name="api_probe_create"),
