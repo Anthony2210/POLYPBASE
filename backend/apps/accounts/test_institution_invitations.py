@@ -824,23 +824,32 @@ class InstitutionInvitationAPITests(TestCase):
                 self.assertEqual(w_acc.status_code, 403)
                 self.assertEqual(w_acc.json()["code"], "invitation_recipient_mismatch")
 
-        # Anonymous attempt to accept with a password for an existing email is refused
-        # without asserting account existence and without consuming the invitation.
+        # Only the holder of a valid link is told to sign in; the invitation stays open.
+        registration = {
+            "first_name": "Demo",
+            "last_name": "Applicant",
+            "password": VALID_PASSWORD,
+        }
+        wrong_signature = token_existing[:-1] + (
+            "0" if token_existing[-1] != "0" else "1"
+        )
+        anonymous = self._client()
         with at(ISSUED_AT + timedelta(minutes=3)):
-            anon_existing = self._client().post(
-                self.accept_url,
-                {
-                    "token": token_existing,
-                    "first_name": "Fake",
-                    "last_name": "Attempt",
-                    "password": VALID_PASSWORD,
-                },
-                format="json",
+            for token in ({}, {"token": "invalid"}, {"token": wrong_signature}):
+                with self.subTest(token=token):
+                    rejected = anonymous.post(
+                        self.accept_url, registration | token, format="json"
+                    )
+                    self.assertEqual(rejected.status_code, 404, rejected.content)
+                    self.assertEqual(rejected.json()["code"], "invitation_unavailable")
+            anon_existing = anonymous.post(
+                self.accept_url, registration | {"token": token_existing}, format="json"
             )
         self.assertEqual(anon_existing.status_code, 409)
         self.assertEqual(
             anon_existing.json()["code"], "account_registration_unavailable"
         )
+        self.assertIn("sign in", anon_existing.json()["detail"].lower())
         self.assertNotIn("already exists", anon_existing.json()["detail"].lower())
 
         # Matching existing account signs in as itself -> inspect reveals matching_account,

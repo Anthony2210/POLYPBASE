@@ -885,6 +885,10 @@ def accept_institution_invitation(*, user, data):
                 )
             account_created = False
         else:
+            # SECURITY: Only disclose the registration conflict after validating
+            # the token under lock, including if account creation races. The link
+            # is sent only to the invited address, and its holder needs to know
+            # to sign in rather than create a duplicate account.
             if user_model.objects.filter(email=invitation.invited_email).exists():
                 raise InstitutionInvitationError(
                     "account_registration_unavailable",
