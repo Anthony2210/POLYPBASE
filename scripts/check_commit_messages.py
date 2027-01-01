@@ -19,12 +19,13 @@ DEPENDABOT_EMAIL = "49699333+dependabot[bot]@users.noreply.github.com"
 LEGACY_HEADLINE = (52, "2a0063a7e479a6f922f0edc49cc1c4a1be2efb54")
 
 
-def valid_headline(value):
+def valid_headline(value, dependabot=False):
+    """Dependabot writes long group titles, so only its length limit is waived."""
     match = HEADLINE.fullmatch(value)
     return bool(
         match
         and match["type"] != match["scope"]
-        and len(value) <= 72
+        and (dependabot or len(value) <= 72)
         and value.isprintable()
         and not value.endswith(".")
     )
@@ -34,8 +35,8 @@ def check_pull_request(pull_request):
     base = commit_sha(pull_request["base"]["sha"])
     head = commit_sha(pull_request["head"]["sha"])
     errors = []
-    if pull_request["user"]["login"] != DEPENDABOT and not valid_headline(
-        pull_request["title"]
+    if not valid_headline(
+        pull_request["title"], dependabot=pull_request["user"]["login"] == DEPENDABOT
     ):
         errors.append("PR title does not match the commit headline format.")
 
@@ -56,11 +57,10 @@ def check_pull_request(pull_request):
     for oid, author, email, subject in zip(
         fields[::4], fields[1::4], fields[2::4], fields[3::4]
     ):
-        if (author, email.lower()) == (DEPENDABOT, DEPENDABOT_EMAIL):
-            continue
         if (pull_request.get("number"), oid) == LEGACY_HEADLINE:
             continue
-        if not valid_headline(subject):
+        dependabot = (author, email.lower()) == (DEPENDABOT, DEPENDABOT_EMAIL)
+        if not valid_headline(subject, dependabot=dependabot):
             errors.append(
                 f"Commit {commit_sha(oid)[:12]} does not match the commit headline format."
             )
