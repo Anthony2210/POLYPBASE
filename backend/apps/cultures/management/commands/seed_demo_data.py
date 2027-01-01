@@ -653,6 +653,7 @@ class Command(BaseCommand):
     def _create_tags(self, boxes):
         for box in boxes.values():
             IdentificationTag.objects.update_or_create(
+                organization=box.organization,
                 code=f"QR-{box.global_code}",
                 defaults={
                     "tag_type": IdentificationTag.TagType.QR,

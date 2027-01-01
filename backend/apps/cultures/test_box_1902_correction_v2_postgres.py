@@ -643,18 +643,22 @@ class Box1902CorrectionV2PostgreSQLTests(
         self.assertEqual(approval["consumed_at"], registry["consumed_at"])
         self.assertEqual(registry["executor"], contract.EXECUTOR)
         old_namespaces = {
-            row[0]["namespace"]: row[0]["high_water"]
+            (row[0]["organization_id"], row[0]["namespace"]): row[0]["high_water"]
             for row in before["public.cultures_boxcodenamespace"]
         }
         expected_namespaces = dict(old_namespaces)
         for namespace in ("CLA-JKA-1", "CLC-JKA-1"):
-            expected_namespaces[namespace] = max(9, old_namespaces.get(namespace, 0))
+            expected_namespaces[(1, namespace)] = max(
+                9, old_namespaces.get((1, namespace), 0)
+            )
+        after_namespaces = {
+            (row[0]["organization_id"], row[0]["namespace"]): row[0]["high_water"]
+            for row in after["public.cultures_boxcodenamespace"]
+        }
+        self.assertEqual(after_namespaces, expected_namespaces)
         self.assertEqual(
-            {
-                row[0]["namespace"]: row[0]["high_water"]
-                for row in after["public.cultures_boxcodenamespace"]
-            },
-            expected_namespaces,
+            {key: value for key, value in after_namespaces.items() if key[0] != 1},
+            {key: value for key, value in old_namespaces.items() if key[0] != 1},
         )
         old_audits = before["public.audit_auditlog"]
         for row in old_audits:

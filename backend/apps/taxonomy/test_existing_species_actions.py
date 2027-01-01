@@ -686,10 +686,18 @@ class ExistingSpeciesStrainCreationTests(ExistingSpeciesBase):
         )
         self.assertEqual(_state(), before)
 
-    def test_code_reserved_by_another_identity_is_refused_without_writes(self):
+    def test_code_reserved_by_another_identity_is_refused_within_institution_only(self):
         other = Species.objects.create(scientific_name="Cassiopea andromeda")
+        # Another institution's assignment does not block this institution.
         OrganizationSpeciesCode.objects.create(
             organization=self.b, species=other, code="AFL"
+        )
+        detail = self.get(HISTORICAL_URL, self.a, self.species.pk).json()
+        self.assertIsNone(detail["strain_creation_issue"])
+
+        # Same-institution assignment to another species is refused without writes.
+        OrganizationSpeciesCode.objects.create(
+            organization=self.a, species=other, code="AFL"
         )
         detail = self.get(HISTORICAL_URL, self.a, self.species.pk).json()
         self.assertEqual(detail["strain_creation_issue"], "species_code_inconsistent")
@@ -697,7 +705,7 @@ class ExistingSpeciesStrainCreationTests(ExistingSpeciesBase):
         response = self.post_strain()
         self.assertEqual(
             (response.status_code, response.json()),
-            (409, {"code": "historical_code_conflict"}),
+            (409, {"code": "species_code_inconsistent"}),
         )
         self.assertEqual(_state(), before)
 

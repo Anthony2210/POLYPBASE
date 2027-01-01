@@ -770,14 +770,20 @@ class QuantitativeSubcultureTests(TestCase):
         _, children = self.operation()
         self.assertEqual(children[0].box_number, "002")
 
-    def test_high_water_namespace_is_global_no_holes_and_padding_grows(self):
+    def test_high_water_namespace_is_per_institution_no_holes_and_padding_grows(self):
         foreign = Box.objects.create(
             organization=self.foreign_org,
+            strain=self.strain,
+            global_code="AQT-QA-1.500",
+            box_number="500",
+        )
+        removed = Box.objects.create(
+            organization=self.org,
             strain=self.strain,
             global_code="AQT-QA-1.999",
             box_number="999",
         )
-        foreign.delete()
+        removed.delete()
         _, children = self.operation()
         self.assertEqual(
             [box.global_code for box in children], ["AQT-QA-1.1000", "AQT-QA-1.1001"]
@@ -785,6 +791,13 @@ class QuantitativeSubcultureTests(TestCase):
         self.assertEqual(
             [row.position for row in SubcultureAllocation.objects.all()], [0, 1]
         )
+        self.assertEqual(
+            BoxCodeNamespace.objects.get(
+                organization=self.foreign_org, namespace=self.strain.code
+            ).high_water,
+            500,
+        )
+        self.assertEqual(foreign.global_code, "AQT-QA-1.500")
 
     def test_reconciles_existing_noncanonical_codes_on_namespace_first_use(self):
         Box.objects.create(
@@ -874,7 +887,7 @@ class QuantitativeSubcultureTests(TestCase):
         initial = BoxCodeNamespace.objects.get(namespace=self.strain.code).high_water
         try:
             with transaction.atomic():
-                codes = allocate_box_codes(self.strain.code, 2)
+                codes = allocate_box_codes(self.strain.code, 2, organization=self.org)
                 self.assertEqual([number for _, number in codes], ["002", "003"])
                 raise RuntimeError("rollback")
         except RuntimeError:

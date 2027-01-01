@@ -429,13 +429,25 @@ class InvalidRelationshipTests(BoxOwnershipTestCase):
 
 
 class LegacyBoxCompatibilityTests(BoxOwnershipTestCase):
-    def test_global_code_uniqueness_is_unchanged(self):
+    def test_global_code_uniqueness_is_per_institution(self):
         enroll_origin_box(organization=self.org_a, box=self.a1)
+        # Another institution can independently hold the same Local ID.
+        Box.objects.bulk_create(
+            [
+                Box(
+                    organization=self.org_b,
+                    strain=self.strain,
+                    global_code="OWN-A.001",
+                    box_number="1",
+                )
+            ]
+        )
+        # Duplicate inside the same institution is still rejected.
         with self.assertRaises(IntegrityError), transaction.atomic():
             Box.objects.bulk_create(
                 [
                     Box(
-                        organization=self.org_b,
+                        organization=self.org_a,
                         strain=self.strain,
                         global_code="OWN-A.001",
                         box_number="1",

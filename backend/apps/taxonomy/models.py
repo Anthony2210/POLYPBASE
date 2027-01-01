@@ -406,8 +406,14 @@ class Strain(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
+                fields=["organization", "species", "code"],
+                condition=models.Q(organization__isnull=False),
+                name="unique_owned_strain_per_organization_species_code",
+            ),
+            models.UniqueConstraint(
                 fields=["species", "code"],
-                name="unique_strain_per_species",
+                condition=models.Q(organization__isnull=True),
+                name="unique_unowned_strain_per_species",
             ),
             models.UniqueConstraint(
                 fields=["organization", "global_identity"],

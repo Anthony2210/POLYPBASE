@@ -378,7 +378,7 @@ class InstitutionSpeciesRegistrationTests(InstitutionSpeciesApiBase):
             ).exists()
         )
 
-    def test_existing_codes_elsewhere_are_preserved_and_global_namespace_protected(
+    def test_existing_codes_elsewhere_are_preserved_and_ignored(
         self,
     ):
         other = Species.objects.create(scientific_name="Aurelia aurantia")
@@ -387,7 +387,7 @@ class InstitutionSpeciesRegistrationTests(InstitutionSpeciesApiBase):
         )
         before = list(OrganizationSpeciesCode.objects.order_by("pk").values())
         response = self.register(self.a, {"scientific_name": "Aurelia aurita"})
-        self.assertEqual(response.json()["species_code"], "AAR")
+        self.assertEqual(response.json()["species_code"], "AAU")
         self.assertEqual(
             list(OrganizationSpeciesCode.objects.filter(pk=before[0]["id"]).values()),
             before,
@@ -1627,11 +1627,15 @@ class InstitutionSpeciesServiceConcurrencyTests(SpeciesReviewTransactionTestCase
         self.assertEqual(InstitutionSpecies.objects.count(), 2)
         self.assertEqual(AuditLog.objects.filter(object_type="species").count(), 1)
 
-    def test_species_competing_for_one_code_get_distinct_codes(self):
+    def test_species_competing_for_one_code_get_distinct_codes_within_institution(self):
         results = self.race(
-            self.register, (self.a, "Aurelia aurita"), (self.b, "Aurelia aurantia")
+            self.register, (self.a, "Aurelia aurita"), (self.a, "Aurelia aurantia")
         )
         self.assertEqual(sorted(code for _, code in results), ["AAR", "AAU"])
+        other_results = self.race(
+            self.register, (self.b, "Aurelia aurantia"), (self.b, "Aurelia aurita")
+        )
+        self.assertEqual(sorted(code for _, code in other_results), ["AAR", "AAU"])
 
     def test_concurrent_edits_have_one_winner(self):
         species = Species.objects.create(scientific_name="Aurelia aurita")

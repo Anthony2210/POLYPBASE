@@ -192,7 +192,7 @@ stays at 410; the old resolution service has been removed.
   foreign data are excluded), through `allocate_species_code(recorded_code=…)`.
   Missing evidence → 409 `species_code_missing`; contradictory evidence → 409
   `species_code_inconsistent`; the AAA assigned to or carried by another Species
-  (any institution) → 409 `historical_code_conflict`. No first AAA is ever
+  in the active institution → 409 `historical_code_conflict`. No first AAA is ever
   generated, and the same applies to an existing profile without a
   registration. BBB allocation, X numbering, `request_id` idempotency (the intent
   is keyed by `species` on the existing-Species route) and existing Strain/Box
@@ -419,12 +419,11 @@ only when its Local ID starts with its Strain's code.
 | `historical_identity` | `local_id_history_unresolved` (conflicting or unresolved current/previous/registered claims), `reviewed_identity_protected` (`Box._reviewed_identity_codes`) |
 | `consistency` | `strain_prefix_mismatch`, `box_local_id_strain_mismatch`, `local_identity_mismatch`, `assignment_used_by_unplanned_strain` |
 
-Collisions outside the institution carry `scope: "outside_institution"` and no
-record id or owner. Non-blocking warnings: `missing_global_id` (reported, never
-created), `noncanonical_strain_unchanged`, `box_without_current_code_unchanged`,
-`current_code_on_other_species_boxes`, `proposed_code_used_outside_institution`
-(no approved rule for manual cross-institution AAA reuse). Merged records are
-kept as historical aliases (`merged_alias_retained`).
+Other institutions' species codes, strain codes, and box codes are ignored (neither
+blockers nor warnings disclose another institution's codes). Non-blocking warnings:
+`missing_global_id` (reported, never created), `noncanonical_strain_unchanged`,
+`box_without_current_code_unchanged`, `current_code_on_other_species_boxes`. Merged
+records are kept as historical aliases (`merged_alias_retained`).
 
 `plan_fingerprint` is a SHA-256 of the identity state (codes, ownership,
 actions, alias sources and merge targets, Global IDs, local assignments,

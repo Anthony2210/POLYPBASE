@@ -870,6 +870,96 @@ class AdminMovementRemovalRouteTests(RemovalFixture, TestCase):
         self.assertEqual(self.apply(other_move, "0" * 64).status_code, 404)
         self.assertTrue(BoxMovement.objects.filter(pk=other_move.pk).exists())
 
+    def test_a_shared_box_code_in_another_institution_is_never_touched(self):
+        # Box codes are unique per institution only (#236): the twin has the same
+        # strain code, box code and movement history in another institution.
+        twin_strain = Strain.objects.create(
+            organization=self.other,
+            species=self.strain.species,
+            code=self.strain.code,
+            number=1,
+        )
+        twin_a, twin_b, twin_c = [
+            ThermalZone.objects.create(organization=self.other, name=name)
+            for name in ("Twin A", "Twin B", "Twin C")
+        ]
+        twin = Box.objects.create(
+            organization=self.other,
+            global_code=self.box.global_code,
+            box_number=self.box.box_number,
+            strain=twin_strain,
+            thermal_zone=twin_a,
+            entered_on=ENTERED,
+            global_identity=new_box_global_identity(
+                BoxGlobalIdentity.AllocationReason.AUTOMATIC_CREATION
+            ),
+        )
+        BoxLocation.objects.create(
+            box=twin, thermal_zone=twin_a, starts_at=noon(ENTERED)
+        )
+        twin_moves = [
+            move_box_to_thermal_zone(
+                box=twin,
+                thermal_zone=zone,
+                moved_at=noon(day),
+                user=self.foreign_admin,
+                notes=f"Synthetic move on {day.isoformat()}",
+            )
+            for zone, day in ((twin_b, W1), (twin_c, W2))
+        ]
+        twin_audit_ids = set(
+            AuditLog.objects.filter(organization=self.other).values_list(
+                "pk", flat=True
+            )
+        )
+
+        def twin_state():
+            self.client.force_login(self.foreign_admin)
+            response = self.client.get(
+                reverse("api_box_history", args=[twin.pk]), **self.headers(self.other)
+            )
+            self.client.force_login(self.admin)
+            self.assertEqual(response.status_code, 200)
+            return {
+                "box": list(Box.objects.filter(pk=twin.pk).values()),
+                "periods": list(twin.locations.order_by("pk").values()),
+                "movements": list(twin.movements.order_by("pk").values()),
+                "audits": list(
+                    AuditLog.objects.filter(organization=self.other)
+                    .order_by("pk")
+                    .values()
+                ),
+                "history": response.json()["events"],
+            }
+
+        before = twin_state()
+        self.assertEqual(
+            self.preview(twin_moves[0], box=twin).status_code, 404, "foreign box"
+        )
+        wrong = self.move(self.b, W1)
+        following = self.move(self.c, W2)
+        preview, result = self.remove(wrong, reason="Entered on the wrong box")
+
+        self.assertEqual(
+            [row["id"] for row in preview["removed_movements"]], [wrong.pk]
+        )
+        self.assertEqual(preview["next_movement"]["id"], following.pk)
+        self.assertEqual(result["movement_ids"], [wrong.pk])
+        removal = AuditLog.objects.get(metadata__event="box_movement_removed")
+        self.assertEqual(removal.organization_id, self.org.pk)
+        self.assertEqual(removal.metadata["box_id"], self.box.pk)
+        self.assertFalse(
+            twin_audit_ids & set(removal.metadata.get("kept_reference_audit_ids", []))
+        )
+        self.assertEqual(twin_state(), before)
+        self.assertEqual(
+            [event["recorded_movement_id"] for event in self.movement_events()],
+            [following.pk],
+        )
+        self.assert_healthy()
+        report = run_data_health(organization_id=self.other.pk)
+        self.assertEqual(report["summary"]["status"], "OK", report)
+
     def test_a_foreign_location_in_the_history_is_refused_without_naming_it(self):
         wrong = self.move(self.b, W1)
         BoxLocation.objects.filter(pk=self.origin.pk).update(

@@ -12,7 +12,7 @@ The next ordinary deployment is not scheduled. PR #236 needs its own exceptional
 
 ## Work in progress
 
-- #236: per-institution code namespaces. Open, with exceptional migrations `taxonomy.0019_per_institution_strain_code_namespace` and `cultures.0038_per_institution_code_namespaces` on its branch. Not merged or available from `main`.
+- #236: per-institution code namespaces. Open, with exceptional migrations `taxonomy.0019_per_institution_strain_code_namespace` and `cultures.0039_per_institution_code_namespaces` on its branch. Not merged or available from `main`.
 - #286: store reconstructed historical movements. Open; storage and import only, with no reader cutover.
 - #277: movement correction and removal screen; #276: box-family timeline. Both are open.
 

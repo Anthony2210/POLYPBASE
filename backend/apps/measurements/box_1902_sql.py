@@ -32,20 +32,32 @@ BACKUP = "box1902_backup"
 ROLES = (OWNER, RUNTIME, APPROVER, EXECUTOR, MIGRATOR, BACKUP)
 PRIVATE_TABLES = ("approval_v2", "context_v2", "correction_v2")
 APPROVAL_COLUMNS = (
-    "id", "operation", "actor_id", "plan_text", "plan_hash", "manifest", "expires_at",
+    "id",
+    "operation",
+    "actor_id",
+    "plan_text",
+    "plan_hash",
+    "manifest",
+    "expires_at",
 )
 GUARD_NAMES = (
-    "historical_temperature_immutable", "historical_temperature_reading_immutable",
-    "historical_temperature_decimal", "historical_temperature_reading_valid",
-    "historical_temperature_evidence_valid", "historical_temperature_nonempty",
-    "historical_temperature_biology_guard", "historical_temperature_box_guard",
+    "historical_temperature_immutable",
+    "historical_temperature_reading_immutable",
+    "historical_temperature_decimal",
+    "historical_temperature_reading_valid",
+    "historical_temperature_evidence_valid",
+    "historical_temperature_nonempty",
+    "historical_temperature_biology_guard",
+    "historical_temperature_box_guard",
 )
 CONFIG = "SET search_path = pg_catalog, pg_temp SET TimeZone = 'UTC' SET DateStyle = 'ISO, YMD'"
 
 
 def canonical_plan(plan):
     """Exact UTF-8 approval bytes; the workflow must use this same serialization."""
-    return json.dumps(plan, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return json.dumps(
+        plan, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
 
 
 def plan_digest(plan_text):
@@ -53,8 +65,10 @@ def plan_digest(plan_text):
 
 
 def _function(signature, body, *, language="plpgsql", stable=False):
-    return (f"CREATE OR REPLACE FUNCTION {signature}\nLANGUAGE {language} "
-            f"{'STABLE ' if stable else ''}SECURITY DEFINER {CONFIG} AS $$\n{body}\n$$;")
+    return (
+        f"CREATE OR REPLACE FUNCTION {signature}\nLANGUAGE {language} "
+        f"{'STABLE ' if stable else ''}SECURITY DEFINER {CONFIG} AS $$\n{body}\n$$;"
+    )
 
 
 TABLE_SQL = f"""
@@ -91,7 +105,9 @@ REVOKE ALL ON ALL TABLES IN SCHEMA box1902_private FROM PUBLIC,
     polypbase, box1902_approver, box1902_executor, box1902_migrator;
 """
 
-MANIFEST_SQL = _function("public.box_1902_manifest_v2() RETURNS jsonb", f"""
+MANIFEST_SQL = _function(
+    "public.box_1902_manifest_v2() RETURNS jsonb",
+    f"""
 SELECT jsonb_build_object(
     'operation', '{OPERATION}',
     'box', (SELECT to_jsonb(b) FROM public.cultures_box b WHERE b.id = 1902),
@@ -110,9 +126,14 @@ SELECT jsonb_build_object(
         JOIN public.measurements_historicaltemperaturereading r ON r.id = e.reading_id
         JOIN public.measurements_biologicalmeasurement b ON b.id = r.biological_measurement_id
         WHERE b.box_id = 1902))
-""", language="sql", stable=True)
+""",
+    language="sql",
+    stable=True,
+)
 
-LOCK_SQL = _function("public.box_1902_lock_v2(actor_id bigint) RETURNS void", """
+LOCK_SQL = _function(
+    "public.box_1902_lock_v2(actor_id bigint) RETURNS void",
+    """
 DECLARE t record;
 BEGIN
     IF session_user <> 'box1902_executor' OR current_setting('transaction_isolation') <> 'read committed' THEN
@@ -133,9 +154,12 @@ BEGIN
         RAISE EXCEPTION 'Active institutional administrator required' USING ERRCODE = '42501';
     END IF;
 END
-""")
+""",
+)
 
-EVIDENCE_SQL = _function("public.box_1902_evidence_valid_v2(evidence_id bigint) RETURNS boolean", f"""
+EVIDENCE_SQL = _function(
+    "public.box_1902_evidence_valid_v2(evidence_id bigint) RETURNS boolean",
+    f"""
 SELECT EXISTS (
     SELECT 1 FROM box1902_private.correction_v2 c
     JOIN box1902_private.approval_v2 a ON a.id = c.approval_id
@@ -164,14 +188,22 @@ SELECT EXISTS (
       AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.manifest->'readings') x WHERE x = to_jsonb(r))
       AND EXISTS (SELECT 1 FROM jsonb_array_elements(c.manifest->'evidence') x WHERE x = to_jsonb(e))
 )
-""", language="sql", stable=True)
+""",
+    language="sql",
+    stable=True,
+)
 
-IMMUTABLE_SQL = _function("box1902_private.immutable_v2() RETURNS trigger", """
+IMMUTABLE_SQL = _function(
+    "box1902_private.immutable_v2() RETURNS trigger",
+    """
 BEGIN
     RAISE EXCEPTION 'Box 1902 provenance is immutable' USING ERRCODE = '23514';
 END
-""")
-APPROVAL_GUARD_SQL = _function("box1902_private.approval_guard_v2() RETURNS trigger", f"""
+""",
+)
+APPROVAL_GUARD_SQL = _function(
+    "box1902_private.approval_guard_v2() RETURNS trigger",
+    f"""
 BEGIN
     IF TG_OP = 'INSERT' THEN
         IF session_user <> 'box1902_approver' OR NEW.consumed_at IS NOT NULL
@@ -206,8 +238,11 @@ BEGIN
     END IF;
     RAISE EXCEPTION 'Approval cannot be rewritten or removed' USING ERRCODE = '23514';
 END
-""")
-CONTEXT_GUARD_SQL = _function("box1902_private.context_guard_v2() RETURNS trigger", """
+""",
+)
+CONTEXT_GUARD_SQL = _function(
+    "box1902_private.context_guard_v2() RETURNS trigger",
+    """
 BEGIN
     IF TG_OP = 'INSERT' THEN
         IF session_user = 'box1902_executor' AND current_user = 'box1902_owner'
@@ -225,7 +260,8 @@ BEGIN
     END IF;
     RAISE EXCEPTION 'Context is durable and only allows acknowledgement' USING ERRCODE = '23514';
 END
-""")
+""",
+)
 
 _EXCEPTION_CHECK = f"""
         IF session_user = 'box1902_executor' AND EXISTS (
@@ -255,7 +291,9 @@ _EXCEPTION_CHECK = f"""
 
 def _guards():
     """Derive only from the deployed ordinary guards, preserving their bindings."""
-    original = import_module("apps.measurements.migrations.0014_measurement_canonical_evidence")
+    original = import_module(
+        "apps.measurements.migrations.0014_measurement_canonical_evidence"
+    )
     box = original._box
     marker = "        UPDATE measurements_historicaltemperaturereading r SET association_status"
     if box.count(marker) != 1:
@@ -265,25 +303,42 @@ def _guards():
     marker = "AND code = 'PCA-JKA-1.005'))"
     if evidence.count(marker) != 1:
         raise RuntimeError("Review changed ordinary evidence guard before installation")
-    evidence = evidence.replace(marker, "AND code = 'PCA-JKA-1.005') "
-                                "OR public.box_1902_evidence_valid_v2(NEW.id))")
+    evidence = evidence.replace(
+        marker,
+        "AND code = 'PCA-JKA-1.005') OR public.box_1902_evidence_valid_v2(NEW.id))",
+    )
     result = []
     for sql in (box, evidence):
-        sql = sql.replace("FUNCTION historical_temperature_", "FUNCTION public.historical_temperature_", 1)
-        sql = sql.replace("LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp",
-                          f"LANGUAGE plpgsql SECURITY DEFINER {CONFIG}")
-        for table in ("cultures_box", "measurements_biologicalmeasurement",
-                      "measurements_historicaltemperaturereading", "measurements_historicaltemperatureevidence"):
+        sql = sql.replace(
+            "FUNCTION historical_temperature_",
+            "FUNCTION public.historical_temperature_",
+            1,
+        )
+        sql = sql.replace(
+            "LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp",
+            f"LANGUAGE plpgsql SECURITY DEFINER {CONFIG}",
+        )
+        for table in (
+            "cultures_box",
+            "measurements_biologicalmeasurement",
+            "measurements_historicaltemperaturereading",
+            "measurements_historicaltemperatureevidence",
+        ):
             sql = re.sub(r"(?<![.\w])" + table + r"\b", "public." + table, sql)
-        sql = re.sub(r"(?<![.\w])historical_temperature_decimal\(",
-                     "public.historical_temperature_decimal(", sql)
+        sql = re.sub(
+            r"(?<![.\w])historical_temperature_decimal\(",
+            "public.historical_temperature_decimal(",
+            sql,
+        )
         result.append(sql)
     return "\n".join(result)
 
 
 GUARD_SQL = _guards()
 
-APPLY_SQL = _function("public.box_1902_apply_v2(actor_id bigint, plan_hash text) RETURNS void", f"""
+APPLY_SQL = _function(
+    "public.box_1902_apply_v2(actor_id bigint, plan_hash text) RETURNS void",
+    f"""
 DECLARE
     approved box1902_private.approval_v2%ROWTYPE;
     fresh jsonb; v_before_box jsonb; v_after_box jsonb; observed jsonb;
@@ -337,6 +392,7 @@ BEGIN
         RAISE EXCEPTION 'Exact 41 confirmed readings and original source evidence required' USING ERRCODE = '23514';
     END IF;
     IF EXISTS (SELECT 1 FROM public.cultures_box WHERE id <> 1902
+        AND organization_id = 1
         AND global_code IN ('CLA-JKA-1.009', 'CLC-JKA-1.009')) THEN
         RAISE EXCEPTION 'Historical code collision' USING ERRCODE = '23514';
     END IF;
@@ -347,8 +403,8 @@ BEGIN
     -- Same explicit registration as register_box_code: never lower a high-water mark.
     FOREACH ns IN ARRAY ARRAY['CLA-JKA-1', 'CLC-JKA-1'] LOOP
         suffix := 9;
-        INSERT INTO public.cultures_boxcodenamespace (namespace, high_water) VALUES (ns, suffix)
-        ON CONFLICT (namespace) DO UPDATE SET high_water = greatest(
+        INSERT INTO public.cultures_boxcodenamespace (organization_id, namespace, high_water) VALUES (1, ns, suffix)
+        ON CONFLICT (organization_id, namespace) DO UPDATE SET high_water = greatest(
             public.cultures_boxcodenamespace.high_water, EXCLUDED.high_water);
     END LOOP;
     UPDATE public.cultures_box SET global_code = 'CLC-JKA-1.009', strain_id = 285
@@ -380,7 +436,8 @@ BEGIN
         v_before_box, consumed
     FROM (VALUES ('box', 'CLC-JKA-1.009'), ('cla_box_1902_correction', '1902')) event(object_type, object_id);
 END
-""")
+""",
+)
 
 TRIGGER_SQL = """
 CREATE TRIGGER approval_v2_guard BEFORE INSERT OR UPDATE OR DELETE ON box1902_private.approval_v2
@@ -397,13 +454,25 @@ CREATE TRIGGER correction_v2_no_truncate BEFORE TRUNCATE ON box1902_private.corr
 FOR EACH STATEMENT EXECUTE FUNCTION box1902_private.immutable_v2();
 """
 
-FUNCTION_SQL = "\n".join((MANIFEST_SQL, LOCK_SQL, EVIDENCE_SQL, IMMUTABLE_SQL,
-                          APPROVAL_GUARD_SQL, CONTEXT_GUARD_SQL, GUARD_SQL, APPLY_SQL))
+FUNCTION_SQL = "\n".join(
+    (
+        MANIFEST_SQL,
+        LOCK_SQL,
+        EVIDENCE_SQL,
+        IMMUTABLE_SQL,
+        APPROVAL_GUARD_SQL,
+        CONTEXT_GUARD_SQL,
+        GUARD_SQL,
+        APPLY_SQL,
+    )
+)
 # Exact source bodies exported for pg_proc.prosrc attestation (not whitespace-normalized).
 EXPECTED_DEFINITIONS = {
-    name: body for name, body in re.findall(
+    name: body
+    for name, body in re.findall(
         r"CREATE OR REPLACE FUNCTION ([\w.]+)\([^;]*?AS \$\$(.*?)\$\$;",
-        FUNCTION_SQL, re.S,
+        FUNCTION_SQL,
+        re.S,
     )
 }
 FUNCTION_SIGNATURES = {
@@ -419,11 +488,13 @@ FUNCTION_SIGNATURES = {
 }
 EXCEPTION_FUNCTIONS = ("public.box_1902_lock_v2", "public.box_1902_apply_v2")
 
-ACL_SQL = "\n".join(
-    f"REVOKE ALL ON FUNCTION {name}{sig} FROM PUBLIC, polypbase, box1902_approver, "
-    "box1902_executor, box1902_migrator;"
-    for name, sig in FUNCTION_SIGNATURES.items()
-) + """
+ACL_SQL = (
+    "\n".join(
+        f"REVOKE ALL ON FUNCTION {name}{sig} FROM PUBLIC, polypbase, box1902_approver, "
+        "box1902_executor, box1902_migrator;"
+        for name, sig in FUNCTION_SIGNATURES.items()
+    )
+    + """
 GRANT USAGE ON SCHEMA box1902_private TO box1902_approver;
 GRANT INSERT (id, operation, actor_id, plan_text, plan_hash, manifest, expires_at)
     ON box1902_private.approval_v2 TO box1902_approver;
@@ -438,6 +509,7 @@ GRANT EXECUTE ON FUNCTION public.box_1902_evidence_valid_v2(bigint) TO PUBLIC;
 GRANT EXECUTE ON FUNCTION public.box_1902_lock_v2(bigint), public.box_1902_apply_v2(bigint,text)
     TO box1902_executor;
 """
+)
 SQL = "\n".join((TABLE_SQL, FUNCTION_SQL, TRIGGER_SQL, ACL_SQL))
 
 
@@ -450,29 +522,46 @@ def assert_topology(connection, installation=False):
     if connection.vendor != "postgresql":
         raise ContractError("Box 1902 requires PostgreSQL")
     with connection.cursor() as c:
-        c.execute("SELECT current_user, session_user, current_setting('server_version_num')::int")
+        c.execute(
+            "SELECT current_user, session_user, current_setting('server_version_num')::int"
+        )
         current, session, version = c.fetchone()
         if version < 160000:
             raise ContractError("PostgreSQL 16+ membership options required")
         if installation:
             c.execute("SELECT to_regnamespace('box1902_private')")
             if c.fetchone()[0] is not None:
-                raise ContractError("Private capability schema already exists; refuse replacement")
+                raise ContractError(
+                    "Private capability schema already exists; refuse replacement"
+                )
         if installation and (current != OWNER or session != MIGRATOR):
-            raise ContractError("Install as trusted box1902_migrator with explicit SET ROLE box1902_owner")
-        c.execute("""SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolinherit,
-            rolreplication, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = ANY(%s)""", [list(ROLES)])
+            raise ContractError(
+                "Install as trusted box1902_migrator with explicit SET ROLE box1902_owner"
+            )
+        c.execute(
+            """SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolinherit,
+            rolreplication, rolbypassrls, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = ANY(%s)""",
+            [list(ROLES)],
+        )
         roles = {row[0]: row[1:] for row in c.fetchall()}
         if set(roles) != set(ROLES):
-            raise ContractError("Missing independent Box 1902 roles; provision separately")
+            raise ContractError(
+                "Missing independent Box 1902 roles; provision separately"
+            )
         for role, flags in roles.items():
-            if (any(flags[:6]) or (role == OWNER and flags[6])
-                    or (role in (RUNTIME, APPROVER, MIGRATOR, BACKUP) and not flags[6])):
+            if (
+                any(flags[:6])
+                or (role == OWNER and flags[6])
+                or (role in (RUNTIME, APPROVER, MIGRATOR, BACKUP) and not flags[6])
+            ):
                 raise ContractError(f"Unsafe role attributes: {role}")
-        c.execute("""SELECT parent.rolname, member.rolname, m.admin_option, m.inherit_option, m.set_option
+        c.execute(
+            """SELECT parent.rolname, member.rolname, m.admin_option, m.inherit_option, m.set_option
             FROM pg_catalog.pg_auth_members m JOIN pg_catalog.pg_roles parent ON parent.oid = m.roleid
             JOIN pg_catalog.pg_roles member ON member.oid = m.member
-            WHERE parent.rolname = ANY(%s) OR member.rolname = ANY(%s)""", [list(ROLES), list(ROLES)])
+            WHERE parent.rolname = ANY(%s) OR member.rolname = ANY(%s)""",
+            [list(ROLES), list(ROLES)],
+        )
         if c.fetchall() != [(OWNER, MIGRATOR, False, False, True)]:
             raise ContractError("Membership must be exactly migrator SET-only owner")
         c.execute("""SELECT pg_get_userbyid(datdba) FROM pg_catalog.pg_database
@@ -482,97 +571,143 @@ def assert_topology(connection, installation=False):
         c.execute("""SELECT nspname, pg_get_userbyid(nspowner) FROM pg_catalog.pg_namespace
             WHERE nspname IN ('public', 'box1902_private')""")
         schemas = dict(c.fetchall())
-        if schemas.get("public") != OWNER or ("box1902_private" in schemas and schemas["box1902_private"] != OWNER):
+        if schemas.get("public") != OWNER or (
+            "box1902_private" in schemas and schemas["box1902_private"] != OWNER
+        ):
             raise ContractError("Unsafe schema ownership")
-        c.execute("""SELECT n.nspname, cl.relname FROM pg_catalog.pg_class cl
+        c.execute(
+            """SELECT n.nspname, cl.relname FROM pg_catalog.pg_class cl
             JOIN pg_catalog.pg_namespace n ON n.oid = cl.relnamespace
             WHERE n.nspname IN ('public', 'box1902_private')
-              AND cl.relkind IN ('r','p','S','v','m','f') AND cl.relowner <> %s::regrole""", [OWNER])
+              AND cl.relkind IN ('r','p','S','v','m','f') AND cl.relowner <> %s::regrole""",
+            [OWNER],
+        )
         if c.fetchall():
-            raise ContractError("All public/private relations must have protected ownership")
-        c.execute("""SELECT p.oid FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-            WHERE n.nspname IN ('public','box1902_private') AND p.proowner <> %s::regrole""", [OWNER])
+            raise ContractError(
+                "All public/private relations must have protected ownership"
+            )
+        c.execute(
+            """SELECT p.oid FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname IN ('public','box1902_private') AND p.proowner <> %s::regrole""",
+            [OWNER],
+        )
         if c.fetchall():
-            raise ContractError("All public/private routines must have protected ownership")
-        c.execute("""SELECT 1 FROM pg_catalog.pg_db_role_setting s
+            raise ContractError(
+                "All public/private routines must have protected ownership"
+            )
+        c.execute(
+            """SELECT 1 FROM pg_catalog.pg_db_role_setting s
             WHERE (s.setrole=0 OR s.setrole IN (SELECT oid FROM pg_catalog.pg_roles WHERE rolname=ANY(%s)))
               AND (s.setdatabase=0 OR s.setdatabase=(SELECT oid FROM pg_catalog.pg_database WHERE datname=current_database()))
               AND EXISTS (SELECT 1 FROM unnest(s.setconfig) setting
                   WHERE setting LIKE 'session_replication_role=%%' AND setting <> 'session_replication_role=origin')""",
-                  [list(ROLES)])
+            [list(ROLES)],
+        )
         if c.fetchall():
             raise ContractError("Unsafe default session_replication_role")
         c.execute("SELECT current_setting('session_replication_role')")
-        if c.fetchone()[0] != 'origin':
+        if c.fetchone()[0] != "origin":
             raise ContractError("Triggers must run in origin mode")
         for role in (RUNTIME, APPROVER, EXECUTOR, MIGRATOR, BACKUP):
-            c.execute("SELECT has_parameter_privilege(%s, 'session_replication_role', 'SET,ALTER SYSTEM')", [role])
+            c.execute(
+                "SELECT has_parameter_privilege(%s, 'session_replication_role', 'SET,ALTER SYSTEM')",
+                [role],
+            )
             if c.fetchone()[0]:
                 raise ContractError(f"Trigger-bypass parameter privilege: {role}")
-            c.execute("""SELECT has_database_privilege(%s, current_database(), 'CREATE'),
+            c.execute(
+                """SELECT has_database_privilege(%s, current_database(), 'CREATE'),
                 has_database_privilege(%s, current_database(), 'TEMP'),
                 EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname !~ '^pg_'
                     AND nspname <> 'information_schema' AND has_schema_privilege(%s, oid, 'CREATE'))""",
-                      [role, role, role])
+                [role, role, role],
+            )
             if any(c.fetchone()):
-                raise ContractError(f"Untrusted database/schema creation privilege: {role}")
-        c.execute("""SELECT n.nspname, p.proname FROM pg_catalog.pg_proc p
+                raise ContractError(
+                    f"Untrusted database/schema creation privilege: {role}"
+                )
+        c.execute(
+            """SELECT n.nspname, p.proname FROM pg_catalog.pg_proc p
             JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
             WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosecdef
               AND has_function_privilege(%s,p.oid,'EXECUTE')
               AND p.oid NOT IN (coalesce(to_regprocedure('public.box_1902_manifest_v2()')::oid,0),
-                               coalesce(to_regprocedure('public.box_1902_evidence_valid_v2(bigint)')::oid,0))""", [RUNTIME])
+                               coalesce(to_regprocedure('public.box_1902_evidence_valid_v2(bigint)')::oid,0))""",
+            [RUNTIME],
+        )
         if c.fetchall():
             raise ContractError("Runtime has an unreviewed SECURITY DEFINER capability")
         for role in (APPROVER, EXECUTOR, MIGRATOR, BACKUP):
-            c.execute("""SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_class t
+            c.execute(
+                """SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_class t
                 JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
                 WHERE n.nspname='public' AND t.relkind IN ('r','p','v','m','f')
                 AND CASE WHEN t.relkind IN ('r','p','v','m','f') THEN
                     has_table_privilege(%s,t.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-                    OR has_any_column_privilege(%s,t.oid,'INSERT,UPDATE,REFERENCES') ELSE false END)""", [role, role])
+                    OR has_any_column_privilege(%s,t.oid,'INSERT,UPDATE,REFERENCES') ELSE false END)""",
+                [role, role],
+            )
             if c.fetchone()[0]:
                 raise ContractError(f"Untrusted public write privilege: {role}")
-            c.execute("""SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_class t
+            c.execute(
+                """SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_class t
                 JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname='public'
                 AND CASE t.relkind WHEN 'S' THEN
-                                    has_sequence_privilege(%s,t.oid,'USAGE,UPDATE') ELSE false END)""", [role])
+                                    has_sequence_privilege(%s,t.oid,'USAGE,UPDATE') ELSE false END)""",
+                [role],
+            )
             if c.fetchone()[0]:
-                raise ContractError(f"Untrusted public sequence write privilege: {role}")
+                raise ContractError(
+                    f"Untrusted public sequence write privilege: {role}"
+                )
         for role in (APPROVER, EXECUTOR, MIGRATOR, BACKUP):
-            allowed = ['box_1902_evidence_valid_v2']
+            allowed = ["box_1902_evidence_valid_v2"]
             if role in (APPROVER, EXECUTOR):
-                allowed.append('box_1902_manifest_v2')
+                allowed.append("box_1902_manifest_v2")
             if role == EXECUTOR:
-                allowed += ['box_1902_lock_v2', 'box_1902_apply_v2']
-            c.execute("""SELECT p.proname FROM pg_catalog.pg_proc p
+                allowed += ["box_1902_lock_v2", "box_1902_apply_v2"]
+            c.execute(
+                """SELECT p.proname FROM pg_catalog.pg_proc p
                 JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
                 WHERE n.nspname='public' AND p.proname <> ALL(%s)
-                  AND has_function_privilege(%s,p.oid,'EXECUTE')""", [allowed, role])
+                  AND has_function_privilege(%s,p.oid,'EXECUTE')""",
+                [allowed, role],
+            )
             if c.fetchall():
                 raise ContractError(f"Unexpected public routine access: {role}")
         # The backup login must read every public relation and sequence, never more.
         c.execute("SELECT has_schema_privilege(%s, 'public', 'USAGE')", [BACKUP])
         if not c.fetchone()[0]:
             raise ContractError("Backup role lacks public schema USAGE")
-        c.execute("""SELECT count(*) FROM pg_catalog.pg_class t
+        c.execute(
+            """SELECT count(*) FROM pg_catalog.pg_class t
             JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
             WHERE n.nspname='public' AND t.relkind IN ('r','p')
-              AND NOT has_table_privilege(%s,t.oid,'SELECT')""", [BACKUP])
+              AND NOT has_table_privilege(%s,t.oid,'SELECT')""",
+            [BACKUP],
+        )
         if c.fetchone()[0]:
             raise ContractError("Backup role lacks SELECT on public tables")
-        c.execute("""SELECT count(*) FROM pg_catalog.pg_class t
+        c.execute(
+            """SELECT count(*) FROM pg_catalog.pg_class t
             JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
             WHERE n.nspname='public'
               AND CASE t.relkind WHEN 'S' THEN
-                    NOT has_sequence_privilege(%s,t.oid,'SELECT') ELSE false END""", [BACKUP])
+                    NOT has_sequence_privilege(%s,t.oid,'SELECT') ELSE false END""",
+            [BACKUP],
+        )
         if c.fetchone()[0]:
             raise ContractError("Backup role lacks SELECT on public sequences")
-        for name in ('public.box_1902_lock_v2(bigint)', 'public.box_1902_apply_v2(bigint,text)'):
+        for name in (
+            "public.box_1902_lock_v2(bigint)",
+            "public.box_1902_apply_v2(bigint,text)",
+        ):
             c.execute("SELECT to_regprocedure(%s)::oid", [name])
             oid = c.fetchone()[0]
             if oid:
-                c.execute("SELECT has_function_privilege(%s,%s,'EXECUTE')", [RUNTIME, oid])
+                c.execute(
+                    "SELECT has_function_privilege(%s,%s,'EXECUTE')", [RUNTIME, oid]
+                )
                 if c.fetchone()[0]:
                     raise ContractError("Runtime has exceptional EXECUTE")
     return True
@@ -582,9 +717,12 @@ def attest(connection, allow_retired=True):
     """Attest exact live or retired capability; never accept a partially retired writer."""
     assert_topology(connection)
     with connection.cursor() as c:
-        c.execute("SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = %s", [EXECUTOR])
+        c.execute(
+            "SELECT rolcanlogin FROM pg_catalog.pg_roles WHERE rolname = %s", [EXECUTOR]
+        )
         executor_login = c.fetchone()[0]
-        c.execute("""SELECT n.nspname || '.' || p.proname, p.prosrc, p.prosecdef,
+        c.execute(
+            """SELECT n.nspname || '.' || p.proname, p.prosrc, p.prosecdef,
             p.proconfig, p.oid, pg_catalog.oidvectortypes(p.proargtypes), p.provolatile,
                         format_type(p.prorettype,NULL), p.proretset, p.proisstrict, p.proleakproof,
                         p.proparallel, p.prokind, p.pronargdefaults, p.proargnames,
@@ -592,52 +730,124 @@ def attest(connection, allow_retired=True):
             FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
             WHERE (n.nspname='public' AND (p.proname = ANY(%s) OR p.proname ~ '^box_1902_'))
                             OR n.nspname='box1902_private'""",
-                  [[name.split('.')[1] for name in EXPECTED_DEFINITIONS if name.startswith('public.')]])
+            [
+                [
+                    name.split(".")[1]
+                    for name in EXPECTED_DEFINITIONS
+                    if name.startswith("public.")
+                ]
+            ],
+        )
         rows = c.fetchall()
         installed = {r[0]: r for r in rows}
         if len(rows) != len(installed):
             raise ContractError("Capability overloads are forbidden")
         retired = all(name not in installed for name in EXCEPTION_FUNCTIONS)
-        expected = set(EXPECTED_DEFINITIONS) - (set(EXCEPTION_FUNCTIONS) if retired else set())
-        if set(installed) != expected or (retired and (not allow_retired or executor_login)) or (not retired and not executor_login):
+        expected = set(EXPECTED_DEFINITIONS) - (
+            set(EXCEPTION_FUNCTIONS) if retired else set()
+        )
+        if (
+            set(installed) != expected
+            or (retired and (not allow_retired or executor_login))
+            or (not retired and not executor_login)
+        ):
             raise ContractError("Unknown live/retired capability state")
         for name, row in installed.items():
-            (_, body, definer, config, oid, arguments, volatility, result, returns_set,
-             strict, leakproof, parallel, kind, defaults, argnames, language) = row
-            if name.endswith('box_1902_manifest_v2'):
-                expected_result, expected_args, expected_language = 'jsonb', None, 'sql'
-            elif name.endswith('box_1902_evidence_valid_v2'):
-                expected_result, expected_args, expected_language = 'boolean', ['evidence_id'], 'sql'
-            elif name.endswith('box_1902_apply_v2'):
-                expected_result, expected_args, expected_language = 'void', ['actor_id', 'plan_hash'], 'plpgsql'
-            elif name.endswith('box_1902_lock_v2'):
-                expected_result, expected_args, expected_language = 'void', ['actor_id'], 'plpgsql'
+            (
+                _,
+                body,
+                definer,
+                config,
+                oid,
+                arguments,
+                volatility,
+                result,
+                returns_set,
+                strict,
+                leakproof,
+                parallel,
+                kind,
+                defaults,
+                argnames,
+                language,
+            ) = row
+            if name.endswith("box_1902_manifest_v2"):
+                expected_result, expected_args, expected_language = "jsonb", None, "sql"
+            elif name.endswith("box_1902_evidence_valid_v2"):
+                expected_result, expected_args, expected_language = (
+                    "boolean",
+                    ["evidence_id"],
+                    "sql",
+                )
+            elif name.endswith("box_1902_apply_v2"):
+                expected_result, expected_args, expected_language = (
+                    "void",
+                    ["actor_id", "plan_hash"],
+                    "plpgsql",
+                )
+            elif name.endswith("box_1902_lock_v2"):
+                expected_result, expected_args, expected_language = (
+                    "void",
+                    ["actor_id"],
+                    "plpgsql",
+                )
             else:
-                expected_result, expected_args, expected_language = 'trigger', None, 'plpgsql'
-            if (result != expected_result or argnames != expected_args or language != expected_language
-                    or returns_set or strict or leakproof or parallel != 'u' or kind != 'f' or defaults):
+                expected_result, expected_args, expected_language = (
+                    "trigger",
+                    None,
+                    "plpgsql",
+                )
+            if (
+                result != expected_result
+                or argnames != expected_args
+                or language != expected_language
+                or returns_set
+                or strict
+                or leakproof
+                or parallel != "u"
+                or kind != "f"
+                or defaults
+            ):
                 raise ContractError(f"Function API drift: {name}")
-            expected_volatility = 's' if name in ('public.box_1902_manifest_v2', 'public.box_1902_evidence_valid_v2') else 'v'
+            expected_volatility = (
+                "s"
+                if name
+                in ("public.box_1902_manifest_v2", "public.box_1902_evidence_valid_v2")
+                else "v"
+            )
             if volatility != expected_volatility:
                 raise ContractError(f"Function volatility drift: {name}")
-            if (body != EXPECTED_DEFINITIONS[name] or not definer
-                    or set(config or ()) != {'search_path=pg_catalog, pg_temp', 'TimeZone=UTC', 'DateStyle=ISO, YMD'}):
+            if (
+                body != EXPECTED_DEFINITIONS[name]
+                or not definer
+                or set(config or ())
+                != {
+                    "search_path=pg_catalog, pg_temp",
+                    "TimeZone=UTC",
+                    "DateStyle=ISO, YMD",
+                }
+            ):
                 raise ContractError(f"Function definition drift: {name}")
             # Catalog-only lookup works even for runtime without private schema USAGE.
-            if '(' + arguments.replace(' ', '') + ')' != FUNCTION_SIGNATURES[name]:
+            if "(" + arguments.replace(" ", "") + ")" != FUNCTION_SIGNATURES[name]:
                 raise ContractError(f"Function signature drift: {name}")
             readers = {OWNER}
-            if name.endswith('box_1902_manifest_v2'):
+            if name.endswith("box_1902_manifest_v2"):
                 readers |= {RUNTIME, APPROVER, EXECUTOR}
             elif name in EXCEPTION_FUNCTIONS:
                 readers.add(EXECUTOR)
-            elif name.endswith('box_1902_evidence_valid_v2'):
-                readers.add('PUBLIC')
-            c.execute("""SELECT CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END,
+            elif name.endswith("box_1902_evidence_valid_v2"):
+                readers.add("PUBLIC")
+            c.execute(
+                """SELECT CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END,
                 x.privilege_type, x.is_grantable FROM pg_catalog.pg_proc p,
-                LATERAL aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) x WHERE p.oid=%s""", [oid])
+                LATERAL aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) x WHERE p.oid=%s""",
+                [oid],
+            )
             acl = c.fetchall()
-            if {r[0] for r in acl} != readers or any(r[1:] != ('EXECUTE', False) for r in acl):
+            if {r[0] for r in acl} != readers or any(
+                r[1:] != ("EXECUTE", False) for r in acl
+            ):
                 raise ContractError(f"Function ACL drift: {name}")
         c.execute("""SELECT cl.relname FROM pg_catalog.pg_class cl
             JOIN pg_catalog.pg_namespace n ON n.oid=cl.relnamespace
@@ -652,15 +862,29 @@ def attest(connection, allow_retired=True):
 
 def _attest_triggers(c):
     expected = {
-        ('public', 'cultures_box', 'historical_box_guard'): ('public.historical_temperature_box_guard', 19),
-        ('public', 'measurements_historicaltemperatureevidence', 'historical_evidence_valid'):
-            ('public.historical_temperature_evidence_valid', 7),
+        ("public", "cultures_box", "historical_box_guard"): (
+            "public.historical_temperature_box_guard",
+            19,
+        ),
+        (
+            "public",
+            "measurements_historicaltemperatureevidence",
+            "historical_evidence_valid",
+        ): ("public.historical_temperature_evidence_valid", 7),
     }
-    for table, guard in (("approval_v2", "approval_guard_v2"), ("context_v2", "context_guard_v2"),
-                         ("correction_v2", "immutable_v2")):
-        expected[('box1902_private', table, table + '_guard')] = (
-            'box1902_private.' + guard, 31 if table != 'correction_v2' else 27)
-        expected[('box1902_private', table, table + '_no_truncate')] = ('box1902_private.immutable_v2', 34)
+    for table, guard in (
+        ("approval_v2", "approval_guard_v2"),
+        ("context_v2", "context_guard_v2"),
+        ("correction_v2", "immutable_v2"),
+    ):
+        expected[("box1902_private", table, table + "_guard")] = (
+            "box1902_private." + guard,
+            31 if table != "correction_v2" else 27,
+        )
+        expected[("box1902_private", table, table + "_no_truncate")] = (
+            "box1902_private.immutable_v2",
+            34,
+        )
     c.execute("""SELECT n.nspname, cl.relname, t.tgname, pn.nspname || '.' || p.proname,
         t.tgtype, t.tgenabled, t.tgqual IS NULL, t.tgnargs, t.tgdeferrable, t.tginitdeferred
         FROM pg_catalog.pg_trigger t JOIN pg_catalog.pg_class cl ON cl.oid=t.tgrelid
@@ -671,75 +895,151 @@ def _attest_triggers(c):
     rows = c.fetchall()
     if len(rows) != len(expected):
         raise ContractError("Guard trigger inventory drift")
-    for schema, table, trigger, function, kind, enabled, unqualified, nargs, deferred, initially in rows:
-        if (expected.get((schema, table, trigger)) != (function, kind)
-                or enabled != 'O' or not unqualified or nargs or deferred or initially):
+    for (
+        schema,
+        table,
+        trigger,
+        function,
+        kind,
+        enabled,
+        unqualified,
+        nargs,
+        deferred,
+        initially,
+    ) in rows:
+        if (
+            expected.get((schema, table, trigger)) != (function, kind)
+            or enabled != "O"
+            or not unqualified
+            or nargs
+            or deferred
+            or initially
+        ):
             raise ContractError(f"Guard binding drift: {schema}.{trigger}")
 
 
 def _attest_private_tables(c):
     expected = {
-        'approval_v2': [('id', 'integer'), ('operation', 'text'), ('actor_id', 'bigint'),
-                        ('plan_text', 'text'), ('plan_hash', 'text'), ('manifest', 'jsonb'),
-                        ('expires_at', 'timestamp with time zone'), ('consumed_at', 'timestamp with time zone')],
-        'context_v2': [('approval_id', 'integer'), ('xid', 'xid8'), ('backend_pid', 'integer'),
-                       ('executor', 'name'), ('before_box', 'jsonb'), ('after_box', 'jsonb'), ('validated', 'boolean')],
-        'correction_v2': [('approval_id', 'integer'), ('operation', 'text'), ('actor_id', 'bigint'),
-                          ('executor', 'name'), ('reason', 'text'), ('before_box', 'jsonb'), ('after_box', 'jsonb'),
-                          ('manifest', 'jsonb'), ('plan_text', 'text'), ('plan_hash', 'text'),
-                          ('consumed_at', 'timestamp with time zone')],
+        "approval_v2": [
+            ("id", "integer"),
+            ("operation", "text"),
+            ("actor_id", "bigint"),
+            ("plan_text", "text"),
+            ("plan_hash", "text"),
+            ("manifest", "jsonb"),
+            ("expires_at", "timestamp with time zone"),
+            ("consumed_at", "timestamp with time zone"),
+        ],
+        "context_v2": [
+            ("approval_id", "integer"),
+            ("xid", "xid8"),
+            ("backend_pid", "integer"),
+            ("executor", "name"),
+            ("before_box", "jsonb"),
+            ("after_box", "jsonb"),
+            ("validated", "boolean"),
+        ],
+        "correction_v2": [
+            ("approval_id", "integer"),
+            ("operation", "text"),
+            ("actor_id", "bigint"),
+            ("executor", "name"),
+            ("reason", "text"),
+            ("before_box", "jsonb"),
+            ("after_box", "jsonb"),
+            ("manifest", "jsonb"),
+            ("plan_text", "text"),
+            ("plan_hash", "text"),
+            ("consumed_at", "timestamp with time zone"),
+        ],
     }
     for table, columns in expected.items():
-        c.execute("""SELECT a.attname, format_type(a.atttypid,a.atttypmod), a.attnotnull,
+        c.execute(
+            """SELECT a.attname, format_type(a.atttypid,a.atttypmod), a.attnotnull,
             pg_get_expr(d.adbin,d.adrelid), a.attidentity, a.attgenerated
             FROM pg_catalog.pg_attribute a LEFT JOIN pg_catalog.pg_attrdef d
             ON d.adrelid=a.attrelid AND d.adnum=a.attnum
             WHERE a.attrelid=(SELECT cl.oid FROM pg_catalog.pg_class cl
                 JOIN pg_catalog.pg_namespace n ON n.oid=cl.relnamespace
                 WHERE n.nspname='box1902_private' AND cl.relname=%s)
-                AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum""", [table])
-        wanted = [(col, typ, not (table == 'approval_v2' and col == 'consumed_at'),
-                   'false' if col == 'validated' else None, '', '') for col, typ in columns]
+                AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum""",
+            [table],
+        )
+        wanted = [
+            (
+                col,
+                typ,
+                not (table == "approval_v2" and col == "consumed_at"),
+                "false" if col == "validated" else None,
+                "",
+                "",
+            )
+            for col, typ in columns
+        ]
         if c.fetchall() != wanted:
             raise ContractError(f"Private table shape drift: {table}")
-        c.execute("""SELECT relrowsecurity, relforcerowsecurity, relpersistence, relispartition
+        c.execute(
+            """SELECT relrowsecurity, relforcerowsecurity, relpersistence, relispartition
             FROM pg_catalog.pg_class cl JOIN pg_catalog.pg_namespace n ON n.oid=cl.relnamespace
-                        WHERE n.nspname='box1902_private' AND cl.relname=%s""", [table])
-        if c.fetchone() != (False, False, 'p', False):
+                        WHERE n.nspname='box1902_private' AND cl.relname=%s""",
+            [table],
+        )
+        if c.fetchone() != (False, False, "p", False):
             raise ContractError(f"Private table storage/policy drift: {table}")
-        c.execute("""SELECT count(*) FROM pg_catalog.pg_rewrite r
+        c.execute(
+            """SELECT count(*) FROM pg_catalog.pg_rewrite r
             JOIN pg_catalog.pg_class cl ON cl.oid=r.ev_class
             JOIN pg_catalog.pg_namespace n ON n.oid=cl.relnamespace
-            WHERE n.nspname='box1902_private' AND cl.relname=%s""", [table])
+            WHERE n.nspname='box1902_private' AND cl.relname=%s""",
+            [table],
+        )
         if c.fetchone()[0]:
             raise ContractError(f"Unexpected private table rule: {table}")
-        constraints = {table + '_pkey': 'PRIMARY KEY (' + ('id' if table == 'approval_v2' else 'approval_id') + ')'}
-        if table == 'approval_v2':
-            constraints.update({
-                'approval_v2_id_check': 'CHECK ((id = 1))',
-                'approval_v2_operation_check': f"CHECK ((operation = '{OPERATION}'::text))",
-                'approval_v2_plan_text_check': "CHECK ((jsonb_typeof((plan_text)::jsonb) = 'object'::text))",
-                'approval_v2_plan_hash_check': "CHECK ((plan_hash = encode(sha256(convert_to(plan_text, 'UTF8'::name)), 'hex'::text)))",
-                'approval_v2_manifest_check': "CHECK ((jsonb_typeof(manifest) = 'object'::text))",
-            })
+        constraints = {
+            table + "_pkey": "PRIMARY KEY ("
+            + ("id" if table == "approval_v2" else "approval_id")
+            + ")"
+        }
+        if table == "approval_v2":
+            constraints.update(
+                {
+                    "approval_v2_id_check": "CHECK ((id = 1))",
+                    "approval_v2_operation_check": f"CHECK ((operation = '{OPERATION}'::text))",
+                    "approval_v2_plan_text_check": "CHECK ((jsonb_typeof((plan_text)::jsonb) = 'object'::text))",
+                    "approval_v2_plan_hash_check": "CHECK ((plan_hash = encode(sha256(convert_to(plan_text, 'UTF8'::name)), 'hex'::text)))",
+                    "approval_v2_manifest_check": "CHECK ((jsonb_typeof(manifest) = 'object'::text))",
+                }
+            )
         else:
-            constraints[table + '_approval_id_fkey'] = 'FOREIGN KEY (approval_id) REFERENCES box1902_private.approval_v2(id)'
-            if table == 'context_v2':
-                constraints['context_v2_executor_check'] = "CHECK ((executor = 'box1902_executor'::name))"
+            constraints[table + "_approval_id_fkey"] = (
+                "FOREIGN KEY (approval_id) REFERENCES box1902_private.approval_v2(id)"
+            )
+            if table == "context_v2":
+                constraints["context_v2_executor_check"] = (
+                    "CHECK ((executor = 'box1902_executor'::name))"
+                )
             else:
-                constraints['correction_v2_operation_check'] = f"CHECK ((operation = '{OPERATION}'::text))"
+                constraints["correction_v2_operation_check"] = (
+                    f"CHECK ((operation = '{OPERATION}'::text))"
+                )
 
         # PostgreSQL 18 catalogs NOT NULL constraints too; attnotnull is checked above.
-        c.execute("""SELECT conname, pg_get_constraintdef(oid), convalidated, condeferrable, condeferred
+        c.execute(
+            """SELECT conname, pg_get_constraintdef(oid), convalidated, condeferrable, condeferred
             FROM pg_catalog.pg_constraint WHERE contype <> 'n' AND conrelid=(SELECT cl.oid FROM pg_catalog.pg_class cl
                             JOIN pg_catalog.pg_namespace n ON n.oid=cl.relnamespace
-                            WHERE n.nspname='box1902_private' AND cl.relname=%s)""", [table])
+                            WHERE n.nspname='box1902_private' AND cl.relname=%s)""",
+            [table],
+        )
         actual = c.fetchall()
-        if (len(actual) != len(constraints) or any(
-            name not in constraints or definition != constraints[name]
-            or not validated or deferred or initially
+        if len(actual) != len(constraints) or any(
+            name not in constraints
+            or definition != constraints[name]
+            or not validated
+            or deferred
+            or initially
             for name, definition, validated, deferred, initially in actual
-        )):
+        ):
             raise ContractError(f"Private constraint drift: {table}: {actual!r}")
 
 
@@ -750,25 +1050,35 @@ def _attest_private_acl(c):
         LATERAL aclexplode(coalesce(cl.relacl, acldefault('r',cl.relowner))) x
         WHERE n.nspname='box1902_private' AND cl.relkind='r'""")
     grants = c.fetchall()
-    if any(role != OWNER and (role != BACKUP or privilege != 'SELECT' or grantable)
-           for _, role, privilege, grantable in grants):
+    if any(
+        role != OWNER and (role != BACKUP or privilege != "SELECT" or grantable)
+        for _, role, privilege, grantable in grants
+    ):
         raise ContractError("Private table grants are forbidden")
     for table in PRIVATE_TABLES:
-        if not any(name == table and role == BACKUP and privilege == 'SELECT' and not grantable
-                   for name, role, privilege, grantable in grants):
+        if not any(
+            name == table and role == BACKUP and privilege == "SELECT" and not grantable
+            for name, role, privilege, grantable in grants
+        ):
             raise ContractError(f"Backup role lacks SELECT on private table: {table}")
     c.execute("""SELECT cl.relname, a.attname, pg_get_userbyid(x.grantee), x.privilege_type, x.is_grantable
         FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class cl ON cl.oid=a.attrelid
         JOIN pg_catalog.pg_namespace n ON n.oid=cl.relnamespace,
         LATERAL aclexplode(a.attacl) x WHERE n.nspname='box1902_private' AND a.attnum>0""")
-    if set(c.fetchall()) != {('approval_v2', col, APPROVER, 'INSERT', False) for col in APPROVAL_COLUMNS}:
+    if set(c.fetchall()) != {
+        ("approval_v2", col, APPROVER, "INSERT", False) for col in APPROVAL_COLUMNS
+    }:
         raise ContractError("Approval column grants drift")
     c.execute("""SELECT CASE WHEN x.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END,
         x.privilege_type, x.is_grantable FROM pg_catalog.pg_namespace n,
         LATERAL aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) x
         WHERE n.nspname='box1902_private'""")
-    if set(c.fetchall()) != {(OWNER, 'USAGE', False), (OWNER, 'CREATE', False),
-                             (APPROVER, 'USAGE', False), (BACKUP, 'USAGE', False)}:
+    if set(c.fetchall()) != {
+        (OWNER, "USAGE", False),
+        (OWNER, "CREATE", False),
+        (APPROVER, "USAGE", False),
+        (BACKUP, "USAGE", False),
+    }:
         raise ContractError("Private schema ACL drift")
     for role in (RUNTIME, EXECUTOR, MIGRATOR):
         c.execute("SELECT has_schema_privilege(%s,'box1902_private','USAGE')", [role])
@@ -787,9 +1097,11 @@ def provision_sql():
     role_sql = "\n".join(
         f"CREATE ROLE {role} {'NOLOGIN' if role == OWNER else 'LOGIN'} NOSUPERUSER NOCREATEDB "
         "NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;"
-        for role in ROLES if role != RUNTIME
+        for role in ROLES
+        if role != RUNTIME
     )
-    return """-- Run only as separately authorized cluster administrator, before migration 0018.
+    return (
+        """-- Run only as separately authorized cluster administrator, before migration 0018.
 -- No password or authentication configuration is emitted.
 BEGIN;
 SET LOCAL search_path = pg_catalog;
@@ -847,7 +1159,9 @@ DO $$ DECLARE runtime_oid oid; BEGIN
             USING ERRCODE = '42501';
     END IF;
 END $$;
-""" + role_sql + """
+"""
+        + role_sql
+        + """
 -- CREATE ROLE deliberately has no IF NOT EXISTS: a concurrent collision must fail,
 -- never turn into adoption between the preflight and creation.
 ALTER ROLE polypbase NOINHERIT;
@@ -921,6 +1235,7 @@ DO $$ BEGIN
 END $$;
 COMMIT;
 """
+    )
 
 
 def approval_sql(plan_text, actor_id, manifest, expires_at):
@@ -932,27 +1247,66 @@ def approval_sql(plan_text, actor_id, manifest, expires_at):
     if type(actor_id) is not int or actor_id <= 0:
         raise ValueError("Positive integer actor_id required")
     plan = json.loads(plan_text)
-    if not isinstance(plan, dict) or canonical_plan(plan) != plan_text or plan.get('operation') != OPERATION:
+    if (
+        not isinstance(plan, dict)
+        or canonical_plan(plan) != plan_text
+        or plan.get("operation") != OPERATION
+    ):
         raise ValueError("Exact canonical reviewed v2 plan required")
-    required = {'before', 'execution', 'schema_hash', 'dependencies', 'boxes', 'audits',
-                'namespaces', 'strains', 'species', 'organization', 'preservation_contract'}
-    scope = {'classification': 'READY', 'organization_id': 1, 'box_id': 1902,
-             'source_strain_id': 213, 'source_species_id': 131, 'target_strain_id': 285,
-             'preservation_contract': OPERATION, 'conflicts': [],
-             'proposed': {'global_code': 'CLC-JKA-1.009', 'strain_id': 285}}
-    if not required.issubset(plan) or any(plan.get(key) != value for key, value in scope.items()):
-        raise ValueError("Complete reviewed READY v2 workflow plan required; proof-only documents are forbidden")
-    if not isinstance(manifest, dict) or manifest.get('operation') != OPERATION:
+    required = {
+        "before",
+        "execution",
+        "schema_hash",
+        "dependencies",
+        "boxes",
+        "audits",
+        "namespaces",
+        "strains",
+        "species",
+        "organization",
+        "preservation_contract",
+    }
+    scope = {
+        "classification": "READY",
+        "organization_id": 1,
+        "box_id": 1902,
+        "source_strain_id": 213,
+        "source_species_id": 131,
+        "target_strain_id": 285,
+        "preservation_contract": OPERATION,
+        "conflicts": [],
+        "proposed": {"global_code": "CLC-JKA-1.009", "strain_id": 285},
+    }
+    if not required.issubset(plan) or any(
+        plan.get(key) != value for key, value in scope.items()
+    ):
+        raise ValueError(
+            "Complete reviewed READY v2 workflow plan required; proof-only documents are forbidden"
+        )
+    if not isinstance(manifest, dict) or manifest.get("operation") != OPERATION:
         raise ValueError("Reviewed SQL manifest required")
-    if plan.get('manifest') != manifest:
+    if plan.get("manifest") != manifest:
         raise ValueError("Reviewed plan must contain the exact approved SQL manifest")
+
     def literal(value):
         return "'" + value.replace("'", "''") + "'"
-    return ("BEGIN;\nSET LOCAL standard_conforming_strings = on;\n"
-            "INSERT INTO box1902_private.approval_v2 (" + ", ".join(APPROVAL_COLUMNS) + ") VALUES (1, "
-            + literal(OPERATION) + f", {actor_id}, " + literal(plan_text) + ", "
-            + literal(plan_digest(plan_text)) + ", " + literal(canonical_plan(manifest)) + "::jsonb, "
-            + literal(expires_at) + "::timestamptz);\nCOMMIT;\n")
+
+    return (
+        "BEGIN;\nSET LOCAL standard_conforming_strings = on;\n"
+        "INSERT INTO box1902_private.approval_v2 ("
+        + ", ".join(APPROVAL_COLUMNS)
+        + ") VALUES (1, "
+        + literal(OPERATION)
+        + f", {actor_id}, "
+        + literal(plan_text)
+        + ", "
+        + literal(plan_digest(plan_text))
+        + ", "
+        + literal(canonical_plan(manifest))
+        + "::jsonb, "
+        + literal(expires_at)
+        + "::timestamptz);\nCOMMIT;\n"
+    )
 
 
 def retirement_sql():

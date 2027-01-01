@@ -141,7 +141,17 @@ class ReconstructedMovementMigrationTests(
     previous = ("cultures", "0037_box_donation_proposal_steps")
     current = ("cultures", "0038_reconstructed_movements")
 
+    def unapply_dependents(self):
+        """Unapply cultures.0039 alone so the plan below crosses only 0038."""
+        self.addCleanup(
+            lambda: MigrationExecutor(connection).migrate(
+                MigrationExecutor(connection).loader.graph.leaf_nodes()
+            )
+        )
+        MigrationExecutor(connection).migrate([self.current])
+
     def assert_populated_rollback_refused(self):
+        self.unapply_dependents()
         movements = list(ReconstructedBoxMovement.objects.values())
         receipts = list(ReconstructedMovementImport.objects.values())
         executor = MigrationExecutor(connection)
