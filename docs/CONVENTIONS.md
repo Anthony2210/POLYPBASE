@@ -170,6 +170,7 @@ Use Conventional Commit headlines: `type(scope): imperative English summary`
 or `type: imperative English summary`. Start the subject with a lowercase letter.
 Count the entire headline: **72 characters maximum**, including the prefix, with
 no trailing period. Use the same format for PR titles.
+Only Dependabot's own commits and PR titles may exceed the 72-character limit.
 
 - Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `ci`, `build`, `chore`, `revert`.
 - Optional scopes: `boxes`, `measurements`, `probes`, `zones`, `species`, `dna`,

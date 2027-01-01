@@ -51,7 +51,7 @@ class CommitMessageTests(unittest.TestCase):
                 bot,
                 gate.DEPENDABOT,
                 gate.DEPENDABOT_EMAIL,
-                "Bump packages",
+                "build: bump the npm-minor-patch group across 1 directory with 12 updates",
                 "",
             )
         )
@@ -89,15 +89,28 @@ class CommitMessageTests(unittest.TestCase):
                         len(gate.check_pull_request(event | {"number": pr})), expected
                     )
 
-    def test_dependabot_title_is_exempt(self):
-        event = {
-            "title": "Bump packages",
-            "user": {"login": gate.DEPENDABOT},
-            "base": {"sha": "a" * 40},
-            "head": {"sha": "b" * 40},
-        }
-        with patch.object(gate, "git", return_value=b""):
-            self.assertEqual(gate.check_pull_request(event), [])
+    def test_dependabot_is_exempt_from_the_length_limit_only(self):
+        long = "build: bump the python-minor-patch group across 1 directory with 10 updates"
+        self.assertGreater(len(long), 72)
+        for login, author, email, title, expected in (
+            (gate.DEPENDABOT, gate.DEPENDABOT, gate.DEPENDABOT_EMAIL, long, 0),
+            ("person", "Author", "author@example.test", long, 2),
+            # Copying Dependabot's commit identity does not change the PR title rule.
+            ("person", gate.DEPENDABOT, gate.DEPENDABOT_EMAIL, long, 1),
+            (gate.DEPENDABOT, "Author", "author@example.test", long, 1),
+            (gate.DEPENDABOT, gate.DEPENDABOT, gate.DEPENDABOT_EMAIL, "Bump x", 2),
+            ("person", "Author", "author@example.test", "style: bump x", 2),
+        ):
+            with self.subTest(login=login, author=author, title=title):
+                event = {
+                    "title": title,
+                    "user": {"login": login},
+                    "base": {"sha": "a" * 40},
+                    "head": {"sha": "b" * 40},
+                }
+                commits = "\0".join(("b" * 40, author, email, title, ""))
+                with patch.object(gate, "git", return_value=commits.encode()):
+                    self.assertEqual(len(gate.check_pull_request(event)), expected)
 
     def test_invalid_revision_never_reaches_git(self):
         with patch.object(gate, "git") as git, self.assertRaises(ValueError):
