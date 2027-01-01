@@ -651,6 +651,7 @@ export default function AuditJournalView({
         onReset={handleResetFilters}
         resetDisabled={!filtersActive}
         resetLabel={t('overviewResetFilters')}
+        fieldsLayout="grid"
         fieldsClassName={
           mode === 'admin' ? styles.filterFieldsAdmin : styles.filterFields
         }

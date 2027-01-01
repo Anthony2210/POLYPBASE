@@ -44,6 +44,15 @@ const required = new Set([
   'SegmentedControl reaches 44 px touch targets on phone and tablet',
   'Navigation uses label-sticker for Labels and keeps qr-scan for scanning across desktop, tablet and phone',
   'Chromium reading comments fill the second line when clamped',
+  'History grid and lazy box preview work in a production build',
+  ...[1440, 1024, 390].map(
+    (width) =>
+      `Personal journal grid and box link work at ${width}px in a production build`,
+  ),
+  ...['fr', 'en', 'ja'].map(
+    (language) =>
+      `Removed movement dates and optional reasons render in ${language} in a production build`,
+  ),
 ]);
 let summary;
 
@@ -64,6 +73,7 @@ const files = [
   fileURLToPath(new URL('./qa-box-dialogs-browser.mjs', import.meta.url)),
   fileURLToPath(new URL('./qa-checkbox-browser.mjs', import.meta.url)),
   fileURLToPath(new URL('./qa-labels-browser.mjs', import.meta.url)),
+  fileURLToPath(new URL('./qa-journal-browser.mjs', import.meta.url)),
   fileURLToPath(
     new URL('./qa-overview-movements-browser.mjs', import.meta.url),
   ),

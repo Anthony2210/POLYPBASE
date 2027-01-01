@@ -12,13 +12,6 @@
     max-inline-size: none;
   }
 
-  .filterFields,
-  .filterFieldsAdmin {
-    display: grid;
-    align-items: end;
-    gap: var(--space-3);
-  }
-
   .filterFields {
     grid-template-columns: minmax(0, 1.6fr) minmax(170px, 0.9fr) minmax(
         150px,

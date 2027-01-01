@@ -14,6 +14,7 @@ export type FilterBarProps = {
   className?: string;
   headerClassName?: string;
   fieldsClassName?: string;
+  fieldsLayout?: 'flex' | 'grid';
 
   footer?: ReactNode;
   children: ReactNode;
@@ -31,6 +32,7 @@ export default function FilterBar({
   className,
   headerClassName,
   fieldsClassName,
+  fieldsLayout = 'flex',
 
   footer,
   children,
@@ -74,6 +76,7 @@ export default function FilterBar({
             ? `${styles.fields} ${fieldsClassName}`
             : styles.fields
         }
+        data-layout={fieldsLayout}
       >
         {children}
       </div>

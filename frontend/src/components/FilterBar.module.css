@@ -65,11 +65,18 @@
   }
 
   .fields {
-    display: flex;
-    flex-wrap: wrap;
     align-items: end;
     gap: var(--space-3);
     padding: var(--space-3);
+  }
+
+  .fields:where([data-layout="flex"]) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .fields:where([data-layout="grid"]) {
+    display: grid;
   }
 
   .fields :is(input, select, button) {

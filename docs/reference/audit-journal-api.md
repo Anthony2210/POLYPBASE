@@ -97,6 +97,7 @@ another institution or another personal-journal author.
         "note": "Synthetic correction note"
       },
       "box": {
+        "id": 42,
         "code": "JRN-AAA-1.001",
         "href": "/boxes/JRN-AAA-1.001",
         "formerly": "JRN-OLD-1.001",
@@ -148,6 +149,11 @@ digest inside the already-filtered queryset. A new row inserted ahead of the
 current page cannot shift older rows into a repeated or skipped row. Counts
 are evaluated independently on each request and may change as rows arrive;
 cursor pages continue strictly after the previous key.
+
+`box` is `null` when the current box cannot be resolved in the active
+institution. Otherwise `box.id` identifies the same canonical box as `box.href`
+and lets the client request the tracking preview on demand. No additional box
+lookup or stored projection change is needed to return this ID.
 
 `people` is included only by Administration History. In that endpoint only,
 `person` also includes `photo_url` (`null` unless the author has a photo,

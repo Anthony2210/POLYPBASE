@@ -14,6 +14,7 @@ import { apiGet } from '../api/client';
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 import type { Language, Translator } from '../i18n';
 import type { BoxDetail } from '../types';
+import { followEntityLink } from '../utils/entityLink';
 import { getErrorMessage } from '../utils/errors';
 import {
   getBiologicalTimelineLabels,
@@ -81,6 +82,7 @@ export default function BoxTrackingPreview({
   speciesName,
   inventoryLink,
   language,
+  linkClassName,
   onOpenBox,
   t,
 }: {
@@ -89,6 +91,7 @@ export default function BoxTrackingPreview({
   speciesName?: string;
   inventoryLink?: boolean;
   language: Language;
+  linkClassName?: string;
   onOpenBox: (boxId: number, code: string) => void;
   t: Translator;
 }) {
@@ -144,9 +147,10 @@ export default function BoxTrackingPreview({
       <a
         ref={anchorRef}
         className={
-          inventoryLink
+          linkClassName ??
+          (inventoryLink
             ? 'box-tracking-preview-link inventory-box-link'
-            : 'box-tracking-preview-link'
+            : 'box-tracking-preview-link')
         }
         href={`/boxes/${encodeURIComponent(code)}`}
         aria-haspopup="dialog"
@@ -159,8 +163,11 @@ export default function BoxTrackingPreview({
           pointerInside.current = false;
           scheduleClose();
         }}
-        onFocus={() => {
-          if (!suppressFocus.current) {
+        onFocus={(event) => {
+          if (
+            !suppressFocus.current &&
+            event.currentTarget.matches(':focus-visible')
+          ) {
             clearTimers();
             setIsOpen(true);
           }
@@ -188,16 +195,7 @@ export default function BoxTrackingPreview({
         }}
         onClick={(event) => {
           close();
-          if (
-            event.button !== 0 ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.shiftKey ||
-            event.altKey
-          )
-            return;
-          event.preventDefault();
-          onOpenBox(boxId, code);
+          followEntityLink(event, () => onOpenBox(boxId, code));
         }}
       >
         {code}
@@ -261,7 +259,8 @@ export default function BoxTrackingPreview({
                 t={t}
               />
             </div>,
-            document.body,
+            // Keep the panel inside the modal's focus trap and stacking context.
+            anchorRef.current?.closest('[aria-modal="true"]') ?? document.body,
           )
         : null}
     </>
