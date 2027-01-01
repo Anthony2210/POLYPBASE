@@ -42,6 +42,17 @@ Zone collections go through `readZoneCollection` / `refreshZones`: fetch all pag
 
 These boundaries are client-side tokens, **not a server commit order** or a global guarantee against all concurrent writes. The tests `frontend/scripts/test-box-read-freshness.mjs`, `test-zone-read-freshness.mjs`, and `test-zone-refresh-pagination.mjs` cover out-of-order responses, zero, deferred publication, and GET-only recovery, among other cases. Their presence does not establish that anything has been deployed.
 
+### Overview route lifetime
+
+`useOverviewSession` owns the current account, institution and day snapshot, and
+`OverviewView` owns its viewport-driven chart reads. Route navigation preserves memory and can keep a bounded set of cards mounted
+while hidden to avoid rebuilding their charts. Expanded lists and the planning
+editor restore from memory instead. Any new check marks retained data stale;
+only the existing planning and chart responses can make it fresh again. A new
+scope drops the cache and aborts in-flight reads. This is separate from the
+Lab Tracking box collection and the zone-detail probe cache. See
+[Overview](overview.md#returning-to-overview) for the read and memory budgets.
+
 ## Devices
 
 - **Desktop**: administration, charts, exports, and dense analysis views.

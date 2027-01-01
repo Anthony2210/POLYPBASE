@@ -169,4 +169,14 @@ export const overview = {
     en: 'To record',
     ja: '未記録',
   },
+  overviewRefreshFailed: {
+    fr: 'Données non actualisées',
+    en: 'Data could not be refreshed',
+    ja: 'データを更新できませんでした',
+  },
+  overviewRefreshPending: {
+    fr: 'En attente d’actualisation',
+    en: 'Awaiting refresh',
+    ja: '更新待ち',
+  },
 };

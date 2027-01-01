@@ -1,4 +1,10 @@
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import type { OverviewEditorState } from '../utils/overviewMemory';
+import {
+  useLayoutEffect,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { getLanguageLocale, type Translator } from '../i18n';
 import type { OverviewBox } from '../types';
 import {
@@ -93,6 +99,7 @@ export default function OverviewPlanningPage({
   save,
   planningWrites,
   defaultGrouping = 'weekday',
+  memory,
   onOpen,
   speciesLabel,
   t,
@@ -101,18 +108,29 @@ export default function OverviewPlanningPage({
   save: SaveOverviewWeekday;
   planningWrites: OverviewPlanningWrites;
   defaultGrouping?: OverviewGrouping;
+  memory?: OverviewEditorState;
   onOpen: (id: number) => void;
   speciesLabel: (box: OverviewBox) => ReactNode;
   t: Translator;
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(memory?.query ?? '');
   const [manualGrouping, setManualGrouping] = useState<OverviewGrouping | null>(
-    null,
+    memory?.grouping ?? null,
   );
   const grouping = manualGrouping ?? defaultGrouping;
-  const [sort, setSort] = useState<OverviewSortOrder>('oldest');
-  const [species, setSpecies] = useState('');
-  const [locations, setLocations] = useState('');
+  const [sort, setSort] = useState<OverviewSortOrder>(memory?.sort ?? 'oldest');
+  const [species, setSpecies] = useState(memory?.species ?? '');
+  const [locations, setLocations] = useState(memory?.locations ?? '');
+  useLayoutEffect(() => {
+    if (memory)
+      Object.assign(memory, {
+        query,
+        grouping: manualGrouping,
+        sort,
+        species,
+        locations,
+      });
+  }, [locations, manualGrouping, memory, query, sort, species]);
   const locale = getLanguageLocale(t.language);
   const byLabel = (a: Choice, b: Choice) =>
     a.label.localeCompare(b.label, locale);

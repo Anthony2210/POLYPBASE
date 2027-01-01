@@ -440,9 +440,9 @@ for (const order of ['temperature first', 'salinity first']) {
     await tick();
     assert.equal(h.requests.at(-1).method, 'apiGet');
     assert.equal(
-      h.state.data.overview,
-      null,
-      'successful temperature writes still invalidate their derived cache',
+      h.state.overviewInvalidations,
+      2,
+      'successful location readings mark Overview stale without discarding its preview',
     );
     assert.equal(h.state.data.exportOptions, null);
     const authoritative = {

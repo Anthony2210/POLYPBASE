@@ -196,10 +196,37 @@
     border-radius: var(--radius-sm);
   }
 
+  .chartSpacer {
+    block-size: calc(6 * var(--space-10));
+  }
+
+  .chartWrapper {
+    position: relative;
+    min-width: 0;
+  }
+
   .miniChart {
     display: grid;
     min-width: 0;
     gap: 0;
+  }
+
+  .freshness {
+    position: absolute;
+    inset-inline-end: var(--space-2);
+    inset-block-end: 0;
+    z-index: var(--z-local-raised);
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+    color: var(--color-ink-soft);
+    background: var(--color-surface);
+    font-size: var(--font-size-ui-076);
+  }
+
+  :where(.root) :global(.overview-heading) {
+    position: relative;
   }
 
   .chartError {

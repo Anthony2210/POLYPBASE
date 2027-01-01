@@ -511,7 +511,6 @@ test('bootstrap cannot overwrite an explicit newer organization selection', asyn
 });
 
 for (const [name, args] of [
-  ['loadOverview', [{ background: false }]],
   ['loadBoxDetail', [12]],
   ['loadExportOptions', []],
 ]) {
@@ -754,3 +753,31 @@ test('same organization no-op does not invalidate current requests', async () =>
   assert.equal(h.context.openBoxRequestGenerationRef.current, 0);
   assert.equal(h.requests.length, 0);
 });
+
+for (const [name, args, reply, invalidations] of [
+  ['createMeasurement', [7, {}], { id: 8, polyp_count: 0 }, 1],
+  ['moveBox', [7, {}], { id: 7 }, 1],
+  ['createSubculture', [7, {}], { children: [{ id: 8 }, { id: 9 }] }, 3],
+  ['deactivateBox', [7, {}], { id: 7 }, 1],
+  ['reactivateBox', [7, {}], { id: 7 }, 1],
+  ['updatePlannedWeekday', [7, 4], { id: 7, planned_weekday: 4 }, 1],
+]) {
+  test(`${name}: successful write marks Overview stale before waiting for follow-up reads`, async () => {
+    const h = appHarness();
+    const preview = h.state.data.overview;
+    const operation = h.context[name](...args);
+    assert.equal(h.state.overviewInvalidations, 0);
+    h.requests[0].resolve(reply);
+    await operationTick();
+    assert.equal(h.state.overviewInvalidations, invalidations);
+    assert.equal(h.state.data.overview, preview);
+    for (const request of h.requests.slice(1)) {
+      request.resolve(
+        request.url.includes('/thermal-zones/')
+          ? { results: [], next: null }
+          : { id: 7 },
+      );
+    }
+    await operation;
+  });
+}

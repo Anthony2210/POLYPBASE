@@ -97,7 +97,13 @@ existing `planning_only=1` response without `projection=page` retains its compac
 shape for other callers.
 
 The page then sends `chart_batch=1&projection=charts` requests with up to 48 box
-IDs. Each batch sends the planning response's `history_end_date` as
+IDs, only for rendered cards at or within 400 CSS pixels of the viewport. The
+observer adds cards as they approach; scrolling or showing more rows may issue
+more requests. It does not enqueue all results. The entire planning projection
+is still needed for filtering, sorting, grouping, counters and the weekly
+planning print sheet. None of those operations needs the chart batches. Exports
+use their own endpoints. The print action reads planning again and does not open
+the dialog on failure; native print will not print a known-stale sheet. Each batch sends the planning response's `history_end_date` as
 `reference_date`, so the server keeps the same history window across local
 midnight. The field is required and must be today or yesterday in the active
 institution's time zone (`Organization.time_zone`, `Europe/Paris` by default),
@@ -110,9 +116,36 @@ is not recomputed for each batch. Each chart batch returns full-window daily
 series for needed zones that the client does not already hold. The client sends
 cached zone IDs with each batch and serializes batches because each can discover
 historical zones. Beyond 256 zone series on one page, older zone IDs are omitted from the hint and the server may recompute those series; chart data stays complete, and real institutions have far fewer zones.
-Each selected box is returned once, so batches do not repeat its
-measurement, location, movement, or marker projection. The ordinary endpoint
+Within a check, the client can reuse the latest daily zone series it has read
+from the server, never a series from a previous check. The ordinary endpoint
 response remains unchanged.
+
+### Returning to Overview
+
+The active account and institution retain one in-memory snapshot: complete
+planning, recently read charts, filters, grouping, the planning editor, number
+of cards shown, and scroll position. There is no browser storage or version
+endpoint. A return displays this snapshot as awaiting refresh, then checks
+planning and nearby charts. Visible pages also check every two minutes; waking
+a visible page checks if due. A local write invalidates the Overview immediately
+at successful publication, including all potentially dependent family and zone
+charts. The invalidation is deliberately conservative; it does not fetch offscreen
+charts. Background failures leave previews labeled as not refreshed and offer a
+read-only retry. A successful response is the only evidence of freshness.
+
+The retained chart budget is 96 entries and 16 MiB measured as twice the
+serialized character count (a proxy, not a heap measurement). Eviction is by
+oldest successful chart read, except that nearby charts are pinned until they
+leave the margin or the route is closed. The live viewport may temporarily
+exceed the budget if its data alone is larger; the retained cache is trimmed on
+exit. At most 96 shown cards can stay mounted while hidden; their chart scheduler
+is stopped. Larger lists and the planning editor unmount on departure. Expanded lists render chart widgets near the
+viewport and remember their height so scrolling does not keep hundreds of SVG
+charts mounted. Shared zone series are temporary, with up to 256 series for chart batches.
+Planning keeps only one projection, linear in the institution’s active boxes.
+Institution change, user or session change, and the institution’s day rollover
+forget the view and all retained data. The time zone comes from the existing
+institution settings endpoint. No query budget or response schema changed.
 
 The full-temperature query budget is at most 23 queries per request on the
 synthetic 100-box fixture; the planning response is measured separately. The benchmark

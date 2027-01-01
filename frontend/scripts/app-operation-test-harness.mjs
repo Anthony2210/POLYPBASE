@@ -367,6 +367,7 @@ export function appHarness() {
     },
     recovery: null,
     planningWrites: {},
+    overviewInvalidations: 0,
   };
   const context = {
     URL,
@@ -405,6 +406,11 @@ export function appHarness() {
     },
     setOverviewPlanningWritesState(value) {
       state.planningWrites = value;
+    },
+    overviewSession: {
+      retry() {
+        state.overviewInvalidations += 1;
+      },
     },
     overviewPlanningWritesRef: { current: {} },
     overviewPlanningRequestRef: { current: new Map() },
@@ -482,6 +488,7 @@ export function appHarness() {
     'createBox',
     'resolveBoxCreation',
     'createSubculture',
+    'updatePlannedWeekday',
     'moveBox',
     'deactivateBox',
     'reactivateBox',

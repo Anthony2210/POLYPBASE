@@ -553,6 +553,7 @@ export default function BiologicalTrendChart({
   placeholder,
   polypStates = [],
   selectionScope,
+  keepReadingOnWindowChange = false,
   startDate,
   temperatures = [],
   temperatureStatus,
@@ -576,6 +577,7 @@ export default function BiologicalTrendChart({
   placeholder?: ReactNode;
   polypStates?: TrendPolypState[];
   selectionScope?: number | string;
+  keepReadingOnWindowChange?: boolean;
   startDate: string;
   temperatures?: TrendTemperature[];
   temperatureStatus?: ReactNode;
@@ -648,9 +650,9 @@ export default function BiologicalTrendChart({
       );
     }
     measure();
-    const observer = new ResizeObserver(([entry]) =>
-      updateSize(entry.contentRect.width),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) updateSize(entry.contentRect.width);
+    });
     observer.observe(canvas);
     media.addEventListener('change', measure);
     return () => {
@@ -710,9 +712,10 @@ export default function BiologicalTrendChart({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Clear transient details on window changes, not on reading refreshes.
   useEffect(() => {
+    if (keepReadingOnWindowChange) return;
     setHoveredDetail(null);
     setFocusedDetail(null);
-  }, [startDate, endDate]);
+  }, [startDate, endDate, keepReadingOnWindowChange]);
 
   // A completed tap dismisses a touch reading; the pointer down that starts a
   // page scroll must leave it available for repositioning.
