@@ -72,7 +72,9 @@ export default function FilterBar({
       </header>
       <div
         className={
-          fieldsClassName ? `${styles.fields} ${fieldsClassName}` : styles.fields
+          fieldsClassName
+            ? `${styles.fields} ${fieldsClassName}`
+            : styles.fields
         }
         data-layout={fieldsLayout}
       >
