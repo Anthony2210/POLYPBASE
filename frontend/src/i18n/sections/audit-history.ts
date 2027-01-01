@@ -1133,6 +1133,11 @@ export const auditHistory = {
     en: 'All people',
     ja: 'すべての担当者',
   },
+  auditJournalBundlePlannedWeekdayUpdatedText: {
+    fr: 'Jour de relevé changé pour {count} boîtes',
+    en: 'Record day changed for {count} boxes',
+    ja: '{count}個の容器の測定記録を取る曜日を変更しました',
+  },
   auditJournalCustomRangeInvalidMessage: {
     fr: 'La date de fin doit être postérieure ou égale à la date de début.',
     en: 'The end date must be on or after the start date.',
@@ -1197,6 +1202,16 @@ export const auditHistory = {
     fr: 'Afficher les actions plus anciennes',
     en: 'Show older actions',
     ja: '過去の操作を表示',
+  },
+  auditJournalLoadedCountMany: {
+    fr: '{count} actions chargées',
+    en: '{count} actions loaded',
+    ja: '{count}件の操作を読み込みました',
+  },
+  auditJournalLoadedCountOne: {
+    fr: '1 action chargée',
+    en: '1 action loaded',
+    ja: '1件の操作を読み込みました',
   },
   auditJournalNoteChanged: {
     fr: 'Note modifiée',

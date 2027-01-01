@@ -161,6 +161,9 @@ class AuditJournalApiTests(TestCase):
             HTTP_X_ORGANIZATION_ID=str((organization or self.organization).pk),
         )
 
+    def _author_key(self, user, organization=None):
+        return journal_api._author_key((organization or self.organization).pk, user.pk)
+
     def _results(self, response):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()["results"]
@@ -212,6 +215,7 @@ class AuditJournalApiTests(TestCase):
             rows[0]["person"],
             {
                 "name": "Ari Admin",
+                "key": self._author_key(self.admin),
                 "photo_url": None,
                 "member": {
                     "role": OrganizationMembership.Role.ADMIN,
@@ -453,7 +457,10 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(admin[0]["details"], {})
         personal_rows = self._results(self._personal_get("?period=all"))
         self.assertEqual(len(personal_rows), 1)
-        self.assertEqual(personal_rows[0]["person"], {"name": "Mina Member"})
+        self.assertEqual(
+            personal_rows[0]["person"],
+            {"name": "Mina Member", "key": self._author_key(self.member)},
+        )
         self.assertEqual(
             {k: v for k, v in personal_rows[0].items() if k != "person"},
             {k: v for k, v in admin[0].items() if k != "person"},
@@ -680,7 +687,10 @@ class AuditJournalApiTests(TestCase):
         personal_results = self._results(personal_response)
         self.assertEqual(personal_response.json()["total_count"], 1)
         self.assertEqual(len(personal_results), 1)
-        self.assertEqual(personal_results[0]["person"], {"name": "Mina Member"})
+        self.assertEqual(
+            personal_results[0]["person"],
+            {"name": "Mina Member", "key": self._author_key(self.member)},
+        )
         self.assertEqual(
             AuditJournalProjection.objects.filter(
                 audit__organization=self.organization
@@ -813,7 +823,14 @@ class AuditJournalApiTests(TestCase):
         rows = {row["created_at"]: row for row in payloads}
         named = rows[named_row.created_at.isoformat()]
         nameless = rows[nameless_row.created_at.isoformat()]
-        self.assertEqual(named["person"], {"name": "Sage Superuser", "photo_url": None})
+        self.assertEqual(
+            named["person"],
+            {
+                "name": "Sage Superuser",
+                "key": self._author_key(superuser),
+                "photo_url": None,
+            },
+        )
         self.assertEqual(
             nameless["person"],
             {"label_key": "auditPersonUnknownAuthor", "photo_url": None},
@@ -1287,6 +1304,90 @@ class AuditJournalApiTests(TestCase):
             "organization_id",
         ):
             self.assertNotIn(forbidden, serialized)
+
+    def test_author_key_tells_same_names_apart_and_never_crosses_institutions(self):
+        namesake = get_user_model().objects.create_user(
+            username="journal-namesake",
+            email="journal-namesake@example.invalid",
+            first_name="Mina",
+            last_name="Member",
+            password="secret",
+        )
+        OrganizationMembership.objects.create(
+            user=namesake,
+            organization=self.organization,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        OrganizationMembership.objects.create(
+            user=self.member,
+            organization=self.other_organization,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        OrganizationMembership.objects.create(
+            user=self.admin,
+            organization=self.other_organization,
+            role=OrganizationMembership.Role.ADMIN,
+        )
+        start = datetime(2026, 12, 14, 9, 0, tzinfo=datetime_timezone.utc)
+        member_logs = [
+            self._log(created_at=start + timedelta(minutes=minute))
+            for minute in range(2)
+        ]
+        namesake_log = self._log(user=namesake, created_at=start + timedelta(minutes=3))
+        self._log(user=None, created_at=start + timedelta(minutes=4))
+        self._log(
+            action=AuditLog.Action.IMPORT,
+            object_type="database",
+            object_id="legacy-import",
+            user=None,
+            description="Historical data restored from the verified backup",
+            metadata={"source_backup_sha256": "b" * 64},
+            created_at=start + timedelta(minutes=5),
+        )
+        foreign_log = self._log(
+            organization=self.other_organization,
+            object_id=self.foreign_box.global_code,
+            created_at=start + timedelta(minutes=6),
+        )
+
+        rows = {
+            row["created_at"]: row["person"]
+            for row in self._results(self._admin_get("?period=all"))
+        }
+        member_keys = {rows[log.created_at.isoformat()]["key"] for log in member_logs}
+        namesake_person = rows[namesake_log.created_at.isoformat()]
+        self.assertEqual(len(member_keys), 1)
+        member_key = member_keys.pop()
+        self.assertRegex(member_key, r"^[0-9a-f]{32}$")
+        self.assertEqual(namesake_person["name"], "Mina Member")
+        self.assertNotEqual(namesake_person["key"], member_key)
+        # Unknown and imported authors have no key, so they are never grouped.
+        self.assertEqual(
+            sorted(
+                person["label_key"] for person in rows.values() if "key" not in person
+            ),
+            ["auditPersonLegacyImport", "auditPersonUnknownAuthor"],
+        )
+
+        foreign_rows = self._results(
+            self._admin_get("?period=all", organization=self.other_organization)
+        )
+        self.assertEqual(
+            [row["created_at"] for row in foreign_rows],
+            [foreign_log.created_at.isoformat()],
+        )
+        self.assertNotEqual(foreign_rows[0]["person"]["key"], member_key)
+
+        personal = self._results(self._personal_get("?period=all"))
+        self.assertEqual({row["person"]["key"] for row in personal}, {member_key})
+
+        for forbidden in (
+            str(self.member.pk),
+            self.member.email,
+            journal_api._cursor_identifier(member_logs[0].pk)[:32],
+        ):
+            self.assertNotEqual(member_key, forbidden)
+            self.assertNotIn(member_key, forbidden)
 
     def test_restore_without_a_well_formed_checksum_is_generic(self):
         self._log(
@@ -2056,6 +2157,7 @@ class AuditJournalApiTests(TestCase):
             member_person,
             {
                 "name": "Mina Member",
+                "key": self._author_key(self.member),
                 "photo_url": photo_url_for_version(member_photo.version),
                 "member": {
                     "role": OrganizationMembership.Role.VIEWER,
@@ -2076,11 +2178,19 @@ class AuditJournalApiTests(TestCase):
         # Hidden member and former member keep plain text, no photo_url, no card.
         self.assertEqual(
             rows[hidden_log.created_at.isoformat()]["person"],
-            {"name": "Hana Hidden", "photo_url": None},
+            {
+                "name": "Hana Hidden",
+                "key": self._author_key(hidden_member),
+                "photo_url": None,
+            },
         )
         self.assertEqual(
             rows[former_log.created_at.isoformat()]["person"],
-            {"name": "Finn Former", "photo_url": None},
+            {
+                "name": "Finn Former",
+                "key": self._author_key(former_member),
+                "photo_url": None,
+            },
         )
         self.assertEqual(
             rows[unknown_log.created_at.isoformat()]["person"],

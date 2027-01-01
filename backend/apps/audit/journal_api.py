@@ -48,6 +48,8 @@ from .zone_projection import project_audit_zone_visibility
 MANIFEST = load_manifest()
 CURSOR_SALT = "audit.journal.cursor.v1"
 CURSOR_ID_SALT = "audit.journal.cursor.id.v1"
+AUTHOR_KEY_SALT = "audit.journal.author.v1"
+AUTHOR_KEY_LENGTH = 32
 GROUPS = MANIFEST["groups"]
 VISIBLE_CODES = {
     code: action
@@ -310,6 +312,17 @@ def _cursor_identifier(audit_id):
     return salted_hmac(CURSOR_ID_SALT, str(audit_id), algorithm="sha256").hexdigest()
 
 
+def _author_key(organization_id, user_id):
+    """Return an opaque author key, stable inside one institution's journal.
+
+    The key is keyed by the server secret and the institution, so it reveals
+    neither the user ID nor an address, and two institutions never share it.
+    """
+    value = f"{organization_id}:{user_id}"
+    digest = salted_hmac(AUTHOR_KEY_SALT, value, algorithm="sha256").hexdigest()
+    return digest[:AUTHOR_KEY_LENGTH]
+
+
 def _encode_cursor(audit):
     return signing.dumps(
         {
@@ -501,6 +514,9 @@ def _row_projection(
         person = {"label_key": "auditPersonLegacyImport"}
     elif person_name:
         person = {"name": person_name}
+        # Two people can share a name: the key tells them apart without an ID.
+        if projection.audit.user_id is not None:
+            person["key"] = _author_key(organization_id, projection.audit.user_id)
     else:
         person = {"label_key": "auditPersonUnknownAuthor"}
     if include_member_cards:

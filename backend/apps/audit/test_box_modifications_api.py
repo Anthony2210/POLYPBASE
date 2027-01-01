@@ -11,6 +11,7 @@ from apps.cultures.models import Box, BoxDnaValidation, ThermalZone
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
+from .journal_api import _author_key
 from .journal_projection import ACTIONS, ensure_journal_projections
 from .models import AuditJournalProjection, AuditLog
 
@@ -129,7 +130,13 @@ class BoxModificationsAPITests(TestCase):
         rows = data["results"]
         self.assertEqual(data["total_count"], len(codes))
         self.assertEqual([row["action_code"] for row in rows], codes[::-1])
-        self.assertEqual(rows[-1]["person"], {"name": "Admin Fixture"})
+        self.assertEqual(
+            rows[-1]["person"],
+            {
+                "name": "Admin Fixture",
+                "key": _author_key(self.organization.pk, self.admin.pk),
+            },
+        )
         self.assertIsNone(rows[-1]["comparison"]["before"]["polypes"])
         self.assertIs(type(rows[-1]["comparison"]["after"]["polypes"]), int)
         self.assertEqual(rows[-1]["comparison"]["after"]["polypes"], 0)

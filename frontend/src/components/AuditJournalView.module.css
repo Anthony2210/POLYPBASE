@@ -236,6 +236,15 @@
     gap: var(--space-2-5);
     padding-block-start: var(--space-2);
   }
+
+  .loadedCount {
+    margin: 0;
+    padding-block-start: var(--space-2);
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-074);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
 }
 
 @layer responsive {

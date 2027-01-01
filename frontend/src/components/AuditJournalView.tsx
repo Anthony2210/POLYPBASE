@@ -323,6 +323,8 @@ export default function AuditJournalView({
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
+  // A new list (not older lines appended) starts with every group closed.
+  const [listGeneration, setListGeneration] = useState(0);
 
   const requestGeneration = useRef(0);
   const previousOrganizationId = useRef<number | null>(activeOrganizationId);
@@ -437,6 +439,7 @@ export default function AuditJournalView({
           return;
         }
         setEntries(response.results);
+        setListGeneration((value) => value + 1);
         setEntriesSearch(new URLSearchParams(requestQuery).get('search') ?? '');
         setTotalCount(response.total_count ?? response.results.length);
         setTypeOptions(response.types ?? []);
@@ -573,6 +576,8 @@ export default function AuditJournalView({
       label={t('auditJournalRefreshing')}
     >
       <JournalDayStream
+        key={listGeneration}
+        bundleRepeated
         dayGroups={dayGroups}
         locale={locale}
         mode={mode}
@@ -582,6 +587,16 @@ export default function AuditJournalView({
         t={t}
         timeZone={responseTimeZone}
       />
+
+      {/* Counts actions, never groups: folded lines count one by one. */}
+      <p className={styles.loadedCount} role="status">
+        {entries.length === 1
+          ? t('auditJournalLoadedCountOne')
+          : t('auditJournalLoadedCountMany').replace(
+              '{count}',
+              String(entries.length),
+            )}
+      </p>
 
       {hasMore && nextCursor ? (
         <div className={styles.pagination}>
