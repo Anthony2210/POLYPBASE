@@ -10,6 +10,9 @@ this line to `$PROFILE` in the PowerShell edition you use:
 . (Join-Path $env:USERPROFILE 'POLYPBASE\scripts\pr_tools.ps1')
 ```
 
+To also load `Test-PrTogether` and `Update-PrBranch`, dot-source
+`scripts\pr_assembly.ps1` instead: it loads `pr_tools.ps1` itself.
+
 On the old PC, use the same line in Windows PowerShell 5.1. It uses the current
 Windows account automatically. If you have older copies of these functions in
 your profile, put the line after them or replace those copies yourself.
@@ -57,6 +60,64 @@ rule applies to all of them at once.
   paths. If GitHub is unreachable, `gh` is signed out, or one checkout is
   unreadable, it prints a clear message, reports unknown states as `inconnu`
   (never green), and still shows the remaining sections.
+
+## Test several PRs together
+
+Two PRs can each be green and still break `main` once merged together. Before
+merging several PRs in a row, run `Test-PrTogether 307, 314` with the PR
+numbers in the planned merge order. It changes neither the main checkout, the
+PR branches, nor GitHub; it only runs `git fetch` (without `--prune`).
+
+- It merges `main` and each PR head, in that order, into a temporary detached
+  working tree under the system temporary folder, outside the repository. The PR
+  heads come from `refs/pull/<number>/head` and must match the heads GitHub
+  reports; a PR that moves during the test stops the run.
+- Conflicts are reported per PR and per file, and say whether the PR conflicts
+  with `main` itself or with the PRs before it. A conflict limited to
+  `docs/DECISIONS.md` is resolved in the temporary copy by keeping the rows of
+  both sides, and reported as to fix before merge with `Update-PrBranch`. Any
+  other conflict excludes that PR from the assembly.
+- It then runs the checks that can break by combination: TypeScript, CSS, i18n
+  sections, the frontend script tests (`node scripts/run-tests.mjs`), Vitest,
+  and the Django migration check. Two migrations with the same number in an
+  app, or two leaf migrations, are reported by name. `-Full` adds the Django
+  tests on the isolated in-memory SQLite settings of the
+  [development and QA guide](development-qa.md#isolated-backend).
+- The lock files of the assembly decide the dependencies. An existing
+  installation (the main checkout first, then the other local worktrees) is
+  reused read-only only when its `package-lock.json`, or its `uv.lock` and
+  `pyproject.toml`, are byte-identical and the installation matches them:
+  npm's own installation record for `node_modules`, `uv sync --check` for
+  `.venv`. The reused `node_modules` is never written to: the temporary copy
+  links each package from its own `node_modules` folder, where tool caches
+  land. Otherwise `npm ci` and `uv sync --frozen` install into the temporary
+  copy.
+- The final French summary has at most 15 lines: PRs and commits tested,
+  conflicts, each check with its result and duration, a suggested order, and
+  a verdict. The full output goes to a log file in the temporary folder whose
+  path is shown first and last. `-Copy` copies the summary without that path.
+- The temporary working tree is always removed, also after an error or Ctrl+C,
+  without following links into reused installations, and nothing else is
+  deleted. If the removal fails (for example a file still open), a warning
+  names the folder to delete.
+
+## Update a PR from main
+
+`Update-PrBranch 307` merges `origin/main` into the PR branch, in the local
+working tree of that PR only. It refuses when that working tree is missing, not clean,
+or not at the remote head, and when the PR comes from a fork, is merged or is
+closed.
+
+- It merges without rebasing. A conflict limited to `docs/DECISIONS.md` is
+  resolved by keeping every row of both sides; the result must contain no
+  conflict marker and no exact duplicate row, and a side that changed or
+  removed an existing row is left for manual resolution. The merge is then
+  committed.
+- Any other conflict aborts the merge, leaves the working tree as it was, and lists
+  the files.
+- It shows the result and asks before pushing. The push is a normal push; a
+  refused push is reported and nothing is forced. Declining leaves the merge
+  commit local.
 
 ## Merge and clean up
 
