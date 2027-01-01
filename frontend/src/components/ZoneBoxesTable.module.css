@@ -1,0 +1,50 @@
+@layer components {
+  .identity {
+    display: grid;
+    justify-items: start;
+    min-inline-size: 0;
+  }
+
+  .code {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-block-size: var(--space-6);
+    line-height: var(--line-height-compact-relaxed);
+  }
+
+  .species {
+    color: var(--color-muted);
+    font-size: var(--font-size-ui-078);
+    font-style: italic;
+  }
+
+  .polyps,
+  .ephyrae,
+  .date {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .polyps,
+  .ephyrae {
+    font-size: var(--font-size-ui-096);
+    line-height: var(--line-height-compact);
+  }
+
+  .polyps {
+    color: var(--color-data-polyps);
+  }
+
+  .ephyrae {
+    color: var(--color-data-ephyrae-text);
+  }
+}
+
+@layer responsive {
+  @media (any-pointer: coarse) {
+    .code {
+      min-block-size: var(--touch-target);
+      min-inline-size: min(100%, var(--touch-target));
+    }
+  }
+}

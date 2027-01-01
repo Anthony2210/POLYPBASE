@@ -293,6 +293,15 @@
     row-gap: 0;
   }
 
+  .header[data-fields-placement="aside"] .fields {
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .header[data-fields-placement="aside"][data-layout="phone"] .fields {
+    display: flex;
+    gap: var(--space-3);
+  }
+
   @container box-header (width >= 36rem) {
     .code {
       font-size: var(--font-size-ui-150);
@@ -323,6 +332,15 @@
     .actions {
       justify-content: flex-start;
     }
+  }
+
+  .header[data-fields-placement="aside"] :is(.grid, .fields) {
+    align-items: end;
+  }
+
+  .header[data-fields-placement="aside"]:not([data-layout="phone"]) .grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "identity fields";
   }
 }
 

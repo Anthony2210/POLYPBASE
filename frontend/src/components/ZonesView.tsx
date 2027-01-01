@@ -15,6 +15,7 @@ import type {
   ThermalZone,
 } from '../types';
 import { useIsDesktopApp } from '../hooks/useIsDesktopApp';
+import { useIsPhoneLayout } from '../hooks/useIsPhoneLayout';
 import { useLocationSheetResource } from '../hooks/useLocationSheetResource';
 import { ApiError, ApiResourceCancelledError } from '../api/client';
 import useProbeMonitoring from '../hooks/useProbeMonitoring';
@@ -24,14 +25,12 @@ import type {
   ManualTemperaturePayload,
 } from '../types/admin';
 import {
-  formatDisplayDate,
   formatDisplayDateTime,
   formatProbeReadingTime,
   getDocumentLocale,
   getProbeElapsedTime,
 } from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
-import BoxTrackingPreview from './BoxTrackingPreview';
 import DetailBackButton from './DetailBackButton';
 import LocationSheetHeader from './LocationSheetHeader';
 import LocationSalinityDialog from './LocationSalinityDialog';
@@ -44,6 +43,8 @@ import {
   type ProbeAssignmentChange,
 } from './LocationSheetDialogs';
 import PageLoader from './PageLoader';
+import SheetHeader, { SheetHeaderField } from './SheetHeader';
+import ZoneBoxesTable from './ZoneBoxesTable';
 import { useZoneChartReadings, ZoneProbeChart } from './ZoneProbeCharts';
 import { EmptyState, InlineError } from './states';
 import { ZoneRecentMovements } from './ZoneMovementHistory';
@@ -228,15 +229,6 @@ function ZoneSheet({
   );
 }
 
-type ZoneBoxSpeciesGroup = {
-  species: BoxItem['species'];
-  boxCount: number;
-  strains: Array<{
-    strain: BoxItem['strain'];
-    boxes: BoxItem[];
-  }>;
-};
-
 export function ZoneBoxesPage({
   boxes,
   isLoading,
@@ -254,19 +246,13 @@ export function ZoneBoxesPage({
   onOpenBox: (id: number) => void;
   t: Translator;
 }) {
-  const collator = useMemo(
-    () => new Intl.Collator(language, { numeric: true, sensitivity: 'base' }),
-    [language],
-  );
+  const phone = useIsPhoneLayout();
+  const desktop = useIsDesktopApp();
   const zoneBoxes = useMemo(
     () => boxes.filter((box) => box.thermal_zone?.id === zone?.id),
     [boxes, zone?.id],
   );
-
-  const groupedBoxes = useMemo(
-    () => buildZoneBoxSpeciesGroups(zoneBoxes, collator),
-    [collator, zoneBoxes],
-  );
+  const speciesCount = new Set(zoneBoxes.map((box) => box.species.id)).size;
 
   const back = <DetailBackButton label={t('back')} onBack={onBack} />;
 
@@ -284,189 +270,46 @@ export function ZoneBoxesPage({
   }
 
   return (
-    <section
-      className={`zone-page zone-box-directory-page ${locationPage.root} ${zonesView.root}`}
-    >
+    <section className={`zone-page ${locationPage.root}`}>
       {back}
-
-      <header className="entity-header entity-header--zone zone-sheet-hero zone-directory-hero">
-        <div className="entity-header__identity zone-sheet-title">
-          <p className="box-page-label">{t('zoneBoxesDirectoryTitle')}</p>
-          <h2>{zone.name}</h2>
-          <span>{zone.organization.name}</span>
-        </div>
-      </header>
-
-      {groupedBoxes.length ? (
-        <div className="zone-species-directory">
-          {groupedBoxes.map((speciesGroup) => (
-            <section
-              className="zone-species-section"
-              key={speciesGroup.species.id}
+      <SheetHeader
+        layout={phone ? 'phone' : desktop ? 'desktop' : 'tablet'}
+        title={zone.name}
+        titleAs="h1"
+        subtitle={t('zoneBoxesDirectoryTitle')}
+        fieldsPlacement="aside"
+        fields={
+          <>
+            <SheetHeaderField
+              label={t(zoneBoxes.length === 1 ? 'commonBox' : 'boxes')}
             >
-              <header className="zone-species-heading">
-                <div>
-                  <small>{speciesGroup.species.genus_species_code}</small>
-                  <h2>{speciesGroup.species.scientific_name}</h2>
-                  {speciesGroup.species.common_name ? (
-                    <span>{speciesGroup.species.common_name}</span>
-                  ) : null}
-                </div>
-                <p>
-                  <strong>{speciesGroup.boxCount}</strong>
-                  <span>{t('boxes')}</span>
-                </p>
-              </header>
-
-              <div className="zone-strain-list">
-                {speciesGroup.strains.map((strainGroup) => (
-                  <section
-                    className="zone-strain-section"
-                    key={strainGroup.strain.id}
-                  >
-                    <header className="zone-strain-heading">
-                      <div>
-                        <small>{t('taxonomyStrains')}</small>
-                        <strong>{strainGroup.strain.code}</strong>
-                      </div>
-                      <span>
-                        {strainGroup.boxes.length} {t('boxes')}
-                      </span>
-                    </header>
-                    <div className="zone-directory-box-list">
-                      {strainGroup.boxes.map((box) => {
-                        const measurement = box.latest_measurement;
-
-                        return (
-                          <div className="zone-directory-box-row" key={box.id}>
-                            <div className="box-inventory-identity zone-directory-box-identity">
-                              <BoxTrackingPreview
-                                boxId={box.id}
-                                code={box.global_code}
-                                speciesName={box.species.scientific_name}
-                                language={language}
-                                onOpenBox={(boxId) => onOpenBox(boxId)}
-                                t={t}
-                              />
-                            </div>
-                            <button
-                              className="zone-directory-box-open"
-                              type="button"
-                              aria-label={`${t('commonOpen')} ${box.global_code}`}
-                              onClick={() => onOpenBox(box.id)}
-                            >
-                              <span className="zone-directory-counts">
-                                <span className="is-polyps">
-                                  <strong>
-                                    {box.current_polyp_state.polyp_count ?? '-'}
-                                  </strong>{' '}
-                                  {t('polyps')}
-                                </span>
-                                <span className="is-ephyrae">
-                                  <strong>
-                                    {measurement?.ephyrae_count ?? '-'}
-                                  </strong>{' '}
-                                  {t('ephyrae')}
-                                </span>
-                              </span>
-                              <span className="zone-directory-dates">
-                                <span>
-                                  <small>{t('zoneCurrentStaySince')}</small>
-                                  {box.current_location_started_at ? (
-                                    <time
-                                      dateTime={box.current_location_started_at}
-                                    >
-                                      {formatDisplayDate(
-                                        box.current_location_started_at,
-                                      )}
-                                    </time>
-                                  ) : (
-                                    <strong>-</strong>
-                                  )}
-                                </span>
-                                <span>
-                                  <small>{t('latestReadingDate')}</small>
-                                  {measurement ? (
-                                    <time dateTime={measurement.measured_on}>
-                                      {formatDisplayDate(
-                                        measurement.measured_on,
-                                      )}
-                                    </time>
-                                  ) : (
-                                    <strong>-</strong>
-                                  )}
-                                </span>
-                              </span>
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+              {zoneBoxes.length}
+            </SheetHeaderField>
+            <SheetHeaderField
+              label={t(
+                language === 'fr' && speciesCount !== 1
+                  ? 'commonSpeciesCatalog'
+                  : 'commonSpecies',
+              )}
+            >
+              {speciesCount}
+            </SheetHeaderField>
+          </>
+        }
+      />
+      {zoneBoxes.length ? (
+        <ZoneBoxesTable
+          key={zone.id}
+          boxes={zoneBoxes}
+          language={language}
+          onOpenBox={onOpenBox}
+          t={t}
+        />
       ) : (
-        <div className="empty-state zone-directory-empty">
-          <strong>{t('zoneBoxesDirectoryEmpty')}</strong>
-        </div>
+        <EmptyState compact title={t('zoneBoxesDirectoryEmpty')} />
       )}
     </section>
   );
-}
-
-function buildZoneBoxSpeciesGroups(
-  boxes: BoxItem[],
-  collator: Intl.Collator,
-): ZoneBoxSpeciesGroup[] {
-  const speciesGroups = new Map<
-    number,
-    {
-      species: BoxItem['species'];
-      strains: Map<number, { strain: BoxItem['strain']; boxes: BoxItem[] }>;
-    }
-  >();
-
-  for (const box of boxes) {
-    const speciesGroup = speciesGroups.get(box.species.id) ?? {
-      species: box.species,
-      strains: new Map(),
-    };
-    const strainGroup = speciesGroup.strains.get(box.strain.id) ?? {
-      strain: box.strain,
-      boxes: [],
-    };
-    strainGroup.boxes.push(box);
-    speciesGroup.strains.set(box.strain.id, strainGroup);
-    speciesGroups.set(box.species.id, speciesGroup);
-  }
-
-  return Array.from(speciesGroups.values())
-    .sort((first, second) =>
-      collator.compare(
-        first.species.scientific_name,
-        second.species.scientific_name,
-      ),
-    )
-    .map((group) => ({
-      species: group.species,
-      boxCount: Array.from(group.strains.values()).reduce(
-        (total, strainGroup) => total + strainGroup.boxes.length,
-        0,
-      ),
-      strains: Array.from(group.strains.values())
-        .sort((first, second) =>
-          collator.compare(first.strain.code, second.strain.code),
-        )
-        .map((strainGroup) => ({
-          ...strainGroup,
-          boxes: [...strainGroup.boxes].sort((first, second) =>
-            collator.compare(first.global_code, second.global_code),
-          ),
-        })),
-    }));
 }
 
 // The API serialises the zone salinity as a string ("35.00"); show it with the

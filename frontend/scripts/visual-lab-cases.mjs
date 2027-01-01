@@ -213,8 +213,10 @@ async function captureZoneCases({
     .getByRole('menuitem', { name: 'Voir les boîtes', exact: true })
     .click();
   const previewLink = page
-    .locator('.zone-box-directory-page')
+    .locator('.zone-page')
     .getByRole('link', { name: volumeBox, exact: true });
+  await previewLink.waitFor({ state: 'attached' });
+  await capture('zone-box-list');
   await previewLink.scrollIntoViewIfNeeded();
   await previewLink.focus();
   await page.locator('.box-tracking-preview .bio-trend-svg').waitFor();

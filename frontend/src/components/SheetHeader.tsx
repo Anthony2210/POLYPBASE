@@ -10,6 +10,8 @@ type SheetHeaderProps = {
   titleAs?: 'h1' | 'h2';
   subtitle?: ReactNode;
   fields: ReactNode;
+  /** Keep summary fields beside the identity except on phones. */
+  fieldsPlacement?: 'aside';
   actions?: ReactNode;
   /** A full-width row under the fields; nothing is rendered when absent. */
   footer?: ReactNode;
@@ -33,6 +35,7 @@ export default function SheetHeader({
   titleAs = 'h2',
   subtitle,
   fields,
+  fieldsPlacement,
   actions,
   footer,
   tools,
@@ -50,6 +53,7 @@ export default function SheetHeader({
     <header
       className={styles.header}
       data-layout={layout}
+      data-fields-placement={fieldsPlacement}
       data-tone={tone}
       data-temperature-level={temperatureLevel}
     >

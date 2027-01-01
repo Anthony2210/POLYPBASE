@@ -1,12 +1,12 @@
 /*
  * Location page frame shared by the locations directory, the location sheet,
- * the boxes-by-species directory and the movement history. Each `.zone-page`
+ * the box list and the movement history. Each `.zone-page`
  * and `.zone-overview` carries the root; `:where(.root)` keeps the specificity
  * of the global class names read by tests and QA scripts. Components that
  * override these rules import this module before their own.
  */
 
-/* Entity header of the boxes-by-species directory and the movement history.
+/* Entity header of the movement history.
    It keeps the shared components layer; `.zone-sheet-hero` (pages layer here,
    and the phone and tablet rules in styles/responsive) sets its grid. */
 @layer components {

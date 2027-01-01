@@ -34,11 +34,7 @@ export const locationsThermal = {
     en: 'Rack',
     ja: 'ラック',
   },
-  latestReadingDate: {
-    fr: 'Date du dernier relevé',
-    en: 'Latest record date',
-    ja: '最新の測定記録',
-  },
+
   manualSalinitySave: {
     fr: 'Enregistrer la salinité',
     en: 'Save salinity',
@@ -161,9 +157,9 @@ export const locationsThermal = {
     ja: 'この設置場所には容器がありません。',
   },
   zoneBoxesDirectoryTitle: {
-    fr: 'Boîtes par espèce',
-    en: 'Boxes by species',
-    ja: '種ごとの容器一覧',
+    fr: 'Boîtes présentes',
+    en: 'Boxes in this location',
+    ja: 'この設置場所にある容器',
   },
   zoneCapacityMissing: {
     fr: 'Capacité non renseignée',
@@ -171,7 +167,7 @@ export const locationsThermal = {
     ja: '収容上限は未設定です',
   },
   zoneCurrentStaySince: {
-    fr: 'Dans cet emplacement',
+    fr: 'Dans l’emplacement depuis',
     en: 'In this location since',
     ja: 'この場所に設置した日',
   },
