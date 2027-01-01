@@ -522,6 +522,7 @@ def _row_projection(
             if log.object_type == "box" and log.object_id != box.global_code:
                 former = _safe_box_code(log.object_id) or former
             box_payload = {
+                "id": box.pk,
                 "code": current_code,
                 "href": f"/boxes/{quote(current_code, safe='')}",
                 "formerly": former if former and former != current_code else None,

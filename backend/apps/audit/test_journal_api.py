@@ -1456,13 +1456,14 @@ class AuditJournalApiTests(TestCase):
         self.assertEqual(
             row["box"],
             {
+                "id": self.box.pk,
                 "code": "JRN-AAA-1.001",
                 "href": "/boxes/JRN-AAA-1.001",
                 "formerly": "JRN-OLD-1.001",
                 "species": "Aurelia fixture",
             },
         )
-        self.assertNotIn('"id"', json.dumps(row))
+        self.assertNotIn("id", row)
         self.assertTrue(AuditJournalProjection.objects.filter(audit=log).exists())
 
     def test_merged_box_rows_link_to_the_canonical_box(self):
@@ -1498,12 +1499,48 @@ class AuditJournalApiTests(TestCase):
                 self.assertEqual(
                     by_time[log.created_at.isoformat()]["box"],
                     {
+                        "id": self.box.pk,
                         "code": self.box.global_code,
                         "href": f"/boxes/{self.box.global_code}",
                         "formerly": former,
                         "species": "Aurelia fixture",
                     },
                 )
+
+    def test_preview_box_id_is_scoped_in_both_journals(self):
+        local = self._log(description=f"Box opened: {self.box.global_code}")
+        foreign = self._log(
+            object_id=self.foreign_box.global_code,
+            description=f"Box opened: {self.foreign_box.global_code}",
+        )
+        code_only = self._log(
+            object_id=self.foreign_box.global_code,
+            description=f"Box opened: {self.foreign_box.global_code}",
+        )
+        for log, linked_box in (
+            (local, self.box),
+            (foreign, self.foreign_box),
+            (code_only, None),
+        ):
+            AuditJournalProjection.objects.create(
+                audit=log,
+                action_code="box_opened",
+                group_code=ACTIONS["box_opened"]["group"],
+                facts={"boxCode": log.object_id},
+                box=linked_box,
+            )
+
+        for response in (
+            self._admin_get("?period=all"),
+            self._personal_get("?period=all", user=self.member),
+        ):
+            with self.subTest(path=response.request["PATH_INFO"]):
+                rows = {row["created_at"]: row for row in self._results(response)}
+                self.assertEqual(
+                    rows[local.created_at.isoformat()]["box"]["id"], self.box.pk
+                )
+                self.assertNotIn(foreign.created_at.isoformat(), rows)
+                self.assertIsNone(rows[code_only.created_at.isoformat()]["box"])
 
     def test_measurement_correction_fact_tracks_box_merge_after_projection(self):
         source = Box.objects.create(

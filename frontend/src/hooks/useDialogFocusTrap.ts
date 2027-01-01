@@ -63,7 +63,7 @@ export function useDialogFocusTrap<
         return;
       }
 
-      if (event.key !== 'Tab') return;
+      if (event.key !== 'Tab' || event.defaultPrevented) return;
 
       const focusable = getFocusableElements(dialog);
       if (!focusable.length) {

@@ -31,6 +31,7 @@ import {
 } from '../utils/journalNote';
 import { fillTemplate } from '../utils/template';
 import { getInitialsFromName } from '../utils/userIdentity';
+import BoxTrackingPreview from './BoxTrackingPreview';
 import styles from './JournalRow.module.css';
 import PersonCard from './PersonCard';
 import { RowActionMenu } from './RowActionMenu';
@@ -226,7 +227,17 @@ export function JournalSentence({
     if (!box) return null;
     return (
       <>
-        {onOpenBoxByCode ? (
+        {onOpenBoxByCode && !compact && box.id != null ? (
+          <BoxTrackingPreview
+            boxId={box.id}
+            code={box.code}
+            language={t.language}
+            linkClassName={styles.boxLink}
+            onOpenBox={(_, code) => onOpenBoxByCode(code)}
+            speciesName={box.species ?? undefined}
+            t={t}
+          />
+        ) : onOpenBoxByCode ? (
           <a
             className={
               compact ? `${styles.boxLink} entity-link` : styles.boxLink

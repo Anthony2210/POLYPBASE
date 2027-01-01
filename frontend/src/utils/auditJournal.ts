@@ -44,6 +44,7 @@ export type JournalPerson =
     };
 
 export type JournalBox = {
+  id?: number;
   code: string;
   href: string;
   formerly: string | null;
