@@ -6143,5 +6143,61 @@
       "source_sha256": "61d6dc916967e50c800c7f5d83d5ac1f0ab5c5d9fc77b4d7ebe02861d7a2a13d",
       "reviewer": "japanese-reviewer"
     }
+  },
+  "auditActionBoxMovementRemovedDetailNoReasonText": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "a6c23d55c1b1f9313e166a0c864cc8737b15a6eb32860787de1576baecdf3bc0"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "a6c23d55c1b1f9313e166a0c864cc8737b15a6eb32860787de1576baecdf3bc0"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "0032379455000220a7bc5b7b571dbf374e6206981eb59b8b81074539e74f1cee"
+    }
+  },
+  "auditJournalNoteOpenChanged": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "9506b508f65e57037480aaa87f76eacec32ae170431a5cf85a30586daae36f15"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "9506b508f65e57037480aaa87f76eacec32ae170431a5cf85a30586daae36f15"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "48b9141935a3ab6da52980b42616e5aeeb91f4d3381d404b289f208f308d69ea"
+    }
+  },
+  "auditJournalNoteOpenChangedMatch": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b998a2a1d7c886c653cc7ace2b52466e8511f4720c95868cf3ac9218dea54103"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b998a2a1d7c886c653cc7ace2b52466e8511f4720c95868cf3ac9218dea54103"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "130f6f460de9d60d668b4a836d36b090c67c0ef635f1c45b686d24e7f57c2d78"
+    }
+  },
+  "auditJournalObservationChanged": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "b5b8d12e3c016a6af8284de4ba8d6c081ac891d334a189dc586dc8d35538ddd7"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "b5b8d12e3c016a6af8284de4ba8d6c081ac891d334a189dc586dc8d35538ddd7"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "da8ddcd6655c09f36828bdbbe50c04df12ab63abff1ac78a7be53048f81eceb3"
+    }
   }
 }

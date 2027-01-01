@@ -222,6 +222,11 @@ export const auditHistory = {
     en: 'Past movement recorded for {boxCode}',
     ja: '{boxCode}の過去の移動記録を追加しました',
   },
+  auditActionBoxMovementRemovedDetailNoReasonText: {
+    fr: '{origin} → {destination}, le {movedDate}',
+    en: '{origin} → {destination}, on {movedDate}',
+    ja: '{origin} → {destination}、{movedDate}',
+  },
   auditActionBoxMovementRemovedText: {
     fr: 'Déplacement supprimé pour {boxCode}',
     en: 'Movement removed for {boxCode}',
@@ -1203,10 +1208,25 @@ export const auditHistory = {
     en: '{label}: {action}',
     ja: '{label}：{action}',
   },
+  auditJournalNoteOpenChanged: {
+    fr: '{label} : {action}. Texte modifié',
+    en: '{label}: {action}. Text changed',
+    ja: '{label}：{action}。本文を変更',
+  },
+  auditJournalNoteOpenChangedMatch: {
+    fr: '{label} : {action}. Texte modifié, correspond à la recherche',
+    en: '{label}: {action}. Text changed, matches the search',
+    ja: '{label}：{action}。本文を変更。検索語を含みます',
+  },
   auditJournalNoteOpenMatch: {
     fr: '{label} : {action}. Correspond à la recherche',
     en: '{label}: {action}. Matches the search',
     ja: '{label}：{action}。検索語を含みます',
+  },
+  auditJournalObservationChanged: {
+    fr: 'Observation modifiée',
+    en: 'Observation changed',
+    ja: '観察記録を変更',
   },
   auditJournalPeriodAll: {
     fr: 'Tout',

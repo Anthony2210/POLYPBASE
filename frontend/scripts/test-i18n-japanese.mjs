@@ -57,6 +57,11 @@ test('explicit Japanese values display Japanese rather than copied FR/EN text', 
       assert.equal(value, '{name}、{date}');
       continue;
     }
+    if (key === 'auditActionBoxMovementRemovedDetailNoReasonText') {
+      // The places and the date are inserted; the separator is Japanese punctuation.
+      assert.equal(value, '{origin} → {destination}、{movedDate}');
+      continue;
+    }
     if (key === 'familyHeaderPair') {
       // Both inserted parts are localized; the separator is Japanese punctuation.
       assert.equal(value, '{first}、{second}');
