@@ -1333,6 +1333,7 @@ test('App correctMovement PATCH uses the revision payload and propagates server 
 test('App refresh fetches box and all zone pages, merges detail and invalidates dependent summaries', async () => {
   const h = movementAppHarness();
   h.state.data.boxes = [{ id: 99 }];
+  const overviewPreview = h.state.data.overview;
   const pending = h.context.refreshMovementState(17);
   // Observe rejection immediately so a pagination regression is a test failure,
   // not an unhandled rejection after the test has already finished.
@@ -1369,7 +1370,8 @@ test('App refresh fetches box and all zone pages, merges detail and invalidates 
     [99, 17],
   );
   assert.deepEqual(plain(h.state.data.zones), [destination, alternative]);
-  assert.equal(h.state.data.overview, null);
+  assert.equal(h.state.data.overview, overviewPreview);
+  assert.equal(h.state.overviewInvalidations, 1);
   assert.equal(h.state.data.exportOptions, null);
 });
 

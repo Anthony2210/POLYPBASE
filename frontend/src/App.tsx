@@ -3017,6 +3017,7 @@ export default function App() {
       refreshZones('/api/thermal-zones/'),
     ]);
     assertCurrent();
+    overviewSession.retry();
     setData((current) => ({
       ...mergeBoxDetail(current, detail),
       exportOptions: null,
@@ -3037,6 +3038,7 @@ export default function App() {
     zones.catch(() => {});
     const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
     assertCurrent();
+    overviewSession.retry();
     setData((current) => ({
       ...mergeBoxDetail(current, detail),
       exportOptions: null,

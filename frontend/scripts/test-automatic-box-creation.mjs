@@ -1060,7 +1060,8 @@ for (const status of ['created', 'cancelled'])
         committed.global_code,
       );
       assert.equal(h.state.data.boxes[0].global_code, committed.global_code);
-      assert.equal(h.state.data.overview, null);
+      assert.equal(h.state.data.overview, before.overview);
+      assert.equal(h.state.overviewInvalidations, 1);
       assert.equal(h.state.data.exportOptions, null);
     } else assert.equal(h.state.data, before);
   });
