@@ -65,7 +65,7 @@ export function getLabelPrintConfirmationCopy(t: Translator) {
 export function getLabelsViewLabels(t: Translator) {
   const { language } = t;
   return {
-    allZones: t('zoneFilterAll'),
+    allZones: t('boxInventoryLocationAll'),
     noZone: t('noZone'),
     qrLabelAddResults: (count: number) =>
       selectPluralForm(language, count, {

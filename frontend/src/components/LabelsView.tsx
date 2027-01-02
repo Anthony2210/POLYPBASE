@@ -310,7 +310,7 @@ export default function LabelsView({
 
   return (
     <section className={`profile-page labels-page ${styles.root}`}>
-      <section className="profile-block profile-label-section">
+      <div>
         <section className="label-step-card label-selection-card">
           <FilterBar
             ariaLabel={t('overviewFilters')}
@@ -654,7 +654,7 @@ export default function LabelsView({
             </div>
           </div>
         </section>
-      </section>
+      </div>
       {pendingPrintLabels ? (
         <LabelPrintConfirmationDialog
           labels={pendingPrintLabels}

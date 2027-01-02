@@ -8,13 +8,6 @@
     border-radius: var(--radius-md);
   }
 
-  /* Label selector shares the page frame. */
-  :where(.root):global(.labels-page .profile-label-section) {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
   :where(.root) :global(.labels-empty) {
     margin: 0;
     padding: var(--space-5);
