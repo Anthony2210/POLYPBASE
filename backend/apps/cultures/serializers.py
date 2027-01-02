@@ -6,7 +6,15 @@ from decimal import Decimal
 from functools import cached_property
 
 
-from django.db.models import BigIntegerField, Max, Min, Prefetch
+from django.db.models import (
+    BigIntegerField,
+    F,
+    Max,
+    Min,
+    Prefetch,
+    prefetch_related_objects,
+)
+from django.db.models.manager import BaseManager
 from django.forms import ModelChoiceField
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -211,6 +219,63 @@ def with_observer_photo_urls(context, *, organization, measurements):
     }
 
 
+def _environment_source_key(measurement):
+    if measurement.environment_source_box_id is None:
+        return None
+    if hasattr(measurement, "visible_environment_source_box_id"):
+        source_id = measurement.visible_environment_source_box_id
+        if source_id is not None:
+            return source_id, measurement.measurement_organization_id
+        return None
+    # Freshly written instances and direct serializer callers may not be annotated.
+    organization_id = measurement.box.organization_id
+    if measurement.environment_source_box.organization_id == organization_id:
+        return measurement.environment_source_box_id, organization_id
+    return None
+
+
+def cache_measurement_environment_locations(measurements, cache):
+    """Batch visible source periods for already authorized measurements."""
+    measurements = list(measurements)
+    unannotated = [
+        entry
+        for entry in measurements
+        if entry.environment_source_box_id is not None
+        and not hasattr(entry, "visible_environment_source_box_id")
+    ]
+    prefetch_related_objects(unannotated, "box", "environment_source_box")
+    missing = {
+        key
+        for entry in measurements
+        if (key := _environment_source_key(entry)) is not None
+    } - cache.keys()
+    if not missing:
+        return
+    cache.update((key, []) for key in missing)
+    locations = (
+        BoxLocation.objects.filter(
+            box_id__in={source_id for source_id, _ in missing},
+            thermal_zone__organization_id=F("box__organization_id"),
+        )
+        .select_related("thermal_zone")
+        .order_by("starts_at", "pk")
+    )
+    serializer = BoxLocationSerializer()
+    for location in locations:
+        key = (location.box_id, location.thermal_zone.organization_id)
+        if key in missing:
+            cache[key].append(serializer.to_representation(location))
+
+
+class _BiologicalMeasurementListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        rows = list(data.all() if isinstance(data, BaseManager) else data)
+        cache_measurement_environment_locations(
+            rows, self.context.setdefault("environment_locations_by_source", {})
+        )
+        return super().to_representation(rows)
+
+
 class BiologicalMeasurementSerializer(serializers.ModelSerializer):
     week_start = serializers.DateField(read_only=True)
     user = serializers.SerializerMethodField()
@@ -222,6 +287,7 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
     can_edit = serializers.SerializerMethodField()
     edit_deadline = serializers.SerializerMethodField()
     edit_restriction = serializers.SerializerMethodField()
+    environment_source_box = serializers.SerializerMethodField()
     environment_locations = serializers.SerializerMethodField()
     period_temperature = serializers.SerializerMethodField()
     # Box page only: the field exists only when the serving view puts the
@@ -231,9 +297,6 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        # The dashboard annotates disclosure without fetching a source per row.
-        if hasattr(instance, "visible_environment_source_box_id"):
-            data["environment_source_box"] = instance.visible_environment_source_box_id
         if OBSERVER_PHOTO_URLS_CONTEXT not in self.context:
             data.pop("original_observer_photo_url", None)
         return data
@@ -255,6 +318,7 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BiologicalMeasurement
+        list_serializer_class = _BiologicalMeasurementListSerializer
         fields = [
             "id",
             "measured_on",
@@ -324,31 +388,19 @@ class BiologicalMeasurementSerializer(serializers.ModelSerializer):
     def get_imported_by_display(self, obj):
         return readable_user_identity_label(obj.imported_by)
 
+    def get_environment_source_box(self, obj):
+        key = _environment_source_key(obj)
+        return key[0] if key is not None else None
+
     def get_environment_locations(self, obj):
         """Return recorded source periods only; null means no visible source."""
-        source_box_id = getattr(
-            obj, "visible_environment_source_box_id", obj.environment_source_box_id
-        )
-        if source_box_id is None:
+        key = _environment_source_key(obj)
+        if key is None:
             return None
-        box_list_locations = self.context.get("box_list_environment_locations")
-        if box_list_locations is not None:
-            key = (source_box_id, obj.box.organization_id)
-            if key in box_list_locations:
-                return box_list_locations[key]
-        cache = self.context.setdefault("environment_locations_by_box", {})
-        if source_box_id not in cache:
-            locations = (
-                BoxLocation.objects.filter(
-                    box_id=source_box_id,
-                    box__organization_id=obj.box.organization_id,
-                    thermal_zone__organization_id=obj.box.organization_id,
-                )
-                .select_related("thermal_zone")
-                .order_by("starts_at", "pk")
-            )
-            cache[source_box_id] = BoxLocationSerializer(locations, many=True).data
-        return cache[source_box_id]
+        cache = self.context.setdefault("environment_locations_by_source", {})
+        if key not in cache:
+            cache_measurement_environment_locations([obj], cache)
+        return cache[key]
 
     def get_can_edit(self, obj):
         return self._editability(obj)["can_edit"]
@@ -912,9 +964,9 @@ class BoxDetailSerializer(BoxListSerializer):
             readings = _prefetched_list(obj, "biological_measurements")
             if readings is None:
                 readings = list(
-                    obj.biological_measurements.canonical().select_related(
-                        "user", "original_observer", "imported_by"
-                    )
+                    obj.biological_measurements.canonical()
+                    .with_visible_environment_source()
+                    .select_related("user", "original_observer", "imported_by")
                 )
             annotate_record_period_temperatures(obj, readings)
             obj._period_temperature_readings = readings
@@ -924,10 +976,14 @@ class BoxDetailSerializer(BoxListSerializer):
         # The box page reads every detail answer: batch the photo URLs of the
         # canonical records' observers once per box, for the latest record,
         # the history and the timeline. Duplicates stay without the field.
+        readings = self._measurements_with_period_temperatures(instance)
         self.context[OBSERVER_PHOTO_URLS_CONTEXT] = observer_photo_urls(
             viewer=getattr(self.context.get("request"), "user", None),
             organization=instance.organization,
-            measurements=self._measurements_with_period_temperatures(instance),
+            measurements=readings,
+        )
+        cache_measurement_environment_locations(
+            readings, self.context.setdefault("environment_locations_by_source", {})
         )
         return super().to_representation(instance)
 
@@ -947,6 +1003,7 @@ class BoxDetailSerializer(BoxListSerializer):
                 box_id=obj.pk,
                 duplicate_of__isnull=False,
             )
+            .with_visible_environment_source()
             .select_related("user", "original_observer", "imported_by")
             .order_by("week_start", "pk")
         )

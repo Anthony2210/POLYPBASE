@@ -140,6 +140,7 @@ from .serializers import (
     SubcultureCodePreviewQuerySerializer,
     SubcultureCreateSerializer,
     SubcultureEventSerializer,
+    cache_measurement_environment_locations,
     with_observer_photo_urls,
     THERMAL_ZONE_DUPLICATE_NAME_MESSAGE,
     LOCATION_BLOCK_DUPLICATE_NAME_MESSAGE,
@@ -269,6 +270,7 @@ def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
             Prefetch(
                 "biological_measurements",
                 queryset=BiologicalMeasurement.objects.canonical()
+                .with_visible_environment_source()
                 .select_related("user", "original_observer", "imported_by")
                 .order_by("-week_start", "-created_at", "-pk"),
             ),
@@ -336,6 +338,7 @@ def box_list_queryset_for_user(user, organization_ids=None):
 
     latest_measurements = (
         BiologicalMeasurement.objects.canonical()
+        .with_visible_environment_source()
         .select_related("user", "original_observer", "imported_by")
         .order_by("-week_start", "-created_at", "-pk")[:1]
     )
@@ -423,11 +426,11 @@ def box_inventory_queryset_for_user(user, organization_ids=None):
 
     # PERF: Sliced prefetches use a per-box window query instead of re-running
     # a correlated latest-ID subquery for every historical row on the page.
-    latest_measurements = inventory_latest_measurements().select_related(
-        "user",
-        "original_observer",
-        "imported_by",
-    )[:1]
+    latest_measurements = (
+        inventory_latest_measurements()
+        .with_visible_environment_source()
+        .select_related("user", "original_observer", "imported_by")[:1]
+    )
     latest_locations = inventory_latest_locations(
         F("box__organization_id"),
     ).select_related("thermal_zone")[:1]
@@ -567,34 +570,6 @@ class HealthAPIView(APIView):
         )
 
 
-def _dashboard_environment_locations(entries, organization_ids):
-    # The serializer already accepts a cache of serialized periods. Seed even
-    # empty sources so they do not fall back to one query per source box.
-    periods_by_box = {
-        entry.visible_environment_source_box_id: []
-        for entry in entries
-        if entry.visible_environment_source_box_id is not None
-    }
-    if not periods_by_box:
-        return {}
-
-    locations = (
-        BoxLocation.objects.filter(
-            box_id__in=periods_by_box.keys(),
-            box__organization_id__in=organization_ids,
-            thermal_zone__organization_id=F("box__organization_id"),
-        )
-        .select_related("thermal_zone")
-        .order_by("starts_at", "pk")
-    )
-    for location in locations:
-        periods_by_box[location.box_id].append(location)
-    return {
-        box_id: BoxLocationSerializer(periods, many=True).data
-        for box_id, periods in periods_by_box.items()
-    }
-
-
 class DashboardAPIView(APIView):
     """Return the first dashboard payload consumed by the React app."""
 
@@ -642,16 +617,7 @@ class DashboardAPIView(APIView):
             measurements.select_related(
                 "box", "user", "original_observer", "imported_by"
             )
-            .annotate(
-                visible_environment_source_box_id=Case(
-                    When(
-                        environment_source_box__organization_id=F(
-                            "box__organization_id"
-                        ),
-                        then=F("environment_source_box_id"),
-                    )
-                )
-            )
+            .with_visible_environment_source()
             .order_by("-measured_on", "-created_at", "-id")[:8]
         )
         measurement_totals = measurements.aggregate(
@@ -690,12 +656,7 @@ class DashboardAPIView(APIView):
                 "latest_entries": BiologicalMeasurementSerializer(
                     latest_entries,
                     many=True,
-                    context={
-                        "request": request,
-                        "environment_locations_by_box": _dashboard_environment_locations(
-                            latest_entries, organization_ids
-                        ),
-                    },
+                    context={"request": request},
                 ).data,
                 "recent_accesses": AuditLogAccessSerializer(
                     recent_accesses, many=True
@@ -1535,7 +1496,7 @@ class BoxListAPIView(generics.ListAPIView):
         boxes = page if page is not None else list(queryset)
         context = self.get_serializer_context()
         if self.get_serializer_class() is not BoxLabelSerializer:
-            context["box_list_environment_locations"] = self._environment_locations(
+            context["environment_locations_by_source"] = self._environment_locations(
                 boxes
             )
         context["box_strain_names"] = box_strain_display_names(boxes)
@@ -1569,30 +1530,15 @@ class BoxListAPIView(generics.ListAPIView):
 
     @staticmethod
     def _environment_locations(boxes):
-        # A source with no eligible location rows still needs a cached empty list.
-        locations_by_source = {
-            (measurement.environment_source_box_id, box.organization_id): []
-            for box in boxes
-            for measurement in box.list_latest_measurements
-            if measurement.environment_source_box_id is not None
-        }
-        if not locations_by_source:
-            return locations_by_source
-
-        locations = (
-            BoxLocation.objects.filter(
-                box_id__in={source_id for source_id, _ in locations_by_source},
-                box__organization_id__in={org_id for _, org_id in locations_by_source},
-                thermal_zone__organization_id=F("box__organization_id"),
-            )
-            .select_related("thermal_zone")
-            .order_by("starts_at", "pk")
+        locations_by_source = {}
+        cache_measurement_environment_locations(
+            (
+                measurement
+                for box in boxes
+                for measurement in box.list_latest_measurements
+            ),
+            locations_by_source,
         )
-        serializer = BoxLocationSerializer()
-        for location in locations:
-            key = (location.box_id, location.thermal_zone.organization_id)
-            if key in locations_by_source:
-                locations_by_source[key].append(serializer.to_representation(location))
         return locations_by_source
 
     def get_queryset(self):
@@ -1906,7 +1852,7 @@ class AdminBoxInventoryListAPIView(generics.ListAPIView):
         context = self.get_serializer_context()
         # PERF: Batch-load source locations for merged measurements so the
         # serializer never issues one BoxLocation query per box on the page.
-        context["box_list_environment_locations"] = (
+        context["environment_locations_by_source"] = (
             BoxListAPIView._environment_locations(boxes)
         )
         if not request.user.is_superuser:
@@ -2592,6 +2538,7 @@ class BoxMeasurementListCreateAPIView(generics.GenericAPIView):
         box = self._get_box(request, box_id)
         queryset = (
             box.biological_measurements.canonical()
+            .with_visible_environment_source()
             .select_related("user", "original_observer", "imported_by")
             .order_by("-week_start", "-created_at", "-pk")
         )

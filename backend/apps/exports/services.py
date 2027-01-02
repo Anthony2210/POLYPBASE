@@ -15,6 +15,7 @@ from django.db.models import (
     Q,
     Subquery,
     When,
+    prefetch_related_objects,
 )
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -52,6 +53,7 @@ def select_measurement_export_data(
             date_from=date_from,
             date_to=date_to,
         )
+        .with_visible_environment_source()
         .select_related(
             "box",
             "box__thermal_zone",
@@ -61,12 +63,6 @@ def select_measurement_export_data(
             "environment_source_box",
             "environment_source_box__thermal_zone",
         )
-        .prefetch_related(
-            Prefetch(
-                "environment_source_box__locations",
-                queryset=BoxLocation.objects.select_related("thermal_zone"),
-            ),
-        )
     )
     measurements = _filter_measurements_by_zones(
         measurements,
@@ -74,6 +70,16 @@ def select_measurement_export_data(
         include_other_zones=include_other_zones,
     )
     measurement_list = list(measurements.order_by("measured_on", "created_at"))
+    prefetch_related_objects(
+        [
+            row.environment_source_box
+            for row in measurement_list
+            if row.visible_environment_source_box_id is not None
+        ],
+        Prefetch(
+            "locations", queryset=BoxLocation.objects.select_related("thermal_zone")
+        ),
+    )
 
     contributing_box_ids = {measurement.box_id for measurement in measurement_list}
     selected_boxes = [box for box in selected_boxes if box.id in contributing_box_ids]
@@ -156,6 +162,8 @@ def build_weekly_measurement_csv(
     for measurement in measurement_list:
         box = boxes_by_id[measurement.box_id]
         source = _environment_box(measurement, box)
+        if source is None:
+            continue
         # Resolve the actual stay before masking so a hidden stay never falls
         # back to a visible location or setpoint.
         zone = visible_zone(
@@ -396,16 +404,12 @@ def _iso_week_key(value):
 
 
 def _environment_box(measurement, canonical_box):
-    source = (
-        measurement.environment_source_box
-        if measurement.environment_source_box_id
-        else canonical_box
-    )
-    if source.organization_id != canonical_box.organization_id:
-        raise ValueError(
-            "The environment source is outside the measurement institution."
-        )
-    return source
+    if measurement.environment_source_box_id is None:
+        return canonical_box
+    source = measurement.environment_source_box
+    # An explicitly linked but hidden source gives no evidence of a stay in
+    # either box. Preserve the observation without a replacement temperature.
+    return source if source.organization_id == canonical_box.organization_id else None
 
 
 def _measurement_temperature(*, thermal_zone, measured_on, daily_temperatures):
@@ -487,6 +491,8 @@ def _filter_measurements_by_zones(
         )
     )
     measurements_in_selected_zones = zoned_measurements.filter(
+        Q(environment_source_box__isnull=True)
+        | Q(environment_source_box__organization_id=F("box__organization_id")),
         export_zone_id__in=selected_zone_ids,
     )
     if not include_other_zones:

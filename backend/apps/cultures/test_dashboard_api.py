@@ -219,6 +219,90 @@ class DashboardApiTests(APITestCase):
                 self.assertEqual(records.get().environment_source_box_id, source.pk)
                 self.assertEqual(inconsistent.json(), absent.json())
 
+    def test_foreign_environment_source_matches_missing_on_box_readers(self):
+        OrganizationMembership.objects.filter(user=self.user).update(
+            role=OrganizationMembership.Role.ADMIN
+        )
+        box = self.box(1)
+        foreign = self.box(1, strain=self.other_strain)
+        BoxLocation.objects.create(box=foreign, thermal_zone=self.other_zone)
+        entry = self.measurement(box, 0, strobila_count=0, salinity_psu="0.00")
+        local = self.measurement(box, 2, days=-7, environment_source_box=box)
+        period = BoxLocation.objects.create(box=box, thermal_zone=self.zone)
+        second_local_source = self.box(2)
+        second_period = BoxLocation.objects.create(
+            box=second_local_source, thermal_zone=self.zone
+        )
+        records = BiologicalMeasurement.objects.filter(pk=entry.pk)
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
+
+        for route, args in (
+            ("api_box_detail", [box.pk]),
+            ("api_box_measurements", [box.pk]),
+            ("api_box_list", []),
+            ("api_admin_box_inventory", []),
+        ):
+            with self.subTest(route=route):
+                url = reverse(route, args=args)
+                records.update(environment_source_box=None)
+                with CaptureQueriesContext(connection) as absent_queries:
+                    absent = self.client.get(url, **headers)
+                self.assertEqual(absent.status_code, 200)
+                data = absent.json()
+                if route == "api_box_detail":
+                    row = data["latest_measurement"]
+                    self.assertEqual(data["biological_measurements"][0], row)
+                    history = data["biological_measurements"]
+                elif route == "api_box_measurements":
+                    history = data["results"]
+                    row = history[0]
+                else:
+                    history = []
+                    row = next(
+                        item for item in data["results"] if item["id"] == box.pk
+                    )["latest_measurement"]
+                self.assertEqual(row["id"], entry.pk)
+                self.assertIsNone(row["environment_source_box"])
+                self.assertIsNone(row["environment_locations"])
+                self.assertEqual(row["polyp_count"], 0)
+                self.assertEqual(row["strobila_count"], 0)
+                self.assertEqual(row["salinity_psu"], "0.00")
+                if history:
+                    self.assertEqual(history[1]["id"], local.pk)
+                    self.assertEqual(history[1]["environment_source_box"], box.pk)
+                    self.assertEqual(
+                        [p["id"] for p in history[1]["environment_locations"]],
+                        [period.pk],
+                    )
+
+                # Bypass model validation to represent an inconsistent legacy link.
+                records.update(environment_source_box=foreign)
+                with CaptureQueriesContext(connection) as foreign_queries:
+                    masked = self.client.get(url, **headers)
+                self.assertEqual(masked.status_code, 200)
+                self.assertEqual(masked.json(), data)
+                self.assertEqual(len(foreign_queries), len(absent_queries))
+                self.assertEqual(records.get().environment_source_box_id, foreign.pk)
+
+                if history:
+                    records.update(environment_source_box=second_local_source)
+                    with self.assertNumQueries(len(absent_queries)):
+                        both_local = self.client.get(url, **headers)
+                    self.assertEqual(both_local.status_code, 200)
+                    key = (
+                        "biological_measurements"
+                        if route == "api_box_detail"
+                        else "results"
+                    )
+                    rows = both_local.json()[key]
+                    self.assertEqual(
+                        rows[0]["environment_source_box"], second_local_source.pk
+                    )
+                    self.assertEqual(
+                        [p["id"] for p in rows[0]["environment_locations"]],
+                        [second_period.pk],
+                    )
+
     def test_dashboard_with_no_authorized_organization_is_empty(self):
         self.measurement(self.box(1), 5)
         self.client.force_authenticate(

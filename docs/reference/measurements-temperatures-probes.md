@@ -82,6 +82,8 @@ The ordinary POST still requires `measured_on` and sets `exact_date` on the serv
 
 The shared `cultures.BiologicalMeasurementSerializer` now exposes `week_start` read-only, in the same `YYYY-MM-DD` ISO date format as `measured_on`. This Monday is solely an **ISO week key**, never a substitute observation day. `measured_on`, `temporal_precision`, scientific values, and existing identities and provenance stay unchanged. List, detail, record history, inventory, and dashboard responses that use this serializer get the additional field without extra related-object loading.
 
+All responses using this serializer return `null` for both `environment_source_box` and `environment_locations` when the source is missing or belongs to another institution. A visible source without recorded, visible periods still returns its ID and an empty list of periods.
+
 The serializer can already represent an unsaved object with `measured_on=None`: a record remains an object with an ID, values, and week key, distinct from `latest_measurement=null` (no record). This does **not** change input validation: POST and PATCH still reject an explicit null date. The `iso_week` test fixture is never saved.
 
 Per-box reads (list/detail/inventory prefetches, record GETs, serializer fallbacks, and the latest recorded biological salinity) sort by `-week_start`, then `-created_at`, then `-pk`. For readers filtered with `.canonical()`, canonical `(box, week_start)` uniqueness and current key calculation guarantee the same latest record for current valid data, including at ISO year boundaries. Technical sort keys do not establish an observation chronology. `current_polyp_state` sources and their priorities, and snapshots, are unchanged.

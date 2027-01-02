@@ -232,6 +232,7 @@ class BoxSharePreviewAPIView(SharingAPIView):
 
     def post(self, request):
         organization = get_required_active_organization_from_request(request)
+        services.require_source_admin(request.user, organization)
         data = _validated(_PreviewSerializer, request.data)
         snapshot = services.preview_share(
             actor=request.user,
@@ -274,6 +275,7 @@ class BoxShareListCreateAPIView(SharingAPIView):
 
     def post(self, request):
         organization = get_required_active_organization_from_request(request)
+        services.require_source_admin(request.user, organization)
         data = _validated(_CreateSerializer, request.data)
         share = services.create_share(
             actor=request.user, organization=organization, **data
@@ -318,6 +320,7 @@ class BoxShareRevokeAPIView(SharingAPIView):
 class BoxShareInvitationReissueAPIView(SharingAPIView):
     def post(self, request, pk):
         organization = get_required_active_organization_from_request(request)
+        services.require_source_admin(request.user, organization)
         data = _validated(_ReissueSerializer, request.data)
         share = services.reissue_invitation(
             actor=request.user,

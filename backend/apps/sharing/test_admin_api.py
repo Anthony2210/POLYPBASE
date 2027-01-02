@@ -95,6 +95,29 @@ class SourceAdminAuthorityTests(TestCase):
                 self.assertEqual(response.json()["code"], "sharing_admin_required")
         self.assert_nothing_created()
 
+    def test_technician_is_refused_before_body_validation(self):
+        w = self.w
+        share, _token = create_share(w)
+        technician = client_for(w.technician, w.source)
+        admin = client_for(w.admin, w.source)
+        before = BoxReaderShare.objects.values().get(pk=share["id"])
+        audit_count = AuditLog.objects.count()
+        mail_count = len(mail.outbox)
+
+        for path in (f"{URL}preview/", URL, f"{URL}{share['id']}/reissue-invitation/"):
+            with self.subTest(path=path):
+                response = technician.post(path, {}, format="json")
+                self.assertEqual(response.status_code, 403, response.content)
+                self.assertEqual(response.json()["code"], "sharing_admin_required")
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                invalid = admin.post(path, {}, format="json")
+                self.assertEqual(invalid.status_code, 400, invalid.content)
+                self.assertEqual(invalid.json()["code"], "invalid_request")
+
+        self.assertEqual(BoxReaderShare.objects.values().get(), before)
+        self.assertEqual(AuditLog.objects.count(), audit_count)
+        self.assertEqual(len(mail.outbox), mail_count)
+
     def test_admin_of_another_institution_cannot_use_the_source_context(self):
         w = self.w
         # Forged header: the source institution is not accessible to this Admin.

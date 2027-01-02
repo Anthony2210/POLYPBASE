@@ -7,11 +7,13 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.accounts.models import OrganizationMembership
+from apps.audit.models import AuditLog
 from apps.cultures.models import Box, BoxLocation, ThermalZone
 from apps.measurements.models import BiologicalMeasurement, DailyTemperature
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
+from .models import DataExport
 from .services import build_weekly_measurement_csv
 
 
@@ -206,6 +208,104 @@ class ExportZoneVisibilityTests(TestCase):
         self.assertEqual(points[1]["polyp_count"], 5)
         self.assertEqual(points[1]["measurement_count"], 1)
         self.assertIsNone(points[1]["average_temperature_c"])
+
+    def _foreign_environment_source(self):
+        partner = self.foreign_zone.organization
+        strain = Strain.objects.create(
+            organization=partner, species=self.local.strain.species, code="ASY-PAR-1"
+        )
+        source = Box.objects.create(
+            organization=partner,
+            strain=strain,
+            global_code="ASY-PAR-1.001",
+            box_number="001",
+            thermal_zone=self.foreign_zone,
+        )
+        BoxLocation.objects.create(
+            box=source,
+            thermal_zone=self.foreign_zone,
+            starts_at=datetime(2026, 6, 1, 8, tzinfo=timezone.utc),
+        )
+        return source
+
+    def _zero_record(self):
+        record = BiologicalMeasurement.objects.get(box=self.local)
+        BiologicalMeasurement.objects.filter(pk=record.pk).update(
+            polyp_count=0, polyp_count_estimated=False, ephyrae_count=0
+        )
+        record.refresh_from_db()
+        return record
+
+    def test_csv_and_preview_keep_foreign_source_row_without_temperature(self):
+        record = self._zero_record()
+        source = self._foreign_environment_source()
+        records = BiologicalMeasurement.objects.filter(pk=record.pk)
+        records.update(environment_source_box=source)
+        before = records.values().get()
+        filters = {"boxes": self.local.pk}
+
+        for route in ("api_export_measurements_csv", "api_export_measurements_preview"):
+            with self.subTest(route=route):
+                response = self.get_export(route, **filters)
+                if route == "api_export_measurements_csv":
+                    rows = list(
+                        csv.DictReader(StringIO(response.content.decode("utf-8-sig")))
+                    )
+                    self.assertEqual(len(rows), 1)
+                    self.assertEqual(rows[0]["1.02_polypes"], "0")
+                    self.assertEqual(rows[0]["1.02_polypes_estime"], "non")
+                    self.assertEqual(rows[0]["1.02_ephyrules"], "0")
+                    self.assertEqual(rows[0]["1.02_temperature"], "")
+                else:
+                    (point,) = response.json()["points"]
+                    self.assertEqual(point["polyp_count"], 0)
+                    self.assertEqual(point["ephyrae_count"], 0)
+                    self.assertEqual(point["measurement_count"], 1)
+                    self.assertIsNone(point["average_temperature_c"])
+                self.assertEqual(records.values().get(), before)
+
+        self.assertEqual(DataExport.objects.get().organization_id, self.organization.pk)
+        audit = AuditLog.objects.get(action=AuditLog.Action.EXPORT)
+        self.assertEqual(audit.organization_id, self.organization.pk)
+        self.assertEqual(audit.metadata["measurement_count"], 1)
+
+    def test_trend_masks_foreign_environment_source_like_no_source(self):
+        record = self._zero_record()
+        source = self._foreign_environment_source()
+        path = reverse("api_export_box_trend", args=[self.local.pk])
+        filters = {"date_from": "2026-06-01", "date_to": "2026-06-07"}
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
+        absent = self.client.get(path, filters, **headers)
+        self.assertEqual(absent.status_code, 200)
+        (row,) = absent.json()["biological_measurements"]
+        self.assertIsNone(row["environment_source_box"])
+        self.assertIsNone(row["environment_locations"])
+        self.assertEqual(row["polyp_count"], 0)
+
+        BiologicalMeasurement.objects.filter(pk=record.pk).update(
+            environment_source_box=source
+        )
+        masked = self.client.get(path, filters, **headers)
+        self.assertEqual(masked.status_code, 200)
+        self.assertEqual(masked.json(), absent.json())
+
+    def test_foreign_source_cannot_match_a_local_zone_filter(self):
+        source = self._foreign_environment_source()
+        source.locations.all().delete()
+        BoxLocation.objects.create(
+            box=source,
+            thermal_zone=self.local_zone,
+            starts_at=datetime(2026, 6, 1, 8, tzinfo=timezone.utc),
+        )
+        BiologicalMeasurement.objects.filter(box=self.local).update(
+            environment_source_box=source
+        )
+        response = self.get_export(
+            "api_export_eligible_boxes",
+            boxes=self.local.pk,
+            zones=self.local_zone.pk,
+        )
+        self.assertEqual(response.json()["box_ids"], [])
 
     def test_weekly_csv_uses_a_fixed_query_budget(self):
         boxes = Box.objects.filter(organization=self.organization)
