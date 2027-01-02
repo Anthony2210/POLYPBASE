@@ -335,6 +335,22 @@ keeps the Date column on desktop, tablet and phone. Set
 `MISSED_QA_CAPTURES` to a directory outside the repository to save five
 captures; never commit them.
 
+### Tablet record against the real API
+
+`node --test scripts/qa-tablet-record-browser.mjs` from `frontend/` checks the
+weekly record on the box page the same way, at the fixed instant of 6 January
+2027, with real touch input sent through Chromium DevTools. It passes
+`frontend/scripts/qa-tablet-record-fixture.py` to `visual-baseline-server.py`,
+which gives the synthetic volume box a long last comment. At 1024 x 768,
+768 x 600, 768 x 1024 and 390 x 844 it covers the hold-to-save hint and slide
+off, steppers under a scroll, tap and long press, the box code in the record
+title, and 44 px touch areas. It ends the session through the logout endpoint
+to check the record and move messages, then checks mouse and keyboard at
+900 px and the unchanged desktop sizes. Saves that must not happen are
+answered by a stub, so a failing check cannot record the week. Set
+`TABLET_RECORD_QA_CAPTURES` to a directory outside the repository to save two
+captures; never commit them.
+
 ### Pixel baseline with synthetic data
 
 Install the locked dependencies (`uv sync --frozen` from the root and `npm ci`
