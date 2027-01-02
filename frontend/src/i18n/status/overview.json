@@ -535,5 +535,33 @@
       "status": "ai",
       "source_sha256": "bf976779613be067d3bd1e5b103c1b9aece3ad7ef7c6348b1f53af63d0334ac9"
     }
+  },
+  "overviewRefreshFailed": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "3499ea9fe74f01b5925125ab60487044440b0c54a2edc61d3f31046537aa3c20"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "3499ea9fe74f01b5925125ab60487044440b0c54a2edc61d3f31046537aa3c20"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "224bb13c69e2e22ab8850987011f2ffb23b68f93cf262e2545d60bdaefec9c2f"
+    }
+  },
+  "overviewRefreshPending": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c9b8e3c984cbdec5c547f1bcd7a6c3510038df92a8a78a23f006558a8f7d80ad"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c9b8e3c984cbdec5c547f1bcd7a6c3510038df92a8a78a23f006558a8f7d80ad"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "56c4547dd4b5fc98e6c00bdaabd557d179731cb465fb9ef14c79d70faf8bb18c"
+    }
   }
 }

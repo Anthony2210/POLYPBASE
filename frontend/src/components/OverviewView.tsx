@@ -1,14 +1,19 @@
 import { CalendarDays, Printer } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { getLanguageLocale, type Language, type Translator } from '../i18n';
 
 import type {
   BoxDetail,
   OverviewBox,
-  OverviewChartBatchBox,
   OverviewChartBatchResponse,
   OverviewResponse,
-  OverviewTemperaturePoint,
 } from '../types';
 import {
   createOverviewHistory,
@@ -29,6 +34,10 @@ import GroupHeading, { GroupHeadingCount } from './GroupHeading';
 import PageLoader, { InlineChartLoader } from './PageLoader';
 
 import { weeklyTrendTemperatures } from '../utils/historicalTemperature';
+import {
+  OverviewMemory,
+  type OverviewChartData,
+} from '../utils/overviewMemory';
 import { overviewChartLabels } from '../utils/overviewChartLabels';
 import { setpointTrendTemperatures } from '../utils/setpointTemperature';
 import OverviewPlanningPage, {
@@ -58,11 +67,6 @@ import {
 const OVERVIEW_CHART_BATCH_SIZE = 48;
 const OVERVIEW_KNOWN_ZONE_LIMIT = 256;
 
-type OverviewChartData = OverviewChartBatchBox & {
-  temperatures: OverviewTemperaturePoint[];
-  history_complete: boolean;
-};
-
 type OverviewEntry = {
   box: OverviewBox;
   latestDate: string;
@@ -82,6 +86,11 @@ export default function OverviewView({
   planningWrites = {},
   institutionName = '',
   onOpenSpecies,
+  memory: providedMemory,
+  active = true,
+  cycle = 1,
+  planningStatus = 'fresh',
+  refreshPlanning,
   defaultGrouping = 'weekday',
   t,
 }: {
@@ -102,36 +111,84 @@ export default function OverviewView({
   institutionName?: string;
   onOpenSpecies: (speciesId: number) => void;
   defaultGrouping?: OverviewGrouping;
+  memory?: OverviewMemory;
+  active?: boolean;
+  cycle?: number;
+  planningStatus?: 'checking' | 'fresh' | 'failed';
+  refreshPlanning?: () => void;
   t: Translator;
 }) {
-  const [speciesFilter, setSpeciesFilter] = useState('');
-  const [manualGrouping, setManualGrouping] = useState<OverviewGrouping | null>(
-    null,
-  );
+  const [localMemory] = useState(() => new OverviewMemory());
+  const memory = providedMemory ?? localMemory;
+  const [speciesFilter, setSpeciesFilter] = useState(memory.view.species);
+  const [manualGrouping, setManualGrouping] = useState(memory.view.grouping);
   const grouping = manualGrouping ?? defaultGrouping;
-  const [sortOrder, setSortOrder] = useState<OverviewSortOrder>('oldest');
-  const [focusFilter, setFocusFilter] = useState<OverviewFocusFilter>('all');
-  const [query, setQuery] = useState('');
-  const [isEditingPlanning, setIsEditingPlanning] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(12);
-  const [chartDataById, setChartDataById] = useState<
-    Record<number, OverviewChartData>
-  >({});
-  const [chartErrors, setChartErrors] = useState<Record<number, boolean>>({});
+  const [sortOrder, setSortOrder] = useState(memory.view.sort);
+  const [focusFilter, setFocusFilter] = useState(memory.view.focus);
+  const [query, setQuery] = useState(memory.view.query);
+  const [isEditingPlanning, setIsEditingPlanning] = useState(
+    memory.view.editing,
+  );
+  const [visibleCount, setVisibleCount] = useState(memory.view.shown);
+  const [, publishCharts] = useState(0);
+  const chartErrors = useRef(new Set<number>());
+  const drawn = useRef(new Set(memory.near));
   const cardElements = useRef(new Map<number, HTMLElement>());
-  const chartDataRef = useRef(chartDataById);
-  const temperaturesByZoneRef = useRef<
-    OverviewChartBatchResponse['temperatures_by_zone']
-  >({});
+  const zoneSeries = useRef<{
+    cycle: number;
+    values: OverviewChartBatchResponse['temperatures_by_zone'];
+  }>({ cycle, values: {} });
+  const retryChart = useRef<(id: number) => void>(() => {});
+  const [printRequested, setPrintRequested] = useState(false);
+  const ready = overview != null;
 
-  const schedulerRef = useRef<{
-    controller: AbortController;
-    retryQueue: number[][];
-    priorityQueue: number[][];
-    backgroundQueue: number[][];
-    active: boolean;
-    pump: () => void;
-  } | null>(null);
+  useLayoutEffect(() => {
+    Object.assign(memory.view, {
+      species: speciesFilter,
+      grouping: manualGrouping,
+      sort: sortOrder,
+      focus: focusFilter,
+      query,
+      editing: isEditingPlanning,
+      shown: visibleCount,
+    });
+  }, [
+    focusFilter,
+    isEditingPlanning,
+    manualGrouping,
+    memory,
+    query,
+    sortOrder,
+    speciesFilter,
+    visibleCount,
+  ]);
+
+  useLayoutEffect(() => {
+    if (!active || !ready || !providedMemory) return;
+    if (memory.view.scroll) window.scrollTo(0, memory.view.scroll);
+    const remember = () => {
+      memory.view.scroll = window.scrollY;
+    };
+    window.addEventListener('scroll', remember, { passive: true });
+    return () => window.removeEventListener('scroll', remember);
+  }, [active, memory, providedMemory, ready]);
+
+  useEffect(() => {
+    if (!printRequested || (active && planningStatus === 'checking')) return;
+    setPrintRequested(false);
+    if (active && planningStatus === 'fresh') window.print();
+  }, [active, planningStatus, printRequested]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Restore the viewport anchor only after publishing a new planning snapshot.
+  useLayoutEffect(() => {
+    const anchor = memory.anchor;
+    if (!anchor) return;
+    memory.anchor = null;
+    const card = cardElements.current.get(Number(anchor.id));
+    if (!card || window.scrollY === 0) return;
+    const difference = card.getBoundingClientRect().top - anchor.top;
+    if (Math.abs(difference) >= 1) window.scrollBy(0, difference);
+  }, [memory, overview]);
 
   const overviewBoxes = overview?.results;
   const noZoneLabel = t('noZone');
@@ -192,23 +249,14 @@ export default function OverviewView({
       }),
     [filteredEntries, grouping, referenceDate, t],
   );
-  const chartOrderIds = groups.flatMap((group) =>
-    group.entries.map(({ box }) => box.id),
-  );
-  const chartOrderKey = chartOrderIds.join(',');
-
-  const chartQueueKey = JSON.stringify([
+  const filterKey = JSON.stringify([
     focusFilter,
     grouping,
     normalizedQuery,
     sortOrder,
     speciesFilter,
-    chartOrderKey,
   ]);
-  const [initialVisibleCharts, setInitialVisibleCharts] = useState<{
-    key: string;
-    ids: number[];
-  } | null>(null);
+  const previousFilter = useRef(filterKey);
 
   const shownCount = Math.min(visibleCount, filteredEntries.length);
   let remaining = shownCount;
@@ -240,137 +288,55 @@ export default function OverviewView({
     setSortOrder('oldest');
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Restart pagination when a filter changes.
   useEffect(() => {
-    setVisibleCount(12);
-  }, [focusFilter, grouping, normalizedQuery, sortOrder, speciesFilter]);
-
-  useEffect(() => {
-    if (!loadChartBatch || !chartOrderKey) return undefined;
-    let disposed = false;
-    let observer: IntersectionObserver | null = null;
-    const visible = new Set<number>();
-    const publish = (ids: number[]) => {
-      if (disposed) return;
-      setInitialVisibleCharts({ key: chartQueueKey, ids });
-      observer?.disconnect();
-      window.clearTimeout(fallbackTimer);
-    };
-    const fallbackTimer = window.setTimeout(() => {
-      publish(
-        visible.size
-          ? chartOrderKey
-              .split(',')
-              .map(Number)
-              .filter((id) => visible.has(id))
-          : chartOrderKey.split(',').map(Number).slice(0, 25),
-      );
-    }, 120);
-    const ids = chartOrderKey.split(',').map(Number).slice(0, shownCount);
-    if (typeof IntersectionObserver === 'undefined') {
-      publish(chartOrderKey.split(',').map(Number).slice(0, 25));
-    } else {
-      observer = new IntersectionObserver((entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const id = Number(
-            (entry.target as HTMLElement).dataset.overviewBoxId,
-          );
-          if (Number.isInteger(id)) visible.add(id);
-        }
-        if (visible.size) {
-          publish(
-            chartOrderKey
-              .split(',')
-              .map(Number)
-              .filter((id) => visible.has(id)),
-          );
-        }
-      });
-      for (const id of ids) {
-        const element = cardElements.current.get(id);
-        if (element) observer.observe(element);
-      }
+    if (filterKey !== previousFilter.current) {
+      previousFilter.current = filterKey;
+      setVisibleCount(12);
     }
-    return () => {
-      disposed = true;
-      observer?.disconnect();
-      window.clearTimeout(fallbackTimer);
-    };
-  }, [chartOrderKey, chartQueueKey, loadChartBatch, shownCount]);
+  }, [filterKey]);
 
+  const start = overview?.history_start_date;
+  const end = overview?.history_end_date;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Observe the committed cards again when filtering, sorting, editing or expanding changes them.
   useEffect(() => {
-    if (!loadChartBatch || !overview) return undefined;
-    const visible = initialVisibleCharts;
-    if (!visible || visible.key !== chartQueueKey) return undefined;
+    chartErrors.current.clear();
+    if (!active || !loadChartBatch || !start || !end || isEditingPlanning)
+      return;
     const controller = new AbortController();
-    const chartOrder = chartOrderKey
-      ? chartOrderKey.split(',').map(Number)
-      : [];
-    const loaded = chartDataRef.current;
-    const pendingIds = chartOrder.filter((id) => loaded[id] == null);
-    const visibleSet = new Set(visible.ids);
-    const priorityIds = pendingIds.filter((id) => visibleSet.has(id));
-    const backgroundIds = pendingIds.filter((id) => !visibleSet.has(id));
-    const chunks = (ids: number[]) =>
-      Array.from(
-        { length: Math.ceil(ids.length / OVERVIEW_CHART_BATCH_SIZE) },
-        (_, index) =>
-          ids.slice(
-            index * OVERVIEW_CHART_BATCH_SIZE,
-            (index + 1) * OVERVIEW_CHART_BATCH_SIZE,
-          ),
-      );
-    const scheduler = {
-      controller,
-      retryQueue: [] as number[][],
-      priorityQueue: chunks(priorityIds),
-      backgroundQueue: chunks(backgroundIds),
-      active: false,
-      pump: () => {},
-    };
-    schedulerRef.current = scheduler;
-    scheduler.pump = () => {
-      if (
-        controller.signal.aborted ||
-        schedulerRef.current !== scheduler ||
-        scheduler.active
-      )
-        return;
-      const ids =
-        scheduler.retryQueue.shift() ??
-        scheduler.priorityQueue.shift() ??
-        scheduler.backgroundQueue.shift();
-      if (!ids) return;
-      // Planning knows only the current zones; any unresolved batch can add historical zones.
-      // Beyond 256 zones on a page, omitted IDs may be recomputed, not lost.
-      const knownZoneIds = Object.keys(temperaturesByZoneRef.current)
-        .slice(-OVERVIEW_KNOWN_ZONE_LIMIT)
-        .map(Number);
-      scheduler.active = true;
-      void loadChartBatch(
-        ids,
-        controller.signal,
-        knownZoneIds,
-        overview.history_end_date,
-      )
+    const { signal } = controller;
+    const errors = chartErrors.current;
+    const near = new Set<number>();
+    if (zoneSeries.current.cycle !== cycle)
+      zoneSeries.current = { cycle, values: {} };
+    const temperatures = zoneSeries.current;
+    let frame: number | undefined;
+    let busy = false;
+    const publish = () => publishCharts((value) => value + 1);
+    const pump = () => {
+      if (busy || signal.aborted || planningStatus !== 'fresh') return;
+      const ids = [...near]
+        .filter(
+          (id) => !errors.has(id) && memory.charts.get(id)?.cycle !== cycle,
+        )
+        .slice(0, OVERVIEW_CHART_BATCH_SIZE);
+      if (!ids.length) return;
+      busy = true;
+      const known = Object.keys(temperatures.values).map(Number);
+      void loadChartBatch(ids, signal, known, end)
         .then((batch) => {
-          if (controller.signal.aborted || schedulerRef.current !== scheduler)
-            return;
+          if (signal.aborted) return;
           if (
-            batch.history_start_date !== overview.history_start_date ||
-            batch.history_end_date !== overview.history_end_date
-          ) {
+            batch.history_start_date !== start ||
+            batch.history_end_date !== end
+          )
             throw new Error(
               'Overview chart batch history bounds differ from planning.',
             );
-          }
-          const seriesByZone = {
-            ...temperaturesByZoneRef.current,
+          const series = {
+            ...temperatures.values,
             ...batch.temperatures_by_zone,
           };
           const requested = new Set(ids);
-          const nextChartData = { ...chartDataRef.current };
           for (const box of batch.results) {
             if (
               !requested.has(box.id) ||
@@ -381,66 +347,126 @@ export default function OverviewView({
               continue;
             const temperatures = scopeOverviewBatchTemperatures(
               box.temperature_periods,
-              seriesByZone,
+              series,
             );
             if (temperatures === null) continue;
-            nextChartData[box.id] = {
-              ...box,
-              temperatures,
-              history_complete: batch.complete_history,
-            };
+            memory.put(
+              {
+                ...box,
+                temperatures,
+                history_complete: batch.complete_history,
+              },
+              cycle,
+              near,
+            );
           }
-          temperaturesByZoneRef.current = seriesByZone;
-          chartDataRef.current = nextChartData;
-          setChartDataById(nextChartData);
-          setChartErrors((current) => {
-            const next = { ...current };
-            ids.forEach((id) => {
-              if (nextChartData[id]) delete next[id];
-              else next[id] = true;
-            });
-            return next;
-          });
+          temperatures.values = Object.fromEntries(
+            Object.entries(series).slice(-OVERVIEW_KNOWN_ZONE_LIMIT),
+          );
+          for (const id of ids) {
+            if (near.has(id) && memory.charts.get(id)?.cycle !== cycle)
+              errors.add(id);
+          }
+          publish();
         })
         .catch(() => {
-          if (controller.signal.aborted || schedulerRef.current !== scheduler)
-            return;
-
-          setChartErrors((current) => {
-            const next = { ...current };
-            ids.forEach((id) => {
-              if (chartDataRef.current[id] == null) next[id] = true;
-            });
-            return next;
-          });
+          if (signal.aborted) return;
+          for (const id of ids) if (near.has(id)) errors.add(id);
+          publish();
         })
         .finally(() => {
-          scheduler.active = false;
-          scheduler.pump();
+          busy = false;
+          pump();
         });
     };
-    scheduler.pump();
+    const schedule = () => {
+      if (frame == null)
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          pump();
+        });
+    };
+    retryChart.current = (id) => {
+      errors.delete(id);
+      near.add(id);
+      publish();
+      schedule();
+    };
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(
+            (entries) => {
+              if (signal.aborted) return;
+              for (const entry of entries) {
+                const target = entry.target as HTMLElement;
+                const id = Number(target.dataset.overviewBoxId);
+                if (entry.isIntersecting) near.add(id);
+                else {
+                  near.delete(id);
+                  if (drawn.current.has(id)) {
+                    const height = target
+                      .querySelector('[data-overview-chart]')
+                      ?.getBoundingClientRect().height;
+                    if (height) memory.rememberHeight(id, height);
+                  }
+                }
+              }
+              const changed =
+                drawn.current.size !== near.size ||
+                [...near].some((id) => !drawn.current.has(id));
+              drawn.current = new Set(near);
+              memory.near = drawn.current;
+              memory.trim(near);
+              if (changed) publish();
+              schedule();
+            },
+            { rootMargin: '400px 0px' },
+          );
+    for (const [id, element] of cardElements.current) {
+      if (observer) observer.observe(element);
+      else near.add(id);
+    }
+    if (!observer) {
+      memory.near = new Set(near);
+      for (const id of near) drawn.current.add(id);
+      schedule();
+    }
     return () => {
       controller.abort();
-      if (schedulerRef.current === scheduler) schedulerRef.current = null;
+      observer?.disconnect();
+      if (frame != null) cancelAnimationFrame(frame);
+      memory.trim(new Set());
+      retryChart.current = () => {};
     };
   }, [
-    chartQueueKey,
-    chartOrderKey,
-    initialVisibleCharts,
+    active,
+    cycle,
+    end,
+    filterKey,
+    isEditingPlanning,
     loadChartBatch,
-    overview,
+    memory,
+    overviewBoxes,
+    planningStatus,
+    shownCount,
+    start,
   ]);
 
-  function registerChartRetry(boxId: number) {
-    const scheduler = schedulerRef.current;
-    if (!scheduler || scheduler.controller.signal.aborted) return;
-    setChartErrors((current) => ({ ...current, [boxId]: false }));
-    scheduler.retryQueue.push([boxId]);
-    scheduler.pump();
-  }
-
   if (!overview) {
+    if (planningStatus === 'failed')
+      return (
+        <div role="alert">
+          <p>{t('overviewRefreshFailed')}</p>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={refreshPlanning}
+          >
+            {t('commonRetry')}
+          </button>
+        </div>
+      );
     return isLoading ? (
       <PageLoader variant="overview" label={t('overview')} />
     ) : null;
@@ -474,19 +500,60 @@ export default function OverviewView({
     );
   }
   function renderChart(box: OverviewBox) {
-    const chartData = chartDataById[box.id];
+    if (loadChartBatch && shownCount > 24 && !drawn.current.has(box.id)) {
+      return (
+        <div
+          className={styles.chartSpacer}
+          style={{
+            blockSize: memory.chartHeights.get(box.id) ?? memory.chartHeight,
+          }}
+          aria-hidden="true"
+        />
+      );
+    }
+    const entry = drawn.current.has(box.id)
+      ? memory.charts.get(box.id)
+      : undefined;
+    const chartData = entry?.data;
+    const stale = Boolean(
+      entry && (entry.cycle !== cycle || planningStatus !== 'fresh'),
+    );
+    const failed =
+      chartErrors.current.has(box.id) && planningStatus === 'fresh';
+    const pending = Boolean(loadChartBatch) && !chartData;
     return (
-      <MemoizedOverviewMiniChart
-        box={box}
-        chartData={chartData}
-        chartPending={Boolean(loadChartBatch) && !chartData}
-        onRetryChart={
-          chartErrors[box.id] ? () => registerChartRetry(box.id) : undefined
-        }
-        loadHistory={loadHistory}
-        language={language}
-        t={t}
-      />
+      <div
+        className={styles.chartWrapper}
+        data-overview-chart={stale ? 'stale' : pending ? 'pending' : 'fresh'}
+      >
+        {stale && (
+          <div className={styles.freshness}>
+            <span>
+              {t(failed ? 'overviewRefreshFailed' : 'overviewRefreshPending')}
+            </span>
+            {failed && (
+              <button
+                type="button"
+                className="secondary-button compact-button"
+                onClick={() => retryChart.current(box.id)}
+              >
+                {t('commonRetry')}
+              </button>
+            )}
+          </div>
+        )}
+        <MemoizedOverviewMiniChart
+          box={box}
+          chartData={chartData}
+          chartPending={pending}
+          onRetryChart={
+            pending && failed ? () => retryChart.current(box.id) : undefined
+          }
+          loadHistory={loadHistory}
+          language={language}
+          t={t}
+        />
+      </div>
     );
   }
 
@@ -497,7 +564,14 @@ export default function OverviewView({
         className="icon-button overview-print-action"
         aria-label={t('print')}
         title={t('print')}
-        onClick={() => window.print()}
+        disabled={printRequested || planningStatus === 'checking'}
+        onClick={() => {
+          if (!refreshPlanning) window.print();
+          else {
+            setPrintRequested(true);
+            refreshPlanning();
+          }
+        }}
       >
         <Printer aria-hidden="true" />
       </button>
@@ -512,19 +586,43 @@ export default function OverviewView({
       </button>
     </div>
   ) : null;
-  const print = onQuickSavePlanning ? (
-    <OverviewPlanningPrint
-      boxes={overview.results}
-      institution={institutionName}
-      t={t}
-    />
-  ) : null;
+  const print =
+    active && onQuickSavePlanning && planningStatus === 'fresh' ? (
+      <OverviewPlanningPrint
+        boxes={overview.results}
+        institution={institutionName}
+        t={t}
+      />
+    ) : null;
 
   return (
     <>
-      <section className={`overview-page overview-screen ${styles.root}`}>
+      <section
+        className={`overview-page overview-screen ${styles.root}`}
+        data-overview-planning={planningStatus}
+      >
         <header className="page-heading overview-heading">
           <h1>{t('overview')}</h1>
+          {planningStatus !== 'fresh' && (
+            <div className={styles.freshness}>
+              <span role="status">
+                {t(
+                  planningStatus === 'failed'
+                    ? 'overviewRefreshFailed'
+                    : 'overviewRefreshPending',
+                )}
+              </span>
+              {planningStatus === 'failed' && (
+                <button
+                  type="button"
+                  className="secondary-button compact-button"
+                  onClick={refreshPlanning}
+                >
+                  {t('commonRetry')}
+                </button>
+              )}
+            </div>
+          )}
           {actions}
         </header>
         {isEditingPlanning && onQuickSavePlanning ? (
@@ -532,6 +630,7 @@ export default function OverviewView({
             boxes={overview.results}
             save={onQuickSavePlanning}
             planningWrites={planningWrites}
+            memory={memory.editor}
             defaultGrouping={defaultGrouping}
             onOpen={onSelectBox}
             speciesLabel={renderSpecies}
@@ -772,6 +871,7 @@ function OverviewMiniChart({
   );
   const [pendingRange, setPendingRange] = useState<OverviewRange | null>(null);
   const requestedRange = pendingRange ?? defaultWindow;
+  const selectedRange = useRef<OverviewRange | null>(null);
   const complete = chartData?.history_complete ?? box.history_complete === true;
   const initialState = useMemo<OverviewHistoryState>(
     () => ({
@@ -779,7 +879,7 @@ function OverviewMiniChart({
         chartPending ||
         complete ||
         requestedRange.startDate >= box.history_start_date
-          ? requestedRange
+          ? ((complete ? selectedRange.current : null) ?? requestedRange)
           : defaultWindow,
       measurements: chartData?.measurements ?? box.measurements,
       locations: chartData?.locations ?? box.locations ?? [],
@@ -879,6 +979,7 @@ function OverviewMiniChart({
         language={language}
         onChange={(nextStart, nextEnd) => {
           const range = { startDate: nextStart, endDate: nextEnd };
+          if (complete) selectedRange.current = range;
           if (chartPending) {
             setPendingRange((current) =>
               current?.startDate === nextStart && current.endDate === nextEnd
@@ -959,6 +1060,7 @@ function OverviewMiniChart({
         events={events}
         temperatures={chartTemperatures}
         selectionScope={box.id}
+        keepReadingOnWindowChange={chartData != null}
         labels={overviewChartLabels(
           t,
           language,

@@ -64,6 +64,7 @@ test('updatePlannedWeekday PATCHes the admin endpoint and publishes only the wee
     boxes: [harnessBox],
     boxDetails: { 7: { ...harnessBox } },
   };
+  const overviewPreview = h.state.data.overview;
   const pending = h.context.updatePlannedWeekday(7, 3);
   assert.equal(h.requests.length, 1);
   assert.equal(h.requests[0].method, 'apiPatch');
@@ -76,7 +77,8 @@ test('updatePlannedWeekday PATCHes the admin endpoint and publishes only the wee
   });
   await pending;
   assert.equal(h.requests.length, 1);
-  assert.equal(h.state.data.overview, null);
+  assert.equal(h.state.data.overview, overviewPreview);
+  assert.equal(h.state.overviewInvalidations, 1);
   assert.equal(h.state.data.boxDetails[7].planned_weekday, 3);
   assert.equal(h.state.data.boxes[0].planned_weekday, 3);
   assert.equal(h.state.data.boxDetails[7].global_code, harnessBox.global_code);

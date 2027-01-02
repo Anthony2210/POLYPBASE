@@ -320,6 +320,10 @@ function navigationFixture(
     location: browser.location,
     history: browser.history,
     navigator: { language: 'en' },
+    setInterval() {
+      return 1;
+    },
+    clearInterval() {},
     addEventListener(type, listener) {
       if (type === 'popstate') popstateListeners.add(listener);
     },
@@ -339,7 +343,14 @@ function navigationFixture(
     },
     'src/hooks/useRecentBoxLimit.ts': { useRecentBoxLimit: () => 5 },
   };
-  const globals = { window, document: { documentElement: {} } };
+  const globals = {
+    window,
+    document: {
+      documentElement: {},
+      addEventListener() {},
+      removeEventListener() {},
+    },
+  };
   const loadWith = (componentRuntime) =>
     moduleLoader(
       {

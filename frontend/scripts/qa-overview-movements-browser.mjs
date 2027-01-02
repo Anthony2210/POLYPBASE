@@ -534,6 +534,8 @@ async function openOverview(
       });
     if (path.startsWith('/api/')) {
       if (orgId !== alpha.id && orgId !== beta.id) return reject();
+      if (path === '/api/institution/settings/')
+        return json({ time_zone: 'Europe/Paris' });
       if (path === '/api/dashboard/')
         return delayScoped().then(() =>
           json({ stats: {}, latest_entries: [], recent_accesses: [] }),
@@ -747,9 +749,15 @@ async function openOverview(
       await page
         .getByText('No active box tracked in the application.')
         .waitFor();
-    else if (waitForChart)
+    else if (waitForChart) {
+      await card.evaluate(
+        (article) =>
+          article.scrollIntoView({ block: 'center', behavior: 'instant' }),
+        undefined,
+        { timeout: startupTimeout },
+      );
       await plot(card).waitFor({ timeout: startupTimeout });
-    else if (!planningGate)
+    } else if (!planningGate)
       await card.getByText('Loading chart…', { exact: true }).waitFor();
   } catch (error) {
     throw new Error(
@@ -1005,6 +1013,7 @@ for (const [device, options] of [
       0,
     );
     await summary.getByRole('button', { name: 'Anomalies: 2' }).click();
+    await card.scrollIntoViewIfNeeded();
     await plot(card).waitFor();
     assert.equal(await page.getByRole('article').count(), 4);
     assert.ok(
@@ -1095,6 +1104,11 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
     .press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   assert.deepEqual(weekdayPatches, []);
+  const planningRead = page.waitForResponse(
+    (response) =>
+      response.ok() &&
+      new URL(response.url()).searchParams.get('projection') === 'page',
+  );
   await page.keyboard.press('Enter');
   await picker
     .getByRole('button', { name: 'Saturday', pressed: true })
@@ -1104,7 +1118,8 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
   assert.deepEqual(weekdayPatches, [
     { boxId: 901, payload: { planned_weekday: 6 } },
   ]);
-  assert.equal(overviewRequests.length, requestsBefore);
+  await planningRead;
+  assert.ok(overviewRequests.length > requestsBefore);
   const secondPicker = page.getByRole('group', {
     name: 'Record day: QA-ALPHA-903',
   });
@@ -1139,7 +1154,7 @@ test('Overview assigns directly without a popup on desktop', async (t) => {
   await page.getByRole('button', { name: 'To record: 1' }).waitFor();
   await groupedCard.getByText('no day', { exact: true }).waitFor();
   assert.equal(weekdayPatches.length, 3);
-  assert.equal(overviewRequests.length, requestsBefore);
+  assert.ok(overviewRequests.length > requestsBefore);
   await verifyPlanningPdf(page);
 });
 
@@ -1293,13 +1308,11 @@ test('Overview shows an inline chart error and retries the failed batch', async 
 
 async function openPlanningPrint(page) {
   await page.evaluate(() => {
+    document.body.removeAttribute('data-print-called');
     window.print = () => document.body.setAttribute('data-print-called', 'yes');
   });
   await page.getByRole('button', { name: 'Print', exact: true }).click();
-  assert.equal(
-    await page.locator('body').getAttribute('data-print-called'),
-    'yes',
-  );
+  await page.locator('body[data-print-called="yes"]').waitFor();
   await page.emulateMedia({ media: 'print' });
   const sheet = page.locator('.overview-print-plan');
   await sheet

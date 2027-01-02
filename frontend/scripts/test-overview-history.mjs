@@ -49,7 +49,10 @@ const chartJsx = (type, props, key) => ({ type, props, key });
 function loadTrendChart(reactOverrides = {}) {
   return loadModule('../src/components/BiologicalTrendChart.tsx', {
     react: {
-      useState: (initial) => [initial, () => {}],
+      useState: (initial) => [
+        typeof initial === 'function' ? initial() : initial,
+        () => {},
+      ],
       useMemo: (factory) => factory(),
       useRef: (initial) => ({ current: initial }),
       useId: () => 'synthetic-overview-chart',
@@ -734,11 +737,10 @@ test('supplemental component wiring uses the controller, cleanup, retry and orga
     new URL('../src/components/OverviewView.tsx', import.meta.url),
     'utf8',
   );
-  // The key is the organization only: a new reference date must refresh the
-  // data in place, not remount the view and reset the user's filters.
+  // The Overview session owns the scoped view key.
   assert.match(
     appSource,
-    /<OverviewView\s+key=\{activeOrganizationId\}\s+loadHistory=\{loadOverviewHistory\}/,
+    /<OverviewView\s+key=\{overviewSession\.viewKey\}\s+active=\{isOverviewRoute\}\s+loadHistory=\{loadOverviewHistory\}/,
   );
   assert.match(
     view,
@@ -805,14 +807,19 @@ function miniChartHarness(box, loadHistory, t = (key) => key, options = {}) {
   };
   // Render the parent once to get its real card. The card uses stateful hooks below.
   const overviewHooks = {
-    useState: (initial) => [initial, () => {}],
+    useState: (initial) => [
+      typeof initial === 'function' ? initial() : initial,
+      () => {},
+    ],
     useMemo: (factory) => factory(),
     useRef: (initial) => ({ current: initial }),
     useEffect() {},
+    useLayoutEffect() {},
   };
   const overview = loadOverview({
     react: {
       memo: (component) => component,
+      useLayoutEffect() {},
       ...Object.fromEntries(
         Object.entries(hooks).map(([name, hook]) => [
           name,
@@ -1614,9 +1621,13 @@ function loadOverview(overrides = {}) {
     react: {
       memo: (component) => component,
       useMemo: (factory) => factory(),
-      useState: (initial) => [initial, () => {}],
+      useState: (initial) => [
+        typeof initial === 'function' ? initial() : initial,
+        () => {},
+      ],
       useRef: (initial) => ({ current: initial }),
       useEffect() {},
+      useLayoutEffect() {},
     },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: Symbol('Fragment') },
     '../utils/overviewHistory': {
@@ -1629,6 +1640,7 @@ function loadOverview(overrides = {}) {
       projectBoxHistory,
       projectRecordedMovements,
     },
+    '../utils/overviewMemory': loadModule('../src/utils/overviewMemory.ts'),
     '../utils/memberSpecies': loadModule('../src/utils/memberSpecies.ts'),
     '../utils/overviewChartLabels': loadModule(
       '../src/utils/overviewChartLabels.ts',
@@ -1999,7 +2011,10 @@ function scrubberControlsHarness(initialProps) {
         refs[index] ??= { current: initial };
         return refs[index];
       },
-      useState: (initial) => [initial, () => {}],
+      useState: (initial) => [
+        typeof initial === 'function' ? initial() : initial,
+        () => {},
+      ],
     },
     './ChartWindowControls.module.css': {
       default: {

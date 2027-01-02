@@ -13,7 +13,7 @@ import App from './App';
 const demoProfile = {
   id: 1,
   email: 'lab@example.org',
-  first_name: 'Alice',
+  first_name: '',
   last_name: 'Labo',
   interface_language: 'fr',
   is_superuser: false,
@@ -48,19 +48,29 @@ function overviewPage(referenceDate: string, anomalies: number) {
 
 // The real apiGet de-duplicates concurrent GETs of the same path, so the tests
 // stub the network (fetch) rather than apiGet itself.
-function mockFetch(overview: () => unknown) {
+function mockFetch(overview: () => unknown, expired = () => false) {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const path = typeof input === 'string' ? input : String(input);
     if (path === '/api/auth/session/')
       return Promise.resolve(Response.json({ demo_mode: false }));
+    if (path === '/api/institution/settings/')
+      return Promise.resolve(Response.json({ time_zone: 'Asia/Tokyo' }));
     if (path === '/api/profile/')
-      return Promise.resolve(Response.json(demoProfile));
+      return Promise.resolve(
+        expired()
+          ? Response.json({}, { status: 403 })
+          : Response.json(demoProfile),
+      );
     if (path.startsWith('/api/thermal-zones/'))
       return Promise.resolve(Response.json({ results: [], next: null }));
     if (path === '/api/dashboard/')
       return Promise.resolve(Response.json({ recent_accesses: [] }));
     if (path.startsWith('/api/overview/active-boxes/'))
-      return Promise.resolve(Response.json(overview()));
+      return Promise.resolve(
+        expired()
+          ? Response.json({}, { status: 403 })
+          : Response.json(overview()),
+      );
     return Promise.resolve(Response.json({ results: [], next: null }));
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -120,7 +130,7 @@ describe('Overview day-change refresh', () => {
 
   it('reads the Overview once on the first load under StrictMode', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 15, 12, 0)); // Tuesday 2026-12-15
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z')); // Tuesday 2026-12-15
     const fetchMock = mockFetch(() => overviewPage('2026-12-15', 0));
 
     await renderOverview(
@@ -133,9 +143,9 @@ describe('Overview day-change refresh', () => {
     expect(overviewRequests(fetchMock)).toHaveLength(1);
   });
 
-  it('refreshes the Overview in the background when the app becomes visible on a new day', async () => {
+  it('discards yesterday’s Overview when the institution rolls over', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 15, 12, 0)); // Tuesday 2026-12-15
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z')); // Tuesday 2026-12-15
 
     let overviewFetches = 0;
     const fetchMock = mockFetch(() => {
@@ -154,7 +164,7 @@ describe('Overview day-change refresh', () => {
     expect(overviewRequests(fetchMock)).toHaveLength(1);
 
     // The tablet wakes up on Wednesday.
-    vi.setSystemTime(new Date(2026, 11, 16, 8, 0));
+    vi.setSystemTime(new Date('2026-12-15T15:00:01Z'));
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
@@ -163,15 +173,15 @@ describe('Overview day-change refresh', () => {
     const wednesdayAnomalies = await screen.findByRole('button', {
       name: 'Anomalies: 1',
     });
-    // The counters update in place: the refresh does not remount the view.
-    expect(wednesdayAnomalies).toBe(tuesdayAnomalies);
-    // The background refresh keeps the current content on screen.
+    // A day rollover discards the old view as well as the data.
+    expect(wednesdayAnomalies).not.toBe(tuesdayAnomalies);
+    // The new day renders without a remaining loader.
     expect(document.querySelector('.page-loader-overview')).toBeNull();
   });
 
-  it('keeps the Overview filters across a day-change refresh', async () => {
+  it('forgets Overview filters at the institution day boundary', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 15, 12, 0)); // Tuesday 2026-12-15
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z')); // Tuesday 2026-12-15
 
     let overviewFetches = 0;
     const fetchMock = mockFetch(() => {
@@ -188,33 +198,51 @@ describe('Overview day-change refresh', () => {
     fireEvent.change(search, { target: { value: 'DEMO' } });
     expect(search.value).toBe('DEMO');
 
-    // The new reference date must not remount the view and reset its state.
-    vi.setSystemTime(new Date(2026, 11, 16, 8, 0));
+    // The institution day changes even though the UTC date is unchanged.
+    vi.setSystemTime(new Date('2026-12-15T15:00:01Z'));
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await waitFor(() => expect(overviewRequests(fetchMock)).toHaveLength(2));
 
     const refreshedSearch = screen.getByRole('searchbox') as HTMLInputElement;
-    expect(refreshedSearch).toBe(search);
-    expect(refreshedSearch.value).toBe('DEMO');
+    expect(refreshedSearch).not.toBe(search);
+    expect(refreshedSearch.value).toBe('');
   });
 
-  it('does not refresh while the local day is unchanged', async () => {
+  it('rechecks after waking up on the same institution day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 15, 12, 0)); // Tuesday 2026-12-15
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z')); // Tuesday 2026-12-15
     const fetchMock = mockFetch(() => overviewPage('2026-12-15', 0));
 
     await renderOverview();
     screen.getByRole('button', { name: 'Anomalies: 0' });
     expect(overviewRequests(fetchMock)).toHaveLength(1);
 
-    // Same day: waking up must not poll the server again.
-    vi.setSystemTime(new Date(2026, 11, 15, 18, 0));
+    // Waking up revalidates the last snapshot even before midnight.
+    vi.setSystemTime(new Date('2026-12-15T13:00:00Z'));
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new Event('focus'));
     });
-    expect(overviewRequests(fetchMock)).toHaveLength(1);
+    expect(overviewRequests(fetchMock)).toHaveLength(2);
+  });
+
+  it('discards the visible preview when a background read detects an expired session', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z'));
+    let expired = false;
+    mockFetch(
+      () => overviewPage('2026-12-15', 0),
+      () => expired,
+    );
+    await renderOverview();
+    screen.getByRole('button', { name: 'Anomalies: 0' });
+    expired = true;
+    vi.setSystemTime(new Date('2026-12-15T10:03:00Z'));
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    await screen.findByRole('button', { name: 'Se reconnecter' });
+    expect(screen.queryByRole('button', { name: 'Anomalies: 0' })).toBeNull();
+    expect(document.querySelector('.overview-screen')).toBeNull();
   });
 });

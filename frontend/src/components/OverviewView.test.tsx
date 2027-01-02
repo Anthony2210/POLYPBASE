@@ -1,6 +1,7 @@
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -17,6 +18,7 @@ import type {
   OverviewChartBatchResponse,
   OverviewResponse,
 } from '../types';
+import { OverviewMemory } from '../utils/overviewMemory';
 import { PLANNED_WEEKDAYS } from '../utils/weekday';
 import type { OverviewPlanningWrites } from '../utils/overviewPlanningWrites';
 import OverviewView from './OverviewView';
@@ -404,6 +406,8 @@ it('draws the first chart once with all batch temperatures, without any follow-u
   expect(chartSnapshots.draws).toHaveLength(0);
 
   await act(async () => resolveBatch(batch));
+  expect(loadChartBatch).toHaveBeenCalledOnce();
+  await act(async () => observer.trigger(21));
   await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(2));
   const knownZoneIds = [rack.id, oldZone.zone_id, emptyZone.zone_id];
   expect(loadChartBatch).toHaveBeenLastCalledWith(
@@ -467,11 +471,19 @@ it('keeps recorded movements hidden when another Overview chart batch arrives', 
       disconnect() {}
     },
   );
+  let bringNear: (() => void) | undefined;
   vi.stubGlobal(
     'IntersectionObserver',
     class {
       constructor(private callback: IntersectionObserverCallback) {}
       observe(target: Element) {
+        if (target.getAttribute('data-overview-box-id') === '21') {
+          bringNear = () =>
+            this.callback(
+              [{ target, isIntersecting: true } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver,
+            );
+        }
         if (target.getAttribute('data-overview-box-id') === '20') {
           this.callback(
             [{ target, isIntersecting: true } as IntersectionObserverEntry],
@@ -535,6 +547,9 @@ it('keeps recorded movements hidden when another Overview chart batch arrives', 
     ).toBeTruthy();
     expect(card.queryByRole('button', mark)).toBeNull();
 
+    expect(loadChartBatch).toHaveBeenCalledOnce();
+    await act(async () => bringNear?.());
+    await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(2));
     await act(async () => publishNext(chartBatch([21], [rack.id], page)));
     expect(
       otherCard.getByRole('button', { name: props.t('polypCountLabel') }),
@@ -581,6 +596,7 @@ it('does not draw a chart if a historical zone series is missing, and retries th
   await userEvent.click(
     within(error).getByRole('button', { name: props.t('commonRetry') }),
   );
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(2));
   expect(loadChartBatch).toHaveBeenLastCalledWith(
     [20],
     expect.any(AbortSignal),
@@ -647,11 +663,11 @@ it('rejects a batch from a different window and retries only that chart', async 
       name: props.t('commonRetry'),
     }),
   );
-  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(loadChartBatch).toHaveBeenCalledTimes(2));
   expect(loadChartBatch).toHaveBeenLastCalledWith(
     [1],
     expect.any(AbortSignal),
-    [1, 2],
+    [],
     history.history_end_date,
   );
   vi.unstubAllGlobals();
@@ -1163,4 +1179,79 @@ it('uses the shared page-heading wrapper for the Overview title', () => {
   expect(header).not.toBeNull();
   expect(header?.classList.contains('page-heading')).toBe(true);
   expect(header?.classList.contains('overview-heading')).toBe(true);
+});
+
+it('retains a chart after a failed return refresh and retries without throwing away the plotted data', async () => {
+  const memory = new OverviewMemory();
+  const page = { ...overview, results: [box(20, {})] };
+  const batch = chartBatch([20], [], page);
+  const loadChartBatch = vi
+    .fn()
+    .mockResolvedValueOnce(batch)
+    .mockRejectedValueOnce(new Error('Synthetic outage'))
+    .mockResolvedValueOnce(batch);
+  const first = render(
+    <OverviewView
+      {...props}
+      memory={memory}
+      overview={page}
+      loadChartBatch={loadChartBatch}
+    />,
+  );
+  await waitFor(() =>
+    expect(
+      first.container.querySelector('[data-overview-chart="fresh"]'),
+    ).toBeTruthy(),
+  );
+  const kept = memory.charts.get(20)?.data;
+  first.unmount();
+
+  const renderReturn = (planningStatus: 'checking' | 'fresh') => (
+    <OverviewView
+      {...props}
+      memory={memory}
+      overview={page}
+      cycle={2}
+      planningStatus={planningStatus}
+      loadChartBatch={loadChartBatch}
+    />
+  );
+  const returned = render(renderReturn('checking'));
+  expect(
+    returned.container.querySelector('[data-overview-chart="stale"]'),
+  ).toBeTruthy();
+  expect(loadChartBatch).toHaveBeenCalledOnce();
+  returned.rerender(renderReturn('fresh'));
+  const card = cardFor('DEMO-20');
+  await card.findByText(props.t('overviewRefreshFailed'));
+  expect(memory.charts.get(20)?.data).toBe(kept);
+  await userEvent.click(
+    card.getByRole('button', { name: props.t('commonRetry') }),
+  );
+  await waitFor(() =>
+    expect(
+      returned.container.querySelector('[data-overview-chart="fresh"]'),
+    ).toBeTruthy(),
+  );
+  expect(memory.charts.get(20)?.cycle).toBe(2);
+});
+
+it('waits for a newly read planning sheet before opening print', async () => {
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+  const makePage = (planningStatus: 'checking' | 'fresh') => (
+    <OverviewView
+      {...props}
+      overview={overview}
+      onQuickSavePlanning={vi.fn()}
+      planningStatus={planningStatus}
+      refreshPlanning={() => rerender(makePage('checking'))}
+    />
+  );
+  const { rerender, container } = render(makePage('fresh'));
+  fireEvent.click(screen.getByRole('button', { name: props.t('print') }));
+  expect(container.querySelector('.overview-print-plan')).toBeNull();
+  expect(print).not.toHaveBeenCalled();
+  rerender(makePage('fresh'));
+  expect(print).toHaveBeenCalledOnce();
+  print.mockRestore();
 });

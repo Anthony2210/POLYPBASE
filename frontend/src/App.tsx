@@ -46,7 +46,6 @@ import type {
   DnaValidationMutation,
   MeasurementCorrectionHandle,
 } from './types';
-import { decodeOverviewPageResponse } from './api/overview';
 import {
   mergeOverviewPlanning,
   settleOverviewPlanningWrites,
@@ -107,7 +106,6 @@ import type {
   Organization,
   OverviewResponse,
   OverviewChartBatchResponse,
-  OverviewPageResponse,
   PaginatedResponse,
   PlannedWeekday,
   SubculturePayload,
@@ -160,7 +158,7 @@ import {
   type MeasurementPayloadValues as MeasurementPayload,
 } from './utils/boxMeasurement';
 import { getErrorMessage } from './utils/errors';
-import { calendarDayNumber } from './utils/dateFormat';
+import { useOverviewSession } from './hooks/useOverviewSession';
 import {
   getPasswordResetRoute,
   isPublicAuthPath,
@@ -448,12 +446,6 @@ export default function App() {
   const overviewPlanningRefreshRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
-  // Local day number of the Overview currently in memory. A tablet left open
-  // across midnight must not keep showing the previous day's planning counters
-  // and box statuses, so the loaded day decides when to refresh in the
-  // background.
-  const overviewLoadedDayRef = useRef<number | null>(null);
-  const overviewRefreshRef = useRef(false);
 
   function setOverviewPlanningWrites(
     update: (current: OverviewPlanningWrites) => OverviewPlanningWrites,
@@ -560,7 +552,6 @@ export default function App() {
   const isExportOptionsLoading =
     (activeTab === 'exports' || exportOptionsRequested) &&
     data.exportOptions === null;
-  const isOverviewLoading = activeTab === 'overview' && data.overview === null;
   const zonePageKey = route.zoneHistory
     ? 'history'
     : route.zoneBoxes
@@ -623,6 +614,8 @@ export default function App() {
         (boxDetailRevisionsRef.current.get(key) ?? 0) <= startedRevision;
       // Success invalidates reads even when response ordering cannot establish freshness.
       const revision = invalidateBoxDetail(boxId, generation);
+      if (generation === organizationRequestGenerationRef.current)
+        overviewSession.retry();
       if (affectsZones) zoneCollectionRevisionRef.current += 1;
       const { setData, assertCurrent } = getOperationRequests(generation);
       const isCurrent = () =>
@@ -806,6 +799,7 @@ export default function App() {
         startedRevision === (zoneRevisionsRef.current.get(key) ?? 0) &&
         startedCapability ===
           (zoneRevisionsRef.current.get(capabilityKey) ?? 0);
+      overviewSession.retry();
       const publish = publishZoneUpdate(zoneId);
       const revision = zoneRevisionsRef.current.get(key);
       const isFresh = () =>
@@ -1440,6 +1434,60 @@ export default function App() {
     [activeOrganizationId, operationGeneration],
   );
 
+  const publishOverviewPage = useCallback(
+    (overview: OverviewResponse | null) => {
+      if (!overview) {
+        overviewPlanningSequenceRef.current += 1;
+        overviewPlanningNeedsRefreshRef.current = false;
+        overviewPlanningRequestRef.current.clear();
+        overviewPlanningWritesRef.current = {};
+        setOverviewPlanningWritesState({});
+      }
+      setData((current) => ({ ...current, overview }));
+    },
+    [],
+  );
+  const overviewGenerationIsCurrent = useCallback(
+    () => operationGeneration === organizationRequestGenerationRef.current,
+    [operationGeneration],
+  );
+  const handleOverviewReadError = useCallback(
+    async (error: unknown, current: () => boolean) => {
+      if (!(error instanceof ApiError) || ![401, 403].includes(error.status))
+        return false;
+      const applicationError = await getApplicationError(error);
+      if (!current() || !applicationError.requiresAuthentication) return false;
+      setError(applicationError);
+      return true;
+    },
+    [],
+  );
+  const overviewSessionExpired = error?.requiresAuthentication === true;
+  useLayoutEffect(() => {
+    if (overviewSessionExpired) publishOverviewPage(null);
+  }, [overviewSessionExpired, publishOverviewPage]);
+  const overviewScope =
+    isLoginRoute ||
+    needsOrganizationChoice ||
+    error?.requiresAuthentication ||
+    activeOrganizationId == null ||
+    !data.profile
+      ? null
+      : `${operationGeneration}:${data.profile.id}:${activeOrganizationId}`;
+  const overviewSession = useOverviewSession({
+    scope: overviewScope,
+    active: activeTab === 'overview' && !error,
+    path: OVERVIEW_PATH,
+    generationIsCurrent: overviewGenerationIsCurrent,
+    onPage: publishOverviewPage,
+    onError: handleOverviewReadError,
+  });
+
+  const { memory: overviewMemory, retry: refreshOverview } = overviewSession;
+  const isOverviewRoute = activeTab === 'overview';
+  // Avoid rebuilding plotted charts on routine returns. Very expanded views and
+  // the planning editor use only their retained data while they are off-route.
+  const keepOverviewMounted = isOverviewRoute || overviewMemory.keepMounted;
   const loadOverviewChartBatch = useCallback(
     async (
       boxIds: number[],
@@ -1452,141 +1500,38 @@ export default function App() {
         known_zone_ids: knownZoneIds.join(','),
         reference_date: referenceDate,
       });
-      const isCurrent = () =>
-        !signal.aborted &&
-        operationGeneration === organizationRequestGenerationRef.current;
+      const isCurrent = () => !signal.aborted && overviewGenerationIsCurrent();
       try {
         const response = await apiGet<OverviewChartBatchResponse>(
           `${OVERVIEW_CHART_BATCH_PATH}&${query}`,
-          { signal },
+          { signal, cache: 'no-store' },
         );
-        if (!isCurrent()) throw new Error('Overview request was superseded.');
+        if (!isCurrent()) throw new ApiResourceCancelledError();
         return response;
-      } catch (requestError) {
-        if (
-          isCurrent() &&
-          requestError instanceof ApiError &&
-          requestError.status === 400 &&
-          requestError.data != null &&
-          typeof requestError.data === 'object' &&
-          'reference_date' in requestError.data
-        ) {
-          const planning = await apiGet<OverviewPageResponse>(OVERVIEW_PATH, {
-            cache: 'no-store',
-            signal,
-          });
-          if (planning.history_end_date !== referenceDate) {
-            setData((current) =>
-              isCurrent() &&
-              current.overview?.history_end_date === referenceDate
-                ? { ...current, overview: decodeOverviewPageResponse(planning) }
-                : current,
-            );
-          }
+      } catch (error) {
+        if (isCurrent()) {
+          if (
+            error instanceof ApiError &&
+            error.status === 400 &&
+            error.data &&
+            typeof error.data === 'object' &&
+            'reference_date' in error.data &&
+            overviewMemory.expiredReferenceRetried !== referenceDate
+          ) {
+            overviewMemory.expiredReferenceRetried = referenceDate;
+            refreshOverview();
+          } else await handleOverviewReadError(error, isCurrent);
         }
-        throw requestError;
+        throw error;
       }
     },
-    [operationGeneration],
+    [
+      handleOverviewReadError,
+      overviewGenerationIsCurrent,
+      overviewMemory,
+      refreshOverview,
+    ],
   );
-
-  // The Overview counters and box statuses depend on the server's current day.
-  // Load it once, then keep it fresh in the background whenever the local day
-  // changed since it was loaded: on return to the tab, when the app becomes
-  // visible again, and at local midnight while the page stays open. The
-  // full-page loader is reserved for the first load.
-  useEffect(() => {
-    if (
-      isLoginRoute ||
-      needsOrganizationChoice ||
-      activeOrganizationId == null ||
-      activeTab !== 'overview'
-    )
-      return;
-
-    let isActive = true;
-    const requestGeneration = organizationRequestGenerationRef.current;
-    const isCurrentRequest = () =>
-      isActive &&
-      requestGeneration === organizationRequestGenerationRef.current;
-
-    async function loadOverview({ background }: { background: boolean }) {
-      try {
-        const overview = await apiGet<OverviewPageResponse>(OVERVIEW_PATH);
-        if (!isCurrentRequest()) return;
-        overviewLoadedDayRef.current = calendarDayNumber(new Date());
-        setData((current) => ({
-          ...current,
-          overview: decodeOverviewPageResponse(overview),
-        }));
-      } catch (requestError) {
-        // A failed background refresh keeps the current content on screen.
-        if (!isCurrentRequest() || background) return;
-        const applicationError = await getApplicationError(requestError);
-        if (!isCurrentRequest()) return;
-        setError(applicationError);
-      }
-    }
-
-    if (data.overview === null) {
-      void loadOverview({ background: false });
-      return () => {
-        isActive = false;
-      };
-    }
-
-    const refreshIfDayChanged = () => {
-      if (overviewRefreshRef.current) return;
-      if (overviewLoadedDayRef.current === calendarDayNumber(new Date()))
-        return;
-      overviewRefreshRef.current = true;
-      void loadOverview({ background: true }).finally(() => {
-        overviewRefreshRef.current = false;
-      });
-    };
-
-    // Returning to the Overview is a trigger, like a tablet waking up.
-    refreshIfDayChanged();
-
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') refreshIfDayChanged();
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('focus', refreshIfDayChanged);
-
-    // Wake up just after each local midnight so a page left open still rolls
-    // over to the new day.
-    let midnightTimer: number;
-    const scheduleMidnight = () => {
-      const now = new Date();
-      const nextMidnight = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate() + 1,
-      );
-      midnightTimer = window.setTimeout(
-        () => {
-          refreshIfDayChanged();
-          scheduleMidnight();
-        },
-        nextMidnight.getTime() - now.getTime() + 1000,
-      );
-    };
-    scheduleMidnight();
-
-    return () => {
-      isActive = false;
-      document.removeEventListener('visibilitychange', handleVisibility);
-      window.removeEventListener('focus', refreshIfDayChanged);
-      window.clearTimeout(midnightTimer);
-    };
-  }, [
-    activeOrganizationId,
-    activeTab,
-    data.overview,
-    isLoginRoute,
-    needsOrganizationChoice,
-  ]);
 
   const routeCollectionKind =
     activeTab === 'labels'
@@ -2270,7 +2215,7 @@ export default function App() {
       invalidateBoxDetail(boxId, generation);
     }
     invalidateInFlightGet('/api/export-options/', activeOrganizationId);
-    invalidateInFlightGet(OVERVIEW_PATH, activeOrganizationId);
+    overviewSession.retry();
     setData((current) => {
       const nextBoxDetails = { ...current.boxDetails };
       for (const boxId of renamedBoxes.keys()) {
@@ -2280,7 +2225,6 @@ export default function App() {
         ...current,
         boxes: [],
         boxDetails: nextBoxDetails,
-        overview: null,
         exportOptions: null,
       };
     });
@@ -2748,7 +2692,6 @@ export default function App() {
             measurements.find((item) => item.salinity_psu != null)
               ?.salinity_psu ?? null,
         }),
-        overview: null,
       };
     });
   }
@@ -2760,7 +2703,6 @@ export default function App() {
     assertCurrent();
     setData((current) => ({
       ...mergeBoxDetail(current, detail),
-      overview: null,
     }));
     assertCurrent();
     return detail;
@@ -2826,7 +2768,6 @@ export default function App() {
         boxDetails: cached
           ? { ...current.boxDetails, [boxId]: { ...cached, planned_weekday } }
           : current.boxDetails,
-        overview: null,
       };
     });
   }
@@ -2844,7 +2785,6 @@ export default function App() {
     const publication = commit(boxId);
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
-      overview: null,
     }));
     await publication.reconcile();
     assertCurrent();
@@ -2915,6 +2855,12 @@ export default function App() {
         !(requestError instanceof BoxDetailSupersededError)
       )
         throw requestError;
+    } finally {
+      if (
+        isFresh() &&
+        operationGeneration === organizationRequestGenerationRef.current
+      )
+        overviewSession.retry();
     }
   }
 
@@ -2956,6 +2902,8 @@ export default function App() {
         confirmed = savedDay;
         overviewPlanningNeedsRefreshRef.current = true;
         invalidateBoxDetail(boxId, operationGeneration);
+        // Keep the editor's visible groups stable until its queued saves settle.
+        overviewSession.retry(false);
         setData((current) => {
           const boxDetails = { ...current.boxDetails };
           delete boxDetails[boxId];
@@ -3030,7 +2978,6 @@ export default function App() {
     // The component owns the subsequent guarded detail and movement refresh.
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
-      overview: null,
       exportOptions: null,
     }));
   }
@@ -3051,7 +2998,6 @@ export default function App() {
     const publication = commit(boxId);
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
-      overview: null,
       exportOptions: null,
     }));
     await publication.reconcile(async () => {
@@ -3071,9 +3017,9 @@ export default function App() {
       refreshZones('/api/thermal-zones/'),
     ]);
     assertCurrent();
+    overviewSession.retry();
     setData((current) => ({
       ...mergeBoxDetail(current, detail),
-      overview: null,
       exportOptions: null,
     }));
     return detail;
@@ -3092,9 +3038,9 @@ export default function App() {
     zones.catch(() => {});
     const detail = await apiGet<BoxDetail>(`/api/boxes/${boxId}/`);
     assertCurrent();
+    overviewSession.retry();
     setData((current) => ({
       ...mergeBoxDetail(current, detail),
-      overview: null,
       exportOptions: null,
     }));
     refreshAfterMutation(() => {
@@ -3178,7 +3124,6 @@ export default function App() {
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
       boxes: upsertBoxes(current.boxes, [detail]),
-      overview: null,
       exportOptions: null,
     }));
     await publication.reconcile();
@@ -3210,7 +3155,6 @@ export default function App() {
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
       boxes: upsertBoxes(current.boxes, [detail]),
-      overview: null,
       exportOptions: null,
     }));
     await publication.reconcile();
@@ -3235,7 +3179,6 @@ export default function App() {
       publication.setData((current) => ({
         ...mergeBoxDetail(current, detail),
         boxes: upsertBoxes(current.boxes, [detail]),
-        overview: null,
         exportOptions: null,
       }));
       await publication.reconcile();
@@ -3357,7 +3300,6 @@ export default function App() {
         : current;
       return {
         ...updated,
-        overview: null,
         exportOptions: null,
       };
     });
@@ -3394,7 +3336,6 @@ export default function App() {
       const publication = commit(boxId);
       publication.setData((current) => ({
         ...mergeBoxDetail(current, detail),
-        overview: null,
         exportOptions: null,
       }));
       await publication.reconcile(async () => {
@@ -3414,7 +3355,6 @@ export default function App() {
           assertCurrent();
           setData((current) => ({
             ...mergeBoxDetail(current, detail),
-            overview: null,
             exportOptions: null,
           }));
         } catch {
@@ -3440,7 +3380,6 @@ export default function App() {
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
       boxes: upsertBoxes(current.boxes, [detail]),
-      overview: null,
       exportOptions: null,
     }));
     await publication.reconcile();
@@ -3461,7 +3400,6 @@ export default function App() {
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
       boxes: upsertBoxes(current.boxes, [detail]),
-      overview: null,
       exportOptions: null,
     }));
     await publication.reconcile();
@@ -3500,7 +3438,6 @@ export default function App() {
         assertReadCurrent();
         setData((current) => ({
           ...mergeBoxDetail(current, detail),
-          overview: null,
           exportOptions: null,
         }));
       },
@@ -3547,7 +3484,6 @@ export default function App() {
           assertReadCurrent();
           setData((current) => ({
             ...mergeBoxDetail(current, detail),
-            overview: null,
             exportOptions: null,
           }));
           detailPublished = true;
@@ -3575,7 +3511,6 @@ export default function App() {
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
       boxes: upsertBoxes(current.boxes, [detail]),
-      overview: null,
       exportOptions: null,
     }));
     await publication.reconcile();
@@ -3598,7 +3533,6 @@ export default function App() {
     publication.setData((current) => ({
       ...mergeBoxDetail(current, detail),
       boxes: upsertBoxes(current.boxes, [detail]),
-      overview: null,
       exportOptions: null,
     }));
     await publication.reconcile(async () => {
@@ -3635,7 +3569,6 @@ export default function App() {
           boxDetails: detail
             ? { ...current.boxDetails, [item.box_id]: project(detail) }
             : current.boxDetails,
-          overview: null,
           exportOptions: null,
         };
       });
@@ -3804,7 +3737,7 @@ export default function App() {
       zones: upsertThermalZones(current.zones, [zone]),
     }));
     // The write succeeded even if its full zone snapshot needs reconciliation.
-    setData((current) => ({ ...current, overview: null, exportOptions: null }));
+    setData((current) => ({ ...current, exportOptions: null }));
     await publication.reconcile();
     assertCurrent();
     return zone;
@@ -4206,7 +4139,53 @@ export default function App() {
           </div>
         ) : null}
 
-        {!error && (
+        {keepOverviewMounted && !error && (
+          <div className="workspace-page" hidden={!isOverviewRoute}>
+            <RouteErrorBoundary
+              resetKey={overviewSession.viewKey + routeRetryVersion}
+              onGoHome={handleGoHome}
+              onRetry={() => setRouteRetryVersion((version) => version + 1)}
+              t={t}
+            >
+              <Suspense
+                fallback={
+                  <PageLoader variant="overview" label={t('overview')} />
+                }
+              >
+                <OverviewView
+                  key={overviewSession.viewKey}
+                  active={isOverviewRoute}
+                  loadHistory={loadOverviewHistory}
+                  loadChartBatch={loadOverviewChartBatch}
+                  institutionName={activeOrganization?.name ?? ''}
+                  memory={overviewSession.memory}
+                  cycle={overviewSession.cycle}
+                  planningStatus={overviewSession.status}
+                  refreshPlanning={overviewSession.retry}
+                  onQuickSavePlanning={
+                    hasAdminRole && isDesktopApp
+                      ? updateOverviewPlanning
+                      : undefined
+                  }
+                  planningWrites={overviewPlanningWrites}
+                  defaultGrouping={defaultOverviewGrouping}
+                  overview={
+                    overviewSession.memory.page &&
+                    (data.overview ?? overviewSession.memory.page)
+                  }
+                  isLoading={isLoading || overviewSession.status === 'checking'}
+                  language={language}
+                  onSelectBox={openBox}
+                  onOpenZone={openZone}
+                  onOpenSpecies={openSpecies}
+                  t={t}
+                />
+              </Suspense>
+            </RouteErrorBoundary>
+          </div>
+        )}
+
+        {!error && !isOverviewRoute && (
           <div className="workspace-page" key={workspacePageKey}>
             <RouteErrorBoundary
               resetKey={workspacePageKey}
@@ -4346,29 +4325,6 @@ export default function App() {
                     onOpenZone={openZone}
                     onOpenOverview={() => openTab('overview')}
                     zones={data.zones}
-                    t={t}
-                  />
-                )}
-
-                {activeTab === 'overview' && (
-                  <OverviewView
-                    key={activeOrganizationId}
-                    loadHistory={loadOverviewHistory}
-                    loadChartBatch={loadOverviewChartBatch}
-                    institutionName={activeOrganization?.name ?? ''}
-                    onQuickSavePlanning={
-                      hasAdminRole && isDesktopApp
-                        ? updateOverviewPlanning
-                        : undefined
-                    }
-                    planningWrites={overviewPlanningWrites}
-                    defaultGrouping={defaultOverviewGrouping}
-                    overview={data.overview}
-                    isLoading={isLoading || isOverviewLoading}
-                    language={language}
-                    onSelectBox={openBox}
-                    onOpenZone={openZone}
-                    onOpenSpecies={openSpecies}
                     t={t}
                   />
                 )}
