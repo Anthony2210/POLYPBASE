@@ -313,6 +313,18 @@ for (const [name, device] of Object.entries(touchDevices)) {
     await finger.end();
     const hint = page.getByText('Maintenir pour enregistrer', { exact: true });
     await hint.waitFor({ state: 'visible', timeout: 1_000 });
+    if (captures && name === 'tablet 1024x768') {
+      const around = await button.boundingBox();
+      await page.screenshot({
+        path: join(captures, 'tablet-hold-hint.png'),
+        clip: {
+          x: Math.max(0, around.x - 16),
+          y: Math.max(0, around.y - 72),
+          width: around.width + 32,
+          height: around.height + 88,
+        },
+      });
+    }
     // The button keeps its visible text.
     assert.equal(await button.textContent(), label);
     await hint.waitFor({ state: 'hidden', timeout: 4_000 });
