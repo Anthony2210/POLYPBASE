@@ -874,9 +874,10 @@ for (const width of [1440, 1024, 820, 390]) {
     await start.evaluate((node) => node.blur());
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const identity = card.locator('.overview-box-identity');
+    // On touch the box code's 44 px area needs room above the species link.
     assert.equal(
       await identity.evaluate((node) => getComputedStyle(node).rowGap),
-      '4px',
+      tablet || phone ? '20px' : '4px',
     );
     const loadingHeight = (await card.boundingBox()).height;
     await screenshot(card, `overview-loading-${width}`);
