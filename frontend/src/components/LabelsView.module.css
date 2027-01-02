@@ -49,6 +49,12 @@
     font-variant-numeric: tabular-nums;
   }
 
+  @container filter-bar (width < 400px) {
+    .filterHeader {
+      --filter-bar-header-column-gap: var(--space-1);
+    }
+  }
+
   @container filter-bar (width < 680px) {
     :where(.root):global(.labels-page .label-filter-fields) {
       grid-template-columns: minmax(0, 1fr);

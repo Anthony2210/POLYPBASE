@@ -322,6 +322,7 @@ export default function LabelsView({
             resetDisabled={!hasActiveFilters}
             resetLabel={t('overviewResetFilters')}
             className="label-filter-bar"
+            headerClassName={styles.filterHeader}
             fieldsClassName="label-filter-fields"
           >
             <label>
