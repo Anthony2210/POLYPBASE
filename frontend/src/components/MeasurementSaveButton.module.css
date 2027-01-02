@@ -36,3 +36,30 @@
     border-color: var(--color-danger);
   }
 }
+
+@layer components {
+  /* Anchors the hint; the button keeps the size its container gives it. */
+  .holdAction {
+    position: relative;
+    display: grid;
+    min-width: 0;
+  }
+
+  /* Above the button and out of the flow, so nothing moves. */
+  .hint {
+    position: absolute;
+    inset-block-end: calc(100% + var(--space-1-5));
+    inset-inline-start: 50%;
+    z-index: var(--z-popover);
+    padding: var(--space-1) var(--space-2-5);
+    color: var(--color-on-solid);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+    background: var(--color-ink);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-float);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+}

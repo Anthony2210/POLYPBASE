@@ -516,7 +516,7 @@
   }
 
   /* Full width in the measurement form; a dialog footer sizes it as a button. */
-  :where(.root) :global(.measurement-actions-row > .measurement-save-button) {
+  :where(.root) :global(.measurement-actions-row .measurement-save-button) {
     width: 100%;
     min-height: 52px;
   }
@@ -591,7 +591,7 @@
     :where(.root) :global(.notes-field textarea) {
       min-height: 80px;
     }
-    :where(.root) :global(.measurement-actions-row > .measurement-save-button) {
+    :where(.root) :global(.measurement-actions-row .measurement-save-button) {
       min-height: 58px;
       border-radius: var(--radius-md);
     }
