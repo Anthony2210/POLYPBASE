@@ -241,8 +241,8 @@ async function scrollToCenter(locator) {
 }
 
 /**
- * The node that a touch at each edge of a 44 px square centred on the
- * element reaches. A 44 px target answers with itself at every edge.
+ * The touch area of an element: how far, through its centre, a touch still
+ * reaches it, across and down. `misses` names an axis under 44 px.
  */
 async function hitTargets(locator) {
   await scrollToCenter(locator);
@@ -250,23 +250,28 @@ async function hitTargets(locator) {
     const rect = node.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
-    const reach = size / 2 - 1;
-    const points = {
-      top: [x, y - reach],
-      bottom: [x, y + reach],
-      left: [x - reach, y],
-      right: [x + reach, y],
+    const reaches = (px, py) => {
+      const hit = document.elementFromPoint(px, py);
+      return Boolean(hit && (hit === node || node.contains(hit)));
     };
-    const misses = Object.entries(points)
-      .filter(([, [px, py]]) => {
-        const hit = document.elementFromPoint(px, py);
-        return !(hit && (hit === node || node.contains(hit)));
-      })
-      .map(([edge]) => edge);
+    const extent = (step) => {
+      let before = 0;
+      while (before < 60 && step(-(before + 1))) before += 1;
+      let after = 0;
+      while (after < 60 && step(after + 1)) after += 1;
+      return before + after + 1;
+    };
+    const hitWidth = extent((offset) => reaches(x + offset, y));
+    const hitHeight = extent((offset) => reaches(x, y + offset));
     return {
-      misses,
+      misses: [
+        ...(hitWidth < size ? ['width'] : []),
+        ...(hitHeight < size ? ['height'] : []),
+      ],
       width: Math.round(rect.width),
       height: Math.round(rect.height),
+      hitWidth,
+      hitHeight,
     };
   }, TARGET);
 }
@@ -469,18 +474,18 @@ for (const [name, device] of Object.entries(touchDevices)) {
     // The box link's target never covers the species link.
     report['Overview species'] = await speciesLink.evaluate((node) => {
       const rect = node.getBoundingClientRect();
-      const points = [
-        [rect.left + rect.width / 2, rect.top + 1],
-        [rect.left + 2, rect.top + rect.height / 2],
-        [rect.left + rect.width / 2, rect.top + rect.height / 2],
-      ];
+      const boxLink = node
+        .closest('.overview-box-identity')
+        .querySelector('.inventory-box-link');
+      const misses = [];
+      for (let y = Math.ceil(rect.top); y < rect.bottom; y += 1)
+        for (let x = Math.ceil(rect.left); x < rect.right; x += 2) {
+          const hit = document.elementFromPoint(x, y);
+          if (hit && (hit === boxLink || boxLink.contains(hit)))
+            misses.push(`${x},${y}`);
+        }
       return {
-        misses: points
-          .filter(([x, y]) => {
-            const hit = document.elementFromPoint(x, y);
-            return !(hit && (hit === node || node.contains(hit)));
-          })
-          .map(([x, y]) => `${Math.round(x)},${Math.round(y)}`),
+        misses: misses.slice(0, 5),
         width: Math.round(rect.width),
         height: Math.round(rect.height),
       };
@@ -637,9 +642,9 @@ test('desktop: the record form and targets look as before', async () => {
       .getByRole('button', { name: 'Fermer' }),
   );
   await page.keyboard.press('Escape');
-  // Desktop keeps the pointer's own size: no larger hit area.
   const tab = await hitTargets(page.getByRole('tab').first());
-  assert.deepEqual(tab.misses.sort(), ['bottom', 'top']);
+  // Desktop keeps the pointer's own size: no 44 px touch area.
+  assert.ok(tab.hitHeight < TARGET, JSON.stringify(tab));
   await page.goto(new URL('/overview', base).href);
   const card = page.locator('.overview-box-summary').first();
   await card.waitFor();
@@ -649,7 +654,7 @@ test('desktop: the record form and targets look as before', async () => {
   const overviewHit = await hitTargets(
     card.locator('.overview-box-identity > a').first(),
   );
-  assert.deepEqual(overviewHit.misses.sort(), ['bottom', 'top']);
+  assert.ok(overviewHit.hitHeight < TARGET, JSON.stringify(overviewHit));
   // Measured on main before this change.
   assert.deepEqual(sizes, {
     more: [75, 21],

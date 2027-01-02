@@ -355,4 +355,27 @@
   :where(.root) :global(.page-heading.overview-heading h1) {
     margin: 0;
   }
+
+  @media (pointer: coarse) {
+    /* The box code gets a 44 px touch area at its drawn size; the gap keeps
+       that area clear of the species link below it. */
+    :where(.root) :global(.overview-box-summary .overview-box-identity) {
+      row-gap: var(--space-5);
+    }
+
+    :where(.root) :global(.overview-box-identity > .inventory-box-link) {
+      position: relative;
+    }
+
+    :where(.root) :global(.overview-box-identity > .inventory-box-link)::after {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      inline-size: 100%;
+      block-size: var(--control-height-base);
+      min-inline-size: var(--control-height-base);
+      content: "";
+      transform: translate(-50%, -50%);
+    }
+  }
 }
