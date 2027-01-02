@@ -276,6 +276,49 @@ async function hitTargets(locator) {
   }, TARGET);
 }
 
+/**
+ * The area of the Overview card where a touch reaches the box code, against
+ * the code, its card and the card's 4 px identity gap.
+ */
+async function overviewBoxZone(card, boxLink) {
+  await scrollToCenter(boxLink);
+  return boxLink.evaluate((node) => {
+    const link = node.getBoundingClientRect();
+    const card = node.closest('.overview-box-summary').getBoundingClientRect();
+    const identity = node.closest('.overview-box-identity');
+    const species = identity
+      .querySelector('.box-species-name')
+      .getBoundingClientRect();
+    let top = Infinity;
+    let bottom = -Infinity;
+    let left = Infinity;
+    let right = -Infinity;
+    for (let y = Math.floor(link.top) - 30; y <= link.bottom + 30; y += 1)
+      for (let x = Math.floor(link.left) - 30; x <= link.right + 30; x += 1) {
+        const hit = document.elementFromPoint(x, y);
+        if (!(hit && (hit === node || node.contains(hit)))) continue;
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y + 1);
+        left = Math.min(left, x);
+        right = Math.max(right, x + 1);
+      }
+    const misses = [];
+    if (getComputedStyle(identity).rowGap !== '4px') misses.push('gap');
+    if (!(top < link.top - 4)) misses.push('not above');
+    if (!(left < link.left - 4)) misses.push('not left');
+    if (!(right > link.right + 4)) misses.push('not right');
+    if (bottom > Math.ceil(species.top)) misses.push('reaches the species');
+    if (top < card.top || left < card.left || right > card.right)
+      misses.push('outside its card');
+    return {
+      misses,
+      link: [link.left, link.top, link.right, link.bottom].map(Math.round),
+      zone: [left, top, right, bottom],
+      hitHeight: bottom - top,
+    };
+  });
+}
+
 before(async () => {
   workspace = await mkdtemp(join(tmpdir(), 'polypbase-tablet-record-qa-'));
   const dist = join(workspace, 'dist');
@@ -482,7 +525,28 @@ for (const [name, device] of Object.entries(touchDevices)) {
     await card.waitFor();
     const boxLink = card.locator('.overview-box-identity > a').first();
     const speciesLink = card.locator('.box-species-name').first();
-    report['Overview box'] = await hitTargets(boxLink);
+    // The box code keeps main's 4 px gap; its touch area grows only into
+    // the card's free space, never down to the species link.
+    report['Overview box'] = await overviewBoxZone(card, boxLink);
+    // Below desktop width a mouse gets the same layout, so the touch card
+    // must keep its height. At 1024 px a mouse gets the desktop layout
+    // instead, and the 4 px gap check above covers the card.
+    if (device.viewport.width < 1024) {
+      const mouse = await signIn(users.lab, { viewport: device.viewport });
+      await mouse.goto(new URL('/overview', base).href);
+      const mouseCard = mouse.locator('.overview-box-summary').first();
+      await mouseCard.waitFor();
+      const [touchHeight, mouseHeight] = await Promise.all([
+        card.evaluate((node) => node.getBoundingClientRect().height),
+        mouseCard.evaluate((node) => node.getBoundingClientRect().height),
+      ]);
+      report['Overview card height'] = {
+        misses: Math.abs(touchHeight - mouseHeight) < 0.5 ? [] : ['height'],
+        touchHeight,
+        mouseHeight,
+      };
+      await mouse.context().close();
+    }
     // The box link's target never covers the species link.
     report['Overview species'] = await speciesLink.evaluate((node) => {
       const rect = node.getBoundingClientRect();

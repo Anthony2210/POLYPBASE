@@ -240,10 +240,14 @@ decision). None of this changes a server rule, and desktop keeps its form.
 - **Touch areas.** On coarse pointers a centred pseudo-element gives 44 px
   touch areas, at the drawn size, to the count shortcuts (the salinity "+20"
   and "+33" still add), "Voir plus" and its bubble's close button
-  (`TextPopover`, so every bubble's close button), the box page tabs and the
-  Overview box code. On Overview the box code and the species link sit 20 px
-  apart on coarse pointers so the box code's area stops above the species
-  link. Fine pointers keep their sizes.
+  (`TextPopover`, so every bubble's close button) and the box page tabs.
+  Fine pointers keep their sizes.
+- **Overview box code.** The box code keeps its 4 px gap above the species
+  link and the card keeps its height on every pointer. On coarse pointers
+  its touch area grows only into the card header's free space: up to the
+  header's top edge, left into its padding and right short of the location
+  column, never down to the species link or out of its card. It stays under
+  44 px high, which is accepted for this card.
 
 `node --test scripts/qa-tablet-record-browser.mjs` from `frontend/` checks
 these points with real touch input; see [development and

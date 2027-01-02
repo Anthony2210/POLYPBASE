@@ -357,25 +357,19 @@
   }
 
   @media (pointer: coarse) {
-    /* The box code gets a 44 px touch area at its drawn size; the gap keeps
-       that area clear of the species link below it. */
-    :where(.root) :global(.overview-box-summary .overview-box-identity) {
-      row-gap: var(--space-5);
-    }
-
+    /* The box code's touch area grows only into the free space of its card
+       header: up to the header's top edge, left into its padding and right
+       short of the location column, never down towards the species link
+       4 px below. It stays under 44 px high, as accepted for this card. */
     :where(.root) :global(.overview-box-identity > .inventory-box-link) {
       position: relative;
     }
 
     :where(.root) :global(.overview-box-identity > .inventory-box-link)::after {
       position: absolute;
-      inset-block-start: 50%;
-      inset-inline-start: 50%;
-      inline-size: 100%;
-      block-size: var(--control-height-base);
-      min-inline-size: var(--control-height-base);
+      inset-block: calc(-1 * var(--space-2)) 0;
+      inset-inline: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
       content: "";
-      transform: translate(-50%, -50%);
     }
   }
 }
