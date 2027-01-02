@@ -1,5 +1,6 @@
 @layer components {
   .identity {
+    position: relative;
     display: grid;
     justify-items: start;
     min-inline-size: 0;
@@ -9,7 +10,7 @@
     display: inline-flex;
     align-items: center;
     max-inline-size: 100%;
-    min-block-size: var(--space-6);
+
     line-height: var(--line-height-compact-relaxed);
   }
 
@@ -17,6 +18,7 @@
     color: var(--color-muted);
     font-size: var(--font-size-ui-078);
     font-style: italic;
+    line-height: var(--line-height-compact-relaxed);
   }
 
   .polyps,
@@ -42,9 +44,12 @@
 
 @layer responsive {
   @media (any-pointer: coarse) {
-    .code {
-      min-block-size: var(--touch-target);
-      min-inline-size: min(100%, var(--touch-target));
+    .code::after {
+      /* Use the identity and its row padding, without reaching another row or cell. */
+      position: absolute;
+      inset-block: calc(-1 * var(--space-2));
+      inset-inline: 0;
+      content: "";
     }
   }
 }

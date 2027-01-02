@@ -560,20 +560,25 @@ async function captureDevice(browser, origin, directory, device) {
   return files;
 }
 
-async function verifyBoxList(browser, origin) {
+async function verifyBoxList(browser, origin, directory) {
   const viewports = [
     { width: 390, height: 844 },
+    { width: 468, height: 844 },
     { width: 768, height: 600 },
     { width: 1024, height: 800 },
     { width: 1440, height: 1000 },
   ];
   const copy = {
-    fr: { title: 'Boîtes présentes', polyps: 'Polypes' },
-    ja: { title: 'この設置場所にある容器', polyps: 'ポリプ' },
+    fr: { title: 'Boîtes présentes', polyps: 'Polypes', sortBy: 'Trier par' },
+    ja: {
+      title: 'この設置場所にある容器',
+      polyps: 'ポリプ',
+      sortBy: '並べ替え',
+    },
   };
   for (const language of Object.keys(copy)) {
     for (const viewport of viewports) {
-      const phone = viewport.width === 390;
+      const phone = viewport.width <= 468;
       const hasTouch = viewport.width <= 1024;
       const context = await browser.newContext({
         viewport,
@@ -622,14 +627,8 @@ async function verifyBoxList(browser, origin) {
       try {
         const page = await context.newPage();
         page.setDefaultTimeout(15_000);
-        await mockRequests(
-          context,
-          page,
-          origin,
-          { grouping: 'temperature', language, stress },
-          gates,
-          diagnostics,
-        );
+        const state = { grouping: 'temperature', language, stress };
+        await mockRequests(context, page, origin, state, gates, diagnostics);
         const url = `${origin}/zones/31/boxes`;
         if (viewport.width === 1440 && language === 'fr') {
           const failBoxes = gates.hold('/api/boxes/');
@@ -663,7 +662,7 @@ async function verifyBoxList(browser, origin) {
           const nodes = [
             root,
             ...root.querySelectorAll(
-              'h1, [role="table"], [role="row"], [role="rowheader"], [role="cell"], [role="columnheader"], [role="rowheader"] a',
+              'h1, [role="table"], [role="row"]:not(.sr-only), [role="rowheader"], [role="cell"], [role="row"]:not(.sr-only) [role="columnheader"], [role="rowheader"] a',
             ),
           ];
           return nodes
@@ -680,9 +679,42 @@ async function verifyBoxList(browser, origin) {
           exact: true,
         });
         const code = table.getByRole('link', { name: boxes[0].global_code });
+        await code.scrollIntoViewIfNeeded();
+        const identity = await code.evaluate((link, touch) => {
+          const bounds = link.getBoundingClientRect();
+          const species = link.nextElementSibling.getBoundingClientRect();
+          const x = bounds.left + Math.min(bounds.width / 2, 22);
+          const touchPoints = [bounds.top - 6, species.bottom + 5];
+          return {
+            gap: species.top - bounds.bottom,
+            height: species.bottom - bounds.top + 11,
+            hit:
+              !touch ||
+              touchPoints.every(
+                (y) => document.elementFromPoint(x, y)?.closest('a') === link,
+              ),
+          };
+        }, hasTouch);
+        assert(identity.gap <= 2, 'Code and species stay together');
         if (hasTouch) {
+          assert(
+            identity.hit && identity.height >= 44,
+            'The touch target includes the identity and its padding',
+          );
+        }
+        if (phone) {
+          const select = page.getByRole('combobox', {
+            name: copy[language].sortBy,
+          });
+          assert.equal(await select.inputValue(), 'species');
+          assert.equal(await table.getByRole('button').count(), 0);
+          assert(
+            (await select.boundingBox()).height >= 44,
+            'Select touch target',
+          );
+          await select.selectOption('polyps');
+        } else if (hasTouch) {
           assert((await sort.boundingBox()).height >= 44, 'Sort touch target');
-          assert((await code.boundingBox()).height >= 44, 'Box touch target');
           await sort.tap();
         } else {
           await table.getByRole('button').first().focus();
@@ -709,7 +741,19 @@ async function verifyBoxList(browser, origin) {
             .count(),
           1,
         );
-        await sort.press('Space');
+        if (phone) {
+          const reverse = page.getByRole('button', {
+            name:
+              language === 'fr'
+                ? 'Passer au tri croissant'
+                : '昇順に切り替える',
+          });
+          assert(
+            (await reverse.boundingBox()).height >= 44,
+            'Reverse touch target',
+          );
+          await reverse.tap();
+        } else await sort.press('Space');
         assert.equal(
           await rows.nth(1).getByRole('link').textContent(),
           boxes[0].global_code,
@@ -718,6 +762,14 @@ async function verifyBoxList(browser, origin) {
           await rows.last().getByRole('link').textContent(),
           boxes[2].global_code,
         );
+        state.stress = undefined;
+        await page.goto(url);
+        await table.getByRole('link', { name: boxes[0].global_code }).waitFor();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await page.screenshot({
+          path: join(directory, `${language}-${viewport.width}-box-list.png`),
+          animations: 'disabled',
+        });
         if (viewport.width === 1440) {
           await page.goto(`${origin}/zones/32/boxes`);
           await page.locator('.zone-page [role="status"]').waitFor();
@@ -764,7 +816,7 @@ async function captureProject(
     for (const device of Object.keys(devices)) {
       files.push(...(await captureDevice(browser, origin, directory, device)));
     }
-    if (verify) await verifyBoxList(browser, origin);
+    if (verify) await verifyBoxList(browser, origin, directory);
     return files;
   } finally {
     await server.close();

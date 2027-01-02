@@ -277,6 +277,12 @@
     margin-block-start: 0;
   }
 
+  .header[data-fields-placement="aside"] .speciesLine {
+    margin-block: var(--space-half) 0;
+    margin-inline: 0;
+    color: var(--color-muted);
+  }
+
   .header[data-layout="phone"] .label {
     font-size: var(--font-size-ui-075);
   }

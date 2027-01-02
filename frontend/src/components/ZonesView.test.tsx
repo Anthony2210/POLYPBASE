@@ -279,6 +279,45 @@ it('offers Code and Species and can reverse either with the keyboard', async () 
   expect(codes()).toEqual(['C-1', 'B-10', 'B-2', 'A-1']);
 });
 
+it('sorts phone cards with one select and a keyboard-accessible reverse control', async () => {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    media,
+    matches: media.includes('max-width: 759px'),
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  const user = userEvent.setup();
+  renderPage();
+  const select = screen.getByRole<HTMLSelectElement>('combobox', {
+    name: t('commonSortBy'),
+  });
+  expect(select.value).toBe('species');
+  expect(
+    screen.getAllByRole('option').map((option) => option.textContent),
+  ).toEqual([
+    t('speciesDetailCode'),
+    t('commonSpecies'),
+    t('polyps'),
+    t('ephyraeFull'),
+    t('zoneCurrentStaySince'),
+    t('commonLatestRecord'),
+  ]);
+  expect(within(screen.getByRole('table')).queryByRole('button')).toBeNull();
+  await user.selectOptions(select, 'ephyrae');
+  expect(codes()).toEqual(['A-1', 'B-10', 'B-2', 'C-1']);
+  await user.tab();
+  const reverse = screen.getByRole('button', {
+    name: t('commonSortSwitchAscending'),
+  });
+  expect(document.activeElement).toBe(reverse);
+  await user.keyboard('{Enter}');
+  expect(codes()).toEqual(['B-10', 'A-1', 'B-2', 'C-1']);
+  expect(reverse.getAttribute('aria-label')).toBe(
+    t('commonSortSwitchDescending'),
+  );
+  expect(select.value).toBe('ephyrae');
+});
+
 it('opens a lazy preview on hover and follows the box on click', async () => {
   const user = userEvent.setup();
   const { onOpenBox } = renderPage();
