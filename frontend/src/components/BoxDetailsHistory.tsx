@@ -84,6 +84,7 @@ export default function BoxDetailsHistory({
   missedWeeks,
   onAddMissedRecord,
   onSelectBox,
+  filterAction,
 }: {
   history: BoxHistoryState;
   incoming?: readonly IncomingSubculture[];
@@ -102,6 +103,8 @@ export default function BoxDetailsHistory({
   missedWeeks?: readonly MissingWeek[];
   onAddMissedRecord?: AddMissedRecord;
   onSelectBox: OpenBox;
+  /** Shown at the right of the filter header, even while loading or empty. */
+  filterAction?: ReactNode;
 }) {
   const t = useMemo(() => createTranslator(language), [language]);
   const salinityFormat = useMemo(
@@ -217,6 +220,7 @@ export default function BoxDetailsHistory({
         shown={visible.length}
         total={rows.length}
         showingLabel={t('zonesShowing')}
+        action={filterAction}
         fieldsClassName={styles.fields}
       >
         <label className={styles.search}>

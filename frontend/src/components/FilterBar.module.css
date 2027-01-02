@@ -64,6 +64,21 @@
     cursor: not-allowed;
   }
 
+  /* With an action: title and count, then the reset, then the action at the
+     right end, on the header's single row. */
+  .header[data-action] {
+    display: grid;
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-1);
+  }
+
+  .header > .action {
+    display: flex;
+    align-items: center;
+  }
+
   .fields {
     display: flex;
     flex-wrap: wrap;
@@ -87,6 +102,27 @@
 }
 
 @layer responsive {
+  /* Too narrow for all of it, the title, the count and the action keep the
+     first row and the reset takes its own. */
+  @container filter-bar (width < 30rem) {
+    .header[data-action] {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .header[data-action] > :first-child {
+      grid-area: 1 / 1;
+    }
+
+    .header[data-action] > .action {
+      grid-area: 1 / 2;
+    }
+
+    .header[data-action] > button {
+      grid-area: 2 / 1 / 3 / 3;
+      justify-self: start;
+    }
+  }
+
   @media (pointer: coarse) {
     .header button::after {
       content: "";

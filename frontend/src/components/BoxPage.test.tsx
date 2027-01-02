@@ -3596,11 +3596,14 @@ describe('BoxPage missed entries', () => {
         await screen.findByRole('tab', { name: t('analysisTabDetails') }),
       );
       expect(gapRows()).toHaveLength(2);
-      // On the tab line, outside the tablist, with a menu of both kinds.
+      // In the filter header, after the count, with a menu of both kinds.
       const add = screen.getByRole('button', { name: t('missedEntryAdd') });
       expect(add.textContent).toBe(t('missedWeekAdd'));
       expect(add.closest('[role="tablist"]')).toBeNull();
-      expect(add.closest('[role="tabpanel"]')).toBeNull();
+      const filters = screen.getByRole('region', {
+        name: t('overviewRefineList'),
+      });
+      expect(add.closest('header')?.parentElement).toBe(filters);
       await userEvent.click(add);
       expect(
         screen.getAllByRole('menuitem').map((item) => item.textContent),
@@ -3611,6 +3614,50 @@ describe('BoxPage missed entries', () => {
       expect(
         screen.getByRole('dialog', { name: t('missedMovementTitle') }),
       ).toBeTruthy();
+    } finally {
+      restore();
+      layout = 'tablet';
+    }
+  });
+
+  it('opens the add menu from the keyboard and returns focus to it', async () => {
+    layout = 'desktop';
+    const restore = spyHooks(answer);
+    try {
+      await renderBoxPageView({
+        box: detail(true),
+        profile: withRole('admin'),
+        onInsertMovement: vi.fn(),
+      });
+      await userEvent.click(
+        await screen.findByRole('tab', { name: t('analysisTabDetails') }),
+      );
+      const add = screen.getByRole('button', { name: t('missedEntryAdd') });
+      add.focus();
+      await userEvent.keyboard('{Enter}');
+      expect(document.activeElement).toBe(
+        screen.getByRole('menuitem', { name: t('missedEntryRecord') }),
+      );
+      await userEvent.keyboard('{ArrowDown}');
+      expect(document.activeElement).toBe(
+        screen.getByRole('menuitem', { name: t('missedEntryMove') }),
+      );
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(document.activeElement).toBe(add);
+      // A dialog opened from the menu gives the focus back when it closes.
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard('{Enter}');
+      expect(
+        screen.getByRole('dialog', { name: t('missedRecordTitle') }),
+      ).toBeTruthy();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: t('missedRecordTitle') }),
+        ).toBeNull(),
+      );
+      await waitFor(() => expect(document.activeElement).toBe(add));
     } finally {
       restore();
       layout = 'tablet';
@@ -3633,15 +3680,16 @@ describe('BoxPage missed entries', () => {
       expect(
         screen.queryByRole('button', { name: t('missedEntryAdd') }),
       ).toBeNull();
-      await userEvent.click(
-        screen.getByRole('button', { name: t('missedRecordTitle') }),
-      );
+      const add = screen.getByRole('button', { name: t('missedRecordTitle') });
+      await userEvent.click(add);
       expect(screen.queryByRole('menu')).toBeNull();
       const dialog = screen.getByRole('dialog', {
         name: t('missedRecordTitle'),
       });
       const date = within(dialog).getByLabelText(t('commonDate'));
       expect(date.getAttribute('min')).toBe('2026-12-21');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(document.activeElement).toBe(add));
     } finally {
       restore();
     }

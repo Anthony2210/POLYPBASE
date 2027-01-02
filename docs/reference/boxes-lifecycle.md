@@ -275,9 +275,9 @@ des semaines …" sentence. Row order, the year filter and search are unchanged
 missing weeks' alike, never widen the Date column: past its width they wrap
 between their two dates. The chart, exports and Emplacements are unchanged.
 
-"Ajouter" with a plus sits on the box page's tab line, at the right and outside
-the tablist, only while the Details tab is shown. Its menu offers "Relevé
-oublié" when a week can be filled and "Déplacement oublié" when
+"Ajouter" with a plus sits at the right end of the Details tab's "Rechercher
+et filtrer" header, on the row of the title and the count. Its menu offers
+"Relevé oublié" when a week can be filled and "Déplacement oublié" when
 `can_insert_movement` is true on desktop. With one choice it opens that dialog
 directly and its accessible name says which ("Ajouter un relevé", "Ajouter un
 déplacement"); with none it is absent. It appears with the missing weeks

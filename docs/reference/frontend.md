@@ -165,8 +165,8 @@ The "Dernier relevé" card above the record form follows the approved one-row de
 
 ## Box page: missed records and movements
 
-The Details tab places the server's missing weeks among the rows, and the tab
-line offers "Ajouter" while it is shown (December 31, 2026; rules in
+The Details tab places the server's missing weeks among the rows, and its
+filter header offers "Ajouter" (January 2, 2027; rules in
 [adding a missed record or movement](boxes-lifecycle.md#adding-a-missed-record-or-movement)).
 
 - **Data.** `useMissingMeasurementWeeks` reads
@@ -189,12 +189,20 @@ line offers "Ajouter" while it is shown (December 31, 2026; rules in
   (`historyEstimatedDate`) after "Déplacement" on every layout. `DayRange`
   (`.range`, `contain: inline-size`) keeps every day range, gaps included,
   out of the Date column's intrinsic width and wraps only between its dates.
-- **Button.** `BoxInsights` renders it after the tablist, in the same tab
-  line (`.tabBar` size container, `.tabLine`), as a `secondary-button` at
-  `--control-height-base` with the `plus` icon and "Ajouter". One choice opens
-  its dialog and takes the dialog title as accessible name; two use
-  `RowActionMenu` ("Ajouter un oubli"), "Relevé oublié" then "Déplacement
-  oublié". Under 32rem of tab line it moves just under the tabs, at the right.
+- **Button.** `BoxInsights` passes it to `BoxDetailsHistory`, which gives it
+  to the `action` slot of `FilterBar`: at the right end of the "Rechercher et
+  filtrer" header, on the row of the title and the count, in the header's
+  small underlined text style with the `plus` icon. The card shows while the
+  history loads, fails, or is empty, so the button stays reachable. The tab
+  line holds only the tabs and never moves between tabs. On touch screens the
+  header's 44 px `::after` target applies. One choice opens its dialog and
+  takes the dialog title as accessible name; two use `RowActionMenu`
+  ("Ajouter un oubli"), "Relevé oublié" then "Déplacement oublié".
+- **`FilterBar` action slot.** With `action`, the header (`data-action`) is a
+  grid: title and count, then "Réinitialiser" when shown, then the action.
+  Under 30rem of card, the title, count and action keep the first row and
+  "Réinitialiser" takes a second one. Without `action` the header is
+  unchanged.
 - **Dialogs.** `MissedRecordDialog` and `MissedMovementDialog` reuse the box
   dialog classes with `MissedEntryDialog.module.css` and
   `--dialog-width-missed-entry` (520 px); under 22rem the fields stack. The

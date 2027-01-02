@@ -141,9 +141,6 @@ export default function BoxInsights({
     lineage: labels.lineageTab,
     modifications: translator('auditJournalTitle'),
   };
-  // Adding a missed entry belongs to the Details list, so it shows with it.
-  const addKinds =
-    effectiveActiveTab === 'details' ? (missedEntryKinds ?? []) : [];
   const id = useId();
   const moveFocusToChartRef = useRef(false);
   moveFocusToChartRef.current =
@@ -204,40 +201,27 @@ export default function BoxInsights({
 
   return (
     <div className={`box-insights ${navStyles.workspace} ${styles.root}`}>
-      <div className={styles.tabBar}>
-        <div className={styles.tabLine}>
-          <div
-            className={`${navStyles.links} ${styles.tabs}`}
-            role="tablist"
-            aria-label={labels.chartTitle}
+      <div
+        className={navStyles.links}
+        role="tablist"
+        aria-label={labels.chartTitle}
+      >
+        {visibleTabs.map((tab, index) => (
+          <button
+            key={tab}
+            id={`${id}-${tab}-tab`}
+            className={navStyles.link}
+            role="tab"
+            type="button"
+            aria-controls={`${id}-${tab}-panel`}
+            aria-selected={effectiveActiveTab === tab}
+            tabIndex={effectiveActiveTab === tab ? 0 : -1}
+            onClick={() => selectTab(tab)}
+            onKeyDown={(event) => navigateTabs(event, index)}
           >
-            {visibleTabs.map((tab, index) => (
-              <button
-                key={tab}
-                id={`${id}-${tab}-tab`}
-                className={navStyles.link}
-                role="tab"
-                type="button"
-                aria-controls={`${id}-${tab}-panel`}
-                aria-selected={effectiveActiveTab === tab}
-                tabIndex={effectiveActiveTab === tab ? 0 : -1}
-                onClick={() => selectTab(tab)}
-                onKeyDown={(event) => navigateTabs(event, index)}
-              >
-                {labelsByTab[tab]}
-              </button>
-            ))}
-          </div>
-          {addKinds.length && onAddMissedEntry ? (
-            <div className={styles.tabAction}>
-              <MissedEntryAdd
-                kinds={addKinds}
-                onAdd={onAddMissedEntry}
-                t={translator}
-              />
-            </div>
-          ) : null}
-        </div>
+            {labelsByTab[tab]}
+          </button>
+        ))}
       </div>
       {visibleTabs
         .filter((tab) => tab !== effectiveActiveTab)
@@ -297,6 +281,15 @@ export default function BoxInsights({
             missedWeeks={missedWeeks}
             onAddMissedRecord={onAddMissedRecord}
             onSelectBox={onSelectBox}
+            filterAction={
+              missedEntryKinds?.length && onAddMissedEntry ? (
+                <MissedEntryAdd
+                  kinds={missedEntryKinds}
+                  onAdd={onAddMissedEntry}
+                  t={translator}
+                />
+              ) : undefined
+            }
           />
         </div>
       ) : null}
@@ -379,8 +372,8 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * "Ajouter" on the tab line: one possible kind opens its dialog directly and
- * names it; two open a menu. It sits outside the tablist.
+ * "Ajouter" in the Details filter header: one possible kind opens its dialog
+ * directly and names it; two open a menu.
  */
 function MissedEntryAdd({
   kinds,
@@ -392,13 +385,14 @@ function MissedEntryAdd({
   t: Translator;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
+  // The filter header styles its buttons as small text actions.
   const content = (
-    <>
-      <PolypbaseIcon name="plus" size={16} />
+    <span className="button-icon-label">
+      <PolypbaseIcon name="plus" size={15} />
       {t('missedWeekAdd')}
-    </>
+    </span>
   );
-  const className = `secondary-button button-icon-label ${styles.addButton}`;
+  const className = styles.addButton;
   if (kinds.length === 1) {
     const [kind] = kinds;
     return (
