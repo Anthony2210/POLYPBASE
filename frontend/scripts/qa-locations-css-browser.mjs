@@ -16,6 +16,7 @@ import { parseArgs, promisify } from 'node:util';
 import { chromium } from 'playwright';
 import { build, preview } from 'vite';
 import { emptyProfilePhotoResponse } from './fixtures/profile-photo.mjs';
+import { verifyLocationEntryMenu } from './qa-location-entry-menu.mjs';
 import { comparePixels } from './visual-pixels.mjs';
 
 const frontend = fileURLToPath(new URL('../', import.meta.url));
@@ -195,14 +196,14 @@ const devices = {
   phone: { width: 390, height: 844 },
 };
 
-function profileFor(grouping) {
+function profileFor(grouping, language = 'en', role = 'lab_technician') {
   return {
     id: 1,
     email: 'locations@example.test',
     first_name: '',
     last_name: '',
     is_superuser: false,
-    interface_language: 'en',
+    interface_language: language,
     locations_grouping: grouping,
     active_organization: org,
     organizations: [org],
@@ -210,8 +211,8 @@ function profileFor(grouping) {
     memberships: [
       {
         organization: org,
-        role: 'lab_technician',
-        role_label: 'Technician',
+        role,
+        role_label: role === 'viewer' ? 'Viewer' : 'Technician',
         is_responsable: false,
       },
     ],
@@ -331,9 +332,19 @@ async function mockRequests(context, page, origin, state, gates, diagnostics) {
       /^\/api\/boxes\/\d+\/access\/$/.test(path)
     )
       return json({});
+    const write = /^\/api\/thermal-zones\/31\/(temperature|salinity)\/$/.exec(
+      path,
+    );
+    if (request.method() === 'POST' && write && state.writes) {
+      if (request.headers()['x-organization-id'] !== String(org.id))
+        return reject();
+      state.writes.push({ kind: write[1], payload: request.postDataJSON() });
+      return json(zones[0]);
+    }
     if (request.method() !== 'GET') return reject();
     if (path === '/api/auth/session/') return json({ demo_mode: false });
-    if (path === '/api/profile/') return json(profileFor(state.grouping));
+    if (path === '/api/profile/')
+      return json(profileFor(state.grouping, state.language, state.role));
     const photo = emptyProfilePhotoResponse(route, path);
     if (photo) return photo;
     if (request.headers()['x-organization-id'] !== String(org.id))
@@ -345,17 +356,23 @@ async function mockRequests(context, page, origin, state, gates, diagnostics) {
     }
     const zoneMatch = path.match(/^\/api\/thermal-zones\/(\d+)\//);
     const zoneId = zoneMatch ? Number(zoneMatch[1]) : null;
-    if (path === '/api/thermal-zones/') return json(pageOf(zones));
+    if (path === '/api/thermal-zones/')
+      return json(
+        pageOf(state.stress ? [state.stress.zone, ...zones.slice(1)] : zones),
+      );
     if (path === '/api/location-blocks/') return json(pageOf(blocks));
     if (path === '/api/boxes/' && url.searchParams.get('view') === 'occupancy')
       return json({ 31: { active: 3, total: 3 } });
-    if (path === '/api/boxes/') return json(pageOf(boxes));
+    if (path === '/api/boxes/')
+      return json(pageOf(state.stress?.boxes ?? boxes));
     if (path === '/api/dashboard/')
       return json({ stats: {}, latest_entries: [], recent_accesses: [] });
     if (path === '/api/profile/journal/') return json(pageOf([]));
     if (zoneId && path === `/api/thermal-zones/${zoneId}/`) {
       const current = zones.find(({ id }) => id === zoneId);
-      return json(current);
+      return json(
+        zoneId === state.stress?.zone.id ? state.stress.zone : current,
+      );
     }
     if (zoneId && path.endsWith('/probe-assignments/')) {
       return json({
@@ -374,8 +391,15 @@ async function mockRequests(context, page, origin, state, gates, diagnostics) {
           })),
       });
     }
-    if (zoneId && path.endsWith('/probe-readings/'))
-      return json(probeReadings(zoneId, url.searchParams));
+    if (zoneId && path.endsWith('/probe-readings/')) {
+      const readings = probeReadings(zoneId, url.searchParams);
+      if (state.allowTemperature !== undefined)
+        readings.monitoring = {
+          ...readings.monitoring,
+          manual_entry_available: state.allowTemperature,
+        };
+      return json(readings);
+    }
     if (zoneId && path.endsWith('/history/summary/'))
       return json(summaries[zoneId]);
     if (zoneId && path.endsWith('/history/')) {
@@ -423,7 +447,7 @@ async function captureDevice(browser, origin, directory, device) {
       let previous;
       for (let attempt = 0; attempt < 6; attempt++) {
         await align();
-        const png = await page.screenshot({
+        const png = await (target ?? page).screenshot({
           animations: 'disabled',
           caret: 'hide',
         });
@@ -444,7 +468,9 @@ async function captureDevice(browser, origin, directory, device) {
     // Directory: loading, error and retry, then each grouping.
     let finish = gates.hold('locations');
     await go('/zones');
-    await page.locator('.zone-overview-shell .page-loader').waitFor();
+    await page
+      .locator('.zone-overview-shell .page-loader.is-visible')
+      .waitFor();
     await capture('directory-loading');
     finish('Synthetic locations request failed.');
     const retry = page.getByRole('button', { name: 'Retry', exact: true });
@@ -480,19 +506,39 @@ async function captureDevice(browser, origin, directory, device) {
     await recent.locator('.zone-movement-state button').click();
     await recent.locator('.zone-movement-flow-chart').waitFor();
     await settle();
+    await page.evaluate(() => window.scrollTo(0, 0));
     await capture('sheet');
-    await capture('sheet-chart', chart);
+    const entryButton = page.getByRole('button', {
+      name: 'Record',
+      exact: true,
+    });
+    if (await entryButton.isVisible()) await entryButton.click();
+    await capture('sheet-entry');
+    if (await entryButton.isVisible()) await page.keyboard.press('Escape');
+    // A shorter phone header moves the chart vertically. Compare the same chart
+    // at a common document origin so Chromium uses the same SVG raster phase.
+    await chart.evaluate((element) => {
+      const y = window.scrollY + element.getBoundingClientRect().top;
+      element.style.marginBlockStart = `${Math.ceil(y / innerHeight) * innerHeight - y}px`;
+    });
+    try {
+      await capture('sheet-chart', chart);
+    } finally {
+      await chart.evaluate((element) => {
+        element.style.marginBlockStart = '';
+      });
+    }
     await capture('sheet-movements', recent);
     await chart.locator('.zone-probe-range-button').click();
     const popover = page.locator('.zone-probe-range-popover');
     await popover.waitFor();
-    await capture('picker-open');
+    await capture('picker-open', popover);
     const [startInput, endInput] = await popover.locator('input').all();
     await startInput.fill('2026-10-14T10:00');
     await endInput.fill('2026-10-13T10:00');
     await popover.locator('button[type="submit"]').click();
     await popover.locator('.inline-error').waitFor();
-    await capture('picker-error');
+    await capture('picker-error', popover);
     await page.keyboard.press('Escape');
     await popover.waitFor({ state: 'detached' });
 
@@ -503,16 +549,19 @@ async function captureDevice(browser, origin, directory, device) {
     await settle();
     await capture('sheet-empty');
     await capture(
+      'sheet-empty-chart',
+      page.locator('.zone-probe-chart-section'),
+    );
+    await capture(
       'sheet-empty-movements',
       page.locator('.zone-recent-movements'),
     );
 
-    // Boxes by species.
+    // The box link is stable across the old directory and the new table.
     await go('/zones/31/boxes');
-    await page.locator('.zone-directory-box-row').first().waitFor();
+    await page.getByRole('link', { name: boxes[0].global_code }).waitFor();
     await settle();
     await capture('boxes');
-    await capture('boxes-rows', page.locator('.zone-species-directory'));
 
     // Movement history: loading, error, both directions, empty.
     finish = gates.hold('history');
@@ -552,7 +601,253 @@ async function captureDevice(browser, origin, directory, device) {
   return files;
 }
 
-async function captureProject(browser, root, outDir, directory) {
+async function verifyBoxList(browser, origin, directory) {
+  const viewports = [
+    { width: 390, height: 844 },
+    { width: 468, height: 844 },
+    { width: 768, height: 600 },
+    { width: 1024, height: 800 },
+    { width: 1440, height: 1000 },
+  ];
+  const copy = {
+    fr: { title: 'Boîtes présentes', polyps: 'Polypes', sortBy: 'Trier par' },
+    ja: {
+      title: 'この設置場所にある容器',
+      polyps: 'ポリプ',
+      sortBy: '並べ替え',
+    },
+  };
+  for (const language of Object.keys(copy)) {
+    for (const viewport of viewports) {
+      const phone = viewport.width <= 468;
+      const hasTouch = viewport.width <= 1024;
+      const context = await browser.newContext({
+        viewport,
+        hasTouch,
+        isMobile: phone,
+        locale: language,
+        timezoneId: 'Europe/Paris',
+        serviceWorkers: 'block',
+      });
+      const diagnostics = [];
+      const gates = responseGates();
+      const title =
+        language === 'ja'
+          ? '合成標本を保管する非常に長い設置場所の名称'.repeat(4)
+          : 'Armoire de contrôle des spécimens synthétiques '
+              .repeat(4)
+              .trimEnd();
+      const stress = {
+        zone: { ...zones[0], name: title },
+        boxes: [
+          boxes[0],
+          {
+            ...boxes[1],
+            global_code: 'QA-LOC-LONG-CODE-'.repeat(4),
+            species: {
+              ...boxes[1].species,
+              scientific_name:
+                language === 'ja'
+                  ? '合成標本の非常に長い種名'.repeat(5)
+                  : 'Synthetica '.concat('Longunbrokensyntheticname'.repeat(4)),
+            },
+            current_polyp_state: { polyp_count: 2147483647 },
+            latest_measurement: {
+              ...boxes[1].latest_measurement,
+              ephyrae_count: 2147483647,
+            },
+          },
+          {
+            ...boxes[2],
+            current_polyp_state: { polyp_count: null },
+            latest_measurement: null,
+            current_location_started_at: null,
+          },
+        ],
+      };
+      try {
+        const page = await context.newPage();
+        page.setDefaultTimeout(15_000);
+        await page.clock.setFixedTime(new Date(now));
+        const state = { grouping: 'temperature', language, stress };
+        await mockRequests(context, page, origin, state, gates, diagnostics);
+        const url = `${origin}/zones/31/boxes`;
+        if (viewport.width === 1440 && language === 'fr') {
+          const failBoxes = gates.hold('/api/boxes/');
+          await page.goto(url, { waitUntil: 'commit' });
+          await page.locator('.zone-page .page-loader.is-visible').waitFor();
+          failBoxes('Synthetic Box list request failed.');
+          const retry = page.getByRole('button', {
+            name: 'Réessayer',
+            exact: true,
+          });
+          await retry.click();
+        } else {
+          await page.goto(url);
+        }
+        const table = page.getByRole('table', { name: copy[language].title });
+        const rows = table.getByRole('row');
+        await table
+          .getByRole('link', { name: stress.boxes[1].global_code })
+          .waitFor();
+        assert.equal(await rows.count(), 4);
+        assert.equal(await table.getByRole('columnheader').count(), 5);
+        assert.equal(
+          await table.getAttribute('data-layout'),
+          phone ? 'cards' : 'table',
+        );
+        assert.equal(
+          await page.getByRole('heading', { name: title, exact: true }).count(),
+          1,
+        );
+        const overflow = await page.locator('.zone-page').evaluate((root) => {
+          const nodes = [
+            root,
+            ...root.querySelectorAll(
+              'h1, [role="table"], [role="row"]:not(.sr-only), [role="rowheader"], [role="cell"], [role="row"]:not(.sr-only) [role="columnheader"], [role="rowheader"] a',
+            ),
+          ];
+          return nodes
+            .filter((node) => node.scrollWidth > node.clientWidth + 1)
+            .map((node) => node.textContent.slice(0, 100));
+        });
+        assert.deepEqual(
+          overflow,
+          [],
+          `Overflow in ${language} at ${viewport.width}px`,
+        );
+        const sort = table.getByRole('button', {
+          name: copy[language].polyps,
+          exact: true,
+        });
+        const code = table.getByRole('link', { name: boxes[0].global_code });
+        await code.scrollIntoViewIfNeeded();
+        const identity = await code.evaluate((link, touch) => {
+          const bounds = link.getBoundingClientRect();
+          const species = link.nextElementSibling.getBoundingClientRect();
+          const x = bounds.left + Math.min(bounds.width / 2, 22);
+          const touchPoints = [bounds.top - 6, species.bottom + 5];
+          return {
+            gap: species.top - bounds.bottom,
+            height: species.bottom - bounds.top + 11,
+            hit:
+              !touch ||
+              touchPoints.every(
+                (y) => document.elementFromPoint(x, y)?.closest('a') === link,
+              ),
+          };
+        }, hasTouch);
+        assert(identity.gap <= 2, 'Code and species stay together');
+        if (hasTouch) {
+          assert(
+            identity.hit && identity.height >= 44,
+            'The touch target includes the identity and its padding',
+          );
+        }
+        if (phone) {
+          const select = page.getByRole('combobox', {
+            name: copy[language].sortBy,
+          });
+          assert.equal(await select.inputValue(), 'species');
+          assert.equal(await table.getByRole('button').count(), 0);
+          assert(
+            (await select.boundingBox()).height >= 44,
+            'Select touch target',
+          );
+          await select.selectOption('polyps');
+        } else if (hasTouch) {
+          assert((await sort.boundingBox()).height >= 44, 'Sort touch target');
+          await sort.tap();
+        } else {
+          await table.getByRole('button').first().focus();
+          await page.keyboard.press('Tab');
+          assert(
+            await sort.evaluate((button) => {
+              const style = getComputedStyle(button);
+              return (
+                button === document.activeElement &&
+                button.matches(':focus-visible') &&
+                style.boxShadow !== 'none'
+              );
+            }),
+            'Sort focus indicator',
+          );
+          await page.keyboard.press('Space');
+        }
+        assert.equal(
+          await rows
+            .nth(1)
+            .getByRole('cell')
+            .first()
+            .getByText('2147483647', { exact: true })
+            .count(),
+          1,
+        );
+        if (phone) {
+          const reverse = page.getByRole('button', {
+            name:
+              language === 'fr'
+                ? 'Passer au tri croissant'
+                : '昇順に切り替える',
+          });
+          assert(
+            (await reverse.boundingBox()).height >= 44,
+            'Reverse touch target',
+          );
+          await reverse.tap();
+        } else await sort.press('Space');
+        assert.equal(
+          await rows.nth(1).getByRole('link').textContent(),
+          boxes[0].global_code,
+        );
+        assert.equal(
+          await rows.last().getByRole('link').textContent(),
+          boxes[2].global_code,
+        );
+        state.stress = undefined;
+        await page.goto(url);
+        await table.getByRole('link', { name: boxes[0].global_code }).waitFor();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await page.screenshot({
+          path: join(directory, `${language}-${viewport.width}-box-list.png`),
+          animations: 'disabled',
+        });
+        if (viewport.width === 1440) {
+          await page.goto(`${origin}/zones/32/boxes`);
+          await page.locator('.zone-page [role="status"]').waitFor();
+          assert.equal(await page.getByRole('table').count(), 0);
+        }
+        await verifyLocationEntryMenu({
+          page,
+          origin,
+          state,
+          gates,
+          language,
+          viewport,
+          hasTouch,
+          directory,
+        });
+      } finally {
+        gates.releaseAll();
+        await context.close();
+      }
+      assert.deepEqual(
+        diagnostics,
+        [],
+        'Unexpected browser errors or requests',
+      );
+      console.log(`Box list: ${language} ${viewport.width}px passed`);
+    }
+  }
+}
+
+async function captureProject(
+  browser,
+  root,
+  outDir,
+  directory,
+  verify = false,
+) {
   // Exercise the emitted lazy CSS chunks, not the development style injection order.
   await build({
     root,
@@ -573,6 +868,7 @@ async function captureProject(browser, root, outDir, directory) {
     for (const device of Object.keys(devices)) {
       files.push(...(await captureDevice(browser, origin, directory, device)));
     }
+    if (verify) await verifyBoxList(browser, origin, directory);
     return files;
   } finally {
     await server.close();
@@ -649,9 +945,12 @@ async function main(output, ref = 'origin/main') {
       frontend,
       join(temp, 'vite-branch'),
       after,
+      true,
     );
     assert.deepEqual(current, baseline, 'Capture lists must match');
     const decoder = await browser.newPage();
+    const changedSurfaces =
+      /^(?:desktop|tablet|phone)-(?:boxes|sheet|sheet-entry|sheet-empty)\.png$/;
     let changed = 0;
     for (const file of baseline) {
       const count = await comparePixels(
@@ -660,15 +959,17 @@ async function main(output, ref = 'origin/main') {
         join(after, file),
         join(diff, file),
       );
-      if (count) changed++;
+      if (count && !changedSurfaces.test(file)) changed++;
       console.log(`${file}: ${count} different pixels`);
     }
     assert.equal(
       changed,
       0,
-      `${changed} of ${baseline.length} captures differ; see ${diff}`,
+      `${changed} unrelated captures differ; see ${diff}`,
     );
-    console.log(`${baseline.length} exact pixel matches`);
+    console.log(
+      `${baseline.filter((file) => !changedSurfaces.test(file)).length} unrelated captures match exactly`,
+    );
   } finally {
     await browser?.close();
     await rm(temp, { recursive: true, force: true, maxRetries: 3 });

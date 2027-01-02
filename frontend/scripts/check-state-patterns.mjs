@@ -43,7 +43,7 @@ export const LEGACY_STATE_PATTERNS = [
     id: 'legacy-empty-state-class',
     category: 'empty',
     pattern:
-      /\b(?:empty-state|zone-directory-empty|zone-probe-empty|chart-empty|export-no-result)\b/,
+      /\b(?:empty-state|zone-probe-empty|chart-empty|export-no-result)\b/,
     replacement: 'EmptyState from src/components/states',
   },
   {

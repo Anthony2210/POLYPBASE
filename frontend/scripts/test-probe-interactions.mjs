@@ -216,6 +216,7 @@ const errors = { getErrorMessage: (error) => error.message };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const noop = () => null;
 const ZoneProbeChart = () => null;
+const TemperatureEntryStub = () => null;
 
 const pendingApi = () => {
   const requests = [];
@@ -353,6 +354,9 @@ function manualEntry({
     '../api/client': { ApiError, ApiResourceCancelledError },
     '../hooks/useProbeMonitoring': { default: () => capability },
     '../hooks/useIsDesktopApp': {},
+    '../hooks/useIsPhoneLayout': {},
+    './SheetHeader': {},
+    './ZoneBoxesTable': {},
     '../hooks/useLocationSheetResource': {},
     './LocationSheetHeader': {},
     './LocationSheetDialogs': { SheetDialog: SheetDialogStub },
@@ -434,18 +438,15 @@ function manualEntry({
     assignedProbes: zone.probes ?? [],
     assignmentsLoading: false,
     assignmentRevision: 0,
-    renderHeader: (action) => action,
+    renderHeader: (action) =>
+      action && React.createElement(TemperatureEntryStub, action),
     canRecordManualTemperature: writable,
     onRecordManualTemperature,
     t: (key) => copy[key],
   });
   panel.commit();
   const action = () =>
-    panel.find(
-      (node) =>
-        node.type === 'button' &&
-        node.props.children === 'Saisir une température',
-    )[0];
+    panel.find((node) => node.type === TemperatureEntryStub)[0];
   const editor = () =>
     panel.find((node) => node.type.name === 'TemperatureEntryModal')[0];
   return {
@@ -574,11 +575,11 @@ test('a zone payload without probe_monitoring is unknown, not "no connected prob
   assert.deepEqual(chartEnabled, [false]);
 });
 
-test('manual entry renders through the shared dialog and returns focus on cancel', () => {
+test('manual entry renders through the shared dialog and cancels without a write', () => {
   const { panel, modal, action, editor } = manualEntry({
     connected: false,
   });
-  action().props.onClick();
+  action().props.open();
   panel.render();
   panel.commit();
   assert.equal(action().props.disabled, true);
@@ -601,14 +602,6 @@ test('manual entry renders through the shared dialog and returns focus on cancel
   cancel.props.onClick();
   panel.render();
   assert.equal(editor(), undefined);
-  let restored = false;
-  action().ref.current = {
-    focus: ({ preventScroll }) => {
-      restored = preventScroll;
-    },
-  };
-  panel.commit();
-  assert.equal(restored, true);
   modal.unmount();
 });
 
@@ -616,14 +609,13 @@ test('manual entry submits zero, preserves the exact 409, and blocks another wri
   const detail =
     'La température de cet emplacement provient de ses sondes, qui transmettent encore des mesures récentes.';
   const writes = [];
-  const { panel, modal, action, editor, capability, ZoneProbeChart } =
-    manualEntry({
-      onRecordManualTemperature(zoneId, payload) {
-        writes.push({ zoneId, payload });
-        throw new ApiError(detail);
-      },
-    });
-  action().props.onClick();
+  const { panel, modal, action, editor, capability } = manualEntry({
+    onRecordManualTemperature(zoneId, payload) {
+      writes.push({ zoneId, payload });
+      throw new ApiError(detail);
+    },
+  });
+  action().props.open();
   panel.render();
   panel.commit();
   editor().props.onValueChange('0');
@@ -653,16 +645,6 @@ test('manual entry submits zero, preserves the exact 409, and blocks another wri
     true,
     'The action stays mounted but disabled while the status is revalidated',
   );
-  let headingFocused = false;
-  panel.find(
-    (node) => node.type === ZoneProbeChart,
-  )[0].props.headingRef.current = {
-    focus: () => {
-      headingFocused = true;
-    },
-  };
-  panel.commit();
-  assert.equal(headingFocused, true);
 });
 
 test('probe empty states have distinct FR, EN and JA copy', () => {

@@ -296,7 +296,6 @@ function rowCell(row, className) {
   return nodes[0];
 }
 
-const renderZoneRow = boxRowRenderer('ZonesView');
 const renderInventoryRow = boxRowRenderer('BoxInventoryAdminSection');
 const rowBox = {
   id: 7,
@@ -305,7 +304,6 @@ const rowBox = {
   species: { scientific_name: 'Aurelia aurita' },
   thermal_zone: null,
   inventory_created_on: '2024-01-01',
-  current_location_started_at: '2026-01-01T12:00:00Z',
   latest_measurement: {
     measured_on: '2026-02-27',
     polyp_count: 120,
@@ -320,10 +318,7 @@ const currentState = (polypCount, kind, revision) => ({
     : null,
 });
 
-function assertRowCounts(box, current, measured, ephyrae) {
-  const zone = renderZoneRow(box);
-  assert.equal(rowText(rowCell(zone, 'is-polyps')), `${current} polyps`);
-  assert.equal(rowText(rowCell(zone, 'is-ephyrae')), `${ephyrae} ephyrae`);
+function assertInventoryCounts(box, measured, ephyrae) {
   const inventory = renderInventoryRow(box);
   assert.equal(
     rowText(rowCell(inventory, 'box-inventory-cell box-inventory-counts')),
@@ -331,10 +326,10 @@ function assertRowCounts(box, current, measured, ephyrae) {
       ? 'boxInventoryNoMeasurement'
       : `${measured}polyps${ephyrae}ephyraeFull`,
   );
-  return { zone, inventory };
+  return inventory;
 }
 
-test('zone stock follows current state while inventory counts and dates follow only actual readings', () => {
+test('inventory counts and dates follow actual readings, not current stock', () => {
   const before = JSON.stringify(rowBox);
   for (const [count, kind, revision] of [
     [120, 'measurement', 1],
@@ -351,15 +346,10 @@ test('zone stock follows current state while inventory counts and dates follow o
       latest_measurement: measurement,
       current_polyp_state: currentState(count, kind, revision),
     };
-    const { zone, inventory } = assertRowCounts(
+    const inventory = assertInventoryCounts(
       box,
-      count,
       measurement.polyp_count,
       measurement.ephyrae_count,
-    );
-    assert.equal(
-      rowText(rowCell(zone, 'zone-directory-dates')),
-      `zoneCurrentStaySince2026-01-01T12:00:00ZlatestReadingDate${measurement.measured_on}`,
     );
     assert.equal(
       rowText(rowCell(inventory, 'box-inventory-cell box-inventory-dates')),
@@ -384,14 +374,13 @@ test('zone stock follows current state while inventory counts and dates follow o
   assert.equal(JSON.stringify(rowBox), before);
 });
 
-test('unknown current stock never falls back to a positive or zero last measurement', () => {
-  assertRowCounts(
+test('unknown current stock does not hide a positive or zero inventory reading', () => {
+  assertInventoryCounts(
     { ...rowBox, current_polyp_state: currentState(null, null, 1) },
-    '-',
     120,
     4,
   );
-  const { inventory } = assertRowCounts(
+  const inventory = assertInventoryCounts(
     {
       ...rowBox,
       current_polyp_state: currentState(null, null, 2),
@@ -401,7 +390,6 @@ test('unknown current stock never falls back to a positive or zero last measurem
         ephyrae_count: 0,
       },
     },
-    '-',
     0,
     0,
   );
@@ -416,9 +404,9 @@ test('unknown current stock never falls back to a positive or zero last measurem
   );
 });
 
-test('child initialization supplies only current polyps, never a reading date or ephyrae', () => {
+test('child initialization does not supply an inventory reading', () => {
   for (const count of [18, 0, null]) {
-    const { zone, inventory } = assertRowCounts(
+    const inventory = assertInventoryCounts(
       {
         ...rowBox,
         latest_measurement: null,
@@ -428,13 +416,8 @@ test('child initialization supplies only current polyps, never a reading date or
           1,
         ),
       },
-      count ?? '-',
       null,
       '-',
-    );
-    assert.equal(
-      rowText(rowCell(zone, 'zone-directory-dates')),
-      'zoneCurrentStaySince2026-01-01T12:00:00ZlatestReadingDate-',
     );
     assert.equal(
       rowText(rowCell(inventory, 'box-inventory-cell box-inventory-dates')),

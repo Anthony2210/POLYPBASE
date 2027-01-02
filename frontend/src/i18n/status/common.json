@@ -248,7 +248,6 @@
       "source_sha256": "7179ea0035fca783ec62b7185659b68c75f2a7c12b909306a57183dc9b3fa44b"
     }
   },
-
   "commonConfirmQualification": {
     "fr": {
       "status": "validated",
@@ -728,6 +727,20 @@
       "source_sha256": "7a833a95cdf98adcddf612a23428e4049ec9a8b805abe08fcbf72e6e912417a1"
     }
   },
+  "commonSortBy": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "cdcede56427e575794a1a3d5a6690ae5043e2d26fab4c656485e80292b01a3d2"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "cdcede56427e575794a1a3d5a6690ae5043e2d26fab4c656485e80292b01a3d2"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "c9129025bd3ff6522a7eeebc1abf1481f36e4ac9d74524a473ac1c3be1c6fc2f"
+    }
+  },
   "commonSortDescending": {
     "fr": {
       "status": "ai",
@@ -740,6 +753,34 @@
     "ja": {
       "status": "ai",
       "source_sha256": "dc885c0dffd426ce69df03eb92c18f06ea0aa2805a4e3daa8e4438633a6f3257"
+    }
+  },
+  "commonSortSwitchAscending": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "5b29c35ad7378ca76fac9270edafd2eb1b9553c00725489edd7585e7e91af249"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "5b29c35ad7378ca76fac9270edafd2eb1b9553c00725489edd7585e7e91af249"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "e76ce7dcc586c48e3ec925fbd7f5648d264b80e7264811016e8d209627ded1c7"
+    }
+  },
+  "commonSortSwitchDescending": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "624bb3a89ec343c2e988320069a3b5e3b1343b4058b8d311ab8fdbc43d4aa8ca"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "624bb3a89ec343c2e988320069a3b5e3b1343b4058b8d311ab8fdbc43d4aa8ca"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "5628dbc0d3e1baccb54de15be0e01293fa0c149ddd126c4d3a4b414a02d0d66a"
     }
   },
   "commonSpecies": {

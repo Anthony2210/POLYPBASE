@@ -224,10 +224,25 @@ export const common = {
     en: 'Sorted by {column}, ascending',
     ja: '{column}で昇順に並べ替えました',
   },
+  commonSortBy: {
+    fr: 'Trier par',
+    en: 'Sort by',
+    ja: '並べ替え',
+  },
   commonSortDescending: {
     fr: 'Tri décroissant : {column}',
     en: 'Sorted by {column}, descending',
     ja: '{column}で降順に並べ替えました',
+  },
+  commonSortSwitchAscending: {
+    fr: 'Passer au tri croissant',
+    en: 'Switch to ascending sort',
+    ja: '昇順に切り替える',
+  },
+  commonSortSwitchDescending: {
+    fr: 'Passer au tri décroissant',
+    en: 'Switch to descending sort',
+    ja: '降順に切り替える',
   },
   commonSpecies: {
     fr: 'Espèce',

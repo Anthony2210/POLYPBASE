@@ -35,7 +35,7 @@ function anchorOf(file, marker) {
 }
 
 const shared = anchorOf(/^LocationPage-.*\.css$/, '.zone-page');
-const zones = anchorOf(/^ZonesView-.*\.css$/, ' .zone-species-directory');
+const zones = anchorOf(/^ZonesView-.*\.css$/, ' .zone-probe-last-reading');
 const history = anchorOf(
   /^ZoneMovementHistory-.*\.css$/,
   '.zone-recent-movements',
@@ -132,13 +132,7 @@ assert.deepEqual(
   [],
   'Only the phone and tablet entity header variants stay global',
 );
-expectRule(
-  `${zones} .zone-directory-box-row`,
-  {
-    'grid-template-columns': 'minmax(0,1fr)',
-  },
-  '(width<=420px)',
-);
+
 expectRule(`${zones} .zone-probe-last-reading`, {
   'font-size': 'var(--font-size-relative-smaller)',
 });

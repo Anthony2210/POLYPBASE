@@ -79,6 +79,9 @@ function views(isDesktopApp, { zoneImports = {}, historyImports = {} } = {}) {
     ...common,
     '../api/client': {},
     '../hooks/useIsDesktopApp': { useIsDesktopApp: () => isDesktopApp },
+    '../hooks/useIsPhoneLayout': {},
+    './SheetHeader': {},
+    './ZoneBoxesTable': {},
     '../hooks/useLocationSheetResource': {
       useLocationSheetResource: () => ({}),
     },

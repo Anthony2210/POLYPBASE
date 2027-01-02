@@ -779,7 +779,7 @@ test('narrow Overview result headers keep identity and location controls in flow
 test('all Zone hero variants reserve only the identity track at every CSS layer', () => {
   for (const source of [zonesSource, tabletCss, phoneCss]) {
     const rules = cssRules(source).filter(({ selector }) =>
-      /\.(?:zone-sheet-hero|zone-directory-hero)$/.test(selector),
+      /\.zone-sheet-hero$/.test(selector),
     );
     assert.ok(rules.length > 0);
     for (const { selector, declarations } of rules) {
@@ -791,24 +791,15 @@ test('all Zone hero variants reserve only the identity track at every CSS layer'
       assert.match(declarations, /--entity-areas:\s*"identity"\s*;/, selector);
     }
   }
-  for (const source of [
-    zonesViewSource,
-    readSource('src/components/ZoneMovementHistory.tsx'),
-  ]) {
-    const heroes = [
-      ...source.matchAll(
-        /<header className="entity-header entity-header--zone[^"\n]*">([\s\S]*?)<\/header>/g,
-      ),
-    ];
-    assert.ok(heroes.length > 0);
-    for (const [, hero] of heroes) {
-      assert.match(hero, /entity-header__identity/);
-      assert.doesNotMatch(
-        hero,
-        /entity-header__(?:summary|actions)|zone-hero-summary|zone-hero-actions/,
-      );
-    }
-  }
+  const history = readSource('src/components/ZoneMovementHistory.tsx');
+  const hero = history.match(
+    /<header className="entity-header entity-header--zone[^"\n]*">([\s\S]*?)<\/header>/,
+  )?.[1];
+  assert.match(hero, /entity-header__identity/);
+  assert.doesNotMatch(
+    hero,
+    /entity-header__(?:summary|actions)|zone-hero-summary|zone-hero-actions/,
+  );
 });
 
 test('home My actions summary pins a 2-line clamp and FilterBar keeps coarse-pointer Reset hit area out of flow', () => {

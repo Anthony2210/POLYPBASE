@@ -161,19 +161,35 @@ const latestSalinity = {
   editable_until: '2026-03-20T13:00:00Z',
 };
 
-function openSalinity() {
+function openEntryMenu() {
   const trigger = screen.getByRole('button', {
-    name: t('zoneSheetRecordSalinity'),
+    name: t('zoneSheetRecordAction'),
   });
   trigger.focus();
   fireEvent.click(trigger);
   return {
     trigger,
-    dialog: within(
-      screen.getByRole('dialog', { name: t('zoneSheetRecordSalinity') }),
+    menu: within(
+      screen.getByRole('menu', { name: t('zoneSheetRecordAction') }),
     ),
   };
 }
+
+function openEntry(
+  kind: 'temperature' | 'zoneSalinity',
+  title: 'manualTemperatureAction' | 'zoneSheetRecordSalinity',
+) {
+  const { trigger, menu } = openEntryMenu();
+  fireEvent.click(menu.getByRole('menuitem', { name: t(kind) }));
+  return {
+    trigger,
+    dialog: within(screen.getByRole('dialog', { name: t(title) })),
+  };
+}
+
+const openSalinity = () => openEntry('zoneSalinity', 'zoneSheetRecordSalinity');
+const openTemperature = () =>
+  openEntry('temperature', 'manualTemperatureAction');
 
 function closeSheetDialog() {
   const dialog = screen.getByRole('dialog');
@@ -186,14 +202,10 @@ function closeSheetDialog() {
 it('uses the shared close control for temperature, salinity, rename, and probes', async () => {
   render(<ZoneDetailPage {...sheetProps('admin')} />);
 
-  fireEvent.click(
-    screen.getByRole('button', { name: t('manualTemperatureAction') }),
-  );
+  openTemperature();
   closeSheetDialog();
 
-  fireEvent.click(
-    screen.getByRole('button', { name: t('zoneSheetRecordSalinity') }),
-  );
+  openSalinity();
   closeSheetDialog();
 
   await openAction(t('zoneSheetRename'));
@@ -204,20 +216,6 @@ it('uses the shared close control for temperature, salinity, rename, and probes'
 });
 
 describe('manual temperature', () => {
-  function openTemperature() {
-    const trigger = screen.getByRole('button', {
-      name: t('manualTemperatureAction'),
-    });
-    trigger.focus();
-    fireEvent.click(trigger);
-    return {
-      trigger,
-      dialog: within(
-        screen.getByRole('dialog', { name: t('manualTemperatureAction') }),
-      ),
-    };
-  }
-
   it('uses the shared entry structure and saves a zero reading', async () => {
     const props = sheetProps('tech');
     render(<ZoneDetailPage {...props} />);
@@ -513,12 +511,13 @@ for (const desktop of [true, false]) {
           buttons.getByRole('button', { name: t('zoneSheetViewBoxes') }),
         );
       } else {
+        expect(buttons.getAllByRole('button')).toHaveLength(2);
+        const { trigger, menu: entries } = openEntryMenu();
         expect(
-          buttons.getByRole('button', { name: t('manualTemperatureAction') }),
-        ).toBeTruthy();
-        expect(
-          buttons.getByRole('button', { name: t('zoneSheetRecordSalinity') }),
-        ).toBeTruthy();
+          entries.getAllByRole('menuitem').map((item) => item.textContent),
+        ).toEqual([t('temperature'), t('zoneSalinity')]);
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(document.activeElement).toBe(trigger);
         fireEvent.click(
           buttons.getByRole('button', { name: t('boxHeaderMoreActions') }),
         );

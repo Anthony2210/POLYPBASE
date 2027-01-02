@@ -923,7 +923,6 @@
             "keys": [
               "analysisTabMeasurements",
               "boxInventorySuggestionLatestZero",
-              "latestReadingDate",
               "auditObjectMeasurement",
               "auditMetaMeasurementId",
               "auditShortcutAllExceptRecordedMeasurements",
@@ -979,7 +978,6 @@
             "keys": [
               "analysisTabMeasurements",
               "boxInventorySuggestionLatestZero",
-              "latestReadingDate",
               "auditObjectMeasurement",
               "auditMetaMeasurementId",
               "auditShortcutAllExceptRecordedMeasurements",
@@ -1022,8 +1020,7 @@
           "when": {
             "keys": [
               "analysisTabMeasurements",
-              "boxInventorySuggestionLatestZero",
-              "latestReadingDate"
+              "boxInventorySuggestionLatestZero"
             ]
           },
           "unless": [
