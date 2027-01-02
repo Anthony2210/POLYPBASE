@@ -198,7 +198,7 @@ for (const language of ['fr', 'en']) {
       }
     }
     assert.equal(labels.pageTitle, c.labels);
-    assert.equal(labels.allZones, c.zoneFilterAll);
+    assert.equal(labels.allZones, c.boxInventoryLocationAll);
     assert.equal(labels.selectBox, c.boxInventoryBatchSelectBox);
     assert.equal(
       labels.qrLabelSearchPlaceholder,

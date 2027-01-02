@@ -501,6 +501,122 @@ for (const [width, height] of [
   });
 }
 
+for (const [width, height, hasTouch] of [
+  [390, 844, true],
+  [468, 844, true],
+  [768, 900, true],
+  [768, 600, true],
+  [1024, 800, false],
+  [1440, 1000, false],
+]) {
+  test(`Labels aligns with the page and clears the dock at ${width}×${height}`, async (t) => {
+    const { page } = await openPicker(t, {
+      width,
+      height,
+      hasTouch,
+      language: 'fr',
+    });
+    const heading = page.locator('.page-heading');
+    const title = heading.getByRole('heading', { level: 1 });
+    const card = page.locator('.label-filter-bar');
+    const list = page.locator('.label-list-section');
+    const gap = async (panel) => {
+      const [h1, box] = await Promise.all([
+        title.boundingBox(),
+        panel.boundingBox(),
+      ]);
+      return box.y - h1.y - h1.height;
+    };
+    const labelsGap = await gap(card);
+
+    await page
+      .getByRole('button', { name: 'Tout déplier', exact: true })
+      .click();
+    const lastRow = page.locator('.label-box-row:visible').last();
+    await lastRow.waitFor();
+    await page.evaluate(() =>
+      window.scrollTo(0, document.scrollingElement.scrollHeight),
+    );
+    const [row, dock] = await Promise.all([
+      lastRow.boundingBox(),
+      page.locator('.label-selection-bar').boundingBox(),
+    ]);
+    assert.ok(
+      row.y >= 0 && row.y + row.height <= dock.y,
+      'The last row must be visible above the dock',
+    );
+    if (height > width && width <= 900) {
+      const phoneNav = page.locator('[data-navigation="phone"]');
+      assert.ok(
+        dock.y + dock.height <= (await phoneNav.boundingBox()).y,
+        'The dock must stay above phone navigation',
+      );
+    }
+
+    const [frame, pageTitle] = await Promise.all([
+      heading.boundingBox(),
+      title.boundingBox(),
+    ]);
+    for (const [name, panel] of [
+      ['Filter card', card],
+      ['List', list],
+    ]) {
+      const box = await panel.boundingBox();
+      assert.equal(box.x, pageTitle.x, `${name} left edge`);
+      assert.equal(
+        box.x + box.width,
+        frame.x + frame.width,
+        `${name} right edge`,
+      );
+    }
+
+    const header = card.locator('header');
+    const [filterTitle, count, reset] = await Promise.all([
+      header.getByText('Rechercher et filtrer', { exact: true }).boundingBox(),
+      header.getByText('201/201 affichées', { exact: true }).boundingBox(),
+      header
+        .getByRole('button', { name: 'Réinitialiser', exact: true })
+        .boundingBox(),
+    ]);
+    for (const item of [count, reset]) {
+      assert.ok(
+        item.y < filterTitle.y + filterTitle.height &&
+          item.y + item.height > filterTitle.y,
+        'The French title, count and reset must share a line',
+      );
+    }
+
+    await page.goto(`${origin}/zones`);
+    const locationCard = page
+      .locator('.zone-overview')
+      .getByRole('region')
+      .first();
+    await locationCard.waitFor();
+    assert.equal(
+      labelsGap,
+      await gap(locationCard),
+      'Labels title-to-card gap compared to Locations',
+    );
+  });
+}
+
+for (const [language, location, allLocations] of [
+  ['fr', 'Emplacement', 'Tous les emplacements'],
+  ['en', 'Location', 'All locations'],
+  ['ja', '設置場所', 'すべての設置場所'],
+]) {
+  test(`Labels localizes the all-locations option in ${language}`, async (t) => {
+    const { page } = await openPicker(t, { language });
+    const filter = page.getByRole('combobox', { name: location, exact: true });
+    const option = filter.getByRole('option', {
+      name: allLocations,
+      exact: true,
+    });
+    assert.equal(await option.getAttribute('value'), 'all');
+    assert.equal(await filter.inputValue(), 'all');
+  });
+}
+
 test('Labels includes all 201 active boxes across three pages, regardless of measurement', async (t) => {
   const { page, search, offsets } = await openPicker(t);
   assert.deepEqual(offsets, [0, 100, 200]);

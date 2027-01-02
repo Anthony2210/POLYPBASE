@@ -8,13 +8,6 @@
     border-radius: var(--radius-md);
   }
 
-  /* Label selector shares the page frame. */
-  :where(.root):global(.labels-page .profile-label-section) {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
   :where(.root) :global(.labels-empty) {
     margin: 0;
     padding: var(--space-5);
@@ -54,6 +47,12 @@
     --segmented-control-height: var(--control-height);
     min-width: 0;
     font-variant-numeric: tabular-nums;
+  }
+
+  @container filter-bar (width < 400px) {
+    .filterHeader {
+      --filter-bar-header-column-gap: var(--space-1);
+    }
   }
 
   @container filter-bar (width < 680px) {
