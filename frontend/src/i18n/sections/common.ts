@@ -219,6 +219,11 @@ export const common = {
     en: 'Your session has expired',
     ja: 'セッションの有効期限が切れました',
   },
+  commonSessionExpiredUnsaved: {
+    fr: 'Rien n’a été enregistré. Vos saisies restent sur cette page tant que vous ne la quittez pas.',
+    en: 'Nothing was saved. Your entries stay on this page until you leave it.',
+    ja: '保存されていません。このページを離れるまで入力内容は残ります。',
+  },
   commonSortAscending: {
     fr: 'Tri croissant : {column}',
     en: 'Sorted by {column}, ascending',

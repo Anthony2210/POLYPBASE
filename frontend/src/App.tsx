@@ -53,7 +53,7 @@ import {
   type OverviewPlanningPayload,
   type OverviewPlanningWrites,
 } from './utils/overviewPlanningWrites';
-import BoxPage from './components/BoxPage';
+import BoxPage, { type BoxPageSessionRecovery } from './components/BoxPage';
 import DetailBackButton from './components/DetailBackButton';
 
 import { useConfirmAction } from './components/ConfirmActionModal';
@@ -2571,6 +2571,14 @@ export default function App() {
     setIsLoginRoute(true);
   }
 
+  // A refused box save keeps its form: the page reports the ended session in
+  // place, with the same check as a page load, instead of unmounting.
+  const boxPageSessionRecovery: BoxPageSessionRecovery = {
+    isSessionExpired: async (requestError) =>
+      (await getApplicationError(requestError)).requiresAuthentication,
+    signInAgain: handleSessionReconnect,
+  };
+
   async function updateProfilePreferences(patch: UserPreferencePatch) {
     const { setData, assertCurrent } =
       getOperationRequests(operationGeneration);
@@ -4279,6 +4287,7 @@ export default function App() {
                     onBack={closeBoxPage}
                     onOpenQrLabelSelection={openQrLabelSelection}
                     confirmAction={confirmAction}
+                    sessionRecovery={boxPageSessionRecovery}
                     t={t}
                   />
                 )}
