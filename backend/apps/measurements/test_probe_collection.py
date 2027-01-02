@@ -681,6 +681,114 @@ class CollectionTests(ProbeFixtureMixin, TestCase):
         self.assertIn("ETUVE 25 G: 2 new", out.getvalue())
 
 
+@override_settings(PROBE_READING_RETENTION_DAYS=14, PROBE_BUCKET_MINUTES=15)
+class CommandCondensationTests(ProbeFixtureMixin, TestCase):
+    def old_reading(self, probe):
+        return TemperatureMeasurement.objects.create(
+            probe=probe, measured_at=NOW - timedelta(days=28), temperature_c=Decimal(0)
+        )
+
+    def run_collection(self, client, *args):
+        with (
+            patch(
+                "apps.measurements.probe_collection.IminilideClient",
+                return_value=client,
+            ),
+            patch("apps.measurements.probe_collection.timezone.now", return_value=NOW),
+        ):
+            call_command(
+                "collect_iminilide", *args, stdout=io.StringIO(), stderr=io.StringIO()
+            )
+
+    def test_serial_condenses_only_successfully_collected_probes(self):
+        predecessor = Probe.objects.create(
+            organization=self.organization,
+            thermal_zone=self.zone,
+            code="Synthetic predecessor",
+            probe_type=Probe.ProbeType.IMINILIDE,
+            external_serial=self.left.external_serial,
+            external_channel=self.left.external_channel,
+            is_active=False,
+        )
+        other_org = Organization.objects.create(name="Synthetic second lab")
+        other_zone = ThermalZone.objects.create(
+            organization=other_org, name="Synthetic zone"
+        )
+        other_logger = Probe.objects.create(
+            organization=other_org,
+            thermal_zone=other_zone,
+            code="Synthetic other logger",
+            probe_type=Probe.ProbeType.IMINILIDE,
+            external_serial="0000000002",
+            external_channel=self.left.external_channel,
+        )
+        successful = self.old_reading(self.left)
+        untouched = [
+            self.old_reading(probe) for probe in (self.right, predecessor, other_logger)
+        ]
+        client = FakeClient({}, failing_channels={self.right.external_channel})
+
+        with self.assertRaisesRegex(
+            CommandError, r"1 probe\(s\) could not be collected"
+        ):
+            self.run_collection(client, "--serial", self.left.external_serial)
+
+        self.assertEqual(
+            [(serial, channel) for serial, channel, _ in client.calls],
+            [
+                (self.left.external_serial, self.right.external_channel),
+                (self.left.external_serial, self.left.external_channel),
+            ],
+        )
+        bucket = ProbeTemperatureBucket.objects.get(probe=self.left)
+        self.assertEqual(
+            bucket.location_assignment, self.left.location_assignments.get()
+        )
+        self.assertEqual(bucket.last_measured_at, successful.measured_at)
+        self.assertEqual(bucket.last_temperature_c, Decimal(0))
+        self.assertCountEqual(
+            TemperatureMeasurement.objects.values_list("pk", flat=True),
+            [reading.pk for reading in untouched],
+        )
+        self.assertEqual(ProbeTemperatureBucket.objects.count(), 1)
+
+    def test_unmatched_serial_does_not_condense(self):
+        for serial in ("", "0000000003"):
+            with self.subTest(serial=serial), transaction.atomic():
+                reading = self.old_reading(self.left)
+                client = FakeClient({})
+
+                self.run_collection(client, "--serial", serial)
+
+                self.assertEqual(client.calls, [])
+                self.assertTrue(
+                    TemperatureMeasurement.objects.filter(pk=reading.pk).exists()
+                )
+                self.assertFalse(ProbeTemperatureBucket.objects.exists())
+                reading.delete()
+
+    def test_no_serial_still_condenses_failed_and_inactive_probes(self):
+        self.left.is_active = False
+        self.left.save(update_fields=["is_active"])
+        self.old_reading(self.left)
+        self.old_reading(self.right)
+        client = FakeClient({}, failing_channels={self.right.external_channel})
+
+        with self.assertRaisesRegex(
+            CommandError, r"1 probe\(s\) could not be collected"
+        ):
+            self.run_collection(client)
+
+        self.assertEqual(
+            [channel for _, channel, _ in client.calls], [self.right.external_channel]
+        )
+        self.assertFalse(TemperatureMeasurement.objects.exists())
+        self.assertCountEqual(
+            ProbeTemperatureBucket.objects.values_list("probe_id", flat=True),
+            [self.left.pk, self.right.pk],
+        )
+
+
 class CondensationTests(ProbeFixtureMixin, TestCase):
     def test_old_minutes_become_quarter_hour_buckets_and_the_day_is_unchanged(self):
         day = date(2026, 10, 1)

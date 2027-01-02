@@ -295,6 +295,7 @@ class BoxShareDetailAPIView(SharingAPIView):
 
     def patch(self, request, pk):
         organization = get_required_active_organization_from_request(request)
+        services.require_source_admin(request.user, organization)
         data = _validated(_UpdateSerializer, request.data)
         share = services.update_share(
             actor=request.user,

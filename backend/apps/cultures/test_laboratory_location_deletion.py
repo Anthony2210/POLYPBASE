@@ -616,6 +616,104 @@ class LocationDeletionTests(TestCase):
             BoxHistoryRevision.objects.filter(pk=foreign_revision.pk).exists()
         )
 
+    def test_foreign_box_reference_blocks_deletion_with_neutral_reason(self):
+        zone = self.create_zone_through_api()
+        foreign_box = Box.objects.create(
+            organization=self.other_organization,
+            strain=self.other_strain,
+            global_code="ADL-OTH-1.011",
+            box_number="011",
+            # Even without an active box count, the reference must block deletion.
+            status=Box.Status.INACTIVE,
+        )
+        Box.objects.filter(pk=foreign_box.pk).update(thermal_zone=zone)
+        users = get_user_model().objects
+        two_org_admin = users.create_user(
+            username="del_admin_both", email="del_admin_both@example.org"
+        )
+        for organization in (self.organization, self.other_organization):
+            OrganizationMembership.objects.create(
+                user=two_org_admin,
+                organization=organization,
+                role=OrganizationMembership.Role.ADMIN,
+            )
+        superuser = users.create_user(
+            username="del_super", email="del_super@example.org", is_superuser=True
+        )
+        audit_before = list(AuditLog.objects.order_by("pk").values())
+        zones = ThermalZone.objects.filter(pk=zone.pk)
+        boxes = Box.objects.filter(pk=foreign_box.pk)
+        zone_before = zones.values().get()
+        box_before = boxes.values().get()
+        preview = {
+            "thermal_zone_id": zone.pk,
+            "deletable": False,
+            "reasons": ["history"],
+            "box_count": 0,
+        }
+        refusal = {
+            "code": "thermal_zone_in_use",
+            "detail": "Cet emplacement a déjà été utilisé ou a des données associées. Il est conservé.",
+            "reasons": ["history"],
+        }
+        forbidden = {"detail": "Ce compte ne peut pas supprimer cet emplacement."}
+        with self.assertNumQueries(1):
+            self.assertEqual(
+                location_deletion.thermal_zone_usage_reasons(zone), ["history"]
+            )
+        for user, preview_status, preview_body, delete_status, delete_body in (
+            (self.technician, 403, forbidden, 403, forbidden),
+            (self.admin, 200, preview, 409, refusal),
+            (two_org_admin, 200, preview, 409, refusal),
+            (superuser, 200, preview, 409, refusal),
+        ):
+            with self.subTest(actor=user.username):
+                eligibility = self.eligibility(zone, user=user)
+                response = self.delete(zone, user=user)
+                self.assertEqual(eligibility.status_code, preview_status)
+                self.assertEqual(response.status_code, delete_status)
+                self.assertEqual(zones.values().get(), zone_before)
+                self.assertEqual(boxes.values().get(), box_before)
+                self.assertEqual(
+                    list(AuditLog.objects.order_by("pk").values()), audit_before
+                )
+                self.assertEqual(eligibility.json(), preview_body)
+                self.assertEqual(response.json(), delete_body)
+
+        # The FK collector must refuse even if the earlier usage checks miss it.
+        with patch.object(
+            location_deletion, "thermal_zone_usage_reasons", return_value=[]
+        ):
+            response = self.delete(zone)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), refusal)
+        self.assertEqual(zones.values().get(), zone_before)
+        self.assertEqual(boxes.values().get(), box_before)
+        self.assertEqual(list(AuditLog.objects.order_by("pk").values()), audit_before)
+
+    def test_deletion_preview_counts_only_active_local_boxes(self):
+        zone = self.create_zone_through_api()
+        self.create_box("011", zone=zone)
+        self.create_box("012", zone=zone, status=Box.Status.INACTIVE)
+        foreign_box = Box.objects.create(
+            organization=self.other_organization,
+            strain=self.other_strain,
+            global_code="ADL-OTH-1.012",
+            box_number="012",
+        )
+        Box.objects.filter(pk=foreign_box.pk).update(thermal_zone=zone)
+        response = self.eligibility(zone)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            {
+                "thermal_zone_id": zone.pk,
+                "deletable": False,
+                "reasons": ["occupied", "history"],
+                "box_count": 1,
+            },
+        )
+
     # -- access ------------------------------------------------------------------------
 
     def test_another_institution_location_is_not_found(self):

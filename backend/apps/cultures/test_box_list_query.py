@@ -134,7 +134,8 @@ def legacy_current_state_prefetches():
 
 
 def legacy_box_list_queryset_for_user(user, organization_ids=None):
-    organization_ids = organization_ids or get_authorized_organization_ids(user)
+    if organization_ids is None:
+        organization_ids = get_authorized_organization_ids(user)
     latest_measurement_id = Subquery(
         BiologicalMeasurement.objects.filter(box_id=OuterRef("box_id"))
         .order_by("-measured_on", "-created_at", "-pk")

@@ -169,6 +169,87 @@ class ConfirmationRevalidatesUnderLockTests(InvitationTestCase):
                 self.assertEqual(self.confirm(uid, token, ISSUED_AT).status_code, 400)
 
 
+class InvitationConfirmationActivityTests(InvitationTestCase):
+    def setUp(self):
+        super().setUp()
+        self.login(self.admin)
+        self.membership = self.invited_membership("activity@example.org")
+        self.uid, self.token = self.link_parts()
+        self.client.logout()
+        # An active membership elsewhere must not make this invitation usable.
+        self._membership(self.membership.user, self.partner, "viewer")
+
+    def _expired_response(self):
+        return self.confirm(self.uid, self.token, ISSUED_AT + timedelta(hours=25))
+
+    def _assert_invalid_confirmation(self, response, invalid):
+        self.assertEqual(
+            (response.status_code, response.content),
+            (invalid.status_code, invalid.content),
+        )
+        self.assertEqual(invalid.status_code, 400)
+        self.membership.user.refresh_from_db()
+        self.assertFalse(self.membership.user.has_usable_password())
+        self.assertFalse(
+            AuditLog.objects.filter(
+                metadata__catalogue_action__code="password_reset"
+            ).exists()
+        )
+
+    def _assert_inactive_link_is_invalid(self, record):
+        invalid = self._expired_response()
+        record.is_active = False
+        record.save(update_fields=["is_active"])
+        response = self.confirm(self.uid, self.token, ISSUED_AT)
+        self._assert_invalid_confirmation(response, invalid)
+
+    def test_inactive_membership_matches_expired_invitation(self):
+        self._assert_inactive_link_is_invalid(self.membership)
+
+    def test_inactive_institution_matches_expired_invitation(self):
+        self._assert_inactive_link_is_invalid(self.membership.organization)
+
+    def _assert_activity_rechecked(self, record):
+        invalid = self._expired_response()
+        real_valid_user = api_views.PasswordResetConfirmAPIView._valid_user
+
+        def deactivate_before_locked_check(view, user, token_value, *, lock):
+            if lock:
+                type(record).objects.filter(pk=record.pk).update(is_active=False)
+            return real_valid_user(view, user, token_value, lock=lock)
+
+        with patch.object(
+            api_views.PasswordResetConfirmAPIView,
+            "_valid_user",
+            deactivate_before_locked_check,
+        ):
+            response = self.confirm(self.uid, self.token, ISSUED_AT)
+        record.refresh_from_db()
+        self.assertFalse(record.is_active)
+        self._assert_invalid_confirmation(response, invalid)
+
+    def test_membership_activity_is_rechecked_before_writing_password(self):
+        self._assert_activity_rechecked(self.membership)
+
+    def test_institution_activity_is_rechecked_before_writing_password(self):
+        self._assert_activity_rechecked(self.membership.organization)
+
+    def test_ordinary_reset_works_without_an_active_membership_or_institution(self):
+        organization = self.membership.organization
+        organization.is_active = False
+        organization.save(update_fields=["is_active"])
+        user = self.membership.user
+        OrganizationMembership.objects.filter(user=user).update(is_active=False)
+
+        response = self.confirm(
+            self.uid, default_token_generator.make_token(user), ISSUED_AT
+        )
+
+        self.assertEqual((response.status_code, response.content), (204, b""))
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(PASSWORD))
+
+
 class TokenBindingTests(InvitationTestCase):
     def _two_invitations_for_one_user(self):
         user = self._user("two-orgs")
