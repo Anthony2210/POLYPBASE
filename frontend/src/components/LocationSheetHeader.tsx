@@ -18,6 +18,7 @@ import styles from './LocationSheetHeader.module.css';
 import { RowActionMenu, type RowActionMenuItem } from './RowActionMenu';
 
 type SheetAction = 'boxes' | 'rename' | 'probes';
+export type LocationTemperatureEntry = { disabled: boolean; open: () => void };
 const missing = '—';
 
 export function formatLocationReading(
@@ -116,11 +117,9 @@ export default function LocationSheetHeader({
   monitoring,
   probes,
   desktop,
-  canWrite,
   canManage,
-  temperatureAction,
+  temperatureEntry,
   onSalinity,
-
   onAction,
   t,
 }: {
@@ -129,9 +128,8 @@ export default function LocationSheetHeader({
   monitoring: LocationSheetMonitoring | null;
   probes: LocationProbeAssignment[];
   desktop: boolean;
-  canWrite: boolean;
   canManage: boolean;
-  temperatureAction: ReactNode;
+  temperatureEntry: LocationTemperatureEntry | null;
   onSalinity: () => void;
   onAction: (action: SheetAction) => void;
   t: Translator;
@@ -165,16 +163,25 @@ export default function LocationSheetHeader({
       temperatureLevel={level ?? undefined}
       hooks={{ identity: 'zone-sheet-title' }}
       actions={
-        canWrite ? (
+        temperatureEntry ? (
           <>
-            {temperatureAction}
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={onSalinity}
-            >
-              {t('zoneSheetRecordSalinity')}
-            </button>
+            <RowActionMenu
+              trigger="labelled"
+              align="start"
+              ariaLabel={t('zoneSheetRecordAction')}
+              actions={[
+                {
+                  action: 'temperature',
+                  label: t('temperature'),
+                  disabled: temperatureEntry.disabled,
+                },
+                { action: 'salinity', label: t('zoneSalinity') },
+              ]}
+              onAction={(action) => {
+                if (action === 'temperature') temperatureEntry.open();
+                else onSalinity();
+              }}
+            />
             <SheetHeaderMore>
               <RowActionMenu
                 orientation="horizontal"

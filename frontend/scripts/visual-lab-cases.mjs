@@ -177,14 +177,21 @@ async function captureZoneCases({
   activate,
 }) {
   const zonePath = `/zones/${zoneId}`;
+  async function openLocationEntry(name, legacyName) {
+    const entry = page.getByRole('button', { name: 'Saisir', exact: true });
+    const legacy = page.getByRole('button', { name: legacyName, exact: true });
+    await entry.or(legacy).waitFor();
+    if (await entry.isVisible()) {
+      await activate(entry);
+      await activate(page.getByRole('menuitem', { name, exact: true }));
+    } else await activate(legacy);
+  }
   for (const [mode, name] of [
     ['create', 'Ajouter un relevé de salinité'],
     ['edit', 'Modifier la mesure de salinité'],
   ]) {
     await go(zonePath, zoneIdentity);
-    await page
-      .getByRole('button', { name: 'Saisir une salinité', exact: true })
-      .click();
+    await openLocationEntry('Salinité', 'Saisir une salinité');
     if (mode === 'edit')
       await page.getByRole('button', { name, exact: true }).click();
     await page.mouse.move(0, 0);
@@ -282,9 +289,7 @@ async function captureZoneCases({
         has: page.getByText('Cabinet 10 C', { exact: true }),
       }),
   );
-  await page
-    .getByRole('button', { name: 'Saisir une température', exact: true })
-    .click();
+  await openLocationEntry('Température', 'Saisir une température');
   await page
     .getByRole('dialog', { name: 'Saisir une température', exact: true })
     .waitFor();

@@ -1256,6 +1256,20 @@
       "source_sha256": "052abc7b79b7ad2185d2b2376eb2d0cc825b4468ed6308c1bab7a479f5bdecf7"
     }
   },
+  "zoneSheetRecordAction": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "352f5606cbd4b3c179207c70657d006693621807b3950771b0381c80ef876aaf"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "352f5606cbd4b3c179207c70657d006693621807b3950771b0381c80ef876aaf"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "bfdd510698ef3ccbf17f2c67fc47790e1ba72894fb74fe284bbc136b47ef73e6"
+    }
+  },
   "zoneSheetRecordSalinity": {
     "fr": {
       "status": "ai",

@@ -1,7 +1,6 @@
 import {
   type ReactNode,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useId,
   useRef,
@@ -32,7 +31,9 @@ import {
 } from '../utils/dateFormat';
 import { getErrorMessage } from '../utils/errors';
 import DetailBackButton from './DetailBackButton';
-import LocationSheetHeader from './LocationSheetHeader';
+import LocationSheetHeader, {
+  type LocationTemperatureEntry,
+} from './LocationSheetHeader';
 import LocationSalinityDialog from './LocationSalinityDialog';
 import locationPage from './LocationPage.module.css';
 import styles from './LocationSheetDialogs.module.css';
@@ -148,7 +149,7 @@ function ZoneSheet({
         assignmentRevision={assignmentRevision}
         canRecordManualTemperature={canRecordManualTemperature}
         onRecordManualTemperature={onRecordManualTemperature}
-        renderHeader={(temperatureAction) => (
+        renderHeader={(temperatureEntry) => (
           <>
             <LocationSheetHeader
               zone={zone}
@@ -156,9 +157,8 @@ function ZoneSheet({
               monitoring={monitoring.data?.thermal_monitoring ?? null}
               probes={assignments.data?.probes ?? []}
               desktop={desktop}
-              canWrite={canRecordManualTemperature}
               canManage={canManage}
-              temperatureAction={temperatureAction}
+              temperatureEntry={temperatureEntry}
               onSalinity={() => setSalinityOpen(true)}
               onAction={(action) => {
                 if (action === 'boxes') onOpenBoxes(zone.id);
@@ -354,7 +354,9 @@ function TemperatureControlPanel({
   assignedProbes: LocationProbeAssignment[];
   assignmentsLoading: boolean;
   assignmentRevision: number;
-  renderHeader: (action: ReactNode) => ReactNode;
+  renderHeader: (
+    temperatureEntry: LocationTemperatureEntry | null,
+  ) => ReactNode;
   canRecordManualTemperature: boolean;
   onRecordManualTemperature: (
     zoneId: number,
@@ -395,17 +397,7 @@ function TemperatureControlPanel({
   const [manualTemperature, setManualTemperature] = useState('');
   const [isSavingTemperature, setIsSavingTemperature] = useState(false);
   const [temperatureError, setTemperatureError] = useState<string | null>(null);
-  const temperatureActionRef = useRef<HTMLButtonElement>(null);
   const probeHeadingRef = useRef<HTMLHeadingElement>(null);
-  const restoreTemperatureFocus = useRef(false);
-  useLayoutEffect(() => {
-    if (!isEditingTemperature && restoreTemperatureFocus.current) {
-      (temperatureActionRef.current ?? probeHeadingRef.current)?.focus({
-        preventScroll: true,
-      });
-      restoreTemperatureFocus.current = false;
-    }
-  }, [isEditingTemperature]);
 
   async function handleManualTemperatureSubmit() {
     if (!canEnterManually || isSavingTemperature || !manualTemperature.trim())
@@ -440,20 +432,13 @@ function TemperatureControlPanel({
     setIsEditingTemperature(false);
   }
 
-  const manualAction = canRecordManualTemperature ? (
-    <button
-      className="secondary-button zone-temperature-action"
-      ref={temperatureActionRef}
-      type="button"
-      disabled={!canEnterManually || isEditingTemperature}
-      onClick={() => {
-        restoreTemperatureFocus.current = true;
+  const temperatureEntry = {
+    disabled: !canEnterManually || isEditingTemperature,
+    open: () => {
+      if (canEnterManually && !isEditingTemperature)
         setIsEditingTemperature(true);
-      }}
-    >
-      {t('manualTemperatureAction')}
-    </button>
-  ) : null;
+    },
+  };
   const lastReadingAt = probeStatus?.has_collected_probes
     ? probeStatus.last_reading_at
     : null;
@@ -475,7 +460,7 @@ function TemperatureControlPanel({
 
   return (
     <>
-      {renderHeader(manualAction)}
+      {renderHeader(canRecordManualTemperature ? temperatureEntry : null)}
       {hasConnectedProbe ? (
         <ZoneProbeChart
           chart={chart}

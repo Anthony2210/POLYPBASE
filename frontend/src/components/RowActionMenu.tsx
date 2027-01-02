@@ -7,9 +7,10 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreHorizontal, MoreVertical } from 'lucide-react';
+import { ChevronDown, MoreHorizontal, MoreVertical } from 'lucide-react';
 
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
+import styles from './RowActionMenu.module.css';
 
 export interface RowActionMenuItem<TAction extends string> {
   action: TAction;
@@ -30,8 +31,8 @@ export interface RowActionMenuProps<TAction extends string> {
   /** Vertical dots by default; horizontal next to a row of buttons. */
   orientation?: 'vertical' | 'horizontal';
   compact?: boolean;
-  /** Replace the dots with a custom visual while keeping the shared menu button. */
-  trigger?: { className: string; content: ReactNode };
+  /** Use the accessible label as visible text, or supply a custom visual. */
+  trigger?: 'labelled' | { className: string; content: ReactNode };
   focusableWhenDisabled?: boolean;
   align?: 'start' | 'end';
   menuClassName?: string;
@@ -54,6 +55,8 @@ export function RowActionMenu<TAction extends string>({
   footer,
 }: RowActionMenuProps<TAction>) {
   const [isOpen, setIsOpen] = useState(false);
+  const labelled = trigger === 'labelled';
+  const customTrigger = typeof trigger === 'object' ? trigger : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: useAnchoredPopover returns a stable anchor ref.
   const close = useCallback((restoreFocus = false) => {
     setIsOpen(false);
@@ -69,9 +72,13 @@ export function RowActionMenu<TAction extends string>({
         ?.focus();
   }, [isOpen, panelRef, position.visibility]);
 
-  const popoverClassName = menuClassName
-    ? `anchored-popover row-action-menu ${menuClassName}`
-    : 'anchored-popover row-action-menu';
+  const popoverClassName = [
+    'anchored-popover row-action-menu',
+    labelled && styles.labelledMenu,
+    menuClassName,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const footerId = `${id}-footer`;
 
   function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -125,7 +132,11 @@ export function RowActionMenu<TAction extends string>({
   return (
     <>
       <button
-        className={trigger?.className ?? 'row-action-menu-trigger'}
+        className={
+          labelled
+            ? `secondary-button ${styles.labelledTrigger}`
+            : (customTrigger?.className ?? 'row-action-menu-trigger')
+        }
         data-compact={compact || undefined}
         ref={(node) => {
           anchorRef.current = node;
@@ -152,12 +163,19 @@ export function RowActionMenu<TAction extends string>({
           }
         }}
       >
-        {trigger?.content ??
+        {labelled ? (
+          <>
+            {ariaLabel}
+            <ChevronDown size={16} aria-hidden="true" />
+          </>
+        ) : (
+          (customTrigger?.content ??
           (orientation === 'horizontal' ? (
             <MoreHorizontal size={18} aria-hidden="true" />
           ) : (
             <MoreVertical size={18} aria-hidden="true" />
-          ))}
+          )))
+        )}
       </button>
       {isOpen
         ? createPortal(

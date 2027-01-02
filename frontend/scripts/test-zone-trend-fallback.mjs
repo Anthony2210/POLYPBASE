@@ -54,6 +54,8 @@ const stateMocks = {
     ),
 };
 
+const TemperatureEntryStub = () => null;
+
 function bench({
   visibilityState = 'visible',
   initialZone = makeZone(7),
@@ -341,7 +343,8 @@ function bench({
       assignmentsLoading: false,
       t,
       assignmentRevision: 0,
-      renderHeader: (action) => action,
+      renderHeader: (action) =>
+        action && React.createElement(TemperatureEntryStub, action),
       canRecordManualTemperature: canRecord,
     });
     const [action, body, modal] = panel.props.children;
@@ -566,11 +569,7 @@ async function fail(view, request, message = 'Offline') {
 
 const DEFAULT_MINUTES = 24 * 60;
 const manualAction = (view) =>
-  view.find(
-    (node) =>
-      node.type === 'button' &&
-      node.props.children === 'manualTemperatureAction',
-  )[0];
+  view.find((node) => node.type.name === 'TemperatureEntryStub')[0];
 
 for (const probes of [
   [],

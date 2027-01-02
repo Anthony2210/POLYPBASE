@@ -396,6 +396,11 @@ export const locationsThermal = {
     en: 'Used here',
     ja: 'ここで使用中',
   },
+  zoneSheetRecordAction: {
+    fr: 'Saisir',
+    en: 'Record',
+    ja: '記録する',
+  },
   zoneSheetRecordSalinity: {
     fr: 'Saisir une salinité',
     en: 'Record salinity',

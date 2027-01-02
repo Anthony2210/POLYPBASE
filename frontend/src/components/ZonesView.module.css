@@ -1,10 +1,5 @@
 /* Location sheet styles scoped to ZonesView. */
 @layer pages {
-  :where(.root) :global(.zone-temperature-action) {
-    min-height: var(--touch-target);
-    justify-self: start;
-  }
-
   :where(.root) :global(.zone-probe-empty) {
     margin: 0;
     color: var(--color-muted);
