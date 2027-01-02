@@ -205,6 +205,9 @@ async function renderBoxPageView({
   onRefreshMovementState = vi.fn(async () => makeBoxDetail()),
   onReadRemovalBox = vi.fn(async () => makeBoxDetail()),
   onInsertMovement,
+  onMoveBox = vi.fn(async () => makeBoxDetail()),
+  onCreateSubculture = vi.fn(),
+  sessionRecovery,
   language = 'fr',
 }: {
   language?: Language;
@@ -233,6 +236,9 @@ async function renderBoxPageView({
   >['onRefreshMovementState'];
   onReadRemovalBox?: ComponentProps<typeof BoxPage>['onReadRemovalBox'];
   onInsertMovement?: ComponentProps<typeof BoxPage>['onInsertMovement'];
+  onMoveBox?: ComponentProps<typeof BoxPage>['onMoveBox'];
+  onCreateSubculture?: ComponentProps<typeof BoxPage>['onCreateSubculture'];
+  sessionRecovery?: ComponentProps<typeof BoxPage>['sessionRecovery'];
 } = {}) {
   const page = (
     box: BoxItem | null,
@@ -258,8 +264,8 @@ async function renderBoxPageView({
       onRefreshDnaValidation={vi.fn(async () => makeBoxDetail())}
       onUpdatePlannedWeekday={onUpdatePlannedWeekday}
       onUpdateBoxDetails={onUpdateBoxDetails}
-      onCreateSubculture={vi.fn()}
-      onMoveBox={vi.fn(async () => makeBoxDetail())}
+      onCreateSubculture={onCreateSubculture}
+      onMoveBox={onMoveBox}
       onDeactivateBox={onDeactivateBox}
       onReactivateBox={onReactivateBox}
       onRepairInactiveStatus={onRepairInactiveStatus}
@@ -275,6 +281,7 @@ async function renderBoxPageView({
       onOpenQrLabelSelection={vi.fn()}
       onConfirmPrintedLabels={vi.fn(async () => true)}
       confirmAction={vi.fn(async () => true)}
+      sessionRecovery={sessionRecovery}
       t={createTranslator(language)}
     />
   );
@@ -1218,6 +1225,151 @@ describe('BoxPage measurement form', () => {
       );
     },
   );
+});
+
+describe('BoxPage saves after the session ended', () => {
+  const t = createTranslator('fr');
+  const refused = () => new ApiError(403, 'Forbidden', { detail: 'Forbidden' });
+  const recovery = (expired: boolean) => ({
+    isSessionExpired: vi.fn(async () => expired),
+    signInAgain: vi.fn(),
+  });
+  const recordBox = () =>
+    ({ ...makeBox(), can_create_measurement: true }) as BoxDetail;
+
+  async function saveRecord(sessionRecovery: ReturnType<typeof recovery>) {
+    layout = 'desktop';
+    const view = await renderBoxPageView({
+      box: recordBox(),
+      onCreateMeasurement: vi.fn(async () => {
+        throw refused();
+      }),
+      sessionRecovery,
+    });
+    const field = (id: string) =>
+      view.container.querySelector<HTMLInputElement>(id) as HTMLInputElement;
+    fireEvent.change(field('#measurement-polyps'), { target: { value: '12' } });
+    fireEvent.change(field('#measurement-ephyrae'), { target: { value: '0' } });
+    fireEvent.submit(
+      view.container.querySelector('form.fake-form') as HTMLFormElement,
+    );
+    return { ...view, field };
+  }
+
+  it('says the session expired and keeps the typed record', async () => {
+    const sessionRecovery = recovery(true);
+    const { field } = await saveRecord(sessionRecovery);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain(t('commonSessionExpiredTitle'));
+    expect(alert.textContent).toContain(t('commonSessionExpiredUnsaved'));
+    expect(screen.queryByText(t('measurementForbidden'))).toBeNull();
+    expect(sessionRecovery.isSessionExpired).toHaveBeenCalledOnce();
+    expect(field('#measurement-polyps').value).toBe('12');
+    expect(field('#measurement-ephyrae').value).toBe('0');
+    await userEvent.setup().click(
+      within(alert).getByRole('button', {
+        name: t('commonSessionExpiredAction'),
+      }),
+    );
+    expect(sessionRecovery.signInAgain).toHaveBeenCalledOnce();
+  });
+
+  it.each(['en', 'ja'] as const)(
+    'says the session expired in %s',
+    async (language) => {
+      const local = createTranslator(language);
+      layout = 'desktop';
+      const view = await renderBoxPageView({
+        box: recordBox(),
+        language,
+        onCreateMeasurement: vi.fn(async () => {
+          throw refused();
+        }),
+        sessionRecovery: recovery(true),
+      });
+      const field = (id: string) =>
+        view.container.querySelector<HTMLInputElement>(id) as HTMLInputElement;
+      fireEvent.change(field('#measurement-polyps'), {
+        target: { value: '12' },
+      });
+      fireEvent.change(field('#measurement-ephyrae'), {
+        target: { value: '0' },
+      });
+      fireEvent.submit(
+        view.container.querySelector('form.fake-form') as HTMLFormElement,
+      );
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain(local('commonSessionExpiredTitle'));
+      expect(alert.textContent).toContain(local('commonSessionExpiredUnsaved'));
+      expect(
+        within(alert).getByRole('button', {
+          name: local('commonSessionExpiredAction'),
+        }),
+      ).toBeTruthy();
+      expect(local('commonSessionExpiredUnsaved')).not.toBe(
+        t('commonSessionExpiredUnsaved'),
+      );
+    },
+  );
+
+  it('keeps the account refusal while the session is still open', async () => {
+    await saveRecord(recovery(false));
+    expect(await screen.findByText(t('measurementForbidden'))).toBeTruthy();
+    expect(screen.queryByText(t('commonSessionExpiredTitle'))).toBeNull();
+  });
+
+  it('says the session expired in the move dialog', async () => {
+    layout = 'tablet';
+    const sessionRecovery = recovery(true);
+    await renderBoxPageView({
+      box: makeBox(),
+      zones: [makeZone(), makeZone({ id: 5, name: 'Étagère Nord' })],
+      onMoveBox: vi.fn(async () => {
+        throw refused();
+      }),
+      sessionRecovery,
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: t('moveAction') }));
+    const dialog = await screen.findByRole('dialog', {
+      name: t('moveDialogTitle'),
+    });
+    const note = within(dialog).getByRole<HTMLTextAreaElement>('textbox');
+    await user.type(note, 'Demo');
+    await user.click(
+      within(dialog).getByRole('button', { name: t('moveAction') }),
+    );
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain(t('commonSessionExpiredTitle'));
+    expect(alert.textContent).not.toContain(t('moveForbidden'));
+    expect(note.value).toBe('Demo');
+  });
+
+  it('says the session expired in the subculture dialog', async () => {
+    layout = 'tablet';
+    const onCreateSubculture = vi.fn(async () => {
+      throw refused();
+    });
+    await renderBoxPageView({
+      box: makeBox(),
+      zones: [makeZone(), makeZone({ id: 5, name: 'Étagère Nord' })],
+      onCreateSubculture,
+      sessionRecovery: recovery(true),
+    });
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole('button', { name: t('subcultureAction') }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const submit = within(dialog)
+      .getAllByRole<HTMLButtonElement>('button')
+      .find((button) => button.type === 'submit') as HTMLButtonElement;
+    await user.click(submit);
+    expect(onCreateSubculture).toHaveBeenCalledOnce();
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain(t('commonSessionExpiredTitle'));
+    expect(alert.textContent).not.toContain(t('subcultureForbidden'));
+  });
 });
 
 describe('BoxPage note, tracking dates and details edit', () => {

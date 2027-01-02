@@ -1,5 +1,5 @@
 import styles from './BoxPage.module.css';
-import { Pencil } from 'lucide-react';
+import { LogIn, Pencil } from 'lucide-react';
 import {
   lazy,
   Suspense,
@@ -47,7 +47,7 @@ import Checkbox from './Checkbox';
 import MeasurementSaveButton from './MeasurementSaveButton';
 import MoveBoxModal from './MoveBoxModal';
 import PageLoader from './PageLoader';
-import { LoadingState } from './states';
+import { InlineError, LoadingState } from './states';
 import PolypbaseIcon from './PolypbaseIcon';
 import QuickCountButtons from './QuickCountButtons';
 import QrLabelModal from './QrLabelModal';
@@ -152,6 +152,18 @@ const SALINITY_STEP = 1;
 type TFunction = Translator;
 type ConfirmAction = (options: ConfirmActionOptions) => Promise<boolean>;
 
+/** App's check and route for a save refused because the session ended. */
+export type BoxPageSessionRecovery = {
+  /** Whether a refusal means the session ended, as App decides for a page. */
+  isSessionExpired: (error: unknown) => Promise<boolean>;
+  /** Leaves the page for sign-in, with a return to it. */
+  signInAgain: () => void;
+};
+
+const SESSION_EXPIRED = Symbol('session-expired');
+/** A form's refusal: its message, or the ended session. */
+type FormError = string | typeof SESSION_EXPIRED;
+
 export default function BoxPage({
   box,
   zones,
@@ -188,6 +200,7 @@ export default function BoxPage({
   onOpenQrLabelSelection,
   onConfirmPrintedLabels,
   confirmAction,
+  sessionRecovery,
   t,
 }: {
   box: BoxItem | BoxDetail | null;
@@ -272,6 +285,8 @@ export default function BoxPage({
     requestId: string,
   ) => Promise<boolean>;
   confirmAction: ConfirmAction;
+  /** Without it, a refused save always reads as a refusal of the account. */
+  sessionRecovery?: BoxPageSessionRecovery;
   t: TFunction;
 }) {
   const operationLifetimeRef = useRef(true);
@@ -312,13 +327,13 @@ export default function BoxPage({
   const [isChangingBoxStatus, setIsChangingBoxStatus] = useState(false);
   const [lifecycleAction, setLifecycleAction] =
     useState<BoxLifecycleAction | null>(null);
-  const [moveError, setMoveError] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState<FormError | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [isSubcultureOpen, setIsSubcultureOpen] = useState(false);
   const [isSavingSubculture, setIsSavingSubculture] = useState(false);
   const [isQrLabelOpen, setIsQrLabelOpen] = useState(false);
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<FormError | null>(null);
   const [editingMeasurementId, setEditingMeasurementId] = useState<
     number | null
   >(null);
@@ -327,7 +342,9 @@ export default function BoxPage({
   // button can say "correct" rather than "record": the technician is fixing an
   // existing measurement, not adding one.
   const [isCorrectingFromHistory, setIsCorrectingFromHistory] = useState(false);
-  const [subcultureError, setSubcultureError] = useState<string | null>(null);
+  const [subcultureError, setSubcultureError] = useState<FormError | null>(
+    null,
+  );
   const [subcultureSuccess, setSubcultureSuccess] =
     useState<SubcultureResult | null>(null);
   const [activeInsightTab, setActiveInsightTab] =
@@ -884,6 +901,39 @@ export default function BoxPage({
     }
   }
 
+  /**
+   * A 401 or 403 may only mean the session ended: App checks the profile
+   * before the form reads it as a refusal of the account.
+   */
+  async function describeSaveError(
+    error: unknown,
+    describe: (error: unknown) => string,
+  ): Promise<FormError> {
+    if (
+      sessionRecovery &&
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 403) &&
+      (await sessionRecovery.isSessionExpired(error))
+    )
+      return SESSION_EXPIRED;
+    return describe(error);
+  }
+
+  /** The form keeps what was typed; signing in again leaves the page. */
+  function renderSessionExpired(className?: string) {
+    return (
+      <InlineError
+        compact
+        className={className}
+        icon={<LogIn size={20} />}
+        title={t('commonSessionExpiredTitle')}
+        message={t('commonSessionExpiredUnsaved')}
+        retryLabel={t('commonSessionExpiredAction')}
+        onRetry={sessionRecovery?.signInAgain}
+      />
+    );
+  }
+
   async function saveMeasurement(): Promise<boolean> {
     if (!box || isSaving) return false;
 
@@ -944,7 +994,11 @@ export default function BoxPage({
         requestError instanceof ApiResourceCancelledError
       )
         return false;
-      setSaveError(getMeasurementSaveError(requestError, t));
+      const message = await describeSaveError(requestError, (error) =>
+        getMeasurementSaveError(error, t),
+      );
+      if (!operationLifetimeRef.current || !isOperationCurrent()) return false;
+      setSaveError(message);
       return false;
     } finally {
       if (operationLifetimeRef.current && isOperationCurrent())
@@ -1013,7 +1067,11 @@ export default function BoxPage({
         requestError instanceof ApiResourceCancelledError
       )
         return;
-      setSubcultureError(getSubcultureSaveError(requestError, t));
+      const message = await describeSaveError(requestError, (error) =>
+        getSubcultureSaveError(error, t),
+      );
+      if (!operationLifetimeRef.current || !isOperationCurrent()) return;
+      setSubcultureError(message);
       return;
     } finally {
       if (operationLifetimeRef.current && isOperationCurrent())
@@ -1084,7 +1142,11 @@ export default function BoxPage({
         requestError instanceof ApiResourceCancelledError
       )
         return;
-      setMoveError(getMoveSaveError(requestError, t));
+      const message = await describeSaveError(requestError, (error) =>
+        getMoveSaveError(error, t),
+      );
+      if (!operationLifetimeRef.current || !isOperationCurrent()) return;
+      setMoveError(message);
     } finally {
       if (operationLifetimeRef.current && isOperationCurrent())
         setIsSavingMove(false);
@@ -1388,15 +1450,26 @@ export default function BoxPage({
               >
                 <div className="section-title">
                   <div>
-                    <h2>
-                      {t(
-                        editingMeasurementId != null
-                          ? isCorrectingFromHistory
-                            ? 'correctMeasurement'
-                            : 'modifyWeeklyMeasurement'
-                          : 'newMeasurement',
+                    {/* Off desktop the header scrolls away while counting:
+                        the title row repeats the box code. */}
+                    <div
+                      className={isDesktopApp ? undefined : styles.formTitle}
+                    >
+                      <h2>
+                        {t(
+                          editingMeasurementId != null
+                            ? isCorrectingFromHistory
+                              ? 'correctMeasurement'
+                              : 'modifyWeeklyMeasurement'
+                            : 'newMeasurement',
+                        )}
+                      </h2>
+                      {isDesktopApp ? null : (
+                        <span className={styles.formCode}>
+                          {box.global_code}
+                        </span>
                       )}
-                    </h2>
+                    </div>
                     {isMeasurementFormLocked && weeklyMeasurement ? (
                       <p
                         className="measurement-lock-note"
@@ -1674,7 +1747,9 @@ export default function BoxPage({
                   />
                 </label>
 
-                {saveError ? (
+                {saveError === SESSION_EXPIRED ? (
+                  renderSessionExpired('form-feedback')
+                ) : saveError ? (
                   <p className="inline-error form-feedback">{saveError}</p>
                 ) : null}
 
@@ -2015,7 +2090,10 @@ export default function BoxPage({
             zones={zones}
             language={language}
             isSaving={isSavingMove}
-            error={moveError}
+            error={moveError === SESSION_EXPIRED ? null : moveError}
+            notice={
+              moveError === SESSION_EXPIRED ? renderSessionExpired() : null
+            }
             onClose={() => setIsMoveOpen(false)}
             onSubmit={handleMove}
           />
@@ -2027,7 +2105,12 @@ export default function BoxPage({
             zones={zones}
             language={language}
             isSaving={isSavingSubculture}
-            error={subcultureError}
+            error={subcultureError === SESSION_EXPIRED ? null : subcultureError}
+            notice={
+              subcultureError === SESSION_EXPIRED
+                ? renderSessionExpired()
+                : null
+            }
             onClose={() => setIsSubcultureOpen(false)}
             onSubmit={handleSubculture}
           />

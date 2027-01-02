@@ -355,4 +355,21 @@
   :where(.root) :global(.page-heading.overview-heading h1) {
     margin: 0;
   }
+
+  @media (pointer: coarse) {
+    /* The box code's touch area grows only into the free space of its card
+       header: up to the header's top edge, left into its padding and right
+       short of the location column, never down towards the species link
+       4 px below. It stays under 44 px high, as accepted for this card. */
+    :where(.root) :global(.overview-box-identity > .inventory-box-link) {
+      position: relative;
+    }
+
+    :where(.root) :global(.overview-box-identity > .inventory-box-link)::after {
+      position: absolute;
+      inset-block: calc(-1 * var(--space-2)) 0;
+      inset-inline: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+      content: "";
+    }
+  }
 }

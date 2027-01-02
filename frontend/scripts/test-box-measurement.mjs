@@ -694,19 +694,20 @@ test('generic post-action feedback is removed while meaningful errors remain', (
     assert.equal(Object.hasOwn(en, key), false);
   }
 
-  // Failures stay visible and actionable.
-  assert.match(
-    appSource,
-    /setSaveError\(getMeasurementSaveError\(requestError, t\)\)/,
-  );
-  assert.match(
-    appSource,
-    /setSubcultureError\(getSubcultureSaveError\(requestError, t\)\)/,
-  );
-  assert.match(
-    appSource,
-    /setMoveError\(getMoveSaveError\(requestError, t\)\)/,
-  );
+  // Failures stay visible and actionable; an ended session is told apart
+  // from a refusal before the message is chosen.
+  for (const [setter, describe] of [
+    ['setSaveError', 'getMeasurementSaveError'],
+    ['setSubcultureError', 'getSubcultureSaveError'],
+    ['setMoveError', 'getMoveSaveError'],
+  ])
+    assert.match(
+      appSource,
+      new RegExp(
+        `const message = await describeSaveError\\(requestError, \\(error\\) =>\\s*${describe}\\(error, t\\),\\s*\\);\\s*if \\(!operationLifetimeRef\\.current \\|\\| !isOperationCurrent\\(\\)\\) return(?: false)?;\\s*${setter}\\(message\\);`,
+      ),
+      `${setter} reports ${describe}`,
+    );
   assert.match(appSource, /setStatusError\(getErrorMessage\(requestError\)\)/);
   assert.match(
     adminSource,
@@ -748,14 +749,15 @@ test('a pressed stepper is the only control marked active', () => {
     /className=\{`count-stepper-button \$\{styles\.root\}\$\{isPressed \? ' is-pressed' : ''\}`\}/,
   );
 
-  // Release clears that same state, for that same button only.
+  // Release clears that same state, for that same button only; a touch tap
+  // takes its single step after clearing.
   assert.match(buttonSource, /setIsPressed\(false\);/);
-  for (const handler of [
-    'onPointerUp',
-    'onPointerLeave',
-    'onPointerCancel',
-    'onBlur',
-  ]) {
+  assert.match(buttonSource, /onPointerUp=\{endPress\}/);
+  assert.match(
+    buttonSource,
+    /function endPress\([^)]*\) \{[\s\S]*?clearRepeat\(\);\s*if \(isTap\) onStep\(\);\s*\}/,
+  );
+  for (const handler of ['onPointerLeave', 'onPointerCancel', 'onBlur']) {
     const bound =
       buttonSource.match(new RegExp(`${handler}=\\{clearRepeat\\}`, 'g')) ?? [];
     assert.equal(bound.length, 1, `${handler} must clear the pressed state`);

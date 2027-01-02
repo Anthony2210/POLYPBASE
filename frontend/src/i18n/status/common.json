@@ -714,6 +714,20 @@
       "source_sha256": "58107ab5d01e1a7bf811993d33f952683e0eabd85e8e1751e08f72bd7301af42"
     }
   },
+  "commonSessionExpiredUnsaved": {
+    "fr": {
+      "status": "ai",
+      "source_sha256": "c35c13117405b569bfe4866fa114363c4b8099249c3b7ba508fe052dd2168aa6"
+    },
+    "en": {
+      "status": "ai",
+      "source_sha256": "c35c13117405b569bfe4866fa114363c4b8099249c3b7ba508fe052dd2168aa6"
+    },
+    "ja": {
+      "status": "ai",
+      "source_sha256": "f53908e6ad4d8693fcff7e156fcc337137a4f130d2c4a22ffd91d7eb1dcaf1f0"
+    }
+  },
   "commonSortAscending": {
     "fr": {
       "status": "ai",

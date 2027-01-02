@@ -188,3 +188,19 @@
     font-size: var(--font-size-ui-086);
   }
 }
+
+@layer responsive {
+  @media (pointer: coarse) {
+    /* "Voir plus" keeps its inline look; its touch area reaches 44 px. */
+    .more::after {
+      inset: auto;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      inline-size: calc(100% + 2 * var(--space-1));
+      block-size: calc(100% + 2 * var(--space-2));
+      min-inline-size: var(--control-height-base);
+      min-block-size: var(--control-height-base);
+      transform: translate(-50%, -50%);
+    }
+  }
+}

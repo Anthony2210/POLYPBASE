@@ -207,6 +207,55 @@ line offers "Ajouter" while it is shown (December 31, 2026; rules in
   "Déplacement ajouté." or "Date du déplacement avancée." status. The open request keeps the server's day, so the
   refetch after a save does not unmount the dialog.
 
+## Box page: weekly record on touch
+
+A technician records about 30 boxes in a row on a tablet (January 1, 2027
+decision). None of this changes a server rule, and desktop keeps its form.
+
+- **Ended session.** A record, a move or a subculture refused with 401 or 403
+  goes through `sessionRecovery`, which App builds from the page-load check
+  (`getApplicationError`, then `requiresSignInRecovery` from a profile read).
+  An ended session shows `InlineError` in the form or dialog with "Votre
+  session a expiré", a sentence saying nothing was saved, and "Se reconnecter"
+  (`handleSessionReconnect`, which returns to the page after sign-in). The
+  form stays mounted, so the typed values remain until the user leaves the
+  page. Any other refusal keeps its own message.
+- **Hold to save.** `MeasurementSaveButton` off desktop keeps its visible text.
+  A press released before the 700 ms hold shows "Maintenir pour enregistrer"
+  above the button for 1.6 s, out of the flow; the button's accessible name
+  already says it. Touch keeps the pointer captured, so the button cancels
+  the hold when a `pointermove` leaves its area, not on `pointerleave`.
+  Keyboard Enter or Space and the desktop submit button save at once, as
+  before.
+- **Steppers.** On touch, `StepperButton` applies nothing on press: a tap
+  applies one step on release if the finger stayed within 10 px, a move or a
+  `pointercancel` (the browser taking over for a scroll) changes nothing, and
+  a press held 340 ms starts repeating every 95 ms with no extra step on
+  release. Mouse presses still step at once and repeat; keys step once per
+  press. "-" on an empty count still commits `0` (the existing
+  `decrementCountValue` rule).
+- **Session notice on the phone.** Where `InlineError` stacks its copy
+  above its button (phone and portrait tablet), the copy no longer keeps its
+  220 px row basis as a height, so the button follows the text directly.
+- **Box code.** Off desktop, the record block's title row shows
+  `global_code` small and muted beside the title, because the box header
+  scrolls away while counting.
+- **Touch areas.** On coarse pointers a centred pseudo-element gives 44 px
+  touch areas, at the drawn size, to the count shortcuts (the salinity "+20"
+  and "+33" still add), "Voir plus" and its bubble's close button
+  (`TextPopover`, so every bubble's close button) and the box page tabs.
+  Fine pointers keep their sizes.
+- **Overview box code.** The box code keeps its 4 px gap above the species
+  link and the card keeps its height on every pointer. On coarse pointers
+  its touch area grows only into the card header's free space: up to the
+  header's top edge, left into its padding and right short of the location
+  column, never down to the species link or out of its card. It stays under
+  44 px high, which is accepted for this card.
+
+`node --test scripts/qa-tablet-record-browser.mjs` from `frontend/` checks
+these points with real touch input; see [development and
+QA](../operations/development-qa.md#tablet-record-against-the-real-api).
+
 ## Administration navigation
 
 Administration has its own entry in the desktop primary navigation, visible only to users who can administer the active institution. The desktop menu waits for `/api/profile/` to identify the institution's permissions, not for dashboard or zone data. Institution switches use the same profile to update access immediately. A desktop Administration URL without access is replaced with `/` without mounting the Administration view. Profile no longer has an Administration shortcut; the rest of Profile is unchanged.

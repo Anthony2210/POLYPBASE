@@ -1,5 +1,6 @@
 import {
   type FormEvent,
+  type ReactNode,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -35,6 +36,8 @@ type Props = {
   language: Language;
   isSaving: boolean;
   error: string | null;
+  /** A notice shown in the error's place, such as an ended session. */
+  notice?: ReactNode;
   onClose: () => void;
   onSubmit: (payload: SubculturePayload) => Promise<void>;
 };
@@ -45,6 +48,7 @@ export default function SubcultureModal({
   language,
   isSaving,
   error,
+  notice,
   onClose,
   onSubmit,
 }: Props) {
@@ -436,6 +440,7 @@ export default function SubcultureModal({
                   {error}
                 </p>
               ) : null}
+              {notice}
             </div>
 
             <footer className="box-dialog-actions">

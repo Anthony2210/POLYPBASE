@@ -79,3 +79,24 @@
     }
   }
 }
+
+@layer responsive {
+  @media (pointer: coarse) {
+    /* Box page tabs keep their underline layout with a 44 px touch area. */
+    .tabs :global([role="tab"]) {
+      position: relative;
+    }
+
+    .tabs :global([role="tab"])::after {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      inline-size: 100%;
+      block-size: 100%;
+      min-inline-size: var(--control-height-base);
+      min-block-size: var(--control-height-base);
+      content: "";
+      transform: translate(-50%, -50%);
+    }
+  }
+}

@@ -180,7 +180,11 @@ function subcultureResult(parentCountAfter = 0) {
   };
 }
 
-function workflow({ answers = [true, false], canChangeBoxStatus = true } = {}) {
+function workflow({
+  answers = [true, false],
+  canChangeBoxStatus = true,
+  sessionRecovery,
+} = {}) {
   const h = appHarness();
   const parent = parentBox();
   const draft = {
@@ -218,6 +222,8 @@ function workflow({ answers = [true, false], canChangeBoxStatus = true } = {}) {
     canChangeBoxStatus,
     ...ui,
     operationLifetimeRef: { current: true },
+    sessionRecovery,
+    SESSION_EXPIRED: Symbol('session-expired'),
     isOperationCurrent: () =>
       h.context.operationGeneration ===
       h.context.organizationRequestGenerationRef.current,
@@ -244,6 +250,7 @@ function workflow({ answers = [true, false], canChangeBoxStatus = true } = {}) {
   }
   for (const name of [
     'getSubcultureSaveError',
+    'describeSaveError',
     'handleSubculture',
     'handleLifecycleSubmit',
   ]) {
@@ -632,6 +639,30 @@ for (const failure of ['network', 'forbidden', 'unrelated conflict']) {
     assert.equal(h.requests.length, 1);
   });
 }
+
+test('a subculture refused after the session ended keeps its draft and says so', async () => {
+  const checked = [];
+  const h = workflow({
+    answers: [true],
+    sessionRecovery: {
+      isSessionExpired: async (error) => {
+        checked.push(error.status);
+        return true;
+      },
+      signInAgain: () => {},
+    },
+  });
+  const snapshot = structuredClone(h.draft);
+  const initialData = h.state.data;
+  const { pending, mutation } = await startSubculture(h);
+  mutation.reject(new h.context.ApiError(403, 'Forbidden'));
+  await pending;
+  assertDraftRetained(h, snapshot);
+  assert.deepEqual(checked, [403]);
+  assert.equal(h.ui.subcultureError, h.context.SESSION_EXPIRED);
+  assert.equal(h.state.data, initialData);
+  assert.equal(h.requests.length, 1);
+});
 
 for (const refreshFails of [false, true]) {
   test(`stale-state 409 with ${refreshFails ? 'failed' : 'successful'} refresh retains draft and modal without silently retrying intent`, async () => {

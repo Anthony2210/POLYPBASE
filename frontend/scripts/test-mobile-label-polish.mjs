@@ -613,9 +613,10 @@ findHeaderProps(functionNode('BoxPage'));
 for (const name of ['qr', 'actions', 'onAction'])
   assert.ok(headerProps[name], `BoxPage must pass ${name} to BoxHeader`);
 const boxBody = functionNode('BoxPage').getText(boxAst);
+// The action list and its dispatcher end where the save helpers start.
 const boxActionSource = boxBody.slice(
   boxBody.indexOf('type BoxAction'),
-  boxBody.indexOf('async function saveMeasurement'),
+  boxBody.indexOf('async function describeSaveError'),
 );
 function boxQrTree({ layout, box, t, ...globals }) {
   const props = evaluate(

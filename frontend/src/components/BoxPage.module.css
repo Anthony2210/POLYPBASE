@@ -510,13 +510,31 @@
     min-height: 74px;
   }
 
+  /* The record block's title with the box code beside it, off desktop. */
+  .formTitle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    min-width: 0;
+    column-gap: var(--space-2);
+  }
+
+  .formCode {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+
   :where(.root) :global(.measurement-actions-row) {
     display: grid;
     gap: var(--space-2);
   }
 
   /* Full width in the measurement form; a dialog footer sizes it as a button. */
-  :where(.root) :global(.measurement-actions-row > .measurement-save-button) {
+  :where(.root) :global(.measurement-actions-row .measurement-save-button) {
     width: 100%;
     min-height: 52px;
   }
@@ -591,7 +609,7 @@
     :where(.root) :global(.notes-field textarea) {
       min-height: 80px;
     }
-    :where(.root) :global(.measurement-actions-row > .measurement-save-button) {
+    :where(.root) :global(.measurement-actions-row .measurement-save-button) {
       min-height: 58px;
       border-radius: var(--radius-md);
     }

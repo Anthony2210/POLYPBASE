@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, type ReactNode, useMemo, useState } from 'react';
 
 import type { BoxDetail, BoxItem, BoxMovePayload, ThermalZone } from '../types';
 import { createTranslator, type Language } from '../i18n';
@@ -16,6 +16,8 @@ type Props = {
   language: Language;
   isSaving: boolean;
   error: string | null;
+  /** A notice shown in the error's place, such as an ended session. */
+  notice?: ReactNode;
   onClose: () => void;
   onSubmit: (payload: BoxMovePayload) => Promise<void>;
 };
@@ -26,6 +28,7 @@ export default function MoveBoxModal({
   language,
   isSaving,
   error,
+  notice,
   onClose,
   onSubmit,
 }: Props) {
@@ -154,6 +157,7 @@ export default function MoveBoxModal({
                   {error}
                 </p>
               ) : null}
+              {notice}
             </div>
 
             <footer className="subculture-actions box-dialog-actions">

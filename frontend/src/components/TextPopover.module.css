@@ -102,3 +102,22 @@
     font-size: var(--font-size-ui-078);
   }
 }
+
+@layer responsive {
+  @media (pointer: coarse) {
+    /* The close button keeps its 32 px look with a 44 px touch area. */
+    .iconButton {
+      position: relative;
+    }
+
+    .iconButton::after {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      inline-size: var(--control-height-base);
+      block-size: var(--control-height-base);
+      content: "";
+      transform: translate(-50%, -50%);
+    }
+  }
+}
