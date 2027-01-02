@@ -20,6 +20,7 @@ from apps.accounts.permissions import (
     user_can_administer_organization,
     user_can_write_lab_data,
 )
+from apps.audit.journal_api import _author_key
 from apps.audit.models import AuditLog
 from apps.cultures.data_health import run_data_health
 from apps.cultures.models import Box, LocationBlock, ThermalZone
@@ -425,7 +426,14 @@ class InstitutionCreationServiceTests(TestCase):
         self.assertEqual(row["action_code"], "institution_created")
         self.assertEqual(row["group"], "references")
         self.assertEqual(row["sentence_key"], "auditDescriptionOrganizationCreated")
-        self.assertEqual(row["person"], {"name": "Cora Creator", "photo_url": None})
+        self.assertEqual(
+            row["person"],
+            {
+                "name": "Cora Creator",
+                "key": _author_key(organization.pk, self.actor.pk),
+                "photo_url": None,
+            },
+        )
         self.assertNotIn(self.actor.email, json.dumps(payload))
         self.assertEqual(payload["people"], [{"name": "Cora Creator"}])
 
@@ -582,7 +590,11 @@ class InstitutionCreationServiceTests(TestCase):
         self.assertEqual(journal["results"][0]["action_code"], "institution_created")
         self.assertEqual(
             journal["results"][0]["person"],
-            {"name": "Otto Operator", "photo_url": None},
+            {
+                "name": "Otto Operator",
+                "key": _author_key(organization.pk, self.superuser.pk),
+                "photo_url": None,
+            },
         )
 
         # Data health checks succeed cleanly on the new empty institution.

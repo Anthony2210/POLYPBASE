@@ -27,6 +27,15 @@ in the institution unless the author is a superuser, or the row is a declared
 `institution_created` audit entry (since an institution creator receives no
 membership); the name still requires both first and last name, and e-mail is
 never used as a fallback.
+
+A named author also carries `person.key`: 32 lowercase hexadecimal characters,
+a keyed digest (the server secret, the institution, and the author) that is
+stable for one author inside one institution's journals and differs between
+institutions. It is not the user ID or an e-mail, cannot be derived without the
+server secret, and costs no query. Two people with the same name have different
+keys. Unknown authors, legacy imports, and authors whose account no longer
+exists have no key. The key is sent by both journals and the box Journal tab,
+and is only used to tell authors apart; it is never stored in the projection.
 Counts, people options, filters, and page results all derive from the authorized
 visible queryset. Event-time location names stored with a scoped zone ID take
 precedence; the current name of that same institution-scoped location is used
@@ -88,7 +97,7 @@ another institution or another personal-journal author.
   "results": [
     {
       "created_at": "2026-12-14T10:15:00+00:00",
-      "person": { "name": "Mina Member" },
+      "person": { "name": "Mina Member", "key": "3f9c0d2a7b6e41c58d0f1e2a3b4c5d6e" },
       "action_code": "biological_measurement_corrected",
       "group": "measurements",
       "sentence_key": "auditActionBiologicalMeasurementCorrectedText",
@@ -248,6 +257,36 @@ Equal comparison pairs and scalars are left out. A correction with no known
 change (older rows) keeps every value, so the line is never empty and never
 claims that nothing changed. Entered, initial, CSV, and reassigned records keep
 all their values. The location stays at the start of the line.
+
+## Grouped repeated changes
+
+Administration History and the personal journal fold repeated lines in the
+browser (`bundleJournalEntries` in `frontend/src/utils/journalBundles.ts`).
+The API, the order, the search, the filters, the paging, and every counter are
+unchanged; the day headings and "{n} actions chargées" at the end of the list
+(`auditJournalLoadedCountMany`) count actions, never groups.
+
+- Only `box_planned_weekday_updated` is folded for now. Another action is added
+  with a rule in `BUNDLE_RULES` (what its lines must share and the title key);
+  a catalogue correction is never folded.
+- Lines fold when they are consecutive in the loaded list, have the same author
+  `person.key`, the same action, and the same change (the same new day), each
+  less than 10 minutes from the next (9 min 59 s folds, 10 min does not), on
+  the same day heading in the display time zone, from 3 lines. A line without a
+  key, without its box, or of another action cuts the run.
+- The summary line says "Jour de relevé changé pour {n} boîtes"
+  (`auditJournalBundlePlannedWeekdayUpdatedText`) with the new day, and the
+  old day only when every line had the same one. Its time is the newest line's;
+  its title gives the range. It is a native `<details>`/`<summary>`, closed by
+  default; opening it shows the normal rows, with their links, notes, and menus.
+  The box Journal tab never folds.
+- With a search or a filter, only the lines returned are folded. A group opens
+  by default when a search term occurs in one of its box codes (current or
+  former), with the same rules as the note match.
+- Loading older actions can extend the last group: its key is its newest
+  line's, so it keeps its place and stays open or closed. A group formed from
+  lines already on screen opens, so nothing visible disappears. A new list (a
+  filter, search, or period change) starts with every group closed.
 
 ## Legacy adapter and migration
 

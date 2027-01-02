@@ -3576,6 +3576,60 @@
           "text_sha256": "22ca43dc6a58c919c32bea5495d92c7d7c53249b5f7b808f57e670b69a65c003"
         }
       }
+    },
+    {
+      "id": "journal-action",
+      "domain": "audit",
+      "fr": "action",
+      "en": "action",
+      "ja": "操作",
+      "context": "One recorded line of a journal (Administration History, the personal journal, or a box Journal tab), for example a record entered or a record day changed.",
+      "usage": "Journal counters count actions, one per recorded line, never groups of folded lines.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "bd938c688f49b77c7fc537c6b9222e2c97ebddd63076b87f2feaec66fb9c05d0",
+          "text_sha256": "bd938c688f49b77c7fc537c6b9222e2c97ebddd63076b87f2feaec66fb9c05d0"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "bd938c688f49b77c7fc537c6b9222e2c97ebddd63076b87f2feaec66fb9c05d0",
+          "text_sha256": "bd938c688f49b77c7fc537c6b9222e2c97ebddd63076b87f2feaec66fb9c05d0"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "bd938c688f49b77c7fc537c6b9222e2c97ebddd63076b87f2feaec66fb9c05d0",
+          "text_sha256": "ed31fbb483ee1b0a40f8b15471b0b3c38191fda4034d5cfa18126b82da496c66"
+        }
+      }
+    },
+    {
+      "id": "journal-actions",
+      "domain": "audit",
+      "fr": "actions",
+      "en": "actions",
+      "ja": "操作",
+      "context": "Plural of journal-action. One recorded line of a journal (Administration History, the personal journal, or a box Journal tab), for example a record entered or a record day changed.",
+      "usage": "Journal counters count actions, one per recorded line, never groups of folded lines.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "2b0dcdd40016096b852d9d5b79de2ad570249dc8e4d4ebe4fa4ab81e2aa9af35",
+          "text_sha256": "2b0dcdd40016096b852d9d5b79de2ad570249dc8e4d4ebe4fa4ab81e2aa9af35"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "2b0dcdd40016096b852d9d5b79de2ad570249dc8e4d4ebe4fa4ab81e2aa9af35",
+          "text_sha256": "2b0dcdd40016096b852d9d5b79de2ad570249dc8e4d4ebe4fa4ab81e2aa9af35"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "2b0dcdd40016096b852d9d5b79de2ad570249dc8e4d4ebe4fa4ab81e2aa9af35",
+          "text_sha256": "ed31fbb483ee1b0a40f8b15471b0b3c38191fda4034d5cfa18126b82da496c66"
+        }
+      }
     }
   ]
 }

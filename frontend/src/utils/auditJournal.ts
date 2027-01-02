@@ -34,11 +34,14 @@ export type JournalPersonMember = {
 export type JournalPerson =
   | {
       name: string;
+      /** Opaque author key, stable inside one institution's journal. */
+      key?: string;
       photo_url?: string | null;
       member?: JournalPersonMember | null;
     }
   | {
       label_key: TranslationKey;
+      key?: undefined;
       photo_url?: null;
       member?: null;
     };

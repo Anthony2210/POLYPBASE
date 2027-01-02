@@ -1,4 +1,12 @@
 import { MessageSquareText } from 'lucide-react';
+import {
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Translator } from '../i18n';
 import type { MeasurementCorrectionHandle } from '../types';
 import { getAccountMemberRoleLabel } from '../utils/accountMembers';
@@ -22,6 +30,13 @@ import {
 } from '../utils/auditJournal';
 import { followEntityLink } from '../utils/entityLink';
 import {
+  bundleJournalEntries,
+  type JournalBundle,
+  type JournalStreamItem,
+  type JournalStreamRow,
+  journalBundleMatchesSearch,
+} from '../utils/journalBundles';
+import {
   getJournalNote,
   isJournalObservation,
   isLongJournalNote,
@@ -33,6 +48,7 @@ import { fillTemplate } from '../utils/template';
 import { getInitialsFromName } from '../utils/userIdentity';
 import styles from './JournalRow.module.css';
 import PersonCard from './PersonCard';
+import PolypbaseIcon from './PolypbaseIcon';
 import { RowActionMenu } from './RowActionMenu';
 import { TextPopover, type TextPopoverSection } from './TextPopover';
 
@@ -700,6 +716,126 @@ export default function JournalRow({
   );
 }
 
+/**
+ * Repeated lines folded under one summary line. Opening it shows the normal
+ * lines, with their links and menus.
+ */
+function JournalBundleRow({
+  bundle,
+  open,
+  onToggle,
+  renderRow,
+  locale,
+  mode,
+  t,
+  timeZone,
+}: {
+  bundle: JournalBundle;
+  open: boolean;
+  onToggle: (key: string, open: boolean) => void;
+  renderRow: (row: JournalStreamRow) => ReactNode;
+  locale: string;
+  mode: JournalMode;
+  t: Translator;
+  timeZone: string;
+}) {
+  const newest = bundle.rows[0].entry;
+  const oldest = bundle.rows[bundle.rows.length - 1].entry;
+  const author = mode === 'admin' ? resolveJournalPerson(newest.person, t) : '';
+  const omitLabel = shouldOmitJournalFieldLabel(
+    bundle.actionCode,
+    bundle.field,
+  );
+  const rowClassName =
+    mode === 'admin' ? 'admin-audit-row' : 'admin-audit-row is-personal';
+  return (
+    <li className={styles.bundle} data-family={newest.group}>
+      <details
+        open={open}
+        onToggle={(event) => {
+          const next = event.currentTarget.open;
+          if (next !== open) onToggle(bundle.key, next);
+        }}
+      >
+        <summary className={styles.bundleSummary}>
+          <span className={rowClassName}>
+            <time
+              className="admin-audit-time"
+              dateTime={newest.created_at}
+              title={`${formatJournalDateTime(
+                oldest.created_at,
+                timeZone,
+                locale,
+              )} – ${formatJournalDateTime(newest.created_at, timeZone, locale)}`}
+            >
+              {formatJournalTime(newest.created_at, timeZone, locale)}
+            </time>
+            {mode === 'admin' ? (
+              <strong className="admin-audit-author" title={author}>
+                {author}
+              </strong>
+            ) : null}
+            <span className="admin-audit-main">
+              <span className="admin-audit-summary">
+                <span className={styles.actionLabel}>
+                  {fillTemplate(t(bundle.titleKey), {
+                    count: String(bundle.rows.length),
+                  })}
+                </span>
+              </span>
+              <span className={styles.inlineSummary}>
+                <span className={styles.inlineItem}>
+                  {!omitLabel ? (
+                    <span className={styles.inlineLabel}>
+                      {getJournalFieldLabel(bundle.field, t, newest.group)}{' '}
+                    </span>
+                  ) : null}
+                  {bundle.before !== undefined ? (
+                    <ChangePair
+                      field={bundle.field}
+                      before={bundle.before}
+                      after={bundle.after}
+                      locale={locale}
+                      t={t}
+                      timeZone={timeZone}
+                    />
+                  ) : (
+                    <span className={styles.valueAfter}>
+                      <span className="sr-only">{t('auditNew')}: </span>
+                      {formatJournalScalar(
+                        bundle.field,
+                        bundle.after,
+                        locale,
+                        t,
+                        timeZone,
+                      )}
+                    </span>
+                  )}
+                </span>
+              </span>
+            </span>
+            <span
+              className={`admin-audit-row-actions ${styles.rowActions}`}
+              aria-hidden="true"
+            >
+              <span className={`${styles.noteSlot} ${styles.bundleChevron}`}>
+                <PolypbaseIcon name="chevron-down" size={16} />
+              </span>
+              {mode === 'admin' ? <span className={styles.menuSlot} /> : null}
+            </span>
+          </span>
+        </summary>
+        {open ? (
+          // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none.
+          <ul className={styles.bundleList} role="list">
+            {bundle.rows.map(renderRow)}
+          </ul>
+        ) : null}
+      </details>
+    </li>
+  );
+}
+
 export function JournalDayStream({
   dayGroups,
   locale,
@@ -707,6 +843,7 @@ export function JournalDayStream({
   hideBox = false,
   showComparisonDetails = false,
   variant = 'journal',
+  bundleRepeated = false,
   onEditMeasurement,
   onOpenBoxByCode,
   search,
@@ -719,6 +856,8 @@ export function JournalDayStream({
   hideBox?: boolean;
   showComparisonDetails?: boolean;
   variant?: 'journal' | 'box';
+  /** Fold repeated lines (Administration History and the personal journal). */
+  bundleRepeated?: boolean;
   onEditMeasurement?: (measurement: MeasurementCorrectionHandle) => void;
   onOpenBoxByCode?: (code: string) => void;
   search?: string;
@@ -726,9 +865,79 @@ export function JournalDayStream({
   timeZone: string;
 }) {
   const dayListClass = `admin-audit-list ${styles.dayList}`;
+  const days = useMemo(() => {
+    let startIndex = 0;
+    return dayGroups.map((group) => {
+      const items: JournalStreamItem[] = bundleRepeated
+        ? bundleJournalEntries(group.entries, startIndex)
+        : group.entries.map((entry, index) => ({
+            kind: 'row',
+            key: getJournalEntryKey(entry, startIndex + index),
+            entry,
+          }));
+      startIndex += group.entries.length;
+      return { group, items };
+    });
+  }, [bundleRepeated, dayGroups]);
+
+  // A group is closed by default. The person's choice wins; a group that
+  // folds lines already on screen (older lines loaded) opens, so nothing
+  // visible disappears, and so does one holding a box that matches the search.
+  const [openChoices, setOpenChoices] = useState<ReadonlyMap<string, boolean>>(
+    () => new Map(),
+  );
+  const shownRowKeys = useRef<ReadonlySet<string>>(new Set());
+  useLayoutEffect(() => {
+    const shown = new Set<string>();
+    const reopened: string[] = [];
+    for (const { items } of days) {
+      for (const item of items) {
+        if (item.kind === 'row') {
+          shown.add(item.key);
+        } else if (
+          !openChoices.has(item.key) &&
+          item.rows.some((row) => shownRowKeys.current.has(row.key))
+        ) {
+          reopened.push(item.key);
+        }
+      }
+    }
+    shownRowKeys.current = shown;
+    if (reopened.length > 0) {
+      setOpenChoices((current) => {
+        const next = new Map(current);
+        for (const key of reopened) next.set(key, true);
+        return next;
+      });
+    }
+  }, [days, openChoices]);
+
+  const handleToggle = useCallback((key: string, open: boolean) => {
+    setOpenChoices((current) => new Map(current).set(key, open));
+  }, []);
+
+  function renderRow({ key, entry }: JournalStreamRow) {
+    return (
+      <JournalRow
+        key={key}
+        entry={entry}
+        hideBox={hideBox}
+        locale={locale}
+        mode={mode}
+        onEditMeasurement={onEditMeasurement}
+        onOpenBoxByCode={onOpenBoxByCode}
+        search={search}
+        showComparisonDetails={showComparisonDetails}
+        t={t}
+        timeZone={timeZone}
+        variant={variant}
+      />
+    );
+  }
+
   return (
     <div className={`admin-audit-stream ${styles.root}`}>
-      {dayGroups.map((group) => (
+      {days.map(({ group, items }) => (
         <section className="admin-audit-day-group" key={group.key}>
           <h3 className={styles.dayHeading}>
             <span>{group.label}</span>
@@ -743,22 +952,26 @@ export function JournalDayStream({
           </h3>
           {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics with list-style: none. */}
           <ul className={dayListClass} role="list">
-            {group.entries.map((entry, index) => (
-              <JournalRow
-                key={getJournalEntryKey(entry, index)}
-                entry={entry}
-                hideBox={hideBox}
-                locale={locale}
-                mode={mode}
-                onEditMeasurement={onEditMeasurement}
-                onOpenBoxByCode={onOpenBoxByCode}
-                search={search}
-                showComparisonDetails={showComparisonDetails}
-                t={t}
-                timeZone={timeZone}
-                variant={variant}
-              />
-            ))}
+            {items.map((item) =>
+              item.kind === 'row' ? (
+                renderRow(item)
+              ) : (
+                <JournalBundleRow
+                  key={item.key}
+                  bundle={item}
+                  open={
+                    openChoices.get(item.key) ??
+                    journalBundleMatchesSearch(item, search ?? '')
+                  }
+                  onToggle={handleToggle}
+                  renderRow={renderRow}
+                  locale={locale}
+                  mode={mode}
+                  t={t}
+                  timeZone={timeZone}
+                />
+              ),
+            )}
           </ul>
         </section>
       ))}
