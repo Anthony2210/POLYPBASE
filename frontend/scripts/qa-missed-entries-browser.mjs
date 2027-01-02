@@ -219,26 +219,49 @@ const gapRows = (target = page) =>
 const addMissed = (target = page, name = 'Ajouter un oubli') =>
   target.getByRole('button', { name, exact: true });
 
-/** "Ajouter" sits on the tab line, after the tabs, never inside the tablist. */
-async function assertOnTabLine(target, button, { under = false } = {}) {
-  const [tabs, add] = await Promise.all([
-    target.getByRole('tablist').first().boundingBox(),
-    button.boundingBox(),
-  ]);
-  assert.equal(
-    await button.evaluate((node) => !!node.closest('[role="tablist"]')),
-    false,
-  );
-  if (under)
-    assert.ok(add.y >= tabs.y + tabs.height - 1, 'button under the tabs');
-  else {
+/**
+ * "Ajouter" sits at the right end of the filter header, on the row of the
+ * title and the count, as a small text action; touch keeps a 44 px target.
+ */
+async function assertInFilterHeader(button, section = 'Rechercher et filtrer') {
+  const place = await button.evaluate((node) => {
+    const header = node.closest('section > header');
+    const rect = (element) => element.getBoundingClientRect();
+    const title = rect(header.querySelector('strong'));
+    const self = rect(node);
+    const after = getComputedStyle(node, '::after');
+    return {
+      inTablist: !!node.closest('[role="tablist"]'),
+      section: header.parentElement.getAttribute('aria-label'),
+      headerHeight: rect(header).height,
+      headerMin: Number.parseFloat(getComputedStyle(header).minBlockSize),
+      headerRight:
+        rect(header).right -
+        Number.parseFloat(getComputedStyle(header).paddingInlineEnd),
+      titleRow: self.top < title.bottom && self.bottom > title.top,
+      right: self.right,
+      height: self.height,
+      borderWidth: getComputedStyle(node).borderInlineStartWidth,
+      touchWidth: Number.parseFloat(after.minInlineSize) || 0,
+      touchHeight: Number.parseFloat(after.minBlockSize) || 0,
+      coarse: matchMedia('(pointer: coarse)').matches,
+    };
+  });
+  assert.equal(place.inTablist, false);
+  if (section) assert.equal(place.section, section);
+  assert.ok(place.titleRow, 'on the row of the title');
+  assert.ok(Math.abs(place.right - place.headerRight) <= 1, 'at the right end');
+  // Not a bordered button: the header's underlined text action.
+  assert.equal(place.borderWidth, '0px');
+  assert.ok(place.height < 44, `text action ${place.height} px high`);
+  if (place.coarse) {
+    assert.ok(place.touchWidth >= 44 && place.touchHeight >= 44);
+  } else {
     assert.ok(
-      add.y < tabs.y + tabs.height && add.y + add.height > tabs.y,
-      'button beside the tabs',
+      place.headerHeight <= place.headerMin + 1,
+      `header ${place.headerHeight} px high`,
     );
-    assert.ok(add.x >= tabs.x + tabs.width - 1, 'button right of the tabs');
   }
-  return add;
 }
 
 /** Nothing on the page is wider than the viewport. */
@@ -304,20 +327,7 @@ test('an Admin on desktop sees one row per run of missed weeks', async () => {
   await page
     .getByRole('tab', { name: 'Détails' })
     .evaluate((node) => node.scrollIntoView({ block: 'start' }));
-  // Beside the tabs, at the size of the header's small secondary buttons.
-  const add = await assertOnTabLine(page, addMissed());
-  const size = (locator) =>
-    locator.evaluate((node) => {
-      const style = getComputedStyle(node);
-      return [node.getBoundingClientRect().height, style.fontSize];
-    });
-  const [height, font] = await size(addMissed());
-  const [headerHeight, headerFont] = await size(
-    page.locator('.secondary-button.move-trigger').first(),
-  );
-  assert.equal(height, headerHeight);
-  assert.equal(font, headerFont);
-  assert.ok(add.height <= 44);
+  await assertInFilterHeader(addMissed());
   // Only with the Details tab.
   await page.getByRole('tab', { name: 'Graphique' }).click();
   assert.equal(await addMissed().count(), 0);
@@ -512,7 +522,7 @@ for (const [name, device] of [
     );
     // One choice: the button opens the record dialog directly.
     const add = addMissed(signed.page, 'Ajouter un relevé');
-    await assertOnTabLine(signed.page, add, { under: name === 'phone' });
+    await assertInFilterHeader(add);
     assert.equal(await addMissed(signed.page).count(), 0);
     await add.click();
     const form = dialog(signed.page);
@@ -659,4 +669,95 @@ for (const [name, device] of [
     }
     await signed.page.context().close();
   });
+}
+
+/** Document position of the tab line and of each tab. */
+const tabGeometry = (target) =>
+  target
+    .getByRole('tablist')
+    .first()
+    .evaluate((list) => {
+      const box = (node) => {
+        const rect = node.getBoundingClientRect();
+        return [rect.x, rect.y + window.scrollY, rect.width, rect.height].map(
+          (value) => Math.round(value * 10) / 10,
+        );
+      };
+      return [box(list), ...[...list.children].map(box)];
+    });
+
+for (const language of ['fr', 'ja']) {
+  for (const width of [390, 468, 768, 1024, 1440]) {
+    test(`in ${language} at ${width} px, switching tabs moves nothing`, async () => {
+      const device =
+        width === 1440
+          ? { viewport: { width, height: 1000 } }
+          : {
+              viewport: { width, height: 900 },
+              hasTouch: true,
+              isMobile: true,
+            };
+      const signed = await signIn(users.admin, device);
+      try {
+        if (language !== 'fr')
+          assert.equal(
+            (
+              await api(
+                'PATCH',
+                '/api/profile/',
+                { interface_language: language },
+                signed,
+              )
+            ).status,
+            200,
+          );
+        await signed.page.goto(
+          new URL(`/boxes/${encodeURIComponent(boxCode)}`, base).href,
+        );
+        const tabs = signed.page.getByRole('tab');
+        await tabs.first().waitFor();
+        // Graphique, Détails, Parenté, and Modifications for an Admin.
+        const count = await tabs.count();
+        assert.ok(count >= 3);
+        const geometry = [];
+        for (const index of [...Array(count).keys(), 0]) {
+          await tabs.nth(index).click();
+          if (index === 1) {
+            // The action appears with the missing weeks: wait for both.
+            await gapRows(signed.page).first().waitFor();
+            await signed.page
+              .locator('section > header[data-action] button')
+              .first()
+              .waitFor();
+          }
+          geometry.push(await tabGeometry(signed.page));
+        }
+        for (const other of geometry.slice(1))
+          assert.deepEqual(other, geometry[0]);
+        await tabs.nth(1).click();
+        const add = signed.page
+          .locator('section > header[data-action] .button-icon-label')
+          .first();
+        await assertInFilterHeader(
+          add.locator('xpath=ancestor::button[1]'),
+          language === 'fr' ? undefined : null,
+        );
+        await assertNoOverflow(signed.page);
+        await signed.page
+          .getByRole('tablist')
+          .first()
+          .evaluate((node) => node.scrollIntoView({ block: 'start' }));
+        await capture(`tabs-details-${language}-${width}`, signed.page);
+      } finally {
+        if (language !== 'fr')
+          await api(
+            'PATCH',
+            '/api/profile/',
+            { interface_language: 'fr' },
+            signed,
+          );
+        await signed.page.context().close();
+      }
+    });
+  }
 }

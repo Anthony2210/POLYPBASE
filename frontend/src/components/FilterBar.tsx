@@ -11,6 +11,11 @@ export type FilterBarProps = {
   onReset?: () => void;
   resetDisabled?: boolean;
   resetLabel?: string;
+  /**
+   * One optional action at the right end of the header, after the reset.
+   * Its buttons take the header's small text style.
+   */
+  action?: ReactNode;
   className?: string;
   headerClassName?: string;
   fieldsClassName?: string;
@@ -28,6 +33,7 @@ export default function FilterBar({
   onReset,
   resetDisabled = false,
   resetLabel,
+  action,
   className,
   headerClassName,
   fieldsClassName,
@@ -49,6 +55,7 @@ export default function FilterBar({
             ? `${styles.header} ${headerClassName}`
             : styles.header
         }
+        data-action={action ? '' : undefined}
       >
         <div>
           <strong>{title}</strong>
@@ -67,6 +74,7 @@ export default function FilterBar({
             </span>
           </button>
         ) : null}
+        {action ? <div className={styles.action}>{action}</div> : null}
       </header>
       <div
         className={
