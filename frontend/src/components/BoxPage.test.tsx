@@ -1274,6 +1274,44 @@ describe('BoxPage saves after the session ended', () => {
     expect(sessionRecovery.signInAgain).toHaveBeenCalledOnce();
   });
 
+  it.each(['en', 'ja'] as const)(
+    'says the session expired in %s',
+    async (language) => {
+      const local = createTranslator(language);
+      layout = 'desktop';
+      const view = await renderBoxPageView({
+        box: recordBox(),
+        language,
+        onCreateMeasurement: vi.fn(async () => {
+          throw refused();
+        }),
+        sessionRecovery: recovery(true),
+      });
+      const field = (id: string) =>
+        view.container.querySelector<HTMLInputElement>(id) as HTMLInputElement;
+      fireEvent.change(field('#measurement-polyps'), {
+        target: { value: '12' },
+      });
+      fireEvent.change(field('#measurement-ephyrae'), {
+        target: { value: '0' },
+      });
+      fireEvent.submit(
+        view.container.querySelector('form.fake-form') as HTMLFormElement,
+      );
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain(local('commonSessionExpiredTitle'));
+      expect(alert.textContent).toContain(local('commonSessionExpiredUnsaved'));
+      expect(
+        within(alert).getByRole('button', {
+          name: local('commonSessionExpiredAction'),
+        }),
+      ).toBeTruthy();
+      expect(local('commonSessionExpiredUnsaved')).not.toBe(
+        t('commonSessionExpiredUnsaved'),
+      );
+    },
+  );
+
   it('keeps the account refusal while the session is still open', async () => {
     await saveRecord(recovery(false));
     expect(await screen.findByText(t('measurementForbidden'))).toBeTruthy();
