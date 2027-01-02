@@ -280,7 +280,7 @@ async function hitTargets(locator) {
  * The area of the Overview card where a touch reaches the box code, against
  * the code, its card and the card's 4 px identity gap.
  */
-async function overviewBoxZone(card, boxLink) {
+async function overviewBoxZone(boxLink) {
   await scrollToCenter(boxLink);
   return boxLink.evaluate((node) => {
     const link = node.getBoundingClientRect();
@@ -527,7 +527,7 @@ for (const [name, device] of Object.entries(touchDevices)) {
     const speciesLink = card.locator('.box-species-name').first();
     // The box code keeps main's 4 px gap; its touch area grows only into
     // the card's free space, never down to the species link.
-    report['Overview box'] = await overviewBoxZone(card, boxLink);
+    report['Overview box'] = await overviewBoxZone(boxLink);
     // Below desktop width a mouse gets the same layout, so the touch card
     // must keep its height. At 1024 px a mouse gets the desktop layout
     // instead, and the 4 px gap check above covers the card.
