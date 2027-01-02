@@ -1293,21 +1293,83 @@ class AccountMemberManagementTests(TestCase):
             ).exists()
         )
 
-    def test_admin_cannot_deactivate_an_admin_from_another_organization(self):
-        self.client.login(username="admin", password="secret")
-        partner_admin = self._create_member(
-            "partner-admin", self.partner, OrganizationMembership.Role.ADMIN
-        )
-
-        response = self.client.patch(
-            self._member_detail_url(partner_admin),
+    def _deactivate_in_context(self, membership_id, organization):
+        return self.client.patch(
+            reverse("api_account_member_detail", args=[membership_id]),
             data={"is_active": False},
             content_type="application/json",
+            HTTP_X_ORGANIZATION_ID=str(organization.pk),
         )
 
-        self.assertEqual(response.status_code, 403)
-        partner_admin.refresh_from_db()
-        self.assertTrue(partner_admin.is_active)
+    def test_foreign_membership_matches_missing_for_active_context_admins(self):
+        multi_org_admin = self._create_member(
+            "multi-org-admin", self.paris, OrganizationMembership.Role.ADMIN
+        ).user
+        OrganizationMembership.objects.create(
+            user=multi_org_admin, organization=self.partner, role="admin"
+        )
+        superuser = get_user_model().objects.create_superuser(
+            username="platform", email="platform@example.org"
+        )
+        foreign = self._create_member(
+            "partner-viewer", self.partner, OrganizationMembership.Role.VIEWER
+        )
+        missing_id = foreign.pk + 1
+
+        for actor in (self.admin, multi_org_admin, superuser):
+            with self.subTest(actor=actor.username):
+                self.client.force_login(actor)
+                missing = self._deactivate_in_context(missing_id, self.paris)
+                response = self._deactivate_in_context(foreign.pk, self.paris)
+
+                self.assertEqual(
+                    (response.status_code, response.content),
+                    (missing.status_code, missing.content),
+                )
+                self.assertEqual(missing.status_code, 404)
+
+        foreign.refresh_from_db()
+        self.assertTrue(foreign.is_active)
+        self.assertFalse(
+            AuditLog.objects.filter(description="Member access updated").exists()
+        )
+
+        self.client.force_login(multi_org_admin)
+        allowed = self._deactivate_in_context(foreign.pk, self.partner)
+        self.assertEqual(allowed.status_code, 200)
+        foreign.refresh_from_db()
+        self.assertFalse(foreign.is_active)
+
+    def test_non_admin_context_rejects_all_membership_ids_before_lookup(self):
+        local = OrganizationMembership.objects.get(
+            user=self.viewer, organization=self.paris
+        )
+        foreign = OrganizationMembership.objects.get(
+            user=self.tech, organization=self.partner
+        )
+        partner_viewer = OrganizationMembership.objects.create(
+            user=self.admin, organization=self.partner, role="viewer"
+        )
+        missing_id = partner_viewer.pk + 1
+
+        contexts = ((self.viewer, self.paris), (self.admin, self.partner))
+        for actor, organization in contexts:
+            with self.subTest(actor=actor.username, organization=organization.name):
+                self.client.force_login(actor)
+                missing = self._deactivate_in_context(missing_id, organization)
+                self.assertEqual(missing.status_code, 403)
+                for membership in (local, foreign):
+                    response = self._deactivate_in_context(membership.pk, organization)
+                    self.assertEqual(
+                        (response.status_code, response.content),
+                        (missing.status_code, missing.content),
+                    )
+                    membership.refresh_from_db()
+                    self.assertTrue(membership.is_active)
+
+        self.assertFalse(
+            AuditLog.objects.filter(description="Member access updated").exists()
+        )
 
     def test_superuser_cannot_deactivate_the_last_admin_of_an_organization(self):
         superuser = get_user_model().objects.create_superuser(

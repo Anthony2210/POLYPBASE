@@ -647,6 +647,89 @@ class AuditJournalApiTests(TestCase):
         self.assertTrue(all("editable_measurement" not in row for row in personal_rows))
         lookup.assert_not_called()
 
+    def test_admin_journal_requires_explicit_organization_context(self):
+        local = self._log(description="Local synthetic audit entry")
+        foreign = self._log(
+            description="Foreign synthetic audit entry",
+            organization=self.other_organization,
+            object_id=self.foreign_box.global_code,
+            user=self.foreign_member,
+        )
+        superuser = get_user_model().objects.create_superuser(
+            username="journal-context-root",
+            email="journal-context-root@example.invalid",
+        )
+        root_client = self.client_class()
+        root_client.force_login(superuser)
+        member_client = self.client_class()
+        member_client.force_login(self.member)
+        url = reverse("api_account_audit_journal")
+        context_required = {"detail": "Organization context is required."}
+
+        def assert_denied(client, body, **headers):
+            response = client.get(url, {"period": "all"}, **headers)
+            self.assertEqual((response.status_code, response.json()), (403, body))
+
+        with self.subTest(actor="single-institution Admin"):
+            assert_denied(self.admin_client, context_required)
+            assert_denied(
+                self.admin_client,
+                {"detail": "This account cannot access this organization."},
+                HTTP_X_ORGANIZATION_ID=str(self.other_organization.pk),
+            )
+        other_membership = OrganizationMembership.objects.create(
+            user=self.admin,
+            organization=self.other_organization,
+            role=OrganizationMembership.Role.VIEWER,
+        )
+        assert_denied(
+            self.admin_client,
+            {"detail": "This account cannot view the selected institution's journal."},
+            HTTP_X_ORGANIZATION_ID=str(self.other_organization.pk),
+        )
+        other_membership.role = OrganizationMembership.Role.ADMIN
+        other_membership.save(update_fields=["role"])
+        for actor, client in (
+            ("two-institution Admin", self.admin_client),
+            ("superuser", root_client),
+        ):
+            with self.subTest(actor=actor, header="missing"):
+                assert_denied(client, context_required)
+            with self.subTest(actor=actor, header="empty"):
+                assert_denied(client, context_required, HTTP_X_ORGANIZATION_ID="")
+            with self.subTest(actor=actor, header="invalid"):
+                assert_denied(
+                    client,
+                    {"detail": "Invalid organization context."},
+                    HTTP_X_ORGANIZATION_ID="not-an-id",
+                )
+        for headers in ({}, {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}):
+            assert_denied(
+                member_client,
+                {"detail": "This account cannot view the audit journal."},
+                **headers,
+            )
+        self.assertFalse(AuditJournalProjection.objects.exists())
+
+        for organization, log in (
+            (self.organization, local),
+            (self.other_organization, foreign),
+        ):
+            with self.subTest(organization=organization.pk):
+                response = self._admin_get("?period=all", organization)
+                self.assertEqual(
+                    [row["recorded_text"] for row in self._results(response)],
+                    [log.description],
+                )
+                self.assertEqual(response.json()["total_count"], 1)
+                root_response = self._admin_get(
+                    "?period=all", organization, root_client
+                )
+                self.assertEqual(
+                    (root_response.status_code, root_response.json()),
+                    (response.status_code, response.json()),
+                )
+
     def test_authorization_scopes_rows_counts_and_lazy_projection(self):
         own_by_member = self._log(description="Own member action", user=self.member)
         own_by_admin = self._log(description="Admin action", user=self.admin)

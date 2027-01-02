@@ -11,7 +11,11 @@ from apps.accounts.models import OrganizationMembership
 from apps.organizations.models import Organization
 from apps.taxonomy.models import Species, Strain
 
-from .api_views import box_inventory_queryset_for_user, box_list_queryset_for_user
+from .api_views import (
+    box_inventory_queryset_for_user,
+    box_list_queryset_for_user,
+    box_queryset_for_user,
+)
 from .models import (
     Box,
     BoxLineage,
@@ -224,6 +228,38 @@ class ZoneVisibilityProjectionTests(TestCase):
             ).get_children(self.event)
             rows = {row["id"]: row for row in children}
             self.assert_current_zones(rows)
+
+    def test_explicit_empty_scope_never_loads_authorized_boxes(self):
+        users = get_user_model().objects
+        member = users.create_user(
+            username="scope-member", email="scope-member@example.org"
+        )
+        admin = users.create_user(
+            username="scope-admin", email="scope-admin@example.org"
+        )
+        superuser = users.create_superuser(
+            username="scope-root", email="scope-root@example.org"
+        )
+        for user, role in (
+            (member, OrganizationMembership.Role.VIEWER),
+            (admin, OrganizationMembership.Role.ADMIN),
+        ):
+            OrganizationMembership.objects.create(
+                user=user, organization=self.organization, role=role
+            )
+        for helper in (
+            box_queryset_for_user,
+            box_list_queryset_for_user,
+            box_inventory_queryset_for_user,
+        ):
+            for actor in (member, admin, self.admin, superuser):
+                with self.subTest(helper=helper.__name__, actor=actor.username):
+                    self.assertTrue(
+                        helper(actor, None).filter(pk=self.local.pk).exists()
+                    )
+                    self.assertEqual(list(helper(actor, [])), [])
+                    with self.assertNumQueries(0):
+                        self.assertEqual(list(helper(actor, ())), [])
 
     def test_list_and_inventory_zone_projections_keep_fixed_query_budgets(self):
         for get_queryset, serializer, budget in (

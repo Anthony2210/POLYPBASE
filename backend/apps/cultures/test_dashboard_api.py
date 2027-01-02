@@ -114,9 +114,10 @@ class DashboardApiTests(APITestCase):
             [row["id"] for row in data["latest_entries"]],
             [entry.pk for entry in entries],
         )
-        for row in data["latest_entries"]:
+        for row, entry in zip(data["latest_entries"], entries, strict=True):
             self.assertTrue(row["can_edit"])
             self.assertEqual(row["user"], self.user.username)
+            self.assertEqual(row["environment_source_box"], entry.box_id)
             self.assertIsNone(row["strobila_count"])
             self.assertEqual(
                 [loc["thermal_zone"]["id"] for loc in row["environment_locations"]],
@@ -138,13 +139,7 @@ class DashboardApiTests(APITestCase):
         BoxLocation.objects.create(
             box=source, thermal_zone=self.other_zone, starts_at=start
         )
-        # Simulate a stale cross-organization source link to ensure it cannot expose periods.
-        foreign_source = self.box(1, strain=self.other_strain)
-        BoxLocation.objects.create(box=foreign_source, thermal_zone=self.other_zone)
-        out_of_scope = self.measurement(box, 1, days=-28)
-        BiologicalMeasurement.objects.filter(pk=out_of_scope.pk).update(
-            environment_source_box=foreign_source
-        )
+
         shared = [
             self.measurement(box, 1, days=-day, environment_source_box=source)
             for day in (0, 7)
@@ -154,18 +149,75 @@ class DashboardApiTests(APITestCase):
 
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        locations = {
-            row["id"]: row["environment_locations"]
-            for row in response.json()["latest_entries"]
-        }
+        entries = {row["id"]: row for row in response.json()["latest_entries"]}
         for entry in shared:
+            self.assertEqual(entries[entry.pk]["environment_source_box"], source.pk)
             self.assertEqual(
-                [row["id"] for row in locations[entry.pk]], [earlier.pk, later.pk]
+                [row["id"] for row in entries[entry.pk]["environment_locations"]],
+                [earlier.pk, later.pk],
             )
-        self.assertEqual(locations[empty.pk], [])
-        self.assertEqual(locations[out_of_scope.pk], [])
-        self.assertIsNone(locations[absent.pk])
+        self.assertEqual(entries[empty.pk]["environment_source_box"], empty_source.pk)
+        self.assertEqual(entries[empty.pk]["environment_locations"], [])
+        self.assertIsNone(entries[absent.pk]["environment_source_box"])
+        self.assertIsNone(entries[absent.pk]["environment_locations"])
         self.assertIsNone(response.json()["stats"]["measured_strobilae"])
+
+    def test_foreign_environment_source_is_indistinguishable_from_no_source(self):
+        box = self.box(1)
+        source = self.box(1, strain=self.other_strain)
+        BoxLocation.objects.create(box=source, thermal_zone=self.other_zone)
+        entry = self.measurement(box, 0, strobila_count=0, salinity_psu="0.00")
+        same_org = self.measurement(box, 1, days=-7, environment_source_box=box)
+        period = BoxLocation.objects.create(box=box, thermal_zone=self.zone)
+        records = BiologicalMeasurement.objects.filter(pk=entry.pk)
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.org.pk)}
+
+        for label, role, organizations in (
+            ("member", OrganizationMembership.Role.LAB_TECHNICIAN, [self.org]),
+            ("admin", OrganizationMembership.Role.ADMIN, [self.org]),
+            (
+                "two-org-admin",
+                OrganizationMembership.Role.ADMIN,
+                [self.org, self.other_org],
+            ),
+            ("superuser", None, []),
+        ):
+            with self.subTest(actor=label):
+                actor = get_user_model().objects.create_user(
+                    username=label,
+                    email=f"{label}@example.org",
+                    is_superuser=role is None,
+                )
+                for organization in organizations:
+                    OrganizationMembership.objects.create(
+                        user=actor, organization=organization, role=role
+                    )
+                self.client.force_authenticate(actor)
+                records.update(environment_source_box=None)
+                with CaptureQueriesContext(connection) as absent_queries:
+                    absent = self.client.get(self.url, **headers)
+                self.assertEqual(absent.status_code, 200)
+                row, local = absent.json()["latest_entries"]
+                self.assertEqual(row["id"], entry.pk)
+                self.assertIsNone(row["environment_source_box"])
+                self.assertIsNone(row["environment_locations"])
+                self.assertEqual(row["polyp_count"], 0)
+                self.assertEqual(row["strobila_count"], 0)
+                self.assertEqual(row["salinity_psu"], "0.00")
+                self.assertEqual(local["id"], same_org.pk)
+                self.assertEqual(local["environment_source_box"], box.pk)
+                self.assertEqual(
+                    [location["id"] for location in local["environment_locations"]],
+                    [period.pk],
+                )
+
+                # Represent an inconsistent legacy link without changing the write API.
+                records.update(environment_source_box=source)
+                with self.assertNumQueries(len(absent_queries)):
+                    inconsistent = self.client.get(self.url, **headers)
+                self.assertEqual(inconsistent.status_code, 200)
+                self.assertEqual(records.get().environment_source_box_id, source.pk)
+                self.assertEqual(inconsistent.json(), absent.json())
 
     def test_dashboard_with_no_authorized_organization_is_empty(self):
         self.measurement(self.box(1), 5)

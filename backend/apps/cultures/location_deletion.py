@@ -13,16 +13,19 @@ non-use, so eligibility is established from every stored trace:
 * audit entries, except the location's own configuration history (its
   creation and edits), which is not a use and stays after the deletion.
 
-The deletion locks the location row, re-checks everything under that lock,
-writes a DELETION audit entry and deletes only the location row, inside one
-transaction. Anything else that would be deleted or nulled aborts it.
+Only a box in the location's institution is reported as occupancy. A box
+reference from outside that institution still blocks deletion and is reported
+with the generic history reason. The deletion locks the location row, re-checks
+the safeguards under that lock, writes a DELETION audit entry and deletes only
+the location row, inside one transaction. Anything else that would be deleted
+or nulled aborts it.
 """
 
 import json
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connections, router, transaction
-from django.db.models import Q, TextField
+from django.db.models import Exists, Q, TextField
 from django.db.models.deletion import Collector, ProtectedError, RestrictedError
 from django.db.models.functions import Cast
 
@@ -351,7 +354,18 @@ def _has_json_reference(zone, names):
 def thermal_zone_usage_reasons(zone):
     """Why the location cannot be deleted; an empty list means it was never used."""
     reasons = []
-    if zone.boxes.exists():
+    boxes = zone.boxes.all()
+    # Check both existence flags in one query without counting foreign boxes.
+    box_usage = (
+        ThermalZone.objects.filter(pk=zone.pk)
+        .values_list(
+            Exists(boxes.filter(organization_id=zone.organization_id)),
+            Exists(boxes.exclude(organization_id=zone.organization_id)),
+        )
+        .first()
+    )
+    has_local_boxes, has_foreign_boxes = box_usage or (False, False)
+    if has_local_boxes:
         reasons.append(REASON_OCCUPIED)
     # Every other reverse relation, read from the registry: periods, movements,
     # measurements, probes, tags, anomalies, alerts and any future relation.
@@ -360,7 +374,7 @@ def thermal_zone_usage_reasons(zone):
         for relation in ThermalZone._meta.related_objects
         if not (relation.related_model is Box and relation.field.name == "thermal_zone")
     ]
-    has_related_rows = any(
+    has_related_rows = has_foreign_boxes or any(
         relation.related_model._base_manager.filter(
             **{relation.field.name: zone}
         ).exists()

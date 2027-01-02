@@ -431,7 +431,11 @@ class PasswordResetConfirmAPIView(APIView):
             invitation = invitations_of_user.first()
             if invitation is None:
                 return None
-        membership = OrganizationMembership.objects.get(pk=invitation.membership_id)
+        membership = OrganizationMembership.objects.select_related("organization").get(
+            pk=invitation.membership_id
+        )
+        if not membership.is_active or not membership.organization.is_active:
+            return None
         membership.user = user
         invitation.membership = membership
         if not invitation_token_generator.check_token(
@@ -1090,24 +1094,16 @@ class OrganizationMembershipDetailAPIView(APIView):
             raise PermissionDenied(
                 "This account cannot manage members for the selected organization."
             )
-        try:
-            initial_membership = OrganizationMembership.objects.only(
-                "organization_id"
-            ).get(pk=pk)
-        except OrganizationMembership.DoesNotExist:
-            raise ValidationError({"detail": "Membre introuvable."})
-
-        if initial_membership.organization_id not in admin_org_ids:
-            raise PermissionDenied("You cannot manage members for this organization.")
-
-        organization = Organization.objects.select_for_update().get(
-            pk=initial_membership.organization_id
-        )
+        organization = Organization.objects.select_for_update().get(pk=admin_org_ids[0])
         actor = get_user_model().objects.get(pk=request.user.pk)
         actor_membership = self._get_fresh_actor_membership(actor, organization)
-        membership = OrganizationMembership.objects.select_related(
-            "organization", "user"
-        ).get(pk=pk, organization=organization)
+        membership = (
+            OrganizationMembership.objects.select_related("organization", "user")
+            .filter(pk=pk, organization=organization)
+            .first()
+        )
+        if membership is None:
+            raise Http404
 
         if "is_responsable" in request.data:
             raise ValidationError(

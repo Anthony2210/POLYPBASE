@@ -70,7 +70,7 @@ Key contracts:
 - In the weekly aggregate preview API, each count total is `null` when no numeric cell contributes; real zeros stay `0`. The point's `measurement_count` counts numeric polyp cells, including zeros. A child's quantitative initialization alone is not an exportable record.
 - A week can hold a bonus initial count plus a regular record. The weekly CSV keeps one cell per box and week and is deterministic, never last-wins by date: the cell shows the regular record when one exists in that week, otherwise the bonus initial count. A regular record backdated earlier than the bonus in the same week still wins the cell.
 - `include_other_zones` also includes records made in other zones for boxes that contributed records in the selected zone.
-- Selection, generation, and audit remain tied to the active institution.
+- Selection, generation, and audit remain tied to the active institution. Omitting `organizations` uses the active institution; an explicitly empty `organizations=` selects no boxes.
 
 Export options keep authorized boxes selectable, but a foreign current zone is
 returned as `thermal_zone_id: null`. The weekly CSV adds estimate-status columns
