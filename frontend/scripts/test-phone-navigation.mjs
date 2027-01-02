@@ -93,9 +93,10 @@ test('phone menu omits Move for inactive boxes and gates Subculture to active bo
     header,
     /\{isPhone && actions\.length > 0 \? \(\s*<RowActionMenu\s+actions=\{actions\}\s+onAction=\{onAction\}\s+ariaLabel=\{`\$\{t\('boxInventoryActions'\)\} \$\{code\}`\}/,
   );
+  // The action list and its dispatcher end where the save helpers start.
   const actions = body.slice(
     body.indexOf('type BoxAction'),
-    body.indexOf('async function saveMeasurement'),
+    body.indexOf('async function describeSaveError'),
   );
   for (const [write, active] of [
     [false, true],

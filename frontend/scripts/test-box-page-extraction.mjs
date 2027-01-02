@@ -297,6 +297,7 @@ const wiring = {
   onBack: 'closeBoxPage',
   onOpenQrLabelSelection: 'openQrLabelSelection',
   confirmAction: 'confirmAction',
+  sessionRecovery: 'boxPageSessionRecovery',
   t: 't',
 };
 const calls = nodes(
@@ -388,6 +389,7 @@ test('real App JSX forwards fixture identities, loading flags and current-operat
       'closeBoxPage',
       'openQrLabelSelection',
       'confirmAction',
+      'boxPageSessionRecovery',
       't',
     ].map((name) => [name, () => name]),
   );
@@ -429,6 +431,29 @@ test('real App JSX forwards fixture identities, loading flags and current-operat
     assert.equal(render().isLoading, true, flag);
     context[flag] = false;
   }
+});
+
+test('App gives BoxPage its page-load session check and sign-in route', () => {
+  const declarations = nodes(
+    ast,
+    (node) =>
+      ts.isVariableDeclaration(node) &&
+      node.name.getText() === 'boxPageSessionRecovery',
+  );
+  assert.equal(declarations.length, 1);
+  const recovery = declarations[0].initializer;
+  assert.ok(ts.isObjectLiteralExpression(recovery));
+  const members = Object.fromEntries(
+    recovery.properties.map((property) => [
+      property.name.getText(),
+      property.initializer.getText().replace(/\s+/g, ' '),
+    ]),
+  );
+  assert.deepEqual(members, {
+    isSessionExpired:
+      'async (requestError) => (await getApplicationError(requestError)).requiresAuthentication',
+    signInAgain: 'handleSessionReconnect',
+  });
 });
 
 test('moved permission helpers preserve organization matching and independent archive capabilities', () => {

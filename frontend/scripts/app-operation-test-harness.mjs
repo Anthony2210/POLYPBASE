@@ -76,6 +76,7 @@ export const boxFunctionNames = [
   'getMoveSaveError',
   'userCanArchiveBox',
   'dispatchBoxAction',
+  'describeSaveError',
   'saveMeasurement',
   'handleSubmit',
   'openWeeklyMeasurementEditor',
