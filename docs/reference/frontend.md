@@ -234,6 +234,9 @@ decision). None of this changes a server rule, and desktop keeps its form.
   release. Mouse presses still step at once and repeat; keys step once per
   press. "-" on an empty count still commits `0` (the existing
   `decrementCountValue` rule).
+- **Session notice on the phone.** Where `InlineError` stacks its copy
+  above its button (phone and portrait tablet), the copy no longer keeps its
+  220 px row basis as a height, so the button follows the text directly.
 - **Box code.** Off desktop, the record block's title row shows
   `global_code` small and muted beside the title, because the box header
   scrolls away while counting.

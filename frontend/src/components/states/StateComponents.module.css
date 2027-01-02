@@ -436,6 +436,11 @@
       align-items: stretch;
     }
 
+    /* In a column the body's 220 px basis would become its height. */
+    .inlineErrorBody {
+      flex-basis: auto;
+    }
+
     .staleBanner {
       align-items: stretch;
     }

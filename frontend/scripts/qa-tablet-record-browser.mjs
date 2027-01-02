@@ -598,6 +598,15 @@ for (const [name, device] of [
     const text = await alert.textContent();
     assert.doesNotMatch(text, /ne peut pas créer/);
     assert.match(text, /Votre session a expiré/);
+    // The notice's text and button stack without a blank gap between them.
+    const gap = await alert.evaluate((node) => {
+      const copy = node.querySelector('h3').parentElement;
+      const action = node.querySelector('button');
+      return (
+        action.getBoundingClientRect().top - copy.getBoundingClientRect().bottom
+      );
+    });
+    assert.ok(gap < 24, `notice gap ${gap}`);
     const reconnect = alert.getByRole('button', { name: 'Se reconnecter' });
     await reconnect.waitFor();
     assert.equal(await polyps(page).inputValue(), '12');
