@@ -220,7 +220,7 @@ class MemberSpeciesBoxesAPIView(APIView):
             .order_by("global_code")
         )
         context = {"request": request}
-        context["box_list_environment_locations"] = (
+        context["environment_locations_by_source"] = (
             BoxListAPIView._environment_locations(boxes)
         )
         context["box_strain_names"] = box_strain_display_names(boxes)

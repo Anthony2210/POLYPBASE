@@ -20,6 +20,20 @@ class BiologicalMeasurementQuerySet(models.QuerySet):
     def canonical(self):
         return self.filter(duplicate_of__isnull=True)
 
+    def with_visible_environment_source(self):
+        """Project a same-institution source without loading either box per row."""
+        return self.annotate(
+            measurement_organization_id=models.F("box__organization_id"),
+            visible_environment_source_box_id=models.Case(
+                models.When(
+                    environment_source_box__organization_id=models.F(
+                        "box__organization_id"
+                    ),
+                    then=models.F("environment_source_box_id"),
+                )
+            ),
+        )
+
     def bonus(self):
         """Initial counts entered with an ordinary Box creation.
 

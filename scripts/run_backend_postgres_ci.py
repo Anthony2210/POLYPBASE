@@ -166,6 +166,19 @@ BOX_TEMPERATURE_LABELS = (
     "apps.cultures.test_box_historical_temperature_api",
     "apps.cultures.test_box_temperature_setpoints",
 )
+ISOLATION_LABELS = (
+    "apps.cultures.test_dashboard_api.DashboardApiTests",
+    "apps.exports.test_zone_visibility.ExportZoneVisibilityTests",
+    "apps.sharing.test_admin_api.SourceAdminAuthorityTests.test_technician_is_refused_before_body_validation",
+)
+ISOLATION_REQUIRED = {
+    f"{ISOLATION_LABELS[0]}.test_foreign_environment_source_is_indistinguishable_from_no_source",
+    f"{ISOLATION_LABELS[0]}.test_foreign_environment_source_matches_missing_on_box_readers",
+    f"{ISOLATION_LABELS[1]}.test_csv_and_preview_keep_foreign_source_row_without_temperature",
+    f"{ISOLATION_LABELS[1]}.test_trend_masks_foreign_environment_source_like_no_source",
+    f"{ISOLATION_LABELS[1]}.test_foreign_source_cannot_match_a_local_zone_filter",
+    ISOLATION_LABELS[2],
+}
 SPECIES_REQUIRED = {
     f"{SPECIES_LABELS[2]}.test_concurrent_conflicting_bbbs_for_one_location_never_create_two",
     f"{SPECIES_LABELS[2]}.test_concurrent_same_bbb_for_distinct_locations_has_one_winner",
@@ -773,6 +786,13 @@ def run(service, evidence_dir):
                     BOX_TEMPERATURE_LABELS,
                     template=template,
                     suffix="period_temperature",
+                )
+                test_suite(
+                    service,
+                    ISOLATION_LABELS,
+                    template=template,
+                    suffix="server_isolation",
+                    required=ISOLATION_REQUIRED,
                 )
             service.drop_roles()
             service.use_django_database(bootstrap)
