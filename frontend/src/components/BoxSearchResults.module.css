@@ -293,7 +293,7 @@
     padding-inline: var(--space-4);
   }
 
-  /* Two-line phone suggestion rows shared by Pilotage phone and QrSearchModal. */
+  /* Two-line phone suggestion rows shared by Pilotage phone and the QR reader search. */
   :where(.root):global(.suggestion-panel.is-phone .suggestion-list) {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;

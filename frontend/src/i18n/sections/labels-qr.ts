@@ -247,10 +247,140 @@ export const labelsQr = {
     en: 'View selection',
     ja: '選択内容を見る',
   },
-  qrScannerFound: {
-    fr: 'Boîte détectée',
-    en: 'Box detected',
-    ja: '容器を検出しました',
+  qrReaderAim: {
+    fr: 'Placez le QR code dans le cadre',
+    en: 'Place the QR code inside the frame',
+    ja: 'QRコードを枠内に合わせてください',
+  },
+  qrReaderCameraBusyText: {
+    fr: 'Fermez l’application ou l’onglet qui l’utilise, puis réessayez.',
+    en: 'Close the app or tab using it, then try again.',
+    ja: 'カメラを使用しているアプリまたはタブを閉じてから、もう一度お試しください。',
+  },
+  qrReaderCameraBusyTitle: {
+    fr: 'La caméra est déjà utilisée',
+    en: 'The camera is already in use',
+    ja: 'カメラは使用中です',
+  },
+  qrReaderCameraDeniedText: {
+    fr: 'Autorisez la caméra pour ce site dans les réglages du navigateur, puis réessayez.',
+    en: 'Allow the camera for this site in the browser settings, then try again.',
+    ja: 'ブラウザーの設定でこのサイトのカメラを許可してから、もう一度お試しください。',
+  },
+  qrReaderCameraDeniedTitle: {
+    fr: 'La caméra est bloquée',
+    en: 'The camera is blocked',
+    ja: 'カメラがブロックされています',
+  },
+  qrReaderCameraMissingText: {
+    fr: 'Cet appareil ne propose aucune caméra. Cherchez la boîte à la main.',
+    en: 'This device offers no camera. Search for the box by hand.',
+    ja: 'この端末にはカメラがありません。容器を手動で検索してください。',
+  },
+  qrReaderCameraMissingTitle: {
+    fr: 'Aucune caméra trouvée',
+    en: 'No camera found',
+    ja: 'カメラが見つかりません',
+  },
+  qrReaderCameraUnavailableTitle: {
+    fr: 'Caméra indisponible',
+    en: 'Camera unavailable',
+    ja: 'カメラを利用できません',
+  },
+  qrReaderForeignText: {
+    fr: 'Scannez l’étiquette QR code d’une boîte.',
+    en: 'Scan the QR code label of a box.',
+    ja: '容器のQRコードラベルをスキャンしてください。',
+  },
+  qrReaderForeignTitle: {
+    fr: 'Ce QR code ne vient pas de Polypbase',
+    en: 'This QR code is not from Polypbase',
+    ja: 'Polypbase以外のQRコードです',
+  },
+  qrReaderFound: {
+    fr: 'Boîte trouvée',
+    en: 'Box found',
+    ja: '容器が見つかりました',
+  },
+  qrReaderNetworkText: {
+    fr: 'La boîte n’a pas pu être vérifiée. Vérifiez le réseau, puis scannez à nouveau.',
+    en: 'The box could not be checked. Check the network, then scan again.',
+    ja: '容器を確認できませんでした。ネットワークを確認してから、もう一度スキャンしてください。',
+  },
+  qrReaderNetworkTitle: {
+    fr: 'Connexion impossible',
+    en: 'No connection',
+    ja: '接続できません',
+  },
+  qrReaderNoActiveText: {
+    fr: 'Vérifiez le code, ou cherchez aussi dans les boîtes inactives.',
+    en: 'Check the code, or also search inactive boxes.',
+    ja: 'コードを確認するか、無効の容器も検索してください。',
+  },
+  qrReaderNoActiveTitle: {
+    fr: 'Aucune boîte active trouvée',
+    en: 'No active box found',
+    ja: '有効の容器は見つかりません',
+  },
+  qrReaderNoInactiveText: {
+    fr: 'Vérifiez le code, ou cherchez aussi dans les boîtes actives.',
+    en: 'Check the code, or also search active boxes.',
+    ja: 'コードを確認するか、有効の容器も検索してください。',
+  },
+  qrReaderNoInactiveTitle: {
+    fr: 'Aucune boîte inactive trouvée',
+    en: 'No inactive box found',
+    ja: '無効の容器は見つかりません',
+  },
+  qrReaderOpening: {
+    fr: 'La fiche s’ouvre toute seule.',
+    en: 'The box page opens by itself.',
+    ja: '容器のページが自動で開きます。',
+  },
+  qrReaderRecent: {
+    fr: 'Dernières boîtes ouvertes',
+    en: 'Recently opened boxes',
+    ja: '最近開いた容器',
+  },
+  qrReaderSearchAll: {
+    fr: 'Chercher dans toutes les boîtes',
+    en: 'Search all boxes',
+    ja: 'すべての容器を検索',
+  },
+  qrReaderSearchByHand: {
+    fr: 'Chercher à la main',
+    en: 'Search by hand',
+    ja: '手動で検索',
+  },
+  qrReaderSearchByHandLong: {
+    fr: 'Chercher une boîte à la main',
+    en: 'Search for a box by hand',
+    ja: '容器を手動で検索',
+  },
+  qrReaderSearchTitle: {
+    fr: 'Chercher une boîte',
+    en: 'Find a box',
+    ja: '容器を探す',
+  },
+  qrReaderTitle: {
+    fr: 'Scanner une boîte',
+    en: 'Scan a box',
+    ja: '容器をスキャン',
+  },
+  qrReaderTorch: {
+    fr: 'Lampe',
+    en: 'Flashlight',
+    ja: 'ライト',
+  },
+  qrReaderUnknownText: {
+    fr: 'Ce QR code ne correspond à aucune boîte de votre structure. Vous pouvez en scanner un autre.',
+    en: 'This QR code does not match any box in your institution. You can scan another one.',
+    ja: 'このQRコードに該当する容器は、この機関にはありません。別のQRコードをスキャンできます。',
+  },
+  qrReaderUnknownTitle: {
+    fr: 'Aucune boîte trouvée',
+    en: 'No box found',
+    ja: '容器が見つかりません',
   },
   qrScannerLoading: {
     fr: 'Ouverture de la caméra…',
@@ -271,11 +401,6 @@ export const labelsQr = {
     fr: 'Scanner',
     en: 'Scan',
     ja: 'スキャン',
-  },
-  qrScannerStop: {
-    fr: 'Arrêter',
-    en: 'Stop',
-    ja: '停止',
   },
   qrScannerTitle: {
     fr: 'Scan QR code',

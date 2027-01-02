@@ -19,6 +19,7 @@ const readSource = (relativePath) =>
 const appSource = readSource('../src/App.tsx');
 const pilotageSource = readSource('../src/components/PilotageView.tsx');
 const suggestionSource = readSource('../src/components/SuggestionList.tsx');
+const lookupSource = readSource('../src/utils/boxLookup.ts');
 const createBoxSource = readSource('../src/components/CreateBoxPanel.tsx');
 const readCss = (path) => globalSelectorText(readSource(path));
 const pilotageCss = readCss('../src/components/PilotageView.module.css');
@@ -38,7 +39,6 @@ const migratedCss = [
   listCss,
   createBoxCss,
   readCss('../src/components/SearchField.module.css'),
-  readCss('../src/components/TabletQrScanner.module.css'),
 ].join('\n');
 
 function loadTypeScript(relativePath) {
@@ -55,6 +55,12 @@ function loadTypeScript(relativePath) {
 }
 
 const { isRouteRequestCurrent } = loadTypeScript('../src/utils/routeSafety.ts');
+
+function scanAction(h) {
+  return h.view.nodes.find(
+    (node) => node.props?.className === 'phone-scan-action',
+  );
+}
 
 test('route request guard rejects stale request and navigation generations', () => {
   assert.equal(isRouteRequestCurrent(2, 2, 5, 5), true);
@@ -89,7 +95,11 @@ test('zero results render explicit feedback and a clear action', () => {
 });
 
 test('desktop and tablet show total results while rendering fifteen initially with load more', () => {
-  assert.match(pilotageSource, /const PILOTAGE_RESULT_LIMIT = 15/);
+  assert.match(
+    pilotageSource,
+    /pageSize: getBoxSearchPageSize\(isPhoneLayout\)/,
+  );
+  assert.match(lookupSource, /return isPhoneLayout \? 5 : 15;/);
 
   assert.match(pilotageSource, /totalCount=\{filteredResults\.length\}/);
   assert.match(suggestionSource, /searchResultsShownOfTotal/);
@@ -107,7 +117,7 @@ test('restored phone search shows its query and filtered suggestions immediately
     searchResults: boxes,
     onSelectSearchResult: (...args) => selected.push(args),
   });
-  assert.equal(h.node('TabletQrScanner'), undefined);
+  assert.equal(scanAction(h), undefined);
   assert.equal(h.node('SearchField').props.value, ' box ');
   const suggestions = h.node('SuggestionList');
   assert.deepEqual(
@@ -136,7 +146,10 @@ test('numeric box resolution is server-authoritative and guarded against route c
   const syncSource = functionNode('syncRoute').getText(ast);
   assert.match(syncSource, /getInAppHistory\(\)\.sync/);
   assert.match(syncSource, /navigationGenerationRef\.current \+= 1;/);
-  assert.match(syncSource, /setIsTabletScannerOpen\(false\)/);
+  assert.match(
+    syncSource,
+    /setIsQrReaderOpen\(departure\?\.surface === 'qr'\)/,
+  );
   assert.ok((appSource.match(/isRouteRequestCurrent\(/g) ?? []).length >= 3);
 });
 
@@ -326,7 +339,7 @@ test('Pilotage retains the shared page frame and the phone workflow branch', () 
   );
   assert.match(
     pilotageSource,
-    /<TabletQrScanner[\s\S]*?onSelectBox=\{onSelectBox\}/,
+    /className="phone-scan-action"[\s\S]*?onClick=\{onOpenQrReader\}/,
   );
   assert.match(
     pilotageCss,
@@ -562,19 +575,18 @@ test('actual phone module switches QR/manual mode without mounting Today', () =>
     searchResults: boxes,
   });
   const Today = h.env.load('../src/components/PilotageToday.tsx').default;
-  const scanner = h.node('TabletQrScanner');
+  // The QR code tab is a clear button that opens the full-screen reader.
+  const scanner = scanAction(h);
   assert.ok(scanner);
   assert.equal(h.node(Today), undefined);
-  assert.equal(scanner.props.boxes, boxes);
-  assert.equal(scanner.props.onResolveBoxCode, h.props.onResolveBoxCode);
-  assert.equal(scanner.props.onSelectBox, h.props.onSelectBox);
   assert.equal(h.node('SearchField'), undefined);
   assert.equal(h.node('SuggestionList'), undefined);
   assert.ok(h.node('RecentAccessList'));
-  scanner.props.onSelectBox(1);
-  assert.deepEqual(h.selected, [1]);
+  scanner.props.onClick();
+  assert.deepEqual(h.readerOpens, [true]);
+  assert.deepEqual(h.selected, []);
   h.manual();
-  assert.equal(h.node('TabletQrScanner'), undefined);
+  assert.equal(scanAction(h), undefined);
   assert.ok(h.node('SearchField'));
   assert.ok(h.node('SuggestionList'));
   assert.ok(h.node('RecentAccessList'));
@@ -587,7 +599,7 @@ test('actual phone module switches QR/manual mode without mounting Today', () =>
       (node) => node.props.role === 'tab' && node.props.children === 'qrCode',
     ),
   );
-  assert.ok(h.node('TabletQrScanner'));
+  assert.ok(scanAction(h));
   assert.equal(h.node('SearchField'), undefined);
 });
 
@@ -762,7 +774,6 @@ test('App imports the actual default module once and wires Pilotage props', () =
     activeOrganizationId: 'activeOrganizationId',
     onRequestBoxCollection: 'requestBoxCollection',
     onRetryBoxCollection: 'requestBoxCollectionRetry',
-    onResolveBoxCode: 'findBoxIdByCode',
     isLoading: 'isLoading',
     isCreateBoxOpen: 'isCreateBoxOpen',
     isPhoneLayout: 'isPhoneLayout',
@@ -784,7 +795,9 @@ test('App imports the actual default module once and wires Pilotage props', () =
   };
   for (const [prop, binding] of Object.entries(mapping))
     assert.equal(result.props[prop], bindings[binding], prop);
-  for (const prop of ['boxes', 'exportOptions', 'profile'])
+  assert.equal(Object.hasOwn(result.props, 'boxes'), false);
+  assert.equal(typeof result.props.onOpenQrReader, 'function');
+  for (const prop of ['exportOptions', 'profile'])
     assert.equal(result.props[prop], bindings.data[prop], prop);
   assert.equal(result.props.boxCollectionStatus, 'ready');
   assert.equal(result.props.isOperationCurrent(), true);

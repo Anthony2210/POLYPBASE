@@ -73,3 +73,58 @@ test('ignores unsupported QR values', () => {
     null,
   );
 });
+
+test('classifies scans without changing the accepted values', () => {
+  const globalId = 'c0ffee00-1234-4567-89ab-0123456789ab';
+  assert.deepEqual(
+    {
+      ...exports.getQrScanTarget(
+        `https://polypbase.test/bac/${globalId}/`,
+        boxes,
+      ),
+    },
+    { kind: 'global', globalId },
+  );
+  assert.deepEqual(
+    { ...exports.getQrScanTarget('/bac/17/', boxes) },
+    {
+      kind: 'box',
+      boxId: 17,
+    },
+  );
+  assert.deepEqual(
+    { ...exports.getQrScanTarget('lab-0042', boxes) },
+    {
+      kind: 'box',
+      boxId: 17,
+    },
+  );
+  // Unknown codes and foreign addresses are still looked up as before.
+  assert.deepEqual(
+    { ...exports.getQrScanTarget('AUR-99', boxes) },
+    {
+      kind: 'code',
+      code: 'AUR-99',
+    },
+  );
+  assert.equal(
+    exports.getQrScanTarget('https://example.test/unrelated', boxes).kind,
+    'code',
+  );
+  assert.equal(exports.getQrScanTarget('x'.repeat(81), boxes).kind, 'foreign');
+  assert.equal(exports.getQrScanTarget('   ', boxes).kind, 'foreign');
+});
+
+test('only web addresses outside the box routes read as foreign', () => {
+  assert.equal(
+    exports.isForeignQrValue('https://example.test/unrelated'),
+    true,
+  );
+  assert.equal(exports.isForeignQrValue('mailto:someone@example.test'), true);
+  assert.equal(
+    exports.isForeignQrValue('https://polypbase.test/boxes/AUR-9/'),
+    false,
+  );
+  assert.equal(exports.isForeignQrValue('PEL 29'), false);
+  assert.equal(exports.isForeignQrValue('AUR-17'), false);
+});

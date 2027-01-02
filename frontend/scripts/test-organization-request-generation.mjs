@@ -269,7 +269,7 @@ function harness() {
     setRoute(route) {
       routes.push(route);
     },
-    setIsTabletScannerOpen() {},
+    setQrReaderPhase() {},
     setPasswordReset() {},
     setIsBoxLoading(value) {
       state.boxLoading = value;

@@ -18,6 +18,9 @@ export default function SuggestionList({
   totalCount,
   heading,
   emptyMessage,
+  emptyTitle,
+  emptyAction,
+  showCount = true,
   isPhoneLayout,
   onClear,
   onLoadMore,
@@ -32,6 +35,10 @@ export default function SuggestionList({
   totalCount: number;
   heading: string;
   emptyMessage?: string;
+  emptyTitle?: string;
+  /** Replaces the clear action in the empty state. */
+  emptyAction?: { label: string; onClick: () => void };
+  showCount?: boolean;
   isPhoneLayout: boolean;
   onClear?: () => void;
   onLoadMore?: () => void;
@@ -96,7 +103,7 @@ export default function SuggestionList({
     >
       <div className="section-title">
         <h2>{heading}</h2>
-        <span aria-live="polite">{totalCount}</span>
+        {showCount ? <span aria-live="polite">{totalCount}</span> : null}
       </div>
 
       {rows.length > 0 ? (
@@ -243,8 +250,13 @@ export default function SuggestionList({
         </>
       ) : (
         <div className="search-empty-state" id={listId} role="status">
+          {emptyTitle ? <h3>{emptyTitle}</h3> : null}
           <p>{emptyMessage ?? t('searchNoResults')}</p>
-          {onClear ? (
+          {emptyAction ? (
+            <button type="button" onClick={emptyAction.onClick}>
+              {emptyAction.label}
+            </button>
+          ) : onClear ? (
             <button type="button" onClick={onClear}>
               {t('searchClear')}
             </button>

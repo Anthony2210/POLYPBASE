@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderWithLocale } from '../test/renderWithLocale';
 import type { BoxItem, OverviewBox } from '../types';
 import OverviewPlanningPage from './OverviewPlanningPage';
-import QrSearchModal from './QrSearchModal';
+import QrReader from './QrReader';
 
 function makeOverviewBox(
   id: number,
@@ -101,7 +101,7 @@ describe('OverviewPlanningPage defaultGrouping', () => {
   });
 });
 
-describe('QrSearchModal defaultSearchFilter', () => {
+describe('QR reader search defaultSearchFilter', () => {
   it('starts from the device default search filter and keeps manual overrides local', async () => {
     const user = userEvent.setup();
     const boxes = [
@@ -110,18 +110,25 @@ describe('QrSearchModal defaultSearchFilter', () => {
     ];
 
     renderWithLocale('en', (t) => (
-      <QrSearchModal
+      <QrReader
         boxes={boxes}
+        recentBoxes={[]}
         boxCollectionStatus="ready"
         onRequestBoxCollection={vi.fn()}
         onRetryBoxCollection={vi.fn()}
         onResolveBoxCode={vi.fn().mockResolvedValue(null)}
         defaultSearchFilter="inactive"
+        isPhoneLayout
         onClose={vi.fn()}
+        onOpenScannedBox={vi.fn()}
         onSelectBox={vi.fn()}
+        onSelectSearchResult={vi.fn()}
         t={t}
       />
     ));
+
+    await user.click(screen.getByRole('button', { name: 'Search by hand' }));
+    await user.type(screen.getByRole('searchbox'), 'AAU');
 
     const inactiveButton = screen.getByRole('button', { name: 'Inactive' });
     const allButton = screen.getByRole('button', { name: 'All' });

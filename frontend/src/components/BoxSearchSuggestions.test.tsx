@@ -6,7 +6,7 @@ import { renderWithLocale } from '../test/renderWithLocale';
 import type { BiologicalMeasurement, BoxItem } from '../types';
 import { filterBoxes } from '../utils/boxLookup';
 import PilotageView from './PilotageView';
-import QrSearchModal from './QrSearchModal';
+import QrReader from './QrReader';
 
 beforeAll(() => {
   if (!Element.prototype.scrollIntoView) {
@@ -115,11 +115,10 @@ function renderPilotage({
   return renderWithLocale('fr', (t) => (
     <PilotageView
       activeOrganizationId={null}
-      boxes={boxes}
       boxCollectionStatus="ready"
       onRequestBoxCollection={onRequestBoxCollection}
       onRetryBoxCollection={vi.fn()}
-      onResolveBoxCode={vi.fn().mockResolvedValue(null)}
+      onOpenQrReader={vi.fn()}
       exportOptions={null}
       isLoading={false}
       isCreateBoxOpen={false}
@@ -278,7 +277,7 @@ describe('Box search suggestions', () => {
     expect(screen.getAllByRole('option')).toHaveLength(10);
   });
 
-  it('renders unified row content, former code, Voir plus (+5), and search snapshot in QrSearchModal', async () => {
+  it('renders unified row content, former code, Voir plus (+5), and search snapshot in the QR reader search', async () => {
     const user = userEvent.setup();
     const onSelectSearchResult = vi.fn();
     const boxes = [
@@ -298,14 +297,17 @@ describe('Box search suggestions', () => {
     ];
 
     renderWithLocale('fr', (t) => (
-      <QrSearchModal
+      <QrReader
         boxes={boxes}
+        recentBoxes={[]}
         boxCollectionStatus="ready"
         onRequestBoxCollection={vi.fn()}
         onRetryBoxCollection={vi.fn()}
         onResolveBoxCode={vi.fn().mockResolvedValue(null)}
         initialSearch={{ query: 'MOD', filter: 'active' }}
+        isPhoneLayout
         onClose={vi.fn()}
+        onOpenScannedBox={vi.fn()}
         onSelectBox={vi.fn()}
         onSelectSearchResult={onSelectSearchResult}
         t={t}

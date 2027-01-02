@@ -265,7 +265,6 @@ export function createBoxEnvironment() {
           './QuickStrainCreator',
           './SearchField',
           './RecentAccessList',
-          './TabletQrScanner',
           './PageLoader',
           './BoxSearchStatus',
           './BoxSearchFilterControl',

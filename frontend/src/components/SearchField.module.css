@@ -162,11 +162,9 @@
     min-inline-size: 0;
   }
 
-  /* On phone lookup panels (Pilotage and QrSearchModal) the tray takes its own
-     full-width row under the boxed search field, at touch-target height. */
-  :global(
-    :is(.tablet-manual-search, .qr-search-manual) .box-search-controls fieldset
-  ),
+  /* On the phone Lab Tracking lookup panel the tray takes its own full-width
+     row under the boxed search field, at touch-target height. */
+  :global(.tablet-manual-search .box-search-controls fieldset),
   :global(.tablet-manual-search.box-search-controls fieldset) {
     flex: 1 1 100%;
     --segmented-control-button-height: calc(

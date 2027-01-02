@@ -65,7 +65,7 @@ const scannerEffect = findNode(
     ts.isCallExpression(node) &&
     node.expression.getText(ast) === 'useEffect' &&
     node.arguments[1]?.getText(ast) === '[activeOrganizationId]' &&
-    node.arguments[0].getText(ast).includes('setIsPhoneQrOpen(false)'),
+    node.arguments[0].getText(ast).includes('setIsQrReaderOpen(false)'),
 );
 function deferred() {
   let resolve;
@@ -92,8 +92,7 @@ function harness(path = '/?scan_box=42') {
     error: null,
     boxLoading: false,
     labels: [{ id: 17 }],
-    phoneScanner: true,
-    tabletScanner: true,
+    qrReaderPhase: 'open',
   };
 
   const context = {
@@ -170,11 +169,11 @@ function harness(path = '/?scan_box=42') {
     setQrLabelSelection(value) {
       state.labels = value;
     },
-    setIsPhoneQrOpen(value) {
-      state.phoneScanner = value;
+    setIsQrReaderOpen(value) {
+      state.qrReaderPhase = value ? 'open' : 'closed';
     },
-    setIsTabletScannerOpen(value) {
-      state.tabletScanner = value;
+    setQrReaderPhase(value) {
+      state.qrReaderPhase = value;
     },
     setIsOrganizationMenuOpen() {},
     setIsCreateBoxOpen() {},
@@ -503,8 +502,7 @@ test('organization change retains the handoff but isolates old completion and lo
   const selection = h.context.chooseOrganization(2);
   h.closeScanners();
   assert.equal(h.state.labels.length, 0);
-  assert.equal(h.state.phoneScanner, false);
-  assert.equal(h.state.tabletScanner, false);
+  assert.equal(h.state.qrReaderPhase, 'closed');
   assert.equal(h.context.route.scanBoxId, 42);
   assert.deepEqual(
     h.navigations,
@@ -564,8 +562,9 @@ test('current scan errors remain visible and do not trigger another POST', async
 test('camera scans resolve even cached identities without POSTing a SCAN', async () => {
   const h = harness('/');
   h.context.data.boxes = [{ id: 42, global_code: 'AUR-42' }];
-  h.context.openScannedBox(42);
-  assert.equal(h.state.tabletScanner, false);
+  h.context.openScannedBox({ id: 42, code: 'AUR-42', species: null });
+  // The box opens at once; the reader only shows its result while it leaves.
+  assert.equal(h.state.qrReaderPhase, 'leaving');
   assert.equal(
     h.context.route.boxCode,
     null,
@@ -578,7 +577,7 @@ test('camera scans resolve even cached identities without POSTing a SCAN', async
   await tick();
   assert.equal(h.context.route.boxCode, 'AUR-42');
   assert.equal(h.context.route.boxId, 42);
-  h.context.openScannedBox(99);
+  h.context.openScannedBox({ id: 99, code: null, species: null });
   assert.equal(h.requests.length, 2);
   assert.equal(h.requests[1].method, 'GET');
   assert.equal(h.requests[1].url, '/api/boxes/99/');
@@ -627,7 +626,7 @@ for (const cached of [false, true]) {
     const h = harness('/');
     if (cached)
       h.context.data.boxes = [{ id: 2141, global_code: 'OLD-PCA-JKA-1.005' }];
-    h.context.openScannedBox(2141);
+    h.context.openScannedBox({ id: 2141, code: null, species: null });
     assert.equal(h.navigations.length, 0);
     assert.equal(h.requests.length, 1);
     assert.equal(h.requests[0].method, 'GET');
@@ -654,7 +653,7 @@ for (const [name, supersede] of Object.entries({
     h.context.openZone(7);
   },
   newerBox(h) {
-    h.context.openScannedBox(99);
+    h.context.openScannedBox({ id: 99, code: null, species: null });
   },
   roundTripOrganization(h) {
     h.context.organizationRequestGenerationRef.current += 2;
@@ -663,7 +662,7 @@ for (const [name, supersede] of Object.entries({
   test(`camera ignores canonical success after ${name}`, async () => {
     const h = harness('/');
     h.context.data.boxes = [{ id: 2141, global_code: 'OLD-PCA' }];
-    h.context.openScannedBox(2141);
+    h.context.openScannedBox({ id: 2141, code: null, species: null });
     supersede(h);
     const route = h.context.route;
     const data = h.context.data;
@@ -678,7 +677,7 @@ for (const [name, supersede] of Object.entries({
   });
   test(`camera ignores alias failure after ${name}`, async () => {
     const h = harness('/');
-    h.context.openScannedBox(2141);
+    h.context.openScannedBox({ id: 2141, code: null, species: null });
     supersede(h);
     h.requests[0].reject(new Error('Denied alias'));
     await tick();
@@ -687,7 +686,7 @@ for (const [name, supersede] of Object.entries({
   });
   test(`camera ignores delayed alias error recovery after ${name}`, async () => {
     const h = harness('/');
-    h.context.openScannedBox(2141);
+    h.context.openScannedBox({ id: 2141, code: null, species: null });
     h.requests[0].reject(new Error('Denied alias'));
     await tick();
     assert.equal(h.recoveries.length, 1);
