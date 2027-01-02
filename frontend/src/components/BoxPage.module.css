@@ -510,6 +510,24 @@
     min-height: 74px;
   }
 
+  /* The record block's title with the box code beside it, off desktop. */
+  .formTitle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    min-width: 0;
+    column-gap: var(--space-2);
+  }
+
+  .formCode {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--color-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+  }
+
   :where(.root) :global(.measurement-actions-row) {
     display: grid;
     gap: var(--space-2);

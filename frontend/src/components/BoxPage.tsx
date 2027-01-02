@@ -1450,15 +1450,26 @@ export default function BoxPage({
               >
                 <div className="section-title">
                   <div>
-                    <h2>
-                      {t(
-                        editingMeasurementId != null
-                          ? isCorrectingFromHistory
-                            ? 'correctMeasurement'
-                            : 'modifyWeeklyMeasurement'
-                          : 'newMeasurement',
+                    {/* Off desktop the header scrolls away while counting:
+                        the title row repeats the box code. */}
+                    <div
+                      className={isDesktopApp ? undefined : styles.formTitle}
+                    >
+                      <h2>
+                        {t(
+                          editingMeasurementId != null
+                            ? isCorrectingFromHistory
+                              ? 'correctMeasurement'
+                              : 'modifyWeeklyMeasurement'
+                            : 'newMeasurement',
+                        )}
+                      </h2>
+                      {isDesktopApp ? null : (
+                        <span className={styles.formCode}>
+                          {box.global_code}
+                        </span>
                       )}
-                    </h2>
+                    </div>
                     {isMeasurementFormLocked && weeklyMeasurement ? (
                       <p
                         className="measurement-lock-note"
