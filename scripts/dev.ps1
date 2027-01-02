@@ -99,16 +99,26 @@ function Invoke-DevHeadlineCheck {
     <# Reuse scripts/check_commit_messages.py with a local pull_request event. #>
     param([Parameter(Mandatory)][string]$Base)
     $head = (& git rev-parse HEAD).Trim()
-    $subject = (& git log --no-merges --reverse --format=%s "$Base..$head" | Select-Object -First 1)
-    if (-not $subject) {
+    $first = (& git log --no-merges --reverse --format='%an%x00%ae%x00%s' "$Base..$head" |
+        Select-Object -First 1)
+    if (-not $first) {
         Write-Host '  No new non-merge commits versus the merge base; headline check skipped'
         Write-Host '  (CI checks PR titles only on pull_request events).'
         return 0
     }
+    $author, $email, $subject = $first -split "`0", 3
+    # The first subject stands in for the PR title. A PR opened by Dependabot
+    # starts with its commit, so reuse the commit identity rule of
+    # check_commit_messages.py; CI itself checks the real PR author login.
+    $login = 'local'
+    if ($author -ceq 'dependabot[bot]' -and
+        $email -eq '49699333+dependabot[bot]@users.noreply.github.com') {
+        $login = 'dependabot[bot]'
+    }
     $eventJson = @{
         pull_request = @{
             title = $subject
-            user  = @{ login = 'local' }
+            user  = @{ login = $login }
             base  = @{ sha = $Base }
             head  = @{ sha = $head }
         }

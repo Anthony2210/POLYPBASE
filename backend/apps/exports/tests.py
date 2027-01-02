@@ -748,6 +748,50 @@ class MeasurementExportApiTests(TestCase):
         self.assertNotIn("AFL-TAI-1.01_polypes", rows[0])
         self.assertEqual(rows[1][4], "1.01")
 
+    def test_explicit_empty_export_scope_does_not_use_the_active_organization(self):
+        users = get_user_model().objects
+        admin = users.create_user(
+            username="empty-export-admin", email="empty-export-admin@example.org"
+        )
+        dual_admin = users.create_user(
+            username="empty-export-dual-admin",
+            email="empty-export-dual-admin@example.org",
+        )
+        superuser = users.create_superuser(
+            username="empty-export-root", email="empty-export-root@example.org"
+        )
+        for user, organization in (
+            (admin, self.organization),
+            (dual_admin, self.organization),
+            (dual_admin, self.other_organization),
+        ):
+            OrganizationMembership.objects.create(
+                user=user,
+                organization=organization,
+                role=OrganizationMembership.Role.ADMIN,
+            )
+        url = reverse("api_export_measurements_preview")
+        headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
+        empty_response = {
+            "points": [],
+            "metadata": {
+                "box_count": 0,
+                "measurement_count": 0,
+                "week_count": 0,
+                "date_from": None,
+                "date_to": None,
+            },
+        }
+        for actor in (self.user, admin, dual_admin, superuser):
+            self.client.force_login(actor)
+            with self.subTest(actor=actor.username):
+                default = self.client.get(url, **headers)
+                self.assertEqual(default.status_code, 200)
+                self.assertEqual(default.json()["metadata"]["box_count"], 1)
+                empty = self.client.get(url, {"organizations": ""}, **headers)
+                self.assertEqual(empty.status_code, 200)
+                self.assertEqual(empty.json(), empty_response)
+
     def test_csv_rejects_an_unauthorized_organization(self):
         self.client.login(username="exporter", password="secret")
 

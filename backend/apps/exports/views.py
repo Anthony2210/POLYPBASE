@@ -372,13 +372,16 @@ def _get_validated_export_filters(request):
 def _get_filtered_export_boxes(request, filters):
     authorized_organization_ids = set(get_authorized_organization_ids(request.user))
     active_organization_ids = set(get_active_organization_ids(request))
-    requested_organization_ids = set(filters["organizations"])
-    if requested_organization_ids - authorized_organization_ids:
+    requested_organization_ids = filters.get("organizations")
+    organization_ids = (
+        active_organization_ids
+        if requested_organization_ids is None
+        else set(requested_organization_ids)
+    )
+    if organization_ids - authorized_organization_ids:
         raise PermissionDenied(
             "This user cannot export data from the requested organization."
         )
-
-    organization_ids = requested_organization_ids or active_organization_ids
     if organization_ids - active_organization_ids:
         raise PermissionDenied(
             "This export must stay inside the selected organization."

@@ -249,8 +249,9 @@ def _recorded_movements():
 
 
 def box_queryset_for_user(user, organization_ids=None, *, include_merged=False):
-    """Return boxes the user can access, with data needed by serializers."""
-    organization_ids = organization_ids or get_authorized_organization_ids(user)
+    """Return boxes with serializer data; only None selects the user's default scope."""
+    if organization_ids is None:
+        organization_ids = get_authorized_organization_ids(user)
     queryset = Box.objects.all()
     if not include_merged:
         queryset = queryset.filter(merged_into__isnull=True)
@@ -330,7 +331,8 @@ def box_list_queryset_for_user(user, organization_ids=None):
     Sliced prefetches select one measurement per box using a window query on
     PostgreSQL and SQLite, without a latest-ID lookup for every historical row.
     """
-    organization_ids = organization_ids or get_authorized_organization_ids(user)
+    if organization_ids is None:
+        organization_ids = get_authorized_organization_ids(user)
 
     latest_measurements = (
         BiologicalMeasurement.objects.canonical()
@@ -399,7 +401,8 @@ def box_list_queryset_for_user(user, organization_ids=None):
 
 def box_inventory_queryset_for_user(user, organization_ids=None):
     """Minimal queryset for the paginated administration inventory."""
-    organization_ids = organization_ids or get_authorized_organization_ids(user)
+    if organization_ids is None:
+        organization_ids = get_authorized_organization_ids(user)
 
     first_measurement_on = Subquery(
         BiologicalMeasurement.objects.canonical()
@@ -568,9 +571,9 @@ def _dashboard_environment_locations(entries, organization_ids):
     # The serializer already accepts a cache of serialized periods. Seed even
     # empty sources so they do not fall back to one query per source box.
     periods_by_box = {
-        entry.environment_source_box_id: []
+        entry.visible_environment_source_box_id: []
         for entry in entries
-        if entry.environment_source_box_id is not None
+        if entry.visible_environment_source_box_id is not None
     }
     if not periods_by_box:
         return {}
@@ -579,7 +582,7 @@ def _dashboard_environment_locations(entries, organization_ids):
         BoxLocation.objects.filter(
             box_id__in=periods_by_box.keys(),
             box__organization_id__in=organization_ids,
-            thermal_zone__organization_id__in=organization_ids,
+            thermal_zone__organization_id=F("box__organization_id"),
         )
         .select_related("thermal_zone")
         .order_by("starts_at", "pk")
@@ -638,7 +641,18 @@ class DashboardAPIView(APIView):
         latest_entries = list(
             measurements.select_related(
                 "box", "user", "original_observer", "imported_by"
-            ).order_by("-measured_on", "-created_at", "-id")[:8]
+            )
+            .annotate(
+                visible_environment_source_box_id=Case(
+                    When(
+                        environment_source_box__organization_id=F(
+                            "box__organization_id"
+                        ),
+                        then=F("environment_source_box_id"),
+                    )
+                )
+            )
+            .order_by("-measured_on", "-created_at", "-id")[:8]
         )
         measurement_totals = measurements.aggregate(
             polyps=Sum("polyp_count"),
@@ -3630,7 +3644,9 @@ class ThermalZoneDeletionAPIView(APIView):
                 "thermal_zone_id": zone.id,
                 "deletable": not reasons,
                 "reasons": reasons,
-                "box_count": zone.boxes.filter(status=Box.Status.ACTIVE).count(),
+                "box_count": zone.boxes.filter(
+                    organization_id=zone.organization_id, status=Box.Status.ACTIVE
+                ).count(),
             }
         )
 

@@ -121,6 +121,7 @@ class CollectionResult:
     probes: list = field(default_factory=list)
     days_recomputed: int = 0
     days_kept_manual: int = 0
+    collected_probe_ids: list[int] = field(default_factory=list)
 
     @property
     def created(self):
@@ -364,14 +365,14 @@ def recompute_daily_temperature(zone_id, day, *, organization_id):
 
 
 def collect_iminilide(*, client=None, serial=None, now=None, stdout=None):
-    """Collect every active iMinilide probe and refresh affected daily temperatures."""
+    """Collect active iMinilide probes, optionally for one serial, and refresh affected days."""
     probes = (
         collected_probes()
         .filter(is_active=True)
         .select_related("thermal_zone")
         .order_by("external_serial", "external_channel")
     )
-    if serial:
+    if serial is not None:
         probes = probes.filter(external_serial=serial)
     result = CollectionResult()
     probes = list(probes)
@@ -402,6 +403,7 @@ def collect_iminilide(*, client=None, serial=None, now=None, stdout=None):
         probe_result.invalid_rows = parsed.invalid_rows
         probe_result.created = created
         probe_result.skipped_existing = existing
+        result.collected_probe_ids.append(probe.pk)
         outcomes.update(days)
 
     for outcome in outcomes.values():
@@ -426,9 +428,12 @@ def _bucket_start(moment, minutes):
 
 
 def condense_probe_readings(
-    *, now=None, retention_days=None, bucket_minutes=None, batch_days=1
+    *, now=None, retention_days=None, bucket_minutes=None, batch_days=1, probe_ids=None
 ):
-    """Condense per-minute readings older than the retention into buckets."""
+    """Replace expired raw readings with buckets for the specified eligible probes.
+
+    None retains the global sweep (including inactive probes); an empty scope does no work.
+    """
     now = now or timezone.now()
     retention_days = (
         settings.PROBE_READING_RETENTION_DAYS
@@ -440,7 +445,10 @@ def condense_probe_readings(
     cutoff = _bucket_start(now - timedelta(days=retention_days), bucket_minutes)
     result = CondenseResult()
 
-    for probe in collected_probes().order_by("pk"):
+    probes = collected_probes()
+    if probe_ids is not None:
+        probes = probes.filter(pk__in=probe_ids)
+    for probe in probes.order_by("pk"):
         probe_id = probe.pk
         while True:
             oldest = TemperatureMeasurement.objects.filter(

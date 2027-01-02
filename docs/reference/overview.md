@@ -5,6 +5,15 @@ institution. Inactive and pending-review boxes are not in the result or counters
 The `months` and `history=full` options affect the existing chart data, not weekly
 planning.
 
+## Home dashboard
+
+`GET /api/dashboard/` keeps recent measurements from the active institution.
+A legacy environment source box from another institution is represented exactly
+like no source: both `environment_source_box` and `environment_locations` are
+`null`, even for multi-institution users and superusers. The measurement itself
+is unchanged. A source from the same institution still returns its ID and its
+in-institution location periods, or an empty array if it has no such periods.
+
 ## Recorded movements
 
 Every result includes a `movements` array with the same item shape as box detail.

@@ -9,10 +9,12 @@ a row with no catalogue action carries its stored description, sanitised, as
 
 ## Routes and scope
 
-- `GET /api/accounts/audit-journal/`: the selected active institution, for an
-  active institution administrator. Returns all admin-visible catalogue actions
-  in that institution. `X-Organization-Id` is required by the existing active
-  organization permission helpers.
+- `GET /api/accounts/audit-journal/`: returns admin-visible catalogue actions in
+  the explicitly selected active institution. Send `X-Organization-Id` even if
+  the account administers only one institution or is a superuser. A missing or
+  empty header returns `403`; the endpoint never selects an institution by
+  default. The account must be an active Admin in the selected institution, or
+  a superuser selecting an active institution.
 - `GET /api/profile/journal/`: the selected active institution, for the
   authenticated user's own rows only. There is no Person filter. The active
   organization must be selected explicitly.

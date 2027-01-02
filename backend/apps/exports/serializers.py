@@ -4,6 +4,8 @@ from rest_framework import serializers
 class CommaSeparatedIntegerListField(serializers.Field):
     """Parse a comma-separated list of positive integer identifiers."""
 
+    allow_blank = True
+
     def to_internal_value(self, data):
         if data in (None, ""):
             return []
@@ -33,7 +35,7 @@ class CommaSeparatedIntegerListField(serializers.Field):
 
 
 class MeasurementExportFilterSerializer(serializers.Serializer):
-    organizations = CommaSeparatedIntegerListField(required=False, default=list)
+    organizations = CommaSeparatedIntegerListField(required=False)
     species = CommaSeparatedIntegerListField(required=False, default=list)
     strains = CommaSeparatedIntegerListField(required=False, default=list)
     boxes = CommaSeparatedIntegerListField(required=False, default=list)

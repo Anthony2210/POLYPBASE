@@ -173,8 +173,8 @@ the file. It fails if the file is missing or differs from the generated inventor
 | `/api/thermal-zones/<int:pk>/probe-assignments/` | `GET`, `POST` | `apps.measurements.probe_assignment_api.ThermalZoneProbeAssignmentsAPIView` |
 | `/api/thermal-zones/<int:pk>/probe-candidates/` | `GET` | `apps.measurements.probe_assignment_api.ThermalZoneProbeCandidatesAPIView` |
 | `/api/thermal-zones/<int:pk>/probe-readings/` | `GET` | `apps.measurements.probe_views.ThermalZoneProbeReadingsAPIView` |
-| `/api/thermal-zones/<int:pk>/salinity/` | `PATCH`, `POST` | `apps.cultures.api_views.ThermalZoneManualSalinityAPIView` |
-| `/api/thermal-zones/<int:pk>/salinity/<int:measurement_id>/` | `PATCH`, `POST` | `apps.cultures.api_views.ThermalZoneManualSalinityAPIView` |
+| `/api/thermal-zones/<int:pk>/salinity/` | `POST` | `apps.cultures.api_views.ThermalZoneManualSalinityAPIView` |
+| `/api/thermal-zones/<int:pk>/salinity/<int:measurement_id>/` | `PATCH` | `apps.cultures.api_views.ThermalZoneManualSalinityAPIView` |
 | `/api/thermal-zones/<int:pk>/salinity/history/` | `GET` | `apps.cultures.api_views.ThermalZoneSalinityHistoryAPIView` |
 | `/api/thermal-zones/<int:pk>/temperature/` | `POST` | `apps.cultures.api_views.ThermalZoneManualTemperatureAPIView` |
 | `/api/thermal-zones/<int:pk>/thermal-control/` | `GET` | `apps.measurements.probe_views.ThermalZoneThermalControlAPIView` |
