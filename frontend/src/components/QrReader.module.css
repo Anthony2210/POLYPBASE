@@ -1,0 +1,430 @@
+/*
+ * Full-screen QR reader (tablet and phone). The camera fills the screen; a
+ * frame with four corners shows where to aim and darkens the rest. Marks and
+ * controls stay light on dark so they read over a bright picture. The manual
+ * search is a white panel over the stopped camera.
+ */
+@layer components {
+  .root {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-qr-reader);
+    color: var(--color-qr-reader-mark);
+    background: var(--color-qr-reader-backdrop);
+  }
+
+  .root[data-leaving] {
+    pointer-events: none;
+    animation: qr-reader-leave 240ms ease 360ms forwards;
+  }
+
+  .dialog {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .dialog:focus {
+    outline: none;
+  }
+
+  .video {
+    position: absolute;
+    inset: 0;
+  }
+
+  .video video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Aiming frame: the scrim around it darkens the rest of the picture. */
+  .frame {
+    --qr-reader-tone: var(--color-qr-reader-mark);
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--qr-reader-frame-size);
+    height: var(--qr-reader-frame-size);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-qr-reader-scrim);
+    transform: translate(-50%, -50%);
+  }
+
+  .frame[data-tone="found"] {
+    --qr-reader-tone: var(--color-qr-reader-found);
+  }
+
+  .frame[data-tone="warning"] {
+    --qr-reader-tone: var(--color-qr-reader-warning);
+  }
+
+  .frame > span {
+    position: absolute;
+    width: var(--qr-reader-corner-size);
+    height: var(--qr-reader-corner-size);
+    border: 0 solid var(--qr-reader-tone);
+    filter: var(--shadow-qr-reader-mark);
+    transition: border-color var(--transition-fast);
+  }
+
+  .frame > span:nth-child(1) {
+    inset: 0 auto auto 0;
+    border-width: var(--qr-reader-corner-width) 0 0
+      var(--qr-reader-corner-width);
+    border-radius: var(--radius-md) 0 0;
+  }
+
+  .frame > span:nth-child(2) {
+    inset: 0 0 auto auto;
+    border-width: var(--qr-reader-corner-width) var(--qr-reader-corner-width) 0
+      0;
+    border-radius: 0 var(--radius-md) 0 0;
+  }
+
+  .frame > span:nth-child(3) {
+    inset: auto auto 0 0;
+    border-width: 0 0 var(--qr-reader-corner-width)
+      var(--qr-reader-corner-width);
+    border-radius: 0 0 0 var(--radius-md);
+  }
+
+  .frame > span:nth-child(4) {
+    inset: auto 0 0 auto;
+    border-width: 0 var(--qr-reader-corner-width) var(--qr-reader-corner-width)
+      0;
+    border-radius: 0 0 var(--radius-md);
+  }
+
+  .topBar {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    padding: max(var(--space-4), env(safe-area-inset-top))
+      max(var(--space-4), env(safe-area-inset-right)) 0
+      max(var(--space-4), env(safe-area-inset-left));
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .topBar > * {
+    pointer-events: auto;
+  }
+
+  .roundButton {
+    display: grid;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    padding: 0;
+    place-items: center;
+    color: var(--color-qr-reader-mark);
+    background: var(--color-qr-reader-control);
+    border: 0;
+    border-radius: var(--radius-circle);
+    cursor: pointer;
+  }
+
+  .roundButton[aria-pressed="true"] {
+    color: var(--color-ink);
+    background: var(--color-qr-reader-mark);
+  }
+
+  .instruction {
+    position: absolute;
+    top: calc(
+      max(var(--space-4), env(safe-area-inset-top)) +
+      (var(--touch-target) - var(--control-height-base)) /
+      2
+    );
+    left: 50%;
+    max-width: calc(100% - 2 * (var(--touch-target) + 2 * var(--space-4)));
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-qr-reader-control);
+    border-radius: var(--radius-pill);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.35;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .bottom {
+    position: absolute;
+    inset: auto 0 0;
+    display: grid;
+    padding: 0 max(var(--space-4), env(safe-area-inset-right))
+      max(var(--space-5), calc(env(safe-area-inset-bottom) + var(--space-3)))
+      max(var(--space-4), env(safe-area-inset-left));
+    justify-items: center;
+  }
+
+  .manualButton {
+    display: inline-flex;
+    min-height: var(--touch-target);
+    padding: 0 var(--space-5);
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-primary-hover);
+    background: var(--color-surface);
+    border: 0;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+  }
+
+  .roundButton:focus-visible,
+  .manualButton:focus-visible {
+    outline: 3px solid var(--color-qr-reader-mark);
+    outline-offset: 3px;
+  }
+
+  .card {
+    display: grid;
+    width: min(100%, 420px);
+    padding: var(--space-4);
+    gap: var(--space-3);
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+    animation: qr-reader-card-in 160ms ease-out;
+  }
+
+  .card p {
+    margin: 0;
+  }
+
+  .card [role="status"] {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .card :global(.secondary-button) {
+    min-height: var(--touch-target);
+  }
+
+  .cardTitle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .card[data-tone="found"] .cardTitle {
+    color: var(--color-feedback-success);
+  }
+
+  .card[data-tone="warning"] .cardTitle svg {
+    color: var(--color-warning);
+  }
+
+  .foundCode {
+    color: var(--color-primary-hover);
+    font-family: var(--font-display);
+    font-size: var(--font-size-2xl);
+    font-style: italic;
+    font-weight: var(--font-weight-bold-strong);
+    overflow-wrap: anywhere;
+  }
+
+  .foundSpecies {
+    color: var(--color-muted);
+    font-style: italic;
+  }
+
+  .cameraError {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    padding: calc(var(--touch-target) + 2 * var(--space-4)) var(--space-5);
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-3);
+    background: var(--color-qr-reader-backdrop);
+    text-align: center;
+  }
+
+  .cameraError [role="alert"] {
+    display: grid;
+    max-width: 360px;
+    gap: var(--space-2);
+  }
+
+  .cameraError h3,
+  .cameraError p {
+    margin: 0;
+  }
+
+  .cameraError h3 {
+    font-size: var(--font-size-lg);
+  }
+
+  .cameraError :global(:is(.primary-button, .secondary-button)) {
+    width: min(100%, 320px);
+    min-height: var(--touch-target);
+  }
+
+  /* Manual search: a white panel over the stopped camera. */
+  .root[data-mode="search"] {
+    background: var(--color-qr-reader-backdrop);
+  }
+
+  .panel {
+    position: absolute;
+    top: max(var(--space-5), env(safe-area-inset-top));
+    left: 50%;
+    display: grid;
+    width: min(calc(100% - 2 * var(--space-5)), var(--qr-reader-panel-width));
+    max-height: calc(
+      var(--qr-reader-viewport-block-size, 100dvh) -
+      2 *
+      var(--space-5)
+    );
+    grid-template-rows: auto auto minmax(0, 1fr);
+    overflow: hidden;
+    color: var(--color-ink);
+    background: var(--color-surface);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-float);
+    transform: translateX(-50%);
+  }
+
+  .panelHeader {
+    display: flex;
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .panelHeader h2 {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--font-size-xl);
+    font-style: italic;
+  }
+
+  .panelHeader :global(.modal-close-button) {
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .scanButton {
+    display: inline-flex;
+    min-height: var(--touch-target);
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .controls {
+    display: grid;
+    padding: 0 var(--space-4) var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .controls fieldset {
+    --segmented-control-button-height: calc(
+      var(--touch-target) -
+      var(--space-1-5)
+    );
+    width: 100%;
+  }
+
+  .field {
+    overflow: hidden;
+    background: var(--color-surface);
+    border: 2px solid var(--color-primary);
+    border-radius: var(--radius-md);
+  }
+
+  .field :global(.search-field input) {
+    min-height: var(--touch-target);
+  }
+
+  .results {
+    min-height: 0;
+    padding: 0 var(--space-4) max(var(--space-4), env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .results :global(.search-empty-state) {
+    place-items: start;
+    text-align: start;
+  }
+
+  .results :global(.search-empty-state h3) {
+    margin: 0;
+    font-size: var(--font-size-base);
+  }
+
+  .noRecent {
+    margin: 0;
+    color: var(--color-muted);
+  }
+
+  @keyframes qr-reader-leave {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes qr-reader-card-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--space-2));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .root[data-leaving],
+    .card {
+      animation: none;
+    }
+
+    .frame > span {
+      transition: none;
+    }
+  }
+}
+
+@layer responsive {
+  /* Phone portrait: the instruction sits under the buttons, the search panel
+     takes the whole screen. */
+  @media (max-width: 759px), (max-width: 900px) and (orientation: portrait) {
+    .instruction {
+      top: calc(
+        max(var(--space-4), env(safe-area-inset-top)) +
+        var(--touch-target) +
+        var(--space-3)
+      );
+      max-width: calc(100% - 2 * var(--space-4));
+    }
+
+    .panel {
+      inset: 0;
+      width: auto;
+      max-height: none;
+      height: var(--qr-reader-viewport-block-size, 100dvh);
+      padding-top: env(safe-area-inset-top);
+      border-radius: 0;
+      transform: none;
+    }
+  }
+
+  /* Short landscape screens: the panel uses the full height. */
+  @media (max-height: 520px) {
+    .panel {
+      top: 0;
+      max-height: var(--qr-reader-viewport-block-size, 100dvh);
+      border-radius: 0;
+    }
+  }
+}

@@ -95,9 +95,7 @@ function scopedDialogRule(selector, property, value) {
 }
 
 scopedDialogRule('.confirm-action-backdrop', 'background', '#ecf3f7d1');
-scopedDialogRule('.tablet-scanner-modal-heading', 'min-height', '0');
 scopedDialogRule('.box-lifecycle-form', 'display', 'grid');
-scopedDialogRule('.qr-search-modal .scanner-preview', 'min-width', '0');
 scopedDialogRule(':where(.move-form)', 'display', 'grid');
 
 const shell = ':where(.history-modal,.subculture-modal,.move-modal';

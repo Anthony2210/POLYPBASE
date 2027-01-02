@@ -7,8 +7,7 @@ import React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
-import { ast, functionNode } from './app-operation-test-harness.mjs';
-import { globalSelectorText } from './css-module-text.mjs';
+import { functionNode } from './app-operation-test-harness.mjs';
 import { loadI18n } from './i18n-runtime-test-helper.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -322,79 +321,7 @@ test('inter-institution transfer wording remains available in both languages', (
   assert.equal(catalogues.fr.adminTransferTarget, 'Structure destinataire');
 });
 
-const scannerModalSource = read('../src/components/TabletQrScannerModal.tsx');
-let scannerCall;
-function findScannerCall(node) {
-  if (
-    ts.isJsxSelfClosingElement(node) &&
-    node.tagName.getText(ast) === 'TabletQrScannerModal'
-  )
-    scannerCall = node;
-  ts.forEachChild(node, findScannerCall);
-}
-findScannerCall(ast);
-assert.ok(scannerCall);
-for (const language of ['fr', 'en']) {
-  test(`real tablet scanner modal ${language} has a title-only accessible heading and forwards autoStart/callbacks`, () => {
-    let scannerProps;
-    // biome-ignore lint/correctness/noComponentHookFactories: This stub captures the scanner props for this test case.
-    const TabletQrScanner = (props) => {
-      scannerProps = props;
-      return React.createElement('div', { 'data-scanner-engine': 'unchanged' });
-    };
-    const PolypbaseIcon = load(read('../src/components/PolypbaseIcon.tsx'), {
-      'react/jsx-runtime': jsxRuntime,
-    }).default;
-    const Modal = load(scannerModalSource, {
-      ...common,
-      './PolypbaseIcon': { default: PolypbaseIcon },
-      './TabletQrScanner': { default: TabletQrScanner },
-    }).default;
-    const selected = [],
-      closed = [];
-    const appTree = load(
-      `exports.tree = (${scannerCall.getText(ast)});`,
-      { 'react/jsx-runtime': jsxRuntime },
-      {
-        TabletQrScannerModal: Modal,
-        data: { boxes: [box] },
-        t: translator(language),
-        setIsTabletScannerOpen: (value) => closed.push(value),
-        openScannedBox: (id) => selected.push(id),
-        findBoxIdByCode: () => Promise.resolve(null),
-      },
-    ).tree;
-    assert.equal(Object.hasOwn(appTree.props.labels, 'description'), false);
-    const tree = Modal(appTree.props);
-    const markup = renderToStaticMarkup(tree);
-    const dialog = nodes(tree).find((node) => node.props.role === 'dialog');
-    const title = nodes(tree).find((node) => node.type === 'h2');
-    assert.equal(dialog.props['aria-modal'], 'true');
-    assert.equal(dialog.props['aria-labelledby'], title.props.id);
-    assert.equal(title.props.children, catalogues[language].qrScannerTitle);
-    assert.equal(dialog.props['aria-describedby'], undefined);
-    const heading = nodes(tree).find((node) => node.type === 'header');
-    assert.equal(
-      nodes(heading).some((node) => node.type === 'p'),
-      false,
-    );
-    assert.doesNotMatch(markup, /aria-describedby|tablet-scanner-description/);
-    assert.ok(markup.includes(catalogues[language].qrScannerTitle));
-    const close = nodes(tree).find((node) => node.type === 'button');
-    assert.equal(close.props['aria-label'], catalogues[language].close);
-    close.props.onClick();
-    assert.deepEqual(closed, [false]);
-    assert.equal(scannerProps.autoStart, true);
-    assert.equal(scannerProps.boxes, appTree.props.boxes);
-    assert.equal(scannerProps.labels, appTree.props.labels);
-    assert.equal(scannerProps.onSelectBox, appTree.props.onSelectBox);
-    assert.equal(scannerProps.onResolveBoxCode, appTree.props.onResolveBoxCode);
-    scannerProps.onSelectBox(7);
-    assert.deepEqual(selected, [7]);
-  });
-}
-
-test('removed scanner description has no catalogue key or source consumer and no CSS subtitle reservation', () => {
+test('removed scanner description has no catalogue key or source consumer', () => {
   for (const catalogue of Object.values(catalogues))
     assert.equal(Object.hasOwn(catalogue, 'qrScannerText'), false);
   function inspect(directory) {
@@ -413,35 +340,16 @@ test('removed scanner description has no catalogue key or source consumer and no
     }
   }
   inspect(new URL('../src/', import.meta.url));
-  assert.doesNotMatch(scannerModalSource, /\bdescription\b|aria-describedby/);
-  const css = globalSelectorText(
-    read('../src/components/TabletQrScannerModal.module.css'),
-  );
-  assert.match(css, /\.tablet-scanner-modal-heading \{[^}]*min-height: 0;/);
-  assert.doesNotMatch(css, /\.tablet-scanner-modal-heading (?:p|:is\(h2, p\))/);
 });
 
-test('scanner camera engine and QR id parser are unchanged; code lookup is additive', () => {
-  // Scanning by box code without the full list adds a lookup after the id parser.
+test('QR id parser is unchanged; scan classification is additive', () => {
+  // The reader classifies values after the same id parser.
   const parser = (source) =>
     source
       .replace(/\r\n/g, '\n')
-      .match(/export function getBoxIdFromQrValue[\s\S]*$/)[0];
+      .match(/export function getBoxIdFromQrValue[\s\S]*?\n\}\n/)[0];
   assert.equal(
     parser(read('../src/utils/qrScanner.ts')),
     parser(head('frontend/src/utils/qrScanner.ts')),
-  );
-  const scanner = read('../src/components/TabletQrScanner.tsx');
-  for (const fragment of [
-    'decodeFromConstraints',
-    "facingMode: { ideal: 'environment' }",
-    'triggerHaptic([10, 34, 12])',
-    'stopQrScanner(scannerControlsRef)',
-  ]) {
-    assert.ok(scanner.includes(fragment), fragment);
-  }
-  assert.match(
-    scanner,
-    /getBoxIdFromQrValue\(\s*scannedValue,\s*boxesRef\.current,?\s*\)/,
   );
 });

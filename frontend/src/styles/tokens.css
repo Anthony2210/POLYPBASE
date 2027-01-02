@@ -16,16 +16,14 @@
   --palette-slate-700: #344451;
   --palette-slate-900: #101923;
   --palette-slate-900-alpha-76: rgb(16 25 35 / 76%);
+  --palette-slate-900-alpha-56: rgb(16 25 35 / 56%);
   --palette-slate-950-alpha-16: rgb(16 35 45 / 16%);
   --palette-slate-950-alpha-32: rgb(22 39 46 / 32%);
 
   --palette-cyan-25: #f1fafc;
   --palette-cyan-50: #edf7fa;
   --palette-cyan-100: #e2f3f7;
-  --palette-cyan-500: #29abcd;
-  --palette-cyan-500-alpha-90: rgb(41 171 205 / 90%);
   --palette-cyan-600: #0d7890;
-  --palette-cyan-600-alpha-34: rgb(13 120 144 / 34%);
   --palette-cyan-600-alpha-16: rgb(13 120 144 / 16%);
   --palette-cyan-600-alpha-18: rgb(13 120 144 / 18%);
   --palette-cyan-700: #08667b;
@@ -34,9 +32,11 @@
   --palette-green-50: #e6f5ec;
   --palette-green-600: #258756;
   --palette-green-700: #17673f;
+  --palette-green-300: #6fd39a;
   --palette-olive-600: #657d4f;
   --palette-amber-50: #fff4d8;
   --palette-amber-500: #c68a12;
+  --palette-amber-300: #f4b740;
 
   --palette-red-50: #fff0ec;
   --palette-red-100: #ffe5de;
@@ -217,23 +217,26 @@
 
   --z-local-raised: 1;
 
-  /* Existing lookup and scanner treatments. */
+  /* Existing lookup treatments. */
   --color-recent-strip-surface: var(--palette-neutral-0-alpha-72);
   --color-lookup-tabs-surface: var(--palette-neutral-0-alpha-90);
-  --color-scanner-focus: var(--palette-cyan-600-alpha-34);
-  --color-scanner-live-label: var(--palette-slate-900-alpha-76);
-  --color-scanner-sweep: var(--palette-cyan-500);
-  --shadow-scanner-sweep: 0 0 14px var(--palette-cyan-500-alpha-90);
-  --z-scanner-sweep: 2;
-  --z-scanner-live-label: 3;
-  --scanner-default-width: 190px;
-  --scanner-default-height: 150px;
-  --scanner-compact-width: 220px;
-  --scanner-compact-height: 174px;
-  --scanner-phone-width: min(76vw, 280px);
-  --scanner-phone-height: min(58vw, 214px);
-  --scanner-frame-width: 150px;
-  --scanner-frame-height: 110px;
+
+  /* Full-screen QR reader over a live camera picture: light marks on dark. */
+  --color-qr-reader-backdrop: var(--palette-slate-900);
+  --color-qr-reader-scrim: var(--palette-slate-900-alpha-56);
+  --color-qr-reader-control: var(--palette-slate-900-alpha-76);
+  --color-qr-reader-mark: var(--palette-neutral-0);
+  --color-qr-reader-found: var(--palette-green-300);
+  --color-qr-reader-warning: var(--palette-amber-300);
+  --shadow-qr-reader-mark: drop-shadow(
+    0 0 2px var(--palette-slate-900-alpha-76)
+  );
+  --shadow-qr-reader-scrim: 0 0 0 100vmax var(--color-qr-reader-scrim);
+  --z-qr-reader: 1000;
+  --qr-reader-frame-size: min(62vmin, 300px);
+  --qr-reader-corner-size: 40px;
+  --qr-reader-corner-width: 4px;
+  --qr-reader-panel-width: 760px;
 
   --space-half: 2px;
   --space-1: 4px;

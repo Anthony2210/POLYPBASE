@@ -200,7 +200,7 @@ export function installAppRouting(context, evaluate, organization = 1) {
     navigationPolicyRef: { current: { isDesktopApp: true, canUseAdmin: true } },
     navigationGenerationRef: context.navigationGenerationRef ?? { current: 0 },
     setRestoredSearch: context.setRestoredSearch ?? (() => {}),
-    setIsPhoneQrOpen: context.setIsPhoneQrOpen ?? (() => {}),
+    setIsQrReaderOpen: context.setIsQrReaderOpen ?? (() => {}),
     settingsDraftPathRef: { current: null },
     boxDetailRevisionsRef: context.boxDetailRevisionsRef ?? {
       current: new Map(),
@@ -383,7 +383,7 @@ export function appHarness() {
       context.activeOrganizationId = value;
     },
     setSearch() {},
-    setIsTabletScannerOpen() {},
+    setQrReaderPhase() {},
     setError() {},
     setIsLoginRoute() {},
     setPasswordReset() {},

@@ -17,6 +17,7 @@ import {
   type BoxSearchSnapshot,
   DEFAULT_BOX_SEARCH_FILTER,
   filterBoxSearchResults,
+  getBoxSearchPageSize,
   hasBoxSearchSuggestionsQuery,
 } from '../utils/boxLookup';
 import { userCanCreateBoxes } from '../utils/profilePermissions';
@@ -28,24 +29,20 @@ import BoxSearchStatus from './BoxSearchStatus';
 import CreateBoxPanel from './CreateBoxPanel';
 import PageLoader from './PageLoader';
 import PersonalJournalModal from './PersonalJournalModal';
+import PolypbaseIcon from './PolypbaseIcon';
 import PilotageToday from './PilotageToday';
 import planningStyles from './PilotageToday.module.css';
 import styles from './PilotageView.module.css';
 import RecentAccessList from './RecentAccessList';
 import SearchField from './SearchField';
 import SuggestionList from './SuggestionList';
-import TabletQrScanner from './TabletQrScanner';
-
-const PILOTAGE_RESULT_LIMIT = 15;
-const PHONE_RESULT_LIMIT = 5;
 
 export default function PilotageView({
   activeOrganizationId,
-  boxes,
   boxCollectionStatus,
   onRequestBoxCollection,
   onRetryBoxCollection,
-  onResolveBoxCode,
+  onOpenQrReader,
   exportOptions,
   isLoading,
   isCreateBoxOpen,
@@ -73,11 +70,10 @@ export default function PilotageView({
   zones,
 }: {
   activeOrganizationId: number | null;
-  boxes: BoxItem[];
   boxCollectionStatus: BoxCollectionState['status'];
   onRequestBoxCollection?: () => void;
   onRetryBoxCollection: () => void;
-  onResolveBoxCode: (code: string) => Promise<number | null>;
+  onOpenQrReader: () => void;
   exportOptions: ExportOptions | null;
   isLoading: boolean;
   isCreateBoxOpen: boolean;
@@ -143,7 +139,7 @@ export default function PilotageView({
     search: { query: search, filter: statusFilter },
     matches: filteredResults,
     status: boxCollectionStatus,
-    pageSize: isPhoneLayout ? PHONE_RESULT_LIMIT : PILOTAGE_RESULT_LIMIT,
+    pageSize: getBoxSearchPageSize(isPhoneLayout),
     resultIdPrefix,
     onSelect: selectSearchResult,
   });
@@ -255,20 +251,14 @@ export default function PilotageView({
               </div>
 
               {tabletLookupMode === 'qr' ? (
-                <TabletQrScanner
-                  boxes={boxes}
-                  labels={{
-                    found: t('qrScannerFound'),
-                    loading: t('qrScannerLoading'),
-                    permission: t('qrScannerPermission'),
-                    secureContext: t('qrScannerSecureContext'),
-                    start: t('qrScannerStart'),
-                    stop: t('qrScannerStop'),
-                    unsupported: t('qrScannerUnsupported'),
-                  }}
-                  onResolveBoxCode={onResolveBoxCode}
-                  onSelectBox={onSelectBox}
-                />
+                <button
+                  className="phone-scan-action"
+                  type="button"
+                  onClick={onOpenQrReader}
+                >
+                  <PolypbaseIcon name="qr-scan" size={28} />
+                  <span>{t('qrReaderTitle')}</span>
+                </button>
               ) : (
                 <div
                   className={`tablet-manual-search box-search-controls ${searchStyles.root}`}

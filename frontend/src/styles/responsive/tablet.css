@@ -83,16 +83,6 @@
     font-size: 1.65rem;
   }
 
-  .tablet-scanner-modal .tablet-scanner-panel {
-    min-height: min(430px, calc(100dvh - 150px));
-    padding: var(--space-5);
-  }
-
-  .tablet-scanner-modal .tablet-scanner-panel.is-scanning .scanner-preview {
-    width: min(100%, 640px);
-    height: min(380px, calc(100dvh - 220px));
-  }
-
   .entity-header {
     --entity-columns: minmax(280px, 1fr) minmax(320px, 1fr) 130px;
     padding: var(--space-4);

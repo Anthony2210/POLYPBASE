@@ -2,21 +2,11 @@ import { globalSelectorText } from './css-module-text.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import ts from 'typescript';
 
 const read = (path) =>
   readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 const labelsCss = globalSelectorText(read('components/LabelsView.module.css'));
-const scannerModalCss = globalSelectorText(
-  read('components/TabletQrScannerModal.module.css'),
-);
-const qrSearchCss = globalSelectorText(
-  read('components/QrSearchModal.module.css'),
-);
-const scanner = read('components/TabletQrScanner.tsx');
 const labels = read('components/LabelsView.tsx');
-const app = read('App.tsx');
-const qrSearchModal = read('components/QrSearchModal.tsx');
 const phoneMedia =
   '@media (max-width: 759px), (max-width: 900px) and (orientation: portrait)';
 
@@ -46,11 +36,6 @@ function rule(source, selector) {
 }
 
 const phoneLabels = mediaBlock(labelsCss, phoneMedia);
-const phoneModal = mediaBlock(
-  mediaBlock(qrSearchCss, '@layer components'),
-  phoneMedia,
-);
-const phoneQrSearch = mediaBlock(qrSearchCss, phoneMedia);
 
 test('phone selection dock clears raised navigation and the safe area', () => {
   const clearance =
@@ -97,93 +82,6 @@ test('collapsed species rows retain their hidden attribute', () => {
   assert.match(
     labels,
     /className="label-species-rows"[^>]*hidden=\{!isExpanded\}/,
-  );
-});
-
-test('preview floor is phone-only, works in idle and live states, and is bounded on short screens', () => {
-  const preview = rule(phoneModal, '.qr-search-modal .scanner-preview');
-  assert.match(preview, /min-height:\s*min\(72vw,\s*36dvh,\s*320px\)/);
-  assert.equal(
-    scannerModalCss.includes('.tablet-scanner-modal .scanner-preview'),
-    false,
-  );
-  for (const [width, height] of [
-    [320, 568],
-    [360, 780],
-    [390, 844],
-    [430, 932],
-    [740, 360],
-  ]) {
-    const floor = Math.min(width * 0.72, height * 0.36, 320);
-    assert.ok(floor <= height * 0.36);
-    assert.ok(floor >= 120);
-    if (height >= 568) assert.ok(floor > Math.min(width * 0.48, 220));
-  }
-  assert.match(
-    rule(phoneModal, '.qr-search-modal .scanner-live-label'),
-    /max-width:\s*calc\(100% - 2 \* var\(--space-2\)\)/,
-  );
-  assert.match(
-    rule(phoneModal, '.qr-search-modal .scanner-live-label'),
-    /overflow-wrap:\s*anywhere/,
-  );
-});
-
-test('phone modal keeps safe-area bounds, scrollable lookup, close and keyboard access', () => {
-  assert.match(
-    rule(phoneQrSearch, '.qr-search-backdrop'),
-    /safe-area-inset-top[\s\S]*safe-area-inset-bottom/,
-  );
-  assert.match(
-    rule(phoneQrSearch, '.qr-search-modal'),
-    /100dvh[\s\S]*safe-area-inset-top[\s\S]*safe-area-inset-bottom/,
-  );
-  assert.match(rule(qrSearchCss, '.qr-search-content'), /overflow-y:\s*auto/);
-  const ast = ts.createSourceFile(
-    'QrSearchModal.tsx',
-    qrSearchModal,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  const declaration = ast.statements.find(
-    (node) =>
-      ts.isFunctionDeclaration(node) && node.name?.text === 'QrSearchModal',
-  );
-  assert.ok(declaration, 'Missing QrSearchModal declaration');
-  const modal = declaration.getText(ast);
-  assert.match(modal, /event\.key === 'Escape'/);
-  assert.match(modal, /event\.key !== 'Tab'/);
-  assert.match(modal, /returnFocusRef\.current\?\.focus/);
-  assert.match(modal, /<TabletQrScanner\s+autoStart/);
-  assert.match(modal, /className="qr-search-manual"/);
-  assert.match(modal, /className="modal-close-button"[^>]*onClick=\{onClose\}/);
-});
-
-test('scan state retains real camera checks, authorized-box resolution and cleanup', () => {
-  assert.match(scanner, /if \(!window\.isSecureContext\)/);
-  assert.match(scanner, /navigator\.mediaDevices\?\.getUserMedia/);
-  assert.match(scanner, /decodeFromConstraints\(/);
-  assert.match(
-    scanner,
-    /getBoxIdFromQrValue\(\s*scannedValue,\s*boxesRef\.current,?\s*\)/,
-  );
-  assert.match(
-    scanner,
-    /if \(scannedBoxId != null\) \{\s*selectScannedBox\(scannedBoxId\);\s*return;\s*\}/,
-  );
-  assert.match(
-    scanner,
-    /if \(isCancelled \|\| hasDetectedBox\)\s*\{\s*controls\.stop\(\)/,
-  );
-  assert.match(
-    scanner,
-    /return \(\) => \{\s*isCancelled = true;\s*stopQrScanner\(scannerControlsRef\)/,
-  );
-  assert.match(scanner, /setMessage\(permission\);\s*setIsScanning\(false\)/);
-  assert.match(
-    app,
-    /setIsPhoneQrOpen\(false\);\s*setIsTabletScannerOpen\(false\);\s*\}, \[activeOrganizationId\]\)/,
   );
 });
 

@@ -76,8 +76,7 @@ import {
   SidebarNavigation,
 } from './components/MainNavigation';
 import ProfileView from './components/ProfileView';
-import QrSearchModal from './components/QrSearchModal';
-import TabletQrScannerModal from './components/TabletQrScannerModal';
+import QrReader, { type QrFoundBox } from './components/QrReader';
 import { useIsDesktopApp } from './hooks/useIsDesktopApp';
 import { useIsPhoneLayout } from './hooks/useIsPhoneLayout';
 import { useIsTabletLayout } from './hooks/useIsTabletLayout';
@@ -371,7 +370,16 @@ export default function App() {
     value: RouteCollection;
   } | null>(null);
   const [routeCollectionAttempt, setRouteCollectionAttempt] = useState(0);
-  const [isPhoneQrOpen, setIsPhoneQrOpen] = useState(false);
+  // One QR reader for tablet and phone. 'leaving': the scanned box is already
+  // opening and the reader only shows its result for a moment.
+  const [qrReaderPhase, setQrReaderPhase] = useState<
+    'closed' | 'open' | 'leaving'
+  >('closed');
+  const isQrReaderOpen = qrReaderPhase === 'open';
+  const setIsQrReaderOpen = useCallback(
+    (isOpen: boolean) => setQrReaderPhase(isOpen ? 'open' : 'closed'),
+    [],
+  );
   const [isCreateBoxOpen, setIsCreateBoxOpen] = useState(false);
   // New Box form opened from an Administration Strain context.
   const [adminBoxStrainId, setAdminBoxStrainId] = useState<number | null>(null);
@@ -519,7 +527,6 @@ export default function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
     getStoredSidebarCollapsed(),
   );
-  const [isTabletScannerOpen, setIsTabletScannerOpen] = useState(false);
 
   function toggleSidebar() {
     setIsSidebarCollapsed((collapsed) => {
@@ -992,7 +999,7 @@ export default function App() {
             organizationRequestGenerationRef.current += 1;
             resetBoxCollection();
             setData((latest) => ({ ...latest, boxes: [], boxDetails: {} }));
-            setIsPhoneQrOpen(false);
+            setIsQrReaderOpen(false);
             setError(applicationError);
             return;
           }
@@ -1154,10 +1161,9 @@ export default function App() {
         });
         setRestoredSearch(departure);
         setSearch(departure?.surface === 'pilotage' ? departure.query : '');
-        setIsPhoneQrOpen(departure?.surface === 'qr');
+        setIsQrReaderOpen(departure?.surface === 'qr');
         navigationGenerationRef.current += 1;
       }
-      setIsTabletScannerOpen(false);
       setError(null);
       setRoute(getCurrentRoute());
       setIsLoginRoute(window.location.pathname === '/login');
@@ -1190,14 +1196,20 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Rotating between the phone and tablet layouts keeps the reader open.
   useEffect(() => {
-    if (!isTabletLayout) setIsTabletScannerOpen(false);
-  }, [isTabletLayout]);
+    if (isDesktopApp) setIsQrReaderOpen(false);
+  }, [isDesktopApp, setIsQrReaderOpen]);
+
+  useEffect(() => {
+    if (qrReaderPhase !== 'leaving') return;
+    const timer = window.setTimeout(() => setQrReaderPhase('closed'), 700);
+    return () => window.clearTimeout(timer);
+  }, [qrReaderPhase]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Organization switches close transient scanner overlays; other state changes must leave them alone.
   useEffect(() => {
-    setIsPhoneQrOpen(false);
-    setIsTabletScannerOpen(false);
+    setIsQrReaderOpen(false);
   }, [activeOrganizationId]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The loader reads the auth path from the URL and guards organization switches with the request-generation ref.
@@ -1653,7 +1665,7 @@ export default function App() {
 
   const isBoxCollectionReady = boxCollection.status === 'ready';
   const needsBoxCollection =
-    (isPhoneLayout && isPhoneQrOpen) ||
+    (isPhoneLayout && isQrReaderOpen) ||
     needsFullBoxCollection({
       activeTab,
       isBoxRoute,
@@ -2220,9 +2232,10 @@ export default function App() {
     navigateTo({ tab, boxCode: null, boxId: null }, paths[tab]);
   }
 
-  function openScannedBox(boxId: number) {
-    setIsTabletScannerOpen(false);
-    openBox(boxId);
+  function openScannedBox(found: QrFoundBox) {
+    // Open at once; the reader keeps showing its result while it leaves.
+    setQrReaderPhase('leaving');
+    openBox(found.id);
   }
 
   function openAdminSection(section: AdminSectionKey) {
@@ -2331,10 +2344,6 @@ export default function App() {
   function openQrLabelSelection() {
     openTab('labels');
   }
-
-  useEffect(() => {
-    if (!isPhoneLayout) setIsPhoneQrOpen(false);
-  }, [isPhoneLayout]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Run the navigation guard for route and device changes before the view paints.
   useLayoutEffect(() => {
@@ -2449,7 +2458,7 @@ export default function App() {
     getInAppHistory().reset({ path, organization });
     setSearch('');
     setRestoredSearch(undefined);
-    setIsPhoneQrOpen(false);
+    setIsQrReaderOpen(false);
     navigationOrganizationRef.current = organization;
     navigationGenerationRef.current += 1;
   }
@@ -2476,7 +2485,7 @@ export default function App() {
       setError(null);
       setSearch('');
       setRestoredSearch(undefined);
-      setIsPhoneQrOpen(false);
+      setIsQrReaderOpen(false);
       setRoute(getCurrentRoute());
     }
   }
@@ -4103,7 +4112,7 @@ export default function App() {
             type="button"
             aria-label={t('qrScannerTitle')}
             title={t('qrScannerTitle')}
-            onClick={() => setIsTabletScannerOpen(true)}
+            onClick={() => setIsQrReaderOpen(true)}
           >
             <PolypbaseIcon name="qr-scan" size={22} />
           </button>
@@ -4115,7 +4124,7 @@ export default function App() {
             identity={data.profile}
             profilePhotoUrl={profilePhoto.url}
             t={t}
-            onOpenQr={() => setIsPhoneQrOpen(true)}
+            onOpenQr={() => setIsQrReaderOpen(true)}
             onSelectTab={openTab}
           />
         ) : !isDesktopApp || data.profile ? (
@@ -4305,11 +4314,10 @@ export default function App() {
                 {activeTab === 'pilotage' && !isBoxRoute && !isSpeciesRoute && (
                   <PilotageView
                     activeOrganizationId={activeOrganizationId}
-                    boxes={data.boxes}
                     boxCollectionStatus={boxCollection.status}
                     onRequestBoxCollection={requestBoxCollection}
                     onRetryBoxCollection={requestBoxCollectionRetry}
-                    onResolveBoxCode={findBoxIdByCode}
+                    onOpenQrReader={() => setIsQrReaderOpen(true)}
                     exportOptions={data.exportOptions}
                     isLoading={isLoading}
                     isCreateBoxOpen={isCreateBoxOpen}
@@ -4646,32 +4654,12 @@ export default function App() {
         )}
         {confirmActionModal}
       </section>
-      {isTabletScannerOpen && isTabletLayout ? (
-        <TabletQrScannerModal
-          boxes={data.boxes}
-          onResolveBoxCode={findBoxIdByCode}
-          labels={{
-            close: t('close'),
-
-            found: t('qrScannerFound'),
-            loading: t('qrScannerLoading'),
-            permission: t('qrScannerPermission'),
-            secureContext: t('qrScannerSecureContext'),
-            start: t('qrScannerStart'),
-            stop: t('qrScannerStop'),
-            title: t('qrScannerTitle'),
-            unsupported: t('qrScannerUnsupported'),
-          }}
-          onClose={() => setIsTabletScannerOpen(false)}
-          onSelectBox={openScannedBox}
-        />
-      ) : null}
-
-      {isPhoneLayout && isPhoneQrOpen && !isLoading && !error ? (
-        <QrSearchModal
+      {qrReaderPhase !== 'closed' && !isDesktopApp && !isLoading && !error ? (
+        <QrReader
           key={activeOrganizationId}
           boxes={data.boxes}
           searchableBoxes={searchableBoxes}
+          recentBoxes={recentBoxes}
           boxCollectionStatus={boxCollection.status}
           onRequestBoxCollection={requestBoxCollection}
           onRetryBoxCollection={requestBoxCollectionRetry}
@@ -4680,17 +4668,20 @@ export default function App() {
           initialSearch={
             restoredSearch?.surface === 'qr' ? restoredSearch : undefined
           }
+          isPhoneLayout={isPhoneLayout}
+          isLeaving={qrReaderPhase === 'leaving'}
           t={t}
           onClose={() => {
-            setIsPhoneQrOpen(false);
+            setIsQrReaderOpen(false);
             setRestoredSearch(undefined);
           }}
+          onOpenScannedBox={openScannedBox}
           onSelectBox={(boxId) => {
-            setIsPhoneQrOpen(false);
+            setIsQrReaderOpen(false);
             openBox(boxId);
           }}
           onSelectSearchResult={(boxId, snapshot) => {
-            setIsPhoneQrOpen(false);
+            setIsQrReaderOpen(false);
             openBox(boxId, undefined, undefined, {
               ...snapshot,
               surface: 'qr',

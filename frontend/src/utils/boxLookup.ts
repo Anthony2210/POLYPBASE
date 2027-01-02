@@ -3,6 +3,11 @@ import type { BoxItem } from '../types';
 export type BoxSearchFilter = 'active' | 'inactive' | 'all';
 export type BoxSearchSnapshot = { query: string; filter: BoxSearchFilter };
 export const DEFAULT_BOX_SEARCH_FILTER: BoxSearchFilter = 'active';
+
+/** Typed-search page size, shared by Lab Tracking and the QR reader search. */
+export function getBoxSearchPageSize(isPhoneLayout: boolean) {
+  return isPhoneLayout ? 5 : 15;
+}
 export const MIN_BOX_SEARCH_QUERY_LENGTH = 2;
 
 export function hasBoxSearchSuggestionsQuery(query: string): boolean {

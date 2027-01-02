@@ -20,6 +20,7 @@ export function pilotageHarness(initialProps = {}) {
   const selected = [],
     searched = [],
     resolved = [],
+    readerOpens = [],
     scrolled = [];
   let retries = 0;
   env.document.getElementById = (id) => ({
@@ -27,7 +28,6 @@ export function pilotageHarness(initialProps = {}) {
   });
   const props = {
     activeOrganizationId: 1,
-    boxes: [],
     boxCollectionStatus: 'ready',
     exportOptions: null,
     isLoading: false,
@@ -44,9 +44,8 @@ export function pilotageHarness(initialProps = {}) {
     onRetryBoxCollection() {
       retries++;
     },
-    onResolveBoxCode(code) {
-      resolved.push(code);
-      return Promise.resolve(null);
+    onOpenQrReader() {
+      readerOpens.push(true);
     },
     onCreateBox() {
       throw new Error('Unexpected box creation');
@@ -106,6 +105,7 @@ export function pilotageHarness(initialProps = {}) {
     selected,
     searched,
     resolved,
+    readerOpens,
     scrolled,
     get nodes() {
       return view.nodes;

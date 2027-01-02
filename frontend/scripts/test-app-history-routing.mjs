@@ -81,8 +81,8 @@ function harness(initialPath = '/zones', organization = 1) {
     setRestoredSearch(value) {
       context.restoredSearch = value;
     },
-    setIsPhoneQrOpen(value) {
-      context.isPhoneQrOpen = value;
+    setIsQrReaderOpen(value) {
+      context.isQrReaderOpen = value;
     },
     setIsBoxLoading() {},
     setIsLoading() {},
@@ -95,7 +95,7 @@ function harness(initialPath = '/zones', organization = 1) {
     setMeasurementPrefill() {},
     setExportOptionsRequested() {},
     setRefreshRecovery() {},
-    setIsTabletScannerOpen() {},
+    setQrReaderPhase() {},
     setPasswordReset(value) {
       context.passwordReset = value;
     },
@@ -497,10 +497,10 @@ test('Back reopens the phone search dialog only for a typed result', async () =>
   h.context.closeBoxPage();
   h.flush();
   assert.equal(h.path, '/zones');
-  assert.equal(h.context.isPhoneQrOpen, true);
+  assert.equal(h.context.isQrReaderOpen, true);
   assert.equal(h.context.restoredSearch, snapshot);
   h.travel(1);
-  assert.equal(h.context.isPhoneQrOpen, false);
+  assert.equal(h.context.isQrReaderOpen, false);
 });
 
 test('a QR handoff without in-app history falls back to home after canonicalization', () => {

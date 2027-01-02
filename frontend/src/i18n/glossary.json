@@ -3092,6 +3092,87 @@
       }
     },
     {
+      "id": "box-qr-scan",
+      "domain": "labels",
+      "fr": "Scanner une boîte",
+      "en": "Scan a box",
+      "ja": "容器をスキャン",
+      "context": "Reading the QR code label of a box with the device camera to open that box.",
+      "usage": "Use for the camera reader on tablet and phone; the box opens as soon as its code is recognized.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "f9ec53888e788ffb85e1a5f1c884b3864a75446af0345123eb8d2ee8334d02d9",
+          "text_sha256": "f9ec53888e788ffb85e1a5f1c884b3864a75446af0345123eb8d2ee8334d02d9"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "f9ec53888e788ffb85e1a5f1c884b3864a75446af0345123eb8d2ee8334d02d9",
+          "text_sha256": "435573a85a6d3a58b45eebb81582b27acbfbf3bbb0a374a38de4c46fca1ccd97"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "435573a85a6d3a58b45eebb81582b27acbfbf3bbb0a374a38de4c46fca1ccd97",
+          "text_sha256": "05371c0fa65dd177211c1c9531a478b08031184b93d258513a73ce7e100d3c34"
+        }
+      }
+    },
+    {
+      "id": "manual-box-search",
+      "domain": "labels",
+      "fr": "Chercher à la main",
+      "en": "Search by hand",
+      "ja": "手動で検索",
+      "context": "Finding a box by typing its code, species or strain instead of scanning its label.",
+      "usage": "Use for the search offered from the QR reader when scanning is not possible or finds nothing.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "f81034e20e43aed56dfa04734893758de911f57af532495140b738b1a3054152",
+          "text_sha256": "f81034e20e43aed56dfa04734893758de911f57af532495140b738b1a3054152"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "f81034e20e43aed56dfa04734893758de911f57af532495140b738b1a3054152",
+          "text_sha256": "102641e90c282524b7e8206c188d28cef822159a956491c6550fb8e62c5394a1"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "102641e90c282524b7e8206c188d28cef822159a956491c6550fb8e62c5394a1",
+          "text_sha256": "e22f2051cdec081001643a2950eacee054d49becd73336ff651f9911261c67c4"
+        }
+      }
+    },
+    {
+      "id": "camera-torch",
+      "domain": "labels",
+      "fr": "Lampe",
+      "en": "Flashlight",
+      "ja": "ライト",
+      "context": "The light of the device camera, used to read a label in a dark place.",
+      "usage": "Offer it only when the device camera supports it; it turns off when the reader closes.",
+      "forbidden": [],
+      "review": {
+        "fr": {
+          "status": "ai",
+          "source_sha256": "9471c6375e05ea34e059445ab1bd6baff3515b59eb3a154c5db9b5653d8f1dce",
+          "text_sha256": "9471c6375e05ea34e059445ab1bd6baff3515b59eb3a154c5db9b5653d8f1dce"
+        },
+        "en": {
+          "status": "ai",
+          "source_sha256": "9471c6375e05ea34e059445ab1bd6baff3515b59eb3a154c5db9b5653d8f1dce",
+          "text_sha256": "e2ed3c69bc28081150c2cb58c470f0e0f0cf1684bb0f947d4b9c7e1d71be2859"
+        },
+        "ja": {
+          "status": "ai",
+          "source_sha256": "e2ed3c69bc28081150c2cb58c470f0e0f0cf1684bb0f947d4b9c7e1d71be2859",
+          "text_sha256": "b1b817447078219febd329f5f47befc52684aa83c19a45afa98cb829885bf70a"
+        }
+      }
+    },
+    {
       "id": "password-change-link",
       "domain": "accounts",
       "fr": "Lien de changement de mot de passe",

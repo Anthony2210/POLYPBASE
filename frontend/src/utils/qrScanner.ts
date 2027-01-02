@@ -57,3 +57,33 @@ export function getBoxIdFromQrValue(value: string, boxes: BoxItem[]) {
 
   return directBox?.id ?? null;
 }
+
+export type QrScanTarget =
+  | { kind: 'global'; globalId: string }
+  | { kind: 'box'; boxId: number }
+  | { kind: 'code'; code: string }
+  | { kind: 'foreign' };
+
+/**
+ * What a scanned value asks for, with the same accepted values as before:
+ * a permanent ID resolved on the server, a box already known, a code to
+ * look up, or nothing Polypbase can resolve.
+ */
+export function getQrScanTarget(value: string, boxes: BoxItem[]): QrScanTarget {
+  const globalId = getGlobalBoxIdFromQrValue(value);
+  if (globalId) return { kind: 'global', globalId };
+  const boxId = getBoxIdFromQrValue(value, boxes);
+  if (boxId != null) return { kind: 'box', boxId };
+  const code = getBoxCodeFromQrValue(value);
+  return code ? { kind: 'code', code } : { kind: 'foreign' };
+}
+
+/**
+ * A web address outside the Polypbase box routes. It is still looked up like
+ * any code; only the message after a failed lookup depends on this.
+ */
+export function isForeignQrValue(value: string) {
+  const trimmedValue = value.trim();
+  if (/\/(?:bac|boxes)\//.test(trimmedValue)) return false;
+  return /^[a-z][a-z0-9+.-]*:/i.test(trimmedValue);
+}

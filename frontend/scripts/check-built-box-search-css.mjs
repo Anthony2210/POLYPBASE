@@ -37,14 +37,6 @@ const owners = [
   ['BoxSearchResults', '.suggestion-panel'],
   ['LookupList', ' .recent-strip'],
   ['RecentAccessList', '.recent-panel'],
-  ['TabletQrScanner', '.tablet-scanner-panel'],
-  // Former global sheet: it keeps its components and responsive layers.
-  [
-    'QrSearchModal',
-    ' .qr-search-modal',
-    'src/components',
-    ['components', 'responsive'],
-  ],
 ];
 const anchor = /^:where\(\.[\w-]+\)/;
 const sourceAnchor = /^:where\(\.root\)(\s*):global\((.*)\)$/s;
@@ -177,22 +169,29 @@ assert.ok(
   'Status bands must follow the equal-specificity deck border defaults',
 );
 
-const scanLine = `${compiledRoots.get('TabletQrScanner')}.tablet-scanner-panel.is-scanning .scanner-preview:after`;
-const animation = built
-  .find(({ selector }) => normalizeSelector(selector) === scanLine)
-  ?.rule.nodes.find(({ prop }) => prop === 'animation');
-assert.ok(animation, 'Missing scanner animation');
-const animationName = animation.value.match(/\b_?scanner-sweep[\w-]*\b/)?.[0];
-assert.ok(
-  animationName && css.includes(`@keyframes ${animationName}`),
-  'Scanner animation must reference emitted keyframes',
+// The QR reader ships with the App, and reduced motion stops its animations.
+const readerRules = sheets.flatMap(({ name, css: text }) =>
+  entries(text, name, ['components']).filter(({ selector }) =>
+    selector.includes('[data-leaving]'),
+  ),
 );
 assert.ok(
-  order(
-    scanLine,
-    ({ prop, value }) => prop === 'animation' && value === 'none',
-  ) > order(scanLine),
-  'Reduced motion must take precedence',
+  readerRules.length &&
+    readerRules.every(({ asset }) => /^App-.*\.css$/.test(asset)),
+  'The QR reader styles must ship with the App',
+);
+assert.ok(
+  readerRules.some(
+    ({ context, rule }) =>
+      context.some(
+        ([name, value]) =>
+          name === 'media' && value.includes('prefers-reduced-motion'),
+      ) &&
+      rule.nodes.some(
+        ({ prop, value }) => prop === 'animation' && value === 'none',
+      ),
+  ),
+  'Reduced motion must stop the QR reader leave animation',
 );
 
 console.log(
